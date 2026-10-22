@@ -78,7 +78,8 @@
         "receipts",
         "conceptApproval",
         "approvals",
-        "freezeResults"
+        "freezeResults",
+        "rejections"
       ],
       "properties": {
         "records": {
@@ -381,6 +382,12 @@
             },
             "additionalProperties": false
           }
+        },
+        "rejections": {
+          "type": "array",
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/design/v1#/$defs/DesignRejectionDecision"
+          }
         }
       },
       "additionalProperties": false
@@ -514,6 +521,9 @@
               }
             },
             "additionalProperties": false
+          },
+          "publicRequest": {
+            "$ref": "https://blueprint-authority.local/contracts/design/v1#/$defs/PublicDesignCommand"
           }
         },
         "additionalProperties": false

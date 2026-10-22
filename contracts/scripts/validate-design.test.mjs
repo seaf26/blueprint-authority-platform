@@ -45,6 +45,9 @@ test("signoff requires submitted current revision and every Major on the drawing
 test("CEO exact-revision approval requires prior signoff and assigned current CEO", () => {
   const f = fixture(); const t = caseById(f, "DES-CEO-APPROVAL");
   assert.equal(deriveDesignOutcome(f, t), "committed");
+  const wrongSelector = fixture();
+  caseById(wrongSelector, "DES-CEO-APPROVAL").publicRequest.revisionId = wrongSelector.facts.records[0].currentRevision.revisionId;
+  assert.equal(deriveDesignOutcome(wrongSelector, caseById(wrongSelector, "DES-CEO-APPROVAL")), "denied");
   f.facts.signoffs = [];
   assert.equal(deriveDesignOutcome(f, t), "denied");
   f.facts.signoffs = fixture().facts.signoffs;
@@ -53,6 +56,42 @@ test("CEO exact-revision approval requires prior signoff and assigned current CE
   f.facts.assignments[2].revisionId = fixture().facts.assignments[2].revisionId;
   f.facts.signoffs[0].actorId = t.actorId;
   assert.equal(deriveDesignOutcome(f, t), "denied");
+});
+test("CEO rejection needs a nonblank reason, exact revision, distinct signer and current authority", () => {
+  const original = fixture(); const id = "DES-CEO-REJECTION-WITH-REASON";
+  const before = JSON.stringify({ signoffs: original.facts.signoffs, approvals: original.facts.approvals });
+  assert.equal(deriveDesignOutcome(original, caseById(original, id)), "committed");
+  assert.equal(JSON.stringify({ signoffs: original.facts.signoffs, approvals: original.facts.approvals }), before);
+  for (const mutate of [
+    (f) => { caseById(f, id).publicRequest.reason = "   "; },
+    (f) => { caseById(f, id).publicRequest.revisionId = f.facts.records[0].currentRevision.revisionId; },
+    (f) => { f.facts.rejections[0].reason = "Different decision"; },
+    (f) => { f.facts.rejections[0].priorApprovalRefs[0].businessVersion = 4; },
+    (f) => { f.facts.signoffs.find((item) => item.revisionId === f.facts.rejections[0].revisionId).actorId = caseById(f, id).actorId; },
+    (f) => { f.facts.grants.find((item) => item.grantId === caseById(f, id).grantId).status = "revoked"; },
+    (f) => { f.facts.appointments.find((item) => item.actorId === caseById(f, id).actorId).companyId = f.facts.projectParties.consultantCompanyId; }
+  ]) { const f = fixture(); mutate(f); assert.equal(deriveDesignOutcome(f, caseById(f, id)), "denied"); }
+  const wrongNotice = fixture();
+  wrongNotice.events.find((item) => item.eventId === "70000000-0000-4000-8000-000000000026").payload.requiredAction = "design.ceo-decision";
+  assert.match(validateDesign({ overrideFixture: wrongNotice }).join(" "), /notification does not match committed source/);
+});
+test("public CEO rejection wire and every core action have exact closed request selectors", () => {
+  const f = fixture(); const reject = caseById(f, "DES-CEO-REJECTION-WITH-REASON");
+  assert.deepEqual(validatePublicDesignCommand(reject.publicRequest), []);
+  for (const mutate of [
+    (request) => { delete request.reason; },
+    (request) => { request.reason = "   "; },
+    (request) => { delete request.revisionId; },
+    (request) => { request.companyId = "30000000-0000-4000-8000-000000000099"; },
+    (request) => { request.approved = true; }
+  ]) { const request = structuredClone(reject.publicRequest); mutate(request); assert.notDeepEqual(validatePublicDesignCommand(request), []); }
+  for (const transition of f.transitions.filter((item) => item.publicRequest)) {
+    assert.deepEqual(validatePublicDesignCommand(transition.publicRequest), [], transition.id);
+    const reason = transition.command.commandType === "design.ceo.reject" ? transition.publicRequest.reason : undefined;
+    assert.deepEqual(projectDesignCommand(transition.command, f.facts, { reason }), transition.publicRequest, transition.id);
+  }
+  const wrong = fixture(); caseById(wrong, "DES-CEO-REJECTION-WITH-REASON").publicRequest.target.businessVersion = 7;
+  assert.match(validateDesign({ overrideFixture: wrong }).join(" "), /public request does not match normalized command/);
 });
 test("record versions and revision membership cannot silently diverge", () => {
   for (const mutate of [

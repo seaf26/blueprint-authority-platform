@@ -365,7 +365,8 @@
                   "enum": [
                     "design.review-transmittal",
                     "design.respond-comment",
-                    "design.ceo-decision"
+                    "design.ceo-decision",
+                    "design.revise-rejected-drawing"
                   ]
                 }
               },
@@ -715,7 +716,8 @@
             "design.ceo.approve",
             "design.discipline.freeze",
             "design.transmittal.receive",
-            "design.drawing.submit"
+            "design.drawing.submit",
+            "design.ceo.reject"
           ]
         },
         "target": {
@@ -733,9 +735,82 @@
         },
         "retryKey": {
           "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/OpaqueReference"
+        },
+        "revisionId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "pattern": "\\S"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "commandType": {
+                "enum": [
+                  "design.signoff.record",
+                  "design.ceo.approve",
+                  "design.ceo.reject",
+                  "design.drawing.submit"
+                ]
+              }
+            },
+            "required": [
+              "commandType"
+            ]
+          },
+          "then": {
+            "required": [
+              "revisionId"
+            ],
+            "properties": {
+              "revisionId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "revisionId": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "commandType": {
+                "const": "design.ceo.reject"
+              }
+            },
+            "required": [
+              "commandType"
+            ]
+          },
+          "then": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000,
+                "pattern": "\\S"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "reason": false
+            }
+          }
+        }
+      ]
     },
     "PublicDesignResult": {
       "type": "object",
@@ -1033,6 +1108,58 @@
               }
             },
             "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignRejectionDecision": {
+      "type": "object",
+      "required": [
+        "sourceRef",
+        "revisionId",
+        "reason",
+        "actorId",
+        "technicalSignerId",
+        "recordedAt",
+        "status",
+        "returnCompanyId",
+        "priorApprovalRefs"
+      ],
+      "properties": {
+        "sourceRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "revisionId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "pattern": "\\S"
+        },
+        "actorId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "technicalSignerId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "const": "rejected"
+        },
+        "returnCompanyId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "priorApprovalRefs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
           }
         }
       },
