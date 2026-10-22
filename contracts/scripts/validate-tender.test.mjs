@@ -1,15 +1,41 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
+import Ajv2020 from "ajv/dist/2020.js";
+import addFormats from "ajv-formats";
 
-import { validateTenderContracts } from "./validate-tender.mjs";
+import { projectIssuedTenderDocuments, projectTenderStatus, publicationBlockers, validateTenderContracts } from "./validate-tender.mjs";
 
 function fixture() {
   return JSON.parse(readFileSync(new URL("../fixtures/tender.fixture.json", import.meta.url), "utf8"));
 }
 
+function denial(id, mutate) {
+  const data = fixture();
+  mutate(data);
+  const errors = validateTenderContracts({ overrideFixture: data });
+  assert.ok(errors.some((error) => error.includes(id) && error.includes("derived outcome is denied")), `${id}: ${errors.join("; ")}`);
+}
+
 test("accepted tender fixture validates", () => {
   assert.deepEqual(validateTenderContracts(), []);
+});
+
+test("package dates, technical criteria, and completed registration bind authoritative source facts", () => {
+  for (const [mutate, expected] of [
+    [(data) => { data.facts.package.openingScheduledAt = "2026-10-23T10:16:00+03:00"; }, "package and opening schedule sources disagree"],
+    [(data) => { data.facts.package.prequalificationDeadline = "2026-10-23T09:01:00+03:00"; }, "package and prequalification deadline sources disagree"],
+    [(data) => { data.facts.technicalReport.criteriaVersion = 2; }, "TN-TECH-ALLOWED"],
+    [(data) => { data.facts.registrations[0].resultId = "60000000-0000-0000-0000-000000000099"; }, "completed registration result/event does not bind"],
+    [(data) => { data.completedCommands[0].result.eventId = data.events[0].eventId; }, "completed registration result/event does not bind"]
+  ]) {
+    const data = fixture(); mutate(data);
+    assert.ok(validateTenderContracts({ overrideFixture: data }).some((error) => error.includes(expected)), expected);
+  }
 });
 
 test("publication derives denial for four, duplicate, mismatched, or stale freezes", () => {
@@ -28,7 +54,7 @@ test("publication derives denial for four, duplicate, mismatched, or stale freez
 test("current grant, package company, and acknowledgement facts govern sealed bid", () => {
   for (const mutate of [
     (data) => { data.facts.grants.find((grant) => grant.id === "grant-bidder").status = "revoked"; },
-    (data) => { data.transitions.find((item) => item.id === "TN-BID-ALLOWED").command.companyId = "30000000-0000-0000-0000-000000000099"; },
+    (data) => { data.facts.grants.find((grant) => grant.id === "grant-bidder").companyId = "30000000-0000-0000-0000-000000000099"; },
     (data) => { data.facts.acknowledgements[0].acknowledged = false; }
   ]) {
     const data = fixture();
@@ -39,7 +65,7 @@ test("current grant, package company, and acknowledgement facts govern sealed bi
 
 test("deadline is strictly before and receipt/event payloads do not disclose price", () => {
   const data = fixture();
-  data.transitions.find((item) => item.id === "TN-BID-ALLOWED").command.serverTime = "2026-10-23T10:00:00+03:00";
+  data.transitions.find((item) => item.id === "TN-BID-ALLOWED").serverTime = "2026-10-23T10:00:00+03:00";
   assert.ok(validateTenderContracts({ overrideFixture: data }).some((error) => error.includes("TN-BID-ALLOWED") && error.includes("derived outcome is denied")));
   const privacy = fixture();
   privacy.events[0].payload.price = 1;
@@ -50,8 +76,8 @@ test("opening and recommendation fail closed for missing configuration, attendee
   for (const [id, mutate] of [
     ["TN-OPEN-ALLOWED", (data) => { data.facts.opening.configurationPresent = false; }],
     ["TN-OPEN-ALLOWED", (data) => { data.facts.opening.actualAttendeeActorIds = ["10000000-0000-0000-0000-000000000010"]; }],
-    ["TN-RECOMMEND-ALLOWED", (data) => { data.facts.minutes.allActualAttendeesSigned = false; }],
-    ["TN-RECOMMEND-ALLOWED", (data) => { data.facts.comparison.committeeDecisionRecorded = false; }]
+    ["TN-RECOMMEND-ALLOWED", (data) => { data.facts.minutes.signatures.pop(); }],
+    ["TN-RECOMMEND-ALLOWED", (data) => { data.facts.comparison.committeeDecisionRef.recordType = "other.record"; }]
   ]) {
     const data = fixture();
     mutate(data);
@@ -64,7 +90,7 @@ test("CEO self-approval, stale LOA, duplicate retry, and conflicting retry have 
   selfApproval.transitions.find((item) => item.id === "TN-AWARD-SELF-APPROVAL-DENIED").expected.outcome = "committed";
   assert.ok(validateTenderContracts({ overrideFixture: selfApproval }).some((error) => error.includes("TN-AWARD-SELF-APPROVAL-DENIED") && error.includes("derived outcome is denied")));
   const stale = fixture();
-  stale.transitions.find((item) => item.id === "TN-LOA-ACCEPT-ALLOWED").command.businessVersion = 3;
+  stale.transitions.find((item) => item.id === "TN-LOA-ACCEPT-ALLOWED").command.target.businessVersion = 3;
   assert.ok(validateTenderContracts({ overrideFixture: stale }).some((error) => error.includes("TN-LOA-ACCEPT-ALLOWED") && error.includes("derived outcome is denied")));
   const duplicate = fixture();
   duplicate.transitions.find((item) => item.id === "TN-IDEMPOTENT-RETRY").expected.outcome = "conflict";
@@ -86,4 +112,248 @@ test("derived events reject wrong producer, source type, transition, scope, and 
     mutate(data);
     assert.notDeepEqual(validateTenderContracts({ overrideFixture: data }), []);
   }
+});
+
+test("BA-D14/T01/T02: publication pins required tender documents and five original Design drawing issues", () => {
+  const missing = fixture(); delete missing.facts.package.documentVersions.boq;
+  assert.ok(validateTenderContracts({ overrideFixture: missing }).some((e) => e.includes("must have required property 'boq'")));
+  for (const mutate of [
+    (d) => { d.facts.package.documentVersions.boq = d.facts.package.documentVersions.conditions; },
+    (d) => { d.facts.package.documentVersions.drawings[0].owningBusinessVersion.recordType = "tender.package"; },
+    (d) => { d.facts.package.documentVersions.drawings[0].scope.tenderId = d.facts.package.id; },
+    (d) => { d.facts.package.designVersionRefs[0].businessVersion++; },
+    (d) => { d.facts.designFreezes[0].ref.recordId = d.facts.designFreezes[1].ref.recordId; }
+  ]) denial("TN-PUBLISH-ALLOWED", mutate);
+});
+
+test("BA-D14 AC3: publication blockers name each missing or blocked discipline and drawing condition", () => {
+  const data = fixture();
+  data.facts.designFreezes.pop();
+  data.facts.designFreezes.find((item) => item.discipline === "Structural").drawingCondition = "blocked";
+  assert.deepEqual(publicationBlockers(data.facts), [
+    { discipline: "Structural", reason: "drawing-condition-blocked" },
+    { discipline: "Civil", reason: "missing-freeze" }
+  ]);
+  assert.ok(validateTenderContracts({ overrideFixture: data }).some((e) => e.includes("TN-PUBLISH-ALLOWED") && e.includes("denied")));
+});
+
+test("BA-T03/T05/T06: current Pass and exact company/package evidence govern issued documents", () => {
+  assert.deepEqual(validateTenderContracts(), []);
+  for (const mutate of [
+    (d) => { d.facts.qualifications[0].packageId = "40000000-0000-0000-0000-000000000099"; },
+    (d) => { d.facts.qualifications[0].evidence[0].expiresAt = "2026-10-22T00:00:00+03:00"; },
+    (d) => { d.facts.qualifications[0].evidence[0].ref.fileVersionId = "50000000-0000-0000-0000-000000000099"; },
+    (d) => { d.facts.registrations[0].companyId = "30000000-0000-0000-0000-000000000099"; }
+  ]) denial("TN-DOCUMENTS-ALLOWED", mutate);
+  const wrongFiles = fixture();
+  wrongFiles.transitions.find((t) => t.id === "TN-DOCUMENTS-ALLOWED").expected.documentFileVersionIds[0] = "50000000-0000-0000-0000-000000000099";
+  assert.ok(validateTenderContracts({ overrideFixture: wrongFiles }).some((e) => e.includes("exact issued file versions")));
+});
+
+test("BA-T08/T09: every current required numbered addendum needs its own acknowledgement", () => {
+  denial("TN-BID-ALLOWED", (d) => { d.facts.acknowledgements[0].addendumVersion++; });
+  denial("TN-BID-ALLOWED", (d) => {
+    const addendum = structuredClone(d.facts.addenda[0]);
+    addendum.number = 2;
+    addendum.ref.recordId = "42000000-0000-0000-0000-000000000041";
+    addendum.supersedesNumber = 1;
+    d.facts.addenda.push(addendum);
+  });
+});
+
+test("BA-T09/T10: exact technical and financial versions, receipt and server deadline are bound", () => {
+  for (const mutate of [
+    (d) => { d.transitions.find((t) => t.id === "TN-BID-ALLOWED").command.evidenceRefs.pop(); },
+    (d) => { d.facts.bidFiles.financial.fileVersionId = "50000000-0000-0000-0000-000000000099"; },
+    (d) => { d.facts.qualifications[0].status = "Fail"; }
+  ]) denial("TN-BID-ALLOWED", mutate);
+  const receipt = fixture(); receipt.facts.bidReceipt.financialFileVersionId = "50000000-0000-0000-0000-000000000099";
+  assert.ok(validateTenderContracts({ overrideFixture: receipt }).some((e) => e.includes("TN-BID-ALLOWED") && e.includes("sealed receipt")));
+  const untrusted = fixture(); untrusted.transitions[0].command.companyId = untrusted.facts.package.ownerCompanyId;
+  assert.ok(validateTenderContracts({ overrideFixture: untrusted }).some((e) => e.includes("must NOT have additional properties")));
+});
+
+test("BA-T09/T10: late and unqualified denials carry source-derived reasons and separate attempted audits", () => {
+  const data = fixture();
+  assert.equal(data.facts.deniedAttempts.length, 2);
+  assert.deepEqual(validateTenderContracts({ overrideFixture: data }), []);
+  const wrongReason = fixture(); wrongReason.transitions.find((t) => t.id === "TN-BID-LATE-DENIED").expected.reason = "NOT_QUALIFIED";
+  assert.ok(validateTenderContracts({ overrideFixture: wrongReason }).some((e) => e.includes("denial reason does not match")));
+  const forgedTime = fixture(); forgedTime.facts.deniedAttempts[0].attemptedAt = "2026-10-23T09:59:00+03:00";
+  assert.ok(validateTenderContracts({ overrideFixture: forgedTime }).some((e) => e.includes("attempted audit does not bind")));
+  const fakeEvent = fixture(); fakeEvent.transitions.find((t) => t.id === "TN-BID-LATE-DENIED").expected.eventIds = [fakeEvent.events[0].eventId];
+  assert.ok(validateTenderContracts({ overrideFixture: fakeEvent }).some((e) => e.includes("denied/conflict command must not emit events")));
+});
+
+test("BA-T11/T12/DEC-03: authenticated exact appointments and same-version signatures bind opening", () => {
+  for (const mutate of [
+    (d) => { d.facts.opening.appointments[1].companyId = "30000000-0000-0000-0000-000000000099"; },
+    (d) => { d.facts.authenticatedActorIds = d.facts.authenticatedActorIds.filter((id) => id !== d.facts.opening.actualAttendeeActorIds[1]); },
+    (d) => { d.facts.opening.actualAttendeeActorIds[1] = d.facts.opening.actualAttendeeActorIds[0]; },
+    (d) => { d.transitions.find((t) => t.id === "TN-OPEN-ALLOWED").serverTime = "2026-10-23T10:00:00+03:00"; }
+  ]) denial("TN-OPEN-ALLOWED", mutate);
+  const subset = fixture(); subset.facts.openingRecord.openedBidRefs = [];
+  assert.ok(validateTenderContracts({ overrideFixture: subset }).some((e) => e.includes("openedBidRefs") || e.includes("TN-OPEN-ALLOWED")));
+  denial("TN-RECOMMEND-ALLOWED", (d) => { d.facts.minutes.signatures[1].version++; });
+  const pending = fixture(); pending.facts.minutes.signatures.pop();
+  const errors = validateTenderContracts({ overrideFixture: pending });
+  assert.ok(errors.some((e) => e.includes("TN-RECOMMEND-ALLOWED") && e.includes("denied")));
+  assert.ok(!errors.some((e) => e.includes("TN-TECH-ALLOWED") && e.includes("denied")));
+});
+
+test("BA-T11/T13: two eligible sealed receipts open together and a failed technical bid stays out of ranking", () => {
+  const data = fixture();
+  assert.equal(data.facts.openingRecord.openedBidRefs.length, 2);
+  assert.equal(data.facts.technicalReport.assessments.length, 2);
+  assert.equal(data.facts.comparison.ranking.length, 1);
+  assert.equal(data.facts.technicalReport.assessments[1].status, "Fail");
+  denial("TN-OPEN-ALLOWED", (d) => { d.facts.openingRecord.openedBidRefs.pop(); });
+  denial("TN-OPEN-ALLOWED", (d) => { d.facts.otherBidReceipts[0].companyId = "30000000-0000-0000-0000-000000000099"; });
+  denial("TN-RECOMMEND-ALLOWED", (d) => { d.facts.technicalReport.assessments[1].status = "Pass"; });
+  denial("TN-RECOMMEND-ALLOWED", (d) => { d.facts.recommendation.selectedBidRef = d.facts.otherBidReceipts[0].ref; });
+});
+
+test("BA-T13/T15/C03: supplied same-package Pass ranking, committee decision and self-approval rule", () => {
+  for (const mutate of [
+    (d) => { d.facts.comparison.ranking[0].packageRef.recordId = "40000000-0000-0000-0000-000000000099"; },
+    (d) => { d.facts.comparison.ranking[0].technicalStatus = "Fail"; },
+    (d) => { d.facts.comparison.committeeDecisionRef.recordType = "other.record"; }
+  ]) denial("TN-RECOMMEND-ALLOWED", mutate);
+  const combined = fixture();
+  assert.ok(combined.facts.grants.some((g) => g.actorId === combined.facts.recommendation.preparedByActorId && g.action === "tender.award.approve" && g.roleReference === "Owner.CEO"));
+  assert.deepEqual(validateTenderContracts({ overrideFixture: combined }), []);
+});
+
+test("BA-T16/SUB04: selected Director acceptance binds issued LOA and private Contracts handoff", () => {
+  for (const mutate of [
+    (d) => { d.facts.loa.companyId = "30000000-0000-0000-0000-000000000099"; },
+    (d) => { d.facts.loa.state = "declined"; },
+    (d) => { d.facts.loa.deadline = "2026-10-23T10:35:00+03:00"; },
+    (d) => { d.facts.loa.addendumNumbers = []; },
+    (d) => { d.facts.handoff.contractValue.amount = "999999.00"; },
+    (d) => { d.facts.loaAcceptance.actorId = "10000000-0000-0000-0000-000000000099"; }
+  ]) denial("TN-LOA-ACCEPT-ALLOWED", mutate);
+  denial("TN-LOA-ACCEPT-ALLOWED", (d) => { d.facts.loa.concurrencyVersion = 2; });
+});
+
+test("retry checks current authority, exact command facts, original result and new stale command", () => {
+  denial("TN-IDEMPOTENT-RETRY", (d) => { d.facts.grants.find((g) => g.id === "grant-register").status = "revoked"; });
+  const changed = fixture(); changed.transitions.find((t) => t.id === "TN-IDEMPOTENT-RETRY").command.expectedConcurrencyVersion++;
+  assert.ok(validateTenderContracts({ overrideFixture: changed }).some((e) => e.includes("TN-IDEMPOTENT-RETRY") && e.includes("conflict")));
+  const original = fixture(); original.transitions.find((t) => t.id === "TN-IDEMPOTENT-RETRY").expected.resultId = "60000000-0000-0000-0000-000000000099";
+  assert.ok(validateTenderContracts({ overrideFixture: original }).some((e) => e.includes("exact stored result")));
+  const advanced = fixture(); advanced.facts.package.businessVersion = 3;
+  const advancedErrors = validateTenderContracts({ overrideFixture: advanced });
+  assert.ok(advancedErrors.some((e) => e.includes("TN-BID-ALLOWED") && e.includes("denied")));
+  assert.ok(!advancedErrors.some((e) => e.includes("TN-IDEMPOTENT-RETRY") && e.includes("derived outcome")));
+  assert.deepEqual(validateTenderContracts(), []);
+});
+
+test("committed events bind source command, role, exact evidence and unique event identity", () => {
+  for (const mutate of [
+    (d) => { d.events[0].causationId = "61000000-0000-0000-0000-000000000099"; },
+    (d) => { d.events[0].attribution.roleReference = "Owner.CEO"; },
+    (d) => { d.events[0].payload.evidenceRefs[0].fileVersionId = "50000000-0000-0000-0000-000000000099"; },
+    (d) => { d.events[1].eventId = d.events[0].eventId; }
+  ]) {
+    const data = fixture(); mutate(data);
+    assert.notDeepEqual(validateTenderContracts({ overrideFixture: data }), []);
+  }
+});
+
+test("BA-T04/T05: one further configured qualification attempt preserves the failed decision and original file ownership", () => {
+  for (const mutate of [
+    (d) => { d.facts.prequalification.maxAttempts = 1; },
+    (d) => { d.facts.prequalification.resubmissionDeadline = "2026-10-23T08:30:00+03:00"; },
+    (d) => { d.facts.prequalification.attempts[0].status = "Pass"; },
+    (d) => { d.facts.prequalification.attempts[0].failureReason = ""; },
+    (d) => { d.facts.prequalification.attempts[1].evidenceRefs[0].fileVersionId = "50000000-0000-0000-0000-000000000099"; },
+    (d) => { d.facts.qualifications[0].criteriaRef.businessVersion++; },
+    (d) => { d.transitions.find((t) => t.id === "TN-PREQUAL-PASS-ALLOWED").command.qualificationDecision.score++; }
+  ]) {
+    const data = fixture(); mutate(data);
+    const errors = validateTenderContracts({ overrideFixture: data });
+    assert.ok(errors.some((e) => e.includes("TN-PREQUAL-SECOND-ALLOWED") || e.includes("TN-PREQUAL-PASS-ALLOWED") || e.includes("must NOT have")), errors.join("; "));
+  }
+});
+
+test("BA-T07/T08: a third-company appointed Project Director keeps Out of Scope private and a scope change pending", () => {
+  assert.deepEqual(validateTenderContracts(), []);
+  for (const [id, mutate] of [
+    ["TN-CLARIFICATION-1-ALLOWED", (d) => { delete d.facts.clarifications[0].response.reason; }],
+    ["TN-CLARIFICATION-1-ALLOWED", (d) => { d.facts.clarifications[0].response.visibility = "published-addendum"; }],
+    ["TN-CLARIFICATION-1-ALLOWED", (d) => { d.facts.clarificationAppointment.companyId = d.facts.package.ownerCompanyId; }],
+    ["TN-CLARIFICATION-1-ALLOWED", (d) => { d.facts.clarificationAppointment.projectId = "20000000-0000-0000-0000-000000000099"; }],
+    ["TN-CLARIFICATION-1-ALLOWED", (d) => { d.facts.clarifications[0].questionConcurrencyVersion = 2; }],
+    ["TN-CLARIFICATION-2-ALLOWED", (d) => { d.facts.clarifications[1].response.visibility = "published-addendum"; }],
+    ["TN-ADDENDUM-PUBLISH-ALLOWED", (d) => { d.facts.addenda[0].sourceClarificationRef.businessVersion++; }],
+    ["TN-ADDENDUM-PUBLISH-ALLOWED", (d) => { d.facts.addenda[0].affectedEvidenceRefs[0].owningBusinessVersion.recordId = d.facts.package.id; }],
+    ["TN-ADDENDUM-ACK-ALLOWED", (d) => { d.facts.acknowledgements[0].acknowledgedAt = "2026-10-23T08:59:00+03:00"; }]
+  ]) denial(id, mutate);
+});
+
+test("a read-only public projection cannot contain storage pins or sealed financial data", () => {
+  const data = fixture();
+  const issued = projectIssuedTenderDocuments({ facts: data.facts, actorId: "10000000-0000-0000-0000-000000000002" });
+  assert.equal(issued.documents.length, 10);
+  assert.equal(issued.addenda[0].changed_file_version_ids[0], data.facts.addenda[0].affectedEvidenceRefs[0].fileVersionId);
+  assert.deepEqual(projectIssuedTenderDocuments({ facts: data.facts, actorId: "10000000-0000-0000-0000-000000000007" }), issued);
+  assert.equal(projectIssuedTenderDocuments({ facts: data.facts, actorId: "10000000-0000-0000-0000-000000000009" }), null);
+  const serialised = JSON.stringify(issued);
+  for (const forbidden of ["objectVersionId", "checksumSha256", "owningBusinessVersion", "evaluatedAmount", "contractValue", "financialFileVersionId", "price", "amount", "bucket", "signedUrl", "token"]) assert.ok(!serialised.includes(forbidden));
+});
+
+test("BA-T17/C03: Owner counts and two contractor status views derive separately without private values", () => {
+  const data = fixture();
+  const owner = projectTenderStatus({ facts: data.facts, actorId: "10000000-0000-0000-0000-000000000001" });
+  const bidderA = projectTenderStatus({ facts: data.facts, actorId: "10000000-0000-0000-0000-000000000002" });
+  const bidderB = projectTenderStatus({ facts: data.facts, actorId: "10000000-0000-0000-0000-000000000007" });
+  assert.deepEqual(owner.counts, { registered: 2, qualified: 2, disqualified: 0, bidSubmitted: 2, noBidQualified: 0 });
+  assert.equal(bidderA.clarificationIds.length, 2);
+  assert.deepEqual(bidderB.clarificationIds, [data.facts.clarifications[2].questionRef.recordId]);
+  assert.deepEqual(owner.pendingItems, [{ kind: "clarification", recordId: data.facts.clarifications[2].questionRef.recordId, accountableParty: "Design.ProjectDirector", ageMinutes: 95 }]);
+  const missingAck = fixture(); missingAck.facts.acknowledgements.find((item) => item.companyId === "30000000-0000-0000-0000-000000000004").acknowledged = false;
+  assert.ok(projectTenderStatus({ facts: missingAck.facts, actorId: "10000000-0000-0000-0000-000000000001" }).pendingItems.some((item) => item.kind === "addendum" && item.accountableParty === "30000000-0000-0000-0000-000000000004" && item.ageMinutes === 105));
+  assert.equal(bidderB.bidStatus, "submitted");
+  assert.equal(projectTenderStatus({ facts: data.facts, actorId: "10000000-0000-0000-0000-000000000009" }), null);
+  for (const view of [owner, bidderA, bidderB]) for (const forbidden of ["evaluatedAmount", "contractValue", "financialFileVersionId", "objectVersionId", "checksumSha256", "price", "amount"]) assert.ok(!JSON.stringify(view).includes(forbidden));
+  data.facts.grants.find((g) => g.id === "grant-bidder-status").status = "revoked";
+  assert.equal(projectTenderStatus({ facts: data.facts, actorId: "10000000-0000-0000-0000-000000000002" }), null);
+  assert.equal(projectTenderStatus({ facts: data.facts, actorId: "10000000-0000-0000-0000-000000000007" }).bidStatus, "submitted");
+  const noBid = fixture(); noBid.facts.otherBidReceipts = [];
+  assert.equal(projectTenderStatus({ facts: noBid.facts, actorId: "10000000-0000-0000-0000-000000000001" }).counts.noBidQualified, 1);
+  assert.equal(projectTenderStatus({ facts: noBid.facts, actorId: "10000000-0000-0000-0000-000000000007" }).bidStatus, "no-bid");
+  const expired = fixture(); expired.facts.qualifications[0].evidence[0].expiresAt = "2026-10-23T10:40:00+03:00";
+  assert.equal(projectTenderStatus({ facts: expired.facts, actorId: "10000000-0000-0000-0000-000000000002" }).qualification, "not-current");
+  assert.equal(projectTenderStatus({ facts: expired.facts, actorId: "10000000-0000-0000-0000-000000000001" }).counts.qualified, 1);
+  const mislabeled = fixture(); mislabeled.transitions.find((t) => t.id === "TN-CONTRACTOR-STATUS-ALLOWED").expected.status.bidStatus = "no-bid";
+  assert.ok(validateTenderContracts({ overrideFixture: mislabeled }).some((e) => e.includes("status projection is not derived")));
+});
+
+test("standalone OpenAPI examples and public projections validate; privileged fields are rejected", () => {
+  const directory = mkdtempSync(join(tmpdir(), "pl01-tender-api-"));
+  try {
+    const output = join(directory, "tender.json");
+    const cli = fileURLToPath(new URL("../node_modules/@redocly/cli/bin/cli.js", import.meta.url));
+    const spec = fileURLToPath(new URL("../openapi/phases/tender.yaml", import.meta.url));
+    const bundle = spawnSync(process.execPath, [cli, "bundle", spec, "--ext", "json", "--output", output], { encoding: "utf8" });
+    assert.equal(bundle.status, 0, bundle.stderr || bundle.stdout);
+    const api = JSON.parse(readFileSync(output, "utf8"));
+    const ajv = new Ajv2020({ strict: false, allErrors: true }); addFormats(ajv);
+    const validator = (name) => ajv.compile({ $schema: "https://json-schema.org/draft/2020-12/schema", components: { schemas: api.components.schemas }, $ref: `#/components/schemas/${name}` });
+    assert.equal(validator("TenderReadEnvelope")(api.components.examples.TenderRead.value), true);
+    assert.equal(validator("CommandResultEnvelope")(api.components.examples.CommandAccepted.value), true);
+    assert.equal(validator("PublicationGuardErrorEnvelope")(api.components.examples.PublicationBlocked.value), true);
+    const issued = projectIssuedTenderDocuments({ facts: fixture().facts, actorId: "10000000-0000-0000-0000-000000000002" });
+    const validateIssued = validator("IssuedDocuments");
+    assert.equal(validateIssued(issued), true, JSON.stringify(validateIssued.errors));
+    assert.equal(validateIssued({ ...issued, object_version_id: "obj:private" }), false);
+    const validateStatus = validator("TenderStatus");
+    assert.equal(validateStatus(projectTenderStatus({ facts: fixture().facts, actorId: "10000000-0000-0000-0000-000000000001" })), true);
+    assert.equal(validateStatus(projectTenderStatus({ facts: fixture().facts, actorId: "10000000-0000-0000-0000-000000000002" })), true);
+    const validateBid = validator("SealedBidCommand");
+    const bid = { expected_concurrency_version: 1, business_version: 2, technical_file_version_id: fixture().facts.bidFiles.technical.fileVersionId, financial_file_version_id: fixture().facts.bidFiles.financial.fileVersionId };
+    assert.equal(validateBid(bid), true, JSON.stringify(validateBid.errors));
+    for (const field of ["company_id", "server_time", "object_version_id", "price", "amount", "approval"]) assert.equal(validateBid({ ...bid, [field]: "forged" }), false, field);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
 });

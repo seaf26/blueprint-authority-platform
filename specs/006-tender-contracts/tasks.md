@@ -5,5 +5,6 @@
 - [x] Implement deterministic phase validator and focused semantic tests.
 - [x] Define/lint/bundle standalone Tender OpenAPI 3.1 contract.
 - [x] Run focused and inherited regression checks; record evidence for fresh verification.
+- [x] Fresh independent review corrected authority, original Design evidence ownership, qualification and addendum guards, two-bid opening, LOA handoff, retry/event binding and public DTO boundaries; rerun under Node 22 and record exact criterion gaps in verification.md.
 
-Next dependency: serial integrator registers this phase validator/fixture and resolves the exact shared event alternative only if its deliberately closed v2 envelope cannot express a future production need.
+Next dependency: serial integrator registers this phase validator/fixture and standalone API after reviewing the proposed wire mapping. No shared v2 alternative is needed for the current source-reference handoff. Owner review remains required before the story or gate can be marked Done.

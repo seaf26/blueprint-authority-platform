@@ -3,32 +3,688 @@
   "$id": "https://blueprint-authority.local/contracts/tender/v1",
   "title": "Tender phase proposed engineering contracts",
   "$defs": {
-    "Uuid": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
-    "Scope": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef" },
-    "BusinessRef": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
-    "Evidence": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef" },
+    "Uuid": {
+      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+    },
+    "Scope": {
+      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef"
+    },
+    "BusinessRef": {
+      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+    },
+    "Evidence": {
+      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+    },
     "TenderPackage": {
-      "type": "object", "required": ["id", "scope", "businessVersion", "kind", "state", "packageNumber", "complete"],
-      "properties": {"id":{"$ref":"#/$defs/Uuid"},"scope":{"$ref":"#/$defs/Scope"},"businessVersion":{"type":"integer","minimum":1},"kind":{"enum":["full-project","section"]},"state":{"enum":["draft","published","closed"]},"packageNumber":{"type":"string","minLength":1},"complete":{"type":"boolean"}}, "additionalProperties": false
+      "type": "object",
+      "required": [
+        "id",
+        "scope",
+        "businessVersion",
+        "kind",
+        "state",
+        "packageNumber",
+        "ownerCompanyId",
+        "concurrencyVersion",
+        "issuedAt",
+        "prequalificationDeadline",
+        "bidDeadline",
+        "openingScheduledAt",
+        "sectionNumber",
+        "designVersionRefs",
+        "documentVersions",
+        "technicalCriteriaVersion"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "businessVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "kind": {
+          "enum": [
+            "full-project",
+            "section"
+          ]
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "published",
+            "closed"
+          ]
+        },
+        "packageNumber": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ownerCompanyId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "concurrencyVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "prequalificationDeadline": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "bidDeadline": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "openingScheduledAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sectionNumber": {
+          "type": "string",
+          "minLength": 1
+        },
+        "designVersionRefs": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/BusinessRef"
+          }
+        },
+        "documentVersions": {
+          "type": "object",
+          "required": [
+            "boq",
+            "drawings",
+            "specifications",
+            "conditions",
+            "bidBondRules",
+            "penaltyRules"
+          ],
+          "properties": {
+            "boq": {
+              "$ref": "#/$defs/Evidence"
+            },
+            "drawings": {
+              "type": "array",
+              "minItems": 5,
+              "maxItems": 5,
+              "items": {
+                "$ref": "#/$defs/Evidence"
+              }
+            },
+            "specifications": {
+              "$ref": "#/$defs/Evidence"
+            },
+            "conditions": {
+              "$ref": "#/$defs/Evidence"
+            },
+            "bidBondRules": {
+              "$ref": "#/$defs/Evidence"
+            },
+            "penaltyRules": {
+              "$ref": "#/$defs/Evidence"
+            }
+          },
+          "additionalProperties": false
+        },
+        "technicalCriteriaVersion": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
     },
     "TenderRead": {
-      "type":"object", "required":["id","packageNumber","state","businessVersion","scope"],
-      "properties":{"id":{"$ref":"#/$defs/Uuid"},"packageNumber":{"type":"string"},"state":{"enum":["draft","published","closed"]},"businessVersion":{"type":"integer","minimum":1},"scope":{"$ref":"#/$defs/Scope"}}, "additionalProperties":false
+      "type": "object",
+      "required": [
+        "id",
+        "packageNumber",
+        "state",
+        "businessVersion",
+        "scope"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "packageNumber": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "published",
+            "closed"
+          ]
+        },
+        "businessVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        }
+      },
+      "additionalProperties": false
     },
     "TenderCommand": {
-      "type":"object", "required":["commandId","commandType","target","expectedConcurrencyVersion","businessVersion","evidenceRefs","retryKey","inputFingerprint"],
-      "properties":{"commandId":{"$ref":"#/$defs/Uuid"},"commandType":{"enum":["tender.publish","tender.register","tender.prequalification.submit","tender.documents.read","tender.bid.submit","tender.open","tender.recommend","tender.award.approve","tender.loa.accept"]},"target":{"$ref":"#/$defs/BusinessRef"},"expectedConcurrencyVersion":{"type":"integer","minimum":1},"businessVersion":{"type":"integer","minimum":1},"evidenceRefs":{"type":"array","items":{"$ref":"#/$defs/Evidence"}},"retryKey":{"type":"string","minLength":3},"inputFingerprint":{"type":"string","pattern":"^[a-f0-9]{64}$"}}, "additionalProperties":false
+      "type": "object",
+      "required": [
+        "commandId",
+        "commandType",
+        "target",
+        "expectedConcurrencyVersion",
+        "evidenceRefs",
+        "retryKey",
+        "inputFingerprint",
+        "sourceRefs"
+      ],
+      "properties": {
+        "commandId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "commandType": {
+          "enum": [
+            "tender.publish",
+            "tender.register",
+            "tender.documents.read",
+            "tender.bid.submit",
+            "tender.open",
+            "tender.recommend",
+            "tender.award.approve",
+            "tender.loa.accept",
+            "tender.technical.evaluate",
+            "tender.prequalification.submit",
+            "tender.prequalification.evaluate",
+            "tender.clarification.answer",
+            "tender.addendum.publish",
+            "tender.addendum.acknowledge",
+            "tender.status.read"
+          ]
+        },
+        "target": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "expectedConcurrencyVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "evidenceRefs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        },
+        "retryKey": {
+          "type": "string",
+          "minLength": 3
+        },
+        "inputFingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "sourceRefs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BusinessRef"
+          }
+        },
+        "responseIntent": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "OutOfScope",
+                "ScopeChangePending",
+                "Answered"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "qualificationDecision": {
+          "type": "object",
+          "required": [
+            "status",
+            "score",
+            "criteriaRef"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "Pass",
+                "Fail"
+              ]
+            },
+            "score": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "criteriaRef": {
+              "$ref": "#/$defs/BusinessRef"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "technicalDecision": {
+          "type": "object",
+          "required": [
+            "bidRef",
+            "status",
+            "reason"
+          ],
+          "properties": {
+            "bidRef": {
+              "$ref": "#/$defs/BusinessRef"
+            },
+            "status": {
+              "enum": [
+                "Pass",
+                "Fail"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     },
     "TenderResult": {
-      "type":"object", "required":["outcome","resultId","eventId"], "properties":{"outcome":{"enum":["committed","denied","historical-result","conflict"]},"resultId":{"$ref":"#/$defs/Uuid"},"eventId":{"$ref":"#/$defs/Uuid"}}, "additionalProperties":false
+      "type": "object",
+      "required": [
+        "outcome",
+        "resultId",
+        "eventId"
+      ],
+      "properties": {
+        "outcome": {
+          "enum": [
+            "committed",
+            "denied",
+            "historical-result",
+            "conflict"
+          ]
+        },
+        "resultId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "eventId": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "additionalProperties": false
     },
     "TenderTransition": {
-      "type":"object", "required":["id","command","actorId","expected"], "properties":{"id":{"type":"string","pattern":"^TN-[A-Z0-9-]+$"},"command":{"$ref":"#/$defs/TenderCommand"},"actorId":{"$ref":"#/$defs/Uuid"},"expected":{"$ref":"#/$defs/TenderResult"}}, "additionalProperties":false
+      "type": "object",
+      "required": [
+        "id",
+        "command",
+        "actorId",
+        "serverTime",
+        "expected"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^TN-[A-Z0-9-]+$"
+        },
+        "command": {
+          "$ref": "#/$defs/TenderCommand"
+        },
+        "actorId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "expected": {
+          "type": "object",
+          "required": [
+            "outcome",
+            "eventIds",
+            "forbiddenEffects"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "committed",
+                "denied",
+                "historical-result",
+                "conflict",
+                "allowed"
+              ]
+            },
+            "eventIds": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Uuid"
+              }
+            },
+            "forbiddenEffects": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            },
+            "documentFileVersionIds": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Uuid"
+              }
+            },
+            "resultId": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "status": {
+              "$ref": "#/$defs/TenderStatus"
+            },
+            "reason": {
+              "enum": [
+                "BID_DEADLINE_PASSED",
+                "NOT_QUALIFIED",
+                "MISSING_ADDENDUM_ACK",
+                "STALE_VERSION",
+                "INCOMPLETE_BID_FILES",
+                "DUPLICATE_SEALED_BID",
+                "FORBIDDEN"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "serverTime": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
     },
     "TenderCommittedEvent": {
-      "allOf":[
-        {"$ref":"https://blueprint-authority.local/contracts/event-envelope/v2"},
-        {"type":"object","required":["eventType","producer","source","scope","payload"],"properties":{"eventType":{"const":"workflow.transition.committed"},"producer":{"type":"object","required":["name","version"],"properties":{"name":{"const":"tender"},"version":{"const":"1.0.0"}},"additionalProperties":false},"source":{"type":"object","required":["recordType"],"properties":{"recordType":{"enum":["tender.package","tender.bid","tender.opening","tender.recommendation","tender.loa"]}}},"scope":{},"payload":{"type":"object","required":["kind","transition"],"properties":{"kind":{"const":"workflow-transition"},"transition":{"enum":["tender.publish","tender.register","tender.prequalification.submit","tender.bid.submit","tender.open","tender.recommend","tender.award.approve","tender.loa.accept"]}}}}}
+      "allOf": [
+        {
+          "$ref": "https://blueprint-authority.local/contracts/event-envelope/v2"
+        },
+        {
+          "type": "object",
+          "required": [
+            "eventType",
+            "producer",
+            "source",
+            "scope",
+            "payload"
+          ],
+          "properties": {
+            "eventType": {
+              "const": "workflow.transition.committed"
+            },
+            "producer": {
+              "type": "object",
+              "required": [
+                "name",
+                "version"
+              ],
+              "properties": {
+                "name": {
+                  "const": "tender"
+                },
+                "version": {
+                  "const": "1.0.0"
+                }
+              },
+              "additionalProperties": false
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "recordType"
+              ],
+              "properties": {
+                "recordType": {
+                  "enum": [
+                    "tender.package",
+                    "tender.registration",
+                    "tender.bid",
+                    "tender.opening",
+                    "tender.recommendation",
+                    "tender.loa",
+                    "tender.technical-report",
+                    "tender.loa-acceptance",
+                    "tender.qualification-attempt",
+                    "tender.qualification",
+                    "tender.clarification",
+                    "tender.addendum",
+                    "tender.addendum-ack"
+                  ]
+                }
+              }
+            },
+            "scope": {},
+            "payload": {
+              "type": "object",
+              "required": [
+                "kind",
+                "transition"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "workflow-transition"
+                },
+                "transition": {
+                  "enum": [
+                    "tender.publish",
+                    "tender.register",
+                    "tender.prequalification.submit",
+                    "tender.bid.submit",
+                    "tender.open",
+                    "tender.recommend",
+                    "tender.award.approve",
+                    "tender.loa.accept",
+                    "tender.technical.evaluate",
+                    "tender.prequalification.submit",
+                    "tender.prequalification.evaluate",
+                    "tender.clarification.answer",
+                    "tender.addendum.publish",
+                    "tender.addendum.acknowledge"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "TenderStatus": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "audience",
+            "packageId",
+            "stage",
+            "counts",
+            "deadlines",
+            "pendingItems"
+          ],
+          "properties": {
+            "audience": {
+              "const": "owner"
+            },
+            "packageId": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "stage": {
+              "enum": [
+                "draft",
+                "published",
+                "closed"
+              ]
+            },
+            "counts": {
+              "type": "object",
+              "required": [
+                "registered",
+                "qualified",
+                "disqualified",
+                "bidSubmitted",
+                "noBidQualified"
+              ],
+              "properties": {
+                "registered": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "qualified": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "disqualified": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "bidSubmitted": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "noBidQualified": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "deadlines": {
+              "type": "object",
+              "required": [
+                "prequalification",
+                "bid",
+                "opening"
+              ],
+              "properties": {
+                "prequalification": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "bid": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "opening": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "additionalProperties": false
+            },
+            "pendingItems": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "recordId",
+                  "accountableParty",
+                  "ageMinutes"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "clarification",
+                      "addendum"
+                    ]
+                  },
+                  "recordId": {
+                    "$ref": "#/$defs/Uuid"
+                  },
+                  "accountableParty": {
+                    "type": "string",
+                    "minLength": 3
+                  },
+                  "ageMinutes": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "audience",
+            "packageId",
+            "registration",
+            "qualification",
+            "acknowledgedAddendumNumbers",
+            "bidStatus",
+            "clarificationIds"
+          ],
+          "properties": {
+            "audience": {
+              "const": "contractor"
+            },
+            "packageId": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "registration": {
+              "enum": [
+                "none",
+                "registered"
+              ]
+            },
+            "qualification": {
+              "enum": [
+                "none",
+                "Pass",
+                "Fail",
+                "not-current"
+              ]
+            },
+            "acknowledgedAddendumNumbers": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "bidStatus": {
+              "enum": [
+                "submitted",
+                "no-bid"
+              ]
+            },
+            "clarificationIds": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Uuid"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
       ]
     }
   }

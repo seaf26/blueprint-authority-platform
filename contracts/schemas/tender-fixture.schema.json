@@ -1,29 +1,1607 @@
 {
-  "$schema":"https://json-schema.org/draft/2020-12/schema",
-  "$id":"https://blueprint-authority.local/contracts/tender-fixture/v1",
-  "title":"Synthetic deterministic Tender phase fixture",
-  "type":"object",
-  "required":["fixtureId","schemaVersion","synthetic","provenance","facts","events","completedCommands","transitions","unresolvedDependencies"],
-  "properties":{
-    "fixtureId":{"const":"FX-TENDER-001"}, "schemaVersion":{"const":1}, "synthetic":{"const":true},
-    "provenance":{"type":"object","required":["tasks","criteria","decisions"],"properties":{"tasks":{"type":"array","minItems":7,"items":{"type":"string"}},"criteria":{"type":"array","minItems":10,"items":{"type":"string"}},"decisions":{"type":"array","minItems":3,"items":{"type":"string"}}},"additionalProperties":false},
-    "facts":{"type":"object","required":["now","bidDeadline","package","designFreezes","grants","registrations","qualifications","acknowledgements","opening","minutes","comparison","recommendation","loa","evidence"],"properties":{
-      "now":{"type":"string","format":"date-time"},"bidDeadline":{"type":"string","format":"date-time"},"package":{"$ref":"https://blueprint-authority.local/contracts/tender/v1#/$defs/TenderPackage"},
-      "designFreezes":{"type":"array","items":{"type":"object","required":["discipline","scope","current","state","ref"],"properties":{"discipline":{"enum":["Architectural","Structural","MEP","LowCurrent","Civil"]},"scope":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef"},"current":{"type":"boolean"},"state":{"const":"Frozen"},"ref":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"}},"additionalProperties":false}},
-      "grants":{"type":"array","items":{"type":"object","required":["id","actorId","companyId","action","scope","status"],"properties":{"id":{"type":"string"},"actorId":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"},"companyId":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"},"action":{"type":"string"},"scope":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef"},"status":{"enum":["active","revoked","expired"]}},"additionalProperties":false}},
-      "registrations":{"type":"array","items":{"type":"object","required":["companyId","packageId","status"],"properties":{"companyId":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"},"packageId":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"},"status":{"enum":["registered"]}},"additionalProperties":false}},
-      "qualifications":{"type":"array","items":{"type":"object","required":["companyId","packageId","status","attempt","evidenceCurrent"],"properties":{"companyId":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"},"packageId":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"},"status":{"enum":["Pass","Fail"]},"attempt":{"type":"integer","minimum":1},"evidenceCurrent":{"type":"boolean"}},"additionalProperties":false}},
-      "acknowledgements":{"type":"array","items":{"type":"object","required":["companyId","packageId","addendumNumber","acknowledged"],"properties":{"companyId":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"},"packageId":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"},"addendumNumber":{"type":"integer","minimum":1},"acknowledged":{"type":"boolean"}},"additionalProperties":false}},
-      "opening":{"type":"object","required":["configurationPresent","scheduledAt","threshold","actualAttendeeActorIds"],"properties":{"configurationPresent":{"type":"boolean"},"scheduledAt":{"type":"string","format":"date-time"},"threshold":{"type":"integer","minimum":1},"actualAttendeeActorIds":{"type":"array","items":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"}}},"additionalProperties":false},
-      "minutes":{"type":"object","required":["allActualAttendeesSigned","version"],"properties":{"allActualAttendeesSigned":{"type":"boolean"},"version":{"type":"integer","minimum":1}},"additionalProperties":false},
-      "comparison":{"type":"object","required":["final","compliantSamePackage","tieOrSingle","committeeDecisionRecorded"],"properties":{"final":{"type":"boolean"},"compliantSamePackage":{"type":"boolean"},"tieOrSingle":{"type":"boolean"},"committeeDecisionRecorded":{"type":"boolean"}},"additionalProperties":false},
-      "recommendation":{"type":"object","required":["exists","preparedByActorId"],"properties":{"exists":{"type":"boolean"},"preparedByActorId":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"}},"additionalProperties":false},
-      "loa":{"type":"object","required":["companyId","businessVersion","deadline","state","awardReference"],"properties":{"companyId":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"},"businessVersion":{"type":"integer","minimum":1},"deadline":{"type":"string","format":"date-time"},"state":{"enum":["issued","accepted","declined","expired"]},"awardReference":{"type":"string"}},"additionalProperties":false},
-      "evidence":{"type":"array","minItems":1,"items":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"}}
-    },"additionalProperties":false},
-    "events":{"type":"array","minItems":1,"items":{"$ref":"https://blueprint-authority.local/contracts/tender/v1#/$defs/TenderCommittedEvent"}},
-    "completedCommands":{"type":"array","items":{"type":"object","required":["retryKey","inputFingerprint","commandType","actorId","result"],"properties":{"retryKey":{"type":"string"},"inputFingerprint":{"type":"string","pattern":"^[a-f0-9]{64}$"},"commandType":{"type":"string"},"actorId":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"},"result":{"$ref":"https://blueprint-authority.local/contracts/tender/v1#/$defs/TenderResult"}},"additionalProperties":false}},
-    "transitions":{"type":"array","minItems":10,"items":{"type":"object","required":["id","command","actorId","expected"],"properties":{"id":{"type":"string","pattern":"^TN-[A-Z0-9-]+$"},"actorId":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"},"command":{"type":"object","required":["commandType","companyId","businessVersion","serverTime","retryKey","inputFingerprint"],"properties":{"commandType":{"type":"string"},"companyId":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"},"businessVersion":{"type":"integer","minimum":1},"serverTime":{"type":"string","format":"date-time"},"retryKey":{"type":"string"},"inputFingerprint":{"type":"string","pattern":"^[a-f0-9]{64}$"}},"additionalProperties":false},"expected":{"type":"object","required":["outcome","eventIds","forbiddenEffects"],"properties":{"outcome":{"enum":["committed","denied","historical-result","conflict"]},"eventIds":{"type":"array","items":{"$ref":"https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"}},"forbiddenEffects":{"type":"array","minItems":1,"items":{"type":"string"}}},"additionalProperties":false}},"additionalProperties":false}},
-    "unresolvedDependencies":{"type":"array","minItems":1,"items":{"type":"string"}}
-  },"additionalProperties":false
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/tender-fixture/v1",
+  "title": "Synthetic deterministic Tender phase fixture",
+  "type": "object",
+  "required": [
+    "fixtureId",
+    "schemaVersion",
+    "synthetic",
+    "provenance",
+    "facts",
+    "events",
+    "completedCommands",
+    "transitions",
+    "unresolvedDependencies"
+  ],
+  "properties": {
+    "fixtureId": {
+      "const": "FX-TENDER-001"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "synthetic": {
+      "const": true
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "tasks",
+        "criteria",
+        "decisions"
+      ],
+      "properties": {
+        "tasks": {
+          "type": "array",
+          "minItems": 7,
+          "items": {
+            "type": "string"
+          }
+        },
+        "criteria": {
+          "type": "array",
+          "minItems": 10,
+          "items": {
+            "type": "string",
+            "pattern": "^BA-[A-Z0-9]+ AC[1-9][0-9]*$"
+          }
+        },
+        "decisions": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "facts": {
+      "type": "object",
+      "required": [
+        "now",
+        "package",
+        "designFreezes",
+        "grants",
+        "registrations",
+        "qualifications",
+        "acknowledgements",
+        "opening",
+        "minutes",
+        "comparison",
+        "recommendation",
+        "loa",
+        "evidence",
+        "resultRecords",
+        "bidFiles",
+        "addenda",
+        "bidReceipt",
+        "openingRecord",
+        "technicalReport",
+        "awardApproval",
+        "loaAcceptance",
+        "handoff",
+        "authenticatedActorIds",
+        "prequalification",
+        "clarificationDeadline",
+        "clarificationAppointment",
+        "clarifications",
+        "otherBidReceipts",
+        "deniedAttempts"
+      ],
+      "properties": {
+        "now": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "package": {
+          "$ref": "https://blueprint-authority.local/contracts/tender/v1#/$defs/TenderPackage"
+        },
+        "designFreezes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "discipline",
+              "scope",
+              "current",
+              "state",
+              "ref",
+              "drawingCondition"
+            ],
+            "properties": {
+              "discipline": {
+                "enum": [
+                  "Architectural",
+                  "Structural",
+                  "MEP",
+                  "LowCurrent",
+                  "Civil"
+                ]
+              },
+              "scope": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef"
+              },
+              "current": {
+                "type": "boolean"
+              },
+              "state": {
+                "const": "Frozen"
+              },
+              "ref": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "drawingCondition": {
+                "enum": [
+                  "approved",
+                  "blocked"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "actorId",
+              "companyId",
+              "action",
+              "scope",
+              "status",
+              "roleReference"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "actorId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "companyId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "action": {
+                "type": "string"
+              },
+              "scope": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef"
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "revoked",
+                  "expired"
+                ]
+              },
+              "roleReference": {
+                "type": "string",
+                "minLength": 3
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "registrations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "companyId",
+              "packageId",
+              "status",
+              "representativeActorId",
+              "registeredAt",
+              "resultId",
+              "eventId"
+            ],
+            "properties": {
+              "companyId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "packageId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "status": {
+                "enum": [
+                  "registered"
+                ]
+              },
+              "representativeActorId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "registeredAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "resultId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "eventId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "qualifications": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "companyId",
+              "packageId",
+              "status",
+              "attempt",
+              "packageVersion",
+              "decisionRef",
+              "decisionAt",
+              "evidence",
+              "submissionRef",
+              "criteriaRef",
+              "score",
+              "evaluatorActorId"
+            ],
+            "properties": {
+              "companyId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "packageId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "status": {
+                "enum": [
+                  "Pass",
+                  "Fail"
+                ]
+              },
+              "attempt": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "packageVersion": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "decisionRef": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "decisionAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "evidence": {
+                "type": "array",
+                "minItems": 7,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "ref",
+                    "expiresAt"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "companyRegistration",
+                        "projectHistory",
+                        "employeeCount",
+                        "equipment",
+                        "financialStatements",
+                        "solvencyLetter",
+                        "bidBond"
+                      ]
+                    },
+                    "ref": {
+                      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "submissionRef": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "criteriaRef": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "evaluatorActorId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "acknowledgements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "companyId",
+              "packageId",
+              "addendumNumber",
+              "acknowledged",
+              "addendumVersion",
+              "packageVersion",
+              "acknowledgedAt",
+              "ref",
+              "actorId"
+            ],
+            "properties": {
+              "companyId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "packageId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "addendumNumber": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "acknowledged": {
+                "type": "boolean"
+              },
+              "addendumVersion": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "packageVersion": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "acknowledgedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "ref": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "actorId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "opening": {
+          "type": "object",
+          "required": [
+            "configurationPresent",
+            "scheduledAt",
+            "threshold",
+            "actualAttendeeActorIds",
+            "appointedAttendeeActorIds",
+            "appointments"
+          ],
+          "properties": {
+            "configurationPresent": {
+              "type": "boolean"
+            },
+            "scheduledAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "threshold": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "actualAttendeeActorIds": {
+              "type": "array",
+              "items": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              }
+            },
+            "appointedAttendeeActorIds": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              }
+            },
+            "appointments": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "actorId",
+                  "companyId",
+                  "packageId",
+                  "active"
+                ],
+                "properties": {
+                  "actorId": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                  },
+                  "companyId": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                  },
+                  "packageId": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "minutes": {
+          "type": "object",
+          "required": [
+            "version",
+            "signatures",
+            "ref",
+            "openingRef",
+            "packageRef",
+            "openedAt",
+            "actualAttendeeActorIds",
+            "bidLines",
+            "excludedBidRefs",
+            "withdrawnBidRefs",
+            "tiedBidRefs"
+          ],
+          "properties": {
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "signatures": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "actorId",
+                  "version",
+                  "companyId",
+                  "roleReference",
+                  "signedAt"
+                ],
+                "properties": {
+                  "actorId": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "companyId": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                  },
+                  "roleReference": {
+                    "type": "string",
+                    "minLength": 3
+                  },
+                  "signedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "ref": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "openingRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "packageRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "openedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "actualAttendeeActorIds": {
+              "type": "array",
+              "items": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              }
+            },
+            "bidLines": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "bidRef",
+                  "disclosedAmount",
+                  "currency"
+                ],
+                "properties": {
+                  "bidRef": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+                  },
+                  "disclosedAmount": {
+                    "type": "string",
+                    "pattern": "^[0-9]+\\.[0-9]{2}$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "excludedBidRefs": {
+              "type": "array",
+              "items": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              }
+            },
+            "withdrawnBidRefs": {
+              "type": "array",
+              "items": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              }
+            },
+            "tiedBidRefs": {
+              "type": "array",
+              "items": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "comparison": {
+          "type": "object",
+          "required": [
+            "ref",
+            "packageRef",
+            "technicalReportRef",
+            "final",
+            "ranking",
+            "committeeDecisionRef"
+          ],
+          "properties": {
+            "ref": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "packageRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "technicalReportRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "final": {
+              "type": "boolean"
+            },
+            "ranking": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "bidRef",
+                  "companyId",
+                  "packageRef",
+                  "technicalStatus",
+                  "rank",
+                  "evaluatedAmount",
+                  "currency"
+                ],
+                "properties": {
+                  "bidRef": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+                  },
+                  "companyId": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                  },
+                  "packageRef": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+                  },
+                  "technicalStatus": {
+                    "enum": [
+                      "Pass",
+                      "Fail"
+                    ]
+                  },
+                  "rank": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "evaluatedAmount": {
+                    "type": "string",
+                    "pattern": "^[0-9]+\\.[0-9]{2}$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "exclusionReason": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "committeeDecisionRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            }
+          },
+          "additionalProperties": false
+        },
+        "recommendation": {
+          "type": "object",
+          "required": [
+            "ref",
+            "packageRef",
+            "minutesRef",
+            "comparisonRef",
+            "selectedBidRef",
+            "preparedByActorId",
+            "writtenJustification",
+            "submittedAt"
+          ],
+          "properties": {
+            "ref": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "packageRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "minutesRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "comparisonRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "selectedBidRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "preparedByActorId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "writtenJustification": {
+              "type": "string",
+              "minLength": 1
+            },
+            "submittedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false
+        },
+        "loa": {
+          "type": "object",
+          "required": [
+            "id",
+            "companyId",
+            "businessVersion",
+            "deadline",
+            "state",
+            "packageId",
+            "awardRef",
+            "recommendationRef",
+            "selectedBidRef",
+            "packageRef",
+            "sectionNumber",
+            "contractValue",
+            "addendumNumbers",
+            "penaltyRuleFileVersionId",
+            "concurrencyVersion"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "companyId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "businessVersion": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "deadline": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "state": {
+              "enum": [
+                "issued",
+                "accepted",
+                "declined",
+                "expired"
+              ]
+            },
+            "packageId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "awardRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "recommendationRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "selectedBidRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "packageRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "sectionNumber": {
+              "type": "string",
+              "minLength": 1
+            },
+            "contractValue": {
+              "type": "object",
+              "required": [
+                "amount",
+                "currency"
+              ],
+              "properties": {
+                "amount": {
+                  "type": "string",
+                  "pattern": "^[0-9]+\\.[0-9]{2}$"
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "addendumNumbers": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "penaltyRuleFileVersionId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "concurrencyVersion": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+          }
+        },
+        "resultRecords": {
+          "type": "object",
+          "required": [
+            "tender.publish",
+            "tender.register",
+            "tender.bid.submit",
+            "tender.open",
+            "tender.recommend",
+            "tender.loa.accept",
+            "tender.technical.evaluate",
+            "tender.award.approve",
+            "tender.prequalification.submit",
+            "tender.prequalification.evaluate",
+            "tender.addendum.publish",
+            "tender.addendum.acknowledge"
+          ],
+          "properties": {
+            "tender.publish": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "tender.register": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "tender.bid.submit": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "tender.open": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "tender.recommend": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "tender.loa.accept": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "tender.technical.evaluate": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "tender.award.approve": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "tender.prequalification.submit": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "tender.prequalification.evaluate": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "tender.addendum.publish": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "tender.addendum.acknowledge": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            }
+          },
+          "additionalProperties": false
+        },
+        "bidFiles": {
+          "type": "object",
+          "required": [
+            "technical",
+            "financial"
+          ],
+          "properties": {
+            "technical": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+            },
+            "financial": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+            }
+          },
+          "additionalProperties": false
+        },
+        "addenda": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "number",
+              "packageId",
+              "packageVersion",
+              "ref",
+              "issuedAt",
+              "requiredAcknowledgement",
+              "affectedEvidenceRefs",
+              "sourceClarificationRef",
+              "state",
+              "concurrencyVersion"
+            ],
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "packageId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "packageVersion": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "ref": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "issuedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "requiredAcknowledgement": {
+                "type": "boolean"
+              },
+              "affectedEvidenceRefs": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+                }
+              },
+              "supersedesNumber": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "sourceClarificationRef": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "state": {
+                "const": "issued"
+              },
+              "concurrencyVersion": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "bidReceipt": {
+          "type": "object",
+          "required": [
+            "ref",
+            "bidReference",
+            "companyId",
+            "packageRef",
+            "receivedAt",
+            "technicalFileVersionId",
+            "financialFileVersionId",
+            "state"
+          ],
+          "properties": {
+            "ref": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "bidReference": {
+              "type": "string",
+              "minLength": 3
+            },
+            "companyId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "packageRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "receivedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "technicalFileVersionId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "financialFileVersionId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "state": {
+              "const": "sealed"
+            }
+          },
+          "additionalProperties": false
+        },
+        "openingRecord": {
+          "type": "object",
+          "required": [
+            "ref",
+            "packageRef",
+            "chairActorId",
+            "openedAt",
+            "actualAttendeeActorIds",
+            "openedBidRefs"
+          ],
+          "properties": {
+            "ref": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "packageRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "chairActorId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "openedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "actualAttendeeActorIds": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              }
+            },
+            "openedBidRefs": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "technicalReport": {
+          "type": "object",
+          "required": [
+            "ref",
+            "packageRef",
+            "openingRef",
+            "criteriaVersion",
+            "assessments"
+          ],
+          "properties": {
+            "ref": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "packageRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "openingRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "criteriaVersion": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "assessments": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "bidRef",
+                  "status",
+                  "reason",
+                  "evidenceRef"
+                ],
+                "properties": {
+                  "bidRef": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+                  },
+                  "status": {
+                    "enum": [
+                      "Pass",
+                      "Fail"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "evidenceRef": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "awardApproval": {
+          "type": "object",
+          "required": [
+            "ref",
+            "recommendationRef",
+            "approvedByActorId",
+            "approvedAt"
+          ],
+          "properties": {
+            "ref": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "recommendationRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "approvedByActorId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "approvedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false
+        },
+        "loaAcceptance": {
+          "type": "object",
+          "required": [
+            "ref",
+            "issuedLoaRef",
+            "companyId",
+            "actorId",
+            "acceptedAt",
+            "evidenceRef"
+          ],
+          "properties": {
+            "ref": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "issuedLoaRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "companyId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "actorId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "acceptedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "evidenceRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+            }
+          },
+          "additionalProperties": false
+        },
+        "handoff": {
+          "type": "object",
+          "required": [
+            "acceptedLoaRef",
+            "acceptanceRef",
+            "awardRef",
+            "recommendationRef",
+            "companyId",
+            "packageRef",
+            "sectionNumber",
+            "contractValue",
+            "addendumNumbers",
+            "acceptanceEvidenceRef"
+          ],
+          "properties": {
+            "acceptedLoaRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "acceptanceRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "awardRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "recommendationRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "companyId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "packageRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            "sectionNumber": {
+              "type": "string",
+              "minLength": 1
+            },
+            "contractValue": {
+              "type": "object",
+              "required": [
+                "amount",
+                "currency"
+              ],
+              "properties": {
+                "amount": {
+                  "type": "string",
+                  "pattern": "^[0-9]+\\.[0-9]{2}$"
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "addendumNumbers": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "acceptanceEvidenceRef": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+            }
+          },
+          "additionalProperties": false
+        },
+        "authenticatedActorIds": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+          }
+        },
+        "prequalification": {
+          "type": "object",
+          "required": [
+            "packageId",
+            "initialDeadline",
+            "resubmissionDeadline",
+            "maxAttempts",
+            "requiredEvidenceKinds",
+            "attempts"
+          ],
+          "properties": {
+            "packageId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "initialDeadline": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "resubmissionDeadline": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "maxAttempts": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "requiredEvidenceKinds": {
+              "type": "array",
+              "minItems": 7,
+              "items": {
+                "enum": [
+                  "companyRegistration",
+                  "projectHistory",
+                  "employeeCount",
+                  "equipment",
+                  "financialStatements",
+                  "solvencyLetter",
+                  "bidBond"
+                ]
+              }
+            },
+            "attempts": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "ref",
+                  "companyId",
+                  "packageId",
+                  "attempt",
+                  "submittedAt",
+                  "status",
+                  "evidenceRefs"
+                ],
+                "properties": {
+                  "ref": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+                  },
+                  "companyId": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                  },
+                  "packageId": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                  },
+                  "attempt": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "submittedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "status": {
+                    "enum": [
+                      "Submitted",
+                      "Fail",
+                      "Pass"
+                    ]
+                  },
+                  "evidenceRefs": {
+                    "type": "array",
+                    "minItems": 7,
+                    "items": {
+                      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+                    }
+                  },
+                  "decisionRef": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+                  },
+                  "failureReason": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "clarificationDeadline": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "clarificationAppointment": {
+          "type": "object",
+          "required": [
+            "actorId",
+            "companyId",
+            "projectId",
+            "packageId",
+            "phase",
+            "active"
+          ],
+          "properties": {
+            "actorId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "companyId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "projectId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "packageId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "phase": {
+              "const": "Tender"
+            },
+            "active": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "clarifications": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "questionRef",
+              "packageRef",
+              "requesterCompanyId",
+              "requesterActorId",
+              "askedAt",
+              "questionText",
+              "sourceFileVersionId",
+              "questionConcurrencyVersion"
+            ],
+            "properties": {
+              "questionRef": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "packageRef": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "requesterCompanyId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "requesterActorId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "askedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "questionText": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceFileVersionId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "response": {
+                "type": "object",
+                "required": [
+                  "ref",
+                  "status",
+                  "authorActorId",
+                  "authorCompanyId",
+                  "respondedAt",
+                  "visibility"
+                ],
+                "properties": {
+                  "ref": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+                  },
+                  "status": {
+                    "enum": [
+                      "OutOfScope",
+                      "ScopeChangePending",
+                      "Answered"
+                    ]
+                  },
+                  "authorActorId": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                  },
+                  "authorCompanyId": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                  },
+                  "respondedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "visibility": {
+                    "enum": [
+                      "requester-only",
+                      "published-addendum"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "publishedAddendumNumber": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "requiredAddendumNumber": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "additionalProperties": false
+              },
+              "questionConcurrencyVersion": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "otherBidReceipts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "ref",
+              "bidReference",
+              "companyId",
+              "packageRef",
+              "receivedAt",
+              "technicalFileVersionId",
+              "financialFileVersionId",
+              "state"
+            ],
+            "properties": {
+              "ref": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "bidReference": {
+                "type": "string",
+                "minLength": 3
+              },
+              "companyId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "packageRef": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "receivedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "technicalFileVersionId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "financialFileVersionId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "state": {
+                "const": "sealed"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "deniedAttempts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "commandId",
+              "actorId",
+              "companyId",
+              "target",
+              "attemptedAt",
+              "reason"
+            ],
+            "properties": {
+              "commandId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "actorId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "companyId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "target": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "attemptedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "reason": {
+                "enum": [
+                  "BID_DEADLINE_PASSED",
+                  "NOT_QUALIFIED",
+                  "MISSING_ADDENDUM_ACK",
+                  "STALE_VERSION",
+                  "INCOMPLETE_BID_FILES",
+                  "DUPLICATE_SEALED_BID",
+                  "FORBIDDEN"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/tender/v1#/$defs/TenderCommittedEvent"
+      }
+    },
+    "completedCommands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "retryKey",
+          "inputFingerprint",
+          "commandType",
+          "actorId",
+          "result",
+          "target",
+          "commandId",
+          "expectedConcurrencyVersion",
+          "evidenceRefs",
+          "sourceRefs"
+        ],
+        "properties": {
+          "retryKey": {
+            "type": "string"
+          },
+          "inputFingerprint": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "commandType": {
+            "type": "string"
+          },
+          "actorId": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+          },
+          "result": {
+            "$ref": "https://blueprint-authority.local/contracts/tender/v1#/$defs/TenderResult"
+          },
+          "target": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+          },
+          "commandId": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+          },
+          "expectedConcurrencyVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "evidenceRefs": {
+            "type": "array",
+            "items": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+            }
+          },
+          "sourceRefs": {
+            "type": "array",
+            "items": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "transitions": {
+      "type": "array",
+      "minItems": 10,
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/tender/v1#/$defs/TenderTransition"
+      }
+    },
+    "unresolvedDependencies": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
 }
