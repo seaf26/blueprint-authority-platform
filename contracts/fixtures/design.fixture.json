@@ -30,7 +30,10 @@
       "BA-D08 AC1-4",
       "BA-D09 AC1-4",
       "BA-D10 AC1-4",
-      "BA-D11 AC1-4",
+      "BA-D11 AC1",
+      "BA-D11 AC2",
+      "BA-D11 AC3",
+      "BA-D11 AC4",
       "BA-D13 AC1-4",
       "BA-D14 AC1-4",
       "BA-D17 AC3-4",
@@ -718,6 +721,72 @@
           "grantVersion": 4,
           "projectionVersion": 2
         }
+      },
+      {
+        "ref": {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 5
+        },
+        "scope": {
+          "projectId": "20000000-0000-4000-8000-000000000001",
+          "companyId": "30000000-0000-4000-8000-000000000001"
+        },
+        "discipline": "architectural",
+        "drawingNumber": "ARC-101",
+        "state": "approved",
+        "revisions": [
+          {
+            "drawingId": "11000000-0000-4000-8000-000000000001",
+            "revisionId": "12000000-0000-4000-8000-000000000005",
+            "revisionCode": "P",
+            "businessVersion": 5,
+            "sourceEvidence": {
+              "fileVersionId": "13000000-0000-4000-8000-000000000005",
+              "fileId": "14000000-0000-4000-8000-000000000005",
+              "objectVersionId": "object-version-5",
+              "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000005",
+              "scope": {
+                "projectId": "20000000-0000-4000-8000-000000000001",
+                "companyId": "30000000-0000-4000-8000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "design.drawing-revision",
+                "recordId": "10000000-0000-4000-8000-000000000001",
+                "businessVersion": 5
+              }
+            }
+          }
+        ],
+        "currentRevision": {
+          "drawingId": "11000000-0000-4000-8000-000000000001",
+          "revisionId": "12000000-0000-4000-8000-000000000005",
+          "revisionCode": "P",
+          "businessVersion": 5,
+          "sourceEvidence": {
+            "fileVersionId": "13000000-0000-4000-8000-000000000005",
+            "fileId": "14000000-0000-4000-8000-000000000005",
+            "objectVersionId": "object-version-5",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000005",
+            "scope": {
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "design.drawing-revision",
+              "recordId": "10000000-0000-4000-8000-000000000001",
+              "businessVersion": 5
+            }
+          }
+        },
+        "versions": {
+          "recordVersion": 5,
+          "concurrencyVersion": 5,
+          "businessVersion": 5,
+          "settingsVersion": 3,
+          "grantVersion": 4,
+          "projectionVersion": 2
+        }
       }
     ],
     "grants": [
@@ -851,6 +920,18 @@
           "projectId": "20000000-0000-4000-8000-000000000001"
         },
         "action": "design.transmittal.receive",
+        "status": "active",
+        "version": 4
+      },
+      {
+        "grantId": "40000000-0000-4000-8000-000000000012",
+        "actorId": "50000000-0000-4000-8000-000000000004",
+        "companyId": "30000000-0000-4000-8000-000000000002",
+        "role": "owner-ceo",
+        "scope": {
+          "projectId": "20000000-0000-4000-8000-000000000001"
+        },
+        "action": "design.ceo.reject",
         "status": "active",
         "version": 4
       }
@@ -1082,6 +1163,12 @@
       {
         "recordId": "10000000-0000-4000-8000-000000000001",
         "revisionId": "12000000-0000-4000-8000-000000000009",
+        "state": "recorded",
+        "actorId": "50000000-0000-4000-8000-000000000003"
+      },
+      {
+        "recordId": "10000000-0000-4000-8000-000000000001",
+        "revisionId": "12000000-0000-4000-8000-000000000005",
         "state": "recorded",
         "actorId": "50000000-0000-4000-8000-000000000003"
       }
@@ -1536,6 +1623,17 @@
         "ceoActorId": "50000000-0000-4000-8000-000000000004",
         "technicalSignerId": "50000000-0000-4000-8000-000000000003",
         "state": "approved"
+      },
+      {
+        "recordRef": {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 5
+        },
+        "revisionId": "12000000-0000-4000-8000-000000000005",
+        "ceoActorId": "50000000-0000-4000-8000-000000000004",
+        "technicalSignerId": "50000000-0000-4000-8000-000000000003",
+        "state": "approved"
       }
     ],
     "freezeResults": [
@@ -1612,6 +1710,29 @@
           "freezeActorId": "50000000-0000-4000-8000-000000000005",
           "frozenAt": "2026-10-23T08:03:00Z"
         }
+      }
+    ],
+    "rejections": [
+      {
+        "sourceRef": {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 8
+        },
+        "revisionId": "12000000-0000-4000-8000-000000000002",
+        "reason": "Structural coordination mismatch; revise this exact issue.",
+        "actorId": "50000000-0000-4000-8000-000000000004",
+        "technicalSignerId": "50000000-0000-4000-8000-000000000003",
+        "recordedAt": "2026-10-23T08:06:00Z",
+        "status": "rejected",
+        "returnCompanyId": "30000000-0000-4000-8000-000000000001",
+        "priorApprovalRefs": [
+          {
+            "recordType": "design.drawing-revision",
+            "recordId": "10000000-0000-4000-8000-000000000001",
+            "businessVersion": 5
+          }
+        ]
       }
     ]
   },
@@ -2015,6 +2136,79 @@
           "businessVersion": 1
         }
       }
+    },
+    {
+      "eventId": "70000000-0000-4000-8000-000000000025",
+      "eventType": "workflow.transition.committed",
+      "schemaVersion": 2,
+      "producer": {
+        "name": "design",
+        "version": "1.0.0"
+      },
+      "source": {
+        "recordType": "design.drawing-revision",
+        "recordId": "10000000-0000-4000-8000-000000000001",
+        "businessVersion": 8
+      },
+      "scope": {
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000001"
+      },
+      "occurredAt": "2026-10-23T08:06:00Z",
+      "recordedAt": "2026-10-23T08:06:01Z",
+      "attribution": {
+        "actorId": "50000000-0000-4000-8000-000000000004",
+        "organisationId": "30000000-0000-4000-8000-000000000001",
+        "roleReference": "owner-ceo"
+      },
+      "correlationId": "71000000-0000-4000-8000-000000000025",
+      "causationId": "80000000-0000-4000-8000-000000000025",
+      "payload": {
+        "kind": "workflow-transition",
+        "transition": "design.ceo.reject",
+        "result": {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 8
+        },
+        "evidenceRefs": []
+      }
+    },
+    {
+      "eventId": "70000000-0000-4000-8000-000000000026",
+      "eventType": "workflow.notification.requested",
+      "schemaVersion": 2,
+      "producer": {
+        "name": "design",
+        "version": "1.0.0"
+      },
+      "source": {
+        "recordType": "design.drawing-revision",
+        "recordId": "10000000-0000-4000-8000-000000000001",
+        "businessVersion": 8
+      },
+      "scope": {
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000001"
+      },
+      "occurredAt": "2026-10-23T08:06:00Z",
+      "recordedAt": "2026-10-23T08:06:01Z",
+      "attribution": {
+        "actorId": "50000000-0000-4000-8000-000000000004",
+        "organisationId": "30000000-0000-4000-8000-000000000002",
+        "roleReference": "owner-ceo"
+      },
+      "correlationId": "71000000-0000-4000-8000-000000000026",
+      "causationId": "80000000-0000-4000-8000-000000000025",
+      "payload": {
+        "kind": "workflow-notification",
+        "requiredAction": "design.revise-rejected-drawing",
+        "sourceRecord": {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 8
+        }
+      }
     }
   ],
   "completedCommands": [
@@ -2068,6 +2262,19 @@
         "forbiddenEffects": [
           "no duplicate committed event"
         ]
+      },
+      "publicRequest": {
+        "commandId": "80000000-0000-4000-8000-000000000001",
+        "commandType": "design.signoff.record",
+        "target": {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 7
+        },
+        "expectedConcurrencyVersion": 7,
+        "fileVersionIds": [],
+        "retryKey": "design-signoff-001",
+        "revisionId": "12000000-0000-4000-8000-000000000001"
       }
     },
     {
@@ -2102,6 +2309,19 @@
           "no mutation",
           "no event"
         ]
+      },
+      "publicRequest": {
+        "commandId": "80000000-0000-4000-8000-000000000003",
+        "commandType": "design.signoff.record",
+        "target": {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 7
+        },
+        "expectedConcurrencyVersion": 7,
+        "fileVersionIds": [],
+        "retryKey": "design-signoff-001",
+        "revisionId": "12000000-0000-4000-8000-000000000001"
       }
     },
     {
@@ -2135,12 +2355,26 @@
         "forbiddenEffects": [
           "no unrelated revision mutation"
         ]
+      },
+      "publicRequest": {
+        "commandId": "80000000-0000-4000-8000-000000000004",
+        "commandType": "design.signoff.record",
+        "target": {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 7
+        },
+        "expectedConcurrencyVersion": 7,
+        "fileVersionIds": [],
+        "revisionId": "12000000-0000-4000-8000-000000000001"
       }
     },
     {
       "id": "DES-CEO-APPROVAL",
       "sourceRefs": [
-        "BA-D11 AC1-4"
+        "BA-D11 AC1",
+        "BA-D11 AC2",
+        "BA-D11 AC4"
       ],
       "command": {
         "commandId": "80000000-0000-4000-8000-000000000002",
@@ -2168,6 +2402,18 @@
         "forbiddenEffects": [
           "approval does not freeze"
         ]
+      },
+      "publicRequest": {
+        "commandId": "80000000-0000-4000-8000-000000000002",
+        "commandType": "design.ceo.approve",
+        "target": {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 8
+        },
+        "expectedConcurrencyVersion": 8,
+        "fileVersionIds": [],
+        "revisionId": "12000000-0000-4000-8000-000000000002"
       }
     },
     {
@@ -2232,6 +2478,17 @@
         "forbiddenEffects": [
           "consultant cannot close"
         ]
+      },
+      "publicRequest": {
+        "commandId": "80000000-0000-4000-8000-000000000008",
+        "commandType": "design.comment.close",
+        "target": {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 7
+        },
+        "expectedConcurrencyVersion": 7,
+        "fileVersionIds": []
       }
     },
     {
@@ -2264,6 +2521,18 @@
           "no stale mutation",
           "no event"
         ]
+      },
+      "publicRequest": {
+        "commandId": "80000000-0000-4000-8000-000000000009",
+        "commandType": "design.signoff.record",
+        "target": {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 7
+        },
+        "expectedConcurrencyVersion": 6,
+        "fileVersionIds": [],
+        "revisionId": "12000000-0000-4000-8000-000000000001"
       }
     },
     {
@@ -2295,6 +2564,18 @@
         "forbiddenEffects": [
           "no different-revision signoff"
         ]
+      },
+      "publicRequest": {
+        "commandId": "80000000-0000-4000-8000-000000000010",
+        "commandType": "design.signoff.record",
+        "target": {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 6
+        },
+        "expectedConcurrencyVersion": 7,
+        "fileVersionIds": [],
+        "revisionId": "12000000-0000-4000-8000-000000000006"
       }
     },
     {
@@ -2328,6 +2609,17 @@
         "forbiddenEffects": [
           "frozen membership immutable"
         ]
+      },
+      "publicRequest": {
+        "commandId": "80000000-0000-4000-8000-000000000011",
+        "commandType": "design.discipline.freeze",
+        "target": {
+          "recordType": "design.discipline-package",
+          "recordId": "00000201-0000-4000-8000-000000000001",
+          "businessVersion": 1
+        },
+        "expectedConcurrencyVersion": 1,
+        "fileVersionIds": []
       }
     },
     {
@@ -2359,6 +2651,18 @@
         "forbiddenEffects": [
           "no formal architectural submission"
         ]
+      },
+      "publicRequest": {
+        "commandId": "80000000-0000-4000-8000-000000000012",
+        "commandType": "design.drawing.submit",
+        "target": {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 6
+        },
+        "expectedConcurrencyVersion": 6,
+        "fileVersionIds": [],
+        "revisionId": "12000000-0000-4000-8000-000000000006"
       }
     },
     {
@@ -2412,6 +2716,19 @@
         "notificationEventIds": [
           "70000000-0000-4000-8000-000000000024"
         ]
+      },
+      "publicRequest": {
+        "commandId": "80000000-0000-4000-8000-000000000020",
+        "commandType": "design.transmittal.issue",
+        "target": {
+          "recordType": "design.transmittal",
+          "recordId": "00000301-0000-4000-8000-000000000001",
+          "businessVersion": 1
+        },
+        "expectedConcurrencyVersion": 1,
+        "fileVersionIds": [
+          "13000000-0000-4000-8000-000000000201"
+        ]
       }
     },
     {
@@ -2461,6 +2778,19 @@
         "forbiddenEffects": [
           "no unrelated source mutation"
         ]
+      },
+      "publicRequest": {
+        "commandId": "80000000-0000-4000-8000-000000000021",
+        "commandType": "design.comment.resolve",
+        "target": {
+          "recordType": "design.comment",
+          "recordId": "00000402-0000-4000-8000-000000000001",
+          "businessVersion": 1
+        },
+        "expectedConcurrencyVersion": 1,
+        "fileVersionIds": [
+          "13000000-0000-4000-8000-000000000201"
+        ]
       }
     },
     {
@@ -2494,6 +2824,17 @@
         "forbiddenEffects": [
           "no unrelated source mutation"
         ]
+      },
+      "publicRequest": {
+        "commandId": "80000000-0000-4000-8000-000000000022",
+        "commandType": "design.comment.close",
+        "target": {
+          "recordType": "design.comment",
+          "recordId": "00000403-0000-4000-8000-000000000001",
+          "businessVersion": 1
+        },
+        "expectedConcurrencyVersion": 1,
+        "fileVersionIds": []
       }
     },
     {
@@ -2530,6 +2871,67 @@
           "sent time remains unchanged",
           "no automatic approval"
         ]
+      },
+      "publicRequest": {
+        "commandId": "80000000-0000-4000-8000-000000000023",
+        "commandType": "design.transmittal.receive",
+        "target": {
+          "recordType": "design.transmittal",
+          "recordId": "00000301-0000-4000-8000-000000000001",
+          "businessVersion": 2
+        },
+        "expectedConcurrencyVersion": 2,
+        "fileVersionIds": []
+      }
+    },
+    {
+      "id": "DES-CEO-REJECTION-WITH-REASON",
+      "sourceRefs": [
+        "BA-D11 AC3",
+        "BA-D11 AC4"
+      ],
+      "command": {
+        "commandId": "80000000-0000-4000-8000-000000000025",
+        "commandType": "design.ceo.reject",
+        "target": {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 8
+        },
+        "expectedConcurrencyVersion": 8,
+        "businessVersion": {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 8
+        },
+        "evidenceRefs": []
+      },
+      "actorId": "50000000-0000-4000-8000-000000000004",
+      "grantId": "40000000-0000-4000-8000-000000000012",
+      "expected": {
+        "outcome": "committed",
+        "eventIds": [
+          "70000000-0000-4000-8000-000000000025"
+        ],
+        "notificationEventIds": [
+          "70000000-0000-4000-8000-000000000026"
+        ],
+        "forbiddenEffects": [
+          "prior approval and sign-off remain immutable"
+        ]
+      },
+      "publicRequest": {
+        "commandId": "80000000-0000-4000-8000-000000000025",
+        "commandType": "design.ceo.reject",
+        "target": {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 8
+        },
+        "expectedConcurrencyVersion": 8,
+        "fileVersionIds": [],
+        "revisionId": "12000000-0000-4000-8000-000000000002",
+        "reason": "Structural coordination mismatch; revise this exact issue."
       }
     }
   ],

@@ -9,13 +9,13 @@ Node binary: `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node` (v22.23.2).
 | Check | Result |
 | --- | --- |
 | `node contracts/scripts/validate-design.mjs` | Passed |
-| `node --test contracts/scripts/validate-design.test.mjs` | 21/21 passed |
+| `node --test contracts/scripts/validate-design.test.mjs` | 23/23 passed |
 | `node --test contracts/scripts/validate-contracts.test.mjs` | Inherited 64/64 passed |
 | `node --test contracts/scripts/validate-workflow-common.test.mjs` | 13/13 passed |
 | `node contracts/scripts/validate-contracts.mjs` | Passed |
 | `node contracts/scripts/validate-api-contracts.mjs` | Passed |
 | Redocly lint + dereferenced bundle of `contracts/openapi/phases/design.yaml` | Passed |
-| Public command examples and JSON/OpenAPI command enum/key parity | Passed, 3 examples |
+| Public command examples and JSON/OpenAPI command enum/key parity | Passed, 9 operation-specific examples; missing rejection reason/revision and wrong route action rejected |
 | `npm run lint:openapi --prefix contracts` using Node 22 | Passed; inherited health 4XX warning |
 | `git diff --check` | Passed |
 
@@ -23,7 +23,7 @@ Node binary: `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node` (v22.23.2).
 
 - `ISSUE` = `DES-NONEMPTY-ISSUE`, `DES-OWNER-RECEIPT`, plus the tests “issue needs nonempty exact revisions”, “issued package survives later source changes”, and “Owner receipt is distinct”. The full internal FileVersion pins remain on normalized commands and v2 events; public DTOs expose only FileVersion IDs.
 - `COMMENT` = `DES-RESPONSE-AND-CORRECTION`, `DES-ASSIGNED-OWNER-CLOSE`, and the “resolve requires both response” test.
-- `APPROVE` = `DES-MAJOR-BLOCKS-SIGNOFF`, `DES-CEO-APPROVAL`, `DES-SIGNOFF-HISTORICAL-RETRY`, and sign-off/CEO, appointment, version, and retry tests.
+- `APPROVE` = `DES-MAJOR-BLOCKS-SIGNOFF`, `DES-CEO-APPROVAL`, `DES-CEO-REJECTION-WITH-REASON`, `DES-SIGNOFF-HISTORICAL-RETRY`, and sign-off/CEO, appointment, version, public-request, and retry tests. Rejection's reason and revision selector are public inputs; the decision record, prior approval ref, exact signer and Consultant revision request are server facts/events.
 - `FREEZE` = `DES-FREEZE-COMPLETE-REGISTER`, an exact immutable `freezeResults` snapshot, `deriveTenderReadiness`, and complete-register/all-five tests. Tender must recheck this output against authoritative current packages at publication commit, including a section tender. `freezeRefs` returns five distinct package refs, exact public revision IDs and application FileVersion IDs only when ready.
 - `HANDOFF` = `deriveApprovedRevisionHandoff`: approved exact drawing/revision, technical signer, different CEO actor, and Closed Major refs for Contracts. The endpoint and runtime implementation are downstream work.
 - `CONCEPT` = `DES-CONCEPT-GATE-BLOCKS-SUBMISSION` and enabled/disabled concept test.
@@ -74,8 +74,8 @@ Node binary: `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node` (v22.23.2).
 | BA-D10 AC4 | `APPROVE`: wrong assignment/version and stale command deny | D-05 | Modeled |
 | BA-D11 AC1 | Signed-off exact revision fact; CEO queue/read history absent | D-05 | Partial |
 | BA-D11 AC2 | `APPROVE`: current assigned CEO, prior signoff, distinct actors and exact revision; stamp persistence absent | D-05 | Partial |
-| BA-D11 AC3 | Rejection reason/return/notification not modeled | D-05 | Uncovered |
-| BA-D11 AC4 | `APPROVE`: missing signoff or CEO assignment denies | D-05 | Modeled |
+| BA-D11 AC3 | `APPROVE`: nonblank reason and exact revision required; rejection decision retains earlier approval and sign-off refs and requests Consultant revision; delivery/queue/persistence absent | D-05 | Partial |
+| BA-D11 AC4 | `APPROVE`: missing signoff, CEO assignment, current grant or distinct signer denies approval/rejection | D-05 | Modeled |
 | BA-D12 AC1–4 | Coordination blocker lifecycle remains outside this slice | D-06 | Uncovered |
 | BA-D13 AC1 | `FREEZE`: complete authoritative register, Approved current drawings, Closed Majors, exact included refs, actor event | D-05/G1 | Modeled |
 | BA-D13 AC2 | `FREEZE`: unapproved drawing or nonClosed Major denies; blocker listing response absent | D-05/G1 | Partial |
@@ -109,7 +109,7 @@ G2 downstream is partial: `HANDOFF` supplies exact approved revision, Closed Maj
 
 ## Current limits and interface notes
 
-`validateDesign({ overrideFixture?: object })` is the standalone validator; override is a shallow top-level merge. `deriveTenderReadiness(facts)` returns `{ ready, missing, freezeRefs }`; Tender must re-read and recheck on publication. `deriveApprovedRevisionHandoff(facts, drawingRef)` returns a closed approval summary for Contracts or `null`. `projectDesignEvent(event)` returns a closed browser projection; it is not raw event v2. The internal normalized `DesignCommand` and v2 event retain full FileVersion pins, including opaque object version and checksum. Public `DesignCommandWire` accepts application FileVersion IDs and exact target/version only; the server must resolve them to authoritative pins and compute the input fingerprint. No public response or projection includes private storage data.
+`validateDesign({ overrideFixture?: object })` is the standalone validator; override is a shallow top-level merge. `deriveTenderReadiness(facts)` returns `{ ready, missing, freezeRefs }`; Tender must re-read and recheck on publication. `deriveApprovedRevisionHandoff(facts, drawingRef)` returns a closed approval summary for Contracts or `null`. `projectDesignEvent(event)` returns a closed browser projection; it is not raw event v2. The internal normalized `DesignCommand` and v2 event retain full FileVersion pins, including opaque object version and checksum. Public `DesignCommandWire` accepts application FileVersion IDs and exact target/version, and requires `revisionId` for drawing decisions plus a nonblank `reason` for CEO rejection. The server resolves source pins, checks the route/target relationship, and computes the input fingerprint including the reason. A rejection reason is recorded in phase-owned decision facts and is not a caller-selected authority or state. No public response or projection includes private storage data.
 
 `ScopeRef.companyId` in the shared workflow shape is treated as record scope in this candidate. It is not proof that the actor belongs to that company. Authority comes from the current actor grant's companyId, active appointment and project party match. Consultant issue and Owner receipt/signoff in one project use distinct legitimate companies; the wrong-company appointment test denies. The exact scope and event attribution membership mapping remain a proposed integration clarification, not an accepted shared change.
 

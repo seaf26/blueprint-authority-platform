@@ -12,6 +12,11 @@ const publicEventSchemaId = "https://blueprint-authority.local/contracts/design/
 const publicCommandSchemaId = "https://blueprint-authority.local/contracts/design/v1#/$defs/PublicDesignCommand";
 const approvedHandoffSchemaId = "https://blueprint-authority.local/contracts/design/v1#/$defs/DesignApprovedRevisionHandoff";
 const readinessSchemaId = "https://blueprint-authority.local/contracts/design/v1#/$defs/DesignTenderReadiness";
+const publicActions = new Set([
+  "design.transmittal.issue", "design.transmittal.receive", "design.comment.resolve",
+  "design.comment.close", "design.signoff.record", "design.ceo.approve",
+  "design.ceo.reject", "design.discipline.freeze", "design.drawing.submit"
+]);
 
 function json(value) { return JSON.parse(readFileSync(value, "utf8")); }
 function refEquals(a, b) { return a?.recordType === b?.recordType && a?.recordId === b?.recordId && a?.businessVersion === b?.businessVersion; }
@@ -54,19 +59,37 @@ export function validatePublicDesignEvent(view) {
   const validate = createValidator().getSchema(publicEventSchemaId);
   return validate(view) ? [] : validate.errors.map((error) => `public event${error.instancePath || "/"}: ${error.message}`);
 }
-export function projectDesignCommand(command) {
+const revisionActions = new Set(["design.signoff.record", "design.ceo.approve", "design.ceo.reject", "design.drawing.submit"]);
+export function projectDesignCommand(command, facts, { reason } = {}) {
+  const revisionId = revisionActions.has(command.commandType) ?
+    recordFor(facts, command.target)?.currentRevision?.revisionId : undefined;
   return {
     commandId: command.commandId,
     commandType: command.commandType,
     target: command.target,
     expectedConcurrencyVersion: command.expectedConcurrencyVersion,
     fileVersionIds: command.evidenceRefs.map((item) => item.fileVersionId),
-    ...(command.retryKey ? { retryKey: command.retryKey } : {})
+    ...(command.retryKey ? { retryKey: command.retryKey } : {}),
+    ...(revisionId ? { revisionId } : {}),
+    ...(reason !== undefined ? { reason } : {})
   };
 }
 export function validatePublicDesignCommand(command) {
   const validate = createValidator().getSchema(publicCommandSchemaId);
   return validate(command) ? [] : validate.errors.map((error) => `public command${error.instancePath || "/"}: ${error.message}`);
+}
+function publicRequestMatches(facts, transition) {
+  const request = transition.publicRequest;
+  if (!request || validatePublicDesignCommand(request).length) return false;
+  const projected = projectDesignCommand(transition.command, facts, { reason: request.reason });
+  return request.commandId === projected.commandId &&
+    request.commandType === projected.commandType &&
+    refEquals(request.target, projected.target) &&
+    request.expectedConcurrencyVersion === projected.expectedConcurrencyVersion &&
+    request.retryKey === projected.retryKey &&
+    request.revisionId === projected.revisionId &&
+    request.reason === projected.reason &&
+    JSON.stringify(request.fileVersionIds ?? []) === JSON.stringify(projected.fileVersionIds);
 }
 
 function createValidator() {
@@ -174,6 +197,7 @@ export function deriveDesignOutcome(fixture, transition) {
   if (!record || !refEquals(command.businessVersion, command.target) ||
       command.expectedConcurrencyVersion !== record.versions.concurrencyVersion ||
       !revisionMatches(record)) return "denied";
+  if (publicActions.has(command.commandType) && !publicRequestMatches(facts, transition)) return "denied";
   if (!authority(facts, transition, record)) return "denied";
   const completed = command.retryKey && fixture.completedCommands.find((item) => item.retryKey === command.retryKey);
   if (completed) return completed.inputFingerprint === command.inputFingerprint &&
@@ -187,10 +211,28 @@ export function deriveDesignOutcome(fixture, transition) {
     return "committed";
   }
   if (command.commandType === "design.ceo.approve" || command.commandType === "design.ceo.reject") {
+    const signoff = facts.signoffs.find((item) => item.revisionId === revisionId &&
+      item.recordId === record.ref.recordId && item.state === "recorded" &&
+      item.actorId !== transition.actorId);
     if (record.state !== "pending-ceo-approval" ||
         !facts.assignments.some((item) => item.actorId === transition.actorId && item.revisionId === revisionId && item.kind === "ceo") ||
-        !facts.signoffs.some((item) => item.revisionId === revisionId && item.recordId === record.ref.recordId &&
-          item.state === "recorded" && item.actorId !== transition.actorId)) return "denied";
+        !signoff) return "denied";
+    if (command.commandType === "design.ceo.reject") {
+      const request = transition.publicRequest;
+      if (request?.revisionId !== revisionId || !request.reason?.trim() ||
+          !facts.rejections.some((item) => refEquals(item.sourceRef, record.ref) &&
+            item.revisionId === revisionId && item.actorId === transition.actorId &&
+            item.technicalSignerId === signoff.actorId && item.reason === request.reason &&
+            item.status === "rejected" &&
+            item.returnCompanyId === facts.projectParties.consultantCompanyId &&
+            item.priorApprovalRefs.every((ref) => {
+              const approved = recordFor(facts, ref);
+              return ref.recordId === record.ref.recordId &&
+                ref.businessVersion < record.ref.businessVersion &&
+                approved?.state === "approved" &&
+                facts.approvals.some((approval) => refEquals(approval.recordRef, ref));
+            }))) return "denied";
+    }
     return "committed";
   }
   if (command.commandType === "design.transmittal.issue") {
@@ -278,11 +320,8 @@ function checkFixture(fixture) {
     if (event.payload.kind === "workflow-notification" && !refEquals(event.payload.sourceRecord, event.source)) errors.push(`events/${event.eventId}: notification differs from source`);
   }
   for (const transition of fixture.transitions) {
-    if (["design.transmittal.issue", "design.transmittal.receive", "design.comment.resolve",
-      "design.comment.close", "design.signoff.record", "design.ceo.approve",
-      "design.discipline.freeze", "design.drawing.submit"].includes(transition.command.commandType) &&
-        validatePublicDesignCommand(projectDesignCommand(transition.command)).length)
-      errors.push(`transitions/${transition.id}: invalid public command projection`);
+    if (publicActions.has(transition.command.commandType) && !publicRequestMatches(fixture.facts, transition))
+      errors.push(`transitions/${transition.id}: public request does not match normalized command and exact revision`);
     const actual = deriveDesignOutcome(fixture, transition);
     if (transition.expected.outcome !== actual) errors.push(`transitions/${transition.id}: derived outcome is ${actual}`);
     if (["denied", "conflict", "unevaluated"].includes(actual) && transition.expected.eventIds.length) errors.push(`transitions/${transition.id}: ${actual} cannot emit an event`);
@@ -314,12 +353,17 @@ function checkFixture(fixture) {
           !refEquals(event.source, transition.command.target) ||
           !refEquals(event.payload.sourceRecord, transition.command.target) ||
           (transition.command.commandType === "design.transmittal.issue" &&
-            event.payload.requiredAction !== "design.review-transmittal"))
+            event.payload.requiredAction !== "design.review-transmittal") ||
+          (transition.command.commandType === "design.ceo.reject" &&
+            event.payload.requiredAction !== "design.revise-rejected-drawing"))
         errors.push(`transitions/${transition.id}: notification does not match committed source`);
     }
     if (transition.command.commandType === "design.transmittal.issue" && actual === "committed" &&
         transition.expected.notificationEventIds?.length !== 1)
       errors.push(`transitions/${transition.id}: issued transmittal requires one Owner review request`);
+    if (transition.command.commandType === "design.ceo.reject" && actual === "committed" &&
+        transition.expected.notificationEventIds?.length !== 1)
+      errors.push(`transitions/${transition.id}: rejection requires one Consultant revision request`);
   }
   for (const completed of fixture.completedCommands) {
     const event = fixture.events.find((item) => item.eventId === completed.result.eventId);

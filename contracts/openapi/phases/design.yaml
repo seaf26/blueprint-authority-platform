@@ -6,9 +6,9 @@ info:
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
-  description: Proposed Design wire contract for modeled issue, comment response/closure, sign-off, CEO approval, and freeze.
-    Server derives actor, company appointment, grant, assignment, scope, source FileVersion metadata, and state. HTTP/persistence
-    are not implemented.
+  description: Proposed Design wire contract for modeled issue, receipt, comment response/closure, sign-off, CEO approval/rejection,
+    concept-gated submission and freeze. The server derives actor, company appointment, grants, assignment, source FileVersion
+    pins and fingerprint. CEO rejection requires a reason and exact revision selector. HTTP/persistence are not implemented.
 servers:
 - url: https://blueprint-authority.local
 paths:
@@ -52,9 +52,16 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DesignCommandWire'
+              allOf:
+              - $ref: '#/components/schemas/DesignCommandWire'
+              - type: object
+                required:
+                - commandType
+                properties:
+                  commandType:
+                    const: design.signoff.record
             examples:
-              des_major_blocks_signoff:
+              design_signoff_record:
                 value:
                   commandId: 80000000-0000-4000-8000-000000000004
                   commandType: design.signoff.record
@@ -64,6 +71,7 @@ paths:
                     businessVersion: 7
                   expectedConcurrencyVersion: 7
                   fileVersionIds: []
+                  revisionId: 12000000-0000-4000-8000-000000000001
       responses:
         '200':
           description: Existing result for an identical, currently authorised retry.
@@ -106,7 +114,25 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DesignCommandWire'
+              allOf:
+              - $ref: '#/components/schemas/DesignCommandWire'
+              - type: object
+                required:
+                - commandType
+                properties:
+                  commandType:
+                    const: design.discipline.freeze
+            examples:
+              design_discipline_freeze:
+                value:
+                  commandId: 80000000-0000-4000-8000-000000000011
+                  commandType: design.discipline.freeze
+                  target:
+                    recordType: design.discipline-package
+                    recordId: 00000201-0000-4000-8000-000000000001
+                    businessVersion: 1
+                  expectedConcurrencyVersion: 1
+                  fileVersionIds: []
       responses:
         '201':
           description: Frozen package result.
@@ -142,9 +168,16 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DesignCommandWire'
+              allOf:
+              - $ref: '#/components/schemas/DesignCommandWire'
+              - type: object
+                required:
+                - commandType
+                properties:
+                  commandType:
+                    const: design.transmittal.issue
             examples:
-              des_nonempty_issue:
+              design_transmittal_issue:
                 value:
                   commandId: 80000000-0000-4000-8000-000000000020
                   commandType: design.transmittal.issue
@@ -195,7 +228,26 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DesignCommandWire'
+              allOf:
+              - $ref: '#/components/schemas/DesignCommandWire'
+              - type: object
+                required:
+                - commandType
+                properties:
+                  commandType:
+                    const: design.comment.resolve
+            examples:
+              design_comment_resolve:
+                value:
+                  commandId: 80000000-0000-4000-8000-000000000021
+                  commandType: design.comment.resolve
+                  target:
+                    recordType: design.comment
+                    recordId: 00000402-0000-4000-8000-000000000001
+                    businessVersion: 1
+                  expectedConcurrencyVersion: 1
+                  fileVersionIds:
+                  - 13000000-0000-4000-8000-000000000201
       responses:
         '200':
           description: Same completed result on a currently authorised exact retry.
@@ -236,7 +288,25 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DesignCommandWire'
+              allOf:
+              - $ref: '#/components/schemas/DesignCommandWire'
+              - type: object
+                required:
+                - commandType
+                properties:
+                  commandType:
+                    const: design.comment.close
+            examples:
+              design_comment_close:
+                value:
+                  commandId: 80000000-0000-4000-8000-000000000022
+                  commandType: design.comment.close
+                  target:
+                    recordType: design.comment
+                    recordId: 00000403-0000-4000-8000-000000000001
+                    businessVersion: 1
+                  expectedConcurrencyVersion: 1
+                  fileVersionIds: []
       responses:
         '200':
           description: Same completed result on a currently authorised exact retry.
@@ -277,7 +347,26 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DesignCommandWire'
+              allOf:
+              - $ref: '#/components/schemas/DesignCommandWire'
+              - type: object
+                required:
+                - commandType
+                properties:
+                  commandType:
+                    const: design.ceo.approve
+            examples:
+              design_ceo_approve:
+                value:
+                  commandId: 80000000-0000-4000-8000-000000000002
+                  commandType: design.ceo.approve
+                  target:
+                    recordType: design.drawing-revision
+                    recordId: 10000000-0000-4000-8000-000000000001
+                    businessVersion: 8
+                  expectedConcurrencyVersion: 8
+                  fileVersionIds: []
+                  revisionId: 12000000-0000-4000-8000-000000000002
       responses:
         '200':
           description: Same completed result on a currently authorised exact retry.
@@ -319,9 +408,16 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DesignCommandWire'
+              allOf:
+              - $ref: '#/components/schemas/DesignCommandWire'
+              - type: object
+                required:
+                - commandType
+                properties:
+                  commandType:
+                    const: design.transmittal.receive
             examples:
-              owner_receipt:
+              design_transmittal_receive:
                 value:
                   commandId: 80000000-0000-4000-8000-000000000023
                   commandType: design.transmittal.receive
@@ -372,7 +468,88 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DesignCommandWire'
+              allOf:
+              - $ref: '#/components/schemas/DesignCommandWire'
+              - type: object
+                required:
+                - commandType
+                properties:
+                  commandType:
+                    const: design.drawing.submit
+            examples:
+              design_drawing_submit:
+                value:
+                  commandId: 80000000-0000-4000-8000-000000000012
+                  commandType: design.drawing.submit
+                  target:
+                    recordType: design.drawing-revision
+                    recordId: 10000000-0000-4000-8000-000000000001
+                    businessVersion: 6
+                  expectedConcurrencyVersion: 6
+                  fileVersionIds: []
+                  revisionId: 12000000-0000-4000-8000-000000000006
+      responses:
+        '200':
+          description: Same completed result on a currently authorised exact retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '201':
+          description: Committed exact-target result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/GuardFailed'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/ceo-reject:
+    post:
+      operationId: rejectDesignRevision
+      summary: Reject an exact technically signed-off revision as assigned Owner CEO.
+      description: A nonblank reason and exact revision selector are required. The rejection remains in decision history,
+        preserves earlier sign-off and approval evidence, and requests Consultant revision without freezing.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/DesignCommandWire'
+              - type: object
+                required:
+                - commandType
+                properties:
+                  commandType:
+                    const: design.ceo.reject
+            examples:
+              design_ceo_reject:
+                value:
+                  commandId: 80000000-0000-4000-8000-000000000025
+                  commandType: design.ceo.reject
+                  target:
+                    recordType: design.drawing-revision
+                    recordId: 10000000-0000-4000-8000-000000000001
+                    businessVersion: 8
+                  expectedConcurrencyVersion: 8
+                  fileVersionIds: []
+                  revisionId: 12000000-0000-4000-8000-000000000002
+                  reason: Structural coordination mismatch; revise this exact issue.
       responses:
         '200':
           description: Same completed result on a currently authorised exact retry.
@@ -543,6 +720,7 @@ components:
           - design.discipline.freeze
           - design.transmittal.receive
           - design.drawing.submit
+          - design.ceo.reject
         target:
           $ref: '#/components/schemas/BusinessVersionRefWire'
         expectedConcurrencyVersion:
@@ -555,7 +733,50 @@ components:
         retryKey:
           type: string
           pattern: ^[A-Za-z][A-Za-z0-9._:-]{2,127}$
+        revisionId:
+          type: string
+          format: uuid
+        reason: &id002
+          type: string
+          minLength: 1
+          maxLength: 2000
+          pattern: \S
       additionalProperties: false
+      allOf:
+      - if:
+          properties:
+            commandType:
+              enum:
+              - design.signoff.record
+              - design.ceo.approve
+              - design.ceo.reject
+              - design.drawing.submit
+          required:
+          - commandType
+        then:
+          required:
+          - revisionId
+          properties:
+            revisionId:
+              type: string
+              format: uuid
+        else:
+          properties:
+            revisionId: false
+      - if:
+          properties:
+            commandType:
+              const: design.ceo.reject
+          required:
+          - commandType
+        then:
+          required:
+          - reason
+          properties:
+            reason: *id002
+        else:
+          properties:
+            reason: false
     DesignReadWire:
       description: Mirrors the proposed DesignRead schema in design-contracts.schema.json.
       type: object
