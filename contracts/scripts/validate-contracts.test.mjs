@@ -3,11 +3,16 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import * as validator from "./validate-contracts.mjs";
+import * as apiValidator from "./validate-api-contracts.mjs";
 
 const { validateContracts } = validator;
 
 function readIdentityProjectFixture() {
   return JSON.parse(readFileSync(new URL("../fixtures/identity-project-access.fixture.json", import.meta.url), "utf8"));
+}
+
+function readIdentityProjectApiFixture() {
+  return JSON.parse(readFileSync(new URL("../fixtures/identity-project-api.fixture.json", import.meta.url), "utf8"));
 }
 
 test("accepted synthetic foundation fixture validates", () => {
@@ -245,4 +250,57 @@ test("Owner portfolio list derives both authorised contracts", () => {
   fixture.scenarios.find((item) => item.id === "SC-OWNER-K1-K2-LIST-ALLOWED").expected.declaredResponse.contractIds.pop();
   const errors = validator.validateIdentityProjectContracts({ overrideFixture: fixture });
   assert.ok(errors.some((error) => error.includes("SC-OWNER-K1-K2-LIST-ALLOWED") && error.includes("derived response")), errors.join("\n"));
+});
+
+test("accepted current-user and permitted-project API fixture validates", () => {
+  assert.deepEqual(apiValidator.validateApiContracts(), []);
+});
+
+test("API fixture rejects a leaked internal project field", () => {
+  const fixture = readIdentityProjectApiFixture();
+  fixture.cases.find((item) => item.id === "API-DETAIL-OWNER-P1").response.body.data.settings = {};
+  const errors = apiValidator.validateApiContracts({ overrideFixture: fixture });
+  assert.ok(errors.some((error) => error.includes("must NOT have additional properties")), errors.join("\n"));
+});
+
+test("API fixture rejects caller-supplied authority state", () => {
+  const fixture = readIdentityProjectApiFixture();
+  fixture.cases.find((item) => item.id === "API-DETAIL-OWNER-P1").request.query.record_state = "SYNTHETIC_STATE_A";
+  const errors = apiValidator.validateApiContracts({ overrideFixture: fixture });
+  assert.ok(errors.some((error) => error.includes("caller-supplied record state")), errors.join("\n"));
+});
+
+test("API fixture rejects an extra unauthorized list project", () => {
+  const fixture = readIdentityProjectApiFixture();
+  fixture.cases.find((item) => item.id === "API-LIST-OWNER-P1").response.body.data.push({ id: "20000000-0000-0000-0000-000000000002", label: "Synthetic Project P2", record_version: 1 });
+  const errors = apiValidator.validateApiContracts({ overrideFixture: fixture });
+  assert.ok(errors.some((error) => error.includes("deduplicated, filtered permitted page")), errors.join("\n"));
+});
+
+test("project visibility deduplicates grants and requires all omitted restrictions", () => {
+  const fixture = readIdentityProjectFixture();
+  const duplicate = structuredClone(fixture.grants[0]);
+  duplicate.id = "30000000-0000-0000-0000-000000000099";
+  fixture.grants.push(duplicate);
+  fixture.accessSnapshots.find((item) => item.id === "SNAP-CURRENT-OWNER-P1").grantIds.push(duplicate.id);
+  const authority = { principalKind: "customer-user", principalId: "10000000-0000-0000-0000-000000000001", snapshotId: "SNAP-CURRENT-OWNER-P1" };
+  assert.deepEqual(apiValidator.derivePermittedProjectIds(fixture, authority, {}), ["20000000-0000-0000-0000-000000000001"]);
+  fixture.grants[0].restrictions.phases = ["Design"];
+  fixture.grants[0].restrictions.disciplines = ["Architectural"];
+  duplicate.restrictions.phases = ["Design"];
+  duplicate.restrictions.disciplines = ["Architectural"];
+  assert.deepEqual(apiValidator.derivePermittedProjectIds(fixture, authority, {}), []);
+});
+
+test("company, tender, and contract grants do not discover a project", () => {
+  const authority = { principalKind: "customer-user", principalId: "10000000-0000-0000-0000-000000000001", snapshotId: "SNAP-CURRENT-OWNER-P1" };
+  for (const scope of [
+    { kind: "company", companyId: "00000000-0000-0000-0000-000000000001" },
+    { kind: "tender", projectId: "20000000-0000-0000-0000-000000000001", tenderId: "21000000-0000-0000-0000-000000000001" },
+    { kind: "contract", projectId: "20000000-0000-0000-0000-000000000001", contractId: "22000000-0000-0000-0000-000000000001" },
+  ]) {
+    const fixture = readIdentityProjectFixture();
+    fixture.grants[0].scope = scope;
+    assert.deepEqual(apiValidator.derivePermittedProjectIds(fixture, authority, {}), [], scope.kind);
+  }
 });

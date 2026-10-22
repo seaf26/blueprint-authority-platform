@@ -1,12 +1,22 @@
 openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Blueprint Authority API
-  version: 0.1.0-foundation
-  description: Foundation-only contract. Protected business endpoints are intentionally absent pending accepted identity/project contracts.
+  version: 0.1.0-identity-project-read
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: >-
+    Contract-only customer read surface. It defines no live authentication,
+    storage, lifecycle mapping, or UI behaviour.
+servers:
+  - url: https://blueprint-authority.local
 paths:
   /api/v1/health:
     get:
+      operationId: getHealth
       summary: Verify that the API and authoritative database boundary are reachable.
+      security: []
       responses:
         '200':
           description: Reachable foundation service.
@@ -20,7 +30,123 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FoundationHealthUnavailableEnvelope'
+  /api/v1/me:
+    get:
+      operationId: getCurrentUser
+      summary: Read the current customer identity.
+      description: The server determines the current actor. Caller-supplied company and role selectors are not accepted.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Current customer identity.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentUserEnvelope'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/UnsupportedPrincipal' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/projects:
+    get:
+      operationId: listPermittedProjects
+      summary: List currently permitted projects.
+      description: >-
+        Filters and deduplicates permitted project references before deterministic
+        project-ID pagination. The cursor is opaque and is never an authority token.
+        Current access is rechecked for every page. A changed-access page may differ
+        from a previous page, and data_as_of does not promise a multi-request snapshot.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Phase'
+        - $ref: '#/components/parameters/Discipline'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A bounded permitted page. An authorized customer may receive an empty page.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PermittedProjectListEnvelope' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/UnsupportedPrincipal' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/projects/{projectId}:
+    get:
+      operationId: getPermittedProject
+      summary: Read one currently permitted project.
+      description: Missing and inaccessible projects use the same safe response.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/Phase'
+        - $ref: '#/components/parameters/Discipline'
+      responses:
+        '200':
+          description: A currently permitted project reference.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PermittedProjectEnvelope' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/UnsupportedPrincipal' }
+        '404': { $ref: '#/components/responses/ProjectNotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
 components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Boundary-only bearer/JWT scheme; issuer, claims, lifetime, refresh, and browser transport are outside this contract.
+  parameters:
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/id' }
+    Phase:
+      name: phase
+      in: query
+      required: false
+      description: Narrows context only. ALL_PHASES is intentionally not a caller selector.
+      schema: { type: string, enum: [Design, Tender, Contracts, Execution, Payments] }
+    Discipline:
+      name: discipline
+      in: query
+      required: false
+      description: Narrows context only. ALL_DISCIPLINES is intentionally not a caller selector.
+      schema: { type: string, enum: [Architectural, Structural, Mechanical, Electrical, Plumbing] }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque cursor. Malformed or stale cursors are invalid requests and do not carry authority.
+      schema: { type: string, minLength: 1, maxLength: 512 }
+    PageSize:
+      name: page_size
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+  responses:
+    Unauthenticated:
+      description: Missing or invalid current authentication.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } }
+    UnsupportedPrincipal:
+      description: Principal category is outside the customer surface.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } }
+    ProjectNotFound:
+      description: Missing or inaccessible project.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } }
+    InvalidRequest:
+      description: Invalid pagination or permitted selector input.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } }
+    SourceUnavailable:
+      description: Required authoritative source is unavailable.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } }
   schemas:
     FoundationHealthEnvelope:
       type: object
@@ -30,12 +156,9 @@ components:
           type: object
           required: [service, status]
           properties:
-            service:
-              type: string
-              const: blueprint-authority-api
-            status:
-              type: string
-              const: ok
+            service: { type: string, const: blueprint-authority-api }
+            status: { type: string, const: ok }
+          additionalProperties: false
       additionalProperties: false
     FoundationHealthUnavailableEnvelope:
       type: object
@@ -45,10 +168,95 @@ components:
           type: object
           required: [service, status]
           properties:
-            service:
-              type: string
-              const: blueprint-authority-api
-            status:
-              type: string
-              const: unavailable
+            service: { type: string, const: blueprint-authority-api }
+            status: { type: string, const: unavailable }
+          additionalProperties: false
+      additionalProperties: false
+    RequestMetadata:
+      type: object
+      required: [correlation_id, data_as_of, source_version]
+      properties:
+        correlation_id: { type: string, format: uuid }
+        data_as_of: { type: string, format: date-time }
+        source_version: { type: integer, minimum: 1 }
+      additionalProperties: false
+    CurrentCustomerUser:
+      type: object
+      required: [id, label, company_id, record_version]
+      properties:
+        id: { $ref: '../schemas/identity.schema.json#/$defs/CustomerUser/properties/id' }
+        label: { $ref: '../schemas/identity.schema.json#/$defs/CustomerUser/properties/label' }
+        company_id: { $ref: '../schemas/identity.schema.json#/$defs/CustomerUser/properties/companyId' }
+        record_version: { $ref: '../schemas/identity.schema.json#/$defs/CustomerUser/properties/recordVersion' }
+      additionalProperties: false
+    ProjectReadReference:
+      type: object
+      required: [id, label, record_version]
+      properties:
+        id: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/id' }
+        label: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/label' }
+        record_version: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/recordVersion' }
+      additionalProperties: false
+    CurrentUserEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/CurrentCustomerUser' }
+        meta: { $ref: '#/components/schemas/RequestMetadata' }
+      additionalProperties: false
+    PermittedProjectEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/ProjectReadReference' }
+        meta: { $ref: '#/components/schemas/RequestMetadata' }
+      additionalProperties: false
+    PermittedProjectPage:
+      type: object
+      required: [item_count]
+      properties:
+        item_count: { type: integer, minimum: 0, maximum: 100 }
+        next_cursor: { type: [string, 'null'], minLength: 1, maxLength: 512 }
+      additionalProperties: false
+    PermittedProjectListEnvelope:
+      type: object
+      required: [data, page, meta]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/ProjectReadReference' }
+        page: { $ref: '#/components/schemas/PermittedProjectPage' }
+        meta: { $ref: '#/components/schemas/RequestMetadata' }
+      additionalProperties: false
+    ApiFieldError:
+      type: object
+      required: [field, code]
+      properties:
+        field: { type: string, enum: [projectId, phase, discipline, cursor, page_size] }
+        code: { type: string, enum: [INVALID_VALUE, MALFORMED_CURSOR, OUT_OF_RANGE] }
+      additionalProperties: false
+    ApiError:
+      type: object
+      required: [code, message, retryable]
+      properties:
+        code: { type: string, enum: [UNAUTHENTICATED, UNSUPPORTED_PRINCIPAL, PROJECT_NOT_FOUND, INVALID_REQUEST, SOURCE_UNAVAILABLE] }
+        message: { type: string, enum: [Authentication is required., This principal is not supported., Project not found., Request is invalid., Required source is unavailable.] }
+        retryable: { type: boolean }
+        field_errors:
+          type: array
+          maxItems: 5
+          items: { $ref: '#/components/schemas/ApiFieldError' }
+      additionalProperties: false
+      allOf:
+        - if: { properties: { code: { const: INVALID_REQUEST } }, required: [code] }
+          then: { properties: { field_errors: true }, required: [field_errors] }
+        - if: { properties: { code: { not: { const: INVALID_REQUEST } } }, required: [code] }
+          then: { not: { properties: { field_errors: true }, required: [field_errors] } }
+    ApiErrorEnvelope:
+      type: object
+      required: [error, meta]
+      properties:
+        error: { $ref: '#/components/schemas/ApiError' }
+        meta: { $ref: '#/components/schemas/RequestMetadata' }
       additionalProperties: false
