@@ -125,7 +125,12 @@
           "businessVersion": 1
         },
         "recordedDifferences": [],
-        "completionDate": "2026-12-31"
+        "completionDate": "2026-12-31",
+        "requiredHandoverRef": {
+          "recordType": "site-handover",
+          "recordId": "70000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        }
       },
       {
         "ref": {
@@ -205,7 +210,12 @@
           "businessVersion": 1
         },
         "recordedDifferences": [],
-        "completionDate": "2027-06-01"
+        "completionDate": "2027-06-01",
+        "requiredHandoverRef": {
+          "recordType": "site-handover",
+          "recordId": "70000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        }
       },
       {
         "ref": {
@@ -1653,7 +1663,12 @@
           ]
         },
         "action": "site.activate",
-        "grantId": "91000000-0000-0000-0000-000000000010"
+        "grantId": "91000000-0000-0000-0000-000000000010",
+        "handoverRevision": {
+          "recordType": "site-handover",
+          "recordId": "70000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        }
       },
       "expected": {
         "outcome": "committed",
@@ -1830,7 +1845,12 @@
           ]
         },
         "action": "site.activate",
-        "grantId": "91000000-0000-0000-0000-000000000016"
+        "grantId": "91000000-0000-0000-0000-000000000016",
+        "handoverRevision": {
+          "recordType": "site-handover",
+          "recordId": "70000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        }
       },
       "expected": {
         "outcome": "denied",

@@ -78,7 +78,9 @@ paths:
       description: >-
         Requires an Active contract and same-version Owner Project Manager,
         Contractor Site Manager and Resident Engineer handover signatures. A
-        pending programme baseline does not block this command.
+        pending programme baseline does not block this command. The exact
+        requested handover revision must equal this contract's authoritative
+        required handover reference; the server never selects a later record.
       security: [{ BearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/ContractId' }]
       requestBody:
@@ -207,11 +209,12 @@ components:
       additionalProperties: false
     ActivateSiteRequest:
       type: object
-      required: [command_id, expected_concurrency_version, business_version, retry_key, input_fingerprint]
+      required: [command_id, expected_concurrency_version, business_version, handover_revision, retry_key, input_fingerprint]
       properties:
         command_id: { type: string, format: uuid }
         expected_concurrency_version: { type: integer, minimum: 1 }
         business_version: { type: integer, minimum: 1 }
+        handover_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
         retry_key: { type: string, minLength: 3, maxLength: 128 }
         input_fingerprint: { type: string, pattern: '^[a-f0-9]{64}$' }
       additionalProperties: false
@@ -322,4 +325,4 @@ components:
     RecordSignatureCommand:
       value: { command_id: c0000000-0000-0000-0000-000000000002, expected_concurrency_version: 2, business_version: 2, retry_key: retry.contracts.alpha.1, input_fingerprint: dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd }
     ActivateSiteCommand:
-      value: { command_id: c0000000-0000-0000-0000-000000000003, expected_concurrency_version: 2, business_version: 2, retry_key: retry.contracts.activate.1, input_fingerprint: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff }
+      value: { command_id: c0000000-0000-0000-0000-000000000003, expected_concurrency_version: 2, business_version: 2, handover_revision: { record_type: site-handover, record_id: 70000000-0000-0000-0000-000000000001, business_version: 1 }, retry_key: retry.contracts.activate.1, input_fingerprint: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff }

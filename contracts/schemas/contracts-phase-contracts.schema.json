@@ -178,9 +178,34 @@
         "completionDate": {
           "type": "string",
           "format": "date"
+        },
+        "requiredHandoverRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "Active"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "requiredHandoverRef"
+            ],
+            "properties": {
+              "requiredHandoverRef": {}
+            }
+          }
+        }
+      ]
     },
     "ContractRead": {
       "type": "object",
@@ -259,9 +284,34 @@
         "decisionReason": {
           "type": "string",
           "minLength": 1
+        },
+        "handoverRevision": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "site.activate"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "handoverRevision"
+            ],
+            "properties": {
+              "handoverRevision": {}
+            }
+          }
+        }
+      ]
     },
     "ContractResult": {
       "type": "object",
