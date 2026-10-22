@@ -10,77 +10,3480 @@
     "otherFileId": "90000000-0000-0000-0000-000000000099"
   },
   "provenance": {
-    "tasks": ["E-01", "E-02", "E-03", "E-04", "E-05", "E-06", "P-02"],
-    "decisions": ["Approved Site execution criteria; wire names are proposed engineering contracts"],
-    "sourceCriteria": ["BA-E01", "BA-E02", "BA-E03", "BA-E04", "BA-E05", "BA-E06", "BA-E07", "BA-E08", "BA-E09", "BA-E10", "BA-E14", "BA-E15", "BA-E17"]
+    "tasks": [
+      "E-01",
+      "E-02",
+      "E-03",
+      "E-04",
+      "E-06",
+      "P-02"
+    ],
+    "decisions": [
+      "Approved Site execution criteria; wire names are proposed engineering contracts"
+    ],
+    "sourceCriteria": [
+      "BA-E01",
+      "BA-E02",
+      "BA-E03",
+      "BA-E04",
+      "BA-E05",
+      "BA-E06",
+      "BA-E07",
+      "BA-E08",
+      "BA-E09",
+      "BA-E10",
+      "BA-E14",
+      "BA-E15",
+      "BA-E17"
+    ]
   },
   "facts": {
-    "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" },
-    "contract": { "ref": { "recordType": "contract", "recordId": "10000000-0000-0000-0000-000000000001", "businessVersion": 4 }, "active": true },
+    "scope": {
+      "projectId": "01000000-0000-0000-0000-000000000001",
+      "companyId": "02000000-0000-0000-0000-000000000001",
+      "contractId": "10000000-0000-0000-0000-000000000001"
+    },
+    "contract": {
+      "ref": {
+        "recordType": "contract",
+        "recordId": "10000000-0000-0000-0000-000000000001",
+        "businessVersion": 4
+      },
+      "active": true,
+      "projectId": "01000000-0000-0000-0000-000000000001",
+      "contractorCompanyId": "02000000-0000-0000-0000-000000000001",
+      "programmeBaselineStatus": "pending",
+      "slaHours": {
+        "standard": 24,
+        "complex": 48
+      }
+    },
     "handover": {
-      "contractId": "10000000-0000-0000-0000-000000000001", "businessVersion": 3, "active": true,
+      "contractId": "10000000-0000-0000-0000-000000000001",
+      "businessVersion": 3,
       "signers": [
-        { "role": "owner-project-manager", "actorId": "50000000-0000-0000-0000-000000000004" },
-        { "role": "contractor-site-manager", "actorId": "50000000-0000-0000-0000-000000000005" },
-        { "role": "resident-engineer", "actorId": "50000000-0000-0000-0000-000000000003" }
-      ]
+        {
+          "role": "owner-project-manager",
+          "actorId": "50000000-0000-0000-0000-000000000004",
+          "handoverVersion": 3
+        },
+        {
+          "role": "contractor-site-manager",
+          "actorId": "50000000-0000-0000-0000-000000000005",
+          "handoverVersion": 3
+        },
+        {
+          "role": "resident-engineer",
+          "actorId": "50000000-0000-0000-0000-000000000003",
+          "handoverVersion": 3
+        }
+      ],
+      "ref": {
+        "recordType": "site-handover",
+        "recordId": "32000000-0000-0000-0000-000000000001",
+        "businessVersion": 3
+      },
+      "contractRef": {
+        "recordType": "contract",
+        "recordId": "10000000-0000-0000-0000-000000000001",
+        "businessVersion": 4
+      },
+      "projectId": "01000000-0000-0000-0000-000000000001",
+      "status": "completed"
     },
     "drawings": [
       {
-        "ref": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 },
-        "contractId": "10000000-0000-0000-0000-000000000001", "fieldEligible": true,
+        "ref": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "fieldEligible": true,
+        "status": "approved-for-field",
         "evidence": {
-          "fileVersionId": "90000000-0000-0000-0000-000000000001", "fileId": "90000000-0000-0000-0000-000000000001", "objectVersionId": "site-drawing-v2", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" },
-          "owningBusinessVersion": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }
+          "fileVersionId": "90000000-0000-0000-0000-000000000001",
+          "fileId": "90000000-0000-0000-0000-000000000001",
+          "objectVersionId": "site-drawing-v2",
+          "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "scope": {
+            "projectId": "01000000-0000-0000-0000-000000000001",
+            "companyId": "02000000-0000-0000-0000-000000000001",
+            "contractId": "10000000-0000-0000-0000-000000000001"
+          },
+          "owningBusinessVersion": {
+            "recordType": "shop-drawing",
+            "recordId": "20000000-0000-0000-0000-000000000001",
+            "businessVersion": 2
+          }
         }
       }
     ],
     "grants": [
-      { "grantId": "60000000-0000-0000-0000-000000000001", "actorId": "50000000-0000-0000-0000-000000000001", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "status": "active", "actions": ["site.ir.submit"] },
-      { "grantId": "60000000-0000-0000-0000-000000000002", "actorId": "50000000-0000-0000-0000-000000000002", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "status": "active", "actions": ["site.ir.grade-a", "site.ir.grade-b", "site.ir.grade-c", "site.ir.grade-d"] },
-      { "grantId": "60000000-0000-0000-0000-000000000003", "actorId": "50000000-0000-0000-0000-000000000003", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "status": "active", "actions": ["site.ir.assign", "site.ncr.close"] }
+      {
+        "id": "60000000-0000-0000-0000-000000000001",
+        "customerUserId": "50000000-0000-0000-0000-000000000001",
+        "companyId": "02000000-0000-0000-0000-000000000001",
+        "roleId": "contractor-site-engineer",
+        "permissionIds": [
+          "site.ir.submit"
+        ],
+        "scope": {
+          "kind": "contract",
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "restrictions": {
+          "disciplines": [
+            "Structural"
+          ],
+          "phases": [
+            "Execution"
+          ],
+          "recordStates": [
+            "draft",
+            "assigned",
+            "submitted",
+            "closeable"
+          ]
+        },
+        "effectiveFrom": "2026-01-01T00:00:00+02:00",
+        "effectiveUntil": "2027-01-01T00:00:00+02:00",
+        "grantorCustomerUserId": "50000000-0000-0000-0000-000000000004",
+        "grantVersion": 1,
+        "recordVersion": 1,
+        "status": "active"
+      },
+      {
+        "id": "60000000-0000-0000-0000-000000000002",
+        "customerUserId": "50000000-0000-0000-0000-000000000002",
+        "companyId": "03000000-0000-0000-0000-000000000001",
+        "roleId": "execution-site-engineer",
+        "permissionIds": [
+          "site.ir.grade-a",
+          "site.ir.grade-b",
+          "site.ir.grade-c",
+          "site.ir.grade-d",
+          "site.ncr.close"
+        ],
+        "scope": {
+          "kind": "contract",
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "restrictions": {
+          "disciplines": [
+            "Structural"
+          ],
+          "phases": [
+            "Execution"
+          ],
+          "recordStates": [
+            "draft",
+            "assigned",
+            "submitted",
+            "closeable"
+          ]
+        },
+        "effectiveFrom": "2026-01-01T00:00:00+02:00",
+        "effectiveUntil": "2027-01-01T00:00:00+02:00",
+        "grantorCustomerUserId": "50000000-0000-0000-0000-000000000004",
+        "grantVersion": 1,
+        "recordVersion": 1,
+        "status": "active"
+      },
+      {
+        "id": "60000000-0000-0000-0000-000000000003",
+        "customerUserId": "50000000-0000-0000-0000-000000000003",
+        "companyId": "03000000-0000-0000-0000-000000000001",
+        "roleId": "resident-engineer",
+        "permissionIds": [
+          "site.ir.assign"
+        ],
+        "scope": {
+          "kind": "contract",
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "restrictions": {
+          "disciplines": [
+            "Structural"
+          ],
+          "phases": [
+            "Execution"
+          ],
+          "recordStates": [
+            "draft",
+            "assigned",
+            "submitted",
+            "closeable"
+          ]
+        },
+        "effectiveFrom": "2026-01-01T00:00:00+02:00",
+        "effectiveUntil": "2027-01-01T00:00:00+02:00",
+        "grantorCustomerUserId": "50000000-0000-0000-0000-000000000004",
+        "grantVersion": 1,
+        "recordVersion": 1,
+        "status": "active"
+      },
+      {
+        "id": "60000000-0000-0000-0000-000000000004",
+        "customerUserId": "50000000-0000-0000-0000-000000000006",
+        "companyId": "04000000-0000-0000-0000-000000000001",
+        "roleId": "owner-administrator",
+        "permissionIds": [
+          "site.outage.verify"
+        ],
+        "scope": {
+          "kind": "contract",
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "restrictions": {
+          "disciplines": [
+            "Structural"
+          ],
+          "phases": [
+            "Execution"
+          ],
+          "recordStates": [
+            "assigned"
+          ]
+        },
+        "effectiveFrom": "2026-01-01T00:00:00+02:00",
+        "effectiveUntil": "2027-01-01T00:00:00+02:00",
+        "grantorCustomerUserId": "50000000-0000-0000-0000-000000000004",
+        "grantVersion": 1,
+        "recordVersion": 1,
+        "status": "active"
+      },
+      {
+        "id": "60000000-0000-0000-0000-000000000005",
+        "customerUserId": "50000000-0000-0000-0000-000000000005",
+        "companyId": "02000000-0000-0000-0000-000000000001",
+        "roleId": "contractor-site-manager",
+        "permissionIds": [
+          "site.ncr.respond",
+          "site.ir.dispute"
+        ],
+        "scope": {
+          "kind": "contract",
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "restrictions": {
+          "disciplines": [
+            "Structural"
+          ],
+          "phases": [
+            "Execution"
+          ],
+          "recordStates": [
+            "open",
+            "failed"
+          ]
+        },
+        "effectiveFrom": "2026-01-01T00:00:00+02:00",
+        "effectiveUntil": "2027-01-01T00:00:00+02:00",
+        "grantorCustomerUserId": "50000000-0000-0000-0000-000000000004",
+        "grantVersion": 1,
+        "recordVersion": 1,
+        "status": "active"
+      }
     ],
     "assignments": [
-      { "irId": "30000000-0000-0000-0000-000000000001", "inspectorId": "50000000-0000-0000-0000-000000000002", "contractId": "10000000-0000-0000-0000-000000000001" },
-      { "irId": "30000000-0000-0000-0000-000000000002", "inspectorId": "50000000-0000-0000-0000-000000000002", "contractId": "10000000-0000-0000-0000-000000000001" },
-      { "irId": "30000000-0000-0000-0000-000000000003", "inspectorId": "50000000-0000-0000-0000-000000000002", "contractId": "10000000-0000-0000-0000-000000000001" },
-      { "irId": "30000000-0000-0000-0000-000000000004", "inspectorId": "50000000-0000-0000-0000-000000000002", "contractId": "10000000-0000-0000-0000-000000000001" }
-      ,{ "irId": "30000000-0000-0000-0000-000000000005", "inspectorId": "50000000-0000-0000-0000-000000000002", "contractId": "10000000-0000-0000-0000-000000000001" }
+      {
+        "irId": "30000000-0000-0000-0000-000000000001",
+        "inspectorId": "50000000-0000-0000-0000-000000000002",
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "status": "active",
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "inspectorCompanyId": "03000000-0000-0000-0000-000000000001"
+      },
+      {
+        "irId": "30000000-0000-0000-0000-000000000002",
+        "inspectorId": "50000000-0000-0000-0000-000000000002",
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "status": "active",
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "inspectorCompanyId": "03000000-0000-0000-0000-000000000001"
+      },
+      {
+        "irId": "30000000-0000-0000-0000-000000000003",
+        "inspectorId": "50000000-0000-0000-0000-000000000002",
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "status": "active",
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "inspectorCompanyId": "03000000-0000-0000-0000-000000000001"
+      },
+      {
+        "irId": "30000000-0000-0000-0000-000000000004",
+        "inspectorId": "50000000-0000-0000-0000-000000000002",
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "status": "active",
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "inspectorCompanyId": "03000000-0000-0000-0000-000000000001"
+      },
+      {
+        "irId": "30000000-0000-0000-0000-000000000005",
+        "inspectorId": "50000000-0000-0000-0000-000000000002",
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "status": "active",
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "inspectorCompanyId": "03000000-0000-0000-0000-000000000001"
+      },
+      {
+        "irId": "30000000-0000-0000-0000-000000000009",
+        "inspectorId": "50000000-0000-0000-0000-000000000002",
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "status": "active",
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "inspectorCompanyId": "03000000-0000-0000-0000-000000000001"
+      },
+      {
+        "irId": "30000000-0000-0000-0000-000000000010",
+        "inspectorId": "50000000-0000-0000-0000-000000000002",
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "status": "active",
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "inspectorCompanyId": "03000000-0000-0000-0000-000000000001"
+      },
+      {
+        "irId": "30000000-0000-0000-0000-000000000011",
+        "inspectorId": "50000000-0000-0000-0000-000000000002",
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "status": "active",
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "inspectorCompanyId": "03000000-0000-0000-0000-000000000001"
+      }
     ],
     "records": [
-      { "ref": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "contractId": "10000000-0000-0000-0000-000000000001", "discipline": "structural", "state": "draft", "drawingRef": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }, "locationConfirmed": true },
-      { "ref": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000002", "businessVersion": 1 }, "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "contractId": "10000000-0000-0000-0000-000000000001", "discipline": "structural", "state": "assigned", "drawingRef": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }, "locationConfirmed": false },
-      { "ref": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000003", "businessVersion": 1 }, "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "contractId": "10000000-0000-0000-0000-000000000001", "discipline": "structural", "state": "assigned", "drawingRef": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }, "locationConfirmed": true },
-      { "ref": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000004", "businessVersion": 1 }, "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "contractId": "10000000-0000-0000-0000-000000000001", "discipline": "structural", "state": "assigned", "drawingRef": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }, "locationConfirmed": true },
-      { "ref": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000005", "businessVersion": 1 }, "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "contractId": "10000000-0000-0000-0000-000000000001", "discipline": "structural", "state": "assigned", "drawingRef": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }, "locationConfirmed": true },
-      { "ref": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000006", "businessVersion": 1 }, "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "contractId": "10000000-0000-0000-0000-000000000001", "discipline": "structural", "state": "draft", "drawingRef": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }, "locationConfirmed": true },
-      { "ref": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000007", "businessVersion": 1 }, "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "contractId": "10000000-0000-0000-0000-000000000001", "discipline": "structural", "state": "submitted", "drawingRef": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }, "locationConfirmed": true, "predecessorIrId": "30000000-0000-0000-0000-000000000005" }
+      {
+        "ref": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "submittedByActorId": "50000000-0000-0000-0000-000000000001",
+        "state": "draft",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "locationConfirmed": true,
+        "workItemRef": "boq-item-submit",
+        "locationGrid": "Grid A1",
+        "activity": "Completed concrete work",
+        "inspectionType": "standard",
+        "concurrencyVersion": 1
+      },
+      {
+        "ref": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "submittedByActorId": "50000000-0000-0000-0000-000000000001",
+        "state": "assigned",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "locationConfirmed": false,
+        "workItemRef": "boq-item-a",
+        "locationGrid": "Grid A1",
+        "activity": "Completed concrete work",
+        "inspectionType": "standard",
+        "concurrencyVersion": 1
+      },
+      {
+        "ref": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "submittedByActorId": "50000000-0000-0000-0000-000000000001",
+        "state": "assigned",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "locationConfirmed": true,
+        "workItemRef": "boq-item-b",
+        "locationGrid": "Grid A1",
+        "activity": "Completed concrete work",
+        "inspectionType": "standard",
+        "concurrencyVersion": 1
+      },
+      {
+        "ref": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000004",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "submittedByActorId": "50000000-0000-0000-0000-000000000001",
+        "state": "assigned",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "locationConfirmed": true,
+        "workItemRef": "boq-item-c",
+        "locationGrid": "Grid A1",
+        "activity": "Completed concrete work",
+        "inspectionType": "standard",
+        "concurrencyVersion": 1
+      },
+      {
+        "ref": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000005",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "submittedByActorId": "50000000-0000-0000-0000-000000000001",
+        "state": "assigned",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "locationConfirmed": true,
+        "workItemRef": "boq-item-d",
+        "locationGrid": "Grid A1",
+        "activity": "Completed concrete work",
+        "inspectionType": "standard",
+        "concurrencyVersion": 1
+      },
+      {
+        "ref": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000008",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "submittedByActorId": "50000000-0000-0000-0000-000000000001",
+        "state": "assigned",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "locationConfirmed": true,
+        "workItemRef": "boq-item-c-correction",
+        "locationGrid": "Grid A1",
+        "activity": "Completed concrete work",
+        "inspectionType": "standard",
+        "concurrencyVersion": 1
+      },
+      {
+        "ref": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000006",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "submittedByActorId": "50000000-0000-0000-0000-000000000001",
+        "state": "draft",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "locationConfirmed": true,
+        "predecessorIrId": "30000000-0000-0000-0000-000000000004",
+        "workItemRef": "boq-item-dependent",
+        "locationGrid": "Grid A1",
+        "activity": "Completed concrete work",
+        "inspectionType": "standard",
+        "concurrencyVersion": 1
+      },
+      {
+        "ref": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000007",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "submittedByActorId": "50000000-0000-0000-0000-000000000001",
+        "state": "submitted",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "locationConfirmed": true,
+        "predecessorIrId": "30000000-0000-0000-0000-000000000005",
+        "workItemRef": "boq-item-d-prior",
+        "locationGrid": "Grid A1",
+        "activity": "Completed concrete work",
+        "inspectionType": "standard",
+        "concurrencyVersion": 1
+      },
+      {
+        "ref": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000009",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "submittedByActorId": "50000000-0000-0000-0000-000000000001",
+        "state": "submitted",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "locationConfirmed": true,
+        "predecessorIrId": "30000000-0000-0000-0000-000000000005",
+        "workItemRef": "boq-item-overdue-9",
+        "locationGrid": "Grid A1",
+        "activity": "Completed concrete work",
+        "inspectionType": "standard",
+        "concurrencyVersion": 1
+      },
+      {
+        "ref": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000010",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "submittedByActorId": "50000000-0000-0000-0000-000000000001",
+        "state": "submitted",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "locationConfirmed": true,
+        "predecessorIrId": "30000000-0000-0000-0000-000000000005",
+        "workItemRef": "boq-item-overdue-10",
+        "locationGrid": "Grid A1",
+        "activity": "Completed concrete work",
+        "inspectionType": "standard",
+        "concurrencyVersion": 1
+      },
+      {
+        "ref": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000011",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "submittedByActorId": "50000000-0000-0000-0000-000000000001",
+        "state": "assigned",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "locationConfirmed": true,
+        "workItemRef": "boq-item-dependent-released",
+        "locationGrid": "Grid A1",
+        "activity": "Completed concrete work",
+        "inspectionType": "standard",
+        "predecessorIrId": "30000000-0000-0000-0000-000000000002",
+        "concurrencyVersion": 2
+      }
     ],
     "ncrs": [
-      { "ref": { "recordType": "ncr", "recordId": "40000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "contractId": "10000000-0000-0000-0000-000000000001", "state": "closeable", "origin": "grade-d" }
+      {
+        "ref": {
+          "recordType": "ncr",
+          "recordId": "40000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "state": "open",
+        "origin": "grade-d",
+        "originIrId": "30000000-0000-0000-0000-000000000005",
+        "locationGrid": "Grid A1",
+        "description": "Defective concrete work",
+        "severity": "major",
+        "correctiveAction": "Demolish and redo defective work",
+        "deadlineAt": "2026-10-30T17:00:00+03:00",
+        "responsibleCompanyId": "02000000-0000-0000-0000-000000000001",
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          },
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000024",
+            "fileId": "90000000-0000-0000-0000-000000000024",
+            "objectVersionId": "inspection-photo-24-v1",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000018",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "03000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "inspection-evidence",
+              "recordId": "91000000-0000-0000-0000-000000000024",
+              "businessVersion": 1
+            }
+          }
+        ],
+        "requiresInspection": true,
+        "concurrencyVersion": 1,
+        "discipline": "Structural"
+      },
+      {
+        "ref": {
+          "recordType": "ncr",
+          "recordId": "40000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "state": "open",
+        "origin": "grade-d",
+        "originIrId": "30000000-0000-0000-0000-000000000008",
+        "locationGrid": "Grid A1",
+        "description": "Defective concrete work",
+        "severity": "major",
+        "correctiveAction": "Demolish and redo defective work",
+        "deadlineAt": "2026-10-30T17:00:00+03:00",
+        "responsibleCompanyId": "02000000-0000-0000-0000-000000000001",
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          },
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000025",
+            "fileId": "90000000-0000-0000-0000-000000000025",
+            "objectVersionId": "inspection-photo-25-v1",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000019",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "03000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "inspection-evidence",
+              "recordId": "91000000-0000-0000-0000-000000000025",
+              "businessVersion": 1
+            }
+          }
+        ],
+        "requiresInspection": true,
+        "concurrencyVersion": 1,
+        "discipline": "Structural"
+      },
+      {
+        "ref": {
+          "recordType": "ncr",
+          "recordId": "40000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "state": "closeable",
+        "origin": "manual",
+        "locationGrid": "Grid B2",
+        "description": "Observed independent non-conformance",
+        "severity": "minor",
+        "correctiveAction": "Repair and document the affected surface",
+        "deadlineAt": "2026-10-25T17:00:00+03:00",
+        "responsibleCompanyId": "02000000-0000-0000-0000-000000000001",
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000011",
+            "fileId": "90000000-0000-0000-0000-000000000011",
+            "objectVersionId": "manual-ncr-observation-v1",
+            "checksumSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "ncr",
+              "recordId": "40000000-0000-0000-0000-000000000003",
+              "businessVersion": 1
+            }
+          }
+        ],
+        "requiresInspection": false,
+        "responseRef": {
+          "recordType": "ncr-response",
+          "recordId": "41000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "concurrencyVersion": 1,
+        "discipline": "Structural"
+      }
+    ],
+    "gradeDecisions": [
+      {
+        "ref": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "sourceCommandId": "72000000-0000-0000-0000-000000000001",
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "grade": "A",
+        "inspectedAt": "2026-10-23T09:00:00+03:00",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          },
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000021",
+            "fileId": "90000000-0000-0000-0000-000000000021",
+            "objectVersionId": "inspection-photo-21-v1",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000015",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "03000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "inspection-evidence",
+              "recordId": "91000000-0000-0000-0000-000000000021",
+              "businessVersion": 1
+            }
+          }
+        ],
+        "outcomeState": "accepted",
+        "conditions": [],
+        "acceptedQuantityRef": {
+          "recordType": "accepted-quantity",
+          "recordId": "80000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "warnings": [
+          "location confirmation absent"
+        ]
+      },
+      {
+        "ref": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "sourceCommandId": "72000000-0000-0000-0000-000000000002",
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "grade": "B",
+        "inspectedAt": "2026-10-23T09:01:00+03:00",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          },
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000022",
+            "fileId": "90000000-0000-0000-0000-000000000022",
+            "objectVersionId": "inspection-photo-22-v1",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000016",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "03000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "inspection-evidence",
+              "recordId": "91000000-0000-0000-0000-000000000022",
+              "businessVersion": 1
+            }
+          }
+        ],
+        "outcomeState": "accepted-with-conditions",
+        "conditions": [
+          {
+            "description": "Minor edge repair remains open",
+            "responsibleCompanyId": "02000000-0000-0000-0000-000000000001",
+            "status": "open"
+          }
+        ],
+        "reason": "Minor edge repair remains open",
+        "acceptedQuantityRef": {
+          "recordType": "accepted-quantity",
+          "recordId": "80000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "warnings": [
+          "condition remains visible"
+        ]
+      },
+      {
+        "ref": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000004",
+          "businessVersion": 1
+        },
+        "sourceCommandId": "72000000-0000-0000-0000-000000000003",
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "grade": "C",
+        "inspectedAt": "2026-10-23T09:02:00+03:00",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          },
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000023",
+            "fileId": "90000000-0000-0000-0000-000000000023",
+            "objectVersionId": "inspection-photo-23-v1",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000017",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "03000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "inspection-evidence",
+              "recordId": "91000000-0000-0000-0000-000000000023",
+              "businessVersion": 1
+            }
+          }
+        ],
+        "outcomeState": "failed",
+        "conditions": [],
+        "reason": "Work not ready for inspection",
+        "correctionIrRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000006",
+          "businessVersion": 1
+        },
+        "warnings": [
+          "correction and linked new IR required"
+        ]
+      },
+      {
+        "ref": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000004",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000005",
+          "businessVersion": 1
+        },
+        "sourceCommandId": "72000000-0000-0000-0000-000000000004",
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "grade": "D",
+        "inspectedAt": "2026-10-23T09:03:00+03:00",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          },
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000024",
+            "fileId": "90000000-0000-0000-0000-000000000024",
+            "objectVersionId": "inspection-photo-24-v1",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000018",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "03000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "inspection-evidence",
+              "recordId": "91000000-0000-0000-0000-000000000024",
+              "businessVersion": 1
+            }
+          }
+        ],
+        "outcomeState": "rejected",
+        "conditions": [],
+        "reason": "Demolish and redo defective work",
+        "linkedNcrRef": {
+          "recordType": "ncr",
+          "recordId": "40000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "warnings": []
+      },
+      {
+        "ref": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000006",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000008",
+          "businessVersion": 1
+        },
+        "sourceCommandId": "72000000-0000-0000-0000-000000000005",
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "grade": "D",
+        "inspectedAt": "2026-10-23T08:58:00+03:00",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          },
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000025",
+            "fileId": "90000000-0000-0000-0000-000000000025",
+            "objectVersionId": "inspection-photo-25-v1",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000019",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "03000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "inspection-evidence",
+              "recordId": "91000000-0000-0000-0000-000000000025",
+              "businessVersion": 1
+            }
+          }
+        ],
+        "outcomeState": "rejected",
+        "conditions": [],
+        "reason": "Demolish and redo defective work",
+        "linkedNcrRef": {
+          "recordType": "ncr",
+          "recordId": "40000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "warnings": []
+      },
+      {
+        "ref": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000007",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000011",
+          "businessVersion": 1
+        },
+        "sourceCommandId": "72000000-0000-0000-0000-000000000011",
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "grade": "A",
+        "inspectedAt": "2026-10-23T09:20:00+03:00",
+        "drawingRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          },
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000026",
+            "fileId": "90000000-0000-0000-0000-000000000026",
+            "objectVersionId": "inspection-photo-26-v1",
+            "checksumSha256": "000000000000000000000000000000000000000000000000000000000000001a",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "03000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "inspection-evidence",
+              "recordId": "91000000-0000-0000-0000-000000000026",
+              "businessVersion": 1
+            }
+          }
+        ],
+        "outcomeState": "accepted",
+        "conditions": [],
+        "acceptedQuantityRef": {
+          "recordType": "accepted-quantity",
+          "recordId": "80000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "warnings": []
+      }
+    ],
+    "acceptedQuantities": [
+      {
+        "ref": {
+          "recordType": "accepted-quantity",
+          "recordId": "80000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "decisionRef": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "workItemRef": "boq-item-a",
+        "verifiedQuantity": 10,
+        "unit": "m3"
+      },
+      {
+        "ref": {
+          "recordType": "accepted-quantity",
+          "recordId": "80000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "decisionRef": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "workItemRef": "boq-item-b",
+        "verifiedQuantity": 12,
+        "unit": "m3"
+      },
+      {
+        "ref": {
+          "recordType": "accepted-quantity",
+          "recordId": "80000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000011",
+          "businessVersion": 1
+        },
+        "decisionRef": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000007",
+          "businessVersion": 1
+        },
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "workItemRef": "boq-item-dependent-released",
+        "verifiedQuantity": 3,
+        "unit": "m3"
+      }
+    ],
+    "project": {
+      "id": "01000000-0000-0000-0000-000000000001",
+      "label": "Synthetic Site project",
+      "ownerCompanyId": "04000000-0000-0000-0000-000000000001",
+      "creatorCustomerUserId": "50000000-0000-0000-0000-000000000004",
+      "status": "active",
+      "recordVersion": 1,
+      "businessRevision": 1,
+      "settings": {
+        "settingsVersion": 1,
+        "timezone": "Africa/Cairo",
+        "currency": "EGP",
+        "sourceRefs": [
+          "approved-site-synthetic-fixture"
+        ]
+      }
+    },
+    "users": [
+      {
+        "id": "50000000-0000-0000-0000-000000000001",
+        "label": "Contractor Site Engineer",
+        "companyId": "02000000-0000-0000-0000-000000000001",
+        "companyCapabilities": [],
+        "status": "active",
+        "recordVersion": 1
+      },
+      {
+        "id": "50000000-0000-0000-0000-000000000002",
+        "label": "Execution Site Engineer",
+        "companyId": "03000000-0000-0000-0000-000000000001",
+        "companyCapabilities": [],
+        "status": "active",
+        "recordVersion": 1
+      },
+      {
+        "id": "50000000-0000-0000-0000-000000000003",
+        "label": "Resident Engineer",
+        "companyId": "03000000-0000-0000-0000-000000000001",
+        "companyCapabilities": [],
+        "status": "active",
+        "recordVersion": 1
+      },
+      {
+        "id": "50000000-0000-0000-0000-000000000004",
+        "label": "Owner Project Manager",
+        "companyId": "04000000-0000-0000-0000-000000000001",
+        "companyCapabilities": [],
+        "status": "active",
+        "recordVersion": 1
+      },
+      {
+        "id": "50000000-0000-0000-0000-000000000005",
+        "label": "Contractor Site Manager",
+        "companyId": "02000000-0000-0000-0000-000000000001",
+        "companyCapabilities": [],
+        "status": "active",
+        "recordVersion": 1
+      },
+      {
+        "id": "50000000-0000-0000-0000-000000000006",
+        "label": "Owner Administrator",
+        "companyId": "04000000-0000-0000-0000-000000000001",
+        "companyCapabilities": [],
+        "status": "active",
+        "recordVersion": 1
+      }
+    ],
+    "executionAppointment": {
+      "id": "31000000-0000-0000-0000-000000000001",
+      "projectId": "01000000-0000-0000-0000-000000000001",
+      "contractId": "10000000-0000-0000-0000-000000000001",
+      "consultantCompanyId": "03000000-0000-0000-0000-000000000001",
+      "sourceAgreementRef": "synthetic-execution-appointment",
+      "effectiveFrom": "2026-01-01T00:00:00+02:00",
+      "effectiveUntil": "2027-01-01T00:00:00+02:00",
+      "status": "active"
+    },
+    "outages": [
+      {
+        "id": "34000000-0000-0000-0000-000000000001",
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "contractId": "10000000-0000-0000-0000-000000000001",
+        "startAt": "2026-10-22T12:00:00+03:00",
+        "endAt": "2026-10-22T13:00:00+03:00",
+        "evidence": {
+          "fileVersionId": "90000000-0000-0000-0000-000000000010",
+          "fileId": "90000000-0000-0000-0000-000000000010",
+          "objectVersionId": "verified-outage-v1",
+          "checksumSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "scope": {
+            "projectId": "01000000-0000-0000-0000-000000000001",
+            "companyId": "04000000-0000-0000-0000-000000000001",
+            "contractId": "10000000-0000-0000-0000-000000000001"
+          },
+          "owningBusinessVersion": {
+            "recordType": "system-outage",
+            "recordId": "34000000-0000-0000-0000-000000000001",
+            "businessVersion": 1
+          }
+        },
+        "verifiedByActorId": "50000000-0000-0000-0000-000000000006",
+        "verifiedAt": "2026-10-22T13:05:00+03:00",
+        "status": "verified"
+      }
+    ],
+    "inspectionClocks": [
+      {
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "submittedAt": "2026-10-23T08:59:00+03:00",
+        "inspectionType": "standard",
+        "verifiedOutageIds": [],
+        "originalDueAt": "2026-10-24T08:59:00+03:00",
+        "adjustedDueAt": "2026-10-24T08:59:00+03:00",
+        "checkedAt": "2026-10-23T09:00:00+03:00",
+        "status": "on-time",
+        "notifiedRoles": []
+      },
+      {
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000009",
+          "businessVersion": 1
+        },
+        "submittedAt": "2026-10-22T08:00:00+03:00",
+        "inspectionType": "standard",
+        "verifiedOutageIds": [
+          "34000000-0000-0000-0000-000000000001"
+        ],
+        "originalDueAt": "2026-10-23T08:00:00+03:00",
+        "adjustedDueAt": "2026-10-23T09:00:00+03:00",
+        "checkedAt": "2026-10-23T14:00:00+03:00",
+        "status": "breached",
+        "notifiedRoles": [
+          "resident-engineer",
+          "owner"
+        ],
+        "escalationAt": "2026-10-23T09:00:00+03:00",
+        "escalationDueAt": "2026-10-23T13:00:00+03:00",
+        "breachRef": {
+          "recordType": "consultant-sla-breach",
+          "recordId": "35000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        }
+      },
+      {
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000010",
+          "businessVersion": 1
+        },
+        "submittedAt": "2026-10-22T08:00:00+03:00",
+        "inspectionType": "standard",
+        "verifiedOutageIds": [
+          "34000000-0000-0000-0000-000000000001"
+        ],
+        "originalDueAt": "2026-10-23T08:00:00+03:00",
+        "adjustedDueAt": "2026-10-23T09:00:00+03:00",
+        "checkedAt": "2026-10-23T10:00:00+03:00",
+        "status": "overdue",
+        "notifiedRoles": [
+          "resident-engineer",
+          "owner"
+        ],
+        "escalationAt": "2026-10-23T09:00:00+03:00",
+        "escalationDueAt": "2026-10-23T13:00:00+03:00"
+      }
+    ],
+    "breaches": [
+      {
+        "ref": {
+          "recordType": "consultant-sla-breach",
+          "recordId": "35000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000009",
+          "businessVersion": 1
+        },
+        "originalDueAt": "2026-10-23T08:00:00+03:00",
+        "adjustedDueAt": "2026-10-23T09:00:00+03:00",
+        "escalationAt": "2026-10-23T09:00:00+03:00",
+        "escalationDueAt": "2026-10-23T13:00:00+03:00",
+        "recordedAt": "2026-10-23T14:00:00+03:00",
+        "responsibleCompanyId": "03000000-0000-0000-0000-000000000001",
+        "attribution": "consultant"
+      }
+    ],
+    "ncrResponses": [
+      {
+        "ref": {
+          "recordType": "ncr-response",
+          "recordId": "41000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "ncrRef": {
+          "recordType": "ncr",
+          "recordId": "40000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "actorId": "50000000-0000-0000-0000-000000000005",
+        "actionTaken": "Affected surface repaired and photographed",
+        "completedAt": "2026-10-24T12:00:00+03:00",
+        "submittedAt": "2026-10-24T12:05:00+03:00",
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000012",
+            "fileId": "90000000-0000-0000-0000-000000000012",
+            "objectVersionId": "ncr-correction-photo-v1",
+            "checksumSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "ncr-response",
+              "recordId": "41000000-0000-0000-0000-000000000001",
+              "businessVersion": 1
+            }
+          }
+        ],
+        "late": false
+      }
+    ],
+    "predecessorReleases": [
+      {
+        "predecessorIrRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "dependentIrRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000011",
+          "businessVersion": 1
+        },
+        "operativeDecisionRef": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "releasedAt": "2026-10-23T09:01:00+03:00",
+        "kind": "required-accepted-grade"
+      }
+    ],
+    "gradeDisputes": [
+      {
+        "ref": {
+          "recordType": "grade-dispute",
+          "recordId": "83000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "scope": {
+          "projectId": "01000000-0000-0000-0000-000000000001",
+          "companyId": "02000000-0000-0000-0000-000000000001",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000004",
+          "businessVersion": 1
+        },
+        "originalDecisionRef": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "submitterActorId": "50000000-0000-0000-0000-000000000005",
+        "submittedAt": "2026-10-23T09:10:00+03:00",
+        "reason": "Grade C contested with additional site evidence",
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          }
+        ],
+        "status": "submitted"
+      }
+    ],
+    "prematureIrHistory": [
+      {
+        "ref": {
+          "recordType": "premature-ir-history",
+          "recordId": "82000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000004",
+          "businessVersion": 1
+        },
+        "decisionRef": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "reason": "Work not ready for inspection",
+        "recordedAt": "2026-10-23T09:02:00+03:00",
+        "kind": "premature-ir"
+      }
+    ],
+    "stateChanges": [
+      {
+        "sourceCommandId": "72000000-0000-0000-0000-000000000010",
+        "sourceRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "resultRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "fromState": "draft",
+        "toState": "submitted",
+        "fromConcurrencyVersion": 1,
+        "toConcurrencyVersion": 2
+      },
+      {
+        "sourceCommandId": "72000000-0000-0000-0000-000000000001",
+        "sourceRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "resultRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000002",
+          "businessVersion": 2
+        },
+        "fromState": "assigned",
+        "toState": "accepted",
+        "fromConcurrencyVersion": 1,
+        "toConcurrencyVersion": 2
+      },
+      {
+        "sourceCommandId": "72000000-0000-0000-0000-000000000002",
+        "sourceRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "resultRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000003",
+          "businessVersion": 2
+        },
+        "fromState": "assigned",
+        "toState": "accepted",
+        "fromConcurrencyVersion": 1,
+        "toConcurrencyVersion": 2
+      },
+      {
+        "sourceCommandId": "72000000-0000-0000-0000-000000000003",
+        "sourceRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000004",
+          "businessVersion": 1
+        },
+        "resultRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000004",
+          "businessVersion": 2
+        },
+        "fromState": "assigned",
+        "toState": "failed",
+        "fromConcurrencyVersion": 1,
+        "toConcurrencyVersion": 2
+      },
+      {
+        "sourceCommandId": "72000000-0000-0000-0000-000000000004",
+        "sourceRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000005",
+          "businessVersion": 1
+        },
+        "resultRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000005",
+          "businessVersion": 2
+        },
+        "fromState": "assigned",
+        "toState": "rejected",
+        "fromConcurrencyVersion": 1,
+        "toConcurrencyVersion": 2
+      },
+      {
+        "sourceCommandId": "72000000-0000-0000-0000-000000000005",
+        "sourceRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000008",
+          "businessVersion": 1
+        },
+        "resultRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000008",
+          "businessVersion": 2
+        },
+        "fromState": "assigned",
+        "toState": "rejected",
+        "fromConcurrencyVersion": 1,
+        "toConcurrencyVersion": 2
+      },
+      {
+        "sourceCommandId": "72000000-0000-0000-0000-000000000008",
+        "sourceRef": {
+          "recordType": "ncr",
+          "recordId": "40000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "resultRef": {
+          "recordType": "ncr",
+          "recordId": "40000000-0000-0000-0000-000000000003",
+          "businessVersion": 2
+        },
+        "fromState": "closeable",
+        "toState": "closed",
+        "fromConcurrencyVersion": 1,
+        "toConcurrencyVersion": 2
+      },
+      {
+        "sourceCommandId": "72000000-0000-0000-0000-000000000011",
+        "sourceRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000011",
+          "businessVersion": 1
+        },
+        "resultRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000011",
+          "businessVersion": 2
+        },
+        "fromState": "assigned",
+        "toState": "accepted",
+        "fromConcurrencyVersion": 2,
+        "toConcurrencyVersion": 3
+      }
+    ],
+    "inspectionEvidence": [
+      {
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "evidence": {
+          "fileVersionId": "90000000-0000-0000-0000-000000000021",
+          "fileId": "90000000-0000-0000-0000-000000000021",
+          "objectVersionId": "inspection-photo-21-v1",
+          "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000015",
+          "scope": {
+            "projectId": "01000000-0000-0000-0000-000000000001",
+            "companyId": "03000000-0000-0000-0000-000000000001",
+            "contractId": "10000000-0000-0000-0000-000000000001"
+          },
+          "owningBusinessVersion": {
+            "recordType": "inspection-evidence",
+            "recordId": "91000000-0000-0000-0000-000000000021",
+            "businessVersion": 1
+          }
+        }
+      },
+      {
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "evidence": {
+          "fileVersionId": "90000000-0000-0000-0000-000000000022",
+          "fileId": "90000000-0000-0000-0000-000000000022",
+          "objectVersionId": "inspection-photo-22-v1",
+          "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000016",
+          "scope": {
+            "projectId": "01000000-0000-0000-0000-000000000001",
+            "companyId": "03000000-0000-0000-0000-000000000001",
+            "contractId": "10000000-0000-0000-0000-000000000001"
+          },
+          "owningBusinessVersion": {
+            "recordType": "inspection-evidence",
+            "recordId": "91000000-0000-0000-0000-000000000022",
+            "businessVersion": 1
+          }
+        }
+      },
+      {
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000004",
+          "businessVersion": 1
+        },
+        "evidence": {
+          "fileVersionId": "90000000-0000-0000-0000-000000000023",
+          "fileId": "90000000-0000-0000-0000-000000000023",
+          "objectVersionId": "inspection-photo-23-v1",
+          "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000017",
+          "scope": {
+            "projectId": "01000000-0000-0000-0000-000000000001",
+            "companyId": "03000000-0000-0000-0000-000000000001",
+            "contractId": "10000000-0000-0000-0000-000000000001"
+          },
+          "owningBusinessVersion": {
+            "recordType": "inspection-evidence",
+            "recordId": "91000000-0000-0000-0000-000000000023",
+            "businessVersion": 1
+          }
+        }
+      },
+      {
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000005",
+          "businessVersion": 1
+        },
+        "evidence": {
+          "fileVersionId": "90000000-0000-0000-0000-000000000024",
+          "fileId": "90000000-0000-0000-0000-000000000024",
+          "objectVersionId": "inspection-photo-24-v1",
+          "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000018",
+          "scope": {
+            "projectId": "01000000-0000-0000-0000-000000000001",
+            "companyId": "03000000-0000-0000-0000-000000000001",
+            "contractId": "10000000-0000-0000-0000-000000000001"
+          },
+          "owningBusinessVersion": {
+            "recordType": "inspection-evidence",
+            "recordId": "91000000-0000-0000-0000-000000000024",
+            "businessVersion": 1
+          }
+        }
+      },
+      {
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000008",
+          "businessVersion": 1
+        },
+        "evidence": {
+          "fileVersionId": "90000000-0000-0000-0000-000000000025",
+          "fileId": "90000000-0000-0000-0000-000000000025",
+          "objectVersionId": "inspection-photo-25-v1",
+          "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000019",
+          "scope": {
+            "projectId": "01000000-0000-0000-0000-000000000001",
+            "companyId": "03000000-0000-0000-0000-000000000001",
+            "contractId": "10000000-0000-0000-0000-000000000001"
+          },
+          "owningBusinessVersion": {
+            "recordType": "inspection-evidence",
+            "recordId": "91000000-0000-0000-0000-000000000025",
+            "businessVersion": 1
+          }
+        }
+      },
+      {
+        "irRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000011",
+          "businessVersion": 1
+        },
+        "evidence": {
+          "fileVersionId": "90000000-0000-0000-0000-000000000026",
+          "fileId": "90000000-0000-0000-0000-000000000026",
+          "objectVersionId": "inspection-photo-26-v1",
+          "checksumSha256": "000000000000000000000000000000000000000000000000000000000000001a",
+          "scope": {
+            "projectId": "01000000-0000-0000-0000-000000000001",
+            "companyId": "03000000-0000-0000-0000-000000000001",
+            "contractId": "10000000-0000-0000-0000-000000000001"
+          },
+          "owningBusinessVersion": {
+            "recordType": "inspection-evidence",
+            "recordId": "91000000-0000-0000-0000-000000000026",
+            "businessVersion": 1
+          }
+        }
+      }
     ]
   },
   "events": [
-    { "eventId": "70000000-0000-0000-0000-000000000001", "eventType": "workflow.transition.committed", "schemaVersion": 2, "producer": { "name": "site-contract", "version": "1.0.0" }, "source": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000002", "businessVersion": 1 }, "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "occurredAt": "2026-10-23T09:00:00+03:00", "recordedAt": "2026-10-23T09:00:01+03:00", "attribution": { "actorId": "50000000-0000-0000-0000-000000000002", "organisationId": "02000000-0000-0000-0000-000000000001", "roleReference": "execution-site-engineer" }, "correlationId": "71000000-0000-0000-0000-000000000001", "causationId": "72000000-0000-0000-0000-000000000001", "payload": { "kind": "workflow-transition", "transition": "site.ir.grade-a", "result": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000002", "businessVersion": 1 }, "evidenceRefs": [{ "fileVersionId": "90000000-0000-0000-0000-000000000001", "fileId": "90000000-0000-0000-0000-000000000001", "objectVersionId": "site-drawing-v2", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "owningBusinessVersion": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }}] } },
-    { "eventId": "70000000-0000-0000-0000-000000000002", "eventType": "workflow.transition.committed", "schemaVersion": 2, "producer": { "name": "site-contract", "version": "1.0.0" }, "source": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000003", "businessVersion": 1 }, "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "occurredAt": "2026-10-23T09:01:00+03:00", "recordedAt": "2026-10-23T09:01:01+03:00", "attribution": { "actorId": "50000000-0000-0000-0000-000000000002", "organisationId": "02000000-0000-0000-0000-000000000001", "roleReference": "execution-site-engineer" }, "correlationId": "71000000-0000-0000-0000-000000000002", "causationId": "72000000-0000-0000-0000-000000000002", "payload": { "kind": "workflow-transition", "transition": "site.ir.grade-b", "result": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000003", "businessVersion": 1 }, "evidenceRefs": [{ "fileVersionId": "90000000-0000-0000-0000-000000000001", "fileId": "90000000-0000-0000-0000-000000000001", "objectVersionId": "site-drawing-v2", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "owningBusinessVersion": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }}] } },
-    { "eventId": "70000000-0000-0000-0000-000000000003", "eventType": "workflow.transition.committed", "schemaVersion": 2, "producer": { "name": "site-contract", "version": "1.0.0" }, "source": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000004", "businessVersion": 1 }, "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "occurredAt": "2026-10-23T09:02:00+03:00", "recordedAt": "2026-10-23T09:02:01+03:00", "attribution": { "actorId": "50000000-0000-0000-0000-000000000002", "organisationId": "02000000-0000-0000-0000-000000000001", "roleReference": "execution-site-engineer" }, "correlationId": "71000000-0000-0000-0000-000000000003", "causationId": "72000000-0000-0000-0000-000000000003", "payload": { "kind": "workflow-transition", "transition": "site.ir.grade-c", "result": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000004", "businessVersion": 1 }, "evidenceRefs": [{ "fileVersionId": "90000000-0000-0000-0000-000000000001", "fileId": "90000000-0000-0000-0000-000000000001", "objectVersionId": "site-drawing-v2", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "owningBusinessVersion": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }}] } },
-    { "eventId": "70000000-0000-0000-0000-000000000004", "eventType": "workflow.transition.committed", "schemaVersion": 2, "producer": { "name": "site-contract", "version": "1.0.0" }, "source": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000005", "businessVersion": 1 }, "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "occurredAt": "2026-10-23T09:03:00+03:00", "recordedAt": "2026-10-23T09:03:01+03:00", "attribution": { "actorId": "50000000-0000-0000-0000-000000000002", "organisationId": "02000000-0000-0000-0000-000000000001", "roleReference": "execution-site-engineer" }, "correlationId": "71000000-0000-0000-0000-000000000004", "causationId": "72000000-0000-0000-0000-000000000004", "payload": { "kind": "workflow-transition", "transition": "site.ir.grade-d", "result": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000005", "businessVersion": 1 }, "evidenceRefs": [{ "fileVersionId": "90000000-0000-0000-0000-000000000001", "fileId": "90000000-0000-0000-0000-000000000001", "objectVersionId": "site-drawing-v2", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "owningBusinessVersion": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }}] } },
-    { "eventId": "70000000-0000-0000-0000-000000000005", "eventType": "workflow.transition.committed", "schemaVersion": 2, "producer": { "name": "site-contract", "version": "1.0.0" }, "source": { "recordType": "ncr", "recordId": "40000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "occurredAt": "2026-10-23T09:04:00+03:00", "recordedAt": "2026-10-23T09:04:01+03:00", "attribution": { "actorId": "50000000-0000-0000-0000-000000000003", "organisationId": "02000000-0000-0000-0000-000000000001", "roleReference": "resident-engineer" }, "correlationId": "71000000-0000-0000-0000-000000000005", "causationId": "72000000-0000-0000-0000-000000000005", "payload": { "kind": "workflow-transition", "transition": "site.ncr.close", "result": { "recordType": "ncr", "recordId": "40000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "evidenceRefs": [{ "fileVersionId": "90000000-0000-0000-0000-000000000001", "fileId": "90000000-0000-0000-0000-000000000001", "objectVersionId": "site-drawing-v2", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "owningBusinessVersion": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }}] } }
+    {
+      "eventId": "70000000-0000-0000-0000-000000000000",
+      "eventType": "workflow.transition.committed",
+      "schemaVersion": 2,
+      "producer": {
+        "name": "site-contract",
+        "version": "1.0.0"
+      },
+      "source": {
+        "recordType": "inspection-request",
+        "recordId": "30000000-0000-0000-0000-000000000001",
+        "businessVersion": 1
+      },
+      "scope": {
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "companyId": "02000000-0000-0000-0000-000000000001",
+        "contractId": "10000000-0000-0000-0000-000000000001"
+      },
+      "occurredAt": "2026-10-23T08:59:00+03:00",
+      "recordedAt": "2026-10-23T08:59:01+03:00",
+      "attribution": {
+        "actorId": "50000000-0000-0000-0000-000000000001",
+        "organisationId": "02000000-0000-0000-0000-000000000001",
+        "roleReference": "contractor-site-engineer"
+      },
+      "correlationId": "71000000-0000-0000-0000-000000000001",
+      "causationId": "72000000-0000-0000-0000-000000000010",
+      "payload": {
+        "kind": "workflow-transition",
+        "transition": "site.ir.submit",
+        "result": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "eventId": "70000000-0000-0000-0000-000000000001",
+      "eventType": "workflow.transition.committed",
+      "schemaVersion": 2,
+      "producer": {
+        "name": "site-contract",
+        "version": "1.0.0"
+      },
+      "source": {
+        "recordType": "inspection-request",
+        "recordId": "30000000-0000-0000-0000-000000000002",
+        "businessVersion": 1
+      },
+      "scope": {
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "companyId": "02000000-0000-0000-0000-000000000001",
+        "contractId": "10000000-0000-0000-0000-000000000001"
+      },
+      "occurredAt": "2026-10-23T09:00:00+03:00",
+      "recordedAt": "2026-10-23T09:00:01+03:00",
+      "attribution": {
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "organisationId": "03000000-0000-0000-0000-000000000001",
+        "roleReference": "execution-site-engineer"
+      },
+      "correlationId": "71000000-0000-0000-0000-000000000001",
+      "causationId": "72000000-0000-0000-0000-000000000001",
+      "payload": {
+        "kind": "workflow-transition",
+        "transition": "site.ir.grade-a",
+        "result": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          },
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000021",
+            "fileId": "90000000-0000-0000-0000-000000000021",
+            "objectVersionId": "inspection-photo-21-v1",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000015",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "03000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "inspection-evidence",
+              "recordId": "91000000-0000-0000-0000-000000000021",
+              "businessVersion": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "eventId": "70000000-0000-0000-0000-000000000002",
+      "eventType": "workflow.transition.committed",
+      "schemaVersion": 2,
+      "producer": {
+        "name": "site-contract",
+        "version": "1.0.0"
+      },
+      "source": {
+        "recordType": "inspection-request",
+        "recordId": "30000000-0000-0000-0000-000000000003",
+        "businessVersion": 1
+      },
+      "scope": {
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "companyId": "02000000-0000-0000-0000-000000000001",
+        "contractId": "10000000-0000-0000-0000-000000000001"
+      },
+      "occurredAt": "2026-10-23T09:01:00+03:00",
+      "recordedAt": "2026-10-23T09:01:01+03:00",
+      "attribution": {
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "organisationId": "03000000-0000-0000-0000-000000000001",
+        "roleReference": "execution-site-engineer"
+      },
+      "correlationId": "71000000-0000-0000-0000-000000000002",
+      "causationId": "72000000-0000-0000-0000-000000000002",
+      "payload": {
+        "kind": "workflow-transition",
+        "transition": "site.ir.grade-b",
+        "result": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          },
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000022",
+            "fileId": "90000000-0000-0000-0000-000000000022",
+            "objectVersionId": "inspection-photo-22-v1",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000016",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "03000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "inspection-evidence",
+              "recordId": "91000000-0000-0000-0000-000000000022",
+              "businessVersion": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "eventId": "70000000-0000-0000-0000-000000000003",
+      "eventType": "workflow.transition.committed",
+      "schemaVersion": 2,
+      "producer": {
+        "name": "site-contract",
+        "version": "1.0.0"
+      },
+      "source": {
+        "recordType": "inspection-request",
+        "recordId": "30000000-0000-0000-0000-000000000004",
+        "businessVersion": 1
+      },
+      "scope": {
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "companyId": "02000000-0000-0000-0000-000000000001",
+        "contractId": "10000000-0000-0000-0000-000000000001"
+      },
+      "occurredAt": "2026-10-23T09:02:00+03:00",
+      "recordedAt": "2026-10-23T09:02:01+03:00",
+      "attribution": {
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "organisationId": "03000000-0000-0000-0000-000000000001",
+        "roleReference": "execution-site-engineer"
+      },
+      "correlationId": "71000000-0000-0000-0000-000000000003",
+      "causationId": "72000000-0000-0000-0000-000000000003",
+      "payload": {
+        "kind": "workflow-transition",
+        "transition": "site.ir.grade-c",
+        "result": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          },
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000023",
+            "fileId": "90000000-0000-0000-0000-000000000023",
+            "objectVersionId": "inspection-photo-23-v1",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000017",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "03000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "inspection-evidence",
+              "recordId": "91000000-0000-0000-0000-000000000023",
+              "businessVersion": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "eventId": "70000000-0000-0000-0000-000000000004",
+      "eventType": "workflow.transition.committed",
+      "schemaVersion": 2,
+      "producer": {
+        "name": "site-contract",
+        "version": "1.0.0"
+      },
+      "source": {
+        "recordType": "inspection-request",
+        "recordId": "30000000-0000-0000-0000-000000000005",
+        "businessVersion": 1
+      },
+      "scope": {
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "companyId": "02000000-0000-0000-0000-000000000001",
+        "contractId": "10000000-0000-0000-0000-000000000001"
+      },
+      "occurredAt": "2026-10-23T09:03:00+03:00",
+      "recordedAt": "2026-10-23T09:03:01+03:00",
+      "attribution": {
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "organisationId": "03000000-0000-0000-0000-000000000001",
+        "roleReference": "execution-site-engineer"
+      },
+      "correlationId": "71000000-0000-0000-0000-000000000004",
+      "causationId": "72000000-0000-0000-0000-000000000004",
+      "payload": {
+        "kind": "workflow-transition",
+        "transition": "site.ir.grade-d",
+        "result": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000004",
+          "businessVersion": 1
+        },
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          },
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000024",
+            "fileId": "90000000-0000-0000-0000-000000000024",
+            "objectVersionId": "inspection-photo-24-v1",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000018",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "03000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "inspection-evidence",
+              "recordId": "91000000-0000-0000-0000-000000000024",
+              "businessVersion": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "eventId": "70000000-0000-0000-0000-000000000006",
+      "eventType": "workflow.transition.committed",
+      "schemaVersion": 2,
+      "producer": {
+        "name": "site-contract",
+        "version": "1.0.0"
+      },
+      "source": {
+        "recordType": "inspection-request",
+        "recordId": "30000000-0000-0000-0000-000000000008",
+        "businessVersion": 1
+      },
+      "scope": {
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "companyId": "02000000-0000-0000-0000-000000000001",
+        "contractId": "10000000-0000-0000-0000-000000000001"
+      },
+      "occurredAt": "2026-10-23T08:58:00+03:00",
+      "recordedAt": "2026-10-23T08:58:01+03:00",
+      "attribution": {
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "organisationId": "03000000-0000-0000-0000-000000000001",
+        "roleReference": "execution-site-engineer"
+      },
+      "correlationId": "71000000-0000-0000-0000-000000000004",
+      "causationId": "72000000-0000-0000-0000-000000000005",
+      "payload": {
+        "kind": "workflow-transition",
+        "transition": "site.ir.grade-d",
+        "result": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000006",
+          "businessVersion": 1
+        },
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          },
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000025",
+            "fileId": "90000000-0000-0000-0000-000000000025",
+            "objectVersionId": "inspection-photo-25-v1",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000019",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "03000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "inspection-evidence",
+              "recordId": "91000000-0000-0000-0000-000000000025",
+              "businessVersion": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "eventId": "70000000-0000-0000-0000-000000000005",
+      "eventType": "workflow.transition.committed",
+      "schemaVersion": 2,
+      "producer": {
+        "name": "site-contract",
+        "version": "1.0.0"
+      },
+      "source": {
+        "recordType": "ncr",
+        "recordId": "40000000-0000-0000-0000-000000000003",
+        "businessVersion": 1
+      },
+      "scope": {
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "companyId": "02000000-0000-0000-0000-000000000001",
+        "contractId": "10000000-0000-0000-0000-000000000001"
+      },
+      "occurredAt": "2026-10-23T09:04:00+03:00",
+      "recordedAt": "2026-10-23T09:04:01+03:00",
+      "attribution": {
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "organisationId": "03000000-0000-0000-0000-000000000001",
+        "roleReference": "execution-site-engineer"
+      },
+      "correlationId": "71000000-0000-0000-0000-000000000005",
+      "causationId": "72000000-0000-0000-0000-000000000008",
+      "payload": {
+        "kind": "workflow-transition",
+        "transition": "site.ncr.close",
+        "result": {
+          "recordType": "ncr",
+          "recordId": "40000000-0000-0000-0000-000000000003",
+          "businessVersion": 2
+        },
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000012",
+            "fileId": "90000000-0000-0000-0000-000000000012",
+            "objectVersionId": "ncr-correction-photo-v1",
+            "checksumSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "ncr-response",
+              "recordId": "41000000-0000-0000-0000-000000000001",
+              "businessVersion": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "eventId": "70000000-0000-0000-0000-000000000007",
+      "eventType": "workflow.transition.committed",
+      "schemaVersion": 2,
+      "producer": {
+        "name": "site-contract",
+        "version": "1.0.0"
+      },
+      "source": {
+        "recordType": "inspection-request",
+        "recordId": "30000000-0000-0000-0000-000000000011",
+        "businessVersion": 1
+      },
+      "scope": {
+        "projectId": "01000000-0000-0000-0000-000000000001",
+        "companyId": "02000000-0000-0000-0000-000000000001",
+        "contractId": "10000000-0000-0000-0000-000000000001"
+      },
+      "occurredAt": "2026-10-23T09:20:00+03:00",
+      "recordedAt": "2026-10-23T09:20:01+03:00",
+      "attribution": {
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "organisationId": "03000000-0000-0000-0000-000000000001",
+        "roleReference": "execution-site-engineer"
+      },
+      "correlationId": "71000000-0000-0000-0000-000000000007",
+      "causationId": "72000000-0000-0000-0000-000000000011",
+      "payload": {
+        "kind": "workflow-transition",
+        "transition": "site.ir.grade-a",
+        "result": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000007",
+          "businessVersion": 1
+        },
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          },
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000026",
+            "fileId": "90000000-0000-0000-0000-000000000026",
+            "objectVersionId": "inspection-photo-26-v1",
+            "checksumSha256": "000000000000000000000000000000000000000000000000000000000000001a",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "03000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "inspection-evidence",
+              "recordId": "91000000-0000-0000-0000-000000000026",
+              "businessVersion": 1
+            }
+          }
+        ]
+      }
+    }
   ],
   "completedCommands": [
-    { "retryKey": "site-grade-d-001", "inputFingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "actorId": "50000000-0000-0000-0000-000000000002", "commandType": "site.ir.grade-d", "target": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000005", "businessVersion": 1 }, "result": { "resultId": "73000000-0000-0000-0000-000000000004", "eventId": "70000000-0000-0000-0000-000000000004" } }
+    {
+      "retryKey": "site-grade-d-001",
+      "inputFingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "actorId": "50000000-0000-0000-0000-000000000002",
+      "commandType": "site.ir.grade-d",
+      "target": {
+        "recordType": "inspection-request",
+        "recordId": "30000000-0000-0000-0000-000000000008",
+        "businessVersion": 1
+      },
+      "result": {
+        "resultId": "73000000-0000-0000-0000-000000000006",
+        "eventId": "70000000-0000-0000-0000-000000000006",
+        "operativeDecisionRef": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000006",
+          "businessVersion": 1
+        },
+        "linkedNcrRef": {
+          "recordType": "ncr",
+          "recordId": "40000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "recordRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000008",
+          "businessVersion": 2
+        },
+        "warnings": []
+      },
+      "commandSnapshot": {
+        "commandId": "72000000-0000-0000-0000-000000000005",
+        "commandType": "site.ir.grade-d",
+        "grade": "D",
+        "reason": "Demolish and redo defective work",
+        "target": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000008",
+          "businessVersion": 1
+        },
+        "expectedConcurrencyVersion": 1,
+        "businessVersion": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000008",
+          "businessVersion": 1
+        },
+        "evidenceRefs": [
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000001",
+            "fileId": "90000000-0000-0000-0000-000000000001",
+            "objectVersionId": "site-drawing-v2",
+            "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "02000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "shop-drawing",
+              "recordId": "20000000-0000-0000-0000-000000000001",
+              "businessVersion": 2
+            }
+          },
+          {
+            "fileVersionId": "90000000-0000-0000-0000-000000000025",
+            "fileId": "90000000-0000-0000-0000-000000000025",
+            "objectVersionId": "inspection-photo-25-v1",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000019",
+            "scope": {
+              "projectId": "01000000-0000-0000-0000-000000000001",
+              "companyId": "03000000-0000-0000-0000-000000000001",
+              "contractId": "10000000-0000-0000-0000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "inspection-evidence",
+              "recordId": "91000000-0000-0000-0000-000000000025",
+              "businessVersion": 1
+            }
+          }
+        ],
+        "retryKey": "site-grade-d-001",
+        "inputFingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "contractId": "10000000-0000-0000-0000-000000000001"
+      }
+    }
   ],
   "transitions": [
-    { "id": "SITE-IR-SUBMIT", "sourceRefs": ["BA-E01 AC1-4", "BA-E02 AC1"], "inputs": { "actorId": "50000000-0000-0000-0000-000000000001", "grantId": "60000000-0000-0000-0000-000000000001", "command": { "commandId": "72000000-0000-0000-0000-000000000010", "commandType": "site.ir.submit", "target": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "expectedConcurrencyVersion": 1, "businessVersion": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "evidenceRefs": [{ "fileVersionId": "90000000-0000-0000-0000-000000000001", "fileId": "90000000-0000-0000-0000-000000000001", "objectVersionId": "site-drawing-v2", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "owningBusinessVersion": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }}], "retryKey": "site-submit-001", "inputFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "contractId": "10000000-0000-0000-0000-000000000001", "drawingRef": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 } } }, "expected": { "outcome": "committed", "eventIds": [], "warnings": [], "forbiddenEffects": ["no foreign contract disclosure"] } },
-    { "id": "SITE-GRADE-A", "sourceRefs": ["BA-E03 AC1-4", "BA-E04 AC1-4"], "inputs": { "actorId": "50000000-0000-0000-0000-000000000002", "grantId": "60000000-0000-0000-0000-000000000002", "command": { "commandId": "72000000-0000-0000-0000-000000000001", "commandType": "site.ir.grade-a", "grade": "A", "target": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000002", "businessVersion": 1 }, "expectedConcurrencyVersion": 1, "businessVersion": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000002", "businessVersion": 1 }, "evidenceRefs": [{ "fileVersionId": "90000000-0000-0000-0000-000000000001", "fileId": "90000000-0000-0000-0000-000000000001", "objectVersionId": "site-drawing-v2", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "owningBusinessVersion": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }}], "retryKey": "site-grade-a-001", "inputFingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "contractId": "10000000-0000-0000-0000-000000000001" } }, "expected": { "outcome": "committed", "eventIds": ["70000000-0000-0000-0000-000000000001"], "warnings": ["location confirmation absent"], "acceptedQuantityRef": { "recordType": "accepted-quantity", "recordId": "80000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "forbiddenEffects": ["no IPC certification or payment"] } },
-    { "id": "SITE-GRADE-B", "sourceRefs": ["BA-E03 AC2", "BA-E05 AC1-4"], "inputs": { "actorId": "50000000-0000-0000-0000-000000000002", "grantId": "60000000-0000-0000-0000-000000000002", "command": { "commandId": "72000000-0000-0000-0000-000000000002", "commandType": "site.ir.grade-b", "grade": "B", "reason": "Minor edge repair remains open", "target": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000003", "businessVersion": 1 }, "expectedConcurrencyVersion": 1, "businessVersion": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000003", "businessVersion": 1 }, "evidenceRefs": [{ "fileVersionId": "90000000-0000-0000-0000-000000000001", "fileId": "90000000-0000-0000-0000-000000000001", "objectVersionId": "site-drawing-v2", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "owningBusinessVersion": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }}], "retryKey": "site-grade-b-001", "inputFingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "contractId": "10000000-0000-0000-0000-000000000001" } }, "expected": { "outcome": "committed", "eventIds": ["70000000-0000-0000-0000-000000000002"], "warnings": ["condition remains visible"], "acceptedQuantityRef": { "recordType": "accepted-quantity", "recordId": "80000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "forbiddenEffects": ["no automatic condition closure"] } },
-    { "id": "SITE-GRADE-C", "sourceRefs": ["BA-E06 AC1-4", "BA-E17 AC1-4"], "inputs": { "actorId": "50000000-0000-0000-0000-000000000002", "grantId": "60000000-0000-0000-0000-000000000002", "command": { "commandId": "72000000-0000-0000-0000-000000000003", "commandType": "site.ir.grade-c", "grade": "C", "reason": "Work not ready for inspection", "target": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000004", "businessVersion": 1 }, "expectedConcurrencyVersion": 1, "businessVersion": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000004", "businessVersion": 1 }, "evidenceRefs": [{ "fileVersionId": "90000000-0000-0000-0000-000000000001", "fileId": "90000000-0000-0000-0000-000000000001", "objectVersionId": "site-drawing-v2", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "owningBusinessVersion": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }}], "retryKey": "site-grade-c-001", "inputFingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "contractId": "10000000-0000-0000-0000-000000000001" } }, "expected": { "outcome": "committed", "eventIds": ["70000000-0000-0000-0000-000000000003"], "warnings": ["correction and linked new IR required"], "correctionIrRef": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000006", "businessVersion": 1 }, "forbiddenEffects": ["no automatic NCR", "no payable quantity"] } },
-    { "id": "SITE-GRADE-D", "sourceRefs": ["BA-E07 AC1-4"], "inputs": { "actorId": "50000000-0000-0000-0000-000000000002", "grantId": "60000000-0000-0000-0000-000000000002", "command": { "commandId": "72000000-0000-0000-0000-000000000004", "commandType": "site.ir.grade-d", "grade": "D", "reason": "Demolish and redo defective work", "target": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000005", "businessVersion": 1 }, "expectedConcurrencyVersion": 1, "businessVersion": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000005", "businessVersion": 1 }, "evidenceRefs": [{ "fileVersionId": "90000000-0000-0000-0000-000000000001", "fileId": "90000000-0000-0000-0000-000000000001", "objectVersionId": "site-drawing-v2", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "owningBusinessVersion": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }}], "retryKey": "site-grade-d-new-001", "inputFingerprint": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "contractId": "10000000-0000-0000-0000-000000000001" } }, "expected": { "outcome": "committed", "eventIds": ["70000000-0000-0000-0000-000000000004"], "warnings": [], "linkedNcrRef": { "recordType": "ncr", "recordId": "40000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "forbiddenEffects": ["no duplicate NCR", "no payable quantity"] } },
-    { "id": "SITE-GRADE-D-RETRY", "sourceRefs": ["BA-E07 AC1-4"], "inputs": { "actorId": "50000000-0000-0000-0000-000000000002", "grantId": "60000000-0000-0000-0000-000000000002", "command": { "commandId": "72000000-0000-0000-0000-000000000005", "commandType": "site.ir.grade-d", "grade": "D", "reason": "Demolish and redo defective work", "target": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000005", "businessVersion": 1 }, "expectedConcurrencyVersion": 1, "businessVersion": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000005", "businessVersion": 1 }, "evidenceRefs": [{ "fileVersionId": "90000000-0000-0000-0000-000000000001", "fileId": "90000000-0000-0000-0000-000000000001", "objectVersionId": "site-drawing-v2", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "owningBusinessVersion": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }}], "retryKey": "site-grade-d-001", "inputFingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "contractId": "10000000-0000-0000-0000-000000000001" } }, "expected": { "outcome": "historical-result", "eventIds": ["70000000-0000-0000-0000-000000000004"], "warnings": [], "result": { "resultId": "73000000-0000-0000-0000-000000000004", "eventId": "70000000-0000-0000-0000-000000000004" }, "linkedNcrRef": { "recordType": "ncr", "recordId": "40000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "forbiddenEffects": ["no duplicate NCR"] } },
-    { "id": "SITE-DEPENDENT-ASSIGN", "sourceRefs": ["BA-E15 AC4"], "inputs": { "actorId": "50000000-0000-0000-0000-000000000003", "grantId": "60000000-0000-0000-0000-000000000003", "command": { "commandId": "72000000-0000-0000-0000-000000000006", "commandType": "site.ir.assign", "target": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000007", "businessVersion": 1 }, "expectedConcurrencyVersion": 1, "businessVersion": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000007", "businessVersion": 1 }, "evidenceRefs": [{ "fileVersionId": "90000000-0000-0000-0000-000000000001", "fileId": "90000000-0000-0000-0000-000000000001", "objectVersionId": "site-drawing-v2", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "owningBusinessVersion": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }}], "retryKey": "site-dependent-assign", "inputFingerprint": "1111111111111111111111111111111111111111111111111111111111111111", "contractId": "10000000-0000-0000-0000-000000000001" } }, "expected": { "outcome": "denied", "eventIds": [], "warnings": [], "forbiddenEffects": ["no dependent acceptance"] } },
-    { "id": "SITE-DEPENDENT-GRADE", "sourceRefs": ["BA-E15 AC4"], "inputs": { "actorId": "50000000-0000-0000-0000-000000000002", "grantId": "60000000-0000-0000-0000-000000000002", "command": { "commandId": "72000000-0000-0000-0000-000000000007", "commandType": "site.ir.grade-a", "grade": "A", "target": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000007", "businessVersion": 1 }, "expectedConcurrencyVersion": 1, "businessVersion": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000007", "businessVersion": 1 }, "evidenceRefs": [{ "fileVersionId": "90000000-0000-0000-0000-000000000001", "fileId": "90000000-0000-0000-0000-000000000001", "objectVersionId": "site-drawing-v2", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "owningBusinessVersion": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }}], "retryKey": "site-dependent-grade", "inputFingerprint": "2222222222222222222222222222222222222222222222222222222222222222", "contractId": "10000000-0000-0000-0000-000000000001" } }, "expected": { "outcome": "denied", "eventIds": [], "warnings": [], "forbiddenEffects": ["no dependent acceptance"] } },
-    { "id": "SITE-NCR-CLOSE", "sourceRefs": ["BA-E10 AC1-4"], "inputs": { "actorId": "50000000-0000-0000-0000-000000000003", "grantId": "60000000-0000-0000-0000-000000000003", "command": { "commandId": "72000000-0000-0000-0000-000000000008", "commandType": "site.ncr.close", "reason": "Independent explicit closure after review", "target": { "recordType": "ncr", "recordId": "40000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "expectedConcurrencyVersion": 1, "businessVersion": { "recordType": "ncr", "recordId": "40000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "evidenceRefs": [{ "fileVersionId": "90000000-0000-0000-0000-000000000001", "fileId": "90000000-0000-0000-0000-000000000001", "objectVersionId": "site-drawing-v2", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "owningBusinessVersion": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 }}], "retryKey": "site-ncr-close", "inputFingerprint": "3333333333333333333333333333333333333333333333333333333333333333", "contractId": "10000000-0000-0000-0000-000000000001" } }, "expected": { "outcome": "committed", "eventIds": ["70000000-0000-0000-0000-000000000005"], "warnings": [], "forbiddenEffects": ["no payable quantity"] } }
+    {
+      "id": "SITE-IR-SUBMIT",
+      "sourceRefs": [
+        "BA-E01 AC1-2 (partial)",
+        "BA-E02 AC1 (partial)",
+        "G3"
+      ],
+      "inputs": {
+        "actorId": "50000000-0000-0000-0000-000000000001",
+        "grantId": "60000000-0000-0000-0000-000000000001",
+        "command": {
+          "commandId": "72000000-0000-0000-0000-000000000010",
+          "commandType": "site.ir.submit",
+          "target": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000001",
+            "businessVersion": 1
+          },
+          "expectedConcurrencyVersion": 1,
+          "businessVersion": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000001",
+            "businessVersion": 1
+          },
+          "evidenceRefs": [
+            {
+              "fileVersionId": "90000000-0000-0000-0000-000000000001",
+              "fileId": "90000000-0000-0000-0000-000000000001",
+              "objectVersionId": "site-drawing-v2",
+              "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "scope": {
+                "projectId": "01000000-0000-0000-0000-000000000001",
+                "companyId": "02000000-0000-0000-0000-000000000001",
+                "contractId": "10000000-0000-0000-0000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "shop-drawing",
+                "recordId": "20000000-0000-0000-0000-000000000001",
+                "businessVersion": 2
+              }
+            }
+          ],
+          "retryKey": "site-submit-001",
+          "inputFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "contractId": "10000000-0000-0000-0000-000000000001",
+          "drawingRef": {
+            "recordType": "shop-drawing",
+            "recordId": "20000000-0000-0000-0000-000000000001",
+            "businessVersion": 2
+          },
+          "workItemRef": "boq-item-submit",
+          "locationGrid": "Grid A1",
+          "activity": "Completed concrete work",
+          "discipline": "Structural",
+          "inspectionType": "standard"
+        },
+        "requestedAt": "2026-10-23T08:59:00+03:00"
+      },
+      "expected": {
+        "result": {
+          "resultId": "73000000-0000-0000-0000-000000000000",
+          "eventId": "70000000-0000-0000-0000-000000000000",
+          "recordRef": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000001",
+            "businessVersion": 2
+          },
+          "warnings": []
+        },
+        "outcome": "committed",
+        "eventIds": [
+          "70000000-0000-0000-0000-000000000000"
+        ],
+        "warnings": [],
+        "forbiddenEffects": [
+          "no foreign contract disclosure"
+        ]
+      }
+    },
+    {
+      "id": "SITE-GRADE-A",
+      "sourceRefs": [
+        "BA-E03 AC1-3",
+        "BA-E04 AC1-2/4 (partial)",
+        "G4"
+      ],
+      "inputs": {
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "grantId": "60000000-0000-0000-0000-000000000002",
+        "command": {
+          "commandId": "72000000-0000-0000-0000-000000000001",
+          "commandType": "site.ir.grade-a",
+          "grade": "A",
+          "target": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000002",
+            "businessVersion": 1
+          },
+          "expectedConcurrencyVersion": 1,
+          "businessVersion": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000002",
+            "businessVersion": 1
+          },
+          "evidenceRefs": [
+            {
+              "fileVersionId": "90000000-0000-0000-0000-000000000001",
+              "fileId": "90000000-0000-0000-0000-000000000001",
+              "objectVersionId": "site-drawing-v2",
+              "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "scope": {
+                "projectId": "01000000-0000-0000-0000-000000000001",
+                "companyId": "02000000-0000-0000-0000-000000000001",
+                "contractId": "10000000-0000-0000-0000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "shop-drawing",
+                "recordId": "20000000-0000-0000-0000-000000000001",
+                "businessVersion": 2
+              }
+            },
+            {
+              "fileVersionId": "90000000-0000-0000-0000-000000000021",
+              "fileId": "90000000-0000-0000-0000-000000000021",
+              "objectVersionId": "inspection-photo-21-v1",
+              "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000015",
+              "scope": {
+                "projectId": "01000000-0000-0000-0000-000000000001",
+                "companyId": "03000000-0000-0000-0000-000000000001",
+                "contractId": "10000000-0000-0000-0000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "inspection-evidence",
+                "recordId": "91000000-0000-0000-0000-000000000021",
+                "businessVersion": 1
+              }
+            }
+          ],
+          "retryKey": "site-grade-a-001",
+          "inputFingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "requestedAt": "2026-10-23T09:00:00+03:00"
+      },
+      "expected": {
+        "result": {
+          "resultId": "73000000-0000-0000-0000-000000000001",
+          "eventId": "70000000-0000-0000-0000-000000000001",
+          "operativeDecisionRef": {
+            "recordType": "inspection-grade",
+            "recordId": "81000000-0000-0000-0000-000000000001",
+            "businessVersion": 1
+          },
+          "acceptedQuantityRef": {
+            "recordType": "accepted-quantity",
+            "recordId": "80000000-0000-0000-0000-000000000001",
+            "businessVersion": 1
+          },
+          "recordRef": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000002",
+            "businessVersion": 2
+          },
+          "warnings": [
+            "location confirmation absent"
+          ]
+        },
+        "operativeDecisionRef": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "outcome": "committed",
+        "eventIds": [
+          "70000000-0000-0000-0000-000000000001"
+        ],
+        "warnings": [
+          "location confirmation absent"
+        ],
+        "acceptedQuantityRef": {
+          "recordType": "accepted-quantity",
+          "recordId": "80000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "forbiddenEffects": [
+          "no IPC certification or payment"
+        ]
+      }
+    },
+    {
+      "id": "SITE-GRADE-B",
+      "sourceRefs": [
+        "BA-E03 AC1-3",
+        "BA-E05 AC1-3 (partial)",
+        "G4"
+      ],
+      "inputs": {
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "grantId": "60000000-0000-0000-0000-000000000002",
+        "command": {
+          "commandId": "72000000-0000-0000-0000-000000000002",
+          "commandType": "site.ir.grade-b",
+          "grade": "B",
+          "reason": "Minor edge repair remains open",
+          "target": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000003",
+            "businessVersion": 1
+          },
+          "expectedConcurrencyVersion": 1,
+          "businessVersion": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000003",
+            "businessVersion": 1
+          },
+          "evidenceRefs": [
+            {
+              "fileVersionId": "90000000-0000-0000-0000-000000000001",
+              "fileId": "90000000-0000-0000-0000-000000000001",
+              "objectVersionId": "site-drawing-v2",
+              "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "scope": {
+                "projectId": "01000000-0000-0000-0000-000000000001",
+                "companyId": "02000000-0000-0000-0000-000000000001",
+                "contractId": "10000000-0000-0000-0000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "shop-drawing",
+                "recordId": "20000000-0000-0000-0000-000000000001",
+                "businessVersion": 2
+              }
+            },
+            {
+              "fileVersionId": "90000000-0000-0000-0000-000000000022",
+              "fileId": "90000000-0000-0000-0000-000000000022",
+              "objectVersionId": "inspection-photo-22-v1",
+              "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000016",
+              "scope": {
+                "projectId": "01000000-0000-0000-0000-000000000001",
+                "companyId": "03000000-0000-0000-0000-000000000001",
+                "contractId": "10000000-0000-0000-0000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "inspection-evidence",
+                "recordId": "91000000-0000-0000-0000-000000000022",
+                "businessVersion": 1
+              }
+            }
+          ],
+          "retryKey": "site-grade-b-001",
+          "inputFingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "requestedAt": "2026-10-23T09:01:00+03:00"
+      },
+      "expected": {
+        "result": {
+          "resultId": "73000000-0000-0000-0000-000000000002",
+          "eventId": "70000000-0000-0000-0000-000000000002",
+          "operativeDecisionRef": {
+            "recordType": "inspection-grade",
+            "recordId": "81000000-0000-0000-0000-000000000002",
+            "businessVersion": 1
+          },
+          "acceptedQuantityRef": {
+            "recordType": "accepted-quantity",
+            "recordId": "80000000-0000-0000-0000-000000000002",
+            "businessVersion": 1
+          },
+          "recordRef": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000003",
+            "businessVersion": 2
+          },
+          "warnings": [
+            "condition remains visible"
+          ]
+        },
+        "operativeDecisionRef": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "outcome": "committed",
+        "eventIds": [
+          "70000000-0000-0000-0000-000000000002"
+        ],
+        "warnings": [
+          "condition remains visible"
+        ],
+        "acceptedQuantityRef": {
+          "recordType": "accepted-quantity",
+          "recordId": "80000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "forbiddenEffects": [
+          "no automatic condition closure"
+        ]
+      }
+    },
+    {
+      "id": "SITE-GRADE-C",
+      "sourceRefs": [
+        "BA-E06 AC1-3 (partial)",
+        "BA-E17 AC1-3 (partial)",
+        "G4"
+      ],
+      "inputs": {
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "grantId": "60000000-0000-0000-0000-000000000002",
+        "command": {
+          "commandId": "72000000-0000-0000-0000-000000000003",
+          "commandType": "site.ir.grade-c",
+          "grade": "C",
+          "reason": "Work not ready for inspection",
+          "target": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000004",
+            "businessVersion": 1
+          },
+          "expectedConcurrencyVersion": 1,
+          "businessVersion": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000004",
+            "businessVersion": 1
+          },
+          "evidenceRefs": [
+            {
+              "fileVersionId": "90000000-0000-0000-0000-000000000001",
+              "fileId": "90000000-0000-0000-0000-000000000001",
+              "objectVersionId": "site-drawing-v2",
+              "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "scope": {
+                "projectId": "01000000-0000-0000-0000-000000000001",
+                "companyId": "02000000-0000-0000-0000-000000000001",
+                "contractId": "10000000-0000-0000-0000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "shop-drawing",
+                "recordId": "20000000-0000-0000-0000-000000000001",
+                "businessVersion": 2
+              }
+            },
+            {
+              "fileVersionId": "90000000-0000-0000-0000-000000000023",
+              "fileId": "90000000-0000-0000-0000-000000000023",
+              "objectVersionId": "inspection-photo-23-v1",
+              "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000017",
+              "scope": {
+                "projectId": "01000000-0000-0000-0000-000000000001",
+                "companyId": "03000000-0000-0000-0000-000000000001",
+                "contractId": "10000000-0000-0000-0000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "inspection-evidence",
+                "recordId": "91000000-0000-0000-0000-000000000023",
+                "businessVersion": 1
+              }
+            }
+          ],
+          "retryKey": "site-grade-c-001",
+          "inputFingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "requestedAt": "2026-10-23T09:02:00+03:00"
+      },
+      "expected": {
+        "result": {
+          "resultId": "73000000-0000-0000-0000-000000000003",
+          "eventId": "70000000-0000-0000-0000-000000000003",
+          "operativeDecisionRef": {
+            "recordType": "inspection-grade",
+            "recordId": "81000000-0000-0000-0000-000000000003",
+            "businessVersion": 1
+          },
+          "correctionIrRef": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000006",
+            "businessVersion": 1
+          },
+          "recordRef": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000004",
+            "businessVersion": 2
+          },
+          "warnings": [
+            "correction and linked new IR required"
+          ]
+        },
+        "operativeDecisionRef": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "outcome": "committed",
+        "eventIds": [
+          "70000000-0000-0000-0000-000000000003"
+        ],
+        "warnings": [
+          "correction and linked new IR required"
+        ],
+        "correctionIrRef": {
+          "recordType": "inspection-request",
+          "recordId": "30000000-0000-0000-0000-000000000006",
+          "businessVersion": 1
+        },
+        "forbiddenEffects": [
+          "no automatic NCR",
+          "no payable quantity"
+        ]
+      }
+    },
+    {
+      "id": "SITE-GRADE-D",
+      "sourceRefs": [
+        "BA-E07 AC1/4 (partial)",
+        "G4"
+      ],
+      "inputs": {
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "grantId": "60000000-0000-0000-0000-000000000002",
+        "command": {
+          "commandId": "72000000-0000-0000-0000-000000000004",
+          "commandType": "site.ir.grade-d",
+          "grade": "D",
+          "reason": "Demolish and redo defective work",
+          "target": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000005",
+            "businessVersion": 1
+          },
+          "expectedConcurrencyVersion": 1,
+          "businessVersion": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000005",
+            "businessVersion": 1
+          },
+          "evidenceRefs": [
+            {
+              "fileVersionId": "90000000-0000-0000-0000-000000000001",
+              "fileId": "90000000-0000-0000-0000-000000000001",
+              "objectVersionId": "site-drawing-v2",
+              "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "scope": {
+                "projectId": "01000000-0000-0000-0000-000000000001",
+                "companyId": "02000000-0000-0000-0000-000000000001",
+                "contractId": "10000000-0000-0000-0000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "shop-drawing",
+                "recordId": "20000000-0000-0000-0000-000000000001",
+                "businessVersion": 2
+              }
+            },
+            {
+              "fileVersionId": "90000000-0000-0000-0000-000000000024",
+              "fileId": "90000000-0000-0000-0000-000000000024",
+              "objectVersionId": "inspection-photo-24-v1",
+              "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000018",
+              "scope": {
+                "projectId": "01000000-0000-0000-0000-000000000001",
+                "companyId": "03000000-0000-0000-0000-000000000001",
+                "contractId": "10000000-0000-0000-0000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "inspection-evidence",
+                "recordId": "91000000-0000-0000-0000-000000000024",
+                "businessVersion": 1
+              }
+            }
+          ],
+          "retryKey": "site-grade-d-new-001",
+          "inputFingerprint": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "requestedAt": "2026-10-23T09:03:00+03:00"
+      },
+      "expected": {
+        "result": {
+          "resultId": "73000000-0000-0000-0000-000000000004",
+          "eventId": "70000000-0000-0000-0000-000000000004",
+          "operativeDecisionRef": {
+            "recordType": "inspection-grade",
+            "recordId": "81000000-0000-0000-0000-000000000004",
+            "businessVersion": 1
+          },
+          "linkedNcrRef": {
+            "recordType": "ncr",
+            "recordId": "40000000-0000-0000-0000-000000000001",
+            "businessVersion": 1
+          },
+          "recordRef": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000005",
+            "businessVersion": 2
+          },
+          "warnings": []
+        },
+        "operativeDecisionRef": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000004",
+          "businessVersion": 1
+        },
+        "outcome": "committed",
+        "eventIds": [
+          "70000000-0000-0000-0000-000000000004"
+        ],
+        "warnings": [],
+        "linkedNcrRef": {
+          "recordType": "ncr",
+          "recordId": "40000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "forbiddenEffects": [
+          "no duplicate NCR",
+          "no payable quantity"
+        ]
+      }
+    },
+    {
+      "id": "SITE-GRADE-D-RETRY",
+      "sourceRefs": [
+        "BA-E07 AC4 (idempotent history)"
+      ],
+      "inputs": {
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "grantId": "60000000-0000-0000-0000-000000000002",
+        "command": {
+          "commandId": "72000000-0000-0000-0000-000000000005",
+          "commandType": "site.ir.grade-d",
+          "grade": "D",
+          "reason": "Demolish and redo defective work",
+          "target": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000008",
+            "businessVersion": 1
+          },
+          "expectedConcurrencyVersion": 1,
+          "businessVersion": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000008",
+            "businessVersion": 1
+          },
+          "evidenceRefs": [
+            {
+              "fileVersionId": "90000000-0000-0000-0000-000000000001",
+              "fileId": "90000000-0000-0000-0000-000000000001",
+              "objectVersionId": "site-drawing-v2",
+              "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "scope": {
+                "projectId": "01000000-0000-0000-0000-000000000001",
+                "companyId": "02000000-0000-0000-0000-000000000001",
+                "contractId": "10000000-0000-0000-0000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "shop-drawing",
+                "recordId": "20000000-0000-0000-0000-000000000001",
+                "businessVersion": 2
+              }
+            },
+            {
+              "fileVersionId": "90000000-0000-0000-0000-000000000025",
+              "fileId": "90000000-0000-0000-0000-000000000025",
+              "objectVersionId": "inspection-photo-25-v1",
+              "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000019",
+              "scope": {
+                "projectId": "01000000-0000-0000-0000-000000000001",
+                "companyId": "03000000-0000-0000-0000-000000000001",
+                "contractId": "10000000-0000-0000-0000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "inspection-evidence",
+                "recordId": "91000000-0000-0000-0000-000000000025",
+                "businessVersion": 1
+              }
+            }
+          ],
+          "retryKey": "site-grade-d-001",
+          "inputFingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "requestedAt": "2026-10-23T09:05:00+03:00"
+      },
+      "expected": {
+        "operativeDecisionRef": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000006",
+          "businessVersion": 1
+        },
+        "outcome": "historical-result",
+        "eventIds": [
+          "70000000-0000-0000-0000-000000000006"
+        ],
+        "warnings": [],
+        "result": {
+          "resultId": "73000000-0000-0000-0000-000000000006",
+          "eventId": "70000000-0000-0000-0000-000000000006",
+          "operativeDecisionRef": {
+            "recordType": "inspection-grade",
+            "recordId": "81000000-0000-0000-0000-000000000006",
+            "businessVersion": 1
+          },
+          "linkedNcrRef": {
+            "recordType": "ncr",
+            "recordId": "40000000-0000-0000-0000-000000000002",
+            "businessVersion": 1
+          },
+          "recordRef": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000008",
+            "businessVersion": 2
+          },
+          "warnings": []
+        },
+        "linkedNcrRef": {
+          "recordType": "ncr",
+          "recordId": "40000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "forbiddenEffects": [
+          "no duplicate NCR"
+        ]
+      }
+    },
+    {
+      "id": "SITE-DEPENDENT-ASSIGN",
+      "sourceRefs": [
+        "BA-E15 AC4 (denied)"
+      ],
+      "inputs": {
+        "actorId": "50000000-0000-0000-0000-000000000003",
+        "grantId": "60000000-0000-0000-0000-000000000003",
+        "command": {
+          "commandId": "72000000-0000-0000-0000-000000000006",
+          "commandType": "site.ir.assign",
+          "target": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000007",
+            "businessVersion": 1
+          },
+          "expectedConcurrencyVersion": 1,
+          "businessVersion": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000007",
+            "businessVersion": 1
+          },
+          "evidenceRefs": [
+            {
+              "fileVersionId": "90000000-0000-0000-0000-000000000001",
+              "fileId": "90000000-0000-0000-0000-000000000001",
+              "objectVersionId": "site-drawing-v2",
+              "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "scope": {
+                "projectId": "01000000-0000-0000-0000-000000000001",
+                "companyId": "02000000-0000-0000-0000-000000000001",
+                "contractId": "10000000-0000-0000-0000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "shop-drawing",
+                "recordId": "20000000-0000-0000-0000-000000000001",
+                "businessVersion": 2
+              }
+            }
+          ],
+          "retryKey": "site-dependent-assign",
+          "inputFingerprint": "1111111111111111111111111111111111111111111111111111111111111111",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "requestedAt": "2026-10-23T09:10:00+03:00"
+      },
+      "expected": {
+        "outcome": "denied",
+        "eventIds": [],
+        "warnings": [],
+        "forbiddenEffects": [
+          "no dependent acceptance"
+        ]
+      }
+    },
+    {
+      "id": "SITE-DEPENDENT-GRADE",
+      "sourceRefs": [
+        "BA-E15 AC4 (denied)"
+      ],
+      "inputs": {
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "grantId": "60000000-0000-0000-0000-000000000002",
+        "command": {
+          "commandId": "72000000-0000-0000-0000-000000000007",
+          "commandType": "site.ir.grade-a",
+          "grade": "A",
+          "target": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000007",
+            "businessVersion": 1
+          },
+          "expectedConcurrencyVersion": 1,
+          "businessVersion": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000007",
+            "businessVersion": 1
+          },
+          "evidenceRefs": [
+            {
+              "fileVersionId": "90000000-0000-0000-0000-000000000001",
+              "fileId": "90000000-0000-0000-0000-000000000001",
+              "objectVersionId": "site-drawing-v2",
+              "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "scope": {
+                "projectId": "01000000-0000-0000-0000-000000000001",
+                "companyId": "02000000-0000-0000-0000-000000000001",
+                "contractId": "10000000-0000-0000-0000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "shop-drawing",
+                "recordId": "20000000-0000-0000-0000-000000000001",
+                "businessVersion": 2
+              }
+            }
+          ],
+          "retryKey": "site-dependent-grade",
+          "inputFingerprint": "2222222222222222222222222222222222222222222222222222222222222222",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "requestedAt": "2026-10-23T09:10:00+03:00"
+      },
+      "expected": {
+        "outcome": "denied",
+        "eventIds": [],
+        "warnings": [],
+        "forbiddenEffects": [
+          "no dependent acceptance"
+        ]
+      }
+    },
+    {
+      "id": "SITE-NCR-CLOSE",
+      "sourceRefs": [
+        "BA-E10 AC2-3 (partial)"
+      ],
+      "inputs": {
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "grantId": "60000000-0000-0000-0000-000000000002",
+        "command": {
+          "commandId": "72000000-0000-0000-0000-000000000008",
+          "commandType": "site.ncr.close",
+          "reason": "Independent explicit closure after review",
+          "target": {
+            "recordType": "ncr",
+            "recordId": "40000000-0000-0000-0000-000000000003",
+            "businessVersion": 1
+          },
+          "expectedConcurrencyVersion": 1,
+          "businessVersion": {
+            "recordType": "ncr",
+            "recordId": "40000000-0000-0000-0000-000000000003",
+            "businessVersion": 1
+          },
+          "evidenceRefs": [
+            {
+              "fileVersionId": "90000000-0000-0000-0000-000000000012",
+              "fileId": "90000000-0000-0000-0000-000000000012",
+              "objectVersionId": "ncr-correction-photo-v1",
+              "checksumSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "scope": {
+                "projectId": "01000000-0000-0000-0000-000000000001",
+                "companyId": "02000000-0000-0000-0000-000000000001",
+                "contractId": "10000000-0000-0000-0000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "ncr-response",
+                "recordId": "41000000-0000-0000-0000-000000000001",
+                "businessVersion": 1
+              }
+            }
+          ],
+          "retryKey": "site-ncr-close",
+          "inputFingerprint": "3333333333333333333333333333333333333333333333333333333333333333",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "requestedAt": "2026-10-23T09:04:00+03:00"
+      },
+      "expected": {
+        "result": {
+          "resultId": "73000000-0000-0000-0000-000000000005",
+          "eventId": "70000000-0000-0000-0000-000000000005",
+          "recordRef": {
+            "recordType": "ncr",
+            "recordId": "40000000-0000-0000-0000-000000000003",
+            "businessVersion": 2
+          },
+          "warnings": []
+        },
+        "outcome": "committed",
+        "eventIds": [
+          "70000000-0000-0000-0000-000000000005"
+        ],
+        "warnings": [],
+        "forbiddenEffects": [
+          "no payable quantity"
+        ]
+      }
+    },
+    {
+      "id": "SITE-DEPENDENT-GRADE-RELEASED",
+      "sourceRefs": [
+        "BA-E15 AC4 (allowed after required accepted grade)"
+      ],
+      "inputs": {
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "grantId": "60000000-0000-0000-0000-000000000002",
+        "command": {
+          "commandId": "72000000-0000-0000-0000-000000000011",
+          "commandType": "site.ir.grade-a",
+          "grade": "A",
+          "target": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000011",
+            "businessVersion": 1
+          },
+          "expectedConcurrencyVersion": 2,
+          "businessVersion": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000011",
+            "businessVersion": 1
+          },
+          "evidenceRefs": [
+            {
+              "fileVersionId": "90000000-0000-0000-0000-000000000001",
+              "fileId": "90000000-0000-0000-0000-000000000001",
+              "objectVersionId": "site-drawing-v2",
+              "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "scope": {
+                "projectId": "01000000-0000-0000-0000-000000000001",
+                "companyId": "02000000-0000-0000-0000-000000000001",
+                "contractId": "10000000-0000-0000-0000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "shop-drawing",
+                "recordId": "20000000-0000-0000-0000-000000000001",
+                "businessVersion": 2
+              }
+            },
+            {
+              "fileVersionId": "90000000-0000-0000-0000-000000000026",
+              "fileId": "90000000-0000-0000-0000-000000000026",
+              "objectVersionId": "inspection-photo-26-v1",
+              "checksumSha256": "000000000000000000000000000000000000000000000000000000000000001a",
+              "scope": {
+                "projectId": "01000000-0000-0000-0000-000000000001",
+                "companyId": "03000000-0000-0000-0000-000000000001",
+                "contractId": "10000000-0000-0000-0000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "inspection-evidence",
+                "recordId": "91000000-0000-0000-0000-000000000026",
+                "businessVersion": 1
+              }
+            }
+          ],
+          "retryKey": "site-dependent-grade-released",
+          "inputFingerprint": "7777777777777777777777777777777777777777777777777777777777777777",
+          "contractId": "10000000-0000-0000-0000-000000000001"
+        },
+        "requestedAt": "2026-10-23T09:20:00+03:00"
+      },
+      "expected": {
+        "result": {
+          "resultId": "73000000-0000-0000-0000-000000000007",
+          "eventId": "70000000-0000-0000-0000-000000000007",
+          "operativeDecisionRef": {
+            "recordType": "inspection-grade",
+            "recordId": "81000000-0000-0000-0000-000000000007",
+            "businessVersion": 1
+          },
+          "acceptedQuantityRef": {
+            "recordType": "accepted-quantity",
+            "recordId": "80000000-0000-0000-0000-000000000003",
+            "businessVersion": 1
+          },
+          "recordRef": {
+            "recordType": "inspection-request",
+            "recordId": "30000000-0000-0000-0000-000000000011",
+            "businessVersion": 2
+          },
+          "warnings": []
+        },
+        "operativeDecisionRef": {
+          "recordType": "inspection-grade",
+          "recordId": "81000000-0000-0000-0000-000000000007",
+          "businessVersion": 1
+        },
+        "outcome": "committed",
+        "eventIds": [
+          "70000000-0000-0000-0000-000000000007"
+        ],
+        "warnings": [],
+        "acceptedQuantityRef": {
+          "recordType": "accepted-quantity",
+          "recordId": "80000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "forbiddenEffects": [
+          "predecessor grade cannot accept dependent work"
+        ]
+      }
+    }
   ],
-  "unresolvedDependencies": ["Blocked or superseded drawing policy after submission is not decided.", "RE disputed-grade outcome and B-condition closure authority are not decided.", "Assignment/release authority, canonical quantity/correction-chain identity and reservations are not decided.", "SLA values are supplied configuration, never defaults."]
+  "unresolvedDependencies": [
+    "Blocked or superseded drawing policy after submission is not decided.",
+    "RE disputed-grade outcome and B-condition closure authority are not decided.",
+    "Assignment/release authority, canonical quantity/correction-chain identity and reservations are not decided.",
+    "SLA values are supplied configuration, never defaults."
+  ]
 }

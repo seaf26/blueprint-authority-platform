@@ -3,53 +3,822 @@
   "$id": "https://blueprint-authority.local/contracts/site-contracts/v1",
   "title": "Proposed Site inspection contract",
   "$defs": {
-    "Scope": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef" },
-    "BusinessRef": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
-    "Evidence": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef" },
-    "Uuid": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
-    "Grade": { "enum": ["A", "B", "C", "D"] },
-    "InspectionRequest": {
-      "type": "object", "required": ["ref", "scope", "contractId", "discipline", "state", "drawingRef", "locationConfirmed"],
+    "Scope": {
+      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef"
+    },
+    "BusinessRef": {
+      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+    },
+    "Evidence": {
+      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+    },
+    "Uuid": {
+      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+    },
+    "Grade": {
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ]
+    },
+    "GradeDecision": {
+      "type": "object",
+      "required": [
+        "ref",
+        "scope",
+        "irRef",
+        "sourceCommandId",
+        "actorId",
+        "grade",
+        "inspectedAt",
+        "drawingRef",
+        "evidenceRefs",
+        "outcomeState",
+        "conditions",
+        "warnings"
+      ],
       "properties": {
-        "ref": { "$ref": "#/$defs/BusinessRef" }, "scope": { "$ref": "#/$defs/Scope" }, "contractId": { "$ref": "#/$defs/Uuid" },
-        "discipline": { "type": "string", "minLength": 1 }, "state": { "enum": ["draft", "submitted", "assigned", "accepted", "failed", "rejected"] },
-        "drawingRef": { "$ref": "#/$defs/BusinessRef" }, "locationConfirmed": { "type": "boolean" }, "predecessorIrId": { "$ref": "#/$defs/Uuid" }
-      }, "additionalProperties": false
+        "ref": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "irRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "sourceCommandId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "actorId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "grade": {
+          "$ref": "#/$defs/Grade"
+        },
+        "inspectedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "drawingRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "evidenceRefs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outcomeState": {
+          "enum": [
+            "accepted",
+            "accepted-with-conditions",
+            "failed",
+            "rejected"
+          ]
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "description",
+              "responsibleCompanyId",
+              "status"
+            ],
+            "properties": {
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "responsibleCompanyId": {
+                "$ref": "#/$defs/Uuid"
+              },
+              "status": {
+                "const": "open"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "acceptedQuantityRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "linkedNcrRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "correctionIrRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "warnings": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "AcceptedQuantity": {
+      "type": "object",
+      "required": [
+        "ref",
+        "scope",
+        "irRef",
+        "decisionRef",
+        "contractId",
+        "workItemRef",
+        "verifiedQuantity",
+        "unit"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "irRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "decisionRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "contractId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "workItemRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verifiedQuantity": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "InspectionRequest": {
+      "type": "object",
+      "required": [
+        "ref",
+        "scope",
+        "contractId",
+        "workItemRef",
+        "locationGrid",
+        "activity",
+        "inspectionType",
+        "discipline",
+        "submittedByActorId",
+        "state",
+        "drawingRef",
+        "locationConfirmed",
+        "concurrencyVersion"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "contractId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "workItemRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "locationGrid": {
+          "type": "string",
+          "minLength": 1
+        },
+        "activity": {
+          "type": "string",
+          "minLength": 1
+        },
+        "inspectionType": {
+          "enum": [
+            "standard",
+            "complex"
+          ]
+        },
+        "discipline": {
+          "type": "string",
+          "minLength": 1
+        },
+        "submittedByActorId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "submitted",
+            "assigned",
+            "accepted",
+            "failed",
+            "rejected"
+          ]
+        },
+        "drawingRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "locationConfirmed": {
+          "type": "boolean"
+        },
+        "predecessorIrId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "concurrencyVersion": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+        }
+      },
+      "additionalProperties": false
     },
     "Ncr": {
-      "type": "object", "required": ["ref", "scope", "contractId", "state", "origin"],
-      "properties": { "ref": { "$ref": "#/$defs/BusinessRef" }, "scope": { "$ref": "#/$defs/Scope" }, "contractId": { "$ref": "#/$defs/Uuid" }, "state": { "enum": ["open", "closeable", "closed"] }, "origin": { "enum": ["grade-d", "manual"] } }, "additionalProperties": false
+      "type": "object",
+      "required": [
+        "ref",
+        "scope",
+        "contractId",
+        "state",
+        "origin",
+        "locationGrid",
+        "description",
+        "severity",
+        "correctiveAction",
+        "deadlineAt",
+        "responsibleCompanyId",
+        "evidenceRefs",
+        "requiresInspection",
+        "concurrencyVersion",
+        "discipline"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "contractId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "closeable",
+            "closed"
+          ]
+        },
+        "origin": {
+          "enum": [
+            "grade-d",
+            "manual"
+          ]
+        },
+        "originIrId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "locationGrid": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "severity": {
+          "enum": [
+            "minor",
+            "major",
+            "critical"
+          ]
+        },
+        "correctiveAction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deadlineAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "responsibleCompanyId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "evidenceRefs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        },
+        "responseRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "requiresInspection": {
+          "type": "boolean"
+        },
+        "concurrencyVersion": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+        },
+        "discipline": {
+          "enum": [
+            "Architectural",
+            "Structural",
+            "Mechanical",
+            "Electrical",
+            "Plumbing"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "NcrResponse": {
+      "type": "object",
+      "required": [
+        "ref",
+        "ncrRef",
+        "actorId",
+        "actionTaken",
+        "completedAt",
+        "submittedAt",
+        "evidenceRefs",
+        "late"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "ncrRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "actorId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "actionTaken": {
+          "type": "string",
+          "minLength": 1
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "evidenceRefs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        },
+        "linkedIrRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "late": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
     },
     "Command": {
-      "type": "object", "required": ["commandId", "commandType", "target", "expectedConcurrencyVersion", "businessVersion", "evidenceRefs", "retryKey", "inputFingerprint", "contractId"],
+      "type": "object",
+      "required": [
+        "commandId",
+        "commandType",
+        "target",
+        "expectedConcurrencyVersion",
+        "businessVersion",
+        "evidenceRefs",
+        "retryKey",
+        "inputFingerprint",
+        "contractId"
+      ],
       "properties": {
-        "commandId": { "$ref": "#/$defs/Uuid" }, "commandType": { "enum": ["site.ir.submit", "site.ir.assign", "site.ir.grade-a", "site.ir.grade-b", "site.ir.grade-c", "site.ir.grade-d", "site.ncr.close"] },
-        "target": { "$ref": "#/$defs/BusinessRef" }, "expectedConcurrencyVersion": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion" }, "businessVersion": { "$ref": "#/$defs/BusinessRef" },
-        "evidenceRefs": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Evidence" } }, "retryKey": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/OpaqueReference" }, "inputFingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-        "contractId": { "$ref": "#/$defs/Uuid" }, "drawingRef": { "$ref": "#/$defs/BusinessRef" }, "reason": { "type": "string", "minLength": 1 }, "grade": { "$ref": "#/$defs/Grade" }
-      }, "additionalProperties": false
+        "commandId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "commandType": {
+          "enum": [
+            "site.ir.submit",
+            "site.ir.assign",
+            "site.ir.grade-a",
+            "site.ir.grade-b",
+            "site.ir.grade-c",
+            "site.ir.grade-d",
+            "site.ncr.close"
+          ]
+        },
+        "target": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "expectedConcurrencyVersion": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+        },
+        "businessVersion": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "evidenceRefs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        },
+        "retryKey": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/OpaqueReference"
+        },
+        "inputFingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "contractId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "workItemRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "locationGrid": {
+          "type": "string",
+          "minLength": 1
+        },
+        "activity": {
+          "type": "string",
+          "minLength": 1
+        },
+        "discipline": {
+          "type": "string",
+          "minLength": 1
+        },
+        "inspectionType": {
+          "enum": [
+            "standard",
+            "complex"
+          ]
+        },
+        "drawingRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "grade": {
+          "$ref": "#/$defs/Grade"
+        }
+      },
+      "additionalProperties": false
     },
     "Result": {
-      "type": "object", "required": ["resultId", "eventId"], "properties": { "resultId": { "$ref": "#/$defs/Uuid" }, "eventId": { "$ref": "#/$defs/Uuid" } }, "additionalProperties": false
+      "type": "object",
+      "required": [
+        "resultId",
+        "eventId",
+        "warnings"
+      ],
+      "properties": {
+        "resultId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "eventId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "operativeDecisionRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "acceptedQuantityRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "linkedNcrRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "correctionIrRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "recordRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "warnings": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "Transition": {
-      "type": "object", "required": ["id", "sourceRefs", "inputs", "expected"],
+      "type": "object",
+      "required": [
+        "id",
+        "sourceRefs",
+        "inputs",
+        "expected"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^SITE-[A-Z0-9-]+$" }, "sourceRefs": { "type": "array", "minItems": 1, "items": { "type": "string" } },
-        "inputs": { "type": "object", "required": ["command", "actorId", "grantId"], "properties": { "command": { "$ref": "#/$defs/Command" }, "actorId": { "$ref": "#/$defs/Uuid" }, "grantId": { "$ref": "#/$defs/Uuid" } }, "additionalProperties": false },
-        "expected": { "type": "object", "required": ["outcome", "eventIds", "warnings", "forbiddenEffects"], "properties": { "outcome": { "enum": ["committed", "denied", "historical-result", "conflict"] }, "eventIds": { "type": "array", "items": { "$ref": "#/$defs/Uuid" } }, "warnings": { "type": "array", "items": { "type": "string" } }, "result": { "$ref": "#/$defs/Result" }, "acceptedQuantityRef": { "$ref": "#/$defs/BusinessRef" }, "linkedNcrRef": { "$ref": "#/$defs/BusinessRef" }, "correctionIrRef": { "$ref": "#/$defs/BusinessRef" }, "forbiddenEffects": { "type": "array", "minItems": 1, "items": { "type": "string" } } }, "additionalProperties": false
+        "id": {
+          "type": "string",
+          "pattern": "^SITE-[A-Z0-9-]+$"
+        },
+        "sourceRefs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "inputs": {
+          "type": "object",
+          "required": [
+            "command",
+            "actorId",
+            "grantId",
+            "requestedAt"
+          ],
+          "properties": {
+            "command": {
+              "$ref": "#/$defs/Command"
+            },
+            "actorId": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "grantId": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "requestedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false
+        },
+        "expected": {
+          "type": "object",
+          "required": [
+            "outcome",
+            "eventIds",
+            "warnings",
+            "forbiddenEffects"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "committed",
+                "denied",
+                "historical-result",
+                "conflict"
+              ]
+            },
+            "eventIds": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Uuid"
+              }
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "result": {
+              "$ref": "#/$defs/Result"
+            },
+            "operativeDecisionRef": {
+              "$ref": "#/$defs/BusinessRef"
+            },
+            "acceptedQuantityRef": {
+              "$ref": "#/$defs/BusinessRef"
+            },
+            "linkedNcrRef": {
+              "$ref": "#/$defs/BusinessRef"
+            },
+            "correctionIrRef": {
+              "$ref": "#/$defs/BusinessRef"
+            },
+            "forbiddenEffects": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
         }
-      }, "additionalProperties": false
+      },
+      "additionalProperties": false
     },
     "SiteCommittedEvent": {
       "allOf": [
-        { "$ref": "https://blueprint-authority.local/contracts/event-envelope/v2" },
-        { "type": "object", "properties": {
-          "eventType": { "const": "workflow.transition.committed" }, "producer": { "type": "object", "properties": { "name": { "const": "site-contract" }, "version": { "const": "1.0.0" } }, "required": ["name", "version"] },
-          "source": { "type": "object", "properties": { "recordType": { "enum": ["inspection-request", "ncr"] } }, "required": ["recordType"] },
-          "payload": { "type": "object", "properties": { "kind": { "const": "workflow-transition" }, "transition": { "enum": ["site.ir.submit", "site.ir.grade-a", "site.ir.grade-b", "site.ir.grade-c", "site.ir.grade-d", "site.ncr.close"] }, "result": {}, "evidenceRefs": {} }, "required": ["kind", "transition", "result", "evidenceRefs"] }
-        } }
+        {
+          "$ref": "https://blueprint-authority.local/contracts/event-envelope/v2"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventType": {
+              "const": "workflow.transition.committed"
+            },
+            "producer": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "const": "site-contract"
+                },
+                "version": {
+                  "const": "1.0.0"
+                }
+              },
+              "required": [
+                "name",
+                "version"
+              ]
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "recordType": {
+                  "enum": [
+                    "inspection-request",
+                    "ncr"
+                  ]
+                }
+              },
+              "required": [
+                "recordType"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "workflow-transition"
+                },
+                "transition": {
+                  "enum": [
+                    "site.ir.submit",
+                    "site.ir.grade-a",
+                    "site.ir.grade-b",
+                    "site.ir.grade-c",
+                    "site.ir.grade-d",
+                    "site.ncr.close"
+                  ]
+                },
+                "result": {},
+                "evidenceRefs": {}
+              },
+              "required": [
+                "kind",
+                "transition",
+                "result",
+                "evidenceRefs"
+              ]
+            }
+          }
+        }
       ]
+    },
+    "GradeDispute": {
+      "type": "object",
+      "required": [
+        "ref",
+        "scope",
+        "irRef",
+        "originalDecisionRef",
+        "submitterActorId",
+        "submittedAt",
+        "reason",
+        "evidenceRefs",
+        "status"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "irRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "originalDecisionRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "submitterActorId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidenceRefs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        },
+        "status": {
+          "const": "submitted"
+        }
+      },
+      "additionalProperties": false
+    },
+    "PrematureIrHistory": {
+      "type": "object",
+      "required": [
+        "ref",
+        "irRef",
+        "decisionRef",
+        "reason",
+        "recordedAt",
+        "kind"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "irRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "decisionRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "kind": {
+          "const": "premature-ir"
+        }
+      },
+      "additionalProperties": false
+    },
+    "StateChange": {
+      "type": "object",
+      "required": [
+        "sourceCommandId",
+        "sourceRef",
+        "resultRef",
+        "fromState",
+        "toState",
+        "fromConcurrencyVersion",
+        "toConcurrencyVersion"
+      ],
+      "properties": {
+        "sourceCommandId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "sourceRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "resultRef": {
+          "$ref": "#/$defs/BusinessRef"
+        },
+        "fromState": {
+          "type": "string",
+          "minLength": 1
+        },
+        "toState": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fromConcurrencyVersion": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+        },
+        "toConcurrencyVersion": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

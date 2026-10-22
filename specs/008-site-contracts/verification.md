@@ -1,37 +1,59 @@
-# Verification and integration handoff
+# Site fresh verification and integration handoff
 
-## Contract coverage
+This file records **contract-fixture coverage only**. C means the named rule is derived by `validateSiteContracts` and tested with at least one corrupt/denied variant; P means a relevant fact/ref is modeled but the full AC behavior is not; G means there is no executable assertion. None of these marks a persisted service, a completed story, a delivered notification, an IPC certification, or owner acceptance.
 
-| Source / gate | Proposed contract evidence | Implementation gate |
+## Exact acceptance-criterion matrix
+
+| Story | Individual AC → assertion or gap | Task / gate |
 | --- | --- | --- |
-| BA-E01–E02; G3 | `InspectionRequest`, supplied `contract`/`handover`/drawing facts and `SITE-IR-SUBMIT`; denied handover, wrong-contract, drawing, grant and assignment tests | E-01; live work waits for M-05/M-02 |
-| BA-E03–E05; G4 | immutable A/B grade commands, exact v2 event binding, accepted-quantity ref and B warning | E-02; F-01 consumes reference once |
-| BA-E06–E07/E17 | C correction reference/no auto-NCR; D linked NCR/no payable quantity; exact retry result | E-03 |
-| BA-E08–E10 | source links and explicit closure/no-payable constraint; immutable deadline/response/breach facts are reserved for Penalties | E-01, E-04 and P-02 integration |
-| BA-E11–E13 | deliberately excluded from acceptance transition semantics; preserve only formal evidence in a later module slice | E-05 |
-| BA-E14–E15 | linked-dispute boundary and fail-closed dependent assignment/grading fixture | E-06 |
+| BA-E01 | AC1 **P** `SITE-IR-SUBMIT` checks contract, work item, grid, activity, discipline, submitter, handover, field drawing and event; sequential IR number and server-issued submission record are absent. AC2 **C** required fields and exact drawing contract/revision/evidence corruption tests deny. AC3 **G** scoped Contractor history and correction-chain read are absent. AC4 **P** exact assignment exists; Contractor-visible inspector/deadline projection is absent. | E-01; G3 |
+| BA-E02 | AC1 **P** assignment and supplied standard/complex SLA derive; inspector notification is absent. AC2 **C** `checkSla` counts continuous hours, including overnight, and only Owner-verified pinned outage time; corrupt verifier/duration/deadline tests deny. AC3 **G** ordered consultant queue and remaining-time read are absent. AC4 **C** wrong grant, company, appointment, discipline or assignment denies grade. | E-01; G3 |
+| BA-E03 | AC1 **C** `GradeDecision` binds IR, inspector, inspection time, exact drawing, linked Consultant-owned inspection photo and missing-location warning. AC2 **C** A permits no reason; B/C/D require one. AC3 **C** distinct immutable grade ref and same-target completed-command denial; no grade-edit command. AC4 **G** Contractor/Owner notification delivery is absent. | E-02 |
+| BA-E04 | AC1 **P** `SITE-GRADE-A` publishes accepted decision, guarded IR state change and verified-quantity refs; recipient delivery is not implemented. AC2 **P** exact operative and quantity refs are exposed for IPC consumption; IPC selection is outside this slice. AC3 **G** consumed balance and duplicate claim rejection are not modeled. AC4 **C** grade result has no payment/certification effect or field; external transfer remains separate. | E-02; G4, F-01 consumer |
+| BA-E05 | AC1 **P** `SITE-GRADE-B` has accepted-with-conditions outcome, reason, open condition and responsible company; linked later closure evidence is absent. AC2 **P** warning is retained; actual follow-on work action is absent. AC3 **P** result exposes accepted quantity and warning; IPC/QS logged warning and certification path are absent. AC4 **G** B-condition closure authority and command are unresolved. | E-02; G4 |
+| BA-E06 | AC1 **C** `SITE-GRADE-C` records failed decision and guarded state change, original reason and `correctionIrRef` whose predecessor is the original IR; no quantity. AC2 **P** C has no quantity; later corrected A/B inspection path is not executed. AC3 **C** C cannot link or emit an automatic NCR. AC4 **G** linked follow-up resubmission/grade sequence is absent. | E-03; G4 |
+| BA-E07 | AC1 **P** D decision links one origin-matched NCR with severity, redo action, responsible company and deadline; creation transaction is absent. AC2 **G** RE/Contractor/Owner notifications are absent; D is excluded from accepted quantity. AC3 **G** linked new IR after redo is absent. AC4 **P** immutable D decision, evidence and one historical retry are retained; full history read is absent. | E-03; G4 |
+| BA-E08 | AC1 **P** `inspectionClocks` derive original/adjusted due and overdue state; notification events/delivery are absent. AC2 **P** four continuous-hour RE window is derived; RE grade/reassign action is absent. AC3 **P** one immutable consultant-attributed `breachRef` follows window expiry; notification event is absent. AC4 **G** cumulative reporting after later grade is absent. | E-01; P-02 |
+| BA-E09 | AC1 **P** independently originated manual NCR fact retains location, description, severity, action, deadline and pinned evidence; RE raise command is absent. AC2 **G** scoped NCR read/status-age view is absent. AC3 **G** threshold dashboard alert is absent. AC4 **P** original manual NCR and linked response are distinct refs; no correction-command sequence. | E-04 |
+| BA-E10 | AC1 **P** `NcrResponse` binds Contractor Site Manager, action, done/submitted times, evidence and late flag; response command is absent. AC2 **P** `SITE-NCR-CLOSE` requires current consultant grant, closeable state, exact response/evidence and reason; further-instructions branch is absent. AC3 **C** closure result cannot publish accepted quantity; inspection-required D remains uncloseable without later eligible IR. AC4 **G** Grade D new-IR-A → closeable sequence is absent. | E-04 |
+| BA-E11 | AC1–AC4 **G** no formal RFI/routing/answer schema or changed-work IR sequence; no RFI path can grant acceptance. | E-05 |
+| BA-E12 | AC1–AC4 **G** no daily-report schema, completeness guard, scoped read or revision history; no report path can grant acceptance. | E-05 |
+| BA-E13 | AC1–AC4 **G** no issued-minutes/action/revision/access contract; no minutes path can grant acceptance. | E-05 |
+| BA-E14 | AC1 **P** `GradeDispute` links original C decision, reason, evidence, Contractor Site Manager and time; submit command absent. AC2 **G** RE decision/rationale/notification is not modeled. AC3 **G** Owner escalation/final decision is not modeled. AC4 **P** original grade remains immutable; operative dispute outcome is deliberately unresolved. | E-06 |
+| BA-E15 | AC1 **G** cross-contractor overlap detection/flag absent. AC2 **G** coordinator decision and release-authority record absent. AC3 **G** other-contractor private-record projection absent. AC4 **P** unreleased dependent assignment/grade deny; an exact predecessor A decision permits a separately assigned dependent IR's own grade and quantity. General assignment authority remains fail-closed. | E-06 |
+| BA-E17 | AC1 **C** C decision requires the not-ready reason and has failed/nonpayable outcome. AC2 **C** correction IR links original and C alone creates no NCR. AC3 **P** `PrematureIrHistory` links exact C decision/reason without a deduction field; performance calculation absent. AC4 **G** later follow-up grade not executed. | E-03 |
+| G3 | **C** active exact contract revision, separate Owner/Contractor/Consultant companies, current appointment, same-version three-party completed handover, eligible field drawing and grant permit submission with programme baseline `pending`; missing/wrong variants deny. | M-05 → E-01 |
+| G4 | **P** A/B have separate verified-quantity and operative-decision refs, B condition stays visible, C/D have no quantity; consumed-balance duplicate prevention remains F-01. | E-02/E-03 → F-01 |
 
-## Cross-phase handoff
+BA-E16 dashboards are outside this PL-01 Site slice. `provenance.sourceCriteria` and transition `sourceRefs` are source pointers, never coverage evidence by themselves. The matrix above maps each individual AC to the exact modeled assertion or gap.
 
-Consumes Contract module exact active-contract, signed same-version handover and field-eligible drawing references; does not own them. Payments may consume only `accepted-quantity` operative references from A/B decisions. Penalties may consume immutable deadline, response and breach source facts when its closed alternative is designed. This slice emits only `workflow.transition.committed` under event-envelope v2, specialised as `site-contract` producer with source, transition and evidence bindings; it creates no new shared event type or payload field.
+## Source, wire and integration IDs
 
-**Integrator interface:** `validateSiteContracts({ overrideFixture?: object })` from `contracts/scripts/validate-site.mjs`; CLI: `node contracts/scripts/validate-site.mjs` from repository root. Register schemas and phase OpenAPI centrally after conflict review; this worker intentionally did not touch aggregate registration.
+- Schema IDs: `https://blueprint-authority.local/contracts/site-contracts/v1` and `https://blueprint-authority.local/contracts/site-fixture/v1`; synthetic fixture `FX-SITE-001`. Shared exact refs: `workflow-common/v1`, `event-envelope/v2`, `identity/v1`, `project/v1`, `scope-grant/v2`.
+- Internal events: producer `site-contract` version `1.0.0`, `workflow.transition.committed`, schema version 2. Submission uses the new IR revision as `payload.result`; grades use immutable `inspection-grade` refs; closure uses the new NCR revision. `stateChanges` derive the guarded next state and independent business/concurrency increments. Full source/evidence pins remain internal and exact. No new shared event type or payload field was added.
+- Public standalone API: `contracts/openapi/phases/site.yaml`. Bodies carry exact application FileVersion IDs and source selectors; current actor/grant, fingerprint, If-Match concurrency version and full storage pin are resolved server-side. Public selectors reject `objectVersionId`, checksum, bucket/URL/token, actor/company/grant and input fingerprint. OpenAPI examples are schema-validated in the Site test.
+- Contracts supplies active contract revision, same-version handover, field-eligible shop-drawing revision and source FileVersion. Identity/Project supplies canonical user home company, project Owner, Contractor company, execution appointment and current contract grant. A/B results expose exact `operativeDecisionRef` and `acceptedQuantityRef` for Payments; quantity balance/reservations are **not** decided here. `inspectionClocks` and `breaches` are immutable fixture facts for Penalties; a closed cross-module event/DTO for automatic breach delivery still needs serial integration design.
+- `ScopeRef.companyId` in this Site fixture is the IR-owning Contractor; `scope-grant/v2.companyId` is the actor's home company. The former never authorizes the latter. The drawing FileVersion keeps its Contractor source scope while each grade's photo FileVersion keeps its original Consultant source scope, including in the internal command, decision and event. Event `attribution.organisationId` is only checked as a proposed output attribution; the shared accepted schema has no membership binding. Distinct Owner, Contractor and appointed Consultant companies are exercised by the fixture.
+- Integrator imports `validateSiteContracts({ overrideFixture?: object })` from `contracts/scripts/validate-site.mjs`; CLI `node contracts/scripts/validate-site.mjs`. The inherited `npm run validate`, `npm test` and aggregate `openapi/v1.yaml` do not register Site; only the serial integration owner may edit those shared entrypoints.
 
-## Limits
+## Genuine unresolved decisions and implementation gaps
 
-Wire names, OpenAPI paths and synthetic fixtures are proposed engineering contracts. Confirmed business decisions are the source criteria named above. SLA duration values remain supplied configuration. The source does not decide post-submission blocked/superseded drawings, RE disputed-grade result, B-condition closure authority, assignment/release authority, canonical quantity/correction-chain identity or reservations; no default is inferred. This is a candidate pending fresh verification and Seaf review.
+Blocked/superseded drawing handling between submission and grade; operative RE disputed-grade result; B-condition closure authority; general assignment/release authority; canonical quantity/correction-chain identity and IPC reservations remain open. The `site.ir.assign` fixture action always denies until its authority is decided. SLA hours are explicit supplied values (`24` standard, `48` complex) only for this synthetic case; the four-hour RE opportunity comes from BA-E08. A Grade D NCR still needs a linked accepted redo IR before closure, and no fixture may infer payment from NCR closure.
 
-## Commands and results
+The shared v2 notification payload has no recipient/audience field and requires actor attribution; a system-generated overdue notice needs an agreed producer/attribution and downstream scoped-routing contract. This phase does not invent one or treat a `notifiedRoles` clock fact as delivered notification. Connected persistence, transaction/outbox, actual server-generated IR numbering, response/routing APIs, IPC balance and cross-contractor reads remain integration/runtime work. All work is local candidate work pending Seaf review.
 
-Focused red run observed before implementation: `node --test scripts/validate-site.test.mjs` failed because `validate-site.mjs` did not yet exist.
+## Node 22 commands and results
 
-Fresh checks on the candidate worktree:
+Run from `contracts/` with `/opt/homebrew/Cellar/node@22/22.23.2_1/bin` first on `PATH`:
 
-- `node scripts/validate-site.mjs` — pass (1 synthetic fixture; 9 transitions; 5 committed events).
-- `node --test scripts/validate-site.test.mjs` — 9/9 pass.
-- `node --test scripts/*.test.mjs` — 86/86 pass: the existing 64-test master suite plus this 9-test suite and the separately invoked 13-test workflow suite.
-- `npm run validate` — pass for inherited foundation, identity-project, API and workflow fixtures.
-- `node ./node_modules/@redocly/cli/bin/cli.js lint openapi/phases/site.yaml` and `bundle ... --output /tmp/site-openapi-bundle.yaml` — pass.
-- `git diff --check` — pass.
+- `node scripts/validate-site.mjs`: passed.
+- `node --test scripts/validate-site.test.mjs`: 31/31 passed, including wrong IR/photo pin and original Consultant source-scope corruption.
+- `node --test scripts/*.test.mjs`: 108/108 passed.
+- `npm test`: inherited 64/64 passed.
+- `npm run validate`: inherited foundation, Identity/Project, API and workflow validation passed; this inherited entrypoint does not register Site.
+- `node ./node_modules/@redocly/cli/bin/cli.js lint openapi/phases/site.yaml`: passed without warning.
+- `node ./node_modules/@redocly/cli/bin/cli.js bundle openapi/phases/site.yaml --output /tmp/pl01-site-final-bundle.yaml`: passed.
+- `node ./node_modules/@redocly/cli/bin/cli.js lint openapi/v1.yaml`: passed with one inherited warning for the health GET lacking a 4xx response; no shared OpenAPI entrypoint changed.
+- `git diff --check`: passed.
 
-The supplied runtime is Node 20.20.2, although the contract package specifies Node 22+. Redocly emitted its Node-20 end-of-life warning but completed both checks; repeat the same commands under Node 22 in fresh verification.
+The earlier implementer ran Node 20 and reported nine Site tests; that report is superseded by this independent Node 22 run.

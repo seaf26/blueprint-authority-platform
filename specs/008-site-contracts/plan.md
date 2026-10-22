@@ -1,11 +1,11 @@
 # Plan
 
-1. Define closed Site aggregate/read/command/result/transition and derived v2-event schemas, referring to shared common definitions.
-2. Write failing semantic tests for source-authoritative guards, idempotency, immutable grading, event bindings and privacy.
-3. Add synthetic facts and a deterministic validator that derives every outcome from those facts rather than expected labels.
-4. Add standalone scoped OpenAPI 3.1 paths for reads and explicit commands.
-5. Validate local contracts, existing contract suites, OpenAPI document and whitespace; commit only owned files.
+1. Review every owned candidate file against exact BA-E acceptance criteria and the accepted identity, project, grant, workflow and event schemas.
+2. Correct source-authoritative guards, multi-company appointment and grant binding, evidence pins, independent concurrency versions, immutable decision and quantity links, retry facts, verified SLA clocks and explicit NCR closure.
+3. Validate allowed, denied and corrupt fixture variants with Node 22. Keep unresolved product branches fail-closed or data-only.
+4. Expose public FileVersion selectors through the standalone OpenAPI while retaining full immutable pins in internal commands/events; validate bundled examples and private-field rejection.
+5. Run the inherited master test and fixture/API checks, standalone OpenAPI lint/bundle, diff check, then commit only owned files. Record exact criterion gaps for serial integration and Seaf review.
 
 ## Handoff interface
 
-The serial integrator imports `validateSiteContracts` from `contracts/scripts/validate-site.mjs`; standalone command is `node contracts/scripts/validate-site.mjs` from repository root (or `node scripts/validate-site.mjs` from `contracts/`). No registration or aggregate OpenAPI change is made here.
+The serial integrator imports `validateSiteContracts` from `contracts/scripts/validate-site.mjs`; standalone command is `node contracts/scripts/validate-site.mjs` from repository root (or `node scripts/validate-site.mjs` from `contracts/`). The phase schema IDs are `site-contracts/v1` and `site-fixture/v1`. No central registration or aggregate OpenAPI change is owned here.
