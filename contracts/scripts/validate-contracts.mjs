@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { validateApiContracts } from "./validate-api-contracts.mjs";
+import { validateWorkflowCommon } from "./validate-workflow-common.mjs";
 
 const contractRoot = fileURLToPath(new URL("..", import.meta.url));
 const foundationFixturePath = join(contractRoot, "fixtures", "foundation-access.fixture.json");
@@ -392,12 +393,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     ["foundation", validateContracts()],
     ["identity-project", validateIdentityProjectContracts()],
     ["identity-project-api", validateApiContracts()],
+    ["workflow-foundation", validateWorkflowCommon()],
   ];
   const failures = suites.filter(([, errors]) => errors.length > 0);
   if (failures.length > 0) {
     console.error(`Contract validation failed:\n${failures.map(([name, errors]) => `- ${name}: ${errors.join(`\n- ${name}: `)}`).join("\n")}`);
     process.exitCode = 1;
   } else {
-    console.log("Contract validation passed: foundation, identity-project, and identity-project API schemas and synthetic references are coherent.");
+    console.log("Contract validation passed: foundation, identity-project, identity-project API, and workflow foundation schemas and synthetic references are coherent.");
   }
 }

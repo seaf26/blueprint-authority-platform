@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/workflow-common/v1",
+  "title": "Candidate shared workflow vocabulary",
+  "$defs": {
+    "Uuid": { "type": "string", "format": "uuid" },
+    "OpaqueReference": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9._:-]{2,127}$" },
+    "PositiveVersion": { "type": "integer", "minimum": 1 },
+    "VersionSet": {
+      "type": "object",
+      "required": ["recordVersion", "concurrencyVersion", "businessVersion", "settingsVersion", "grantVersion", "projectionVersion"],
+      "properties": {
+        "recordVersion": { "$ref": "#/$defs/PositiveVersion" },
+        "concurrencyVersion": { "$ref": "#/$defs/PositiveVersion" },
+        "businessVersion": { "$ref": "#/$defs/PositiveVersion" },
+        "settingsVersion": { "$ref": "#/$defs/PositiveVersion" },
+        "grantVersion": { "$ref": "#/$defs/PositiveVersion" },
+        "projectionVersion": { "$ref": "#/$defs/PositiveVersion" }
+      },
+      "additionalProperties": false
+    },
+    "BusinessVersionRef": {
+      "type": "object",
+      "required": ["recordType", "recordId", "businessVersion"],
+      "properties": {
+        "recordType": { "type": "string", "pattern": "^[a-z][a-z0-9.-]{1,63}$" },
+        "recordId": { "$ref": "#/$defs/Uuid" },
+        "businessVersion": { "$ref": "#/$defs/PositiveVersion" }
+      },
+      "additionalProperties": false
+    },
+    "EvidenceRef": {
+      "type": "object",
+      "required": ["fileVersionId", "fileId", "checksumSha256", "owningBusinessVersion"],
+      "properties": {
+        "fileVersionId": { "$ref": "#/$defs/Uuid" },
+        "fileId": { "$ref": "#/$defs/Uuid" },
+        "checksumSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "owningBusinessVersion": { "$ref": "#/$defs/BusinessVersionRef" }
+      },
+      "additionalProperties": false
+    },
+    "Command": {
+      "type": "object",
+      "required": ["commandId", "commandType", "target", "expectedConcurrencyVersion", "businessVersion", "evidenceRefs"],
+      "properties": {
+        "commandId": { "$ref": "#/$defs/Uuid" },
+        "commandType": { "type": "string", "pattern": "^[a-z][a-z0-9.-]{1,63}$" },
+        "target": { "$ref": "#/$defs/BusinessVersionRef" },
+        "expectedConcurrencyVersion": { "$ref": "#/$defs/PositiveVersion" },
+        "businessVersion": { "$ref": "#/$defs/BusinessVersionRef" },
+        "evidenceRefs": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/EvidenceRef" } },
+        "retryKey": { "$ref": "#/$defs/OpaqueReference" },
+        "inputFingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "allOf": [
+        { "if": { "properties": { "retryKey": {} }, "required": ["retryKey"] }, "then": { "properties": { "inputFingerprint": {} }, "required": ["inputFingerprint"] } },
+        { "if": { "properties": { "inputFingerprint": {} }, "required": ["inputFingerprint"] }, "then": { "properties": { "retryKey": {} }, "required": ["retryKey"] } }
+      ],
+      "additionalProperties": false
+    },
+    "ResultReference": {
+      "type": "object",
+      "required": ["resultId", "eventId"],
+      "properties": { "resultId": { "$ref": "#/$defs/Uuid" }, "eventId": { "$ref": "#/$defs/Uuid" } },
+      "additionalProperties": false
+    },
+    "ConsumerProgress": {
+      "type": "object",
+      "required": ["eventId", "consumerId", "state", "attempt"],
+      "properties": {
+        "eventId": { "$ref": "#/$defs/Uuid" },
+        "consumerId": { "$ref": "#/$defs/OpaqueReference" },
+        "state": { "enum": ["pending", "succeeded", "failed"] },
+        "attempt": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    }
+  }
+}
