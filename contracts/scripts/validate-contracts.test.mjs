@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import * as validator from "./validate-contracts.mjs";
 import * as apiValidator from "./validate-api-contracts.mjs";
@@ -302,5 +306,145 @@ test("company, tender, and contract grants do not discover a project", () => {
     const fixture = readIdentityProjectFixture();
     fixture.grants[0].scope = scope;
     assert.deepEqual(apiValidator.derivePermittedProjectIds(fixture, authority, {}), [], scope.kind);
+  }
+});
+
+test("API project predicate checks Owner parent and Consultant appointment facts", () => {
+  const fixture = readIdentityProjectFixture();
+  const owner = { principalKind: "customer-user", principalId: fixture.customerUsers[0].id, snapshotId: "SNAP-CURRENT-OWNER-P1" };
+  const consultant = { principalKind: "customer-user", principalId: fixture.customerUsers[1].id, snapshotId: "SNAP-CURRENT-C1-P1" };
+  fixture.projects[0].ownerCompanyId = fixture.projects[1].ownerCompanyId;
+  assert.deepEqual(apiValidator.derivePermittedProjectIds(fixture, owner, {}), []);
+  assert.deepEqual(apiValidator.derivePermittedProjectIds(fixture, consultant, { phase: "Design", discipline: "Architectural" }), [fixture.projects[0].id]);
+  fixture.foreignReferences.designAppointments[0].status = "ended";
+  assert.deepEqual(apiValidator.derivePermittedProjectIds(fixture, consultant, { phase: "Design", discipline: "Architectural" }), []);
+});
+
+test("API cursor binds actor and context and does not preserve revoked authority", () => {
+  const fixture = readIdentityProjectFixture();
+  const owner = { principalKind: "customer-user", principalId: fixture.customerUsers[0].id, snapshotId: "SNAP-CURRENT-OWNER-P1" };
+  const cursor = apiValidator.cursorFor(owner.principalId, { page_size: 1 }, 1, fixture.projects[0].id);
+  assert.deepEqual(apiValidator.derivePermittedPage(fixture, owner, { page_size: 1, cursor }).data, []);
+  assert.ok(apiValidator.derivePermittedPage(fixture, { ...owner, principalId: fixture.customerUsers[1].id }, { page_size: 1, cursor }).error);
+  assert.ok(apiValidator.derivePermittedPage(fixture, owner, { page_size: 2, cursor }).error);
+  assert.ok(apiValidator.derivePermittedPage(fixture, owner, { page_size: 1, phase: "Design", cursor }).error);
+  assert.ok(apiValidator.derivePermittedPage(fixture, owner, { page_size: 1, cursor: "invalid" }).error);
+  fixture.accessSnapshots.find((item) => item.id === owner.snapshotId).grantIds = [];
+  assert.deepEqual(apiValidator.derivePermittedPage(fixture, owner, { page_size: 1, cursor }).data, []);
+});
+
+test("API pagination filters and deduplicates before slicing and counts only page items", () => {
+  const fixture = readIdentityProjectFixture();
+  const owner = { principalKind: "customer-user", principalId: fixture.customerUsers[0].id, snapshotId: "SNAP-CURRENT-OWNER-P1" };
+  const second = structuredClone(fixture.projects[0]);
+  second.id = "20000000-0000-0000-0000-000000000003";
+  second.label = "Synthetic Project P3";
+  fixture.projects.push(second);
+  const grant = structuredClone(fixture.grants[0]);
+  grant.id = "30000000-0000-0000-0000-000000000099";
+  grant.scope.projectId = second.id;
+  fixture.grants.push(grant);
+  fixture.accessSnapshots.find((item) => item.id === owner.snapshotId).grantIds.push(grant.id, grant.id);
+  const first = apiValidator.derivePermittedPage(fixture, owner, { page_size: 1 });
+  assert.deepEqual(first.data.map((item) => item.id), [fixture.projects[0].id]);
+  assert.equal(first.page.item_count, 1);
+  assert.ok(first.page.next_cursor);
+  const secondPage = apiValidator.derivePermittedPage(fixture, owner, { page_size: 1, cursor: first.page.next_cursor });
+  assert.deepEqual(secondPage.data.map((item) => item.id), [second.id]);
+  assert.deepEqual(secondPage.page, { item_count: 1, next_cursor: null });
+  fixture.accessSnapshots.find((item) => item.id === owner.snapshotId).grantIds = [grant.id];
+  assert.deepEqual(apiValidator.derivePermittedPage(fixture, owner, { page_size: 1, cursor: first.page.next_cursor }).data.map((item) => item.id), [second.id]);
+  fixture.accessSnapshots.find((item) => item.id === owner.snapshotId).grantIds = [];
+  assert.deepEqual(apiValidator.derivePermittedPage(fixture, owner, { page_size: 1, cursor: first.page.next_cursor }).page, { item_count: 0, next_cursor: null });
+});
+
+test("API document guard rejects missing route security and duplicate operation ids", () => {
+  const errors = apiValidator.validateApiContracts({ overrideDocument: (document) => {
+    document.paths["/api/v1/projects"].get.security = [];
+    document.paths["/api/v1/projects/{projectId}"].get.operationId = "listPermittedProjects";
+    return document;
+  } });
+  assert.ok(errors.some((error) => error.includes("sole BearerAuth")), errors.join("\n"));
+  assert.ok(errors.some((error) => error.includes("duplicate operationId")), errors.join("\n"));
+});
+
+test("API fixture rejects a valid request mislabeled as invalid", () => {
+  const fixture = readIdentityProjectApiFixture();
+  const item = fixture.cases.find((entry) => entry.id === "API-LIST-MALFORMED-PAGINATION");
+  item.request.query.page_size = 25;
+  assert.ok(apiValidator.validateApiContracts({ overrideFixture: fixture }).some((error) => error.includes("400 example does not contain invalid request input")));
+});
+
+test("API examples reject malformed public IDs, versions, errors, and page counts", () => {
+  const fixture = readIdentityProjectApiFixture();
+  fixture.cases.find((item) => item.id === "API-ME-OWNER").response.body.data.id = "not-a-uuid";
+  fixture.cases.find((item) => item.id === "API-DETAIL-OWNER-P1").response.body.data.record_version = 0;
+  fixture.cases.find((item) => item.id === "API-DETAIL-RIVAL-P2").response.body.error.message = "Rival project exists";
+  fixture.cases.find((item) => item.id === "API-LIST-OWNER-P1").response.body.page.item_count = 2;
+  const errors = apiValidator.validateApiContracts({ overrideFixture: fixture });
+  assert.ok(errors.some((error) => error.includes("must match format \"uuid\"")), errors.join("\n"));
+  assert.ok(errors.some((error) => error.includes("must be >= 1")), errors.join("\n"));
+  assert.ok(errors.some((error) => error.includes("safe error mapping")), errors.join("\n"));
+  assert.ok(errors.some((error) => error.includes("deduplicated, filtered permitted page")), errors.join("\n"));
+});
+
+test("API examples reject leaked nested metadata and caller-selected authority", () => {
+  const fixture = readIdentityProjectApiFixture();
+  fixture.cases.find((item) => item.id === "API-ME-OWNER").response.body.meta.grants = [];
+  fixture.cases.find((item) => item.id === "API-DETAIL-OWNER-P1").request.query.company_id = fixture.cases[0].response.body.data.company_id;
+  const errors = apiValidator.validateApiContracts({ overrideFixture: fixture });
+  assert.ok(errors.some((error) => error.includes("must NOT have additional properties")), errors.join("\n"));
+  assert.ok(errors.some((error) => error.includes("undeclared query parameter")), errors.join("\n"));
+});
+
+test("API authentication is distinct from having a project grant", () => {
+  const fixture = readIdentityProjectApiFixture();
+  fixture.cases.find((item) => item.id === "API-ME-UNAUTHENTICATED").authority.authenticationState = "valid";
+  const errors = apiValidator.validateApiContracts({ overrideFixture: fixture });
+  assert.ok(errors.some((error) => error.includes("valid current authentication must not receive 401")), errors.join("\n"));
+});
+
+test("API dependency outage cannot be labeled as an empty successful read", () => {
+  const fixture = readIdentityProjectApiFixture();
+  const outage = fixture.cases.find((item) => item.id === "API-LIST-SOURCE-UNAVAILABLE");
+  outage.authority.sourceAvailable = true;
+  const errors = apiValidator.validateApiContracts({ overrideFixture: fixture });
+  assert.ok(errors.some((error) => error.includes("available fixture facts cannot claim 503")), errors.join("\n"));
+});
+
+test("API caller cannot select ALL_PHASES or ALL_DISCIPLINES", () => {
+  const fixture = readIdentityProjectApiFixture();
+  const item = fixture.cases.find((entry) => entry.id === "API-DETAIL-CONSULTANT-MATCH");
+  item.request.query.phase = "ALL_PHASES";
+  item.request.query.discipline = "ALL_DISCIPLINES";
+  const errors = apiValidator.validateApiContracts({ overrideFixture: fixture });
+  assert.ok(errors.filter((error) => error.includes("must be equal to one of the allowed values")).length >= 2, errors.join("\n"));
+});
+
+test("API document guard rejects removed status, JSON media type, GET body, and dialect", () => {
+  const errors = apiValidator.validateApiContracts({ overrideDocument: (document) => {
+    delete document.paths["/api/v1/projects/{projectId}"].get.responses["404"];
+    delete document.paths["/api/v1/me"].get.responses["200"].content["application/json"];
+    document.paths["/api/v1/projects"].get.requestBody = { content: {} };
+    document.jsonSchemaDialect = "https://json-schema.org/draft/2019-09/schema";
+    return document;
+  } });
+  assert.ok(errors.some((error) => error.includes("2020-12 dialect")), errors.join("\n"));
+  assert.ok(errors.some((error) => error.includes("GET body")), errors.join("\n"));
+  assert.ok(errors.some((error) => error.includes(" 404 needs JSON schema")), errors.join("\n"));
+  assert.ok(errors.some((error) => error.includes(" 200 needs JSON schema")), errors.join("\n"));
+});
+
+test("Redocly dereferenced bundle fails on a broken canonical reference", () => {
+  const temporary = mkdtempSync(join(tmpdir(), "blueprint-broken-ref-"));
+  try {
+    mkdirSync(join(temporary, "openapi"));
+    cpSync(new URL("../schemas/", import.meta.url), join(temporary, "schemas"), { recursive: true });
+    const source = readFileSync(new URL("../openapi/v1.yaml", import.meta.url), "utf8");
+    writeFileSync(join(temporary, "openapi", "v1.yaml"), source.replace("../schemas/project.schema.json#/$defs/Project/properties/id", "../schemas/missing-project.schema.json#/$defs/Project/properties/id"));
+    const cli = fileURLToPath(new URL("../node_modules/@redocly/cli/bin/cli.js", import.meta.url));
+    assert.throws(() => execFileSync(process.execPath, [cli, "bundle", "openapi/v1.yaml", "--dereferenced", "--output", join(temporary, "bundle.json"), "--ext", "json"], { cwd: temporary, stdio: "pipe" }), (error) => `${error.stdout}${error.stderr}`.includes("missing-project.schema.json"));
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
   }
 });

@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
@@ -56,6 +58,57 @@ function operationById(document, operationId) {
   return undefined;
 }
 
+function checkDocument(document) {
+  const errors = [];
+  if (document.openapi !== "3.1.0" || document.jsonSchemaDialect !== "https://json-schema.org/draft/2020-12/schema") errors.push("OpenAPI: expected 3.1 with JSON Schema 2020-12 dialect");
+  if (document.servers?.some((server) => /\/api\/v1\/?$/.test(server.url))) errors.push("OpenAPI: API prefix is duplicated in server URL");
+  const required = [
+    ["/api/v1/me", "getCurrentUser", ["200", "400", "401", "403", "503"]],
+    ["/api/v1/projects", "listPermittedProjects", ["200", "400", "401", "403", "503"]],
+    ["/api/v1/projects/{projectId}", "getPermittedProject", ["200", "400", "401", "403", "404", "503"]],
+  ];
+  const ids = new Set();
+  for (const [path, item] of Object.entries(document.paths || {})) {
+    for (const [method, operation] of Object.entries(item)) {
+      if (!["get", "post", "put", "patch", "delete"].includes(method)) continue;
+      if (!operation.operationId || ids.has(operation.operationId)) errors.push(`OpenAPI: missing or duplicate operationId at ${path}`);
+      ids.add(operation.operationId);
+      if (method === "get" && operation.requestBody) errors.push(`OpenAPI: GET body at ${path}`);
+    }
+  }
+  for (const [path, id, statuses] of required) {
+    const operation = document.paths?.[path]?.get;
+    if (!operation || operation.operationId !== id) { errors.push(`OpenAPI: missing required GET ${path}`); continue; }
+    if (JSON.stringify(operation.security) !== JSON.stringify([{ BearerAuth: [] }])) errors.push(`OpenAPI: ${path} must require sole BearerAuth`);
+    for (const status of statuses) if (!operation.responses?.[status]?.content?.["application/json"]?.schema) errors.push(`OpenAPI: ${path} ${status} needs JSON schema`);
+    const successName = id === "getCurrentUser" ? "CurrentUserEnvelope" : id === "listPermittedProjects" ? "PermittedProjectListEnvelope" : "PermittedProjectEnvelope";
+    for (const status of statuses) {
+      const expectedName = status === "200" ? successName : "ApiErrorEnvelope";
+      const actual = operation.responses?.[status]?.content?.["application/json"]?.schema;
+      if (actual && !isDeepStrictEqual(actual, document.components?.schemas?.[expectedName])) errors.push(`OpenAPI: ${path} ${status} must use ${expectedName}`);
+    }
+  }
+  for (const [name, fields] of [
+    ["CurrentCustomerUser", ["id", "label", "company_id", "record_version"]],
+    ["ProjectReadReference", ["id", "label", "record_version"]],
+    ["RequestMetadata", ["correlation_id", "data_as_of", "source_version"]],
+    ["PermittedProjectPage", ["item_count"]],
+    ["ApiFieldError", ["field", "code"]],
+    ["ApiError", ["code", "message", "retryable"]],
+    ["CurrentUserEnvelope", ["data", "meta"]],
+    ["PermittedProjectEnvelope", ["data", "meta"]],
+    ["PermittedProjectListEnvelope", ["data", "page", "meta"]],
+    ["ApiErrorEnvelope", ["error", "meta"]],
+  ]) {
+    const schema = document.components?.schemas?.[name];
+    if (schema?.additionalProperties !== false || !fields.every((field) => schema.required?.includes(field)) || Object.keys(schema.properties || {}).some((field) => !fields.includes(field) && !(name === "PermittedProjectPage" && field === "next_cursor") && !(name === "ApiError" && field === "field_errors"))) errors.push(`OpenAPI: ${name} public schema must remain closed and minimal`);
+  }
+  const health = document.paths?.["/api/v1/health"]?.get;
+  if (health?.operationId !== "getHealth" || JSON.stringify(health.security) !== "[]" || !health.responses?.["200"] || !health.responses?.["503"]) errors.push("OpenAPI: public health operation changed");
+  if (document.components?.securitySchemes?.BearerAuth?.scheme !== "bearer") errors.push("OpenAPI: bearer scheme missing");
+  return errors;
+}
+
 function validateResponseBody(document, operation, response, body) {
   const responseDefinition = operation.responses[String(response.status)];
   const schema = responseDefinition?.content?.["application/json"]?.schema;
@@ -93,11 +146,27 @@ function containsRestriction(values, value, allToken) {
   return values.includes(allToken) || (value !== undefined && values.includes(value));
 }
 
+// A cursor locates an ID in the ordered collection; it never proves access.
+// The API implementation may use a different opaque encoding, but it must bind
+// the same actor, selectors and page size and recheck grants on every request.
+export function cursorFor(principalId, query, pageSize, lastProjectId) {
+  const context = JSON.stringify([principalId, query.phase ?? null, query.discipline ?? null, pageSize, lastProjectId]);
+  return `c1_${createHash("sha256").update(context).digest("base64url")}`;
+}
+
+function cursorMarker(sourceFixture, principalId, query, pageSize) {
+  if (query.cursor === undefined) return { marker: undefined };
+  if (!/^c1_[A-Za-z0-9_-]{43}$/.test(query.cursor)) return { error: "malformed cursor" };
+  const marker = sourceFixture.projects.find((project) => cursorFor(principalId, query, pageSize, project.id) === query.cursor)?.id;
+  return marker ? { marker } : { error: "foreign or context-mismatched cursor" };
+}
+
 export function derivePermittedProjectIds(sourceFixture, authority, query) {
   const snapshot = sourceFixture.accessSnapshots.find((item) => item.id === authority.snapshotId);
   const principal = sourceFixture.customerUsers.find((item) => item.id === authority.principalId);
   if (!snapshot || !principal || authority.principalKind !== "customer-user" || snapshot.principalKind !== authority.principalKind || snapshot.principalId !== principal.id || principal.status !== "active" || snapshot.authorityState !== "current" || snapshot.projectionGeneration !== sourceFixture.projectionGeneration) return [];
   const now = Date.parse(sourceFixture.clock.now);
+  const roles = new Map(sourceFixture.roles.map((role) => [role.id, role]));
   const overrideFor = (grant) => authority.restrictionOverrides?.[grant.id] || {};
   const visible = new Set();
   for (const grantId of snapshot.grantIds) {
@@ -108,6 +177,15 @@ export function derivePermittedProjectIds(sourceFixture, authority, query) {
     if (!containsRestriction(restrictions.phases, query.phase, "ALL_PHASES")) continue;
     if (!containsRestriction(restrictions.disciplines, query.discipline, "ALL_DISCIPLINES")) continue;
     if (!containsRestriction(restrictions.recordStates, authority.recordState, "ALL_RECORD_STATES")) continue;
+    const project = sourceFixture.projects.find((item) => item.id === grant.scope.projectId);
+    const role = roles.get(grant.roleId);
+    if (!project || !role || !role.permissionIds.includes("project.read")) continue;
+    if (role.roleFamily === "Owner" && principal.companyId !== project.ownerCompanyId) continue;
+    if (role.roleFamily === "Consultant" && !sourceFixture.foreignReferences.designAppointments.some((appointment) =>
+      appointment.projectId === project.id && appointment.consultantCompanyId === principal.companyId &&
+      appointment.authorisedRoleIds.includes(grant.roleId) && appointment.status === "effective" &&
+      Date.parse(appointment.effectiveFrom) < now && now < Date.parse(appointment.effectiveUntil))) continue;
+    if (role.roleFamily !== "Owner" && role.roleFamily !== "Consultant") continue;
     visible.add(grant.scope.projectId);
   }
   return [...visible].sort();
@@ -117,9 +195,27 @@ function projectReference(project) {
   return { id: project.id, label: project.label, record_version: project.recordVersion };
 }
 
+export function derivePermittedPage(sourceFixture, authority, query) {
+  const pageSize = query.page_size ?? 25;
+  const cursor = cursorMarker(sourceFixture, authority.principalId, query, pageSize);
+  if (cursor.error) return { error: cursor.error };
+  const visible = derivePermittedProjectIds(sourceFixture, authority, query)
+    .map((id) => sourceFixture.projects.find((project) => project.id === id)).filter(Boolean).map(projectReference)
+    .filter((project) => cursor.marker === undefined || project.id > cursor.marker);
+  const data = visible.slice(0, pageSize);
+  return { data, page: { item_count: data.length, next_cursor: visible.length > pageSize ? cursorFor(authority.principalId, query, pageSize, data.at(-1).id) : null } };
+}
+
 function checkCaseSemantics(sourceFixture, fixtureCase) {
   const errors = [];
   const { authority, request, response } = fixtureCase;
+  if (authority.authenticationState === "missing" || authority.authenticationState === "invalid") {
+    if (response.status !== 401) errors.push("authentication: missing or invalid current authentication must receive 401");
+  } else if (response.status === 401) errors.push("authentication: valid current authentication must not receive 401");
+  if (authority.authenticationState !== "missing" && authority.authenticationState !== "invalid" && authority.principalKind === "platform-principal" && response.status !== 403 && response.status !== 503 && response.status !== 400) errors.push("platform principal: customer API must be unsupported");
+  if (authority.principalKind === "customer-user" && response.status === 403) errors.push("customer principal: unsupported-principal response is not applicable");
+  if (authority.sourceAvailable === false && response.status !== 503) errors.push("required source: unavailable must receive 503, never an empty success");
+  if (authority.sourceAvailable !== false && response.status === 503) errors.push("required source: available fixture facts cannot claim 503");
   if ("recordState" in request.query || "record_state" in request.query) errors.push("request/query: caller-supplied record state is forbidden");
   if (response.status in errorByStatus) {
     const [code, message, retryable] = errorByStatus[response.status];
@@ -128,7 +224,7 @@ function checkCaseSemantics(sourceFixture, fixtureCase) {
     if (response.status === 400 && !response.body.error?.field_errors?.length) errors.push("response 400: bounded field errors are required");
   }
   if (response.body.meta?.data_as_of !== sourceFixture.clock.now || response.body.meta?.source_version !== sourceFixture.projectionGeneration) errors.push("response meta: source timestamp or version differs from fixture facts");
-  if (request.operationId === "getCurrentUser" && response.status !== 401 && response.status !== 503) {
+  if (request.operationId === "getCurrentUser" && response.status !== 400 && response.status !== 401 && response.status !== 503) {
     const user = sourceFixture.customerUsers.find((item) => item.id === authority.principalId);
     if (authority.principalKind === "platform-principal") {
       if (response.status !== 403) errors.push("platform principal: customer /me must be unsupported");
@@ -138,13 +234,20 @@ function checkCaseSemantics(sourceFixture, fixtureCase) {
     }
     return errors;
   }
-  if (!request.operationId.includes("PermittedProject") || response.status === 400 || response.status === 401 || response.status === 403 || response.status === 503) return errors;
+  if (!request.operationId.includes("PermittedProject") || response.status === 401 || response.status === 403 || response.status === 503) return errors;
+  if (response.status === 400) {
+    if (request.operationId === "listPermittedProjects" && request.query.cursor !== undefined && cursorMarker(sourceFixture, authority.principalId, request.query, request.query.page_size ?? 25).error && !response.body.error?.field_errors?.some((item) => item.field === "cursor" && item.code === "MALFORMED_CURSOR")) errors.push("project list: invalid cursor must receive safe 400");
+    return errors;
+  }
   const visibleIds = derivePermittedProjectIds(sourceFixture, authority, request.query);
-  const visibleProjects = visibleIds.map((id) => sourceFixture.projects.find((project) => project.id === id)).filter(Boolean).map(projectReference);
   if (request.operationId === "listPermittedProjects") {
+    const expected = derivePermittedPage(sourceFixture, authority, request.query);
+    if (expected.error) {
+      errors.push("project list: invalid cursor must receive safe 400");
+      return errors;
+    }
     if (response.status !== 200) errors.push("project list: an authorized customer must receive a permitted page");
-    const requestedPageSize = request.query.page_size ?? 25;
-    if (response.status === 200 && (response.body.page?.item_count !== response.body.data?.length || response.body.data?.length > requestedPageSize || JSON.stringify(response.body.data) !== JSON.stringify(visibleProjects))) errors.push("project list: response is not the deduplicated, filtered permitted page");
+    if (response.status === 200 && (JSON.stringify(response.body.data) !== JSON.stringify(expected.data) || JSON.stringify(response.body.page) !== JSON.stringify(expected.page))) errors.push("project list: response is not the deduplicated, filtered permitted page");
   } else {
     const projectId = request.path.projectId;
     const allowed = visibleIds.includes(projectId);
@@ -155,7 +258,7 @@ function checkCaseSemantics(sourceFixture, fixtureCase) {
   return errors;
 }
 
-export function validateApiContracts({ overrideFixture = {} } = {}) {
+export function validateApiContracts({ overrideFixture = {}, overrideDocument } = {}) {
   const apiFixture = { ...readJson(apiFixturePath), ...overrideFixture };
   const errors = [];
   try {
@@ -171,9 +274,11 @@ export function validateApiContracts({ overrideFixture = {} } = {}) {
   let document;
   try {
     document = bundleOpenApi();
+    if (overrideDocument) document = overrideDocument(document);
   } catch (error) {
     return [`OpenAPI bundle failed: ${error.message}`];
   }
+  errors.push(...checkDocument(document));
   const operationIds = new Set();
   for (const fixtureCase of apiFixture.cases) {
     if (operationIds.has(fixtureCase.id)) errors.push(`cases: duplicate id ${fixtureCase.id}`);
@@ -186,8 +291,9 @@ export function validateApiContracts({ overrideFixture = {} } = {}) {
     }
     if (JSON.stringify(operation.operation.security) !== JSON.stringify([{ BearerAuth: [] }])) errors.push(`cases/${fixtureCase.id}: operation must require the sole BearerAuth scheme`);
     const requestErrors = validateRequest(operation, fixtureCase.request);
+    const cursorError = fixtureCase.request.operationId === "listPermittedProjects" && fixtureCase.request.query.cursor !== undefined && cursorMarker(sourceFixture, fixtureCase.authority.principalId, fixtureCase.request.query, fixtureCase.request.query.page_size ?? 25).error;
     if (fixtureCase.response.status === 400) {
-      if (requestErrors.length === 0) errors.push(`cases/${fixtureCase.id}: 400 example does not contain invalid request input`);
+      if (requestErrors.length === 0 && !cursorError) errors.push(`cases/${fixtureCase.id}: 400 example does not contain invalid request input`);
     } else {
       errors.push(...requestErrors.map((error) => `cases/${fixtureCase.id}/${error}`));
     }

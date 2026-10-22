@@ -44,6 +44,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CurrentUserEnvelope'
+        '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/UnsupportedPrincipal' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
@@ -53,9 +54,13 @@ paths:
       summary: List currently permitted projects.
       description: >-
         Filters and deduplicates permitted project references before deterministic
-        project-ID pagination. The cursor is opaque and is never an authority token.
-        Current access is rechecked for every page. A changed-access page may differ
-        from a previous page, and data_as_of does not promise a multi-request snapshot.
+        project-ID pagination. The opaque cursor marks the last scanned project ID
+        and binds the current actor, selectors, and page size; it is never an authority
+        token. Malformed, foreign, and context-mismatched cursors receive 400.
+        Current access is rechecked for every page. A revoked project may disappear
+        between pages without invalidating a previously issued cursor. A changed-access
+        page may differ from a previous page, and data_as_of does not promise a
+        multi-request snapshot.
       security:
         - BearerAuth: []
       parameters:
@@ -124,7 +129,7 @@ components:
       name: cursor
       in: query
       required: false
-      description: Opaque cursor. Malformed or stale cursors are invalid requests and do not carry authority.
+      description: Opaque continuation marker bound to actor, selectors, and page size. Malformed, foreign, or context-mismatched cursors are invalid; a change in access alone does not confer authority or invalidate a well-formed marker.
       schema: { type: string, minLength: 1, maxLength: 512 }
     PageSize:
       name: page_size
@@ -142,7 +147,7 @@ components:
       description: Missing or inaccessible project.
       content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } }
     InvalidRequest:
-      description: Invalid pagination or permitted selector input.
+      description: Invalid request input, including an authority selector or pagination input.
       content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } }
     SourceUnavailable:
       description: Required authoritative source is unavailable.
@@ -233,7 +238,7 @@ components:
       type: object
       required: [field, code]
       properties:
-        field: { type: string, enum: [projectId, phase, discipline, cursor, page_size] }
+        field: { type: string, enum: [request, projectId, phase, discipline, cursor, page_size] }
         code: { type: string, enum: [INVALID_VALUE, MALFORMED_CURSOR, OUT_OF_RANGE] }
       additionalProperties: false
     ApiError:

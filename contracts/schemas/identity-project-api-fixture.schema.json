@@ -32,6 +32,8 @@
             "required": ["principalKind", "principalId", "snapshotId"],
             "properties": {
               "principalKind": { "enum": ["customer-user", "platform-principal"] },
+              "authenticationState": { "enum": ["valid", "missing", "invalid"] },
+              "sourceAvailable": { "type": "boolean" },
               "principalId": { "type": "string", "format": "uuid" },
               "snapshotId": { "type": "string", "pattern": "^SNAP-[A-Z0-9-]+$" },
               "recordState": { "type": "string", "minLength": 1 },
