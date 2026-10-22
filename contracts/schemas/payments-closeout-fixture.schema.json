@@ -3,24 +3,1229 @@
   "$id": "https://blueprint-authority.local/contracts/payments-closeout-fixture/v1",
   "title": "Synthetic payments and closeout fixture",
   "type": "object",
-  "required": ["fixtureId", "schemaVersion", "synthetic", "provenance", "foreign", "evidence", "events", "completedCommands", "scenarios", "unresolvedDependencies"],
+  "required": [
+    "fixtureId",
+    "schemaVersion",
+    "synthetic",
+    "provenance",
+    "foreign",
+    "evidence",
+    "events",
+    "completedCommands",
+    "scenarios",
+    "unresolvedDependencies"
+  ],
   "properties": {
-    "fixtureId": { "const": "FX-PAYMENTS-CLOSEOUT-001" }, "schemaVersion": { "const": 1 }, "synthetic": { "const": true },
-    "provenance": { "type": "object", "required": ["tasks", "decisions", "sourceCriteria"], "properties": { "tasks": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } }, "decisions": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } }, "sourceCriteria": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } } }, "additionalProperties": false },
-    "foreign": { "type": "object", "required": ["contracts", "ipc", "grants"], "properties": {
-      "contracts": { "type": "array", "minItems": 2, "items": { "type": "object", "required": ["id", "projectId", "companyId", "paymentPeriodDays"], "properties": { "id": { "type": "string", "format": "uuid" }, "projectId": { "type": "string", "format": "uuid" }, "companyId": { "type": "string", "format": "uuid" }, "paymentPeriodDays": { "type": "integer", "minimum": 1 } }, "additionalProperties": false } },
-      "ipc": { "type": "object", "required": ["id", "version", "concurrencyVersion", "contractId", "approvedPayable", "dueClockOrigin"], "properties": { "id": { "type": "string", "format": "uuid" }, "version": { "type": "integer", "minimum": 1 }, "concurrencyVersion": { "type": "integer", "minimum": 1 }, "contractId": { "type": "string", "format": "uuid" }, "approvedPayable": { "type": "number", "exclusiveMinimum": 0 }, "dueClockOrigin": { "type": "string", "format": "date-time" } }, "additionalProperties": false },
-      "grants": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["actorId", "role", "active"], "properties": { "actorId": { "type": "string", "format": "uuid" }, "role": { "enum": ["ContractorDocumentController", "ExecutionConsultantQs", "ResidentEngineer", "OwnerFinance", "OwnerCeo", "ContractorDirector", "ContractorSiteManager"] }, "active": { "type": "boolean" } }, "additionalProperties": false } }
-    }, "additionalProperties": false },
-    "evidence": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef" } },
-    "events": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/payments-closeout/v1#/$defs/PaymentsCloseoutTransitionEvent" } },
-    "completedCommands": { "type": "array", "items": { "type": "object", "required": ["retryKey", "fingerprint", "commandType", "eventId", "dueClockOrigin"], "properties": { "retryKey": { "type": "string" }, "fingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" }, "commandType": { "type": "string" }, "eventId": { "type": "string", "format": "uuid" }, "dueClockOrigin": { "type": "string", "format": "date-time" } }, "additionalProperties": false } },
-    "scenarios": { "type": "array", "minItems": 20, "items": { "type": "object", "required": ["id", "sourceRefs", "given", "input", "facts", "expected"], "properties": {
-      "id": { "type": "string", "pattern": "^PC-[A-Z0-9-]+$" }, "sourceRefs": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } }, "given": { "type": "string", "minLength": 1 },
-      "input": { "type": "object", "required": ["commandType", "actorId", "retryKey", "fingerprint"], "properties": { "commandType": { "type": "string" }, "actorId": { "type": "string", "format": "uuid" }, "retryKey": { "type": "string" }, "fingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" } }, "additionalProperties": false },
-      "facts": { "type": "object", "required": ["grantActive", "scopeMatches"], "properties": { "grantActive": { "type": "boolean" }, "scopeMatches": { "type": "boolean" }, "separationConflict": { "type": "boolean" }, "actorRole": { "type": "string" }, "irGrade": { "enum": ["A", "B", "C", "D"] }, "contractId": { "type": "string", "format": "uuid" }, "claimedQuantity": { "type": "number", "minimum": 0 }, "availableQuantity": { "type": "number", "minimum": 0 }, "voIncluded": { "type": "boolean" }, "voReApproved": { "type": "boolean" }, "voOwnerApproved": { "type": "boolean" }, "voIrSupported": { "type": "boolean" }, "requestedAdvanceRecovery": { "type": "number", "minimum": 0 }, "advanceRemaining": { "type": "number", "minimum": 0 }, "retentionAlreadyReleased": { "type": "boolean" }, "qsQuantity": { "type": "number", "minimum": 0 }, "submittedQuantity": { "type": "number", "minimum": 0 }, "qsCertified": { "type": "boolean" }, "qsVersion": { "type": "integer", "minimum": 1 }, "reCertified": { "type": "boolean" }, "reVersion": { "type": "integer", "minimum": 1 }, "ownerApproved": { "type": "boolean" }, "transferVerified": { "type": "boolean" }, "transferReferenceUnique": { "type": "boolean" }, "transferIpcMatches": { "type": "boolean" }, "transferAmount": { "type": "number" }, "priorVerified": { "type": "number", "minimum": 0 }, "completionCountersigned": { "type": "boolean" }, "dlpEnded": { "type": "boolean" }, "requiredDefectsOpen": { "type": "boolean" }, "ceoSigned": { "type": "boolean" }, "directorSigned": { "type": "boolean" }, "sameFinalVersion": { "type": "boolean" }, "finalAmountDue": { "type": "number", "minimum": 0 }, "penaltyLiableParty": { "enum": ["Contractor", "ExecutionConsultant"] }, "penaltyApproved": { "type": "boolean" }, "penaltyDisputed": { "type": "boolean" }, "penaltyReserved": { "type": "boolean" }, "penaltyApplied": { "type": "boolean" } }, "additionalProperties": false },
-      "expected": { "type": "object", "required": ["outcome", "eventIds", "forbiddenEffects"], "properties": { "outcome": { "enum": ["committed", "denied", "historical-result", "conflict"] }, "eventIds": { "type": "array", "uniqueItems": true, "items": { "type": "string", "format": "uuid" } }, "paymentStatus": { "enum": ["Unpaid", "PartiallyPaid", "Paid"] }, "dueClockOrigin": { "type": "string", "format": "date-time" }, "status": { "enum": ["Agreed", "Complete"] }, "penaltyState": { "enum": ["Excluded", "Reserved", "Applied"] }, "forbiddenEffects": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } } }, "additionalProperties": false }
-    }, "additionalProperties": false } },
-    "unresolvedDependencies": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } }
-  }, "additionalProperties": false
+    "fixtureId": {
+      "const": "FX-PAYMENTS-CLOSEOUT-001"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "synthetic": {
+      "const": true
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "tasks",
+        "decisions",
+        "sourceCriteria"
+      ],
+      "properties": {
+        "tasks": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "decisions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "sourceCriteria": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "foreign": {
+      "type": "object",
+      "required": [
+        "contracts",
+        "ipc",
+        "grants",
+        "otherTargets",
+        "consultantFeeLedger",
+        "executionAppointments",
+        "projects",
+        "users"
+      ],
+      "properties": {
+        "contracts": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "projectId",
+              "paymentPeriodDays",
+              "contractorCompanyId",
+              "ownerCompanyId"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "projectId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "paymentPeriodDays": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "contractorCompanyId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "ownerCompanyId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "ipc": {
+          "type": "object",
+          "required": [
+            "id",
+            "version",
+            "concurrencyVersion",
+            "contractId",
+            "approvedPayable",
+            "dueClockOrigin"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "concurrencyVersion": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "contractId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "approvedPayable": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "dueClockOrigin": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false
+        },
+        "grants": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "actorId",
+              "role",
+              "active",
+              "scope",
+              "phase",
+              "assignmentActive",
+              "id",
+              "companyId"
+            ],
+            "properties": {
+              "actorId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "role": {
+                "enum": [
+                  "ContractorDocumentController",
+                  "ExecutionConsultantQs",
+                  "ResidentEngineer",
+                  "OwnerFinance",
+                  "OwnerCeo",
+                  "ContractorDirector",
+                  "ContractorSiteManager"
+                ]
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "scope": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef"
+              },
+              "phase": {
+                "const": "Payment"
+              },
+              "assignmentActive": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "companyId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "capabilities": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "ipc.owner-approve"
+                  ]
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "otherTargets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "ref",
+              "contractId",
+              "concurrencyVersion"
+            ],
+            "properties": {
+              "ref": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "contractId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "concurrencyVersion": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "consultantFeeLedger": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "penaltyId",
+              "contractId",
+              "approvedAmount",
+              "adjustmentRef"
+            ],
+            "properties": {
+              "penaltyId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "contractId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "approvedAmount": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "adjustmentRef": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "executionAppointments": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "projectId",
+              "contractId",
+              "consultantCompanyId",
+              "active"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "projectId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "contractId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "consultantCompanyId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "active": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "projects": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "ownerCompanyId"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "ownerCompanyId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "users": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "companyId",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "companyId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "enum": [
+                  "Active",
+                  "Inactive"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+      }
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/payments-closeout/v1#/$defs/PaymentsCloseoutTransitionEvent"
+      }
+    },
+    "completedCommands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "retryKey",
+          "fingerprint",
+          "commandType",
+          "actorId",
+          "target",
+          "commandId",
+          "eventId",
+          "dueClockOrigin",
+          "resultId"
+        ],
+        "properties": {
+          "retryKey": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "commandType": {
+            "type": "string"
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "dueClockOrigin": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resultId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "scenarios": {
+      "type": "array",
+      "minItems": 20,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "sourceRefs",
+          "given",
+          "input",
+          "facts",
+          "expected"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^PC-[A-Z0-9-]+$"
+          },
+          "sourceRefs": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "given": {
+            "type": "string",
+            "minLength": 1
+          },
+          "input": {
+            "type": "object",
+            "required": [
+              "commandId",
+              "commandType",
+              "actorId",
+              "target",
+              "expectedConcurrencyVersion",
+              "retryKey",
+              "fingerprint",
+              "businessVersion",
+              "evidenceRefs"
+            ],
+            "properties": {
+              "commandId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "commandType": {
+                "type": "string"
+              },
+              "actorId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "target": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "expectedConcurrencyVersion": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "retryKey": {
+                "type": "string"
+              },
+              "fingerprint": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "claimedQuantity": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "qsQuantity": {
+                "type": "number",
+                "minimum": 0
+              },
+              "reductionReason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "transferId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "businessVersion": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "facts": {
+            "type": "object",
+            "required": [
+              "sources"
+            ],
+            "properties": {
+              "sources": {
+                "$ref": "#/$defs/Sources"
+              },
+              "revokedGrantIds": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "completedCommandIds": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "expected": {
+            "type": "object",
+            "required": [
+              "outcome",
+              "eventIds",
+              "forbiddenEffects"
+            ],
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "committed",
+                  "denied",
+                  "historical-result",
+                  "conflict"
+                ]
+              },
+              "eventIds": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "paymentStatus": {
+                "enum": [
+                  "Unpaid",
+                  "PartiallyPaid",
+                  "Paid"
+                ]
+              },
+              "dueClockOrigin": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "status": {
+                "enum": [
+                  "Agreed",
+                  "Complete"
+                ]
+              },
+              "penaltyState": {
+                "enum": [
+                  "Excluded",
+                  "Reserved",
+                  "Applied"
+                ]
+              },
+              "forbiddenEffects": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "verifiedPaid": {
+                "type": "number",
+                "minimum": 0
+              },
+              "balanceDue": {
+                "type": "number",
+                "minimum": 0
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "penaltyStates": {
+                "type": "object",
+                "additionalProperties": {
+                  "enum": [
+                    "Excluded",
+                    "Reserved",
+                    "Applied"
+                  ]
+                }
+              },
+              "resultId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "receiptAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "advanceRecovery": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "unresolvedDependencies": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "IrSource": {
+      "type": "object",
+      "required": [
+        "id",
+        "version",
+        "contractId",
+        "contractorCompanyId",
+        "grade",
+        "acceptedQuantity",
+        "previouslyConsumedQuantity",
+        "condition",
+        "evidenceRef"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "contractId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contractorCompanyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "grade": {
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ]
+        },
+        "acceptedQuantity": {
+          "type": "number",
+          "minimum": 0
+        },
+        "previouslyConsumedQuantity": {
+          "type": "number",
+          "minimum": 0
+        },
+        "condition": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidenceRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SubmittedSource": {
+      "type": "object",
+      "required": [
+        "ref",
+        "locked",
+        "quantity",
+        "evidenceRefs"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "quantity": {
+          "type": "number",
+          "minimum": 0
+        },
+        "evidenceRefs": {
+          "type": "array",
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "QsDecision": {
+      "type": "object",
+      "required": [
+        "status",
+        "ref",
+        "actorId",
+        "quantity"
+      ],
+      "properties": {
+        "status": {
+          "const": "QsCertified"
+        },
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "actorId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "quantity": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "ReDecision": {
+      "type": "object",
+      "required": [
+        "status",
+        "ref",
+        "actorId",
+        "certifiedAt"
+      ],
+      "properties": {
+        "status": {
+          "const": "ReCertified"
+        },
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "actorId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "certifiedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    },
+    "OwnerDecision": {
+      "type": "object",
+      "required": [
+        "status",
+        "ref",
+        "actorId",
+        "approvedPayable"
+      ],
+      "properties": {
+        "status": {
+          "const": "OwnerApproved"
+        },
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "actorId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "approvedPayable": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "TransferSource": {
+      "type": "object",
+      "required": [
+        "id",
+        "ipcRef",
+        "reference",
+        "amount",
+        "transferredAt",
+        "verified",
+        "evidenceRef"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ipcRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "amount": {
+          "type": "number"
+        },
+        "transferredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "evidenceRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+        }
+      },
+      "additionalProperties": false
+    },
+    "PenaltySource": {
+      "type": "object",
+      "required": [
+        "id",
+        "version",
+        "contractId",
+        "liableParty",
+        "status",
+        "reservedIpcRef",
+        "approvedAmount",
+        "ruleVersion"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "contractId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "liableParty": {
+          "enum": [
+            "Contractor",
+            "ExecutionConsultant"
+          ]
+        },
+        "status": {
+          "enum": [
+            "Pending",
+            "Disputed",
+            "Cancelled",
+            "OwnerApproved",
+            "Reserved",
+            "Applied"
+          ]
+        },
+        "reservedIpcRef": {
+          "anyOf": [
+            {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "approvedAmount": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ruleVersion": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "PaymentPenalty": {
+      "type": "object",
+      "required": [
+        "id",
+        "liableParty",
+        "status",
+        "reservedIpcRef"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "liableParty": {
+          "enum": [
+            "Contractor",
+            "ExecutionConsultant"
+          ]
+        },
+        "status": {
+          "enum": [
+            "Pending",
+            "Disputed",
+            "Cancelled",
+            "OwnerApproved",
+            "Reserved",
+            "Applied"
+          ]
+        },
+        "reservedIpcRef": {
+          "anyOf": [
+            {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "CompletionSource": {
+      "type": "object",
+      "required": [
+        "reIssuedRef",
+        "ceoCountersignedRef",
+        "reIssuerId",
+        "ceoSignerId",
+        "effectiveAt",
+        "dlpEndsAt",
+        "requiredDefectsOpen"
+      ],
+      "properties": {
+        "reIssuedRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "ceoCountersignedRef": {
+          "anyOf": [
+            {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reIssuerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ceoSignerId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effectiveAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "dlpEndsAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "requiredDefectsOpen": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "FinalSignature": {
+      "type": "object",
+      "required": [
+        "actorId",
+        "role",
+        "ref",
+        "signedAt"
+      ],
+      "properties": {
+        "actorId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "role": {
+          "enum": [
+            "OwnerCeo",
+            "ContractorDirector",
+            "ContractorSiteManager"
+          ]
+        },
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "signedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    },
+    "FinalAccountSource": {
+      "type": "object",
+      "required": [
+        "ref",
+        "signatures",
+        "status",
+        "amountDue",
+        "verifiedSettlement"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "signatures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FinalSignature"
+          }
+        },
+        "status": {
+          "enum": [
+            "Draft",
+            "Disputed",
+            "Agreed",
+            "Complete"
+          ]
+        },
+        "amountDue": {
+          "type": "number",
+          "minimum": 0
+        },
+        "verifiedSettlement": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Sources": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "ir": {
+          "$ref": "#/$defs/IrSource"
+        },
+        "submitted": {
+          "$ref": "#/$defs/SubmittedSource"
+        },
+        "qsDecision": {
+          "$ref": "#/$defs/QsDecision"
+        },
+        "reDecision": {
+          "$ref": "#/$defs/ReDecision"
+        },
+        "ownerDecision": {
+          "$ref": "#/$defs/OwnerDecision"
+        },
+        "transfer": {
+          "$ref": "#/$defs/TransferSource"
+        },
+        "priorTransfers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TransferSource"
+          }
+        },
+        "penalty": {
+          "$ref": "#/$defs/PenaltySource"
+        },
+        "penalties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PaymentPenalty"
+          }
+        },
+        "completion": {
+          "$ref": "#/$defs/CompletionSource"
+        },
+        "finalAccount": {
+          "$ref": "#/$defs/FinalAccountSource"
+        },
+        "retention": {
+          "type": "object",
+          "required": [
+            "alreadyReleased",
+            "portion"
+          ],
+          "properties": {
+            "alreadyReleased": {
+              "type": "boolean"
+            },
+            "portion": {
+              "enum": [
+                "First",
+                "Final"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "vo": {
+          "type": "object",
+          "required": [
+            "reScopeApproved",
+            "ownerValueApproved",
+            "sameVersion",
+            "irSupported"
+          ],
+          "properties": {
+            "reScopeApproved": {
+              "type": "boolean"
+            },
+            "ownerValueApproved": {
+              "type": "boolean"
+            },
+            "sameVersion": {
+              "type": "boolean"
+            },
+            "irSupported": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "advance": {
+          "type": "object",
+          "required": [
+            "requestedRecovery",
+            "remainingBefore"
+          ],
+          "properties": {
+            "remainingBefore": {
+              "type": "number",
+              "minimum": 0
+            },
+            "requestedRecovery": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "serverTime": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "receipt": {
+          "$ref": "#/$defs/ReceiptSource"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ReceiptSource": {
+      "type": "object",
+      "required": [
+        "paymentEventId",
+        "ipcRef",
+        "paymentVerified",
+        "alreadyConfirmed"
+      ],
+      "properties": {
+        "paymentEventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ipcRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "paymentVerified": {
+          "type": "boolean"
+        },
+        "alreadyConfirmed": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
 }

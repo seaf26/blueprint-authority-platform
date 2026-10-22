@@ -1,12 +1,13 @@
 # Plan
 
-1. Define flat, stable-ID, closed phase aggregate/read/command/result/transition
-   schemas using workflow-common v1 and derived event-v2 bindings.
-2. Define a deterministic synthetic fixture schema and fixture: authoritative
-   supplied records/grants/current versions are inputs; the validator derives
-   outcomes, payment amounts/status, reservations/application, and event effects.
-3. Publish a standalone OpenAPI 3.1 proposal for scoped read and explicit command
-   surfaces with conflict/idempotency/safe errors and examples.
+1. Define closed internal phase commands and derived event-v2 bindings using
+   workflow-common v1, plus separate public read/command DTOs in OpenAPI.
+2. Define deterministic synthetic source snapshots for projects, companies,
+   appointment, grants, IRs, IPC versions, bank records, penalties and closeout.
+   The validator derives outcomes, payment balances, reservation/application,
+   retry identity and event effects from each requested action.
+3. Publish standalone OpenAPI 3.1 public selectors with FileVersion IDs only,
+   scoped read, explicit commands, conflict/idempotency and safe errors.
 4. Exercise positive and denied cases in a Node 22 test-first validator, then run
    local/accepted-contract/OpenAPI/diff checks.
 

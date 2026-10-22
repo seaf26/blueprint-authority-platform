@@ -1,55 +1,110 @@
-# Verification and integration handoff
+# PL-01 payments and closeout verification handoff
 
-## Candidate boundary
+## Brief and boundary
 
-These wire names, schemas, fixture records and endpoint shapes are **proposed
-engineering contracts**. Confirmed business decisions are only the linked
-BA-F/BA-PEN criteria and DEC-05/08/10/11/15/21. The fixture supplies synthetic,
-authoritative current grant/scope/version/evidence facts; callers never supply
-role, grant, source status or outcome authority.
+Task PL-01, phase ownership only, branch `codex/pl-01-payments-closeout-contracts`, shared base `72a7f2710337aacad6da0530deb4e76c82d3b1a8`. Initial submitted candidate was `fc49d1ec293f90cfc655c3df73bc5d32b5f3543b`. This review changes only the payments/closeout schemas, fixture, standalone OpenAPI, validator/tests and this spec folder. It is a synthetic contract candidate for local cumulative integration, not an accepted runtime or story completion. Seaf reviews the exact integrated revision later.
 
-## Criterion trace
+Source authority: `01_Requirements/Blueprint_Authority_User_Stories.md` BA-F01–F16 and BA-PEN08; `DECISIONS_AND_OPEN_QUESTIONS.md` DEC-05/08/10/11/15/21; `04_Implementation/Blueprint_Authority_Implementation_Tasks.md` F-01–F-07, P-07, G4–G6. The matrix below names every individual criterion in the assigned range. `M` means an executable synthetic source/action assertion exists, `P` means only the stated part is asserted, and `U` means no executable assertion. None means live implementation.
 
-| Source / implementation gate | Schema/fixture/assertion | Coverage limit |
-| --- | --- | --- |
-| BA-F01–F05; G4; F-01 | `IpcRead`, `PaymentCloseoutCommand`; A/B, C/D, rival, unsupported/consumed and QS-above scenarios | No live IR/BOQ, measurement or immutable storage service. |
-| BA-F07–F10; DEC-08/15/21; G5; F-02/F-03 | RE exact-version/grant/retry, Owner version, verified 40+60, wrong/unverified/duplicate/excess payment scenarios | No due-calendar, notification delivery, bank verification or bank transfer. |
-| BA-F11–F13; F-04/F-05 | VO approval/evidence and advance cap scenarios; retention once-only and completion/DLP/defect blockers | Rates, caps, rounding, release/correction chain and adjustment authority remain unselected. |
-| BA-F14/F16; DEC-10; G6; F-06/F-07 | countersignature, DLP/defect, Site Manager denial and same-version Agreed-not-Complete scenarios | Finance/QS reconciliation formula, as-of/backdating and signature legal effect remain open. |
-| BA-PEN08; DEC-11; P-07 | Contractor reserve vs Consultant exclusion and partial-payment reservation scenarios | Penalty detection/dispute lifecycle, settlement race handling and consultant ledger runtime are separate owners. |
-| Event v2 handoff | `PaymentsCloseoutTransitionEvent`; producer/source/transition/scope/evidence mutation assertions | Only existing v2 transition form is specialized. No new event type/kind or payload field is created. |
+## Exact criterion to assertion map
 
-## Commands actually run
+| Criterion | Assertion or missing part | Coverage | Task/gate |
+| --- | --- | --- | --- |
+| BA-F01 AC1 | `PC-IPC-A-COMMITTED`, `PC-IPC-B-WARNING-COMMITTED` require own-contract accepted IR evidence; period/BOQ/rate/value line is absent. | P | F-01/G4 |
+| BA-F01 AC2 | `PC-IPC-GRADE-C-DENIED`, `PC-IPC-GRADE-CD-DENIED`, `PC-IPC-RIVAL-CONTRACT-DENIED` reject C/D and rival contract/company; safe user explanation is not tested. | P | F-01/G4 |
+| BA-F01 AC3 | B condition is a derived warning in `PC-IPC-B-WARNING-COMMITTED`; no line-view API assertion. | P | F-01/G4 |
+| BA-F01 AC4 | Draft abandonment and no premature amount status are not modeled. | U | F-01/G4 |
+| BA-F02 AC1 | QS scenario reads locked submitted quantity/evidence; BOQ, measurements and prior certified line history are absent. | P | F-01/F-02/G4 |
+| BA-F02 AC2 | `PC-IPC-UNSUPPORTED-EXCESS-DENIED` checks accepted minus consumed quantity; QS flag/explanation is absent. | P | F-01/G4 |
+| BA-F02 AC3 | `PC-IPC-CONSUMED-QUANTITY-DENIED` rejects reuse of consumed quantity. | M | F-01/G4 |
+| BA-F02 AC4 | B warning survives claim output; propagation through QS and later reads is absent. | P | F-01/G4 |
+| BA-F03 AC1 | Gross/net preview with separate BOQ, VO, advance, retention and other deduction lines is absent. | U | F-01/G4 |
+| BA-F03 AC2 | Adjustment base and cumulative comparison are absent. | U | F-01/G4 |
+| BA-F03 AC3 | `PC-PAYMENT-PENDING-DISPUTED-COMMITTED` keeps disputed penalty excluded while verified payment proceeds; preview display is absent. | P | F-01/P-07/G4 |
+| BA-F03 AC4 | `PC-VO-UNAPPROVED-DENIED` blocks missing approval; source-linked preview flag is absent. | P | F-01/F-04/G4 |
+| BA-F04 AC1 | QS consumes a locked submitted source; creation of immutable line set, server receipt/time and status transition are absent. | P | F-01/G4 |
+| BA-F04 AC2 | Pre-RE payment period display without due date is absent. | U | F-01/G4 |
+| BA-F04 AC3 | `PC-RE-FIRST-COMMITTED` fixes clock origin; contract-period due-date calculation is absent. | P | F-02/G5 |
+| BA-F04 AC4 | Return, preserved original version and linked corrected version are absent. | U | F-01/F-02/G4 |
+| BA-F05 AC1 | `PC-QS-EXACT-COMMITTED` checks assigned QS and locked quantity; BOQ/measurement comparison and comments are absent. | P | F-02/G4 |
+| BA-F05 AC2 | `PC-QS-REDUCED-WITH-REASON-COMMITTED` and `PC-QS-REDUCED-NO-REASON-DENIED` enforce written reason; persisted comments/positions are absent. | P | F-02/G4 |
+| BA-F05 AC3 | `PC-QS-ABOVE-SUBMITTED-DENIED` rejects increase. | M | F-02/G4 |
+| BA-F05 AC4 | QS event binds exact IPC, actor and action; no persisted status/timestamp read is modeled. | P | F-02/G4 |
+| BA-F07 AC1 | `PC-RE-FIRST-COMMITTED` requires distinct assigned RE on exact QS source; return-to-QS comments are absent. | P | F-02/G5 |
+| BA-F07 AC2 | First RE event sets original clock; identical retry preserves original result/event/time. | M | F-02/G5 |
+| BA-F07 AC3 | Missing QS, changed QS/RE versions and a new stale RE command deny RE or Owner. | M | F-02/F-03/G5 |
+| BA-F07 AC4 | Return/revision chain and repeated steps are absent. | U | F-02/G5 |
+| BA-F08 AC1 | Owner action checks same QS/RE version; detailed claimed/certified/deductions/remaining display is absent. | P | F-03/G5 |
+| BA-F08 AC2 | `PC-OWNER-INSTRUCTION-COMMITTED`, `PC-OWNER-FINANCE-INSTRUCTION-COMMITTED` derive unpaid instruction under CEO or named Finance capability; instruction amount/deductions persistence is absent. | P | F-03/G5 |
+| BA-F08 AC3 | Owner dispute, written reason and RE routing are absent. | U | F-03/G5 |
+| BA-F08 AC4 | Held penalty cannot enter Contractor deduction; unrelated verified payment proceeds; net calculation is absent. | P | F-03/P-07/G5 |
+| BA-F09 AC1 | Supplied verified bank facts and exact immutable pin append a synthetic transfer event; real upload/verification is absent. | P | F-03/G5 |
+| BA-F09 AC2 | `PC-PAYMENT-PARTIAL-COMMITTED` and `PC-PAYMENT-FULL-COMMITTED` derive 40 paid/60 due then 100 paid/0 due. | M | F-03/G5 |
+| BA-F09 AC3 | Unverified, duplicate, wrong IPC, excess, nonpositive and missing pin fail closed without a committed payment event. | M | F-03/G5 |
+| BA-F09 AC4 | `PC-RECEIPT-SEPARATE-COMMITTED` is separately dated and does not alter Paid status. | M | F-03/G5 |
+| BA-F09 AC5 | Immutable transfer correction and linked formal adjustment are absent. | U | F-03/G5 |
+| BA-F10 AC1 | Original RE clock origin exists; due date from contract period and authorised view are absent. | P | F-03/G5 |
+| BA-F10 AC2 | Overdue balance/day projection and notification derivation are absent; only a closed proposed v2 notification schema exists. | U | F-03/G5 |
+| BA-F10 AC3 | Per-transfer early/late history and remaining overdue balance are absent. | U | F-03/G5 |
+| BA-F10 AC4 | Contract financing-charge review calculation is absent. | U | F-03/G5 |
+| BA-F11 AC1 | VO proposal fields and raise action are absent. | U | F-04/G4 |
+| BA-F11 AC2 | Supplied RE/Owner approval flags guard inclusion; their same-version decisions and pre-work timing are not modeled. | P | F-04/G4 |
+| BA-F11 AC3 | `PC-VO-UNAPPROVED-DENIED` blocks missing Owner value approval. | M | F-04/G4 |
+| BA-F11 AC4 | Accepted IR is required for claim; VO value/quantity once-only consumption is absent. | P | F-04/G4 |
+| BA-F12 AC1 | Supplied remaining advance is read; external advance source and configured recovery formula/display are absent. | P | F-05/G4 |
+| BA-F12 AC2 | `PC-ADVANCE-CAPPED-COMMITTED` derives min(requested 11, remaining 10) = 10. | M | F-05/G4 |
+| BA-F12 AC3 | `PC-ADVANCE-FULLY-RECOVERED-COMMITTED` derives zero further recovery when remaining balance is zero. | M | F-05/G4 |
+| BA-F12 AC4 | Linked authorised recovery adjustment is absent. | U | F-05/G4 |
+| BA-F13 AC1 | Retention withholding and cumulative balance separate from advance are absent. | U | F-05/G4 |
+| BA-F13 AC2 | `PC-RETENTION-FIRST-BEFORE-DLP-COMMITTED` requires same-version CEO countersignature and permits first portion before DLP end; configured portion amount/payment certificate are absent. | P | F-05/F-06/G6 |
+| BA-F13 AC3 | Final portion is blocked for open DLP or required defect. | M | F-05/F-06/G6 |
+| BA-F13 AC4 | Final release after DLP is allowed once; balance and payment reconciliation are absent. | P | F-05/G6 |
+| BA-F14 AC1 | Reconciliation totals/formula and unresolved claims are not modeled; supplied amount due is downstream fact only. | U | F-07/G6 |
+| BA-F14 AC2 | Disputed account, party evidence and resolution/revision links are absent. | U | F-07/G6 |
+| BA-F14 AC3 | Same-version CEO and Contractor Director signatures required; Site Manager substitution denied. | M | F-07/G6 |
+| BA-F14 AC4 | `PC-FINAL-AGREED-NOT-COMPLETE` derives Agreed; signed account lock/read is absent. | P | F-07/G6 |
+| BA-F14 AC5 | `PC-FINAL-BALANCE-DUE-COMPLETE-DENIED` keeps 25 due Agreed until supplied verified settlement; adjustment source path is absent. | P | F-07/G6 |
+| BA-F15 AC1 | Single IPC read shape exists; Owner portfolio aggregates and separated contract totals are absent. | U | F-07/G6 |
+| BA-F15 AC2 | Source reconciliation detail across contract/IPC/VO/payment is absent. | U | F-07/G6 |
+| BA-F15 AC3 | Contractor read isolation is described by scoped API, not exercised against a read fixture. | U | F-07/G6 |
+| BA-F15 AC4 | Historical as-of/backdating policy is open; no historical read is proposed. | U | F-07/G6 |
+| BA-F16 AC1 | Supplied RE/CEO same-version completion gates downstream release; issue/effective certificate fields and action are absent. | P | F-06/G6 |
+| BA-F16 AC2 | Supplied DLP end is compared with server time; configured duration calculation is absent. | P | F-06/G6 |
+| BA-F16 AC3 | Assigned defect/correction/closure evidence history is absent. | U | F-06/G6 |
+| BA-F16 AC4 | `PC-FINAL-DLP-OPEN-DENIED`, `PC-FINAL-OPEN-DEFECT-DENIED` and retention cases block final transitions. | M | F-06/G6 |
+| BA-PEN08 AC1 | `PC-PENALTY-PARTIAL-RESERVED` binds an approved Contractor charge to one IPC; skipped-period lookup, original calculation/rule source and QS concern are absent. | P | P-07/G4 |
+| BA-PEN08 AC2 | Pending/disputed/Consultant charges are excluded; other verified payment proceeds. | M | P-07/G4/G5 |
+| BA-PEN08 AC3 | Reserved stays through Partial and becomes Applied at full Paid; full ledger/cap reconciliation is absent. | P | P-07/G5 |
+| BA-PEN08 AC4 | Synthetic Consultant fee adjustment links its approved source and stays outside Contractor deduction; fee-settlement command/ledger runtime is absent. | P | P-07/G5 |
 
-All were run with `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node`:
+## Contract and integration interface
 
-1. `node --test contracts/scripts/validate-payments-closeout.test.mjs` — 8 passed, 0 failed.
-2. `node contracts/scripts/validate-payments-closeout.mjs` — passed.
-3. `node --test contracts/scripts/validate-contracts.test.mjs` — accepted baseline 64 passed, 0 failed.
-4. `node contracts/scripts/validate-contracts.mjs` — passed.
-5. `node ./contracts/node_modules/@redocly/cli/bin/cli.js lint contracts/openapi/phases/payments-closeout.yaml` — valid.
-6. `node ./contracts/node_modules/@redocly/cli/bin/cli.js bundle contracts/openapi/phases/payments-closeout.yaml --output /tmp/payments-closeout.openapi.bundle.yaml` — bundle created.
-7. `git diff --check` — exit 0.
+Task ownership trace: F-01 supplies the claim/quantity source; F-02 QS and RE sequence; F-03 Owner, transfer, status and receipt; F-04 VO eligibility; F-05 advance/retention; F-06 completion/DLP; F-07 final account. P-07 consumes an already approved penalty source. P-01 signed rule, P-02 Consultant SLA, P-03 shop rejection, P-04 NCR deadline, P-05 milestone/EOT and P-06 dispute/Owner decision remain upstream source owners and are not implemented here. G4 claim/penalty calculation, G5 payment and G6 closeout are represented only by the matrix rows marked M/P, not as completed gates.
 
-## Integrator interface
+- Fixture `FX-PAYMENTS-CLOSEOUT-001`: 46 independent synthetic snapshots and 17 v2 committed transition events. `foreign.users`, projects, contracts, scoped home-company grants, effective Execution appointment, IR/IPC source records, bank facts, completion and final signatures are supplied facts. Requested action lives in `scenario.input`; `scenario.expected` is checked as an assertion, never read as authority.
+- Internal schema IDs: `https://blueprint-authority.local/contracts/payments-closeout/v1` and `https://blueprint-authority.local/contracts/payments-closeout-fixture/v1`. They reference workflow-common v1 and event-envelope v2. Existing event types and closed payload alternatives are unchanged. `PaymentsCloseoutTransitionEvent`, `PaymentsCloseoutNotificationEvent`, and `PaymentsCloseoutEvent` are phase-owned derived schemas; only transition events have scenario effects. Notification schema is shape-tested, not delivery-tested.
+- Full internal `EvidenceRef` pins retain FileVersion ID, file ID, opaque object version ID, SHA-256, original scope and original owning business version. An IR pin keeps its upstream `inspection-request` owner and Contractor source company; IPC/bank pins keep their IPC owner. The evaluator checks exact known pin plus permitted project/contract relationship. It does not reinterpret upstream ownership as IPC ownership.
+- Proposed public OpenAPI: `contracts/openapi/phases/payments-closeout.yaml`, GET `/api/v1/contracts/{contractId}/payment-position`, POST explicit Owner approval, verified-payment record and final-account agreement commands. Closed HTTP DTOs contain FileVersion IDs and exact business selectors only. The future server must resolve selectors to full pins and check current authority. Internal event v2 is not the public response shape. `ScopeRef.companyId` is a source scope attribute; grant home `companyId` comes from Identity. Event `attribution.organisationId` is audit metadata, not an authority predicate.
+- Integrator imports `validatePaymentsCloseoutContracts` from `contracts/scripts/validate-payments-closeout.mjs`. It accepts `{ overrideFixture?: object }` as a shallow top-level replacement and returns string errors. Standalone CLI: `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node contracts/scripts/validate-payments-closeout.mjs`. Aggregate validator/OpenAPI registration and cross-phase composition belong to serial integration, not this worktree.
 
-Register/import `validatePaymentsCloseoutContracts` from
-`contracts/scripts/validate-payments-closeout.mjs`. Its optional argument is
-`{ overrideFixture?: object }`, a shallow top-level fixture merge; it returns a
-string error array. Standalone CLI:
+## Deliberately unresolved or outside this slice
 
-`/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node contracts/scripts/validate-payments-closeout.mjs`
+Quantity reservation/release/correction chains; post-RE return clock; penalty dispute after reservation or partial settlement; zero/negative net IPC policy; bank verification method, duplicate-reference scope and adjustment authority; contract rate/rounding/calendar defaults; final reconciliation formula and as-of/backdating; actual completion readiness and signature legal effect. Pending appointment/departure lifecycle and provider/commercial choices remain unresolved. Supplied verified bank/signature facts prove downstream shapes only. No provider, payroll, inventory, general ledger, payment, deployment, server or legal conclusion is created.
 
-The integrator owns registration in aggregate validators/OpenAPI and any
-cross-phase fixture composition. It must preserve the stable IDs
-`https://blueprint-authority.local/contracts/payments-closeout/v1` and
-`https://blueprint-authority.local/contracts/payments-closeout-fixture/v1`.
+## Verification checkpoint
 
-## Uncovered / quarantined
+Executed with `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node` (v22.23.2) in this worktree:
 
-Quantity reservation/release/correction chains; post-RE return-clock behavior;
-penalty dispute after reservation or partial settlement; zero/negative net IPC;
-bank verification/ref duplicate scope/adjustment authority; rounding/calendar/
-rate defaults; final reconciliation/as-of/backdating and completion-readiness
-policy. No live provider, payroll, inventory, general ledger, payment,
-signature validation, legal conclusion, server, or listener was created.
+| Command | Result |
+| --- | --- |
+| `node --test contracts/scripts/validate-payments-closeout.test.mjs` | 19 passed, 0 failed. |
+| `node contracts/scripts/validate-payments-closeout.mjs` | Passed. |
+| `node --test contracts/scripts/validate-contracts.test.mjs` | Accepted master baseline 64 passed, 0 failed. |
+| `node contracts/scripts/validate-contracts.mjs` | Passed. |
+| `node ./contracts/node_modules/@redocly/cli/bin/cli.js lint contracts/openapi/phases/payments-closeout.yaml` | Valid, no warning. |
+| `node ./contracts/node_modules/@redocly/cli/bin/cli.js bundle contracts/openapi/phases/payments-closeout.yaml --output /tmp/pl01-payments-verified.bundle.yaml` | Bundle created. |
+| `node ./contracts/node_modules/@redocly/cli/bin/cli.js lint contracts/openapi/v1.yaml` | Valid, existing health-route 4xx warning only. |
+| `python3` with PyYAML and Draft 2020-12 JSON Schema against the standalone OpenAPI examples | 3 valid examples; 5 forbidden public projections rejected (actor field, empty payment selector, object version, checksum and ambiguous company scope). |
+| `git diff --check` | Exit 0. |
+
+The aggregate validator does not register this phase; its green result covers inherited contracts only. The final review SHA and worktree status are in the worker report. No shared/identity/API contract file changed relative to the base.

@@ -8,23 +8,30 @@ payments/closeout schemas, fixture, standalone OpenAPI, validator/tests and this
 spec folder. It is a proposed engineering contract, not HTTP/runtime, finance,
 bank, signature, ledger, or legal-effect implementation.
 
-## Confirmed business decisions and criteria
+## Confirmed business rules exercised by this contract candidate
 
-- BA-F01–F05: own-contract accepted A/B IR evidence supports a submitted,
-  immutable IPC; C/D, rival-contract and consumed quantities cannot support it;
-  B conditions remain visible and non-blocking; QS cannot exceed submitted
-  quantities.
-- BA-F07–F10; DEC-08, DEC-15, DEC-21: current exact QS → RE → Owner sequence;
-  first RE certification fixes the due-clock origin; Owner approval is not Paid;
-  verified distinct positive transfers produce Partial then Paid at full
-  settlement; receipt is independent.
-- BA-F11–F16; DEC-10: approved, IR-supported VO inclusion; bounded advance
-  recovery; once-only retention; CEO-countersigned completion; configured DLP
-  and required-defect conditions; CEO+Contractor Director same-version final
-  agreement and settlement are distinct.
-- BA-PEN08; DEC-11: eligible Contractor charges reserve on Owner-approved IPC,
-  apply only once at full paid; pending/disputed/Consultant charges stay out of
-  Contractor deductions; Consultant fee ledger stays separate.
+- Own-contract accepted A/B IR evidence, remaining quantity and the exact
+  FileVersion pin control a synthetic IPC claim. C/D, rival contract/company,
+  unsupported and consumed quantities are denied. A Grade B warning remains
+  visible. QS cannot certify above the locked submitted quantity.
+- Current scoped grants, an effective Execution Consultant appointment, and
+  separate QS, RE and Owner actors bind the same IPC business version. First RE
+  certification fixes the clock origin; an identical retry preserves result,
+  event and clock. Owner CEO or separately authorised Finance approval is an
+  unpaid instruction.
+- Supplied verified bank records with positive amount, date, unique reference,
+  exact IPC and immutable evidence pin produce 40/100 Partially Paid and
+  100/100 Paid. Receipt is a separate dated event. These are downstream contract
+  shapes; this candidate performs no real bank verification or transfer.
+- A requested advance recovery is capped at the supplied remaining balance.
+  Effective same-version completion permits a first retention portion before
+  DLP end; final release needs DLP end and required defects closed. Same-version
+  CEO and Contractor Director final signatures produce Agreed while 25 remains
+  due, and financially Complete is denied.
+- Approved Contractor charge is reserved for one IPC during partial payment and
+  applied at full verified settlement. Pending/disputed Contractor and
+  Consultant charges are excluded from that deduction; a separate synthetic
+  Consultant fee adjustment is linked to its source event.
 
 Source links: `Blueprint_Authority_User_Stories.md` BA-F01–F16 and BA-PEN08;
 `DECISIONS_AND_OPEN_QUESTIONS.md` DEC-05, DEC-08, DEC-10, DEC-11, DEC-15,
@@ -33,8 +40,14 @@ G4–G6.
 
 ## Boundaries
 
-Foreign Site/Contract/Penalty records are supplied facts only. The module
-consumes common v1 definitions and event-envelope v2 and only specializes the
-existing two event forms. No new event kind/type, shared schema, legacy v1 event,
-runtime route, generic CRUD, provider call, legal calculation, or commercial
-default is selected.
+Foreign Site/Contract/Penalty, bank verification, completion and final-account
+records are supplied synthetic facts only. The module consumes common v1 and
+event-envelope v2 internally. The proposed HTTP DTOs expose FileVersion IDs,
+not object versions or checksums; a future server must resolve the full pin.
+`ScopeRef.companyId` is retained as a source scope attribute, not an actor
+company rule. Authorisation derives from the current grant's home `companyId`,
+the project's Owner company, the contract's Contractor company and the effective
+Execution Consultant appointment. Event `attribution.organisationId` is audit
+metadata, not a grant. No new event type/kind, shared schema, runtime route,
+provider call, legal calculation or commercial default is selected. Exact
+criterion coverage and unimplemented remainder are in `verification.md`.

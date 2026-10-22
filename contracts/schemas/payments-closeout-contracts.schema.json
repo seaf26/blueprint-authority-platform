@@ -3,70 +3,562 @@
   "$id": "https://blueprint-authority.local/contracts/payments-closeout/v1",
   "title": "Payments and closeout candidate contracts",
   "$defs": {
-    "Money": { "type": "number", "exclusiveMinimum": 0 },
-    "IpcStatus": { "enum": ["Draft", "Submitted", "QsCertified", "ReCertified", "OwnerApproved", "PartiallyPaid", "Paid", "Returned"] },
-    "PaymentStatus": { "enum": ["Unpaid", "PartiallyPaid", "Paid"] },
-    "IpcRead": {
-      "type": "object", "required": ["ref", "scope", "status", "versions", "submittedEvidenceRefs", "approvedPayable", "verifiedPaid", "balanceDue"],
-      "properties": {
-        "ref": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
-        "scope": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef" },
-        "status": { "$ref": "#/$defs/IpcStatus" },
-        "versions": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/VersionSet" },
-        "submittedEvidenceRefs": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef" } },
-        "approvedPayable": { "$ref": "#/$defs/Money" },
-        "verifiedPaid": { "type": "number", "minimum": 0 },
-        "balanceDue": { "type": "number", "minimum": 0 },
-        "dueClockOrigin": { "type": "string", "format": "date-time" }
-      }, "additionalProperties": false
-    },
-    "PaymentCloseoutAggregate": {
-      "type": "object", "required": ["contractRef", "ipc", "completion", "finalAccount"],
-      "properties": {
-        "contractRef": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
-        "ipc": { "$ref": "#/$defs/IpcRead" },
-        "completion": { "type": "object", "required": ["countersigned", "dlpEnded", "requiredDefectsOpen"], "properties": { "countersigned": { "type": "boolean" }, "dlpEnded": { "type": "boolean" }, "requiredDefectsOpen": { "type": "boolean" } }, "additionalProperties": false },
-        "finalAccount": { "type": "object", "required": ["status", "amountDue"], "properties": { "status": { "enum": ["Draft", "Disputed", "Agreed", "Complete"] }, "amountDue": { "type": "number", "minimum": 0 } }, "additionalProperties": false }
-      }, "additionalProperties": false
-    },
     "PaymentCloseoutCommand": {
       "allOf": [
-        { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Command" },
-        { "type": "object", "properties": { "commandType": { "enum": ["ipc.submit", "ipc.qs-certify", "ipc.re-certify", "ipc.owner-approve", "ipc.payment-record", "ipc.receipt-confirm", "retention.release", "final-account.agree", "final-account.complete", "penalty.reserve"] }, "target": { "type": "object", "properties": { "recordType": { "enum": ["ipc-version", "final-account-version", "retention-release", "penalty-event"] } } } } }
+        {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Command"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "commandType": {
+              "enum": [
+                "ipc.submit",
+                "ipc.qs-certify",
+                "ipc.re-certify",
+                "ipc.owner-approve",
+                "ipc.payment-record",
+                "ipc.receipt-confirm",
+                "retention.release",
+                "final-account.agree",
+                "final-account.complete",
+                "penalty.reserve"
+              ]
+            },
+            "target": {
+              "type": "object",
+              "properties": {
+                "recordType": {
+                  "enum": [
+                    "ipc-version",
+                    "final-account-version",
+                    "retention-release",
+                    "penalty-event"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "commandType": {
+                "const": "ipc.submit"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "properties": {
+                  "recordType": {
+                    "const": "ipc-version"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "commandType": {
+                "const": "ipc.qs-certify"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "properties": {
+                  "recordType": {
+                    "const": "ipc-version"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "commandType": {
+                "const": "ipc.re-certify"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "properties": {
+                  "recordType": {
+                    "const": "ipc-version"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "commandType": {
+                "const": "ipc.owner-approve"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "properties": {
+                  "recordType": {
+                    "const": "ipc-version"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "commandType": {
+                "const": "ipc.payment-record"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "properties": {
+                  "recordType": {
+                    "const": "ipc-version"
+                  }
+                },
+                "type": "object"
+              },
+              "evidenceRefs": {
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "commandType": {
+                "const": "ipc.receipt-confirm"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "properties": {
+                  "recordType": {
+                    "const": "ipc-version"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "commandType": {
+                "const": "retention.release"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "properties": {
+                  "recordType": {
+                    "const": "retention-release"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "commandType": {
+                "const": "final-account.agree"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "properties": {
+                  "recordType": {
+                    "const": "final-account-version"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "commandType": {
+                "const": "final-account.complete"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "properties": {
+                  "recordType": {
+                    "const": "final-account-version"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "commandType": {
+                "const": "penalty.reserve"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "properties": {
+                  "recordType": {
+                    "const": "penalty-event"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        }
       ]
-    },
-    "PaymentCloseoutResult": {
-      "type": "object", "required": ["reference", "outcome", "status", "forbiddenEffects"],
-      "properties": { "reference": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ResultReference" }, "outcome": { "enum": ["committed", "denied", "historical-result", "conflict"] }, "status": { "type": "string", "minLength": 1 }, "forbiddenEffects": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } } },
-      "additionalProperties": false
-    },
-    "PaymentCloseoutTransition": {
-      "type": "object", "required": ["id", "sourceCriteria", "command", "authoritativeFacts", "expected"],
-      "properties": {
-        "id": { "type": "string", "pattern": "^PC-[A-Z0-9-]+$" },
-        "sourceCriteria": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
-        "command": { "$ref": "#/$defs/PaymentCloseoutCommand" },
-        "authoritativeFacts": { "type": "object" },
-        "expected": { "$ref": "#/$defs/PaymentCloseoutResult" }
-      }, "additionalProperties": false
     },
     "PaymentsCloseoutTransitionEvent": {
       "allOf": [
-        { "$ref": "https://blueprint-authority.local/contracts/event-envelope/v2" },
-        { "type": "object", "properties": {
-          "eventType": { "const": "workflow.transition.committed" },
-          "producer": { "type": "object", "properties": { "name": { "const": "payments-closeout" }, "version": { "const": "1.0.0" } } },
-          "source": { "type": "object", "properties": { "recordType": { "enum": ["ipc-version", "final-account-version", "retention-release", "penalty-event"] } } },
-          "payload": { "type": "object", "properties": { "kind": { "const": "workflow-transition" }, "transition": { "enum": ["ipc.submit", "ipc.qs-certify", "ipc.re-certify", "ipc.owner-approve", "ipc.payment-record", "ipc.receipt-confirm", "retention.release", "final-account.agree", "final-account.complete", "penalty.reserve"] } } }
-        } }
+        {
+          "$ref": "https://blueprint-authority.local/contracts/event-envelope/v2"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventType": {
+              "const": "workflow.transition.committed"
+            },
+            "producer": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "const": "payments-closeout"
+                },
+                "version": {
+                  "const": "1.0.0"
+                }
+              }
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "recordType": {
+                  "enum": [
+                    "ipc-version",
+                    "final-account-version",
+                    "retention-release",
+                    "penalty-event"
+                  ]
+                }
+              }
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "workflow-transition"
+                },
+                "transition": {
+                  "enum": [
+                    "ipc.submit",
+                    "ipc.qs-certify",
+                    "ipc.re-certify",
+                    "ipc.owner-approve",
+                    "ipc.payment-record",
+                    "ipc.receipt-confirm",
+                    "retention.release",
+                    "final-account.agree",
+                    "final-account.complete",
+                    "penalty.reserve"
+                  ]
+                }
+              }
+            }
+          },
+          "required": [
+            "eventType",
+            "producer",
+            "source",
+            "payload"
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "payload": {
+                "properties": {
+                  "transition": {
+                    "const": "retention.release"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "source": {
+                "properties": {
+                  "recordType": {
+                    "const": "retention-release"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "payload": {
+                "properties": {
+                  "transition": {
+                    "const": "final-account.agree"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "source": {
+                "properties": {
+                  "recordType": {
+                    "const": "final-account-version"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "payload": {
+                "properties": {
+                  "transition": {
+                    "const": "final-account.complete"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "source": {
+                "properties": {
+                  "recordType": {
+                    "const": "final-account-version"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "payload": {
+                "properties": {
+                  "transition": {
+                    "const": "penalty.reserve"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "source": {
+                "properties": {
+                  "recordType": {
+                    "const": "penalty-event"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "payload": {
+                "properties": {
+                  "transition": {
+                    "enum": [
+                      "ipc.submit",
+                      "ipc.qs-certify",
+                      "ipc.re-certify",
+                      "ipc.owner-approve",
+                      "ipc.payment-record",
+                      "ipc.receipt-confirm"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "source": {
+                "properties": {
+                  "recordType": {
+                    "const": "ipc-version"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        }
       ]
     },
     "PaymentsCloseoutNotificationEvent": {
       "allOf": [
-        { "$ref": "https://blueprint-authority.local/contracts/event-envelope/v2" },
-        { "type": "object", "properties": { "eventType": { "const": "workflow.notification.requested" }, "producer": { "type": "object", "properties": { "name": { "const": "payments-closeout" }, "version": { "const": "1.0.0" } } }, "source": { "type": "object", "properties": { "recordType": { "enum": ["ipc-version", "final-account-version", "retention-release", "penalty-event"] } } }, "payload": { "type": "object", "properties": { "kind": { "const": "workflow-notification" }, "requiredAction": { "enum": ["ipc.review", "payment.follow-up", "closeout.review"] } } } } }
+        {
+          "$ref": "https://blueprint-authority.local/contracts/event-envelope/v2"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventType": {
+              "const": "workflow.notification.requested"
+            },
+            "producer": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "const": "payments-closeout"
+                },
+                "version": {
+                  "const": "1.0.0"
+                }
+              }
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "recordType": {
+                  "enum": [
+                    "ipc-version",
+                    "final-account-version",
+                    "retention-release",
+                    "penalty-event"
+                  ]
+                }
+              }
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "workflow-notification"
+                },
+                "requiredAction": {
+                  "enum": [
+                    "ipc.review",
+                    "payment.follow-up",
+                    "closeout.review"
+                  ]
+                }
+              }
+            }
+          },
+          "required": [
+            "eventType",
+            "producer",
+            "source",
+            "payload"
+          ]
+        }
       ]
     },
-    "PaymentsCloseoutEvent": { "oneOf": [ { "$ref": "#/$defs/PaymentsCloseoutTransitionEvent" }, { "$ref": "#/$defs/PaymentsCloseoutNotificationEvent" } ] }
+    "PaymentsCloseoutEvent": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/PaymentsCloseoutTransitionEvent"
+        },
+        {
+          "$ref": "#/$defs/PaymentsCloseoutNotificationEvent"
+        }
+      ]
+    }
   }
 }
