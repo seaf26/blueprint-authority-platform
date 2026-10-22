@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/tender/v1",
+  "title": "Tender phase proposed engineering contracts",
+  "$defs": {
+    "Uuid": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+    "Scope": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef" },
+    "BusinessRef": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+    "Evidence": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef" },
+    "TenderPackage": {
+      "type": "object", "required": ["id", "scope", "businessVersion", "kind", "state", "packageNumber", "complete"],
+      "properties": {"id":{"$ref":"#/$defs/Uuid"},"scope":{"$ref":"#/$defs/Scope"},"businessVersion":{"type":"integer","minimum":1},"kind":{"enum":["full-project","section"]},"state":{"enum":["draft","published","closed"]},"packageNumber":{"type":"string","minLength":1},"complete":{"type":"boolean"}}, "additionalProperties": false
+    },
+    "TenderRead": {
+      "type":"object", "required":["id","packageNumber","state","businessVersion","scope"],
+      "properties":{"id":{"$ref":"#/$defs/Uuid"},"packageNumber":{"type":"string"},"state":{"enum":["draft","published","closed"]},"businessVersion":{"type":"integer","minimum":1},"scope":{"$ref":"#/$defs/Scope"}}, "additionalProperties":false
+    },
+    "TenderCommand": {
+      "type":"object", "required":["commandId","commandType","target","expectedConcurrencyVersion","businessVersion","evidenceRefs","retryKey","inputFingerprint"],
+      "properties":{"commandId":{"$ref":"#/$defs/Uuid"},"commandType":{"enum":["tender.publish","tender.register","tender.prequalification.submit","tender.documents.read","tender.bid.submit","tender.open","tender.recommend","tender.award.approve","tender.loa.accept"]},"target":{"$ref":"#/$defs/BusinessRef"},"expectedConcurrencyVersion":{"type":"integer","minimum":1},"businessVersion":{"type":"integer","minimum":1},"evidenceRefs":{"type":"array","items":{"$ref":"#/$defs/Evidence"}},"retryKey":{"type":"string","minLength":3},"inputFingerprint":{"type":"string","pattern":"^[a-f0-9]{64}$"}}, "additionalProperties":false
+    },
+    "TenderResult": {
+      "type":"object", "required":["outcome","resultId","eventId"], "properties":{"outcome":{"enum":["committed","denied","historical-result","conflict"]},"resultId":{"$ref":"#/$defs/Uuid"},"eventId":{"$ref":"#/$defs/Uuid"}}, "additionalProperties":false
+    },
+    "TenderTransition": {
+      "type":"object", "required":["id","command","actorId","expected"], "properties":{"id":{"type":"string","pattern":"^TN-[A-Z0-9-]+$"},"command":{"$ref":"#/$defs/TenderCommand"},"actorId":{"$ref":"#/$defs/Uuid"},"expected":{"$ref":"#/$defs/TenderResult"}}, "additionalProperties":false
+    },
+    "TenderCommittedEvent": {
+      "allOf":[
+        {"$ref":"https://blueprint-authority.local/contracts/event-envelope/v2"},
+        {"type":"object","required":["eventType","producer","source","scope","payload"],"properties":{"eventType":{"const":"workflow.transition.committed"},"producer":{"type":"object","required":["name","version"],"properties":{"name":{"const":"tender"},"version":{"const":"1.0.0"}},"additionalProperties":false},"source":{"type":"object","required":["recordType"],"properties":{"recordType":{"enum":["tender.package","tender.bid","tender.opening","tender.recommendation","tender.loa"]}}},"scope":{},"payload":{"type":"object","required":["kind","transition"],"properties":{"kind":{"const":"workflow-transition"},"transition":{"enum":["tender.publish","tender.register","tender.prequalification.submit","tender.bid.submit","tender.open","tender.recommend","tender.award.approve","tender.loa.accept"]}}}}}
+      ]
+    }
+  }
+}
