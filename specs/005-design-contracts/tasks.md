@@ -1,7 +1,8 @@
 # Tasks
 
-- [x] Source-map Design D01–D07 implementation tasks and G1/G2 boundary.
-- [x] Create closed Design contracts and fixture contract.
-- [x] Implement factual guard derivation plus focused negative checks.
-- [x] Create standalone Design OpenAPI candidate.
-- [ ] Fresh independent verification and Seaf review/acceptance remain required.
+- [x] Source-map exact Design criteria, task D-01–D-07 and G1/G2 boundaries.
+- [x] Rework closed Design internal and public contract shapes with multi-company authority and full internal FileVersion pins.
+- [x] Model synthetic issue/receipt, comment response/closure, signoff/CEO, complete-register freeze and all-five handoffs.
+- [x] Add positive, denial, corruption, retry and public-projection checks.
+- [x] Update standalone OpenAPI candidate and phase verification evidence.
+- [ ] Serial central registration/integration, Seaf review, and runtime implementation remain separate work.

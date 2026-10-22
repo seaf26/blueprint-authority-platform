@@ -3,15 +3,1007 @@
   "$id": "https://blueprint-authority.local/contracts/design/v1",
   "title": "Proposed Design phase engineering contracts",
   "$defs": {
-    "DesignScope": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef" },
-    "Discipline": { "enum": ["architectural", "structural", "mep", "low-current", "civil"] },
-    "DrawingRevisionRef": { "type": "object", "required": ["drawingId", "revisionId", "revisionCode", "businessVersion"], "properties": { "drawingId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" }, "revisionId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" }, "revisionCode": { "type": "string", "minLength": 1, "maxLength": 64 }, "businessVersion": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion" } }, "additionalProperties": false },
-    "DesignAggregate": { "type": "object", "required": ["ref", "scope", "discipline", "drawingNumber", "revisions", "currentRevision", "state", "versions"], "properties": { "ref": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" }, "scope": { "$ref": "#/$defs/DesignScope" }, "discipline": { "$ref": "#/$defs/Discipline" }, "drawingNumber": { "type": "string", "minLength": 1, "maxLength": 128 }, "revisions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/DrawingRevisionRef" } }, "currentRevision": { "$ref": "#/$defs/DrawingRevisionRef" }, "state": { "enum": ["draft", "submitted", "pending-ceo-approval", "approved", "rejected", "frozen"] }, "versions": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/VersionSet" } }, "additionalProperties": false },
-    "DesignRead": { "type": "object", "required": ["drawing", "issuedTransmittalRefs", "commentStates", "viewerState"], "properties": { "drawing": { "$ref": "#/$defs/DesignAggregate" }, "issuedTransmittalRefs": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" } }, "commentStates": { "type": "array", "items": { "enum": ["open", "in-progress", "resolved", "closed", "disputed", "on-hold"] } }, "viewerState": { "enum": ["not-requested", "ready", "pending", "failed", "unsupported"] } }, "additionalProperties": false },
-    "DesignCommand": { "allOf": [{ "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Command" }, { "type": "object", "properties": { "commandType": { "enum": ["design.drawing.register", "design.revision.upload", "design.transmittal.issue", "design.transmittal.receive", "design.comment.raise", "design.comment.resolve", "design.comment.close", "design.signoff.record", "design.ceo.approve", "design.ceo.reject", "design.discipline.freeze", "design.discipline.unfreeze", "design.concept.submit", "design.concept.approve", "design.evidence.export"] } } }] },
-    "DesignResult": { "type": "object", "required": ["result", "outcome", "record", "versions"], "properties": { "result": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ResultReference" }, "outcome": { "enum": ["committed", "denied", "conflict", "historical-result", "unevaluated"] }, "record": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" }, "versions": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/VersionSet" } }, "additionalProperties": false },
-    "DesignTransition": { "type": "object", "required": ["transition", "source", "scope", "evidenceRefs"], "properties": { "transition": { "enum": ["design.transmittal.issued", "design.comment.raised", "design.comment.resolved", "design.comment.closed", "design.signoff.recorded", "design.ceo.approved", "design.ceo.rejected", "design.discipline.frozen", "design.discipline.unfrozen", "design.concept.approved"] }, "source": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" }, "scope": { "$ref": "#/$defs/DesignScope" }, "evidenceRefs": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef" } } }, "additionalProperties": false },
-    "DesignCommittedEvent": { "allOf": [{ "$ref": "https://blueprint-authority.local/contracts/event-envelope/v2" }, { "type": "object", "properties": { "eventType": { "const": "workflow.transition.committed" }, "producer": { "type": "object", "properties": { "name": { "const": "design" } }, "required": ["name"] }, "source": { "type": "object", "properties": { "recordType": { "enum": ["design.drawing-revision", "design.transmittal", "design.comment", "design.discipline-package", "design.concept"] } }, "required": ["recordType"] }, "payload": { "type": "object", "properties": { "kind": { "const": "workflow-transition" }, "transition": { "enum": ["design.transmittal.issue", "design.comment.raise", "design.comment.resolve", "design.comment.close", "design.signoff.record", "design.ceo.approve", "design.ceo.reject", "design.discipline.freeze", "design.discipline.unfreeze", "design.concept.approve"] } }, "required": ["kind", "transition"] } }, "required": ["eventType", "producer", "source", "payload"] }] },
-    "DesignNotificationEvent": { "allOf": [{ "$ref": "https://blueprint-authority.local/contracts/event-envelope/v2" }, { "type": "object", "properties": { "eventType": { "const": "workflow.notification.requested" }, "producer": { "type": "object", "properties": { "name": { "const": "design" } }, "required": ["name"] }, "source": { "type": "object", "properties": { "recordType": { "enum": ["design.transmittal", "design.comment", "design.drawing-revision"] } }, "required": ["recordType"] }, "payload": { "type": "object", "properties": { "kind": { "const": "workflow-notification" }, "requiredAction": { "enum": ["design.review-transmittal", "design.respond-comment", "design.ceo-decision"] } }, "required": ["kind", "requiredAction"] } }, "required": ["eventType", "producer", "source", "payload"] }] }
+    "DesignScope": {
+      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef"
+    },
+    "Discipline": {
+      "enum": [
+        "architectural",
+        "structural",
+        "mep",
+        "low-current",
+        "civil"
+      ]
+    },
+    "DrawingRevisionRef": {
+      "type": "object",
+      "required": [
+        "drawingId",
+        "revisionId",
+        "revisionCode",
+        "businessVersion",
+        "sourceEvidence"
+      ],
+      "properties": {
+        "drawingId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "revisionId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "revisionCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "businessVersion": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+        },
+        "sourceEvidence": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignAggregate": {
+      "type": "object",
+      "required": [
+        "ref",
+        "scope",
+        "discipline",
+        "drawingNumber",
+        "revisions",
+        "currentRevision",
+        "state",
+        "versions"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "scope": {
+          "$ref": "#/$defs/DesignScope"
+        },
+        "discipline": {
+          "$ref": "#/$defs/Discipline"
+        },
+        "drawingNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revisions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/DrawingRevisionRef"
+          }
+        },
+        "currentRevision": {
+          "$ref": "#/$defs/DrawingRevisionRef"
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "submitted",
+            "pending-ceo-approval",
+            "approved",
+            "rejected",
+            "frozen"
+          ]
+        },
+        "versions": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/VersionSet"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignRead": {
+      "type": "object",
+      "required": [
+        "drawing",
+        "issuedTransmittalRefs",
+        "commentStates",
+        "viewerState"
+      ],
+      "properties": {
+        "drawing": {
+          "$ref": "#/$defs/PublicDesignDrawing"
+        },
+        "issuedTransmittalRefs": {
+          "type": "array",
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+          }
+        },
+        "commentStates": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "open",
+              "in-progress",
+              "resolved",
+              "closed",
+              "disputed",
+              "on-hold"
+            ]
+          }
+        },
+        "viewerState": {
+          "enum": [
+            "not-requested",
+            "ready",
+            "pending",
+            "failed",
+            "unsupported"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignCommand": {
+      "allOf": [
+        {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Command"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "commandType": {
+              "enum": [
+                "design.drawing.register",
+                "design.revision.upload",
+                "design.transmittal.issue",
+                "design.transmittal.receive",
+                "design.comment.raise",
+                "design.comment.resolve",
+                "design.comment.close",
+                "design.signoff.record",
+                "design.ceo.approve",
+                "design.ceo.reject",
+                "design.discipline.freeze",
+                "design.discipline.unfreeze",
+                "design.concept.submit",
+                "design.concept.approve",
+                "design.evidence.export",
+                "design.drawing.submit"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "DesignResult": {
+      "type": "object",
+      "required": [
+        "result",
+        "outcome",
+        "record",
+        "versions"
+      ],
+      "properties": {
+        "result": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ResultReference"
+        },
+        "outcome": {
+          "enum": [
+            "committed",
+            "denied",
+            "conflict",
+            "historical-result",
+            "unevaluated"
+          ]
+        },
+        "record": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "versions": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/VersionSet"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignTransition": {
+      "type": "object",
+      "required": [
+        "transition",
+        "source",
+        "scope",
+        "evidenceRefs"
+      ],
+      "properties": {
+        "transition": {
+          "enum": [
+            "design.transmittal.issued",
+            "design.comment.raised",
+            "design.comment.resolved",
+            "design.comment.closed",
+            "design.signoff.recorded",
+            "design.ceo.approved",
+            "design.ceo.rejected",
+            "design.discipline.frozen",
+            "design.discipline.unfrozen",
+            "design.concept.approved"
+          ]
+        },
+        "source": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "scope": {
+          "$ref": "#/$defs/DesignScope"
+        },
+        "evidenceRefs": {
+          "type": "array",
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignCommittedEvent": {
+      "allOf": [
+        {
+          "$ref": "https://blueprint-authority.local/contracts/event-envelope/v2"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventType": {
+              "const": "workflow.transition.committed"
+            },
+            "producer": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "const": "design"
+                }
+              },
+              "required": [
+                "name"
+              ]
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "recordType": {
+                  "enum": [
+                    "design.drawing-revision",
+                    "design.transmittal",
+                    "design.comment",
+                    "design.discipline-package",
+                    "design.concept"
+                  ]
+                }
+              },
+              "required": [
+                "recordType"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "workflow-transition"
+                },
+                "transition": {
+                  "enum": [
+                    "design.transmittal.issue",
+                    "design.comment.raise",
+                    "design.comment.resolve",
+                    "design.comment.close",
+                    "design.signoff.record",
+                    "design.ceo.approve",
+                    "design.ceo.reject",
+                    "design.discipline.freeze",
+                    "design.discipline.unfreeze",
+                    "design.concept.approve",
+                    "design.transmittal.receive",
+                    "design.drawing.submit"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "transition"
+              ]
+            }
+          },
+          "required": [
+            "eventType",
+            "producer",
+            "source",
+            "payload"
+          ]
+        }
+      ]
+    },
+    "DesignNotificationEvent": {
+      "allOf": [
+        {
+          "$ref": "https://blueprint-authority.local/contracts/event-envelope/v2"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventType": {
+              "const": "workflow.notification.requested"
+            },
+            "producer": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "const": "design"
+                }
+              },
+              "required": [
+                "name"
+              ]
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "recordType": {
+                  "enum": [
+                    "design.transmittal",
+                    "design.comment",
+                    "design.drawing-revision"
+                  ]
+                }
+              },
+              "required": [
+                "recordType"
+              ]
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "workflow-notification"
+                },
+                "requiredAction": {
+                  "enum": [
+                    "design.review-transmittal",
+                    "design.respond-comment",
+                    "design.ceo-decision"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "requiredAction"
+              ]
+            }
+          },
+          "required": [
+            "eventType",
+            "producer",
+            "source",
+            "payload"
+          ]
+        }
+      ]
+    },
+    "DesignTransmittal": {
+      "type": "object",
+      "required": [
+        "ref",
+        "scope",
+        "state",
+        "versions",
+        "coverLetter",
+        "includedRevisions",
+        "recipientCompanyId"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "scope": {
+          "$ref": "#/$defs/DesignScope"
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "sent",
+            "received",
+            "under-review"
+          ]
+        },
+        "versions": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/VersionSet"
+        },
+        "coverLetter": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+        },
+        "includedRevisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DrawingRevisionRef"
+          }
+        },
+        "recipientCompanyId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignComment": {
+      "type": "object",
+      "required": [
+        "ref",
+        "scope",
+        "versions",
+        "drawingId",
+        "revisionId",
+        "classification",
+        "text",
+        "state",
+        "authorId",
+        "assignedReviewerId",
+        "assignedEngineerId",
+        "responses",
+        "correctingRevisionId"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "scope": {
+          "$ref": "#/$defs/DesignScope"
+        },
+        "versions": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/VersionSet"
+        },
+        "drawingId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "revisionId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "classification": {
+          "enum": [
+            "major",
+            "minor"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "open",
+            "in-progress",
+            "resolved",
+            "closed",
+            "disputed",
+            "on-hold"
+          ]
+        },
+        "authorId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "assignedReviewerId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "assignedEngineerId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "responses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "actorId",
+              "text",
+              "recordedAt"
+            ],
+            "properties": {
+              "actorId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "recordedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "correctingRevisionId": {
+          "anyOf": [
+            {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignDisciplinePackage": {
+      "type": "object",
+      "required": [
+        "ref",
+        "scope",
+        "versions",
+        "discipline",
+        "state",
+        "includedRevisions"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "scope": {
+          "$ref": "#/$defs/DesignScope"
+        },
+        "versions": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/VersionSet"
+        },
+        "discipline": {
+          "$ref": "#/$defs/Discipline"
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "frozen"
+          ]
+        },
+        "includedRevisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DrawingRevisionRef"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "PublicVersionSet": {
+      "type": "object",
+      "required": [
+        "businessVersion",
+        "concurrencyVersion"
+      ],
+      "properties": {
+        "businessVersion": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+        },
+        "concurrencyVersion": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+        }
+      },
+      "additionalProperties": false
+    },
+    "PublicDrawingRevisionRef": {
+      "type": "object",
+      "required": [
+        "drawingId",
+        "revisionId",
+        "revisionCode",
+        "businessVersion"
+      ],
+      "properties": {
+        "drawingId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "revisionId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "revisionCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "businessVersion": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+        }
+      },
+      "additionalProperties": false
+    },
+    "PublicDesignDrawing": {
+      "type": "object",
+      "required": [
+        "ref",
+        "scope",
+        "discipline",
+        "drawingNumber",
+        "revisions",
+        "currentRevision",
+        "state",
+        "versions"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "scope": {
+          "$ref": "#/$defs/DesignScope"
+        },
+        "discipline": {
+          "$ref": "#/$defs/Discipline"
+        },
+        "drawingNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revisions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/PublicDrawingRevisionRef"
+          }
+        },
+        "currentRevision": {
+          "$ref": "#/$defs/PublicDrawingRevisionRef"
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "submitted",
+            "pending-ceo-approval",
+            "approved",
+            "rejected",
+            "frozen"
+          ]
+        },
+        "versions": {
+          "$ref": "#/$defs/PublicVersionSet"
+        }
+      },
+      "additionalProperties": false
+    },
+    "PublicDesignCommand": {
+      "type": "object",
+      "required": [
+        "commandId",
+        "commandType",
+        "target",
+        "expectedConcurrencyVersion"
+      ],
+      "properties": {
+        "commandId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "commandType": {
+          "enum": [
+            "design.transmittal.issue",
+            "design.comment.resolve",
+            "design.comment.close",
+            "design.signoff.record",
+            "design.ceo.approve",
+            "design.discipline.freeze",
+            "design.transmittal.receive",
+            "design.drawing.submit"
+          ]
+        },
+        "target": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "expectedConcurrencyVersion": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+        },
+        "fileVersionIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+          }
+        },
+        "retryKey": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/OpaqueReference"
+        }
+      },
+      "additionalProperties": false
+    },
+    "PublicDesignResult": {
+      "type": "object",
+      "required": [
+        "result",
+        "outcome",
+        "record",
+        "versions"
+      ],
+      "properties": {
+        "result": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ResultReference"
+        },
+        "outcome": {
+          "enum": [
+            "committed",
+            "historical-result"
+          ]
+        },
+        "record": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "versions": {
+          "$ref": "#/$defs/PublicVersionSet"
+        },
+        "issuedTransmittalNumber": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignIssuedTransmittal": {
+      "type": "object",
+      "required": [
+        "issueNumber",
+        "sourceDraftRef",
+        "scope",
+        "coverLetter",
+        "includedRevisions",
+        "issuerId",
+        "recipientCompanyId",
+        "sentAt",
+        "ref",
+        "versions",
+        "status",
+        "receivedAt"
+      ],
+      "properties": {
+        "issueNumber": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceDraftRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "scope": {
+          "$ref": "#/$defs/DesignScope"
+        },
+        "coverLetter": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+        },
+        "includedRevisions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/DrawingRevisionRef"
+          }
+        },
+        "issuerId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "recipientCompanyId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "sentAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "versions": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/VersionSet"
+        },
+        "status": {
+          "const": "sent"
+        },
+        "receivedAt": {
+          "type": "null"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignReceipt": {
+      "type": "object",
+      "required": [
+        "sourceIssueRef",
+        "issueNumber",
+        "receivedAt",
+        "status",
+        "receiverId",
+        "assignedReviewerIds"
+      ],
+      "properties": {
+        "sourceIssueRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "issueNumber": {
+          "type": "string",
+          "minLength": 1
+        },
+        "receivedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "enum": [
+            "received",
+            "under-review"
+          ]
+        },
+        "receiverId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "assignedReviewerIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignPublicEventView": {
+      "type": "object",
+      "required": [
+        "eventId",
+        "source",
+        "transition",
+        "fileVersionIds"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "source": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "transition": {
+          "type": "string"
+        },
+        "fileVersionIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignApproval": {
+      "type": "object",
+      "required": [
+        "recordRef",
+        "revisionId",
+        "ceoActorId",
+        "technicalSignerId",
+        "state"
+      ],
+      "properties": {
+        "recordRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "revisionId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "ceoActorId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "technicalSignerId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "state": {
+          "const": "approved"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignApprovedRevisionHandoff": {
+      "type": "object",
+      "required": [
+        "drawingRef",
+        "revision",
+        "technicalSignerId",
+        "ceoActorId",
+        "closedMajorCommentRefs"
+      ],
+      "properties": {
+        "drawingRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "revision": {
+          "$ref": "#/$defs/PublicDrawingRevisionWithFileVersionRef"
+        },
+        "technicalSignerId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "ceoActorId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "closedMajorCommentRefs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "PublicDrawingRevisionWithFileVersionRef": {
+      "type": "object",
+      "required": [
+        "drawingId",
+        "revisionId",
+        "revisionCode",
+        "businessVersion",
+        "fileVersionId"
+      ],
+      "properties": {
+        "drawingId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "revisionId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "revisionCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "businessVersion": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+        },
+        "fileVersionId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignTenderReadiness": {
+      "type": "object",
+      "required": [
+        "ready",
+        "missing",
+        "freezeRefs"
+      ],
+      "properties": {
+        "ready": {
+          "type": "boolean"
+        },
+        "missing": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/Discipline"
+          }
+        },
+        "freezeRefs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "discipline",
+              "packageRef",
+              "revisionRefs"
+            ],
+            "properties": {
+              "discipline": {
+                "$ref": "#/$defs/Discipline"
+              },
+              "packageRef": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "revisionRefs": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/PublicDrawingRevisionWithFileVersionRef"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
   }
 }

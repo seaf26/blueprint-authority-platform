@@ -1,8 +1,8 @@
 # Plan
 
-1. Reuse workflow common v1 `$defs` and closed event envelope v2 without changing shared files.
-2. Define closed Design aggregate/read/command/result/transition and derived v2 event specializations.
-3. Supply deterministic synthetic supplied facts and derive outcomes from those facts, not expected values.
-4. Publish a standalone scoped-read/explicit-command OpenAPI candidate and verify schemas, guards, events, OpenAPI, inherited suite, and whitespace.
+1. Reuse workflow common v1 and the two closed event envelope v2 alternatives without changing shared files.
+2. Define phase-owned authoritative synthetic facts, normalized commands, public DTOs, internal events and explicit exact-reference guards.
+3. Exercise positive and corrupt/denied issue, receipt, comment, signoff, CEO, freeze and all-five handoff cases; classify unmodeled commands as unevaluated.
+4. Lint/bundle standalone Design OpenAPI, run Design and inherited contract checks on Node 22, then give the exact verified commit to local cumulative integration.
 
-Integration owner: register this slice in any aggregate discovery/master suite only after independent verification. Import `validateDesign` from `contracts/scripts/validate-design.mjs`; run `node contracts/scripts/validate-design.mjs` (nonzero on failure). The fixture override is shallow top-level merge.
+Integration owner registers the new suite in central discovery after fresh verification. Import `validateDesign` from `contracts/scripts/validate-design.mjs`; standalone command is `node contracts/scripts/validate-design.mjs`. The fixture override is a shallow top-level merge. This phase does not edit shared registration.
