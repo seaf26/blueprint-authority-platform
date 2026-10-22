@@ -7,9 +7,8 @@ import { LoginForm } from "../../_components/login-form";
 import { GoogleButton } from "../../_components/social-auth/google-button";
 
 export const metadata: Metadata = {
-  title: "Open Source Split Screen Login Page with shadcn/ui",
-  description:
-    "Explore an open source split screen login page with email and password fields, social sign-in, and a registration link.",
+  title: "Sign-in unavailable — Blueprint Authority foundation",
+  description: "Identity integration is pending. This preview does not collect credentials.",
   alternates: {
     canonical: "/auth/v1/login",
   },
@@ -24,7 +23,7 @@ export default function LoginV1() {
             <Command className="mx-auto size-12 text-primary-foreground" />
             <div className="space-y-2">
               <h1 className="font-light text-5xl text-primary-foreground">Hello again</h1>
-              <p className="text-primary-foreground/80 text-xl">Login to continue</p>
+              <p className="text-primary-foreground/80 text-xl">Foundation preview</p>
             </div>
           </div>
         </div>
@@ -35,7 +34,7 @@ export default function LoginV1() {
           <div className="space-y-4 text-center">
             <div className="font-medium tracking-tight">Login</div>
             <div className="mx-auto max-w-xl text-muted-foreground">
-              Welcome back. Enter your email and password, let&apos;s hope you remember them this time.
+              Identity integration is pending. This screen does not accept credentials.
             </div>
           </div>
           <div className="space-y-4">

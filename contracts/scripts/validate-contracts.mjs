@@ -1,72 +1,92 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const contractRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
+import Ajv2020 from "ajv/dist/2020.js";
+import addFormats from "ajv-formats";
+
+const contractRoot = fileURLToPath(new URL("..", import.meta.url));
 const fixturePath = join(contractRoot, "fixtures", "foundation-access.fixture.json");
 const schemaDirectory = join(contractRoot, "schemas");
+const fixtureSchemaId = "https://blueprint-authority.local/contracts/fixture-manifest/v1";
+const requiredUnresolvedDependencies = [
+  "JWT package, profile, session storage and refresh/revocation semantics",
+  "All-five-phase transition and exact API coverage",
+  "Identity and project lifecycle contracts required before the first user journey",
+];
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
-function addIfMissing(errors, value, label) {
-  if (value === undefined || value === null || value === "") {
-    errors.push(`${label} is required`);
-  }
-}
-
-export function validateContracts({ overrideFixture = {} } = {}) {
+function checkReferences(fixture) {
   const errors = [];
-  const fixture = { ...readJson(fixturePath), ...overrideFixture };
-
-  for (const file of readdirSync(schemaDirectory).filter((name) => name.endsWith(".json"))) {
-    const schema = readJson(join(schemaDirectory, file));
-    addIfMissing(errors, schema.$id, `schema ${file}.$id`);
-    addIfMissing(errors, schema.$schema, `schema ${file}.$schema`);
+  const seenIds = new Set();
+  for (const collection of ["companies", "actors", "projects", "grants"]) {
+    for (const item of fixture[collection]) {
+      if (seenIds.has(item.id)) errors.push(`${collection}: duplicate id ${item.id}`);
+      seenIds.add(item.id);
+    }
   }
 
-  if (!/^FX-[A-Z0-9-]+$/.test(fixture.fixtureId ?? "")) {
-    errors.push("fixture.fixtureId must use the FX-* identifier format");
+  const companies = new Set(fixture.companies.map((company) => company.id));
+  const actors = new Map(fixture.actors.map((actor) => [actor.id, actor]));
+  const projects = new Set(fixture.projects.map((project) => project.id));
+
+  for (const actor of fixture.actors) {
+    if (!companies.has(actor.companyId)) errors.push(`actors/${actor.id}/companyId: unknown company`);
   }
-  if (fixture.schemaVersion !== 1) {
-    errors.push("fixture.schemaVersion must equal 1");
+  for (const project of fixture.projects) {
+    if (!companies.has(project.ownerCompanyId)) errors.push(`projects/${project.id}/ownerCompanyId: unknown company`);
   }
-  if (fixture.synthetic !== true) {
-    errors.push("fixture.synthetic must be true");
+  for (const grant of fixture.grants) {
+    const actor = actors.get(grant.actorId);
+    if (!actor) errors.push(`grants/${grant.id}/actorId: unknown actor`);
+    if (!companies.has(grant.companyId)) errors.push(`grants/${grant.id}/companyId: unknown company`);
+    if (actor && actor.companyId !== grant.companyId) errors.push(`grants/${grant.id}/companyId: actor company mismatch`);
+    if (!projects.has(grant.projectId)) errors.push(`grants/${grant.id}/projectId: unknown project`);
   }
-  if (fixture.clock?.timezone !== "Africa/Cairo" || !fixture.clock?.now) {
-    errors.push("fixture.clock must provide a fixed Africa/Cairo time");
-  }
-  if (!Array.isArray(fixture.provenance?.tasks) || !fixture.provenance.tasks.includes("PL-00")) {
-    errors.push("fixture.provenance must include PL-00");
-  }
-  if (!Array.isArray(fixture.provenance?.decisions) || !fixture.provenance.decisions.includes("DEC-24")) {
-    errors.push("fixture.provenance must include DEC-24");
-  }
-  if (!Array.isArray(fixture.actors) || fixture.actors.length < 2) {
-    errors.push("fixture.actors must include allowed and rival synthetic actors");
-  }
-  if (!Array.isArray(fixture.grants) || !fixture.grants.some((grant) => grant.status === "active")) {
-    errors.push("fixture.grants must include an active scoped grant");
-  }
-  if (!Array.isArray(fixture.grants) || !fixture.grants.some((grant) => grant.status === "revoked")) {
-    errors.push("fixture.grants must include a revoked scoped grant");
-  }
-  if (!Array.isArray(fixture.scenarios) || !fixture.scenarios.every((scenario) => Array.isArray(scenario.forbiddenEffects))) {
-    errors.push("each fixture scenario must identify forbidden effects");
-  }
-  if (!Array.isArray(fixture.unresolvedDependencies) || fixture.unresolvedDependencies.length === 0) {
-    errors.push("fixture must label unresolved dependencies");
+
+  if (!fixture.provenance.tasks.includes("PL-00")) errors.push("provenance/tasks: PL-00 is required");
+  if (!fixture.provenance.decisions.includes("DEC-24")) errors.push("provenance/decisions: DEC-24 is required");
+  if (!fixture.grants.some((grant) => grant.status === "active")) errors.push("grants: active scope is required");
+  if (!fixture.grants.some((grant) => grant.status === "revoked")) errors.push("grants: revoked scope is required");
+  for (const dependency of requiredUnresolvedDependencies) {
+    if (!fixture.unresolvedDependencies.includes(dependency)) {
+      errors.push(`unresolvedDependencies: missing ${dependency}`);
+    }
   }
 
   return errors;
 }
 
-const errors = validateContracts();
-if (errors.length > 0) {
-  console.error(`Contract validation failed:\n- ${errors.join("\n- ")}`);
-  process.exitCode = 1;
-} else {
-  console.log("Contract validation passed: schemas and FX-FOUNDATION-ACCESS-001 are coherent.");
+export function validateContracts({ overrideFixture = {} } = {}) {
+  const fixture = { ...readJson(fixturePath), ...overrideFixture };
+  const ajv = new Ajv2020({ allErrors: true, strict: true });
+  addFormats(ajv);
+
+  try {
+    for (const file of readdirSync(schemaDirectory).filter((name) => name.endsWith(".json"))) {
+      ajv.addSchema(readJson(join(schemaDirectory, file)));
+    }
+    const validateFixture = ajv.getSchema(fixtureSchemaId);
+    if (!validateFixture) return [`Missing schema ${fixtureSchemaId}`];
+    if (!validateFixture(fixture)) {
+      return validateFixture.errors.map((error) => `fixture${error.instancePath || "/"}: ${error.message}`);
+    }
+  } catch (error) {
+    return [`Schema compilation failed: ${error.message}`];
+  }
+
+  return checkReferences(fixture);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const errors = validateContracts();
+  if (errors.length > 0) {
+    console.error(`Contract validation failed:\n- ${errors.join("\n- ")}`);
+    process.exitCode = 1;
+  } else {
+    console.log("Contract validation passed: JSON Schemas and synthetic references are coherent.");
+  }
 }

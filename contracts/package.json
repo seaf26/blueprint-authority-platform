@@ -1,0 +1,15 @@
+{
+  "name": "blueprint-authority-contracts",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test scripts/validate-contracts.test.mjs",
+    "validate": "node scripts/validate-contracts.mjs"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  }
+}

@@ -1,7 +1,6 @@
 import Link from "next/link";
 
 const includedScreens = [
-  { name: "Analytics", href: "/dashboard/analytics" },
   { name: "CRM", href: "/dashboard/crm" },
   { name: "Finance", href: "/dashboard/finance" },
   { name: "E-commerce", href: "/dashboard/ecommerce" },

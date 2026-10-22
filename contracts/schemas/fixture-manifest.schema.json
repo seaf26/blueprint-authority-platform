@@ -3,7 +3,7 @@
   "$id": "https://blueprint-authority.local/contracts/fixture-manifest/v1",
   "title": "Synthetic fixture manifest",
   "type": "object",
-  "required": ["fixtureId", "schemaVersion", "synthetic", "clock", "provenance", "actors", "companies", "grants", "scenarios", "unresolvedDependencies"],
+  "required": ["fixtureId", "schemaVersion", "synthetic", "clock", "provenance", "actors", "companies", "projects", "grants", "scenarios", "unresolvedDependencies"],
   "properties": {
     "fixtureId": { "type": "string", "pattern": "^FX-[A-Z0-9-]+$" },
     "schemaVersion": { "type": "integer", "const": 1 },
@@ -17,12 +17,80 @@
       },
       "additionalProperties": false
     },
-    "provenance": { "type": "object" },
-    "actors": { "type": "array", "minItems": 1 },
-    "companies": { "type": "array", "minItems": 1 },
-    "grants": { "type": "array", "minItems": 1 },
-    "scenarios": { "type": "array", "minItems": 1 },
-    "unresolvedDependencies": { "type": "array", "minItems": 1 }
+    "provenance": {
+      "type": "object",
+      "required": ["tasks", "decisions", "status"],
+      "properties": {
+        "tasks": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "decisions": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "status": { "type": "string", "const": "partial-foundation-only" }
+      },
+      "additionalProperties": false
+    },
+    "companies": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "label"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "label": { "type": "string", "minLength": 1 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "actors": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "companyId"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "label": { "type": "string", "minLength": 1 },
+          "companyId": { "type": "string", "format": "uuid" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "projects": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "ownerCompanyId", "version"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "label": { "type": "string", "minLength": 1 },
+          "ownerCompanyId": { "type": "string", "format": "uuid" },
+          "version": { "type": "integer", "minimum": 1 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "grants": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "$ref": "https://blueprint-authority.local/contracts/scope-grant/v1" }
+    },
+    "scenarios": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "given", "when", "then", "forbiddenEffects"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^SC-[A-Z0-9-]+$" },
+          "given": { "type": "string", "minLength": 1 },
+          "when": { "type": "string", "minLength": 1 },
+          "then": { "type": "string", "minLength": 1 },
+          "forbiddenEffects": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+        },
+        "additionalProperties": false
+      }
+    },
+    "unresolvedDependencies": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
   },
   "additionalProperties": false
 }

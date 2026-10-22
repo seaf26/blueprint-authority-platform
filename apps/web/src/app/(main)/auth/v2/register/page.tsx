@@ -9,9 +9,8 @@ import { RegisterForm } from "../../_components/register-form";
 import { GoogleButton } from "../../_components/social-auth/google-button";
 
 export const metadata: Metadata = {
-  title: "Open Source Branded Registration Page with shadcn/ui",
-  description:
-    "Explore an open source branded registration page with a two-column layout, social sign-up, and account details.",
+  title: "Registration unavailable — Blueprint Authority foundation",
+  description: "Account creation is pending. This preview does not collect personal details.",
   alternates: {
     canonical: "/auth/v2/register",
   },
@@ -22,13 +21,13 @@ export default function RegisterV2() {
     <>
       <div className="mx-auto flex w-full flex-col justify-center space-y-8 sm:w-[350px]">
         <div className="space-y-2 text-center">
-          <h1 className="font-medium text-3xl">Create your account</h1>
-          <p className="text-muted-foreground text-sm">Please enter your details to register.</p>
+          <h1 className="font-medium text-3xl">Registration unavailable</h1>
+          <p className="text-muted-foreground text-sm">Account creation is pending.</p>
         </div>
         <div className="space-y-4">
           <GoogleButton className="w-full" />
           <div className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-border after:border-t">
-            <span className="relative z-10 bg-background px-2 text-muted-foreground">Or continue with</span>
+            <span className="relative z-10 bg-background px-2 text-muted-foreground">Account access pending</span>
           </div>
           <RegisterForm />
         </div>

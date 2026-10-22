@@ -10,6 +10,8 @@ final class HealthController extends Controller
 {
     public function __invoke(FoundationHealthService $health): JsonResponse
     {
-        return response()->json(['data' => $health->status()]);
+        $status = $health->status();
+
+        return response()->json(['data' => $status], $status['status'] === 'ok' ? 200 : 503);
     }
 }

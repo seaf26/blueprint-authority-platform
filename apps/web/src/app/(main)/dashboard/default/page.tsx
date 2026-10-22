@@ -15,9 +15,6 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <div className="@container/main flex flex-col gap-4 md:gap-6">
-      <p className="text-muted-foreground text-sm">
-        Foundation preview — all dashboard values below are synthetic template samples, not live construction records.
-      </p>
       <MetricCards />
       <PerformanceOverview />
       <SubscriberOverview />

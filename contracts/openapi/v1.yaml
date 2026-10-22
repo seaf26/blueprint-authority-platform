@@ -14,6 +14,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FoundationHealthEnvelope'
+        '503':
+          description: Authoritative database boundary is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FoundationHealthUnavailableEnvelope'
 components:
   schemas:
     FoundationHealthEnvelope:
@@ -30,4 +36,19 @@ components:
             status:
               type: string
               const: ok
+      additionalProperties: false
+    FoundationHealthUnavailableEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [service, status]
+          properties:
+            service:
+              type: string
+              const: blueprint-authority-api
+            status:
+              type: string
+              const: unavailable
       additionalProperties: false

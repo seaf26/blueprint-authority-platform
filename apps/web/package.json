@@ -2,6 +2,9 @@
   "name": "studio-admin",
   "version": "2.2.0",
   "private": true,
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -45,7 +48,6 @@
     "react-hook-form": "^7.90.0",
     "react-resizable-panels": "^4.14.8",
     "recharts": "^3.8.0",
-    "shadcn": "^4.22.1",
     "shiki": "^4.5.0",
     "simple-icons": "^16.35.0",
     "sonner": "^2.0.8",

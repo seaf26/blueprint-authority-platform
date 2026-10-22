@@ -14,13 +14,13 @@ jobs:
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
           MYSQL_DATABASE: blueprint_authority_test
-        ports: ["3306:3306"]
+        ports: ["127.0.0.1:3306:3306"]
         options: >-
           --health-cmd="mysqladmin ping -h localhost -uroot --silent"
           --health-interval=10s --health-timeout=5s --health-retries=10
       redis:
         image: redis:7.4-alpine
-        ports: ["6379:6379"]
+        ports: ["127.0.0.1:6379:6379"]
         options: >-
           --health-cmd="redis-cli ping"
           --health-interval=10s --health-timeout=5s --health-retries=10
@@ -35,6 +35,7 @@ jobs:
           extensions: pdo_mysql
           coverage: none
       - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: composer audit --locked
       - run: composer run format:check
       - run: composer run analyse
       - run: php artisan test
@@ -57,11 +58,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
+          cache-dependency-path: contracts/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --prefix contracts
+      - run: npm audit --audit-level=moderate --prefix contracts
       - run: node --test contracts/scripts/validate-contracts.test.mjs
       - run: node contracts/scripts/validate-contracts.mjs
 
   web:
     runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
     defaults:
       run:
         working-directory: apps/web
@@ -72,7 +79,8 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
-      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --no-audit
+      - run: npm audit --audit-level=moderate
       - run: npm run test:foundation
       - run: npm run lint
       - run: npm run typecheck
