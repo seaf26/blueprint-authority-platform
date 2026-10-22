@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/contracts-phase/v1",
+  "title": "Contracts phase candidate aggregate and transition contracts",
+  "$defs": {
+    "ContractState": { "enum": ["Draft", "Active"] },
+    "Role": { "enum": ["OwnerCEO", "OwnerProjectManager", "OwnerProcurementManager", "ContractorDirector", "ContractorSiteManager", "ContractorSiteEngineer", "ExecutionResidentEngineer", "ExecutionScheduler", "ExecutionSiteEngineer", "ExecutionDocumentController"] },
+    "Signature": {
+      "type": "object", "required": ["actorId", "companyId", "role", "businessVersion", "recordedAt"],
+      "properties": {
+        "actorId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "companyId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "role": { "$ref": "#/$defs/Role" },
+        "businessVersion": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion" },
+        "recordedAt": { "type": "string", "format": "date-time" }
+      }, "additionalProperties": false
+    },
+    "ContractAggregate": {
+      "type": "object", "required": ["ref", "scope", "versions", "state", "awardedCompanyId", "acceptedLoa", "acceptedTender", "acceptedAddenda", "awardedScope", "signedTermsEvidenceRefs", "permittedSubmitterRoles", "signatures"],
+      "properties": {
+        "ref": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+        "scope": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef" },
+        "versions": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/VersionSet" },
+        "state": { "$ref": "#/$defs/ContractState" },
+        "awardedCompanyId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "acceptedLoa": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+        "acceptedTender": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+        "acceptedAddenda": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" } },
+        "awardedScope": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/OpaqueReference" },
+        "signedTermsEvidenceRefs": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef" } },
+        "permittedSubmitterRoles": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["ContractorSiteManager", "ContractorSiteEngineer"] } },
+        "signatures": { "type": "array", "items": { "$ref": "#/$defs/Signature" } }
+      }, "additionalProperties": false
+    },
+    "ContractRead": {
+      "type": "object", "required": ["contract", "canRead", "programmeStatus", "siteActivation"],
+      "properties": {
+        "contract": { "$ref": "#/$defs/ContractAggregate" },
+        "canRead": { "type": "boolean" },
+        "programmeStatus": { "enum": ["PendingApproval", "BaselineLocked"] },
+        "siteActivation": { "enum": ["Locked", "Available"] }
+      }, "additionalProperties": false
+    },
+    "ContractCommand": {
+      "type": "object", "required": ["command", "action", "grantId"],
+      "properties": {
+        "command": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Command" },
+        "action": { "enum": ["contract.create-draft", "contract.record-signature", "site.activate", "shop.submit", "shop.decide", "programme.approve"] },
+        "grantId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "designRevision": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+        "confirmedDesignWarning": { "type": "boolean" },
+        "decision": { "enum": ["Approved", "ApprovedWithComments", "Rejected", "ReviseAndResubmit"] }
+      }, "additionalProperties": false
+    },
+    "ContractResult": {
+      "type": "object", "required": ["outcome", "eventIds", "forbiddenEffects"],
+      "properties": {
+        "outcome": { "enum": ["committed", "denied", "historical-result", "conflict"] },
+        "eventIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" } },
+        "forbiddenEffects": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } }
+      }, "additionalProperties": false
+    },
+    "ContractTransition": {
+      "type": "object", "required": ["id", "sourceRefs", "given", "command", "expected"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^CP-[A-Z0-9-]+$" },
+        "sourceRefs": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
+        "given": { "type": "string", "minLength": 1 },
+        "command": { "$ref": "#/$defs/ContractCommand" },
+        "expected": { "$ref": "#/$defs/ContractResult" }
+      }, "additionalProperties": false
+    },
+    "ContractTransitionCommittedEvent": {
+      "allOf": [
+        { "$ref": "https://blueprint-authority.local/contracts/event-envelope/v2" },
+        { "type": "object", "properties": {
+          "eventType": { "const": "workflow.transition.committed" },
+          "producer": { "type": "object", "properties": { "name": { "const": "contracts-phase" }, "version": { "const": "1.0.0" } } },
+          "source": { "type": "object", "properties": { "recordType": { "enum": ["contract", "shop-drawing", "programme", "site-handover"] } } },
+          "payload": { "type": "object", "properties": { "kind": { "const": "workflow-transition" }, "transition": { "enum": ["contract.create-draft", "contract.record-signature", "site.activate", "shop.submit", "shop.decide", "programme.approve"] } } }
+        } }
+      ]
+    }
+  }
+}
