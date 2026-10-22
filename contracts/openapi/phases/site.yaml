@@ -6,6 +6,8 @@ info:
   description: >-
     Proposed phase-four wire contract. Business decisions are sourced from BA-E01–E10,
     BA-E14–E15 and BA-E17; path and field names remain engineering proposals pending integration.
+    Browser requests select application FileVersion IDs. The server resolves exact immutable
+    storage pins, current actor and grant, If-Match version and idempotency fingerprint.
 servers:
   - url: https://api.blueprint-authority.local/v1
 security:
@@ -39,6 +41,18 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/SubmitInspectionRequestCommand' }
+            examples:
+              syntheticSubmit:
+                value:
+                  target: { recordType: inspection-request, recordId: 30000000-0000-0000-0000-000000000001, businessVersion: 1 }
+                  contractId: 10000000-0000-0000-0000-000000000001
+                  evidenceFileVersionIds: [90000000-0000-0000-0000-000000000001]
+                  workItemRef: boq-item-submit
+                  locationGrid: Grid A1
+                  activity: Completed concrete work
+                  discipline: Structural
+                  inspectionType: standard
+                  drawingRef: { recordType: shop-drawing, recordId: 20000000-0000-0000-0000-000000000001, businessVersion: 2 }
       responses:
         '201': { $ref: '#/components/responses/CommandAccepted' }
         '400': { $ref: '#/components/responses/ValidationError' }
@@ -57,6 +71,14 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/GradeInspectionCommand' }
+            examples:
+              syntheticGradeB:
+                value:
+                  target: { recordType: inspection-request, recordId: 30000000-0000-0000-0000-000000000003, businessVersion: 1 }
+                  contractId: 10000000-0000-0000-0000-000000000001
+                  evidenceFileVersionIds: [90000000-0000-0000-0000-000000000001, 90000000-0000-0000-0000-000000000022]
+                  grade: B
+                  reason: Minor edge repair remains open
       responses:
         '201': { $ref: '#/components/responses/CommandAccepted' }
         '400': { $ref: '#/components/responses/ValidationError' }
@@ -75,6 +97,13 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/CloseNcrCommand' }
+            examples:
+              syntheticClose:
+                value:
+                  target: { recordType: ncr, recordId: 40000000-0000-0000-0000-000000000003, businessVersion: 1 }
+                  contractId: 10000000-0000-0000-0000-000000000001
+                  evidenceFileVersionIds: [90000000-0000-0000-0000-000000000012]
+                  reason: Independent explicit closure after review
       responses:
         '201': { $ref: '#/components/responses/CommandAccepted' }
         '400': { $ref: '#/components/responses/ValidationError' }
@@ -129,31 +158,19 @@ components:
         companyId: { type: string, format: uuid }
         contractId: { type: string, format: uuid }
       additionalProperties: false
-    Evidence:
-      type: object
-      required: [fileVersionId, fileId, objectVersionId, checksumSha256, scope, owningBusinessVersion]
-      properties:
-        fileVersionId: { type: string, format: uuid }
-        fileId: { type: string, format: uuid }
-        objectVersionId: { type: string }
-        checksumSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
-        scope: { $ref: '#/components/schemas/Scope' }
-        owningBusinessVersion: { $ref: '#/components/schemas/SiteRef' }
-      additionalProperties: false
     SiteCommand:
-      description: Matches the proposed `site-contracts/v1` Command definition.
+      description: Public selector DTO. Server builds the internal pinned Site Command from current authoritative records.
       type: object
-      required: [commandId, commandType, target, expectedConcurrencyVersion, businessVersion, evidenceRefs, retryKey, inputFingerprint, contractId]
+      required: [target, contractId, evidenceFileVersionIds]
       properties:
-        commandId: { type: string, format: uuid }
-        commandType: { enum: [site.ir.submit, site.ir.assign, site.ir.grade-a, site.ir.grade-b, site.ir.grade-c, site.ir.grade-d, site.ncr.close] }
         target: { $ref: '#/components/schemas/SiteRef' }
-        expectedConcurrencyVersion: { type: integer, minimum: 1 }
-        businessVersion: { $ref: '#/components/schemas/SiteRef' }
-        evidenceRefs: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Evidence' } }
-        retryKey: { type: string, minLength: 3, maxLength: 128 }
-        inputFingerprint: { type: string, pattern: '^[a-f0-9]{64}$' }
         contractId: { type: string, format: uuid }
+        evidenceFileVersionIds: { type: array, minItems: 1, uniqueItems: true, items: { type: string, format: uuid } }
+        workItemRef: { type: string, minLength: 1 }
+        locationGrid: { type: string, minLength: 1 }
+        activity: { type: string, minLength: 1 }
+        discipline: { enum: [Architectural, Structural, Mechanical, Electrical, Plumbing] }
+        inspectionType: { enum: [standard, complex] }
         drawingRef: { $ref: '#/components/schemas/SiteRef' }
         reason: { type: string, minLength: 1 }
         grade: { enum: [A, B, C, D] }
@@ -164,11 +181,15 @@ components:
       properties:
         data:
           type: object
-          required: [ref, scope, contractId, discipline, state, drawingRef, locationConfirmed]
+          required: [ref, scope, contractId, workItemRef, locationGrid, activity, inspectionType, discipline, state, drawingRef, locationConfirmed]
           properties:
             ref: { $ref: '#/components/schemas/SiteRef' }
             scope: { $ref: '#/components/schemas/Scope' }
             contractId: { type: string, format: uuid }
+            workItemRef: { type: string }
+            locationGrid: { type: string }
+            activity: { type: string }
+            inspectionType: { enum: [standard, complex] }
             discipline: { type: string }
             state: { enum: [draft, submitted, assigned, accepted, failed, rejected] }
             drawingRef: { $ref: '#/components/schemas/SiteRef' }
@@ -184,21 +205,27 @@ components:
       allOf:
         - $ref: '#/components/schemas/SiteCommand'
         - type: object
-          properties: { commandType: { const: site.ir.submit }, drawingRef: {} }
-          required: [drawingRef]
+          required: [workItemRef, locationGrid, activity, discipline, inspectionType, drawingRef]
     GradeInspectionCommand:
       allOf:
         - $ref: '#/components/schemas/SiteCommand'
-        - type: object
-          properties:
-            commandType: { enum: [site.ir.grade-a, site.ir.grade-b, site.ir.grade-c, site.ir.grade-d] }
-            grade: { enum: [A, B, C, D] }
-          required: [grade]
+        - oneOf:
+            - type: object
+              properties: { grade: { const: A } }
+              required: [grade]
+            - type: object
+              properties: { grade: { const: B } }
+              required: [grade, reason]
+            - type: object
+              properties: { grade: { const: C } }
+              required: [grade, reason]
+            - type: object
+              properties: { grade: { const: D } }
+              required: [grade, reason]
     CloseNcrCommand:
       allOf:
         - $ref: '#/components/schemas/SiteCommand'
         - type: object
-          properties: { commandType: { const: site.ncr.close }, reason: {} }
           required: [reason]
     CommandResult:
       type: object
@@ -206,11 +233,17 @@ components:
       properties:
         data:
           type: object
-          required: [result_id, event_id, outcome]
+          required: [result_id, event_id, outcome, warnings]
           properties:
             result_id: { type: string, format: uuid }
             event_id: { type: string, format: uuid }
             outcome: { enum: [committed, historical-result] }
+            warnings: { type: array, uniqueItems: true, items: { type: string } }
+            record_ref: { $ref: '#/components/schemas/SiteRef' }
+            operative_decision_ref: { $ref: '#/components/schemas/SiteRef' }
+            accepted_quantity_ref: { $ref: '#/components/schemas/SiteRef' }
+            linked_ncr_ref: { $ref: '#/components/schemas/SiteRef' }
+            correction_ir_ref: { $ref: '#/components/schemas/SiteRef' }
           additionalProperties: false
       additionalProperties: false
     Error:
@@ -236,7 +269,20 @@ components:
   responses:
     CommandAccepted:
       description: A committed command or an exact idempotent historical result.
-      content: { application/json: { schema: { $ref: '#/components/schemas/CommandResult' } } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CommandResult' }
+          examples:
+            syntheticGradeB:
+              value:
+                data:
+                  result_id: 73000000-0000-0000-0000-000000000002
+                  event_id: 70000000-0000-0000-0000-000000000002
+                  outcome: committed
+                  warnings: [condition remains visible]
+                  record_ref: { recordType: inspection-request, recordId: 30000000-0000-0000-0000-000000000003, businessVersion: 2 }
+                  operative_decision_ref: { recordType: inspection-grade, recordId: 81000000-0000-0000-0000-000000000002, businessVersion: 1 }
+                  accepted_quantity_ref: { recordType: accepted-quantity, recordId: 80000000-0000-0000-0000-000000000002, businessVersion: 1 }
     ValidationError:
       description: Safe field-level validation failure; no state mutation or event.
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }

@@ -3,24 +3,699 @@
   "$id": "https://blueprint-authority.local/contracts/site-fixture/v1",
   "title": "Synthetic Site contract fixture",
   "type": "object",
-  "required": ["fixtureId", "schemaVersion", "synthetic", "ids", "provenance", "facts", "events", "completedCommands", "transitions", "unresolvedDependencies"],
+  "required": [
+    "fixtureId",
+    "schemaVersion",
+    "synthetic",
+    "ids",
+    "provenance",
+    "facts",
+    "events",
+    "completedCommands",
+    "transitions",
+    "unresolvedDependencies"
+  ],
   "properties": {
-    "fixtureId": { "const": "FX-SITE-001" }, "schemaVersion": { "const": 1 }, "synthetic": { "const": true },
-    "ids": { "type": "object", "required": ["otherContractId", "siteEngineerGrantId", "ncrEventId", "acceptedQuantityId", "otherFileId"], "properties": { "otherContractId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" }, "siteEngineerGrantId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" }, "ncrEventId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" }, "acceptedQuantityId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" }, "otherFileId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" } }, "additionalProperties": false },
-    "provenance": { "type": "object", "required": ["tasks", "sourceCriteria", "decisions"], "properties": { "tasks": { "type": "array", "items": { "type": "string" } }, "sourceCriteria": { "type": "array", "items": { "type": "string" } }, "decisions": { "type": "array", "items": { "type": "string" } } }, "additionalProperties": false },
-    "facts": { "type": "object", "required": ["scope", "contract", "handover", "drawings", "grants", "assignments", "records", "ncrs"], "properties": {
-      "scope": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Scope" },
-      "contract": { "type": "object", "required": ["ref", "active"], "properties": { "ref": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/BusinessRef" }, "active": { "type": "boolean" } }, "additionalProperties": false },
-      "handover": { "type": "object", "required": ["contractId", "businessVersion", "active", "signers"], "properties": { "contractId": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" }, "businessVersion": { "type": "integer", "minimum": 1 }, "active": { "type": "boolean" }, "signers": { "type": "array", "items": { "type": "object", "required": ["role", "actorId"], "properties": { "role": { "enum": ["owner-project-manager", "contractor-site-manager", "resident-engineer"] }, "actorId": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" } }, "additionalProperties": false } } }, "additionalProperties": false },
-      "drawings": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["ref", "contractId", "fieldEligible", "evidence"], "properties": { "ref": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/BusinessRef" }, "contractId": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" }, "fieldEligible": { "type": "boolean" }, "evidence": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Evidence" } }, "additionalProperties": false } },
-      "grants": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["grantId", "actorId", "scope", "status", "actions"], "properties": { "grantId": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" }, "actorId": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" }, "scope": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Scope" }, "status": { "enum": ["active", "revoked"] }, "actions": { "type": "array", "items": { "type": "string" } } }, "additionalProperties": false } },
-      "assignments": { "type": "array", "items": { "type": "object", "required": ["irId", "inspectorId", "contractId"], "properties": { "irId": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" }, "inspectorId": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" }, "contractId": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" } }, "additionalProperties": false } },
-      "records": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/InspectionRequest" } },
-      "ncrs": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Ncr" } }
-    }, "additionalProperties": false },
-    "events": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/SiteCommittedEvent" } },
-    "completedCommands": { "type": "array", "items": { "type": "object", "required": ["retryKey", "inputFingerprint", "actorId", "commandType", "target", "result"], "properties": { "retryKey": { "type": "string" }, "inputFingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" }, "actorId": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" }, "commandType": { "type": "string" }, "target": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/BusinessRef" }, "result": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Result" } }, "additionalProperties": false } },
-    "transitions": { "type": "array", "minItems": 9, "items": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Transition" } },
-    "unresolvedDependencies": { "type": "array", "minItems": 1, "items": { "type": "string" } }
-  }, "additionalProperties": false
+    "fixtureId": {
+      "const": "FX-SITE-001"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "synthetic": {
+      "const": true
+    },
+    "ids": {
+      "type": "object",
+      "required": [
+        "otherContractId",
+        "siteEngineerGrantId",
+        "ncrEventId",
+        "acceptedQuantityId",
+        "otherFileId"
+      ],
+      "properties": {
+        "otherContractId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "siteEngineerGrantId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "ncrEventId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "acceptedQuantityId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "otherFileId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "tasks",
+        "sourceCriteria",
+        "decisions"
+      ],
+      "properties": {
+        "tasks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sourceCriteria": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "facts": {
+      "type": "object",
+      "required": [
+        "scope",
+        "project",
+        "users",
+        "executionAppointment",
+        "contract",
+        "handover",
+        "drawings",
+        "grants",
+        "assignments",
+        "records",
+        "ncrs",
+        "gradeDecisions",
+        "acceptedQuantities",
+        "outages",
+        "inspectionClocks",
+        "breaches",
+        "ncrResponses",
+        "predecessorReleases",
+        "gradeDisputes",
+        "prematureIrHistory",
+        "stateChanges",
+        "inspectionEvidence"
+      ],
+      "properties": {
+        "scope": {
+          "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Scope"
+        },
+        "project": {
+          "$ref": "https://blueprint-authority.local/contracts/project/v1#/$defs/Project"
+        },
+        "users": {
+          "type": "array",
+          "minItems": 5,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/identity/v1#/$defs/CustomerUser"
+          }
+        },
+        "executionAppointment": {
+          "$ref": "https://blueprint-authority.local/contracts/project/v1#/$defs/ExecutionAppointmentReference"
+        },
+        "contract": {
+          "type": "object",
+          "required": [
+            "ref",
+            "active",
+            "projectId",
+            "contractorCompanyId",
+            "programmeBaselineStatus",
+            "slaHours"
+          ],
+          "properties": {
+            "ref": {
+              "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/BusinessRef"
+            },
+            "active": {
+              "type": "boolean"
+            },
+            "projectId": {
+              "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+            },
+            "contractorCompanyId": {
+              "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+            },
+            "programmeBaselineStatus": {
+              "enum": [
+                "pending",
+                "approved"
+              ]
+            },
+            "slaHours": {
+              "type": "object",
+              "required": [
+                "standard",
+                "complex"
+              ],
+              "properties": {
+                "standard": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "complex": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "handover": {
+          "type": "object",
+          "required": [
+            "ref",
+            "contractRef",
+            "projectId",
+            "contractId",
+            "businessVersion",
+            "status",
+            "signers"
+          ],
+          "properties": {
+            "ref": {
+              "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/BusinessRef"
+            },
+            "contractRef": {
+              "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/BusinessRef"
+            },
+            "projectId": {
+              "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+            },
+            "contractId": {
+              "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+            },
+            "businessVersion": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "status": {
+              "enum": [
+                "pending",
+                "completed"
+              ]
+            },
+            "signers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "role",
+                  "actorId",
+                  "handoverVersion"
+                ],
+                "properties": {
+                  "role": {
+                    "enum": [
+                      "owner-project-manager",
+                      "contractor-site-manager",
+                      "resident-engineer"
+                    ]
+                  },
+                  "actorId": {
+                    "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+                  },
+                  "handoverVersion": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "drawings": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "ref",
+              "projectId",
+              "contractId",
+              "discipline",
+              "fieldEligible",
+              "status",
+              "evidence"
+            ],
+            "properties": {
+              "ref": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/BusinessRef"
+              },
+              "projectId": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+              },
+              "contractId": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+              },
+              "discipline": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fieldEligible": {
+                "type": "boolean"
+              },
+              "status": {
+                "enum": [
+                  "approved-for-field",
+                  "blocked",
+                  "superseded"
+                ]
+              },
+              "evidence": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Evidence"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "grants": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/scope-grant/v2"
+          }
+        },
+        "assignments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "irId",
+              "inspectorId",
+              "inspectorCompanyId",
+              "projectId",
+              "contractId",
+              "discipline",
+              "status"
+            ],
+            "properties": {
+              "irId": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+              },
+              "inspectorId": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+              },
+              "inspectorCompanyId": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+              },
+              "projectId": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+              },
+              "contractId": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+              },
+              "discipline": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "revoked"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "records": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/InspectionRequest"
+          }
+        },
+        "ncrs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Ncr"
+          }
+        },
+        "gradeDecisions": {
+          "type": "array",
+          "minItems": 4,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/GradeDecision"
+          }
+        },
+        "acceptedQuantities": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/AcceptedQuantity"
+          }
+        },
+        "outages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "projectId",
+              "contractId",
+              "startAt",
+              "endAt",
+              "evidence",
+              "verifiedByActorId",
+              "verifiedAt",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+              },
+              "projectId": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+              },
+              "contractId": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+              },
+              "startAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "endAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "evidence": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Evidence"
+              },
+              "verifiedByActorId": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+              },
+              "verifiedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "status": {
+                "const": "verified"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "inspectionClocks": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "irRef",
+              "submittedAt",
+              "inspectionType",
+              "verifiedOutageIds",
+              "originalDueAt",
+              "adjustedDueAt",
+              "checkedAt",
+              "status",
+              "notifiedRoles"
+            ],
+            "properties": {
+              "irRef": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/BusinessRef"
+              },
+              "submittedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "inspectionType": {
+                "enum": [
+                  "standard",
+                  "complex"
+                ]
+              },
+              "verifiedOutageIds": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+                }
+              },
+              "originalDueAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "adjustedDueAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "checkedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "status": {
+                "enum": [
+                  "on-time",
+                  "overdue",
+                  "breached"
+                ]
+              },
+              "notifiedRoles": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "resident-engineer",
+                    "owner"
+                  ]
+                }
+              },
+              "escalationAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "escalationDueAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "breachRef": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/BusinessRef"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "breaches": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "ref",
+              "irRef",
+              "originalDueAt",
+              "adjustedDueAt",
+              "escalationAt",
+              "escalationDueAt",
+              "recordedAt",
+              "responsibleCompanyId",
+              "attribution"
+            ],
+            "properties": {
+              "ref": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/BusinessRef"
+              },
+              "irRef": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/BusinessRef"
+              },
+              "originalDueAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "adjustedDueAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "escalationAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "escalationDueAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "recordedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "responsibleCompanyId": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+              },
+              "attribution": {
+                "const": "consultant"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "ncrResponses": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/NcrResponse"
+          }
+        },
+        "predecessorReleases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "predecessorIrRef",
+              "dependentIrRef",
+              "operativeDecisionRef",
+              "scope",
+              "releasedAt",
+              "kind"
+            ],
+            "properties": {
+              "predecessorIrRef": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/BusinessRef"
+              },
+              "dependentIrRef": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/BusinessRef"
+              },
+              "operativeDecisionRef": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/BusinessRef"
+              },
+              "scope": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Scope"
+              },
+              "releasedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "kind": {
+                "const": "required-accepted-grade"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "gradeDisputes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/GradeDispute"
+          }
+        },
+        "prematureIrHistory": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/PrematureIrHistory"
+          }
+        },
+        "stateChanges": {
+          "type": "array",
+          "minItems": 8,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/StateChange"
+          }
+        },
+        "inspectionEvidence": {
+          "type": "array",
+          "minItems": 6,
+          "items": {
+            "type": "object",
+            "required": [
+              "irRef",
+              "evidence"
+            ],
+            "properties": {
+              "irRef": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/BusinessRef"
+              },
+              "evidence": {
+                "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Evidence"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/SiteCommittedEvent"
+      }
+    },
+    "completedCommands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "retryKey",
+          "inputFingerprint",
+          "actorId",
+          "commandType",
+          "target",
+          "result",
+          "commandSnapshot"
+        ],
+        "properties": {
+          "retryKey": {
+            "type": "string"
+          },
+          "inputFingerprint": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "actorId": {
+            "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid"
+          },
+          "commandType": {
+            "type": "string"
+          },
+          "target": {
+            "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/BusinessRef"
+          },
+          "result": {
+            "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Result"
+          },
+          "commandSnapshot": {
+            "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Command"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "transitions": {
+      "type": "array",
+      "minItems": 9,
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Transition"
+      }
+    },
+    "unresolvedDependencies": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
 }
