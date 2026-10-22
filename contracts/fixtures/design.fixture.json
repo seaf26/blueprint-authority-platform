@@ -1226,7 +1226,9 @@
               }
             }
           }
-        ]
+        ],
+        "freezeActorId": "50000000-0000-4000-8000-000000000005",
+        "frozenAt": "2026-10-22T08:00:00Z"
       },
       {
         "ref": {
@@ -1270,7 +1272,9 @@
               }
             }
           }
-        ]
+        ],
+        "freezeActorId": "50000000-0000-4000-8000-000000000005",
+        "frozenAt": "2026-10-22T08:00:00Z"
       },
       {
         "ref": {
@@ -1314,7 +1318,9 @@
               }
             }
           }
-        ]
+        ],
+        "freezeActorId": "50000000-0000-4000-8000-000000000005",
+        "frozenAt": "2026-10-22T08:00:00Z"
       },
       {
         "ref": {
@@ -1358,7 +1364,9 @@
               }
             }
           }
-        ]
+        ],
+        "freezeActorId": "50000000-0000-4000-8000-000000000005",
+        "frozenAt": "2026-10-22T08:00:00Z"
       }
     ],
     "transmittals": [
@@ -1528,6 +1536,82 @@
         "ceoActorId": "50000000-0000-4000-8000-000000000004",
         "technicalSignerId": "50000000-0000-4000-8000-000000000003",
         "state": "approved"
+      }
+    ],
+    "freezeResults": [
+      {
+        "sourceDraftRef": {
+          "recordType": "design.discipline-package",
+          "recordId": "00000201-0000-4000-8000-000000000001",
+          "businessVersion": 1
+        },
+        "frozenPackage": {
+          "ref": {
+            "recordType": "design.discipline-package",
+            "recordId": "00000201-0000-4000-8000-000000000001",
+            "businessVersion": 2
+          },
+          "scope": {
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001"
+          },
+          "versions": {
+            "recordVersion": 2,
+            "concurrencyVersion": 2,
+            "businessVersion": 2,
+            "settingsVersion": 3,
+            "grantVersion": 4,
+            "projectionVersion": 2
+          },
+          "discipline": "architectural",
+          "state": "frozen",
+          "includedRevisions": [
+            {
+              "drawingId": "11000000-0000-4000-8000-000000000101",
+              "revisionId": "12000000-0000-4000-8000-000000000201",
+              "revisionCode": "B",
+              "businessVersion": 2,
+              "sourceEvidence": {
+                "fileVersionId": "13000000-0000-4000-8000-000000000201",
+                "fileId": "14000000-0000-4000-8000-000000000201",
+                "objectVersionId": "object-version-201",
+                "checksumSha256": "00000000000000000000000000000000000000000000000000000000000000c9",
+                "scope": {
+                  "projectId": "20000000-0000-4000-8000-000000000001",
+                  "companyId": "30000000-0000-4000-8000-000000000001"
+                },
+                "owningBusinessVersion": {
+                  "recordType": "design.drawing-revision",
+                  "recordId": "00000101-0000-4000-8000-000000000001",
+                  "businessVersion": 2
+                }
+              }
+            },
+            {
+              "drawingId": "11000000-0000-4000-8000-000000000001",
+              "revisionId": "12000000-0000-4000-8000-000000000009",
+              "revisionCode": "C",
+              "businessVersion": 9,
+              "sourceEvidence": {
+                "fileVersionId": "13000000-0000-4000-8000-000000000009",
+                "fileId": "14000000-0000-4000-8000-000000000009",
+                "objectVersionId": "object-version-9",
+                "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000009",
+                "scope": {
+                  "projectId": "20000000-0000-4000-8000-000000000001",
+                  "companyId": "30000000-0000-4000-8000-000000000001"
+                },
+                "owningBusinessVersion": {
+                  "recordType": "design.drawing-revision",
+                  "recordId": "10000000-0000-4000-8000-000000000001",
+                  "businessVersion": 9
+                }
+              }
+            }
+          ],
+          "freezeActorId": "50000000-0000-4000-8000-000000000005",
+          "frozenAt": "2026-10-23T08:03:00Z"
+        }
       }
     ]
   },

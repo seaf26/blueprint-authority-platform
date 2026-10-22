@@ -72,7 +72,7 @@ test("same completed retry reuses original event, changed retry conflicts, new s
 test("all five distinct frozen and approved discipline facts are needed for tender readiness", () => {
   const f = fixture();
   assert.deepEqual(deriveTenderReadiness(f.facts), { ready: false, missing: ["architectural"], freezeRefs: [] });
-  f.facts.disciplinePackages[0].state = "frozen";
+  f.facts.disciplinePackages[0] = structuredClone(f.facts.freezeResults[0].frozenPackage);
   const ready = deriveTenderReadiness(f.facts);
   assert.equal(ready.ready, true);
   assert.deepEqual(ready.missing, []);
@@ -151,6 +151,10 @@ test("freeze uses the complete authoritative register, approved current drawings
     (f) => { f.facts.comments[0].state = "resolved"; },
     (f) => { f.facts.disciplinePackages[0].state = "frozen"; }
   ]) { const f = fixture(); mutate(f); assert.equal(deriveDesignOutcome(f, caseById(f, id)), "denied"); }
+  const changed = fixture();
+  changed.facts.freezeResults[0].frozenPackage.includedRevisions.pop();
+  assert.equal(deriveDesignOutcome(changed, caseById(changed, id)), "denied");
+  assert.match(validateDesign({ overrideFixture: changed }).join(" "), /frozen membership or source differs/);
 });
 test("committed event must bind command, actor, exact revision and transition", () => {
   for (const mutate of [

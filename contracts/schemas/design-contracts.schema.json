@@ -562,9 +562,42 @@
           "items": {
             "$ref": "#/$defs/DrawingRevisionRef"
           }
+        },
+        "freezeActorId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "frozenAt": {
+          "type": "string",
+          "format": "date-time"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "frozen"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "freezeActorId",
+              "frozenAt"
+            ],
+            "properties": {
+              "freezeActorId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "frozenAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      ]
     },
     "PublicVersionSet": {
       "type": "object",
