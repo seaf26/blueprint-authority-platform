@@ -77,7 +77,8 @@
         "issuedTransmittals",
         "receipts",
         "conceptApproval",
-        "approvals"
+        "approvals",
+        "freezeResults"
       ],
       "properties": {
         "records": {
@@ -360,6 +361,25 @@
           "type": "array",
           "items": {
             "$ref": "https://blueprint-authority.local/contracts/design/v1#/$defs/DesignApproval"
+          }
+        },
+        "freezeResults": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "sourceDraftRef",
+              "frozenPackage"
+            ],
+            "properties": {
+              "sourceDraftRef": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "frozenPackage": {
+                "$ref": "https://blueprint-authority.local/contracts/design/v1#/$defs/DesignDisciplinePackage"
+              }
+            },
+            "additionalProperties": false
           }
         }
       },

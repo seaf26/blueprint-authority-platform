@@ -241,7 +241,14 @@ export function deriveDesignOutcome(fixture, transition) {
   }
   if (command.commandType === "design.discipline.freeze") {
     if (record.ref.recordType !== "design.discipline-package" || record.state !== "draft" ||
-        !completePackage(facts, record) || command.evidenceRefs.length) return "denied";
+        !completePackage(facts, record) || command.evidenceRefs.length ||
+        !facts.freezeResults.some((item) => refEquals(item.sourceDraftRef, record.ref) &&
+          item.frozenPackage.state === "frozen" &&
+          item.frozenPackage.ref.recordId === record.ref.recordId &&
+          item.frozenPackage.ref.businessVersion === record.ref.businessVersion + 1 &&
+          item.frozenPackage.freezeActorId === transition.actorId &&
+          scopeEquals(item.frozenPackage.scope, record.scope) &&
+          exactRevisionSet(item.frozenPackage.includedRevisions, record.includedRevisions))) return "denied";
     return "committed";
   }
   if (command.commandType === "design.drawing.submit") {
@@ -341,6 +348,15 @@ function checkFixture(fixture) {
           item.companyId === fixture.facts.projectParties.ownerCompanyId &&
           item.role === "owner-technical-reviewer" && item.status === "active")))
       errors.push(`receipts/${receipt.issueNumber}: invalid source, time or assigned Owner reviewer`);
+  }
+  for (const result of fixture.facts.freezeResults) {
+    const draft = fixture.facts.disciplinePackages.find((item) => refEquals(item.ref, result.sourceDraftRef));
+    if (!draft || result.frozenPackage.state !== "frozen" ||
+        result.frozenPackage.ref.recordId !== draft.ref.recordId ||
+        result.frozenPackage.ref.businessVersion !== draft.ref.businessVersion + 1 ||
+        !scopeEquals(result.frozenPackage.scope, draft.scope) ||
+        !exactRevisionSet(result.frozenPackage.includedRevisions, draft.includedRevisions))
+      errors.push(`freezeResults/${result.sourceDraftRef.recordId}: frozen membership or source differs`);
   }
   const validateHandoff = createValidator().getSchema(approvedHandoffSchemaId);
   for (const approval of fixture.facts.approvals) {
