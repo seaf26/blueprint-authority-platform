@@ -18,6 +18,13 @@ if (!existsSync(validatorUrl)) {
 } else {
   const { validatePaymentsCloseoutContracts } = await import(validatorUrl);
   const fixture = () => JSON.parse(readFileSync(fixtureUrl, "utf8"));
+  const useAcceptedHandoff = (data, scenarioId) => {
+    const accepted = data.scenarios.find((item) => item.id === "PC-IPC-A-COMMITTED");
+    const item = data.scenarios.find((entry) => entry.id === scenarioId);
+    item.facts.sources.ir = structuredClone(accepted.facts.sources.ir);
+    item.facts.sources.consumption = structuredClone(accepted.facts.sources.consumption);
+    for (const key of ["irVersion", "operativeDecisionRef", "acceptedQuantityRef", "workItemRef", "unit", "evidenceRefs"]) item.input[key] = structuredClone(accepted.input[key]);
+  };
 
   test("accepted payments/closeout supplied-facts fixture validates", () => {
     assert.deepEqual(validatePaymentsCloseoutContracts(), []);
@@ -25,10 +32,10 @@ if (!existsSync(validatorUrl)) {
 
   test("Grade C/D, rival-contract and consumed IR quantity cannot support an IPC", () => {
     for (const [scenarioId, change] of [
-      ["PC-IPC-GRADE-CD-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-IPC-GRADE-CD-DENIED").facts.sources.ir.grade = "A"; }],
-      ["PC-IPC-GRADE-C-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-IPC-GRADE-C-DENIED").facts.sources.ir.grade = "A"; }],
-      ["PC-IPC-RIVAL-CONTRACT-DENIED", (data) => { const item = data.scenarios.find((entry) => entry.id === "PC-IPC-RIVAL-CONTRACT-DENIED"); item.facts.sources.ir = structuredClone(data.scenarios.find((entry) => entry.id === "PC-IPC-A-COMMITTED").facts.sources.ir); item.input.evidenceRefs = [structuredClone(item.facts.sources.ir.evidenceRef)]; item.input.irVersion = structuredClone(item.facts.sources.ir.evidenceRef.owningBusinessVersion); }],
-      ["PC-IPC-CONSUMED-QUANTITY-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-IPC-CONSUMED-QUANTITY-DENIED").facts.sources.ir.previouslyConsumedQuantity = 0; }],
+      ["PC-IPC-GRADE-CD-DENIED", (data) => { useAcceptedHandoff(data, "PC-IPC-GRADE-CD-DENIED"); }],
+      ["PC-IPC-GRADE-C-DENIED", (data) => { useAcceptedHandoff(data, "PC-IPC-GRADE-C-DENIED"); }],
+      ["PC-IPC-RIVAL-CONTRACT-DENIED", (data) => { useAcceptedHandoff(data, "PC-IPC-RIVAL-CONTRACT-DENIED"); }],
+      ["PC-IPC-CONSUMED-QUANTITY-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-IPC-CONSUMED-QUANTITY-DENIED").facts.sources.consumption.consumedQuantity = 0; }],
     ]) {
       const data = fixture();
       change(data);
@@ -193,6 +200,55 @@ if (!existsSync(validatorUrl)) {
     }
   });
 
+  test("Site decision, accepted quantity, work item, unit and linked evidence bind the claim", () => {
+    const accepted = fixture().scenarios.find((item) => item.id === "PC-IPC-A-COMMITTED");
+    const conditional = fixture().scenarios.find((item) => item.id === "PC-IPC-B-WARNING-COMMITTED");
+    const dependent = fixture().scenarios.find((item) => item.id === "PC-IPC-DEPENDENT-A-COMMITTED");
+    assert.equal(accepted.facts.sources.ir.acceptedQuantity.verifiedQuantity, 10);
+    assert.equal(conditional.facts.sources.ir.acceptedQuantity.verifiedQuantity, 12);
+    assert.equal(dependent.facts.sources.ir.acceptedQuantity.verifiedQuantity, 3);
+    assert.equal(dependent.input.workItemRef, "boq-item-dependent-released");
+    assert.equal(accepted.facts.sources.ir.acceptedQuantity.unit, "m3");
+    assert.deepEqual(accepted.input.evidenceRefs.map((ref) => ref.owningBusinessVersion.recordType), ["shop-drawing", "inspection-evidence"]);
+    assert.notEqual(accepted.input.evidenceRefs[0].scope.companyId, accepted.input.evidenceRefs[1].scope.companyId);
+    assert.deepEqual(conditional.expected.gradeConditions, conditional.facts.sources.ir.gradeDecision.conditions);
+    for (const [label, change] of [
+      ["operative decision selector", (item) => { item.input.operativeDecisionRef.businessVersion = 2; }],
+      ["accepted quantity selector", (item) => { item.input.acceptedQuantityRef.businessVersion = 2; }],
+      ["Site result decision", (item) => { item.facts.sources.ir.result.operativeDecisionRef.businessVersion = 2; }],
+      ["Site result quantity", (item) => { item.facts.sources.ir.result.acceptedQuantityRef.businessVersion = 2; }],
+      ["reciprocal decision link", (item) => { item.facts.sources.ir.acceptedQuantity.decisionRef.businessVersion = 2; }],
+      ["reciprocal IR link", (item) => { item.facts.sources.ir.gradeDecision.irRef.businessVersion = 2; }],
+      ["IR contract scope", (item) => { item.facts.sources.ir.scope.contractId = "22000000-0000-0000-0000-000000000002"; }],
+      ["IR drawing version", (item) => { item.facts.sources.ir.drawingRef.businessVersion = 3; }],
+      ["work item", (item) => { item.input.workItemRef = "boq-item-other"; }],
+      ["unit", (item) => { item.input.unit = "m2"; }],
+      ["source evidence", (item) => { item.facts.sources.ir.gradeDecision.evidenceRefs[1].checksumSha256 = "f".repeat(64); }],
+      ["inspection evidence IR", (item) => { item.facts.sources.ir.inspectionEvidence[0].irRef.businessVersion = 2; }],
+      ["consumption source selector", (item) => { item.facts.sources.consumption.acceptedQuantityRef.businessVersion = 2; }],
+      ["missing consumption state", (item) => { delete item.facts.sources.consumption; }],
+    ]) {
+      const data = fixture();
+      change(data.scenarios.find((item) => item.id === "PC-IPC-A-COMMITTED"));
+      assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: data }).some((error) => error.includes("PC-IPC-A-COMMITTED") && error.includes("derived outcome")), label);
+    }
+    const wrongInspectorCompany = fixture();
+    wrongInspectorCompany.foreign.executionAppointments[0].consultantCompanyId = wrongInspectorCompany.foreign.contracts[1].contractorCompanyId;
+    assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: wrongInspectorCompany }).some((error) => error.includes("PC-IPC-A-COMMITTED") && error.includes("derived outcome")));
+    for (const [label, change] of [
+      ["missing condition", (item) => { item.facts.sources.ir.gradeDecision.conditions = []; }],
+      ["additional condition lost", (item) => { item.facts.sources.ir.gradeDecision.conditions.push({ description: "Second repair remains open", responsibleCompanyId: "30000000-0000-0000-0000-000000000001", status: "open" }); }],
+      ["result warning changed", (item) => { item.facts.sources.ir.result.warnings = []; }],
+      ["changed responsible company", (item) => { item.expected.gradeConditions[0].responsibleCompanyId = "30000000-0000-0000-0000-000000000002"; }],
+      ["changed condition status", (item) => { item.expected.gradeConditions[0].status = "closed"; }],
+    ]) {
+      const data = fixture();
+      change(data.scenarios.find((item) => item.id === "PC-IPC-B-WARNING-COMMITTED"));
+      const errors = validatePaymentsCloseoutContracts({ overrideFixture: data });
+      assert.ok(label === "changed condition status" ? errors.length > 0 : errors.some((error) => error.includes("PC-IPC-B-WARNING-COMMITTED")), label);
+    }
+  });
+
   test("combined grants never allow a signer to approve their own source decision", () => {
     const data = fixture();
     const owner = data.scenarios.find((item) => item.id === "PC-OWNER-INSTRUCTION-COMMITTED");
@@ -285,6 +341,10 @@ if (!existsSync(validatorUrl)) {
           retryKey: input.retryKey,
         };
         if (input.irVersion) command.irVersion = input.irVersion;
+        if (input.operativeDecisionRef) command.operativeDecisionRef = input.operativeDecisionRef;
+        if (input.acceptedQuantityRef) command.acceptedQuantityRef = input.acceptedQuantityRef;
+        if (input.workItemRef) command.workItemRef = input.workItemRef;
+        if (input.unit) command.unit = input.unit;
         if (input.claimedQuantity !== undefined) command.claimedQuantity = input.claimedQuantity;
         if (input.qsQuantity !== undefined) command.qsQuantity = input.qsQuantity;
         if (input.reductionReason !== undefined) command.reductionReason = input.reductionReason;
@@ -299,7 +359,22 @@ if (!existsSync(validatorUrl)) {
         assert.equal(validate({ command: { ...command, sourceStatus: "Paid" } }), false, `${action} rejects caller state`);
         assert.equal(validate({ command: { ...command, evidenceRefs: input.evidenceRefs } }), false, `${action} rejects full internal pins`);
         assert.equal(validate({ command: { ...command, verifiedTransferId: "32000000-0000-0000-0000-000000000001", verifiedPaymentEventId: "26000000-0000-0000-0000-000000000002" } }), false, `${action} rejects unrelated action fields`);
+        if (action === "ipc.submit") {
+          assert.equal(validate({ command: { ...command, acceptedQuantityRef: undefined } }), false, "submission requires accepted quantity selector");
+          assert.equal(validate({ command: { ...command, operativeDecisionRef: undefined } }), false, "submission requires decision selector");
+          assert.equal(validate({ command: { ...command, evidenceFileVersionIds: command.evidenceFileVersionIds.slice(0, 1) } }), false, "submission requires linked drawing and inspection evidence");
+        }
       }
+      const validateSubmissionResult = ajv.compile({ $ref: "urn:pl01:public-api#/components/schemas/IpcSubmissionResultEnvelope" });
+      const conditional = document.components.examples.ConditionalSubmissionResult.value;
+      const gradeB = fixture().scenarios.find((item) => item.id === "PC-IPC-B-WARNING-COMMITTED");
+      assert.equal(validateSubmissionResult(conditional), true, JSON.stringify(validateSubmissionResult.errors));
+      assert.deepEqual(conditional.data.siteGradeConditions, gradeB.expected.gradeConditions);
+      assert.deepEqual(conditional.data.siteWarnings, gradeB.expected.warnings);
+      assert.equal(validateSubmissionResult({ data: { ...conditional.data, siteGradeConditions: undefined } }), false, "submission result cannot drop Grade B conditions");
+      const validateRead = ajv.compile({ $ref: "urn:pl01:public-api#/components/schemas/PaymentPositionEnvelope" });
+      assert.equal(validateRead(document.components.examples.PartialPosition.value), true, JSON.stringify(validateRead.errors));
+      assert.equal(validateRead({ data: { ...document.components.examples.PartialPosition.value.data, siteGradeConditions: undefined } }), false, "IPC read cannot omit Grade B conditions");
     } finally {
       rmSync(outputDir, { recursive: true, force: true });
     }

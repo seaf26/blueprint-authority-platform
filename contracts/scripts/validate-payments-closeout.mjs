@@ -70,6 +70,52 @@ function sourceEvidence(fixture, evidence) {
   return evidence && fixture.evidence.some((known) => sameEvidence(known, evidence));
 }
 
+function acceptedSiteHandoff(fixture, scenario, contract) {
+  const source = scenario.facts.sources?.ir;
+  const decision = source?.gradeDecision;
+  const quantity = source?.acceptedQuantity;
+  const consumption = scenario.facts.sources?.consumption;
+  const input = scenario.input;
+  const scope = { projectId: contract?.projectId, contractId: contract?.id };
+  const appointments = fixture.foreign.executionAppointments.filter((item) => item.projectId === contract?.projectId && item.contractId === contract?.id && item.active);
+  if (!source || !decision || !quantity || !contract ||
+    appointments.length !== 1 ||
+    source.contractId !== contract.id || source.contractorCompanyId !== contract.contractorCompanyId ||
+    !sameProjectContract(source.scope, scope) || source.scope.companyId !== contract.contractorCompanyId ||
+    !sameVersion(input.irVersion, source.ref) || source.ref.recordType !== "inspection-request" ||
+    !sameVersion(input.operativeDecisionRef, source.result?.operativeDecisionRef) ||
+    !sameVersion(input.acceptedQuantityRef, source.result?.acceptedQuantityRef) ||
+    !sameVersion(decision.ref, source.result?.operativeDecisionRef) || decision.ref.recordType !== "inspection-grade" ||
+    !sameVersion(decision.irRef, source.ref) || !sameVersion(decision.acceptedQuantityRef, quantity.ref) ||
+    !sameVersion(decision.drawingRef, source.drawingRef) ||
+    !sameVersion(quantity.ref, source.result?.acceptedQuantityRef) || quantity.ref.recordType !== "accepted-quantity" ||
+    !sameVersion(quantity.irRef, source.ref) || !sameVersion(quantity.decisionRef, decision.ref) ||
+    !sameProjectContract(decision.scope, scope) || !sameProjectContract(quantity.scope, scope) ||
+    decision.scope.companyId !== contract.contractorCompanyId || quantity.scope.companyId !== contract.contractorCompanyId ||
+    quantity.contractId !== contract.id || source.workItemRef !== quantity.workItemRef ||
+    input.workItemRef !== quantity.workItemRef || input.unit !== quantity.unit ||
+    !["A", "B"].includes(decision.grade) ||
+    decision.outcomeState !== (decision.grade === "B" ? "accepted-with-conditions" : "accepted") ||
+    JSON.stringify(source.result?.warnings) !== JSON.stringify(decision.warnings) ||
+    (decision.grade === "B" ? decision.conditions.length === 0 : decision.conditions.length !== 0) ||
+    !decision.conditions.every((item) => item.description && item.responsibleCompanyId && item.status === "open") ||
+    !sameVersion(consumption?.acceptedQuantityRef, quantity.ref) ||
+    !Number.isFinite(consumption?.consumedQuantity) || consumption.consumedQuantity < 0 ||
+    consumption.consumedQuantity > quantity.verifiedQuantity ||
+    !Number.isFinite(input.claimedQuantity) || input.claimedQuantity <= 0 ||
+    input.claimedQuantity > quantity.verifiedQuantity - consumption.consumedQuantity) return false;
+  const evidence = decision.evidenceRefs;
+  if (evidence.length < 2 || new Set(evidence.map((ref) => ref.fileVersionId)).size !== evidence.length || input.evidenceRefs.length !== evidence.length ||
+    !evidence.every((ref, index) => sourceEvidence(fixture, ref) && sameEvidence(input.evidenceRefs[index], ref) && sameProjectContract(ref.scope, scope))) return false;
+  const drawing = evidence.filter((ref) => sameVersion(ref.owningBusinessVersion, decision.drawingRef) && ref.scope.companyId === contract.contractorCompanyId);
+  const inspection = evidence.filter((ref) => ref.owningBusinessVersion.recordType === "inspection-evidence" &&
+    ref.scope.companyId === appointments[0].consultantCompanyId &&
+    source.inspectionEvidence.some((link) => sameVersion(link.irRef, source.ref) && sameEvidence(link.evidence, ref)));
+  return drawing.length >= 1 && inspection.length >= 1 && drawing.length + inspection.length === evidence.length &&
+    source.inspectionEvidence.length === inspection.length &&
+    source.inspectionEvidence.every((link) => sameVersion(link.irRef, source.ref) && inspection.some((ref) => sameEvidence(link.evidence, ref)));
+}
+
 function validTransfer(fixture, transfer, target, previous) {
   const contract = fixture.foreign.contracts.find((item) => item.id === fixture.foreign.ipc.contractId);
   return transfer?.verified === true && Number.isFinite(transfer.amount) && transfer.amount > 0 &&
@@ -141,17 +187,7 @@ function deriveOutcome(fixture, scenario) {
   const operativeContract = fixture.foreign.contracts.find((item) => item.id === ipc.contractId);
   switch (scenario.input.commandType) {
     case "ipc.submit":
-      return sources?.ir && ["A", "B"].includes(sources.ir.grade) && sources.ir.contractId === ipc.contractId &&
-        sameVersion(scenario.input.irVersion, { recordType: "inspection-request", recordId: sources.ir.id, businessVersion: sources.ir.version }) &&
-        sources.ir.contractorCompanyId === operativeContract?.contractorCompanyId &&
-        sourceEvidence(fixture, sources.ir.evidenceRef) &&
-        sameProjectContract(sources.ir.evidenceRef.scope, { projectId: operativeContract?.projectId, contractId: ipc.contractId }) &&
-        sources.ir.evidenceRef.owningBusinessVersion.recordType === "inspection-request" &&
-        sources.ir.evidenceRef.owningBusinessVersion.recordId === sources.ir.id &&
-        sources.ir.evidenceRef.owningBusinessVersion.businessVersion === sources.ir.version &&
-        scenario.input.evidenceRefs.length === 1 && sameEvidence(scenario.input.evidenceRefs[0], sources.ir.evidenceRef) &&
-        scenario.input.claimedQuantity > 0 &&
-        scenario.input.claimedQuantity <= sources.ir.acceptedQuantity - sources.ir.previouslyConsumedQuantity &&
+      return acceptedSiteHandoff(fixture, scenario, operativeContract) &&
         (!sources.vo || (sources.vo.reScopeApproved && sources.vo.ownerValueApproved && sources.vo.sameVersion && sources.vo.irSupported)) &&
         (!sources.advance || (sources.advance.requestedRecovery >= 0 && sources.advance.remainingBefore >= 0)) ? "committed" : "denied";
     case "ipc.qs-certify":
@@ -304,12 +340,14 @@ function checkFixture(fixture) {
     if (scenario.input.commandType === "ipc.owner-approve" && outcome === "committed" && scenario.expected.paymentStatus !== "Unpaid")
       errors.push(`${scenario.id}: Owner instruction must remain unpaid`);
     if (scenario.input.commandType === "ipc.submit" && outcome === "committed") {
-      const warning = scenario.facts.sources.ir.condition;
-      if (JSON.stringify(scenario.expected.warnings ?? []) !== JSON.stringify(warning ? [warning] : []))
-        errors.push(`${scenario.id}: accepted Grade B warning must follow the claim`);
+      const decision = scenario.facts.sources.ir.gradeDecision;
+      if (JSON.stringify(scenario.expected.warnings ?? []) !== JSON.stringify(decision.warnings) ||
+        JSON.stringify(scenario.expected.gradeConditions ?? []) !== JSON.stringify(decision.conditions))
+        errors.push(`${scenario.id}: accepted Grade B warnings and every condition must follow the claim`);
       const event = eventById.get(eventIdsExpected[0]);
-      if (!event || event.payload.evidenceRefs.length !== 1 || !sameEvidence(event.payload.evidenceRefs[0], scenario.input.evidenceRefs[0]))
-        errors.push(`${scenario.id}: submission event must retain the original IR FileVersion pin`);
+      if (!event || event.payload.evidenceRefs.length !== scenario.input.evidenceRefs.length ||
+        !event.payload.evidenceRefs.every((ref, index) => sameEvidence(ref, scenario.input.evidenceRefs[index])))
+        errors.push(`${scenario.id}: submission event must retain all original Site FileVersion pins`);
       if (scenario.facts.sources.advance && scenario.expected.advanceRecovery !== Math.min(scenario.facts.sources.advance.requestedRecovery, scenario.facts.sources.advance.remainingBefore))
         errors.push(`${scenario.id}: advance recovery must cap at remaining balance`);
     }

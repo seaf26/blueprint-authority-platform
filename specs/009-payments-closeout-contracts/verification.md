@@ -10,14 +10,14 @@ Source authority: `01_Requirements/Blueprint_Authority_User_Stories.md` BA-F01â€
 
 | Criterion | Assertion or missing part | Coverage | Task/gate |
 | --- | --- | --- | --- |
-| BA-F01 AC1 | `PC-IPC-A-COMMITTED`, `PC-IPC-B-WARNING-COMMITTED` require own-contract accepted IR evidence; period/BOQ/rate/value line is absent. | P | F-01/G4 |
+| BA-F01 AC1 | `PC-IPC-A-COMMITTED`, `PC-IPC-B-WARNING-COMMITTED`, `PC-IPC-DEPENDENT-A-COMMITTED` bind exact Site decision and accepted-quantity refs, work item, unit and original linked evidence; period/rate/value line is absent. | P | F-01/G4 |
 | BA-F01 AC2 | `PC-IPC-GRADE-C-DENIED`, `PC-IPC-GRADE-CD-DENIED`, `PC-IPC-RIVAL-CONTRACT-DENIED` reject C/D and rival contract/company; safe user explanation is not tested. | P | F-01/G4 |
-| BA-F01 AC3 | B condition is a derived warning in `PC-IPC-B-WARNING-COMMITTED`; no line-view API assertion. | P | F-01/G4 |
+| BA-F01 AC3 | Every B condition retains description, responsible company and open status in the synthetic claim and required public submission/read fields; no rendered line-view assertion. | P | F-01/G4 |
 | BA-F01 AC4 | Draft abandonment and no premature amount status are not modeled. | U | F-01/G4 |
 | BA-F02 AC1 | QS scenario reads locked submitted quantity/evidence; BOQ, measurements and prior certified line history are absent. | P | F-01/F-02/G4 |
 | BA-F02 AC2 | `PC-IPC-UNSUPPORTED-EXCESS-DENIED` checks accepted minus consumed quantity; QS flag/explanation is absent. | P | F-01/G4 |
-| BA-F02 AC3 | `PC-IPC-CONSUMED-QUANTITY-DENIED` rejects reuse of consumed quantity. | M | F-01/G4 |
-| BA-F02 AC4 | B warning survives claim output; propagation through QS and later reads is absent. | P | F-01/G4 |
+| BA-F02 AC3 | `PC-IPC-CONSUMED-QUANTITY-DENIED` rejects reuse from a Payments-owned consumed-quantity record bound to the accepted-quantity version. | M | F-01/G4 |
+| BA-F02 AC4 | B warnings and structured conditions survive claim output and are required by the proposed IPC read shape; QS runtime propagation is absent. | P | F-01/G4 |
 | BA-F03 AC1 | Gross/net preview with separate BOQ, VO, advance, retention and other deduction lines is absent. | U | F-01/G4 |
 | BA-F03 AC2 | Adjustment base and cumulative comparison are absent. | U | F-01/G4 |
 | BA-F03 AC3 | `PC-PAYMENT-PENDING-DISPUTED-COMMITTED` keeps disputed penalty excluded while verified payment proceeds; preview display is absent. | P | F-01/P-07/G4 |
@@ -81,9 +81,9 @@ Source authority: `01_Requirements/Blueprint_Authority_User_Stories.md` BA-F01â€
 
 Task ownership trace: F-01 supplies the claim/quantity source; F-02 QS and RE sequence; F-03 Owner, transfer, status and receipt; F-04 VO eligibility; F-05 advance/retention; F-06 completion/DLP; F-07 final account. P-07 consumes an already approved penalty source. P-01 signed rule, P-02 Consultant SLA, P-03 shop rejection, P-04 NCR deadline, P-05 milestone/EOT and P-06 dispute/Owner decision remain upstream source owners and are not implemented here. G4 claim/penalty calculation, G5 payment and G6 closeout are represented only by the matrix rows marked M/P, not as completed gates.
 
-- Fixture `FX-PAYMENTS-CLOSEOUT-001`: 46 independent synthetic snapshots and 17 v2 committed transition events. `foreign.users`, projects, contracts, scoped home-company grants, effective Execution appointment, IR/IPC source records, bank facts, completion and final signatures are supplied facts. Requested action lives in `scenario.input`; `scenario.expected` is checked as an assertion, never read as authority.
+- Fixture `FX-PAYMENTS-CLOSEOUT-001`: 47 independent synthetic snapshots and 18 v2 committed transition events. `foreign.users`, projects, contracts, scoped home-company grants, effective Execution appointment, Site decision/accepted-quantity/IR source records, Payments-owned consumption, bank facts, completion and final signatures are supplied facts. Requested action lives in `scenario.input`; `scenario.expected` is checked as an assertion, never read as authority.
 - Internal schema IDs: `https://blueprint-authority.local/contracts/payments-closeout/v1` and `https://blueprint-authority.local/contracts/payments-closeout-fixture/v1`. They reference workflow-common v1 and event-envelope v2. Existing event types and closed payload alternatives are unchanged. `PaymentsCloseoutTransitionEvent`, `PaymentsCloseoutNotificationEvent`, and `PaymentsCloseoutEvent` are phase-owned derived schemas; only transition events have scenario effects. Notification schema is shape-tested, not delivery-tested.
-- Full internal `EvidenceRef` pins retain FileVersion ID, file ID, opaque object version ID, SHA-256, original scope and original owning business version. An IR pin keeps its upstream `inspection-request` owner and Contractor source company; IPC/bank pins keep their IPC owner. The evaluator checks exact known pin plus permitted project/contract relationship. It does not reinterpret upstream ownership as IPC ownership.
+- Full internal `EvidenceRef` pins retain FileVersion ID, file ID, opaque object version ID, SHA-256, original scope and original owning business version. Site submission evidence keeps its original Contractor `shop-drawing` owner and Consultant `inspection-evidence` owner, linked through the Site GradeDecision and IR inspection-evidence record. IPC/bank pins keep their IPC owner. The evaluator checks the exact known pins, link membership and permitted project/contract relationship without re-parenting evidence to the IR or IPC.
 - Proposed public OpenAPI: `contracts/openapi/phases/payments-closeout.yaml`, GET `/api/v1/contracts/{contractId}/payment-position` and the seven explicit POST commands below. Closed HTTP DTOs contain FileVersion IDs, exact business selectors and legitimate business inputs only. The future server must resolve selectors to full pins, check current authority and source state, and derive the retry fingerprint. Internal event v2 is not the public response shape. `ScopeRef.companyId` is a source scope attribute; grant home `companyId` comes from Identity. Event `attribution.organisationId` is audit metadata, not an authority predicate.
 - Integrator imports `validatePaymentsCloseoutContracts` from `contracts/scripts/validate-payments-closeout.mjs`. It accepts `{ overrideFixture?: object }` as a shallow top-level replacement and returns string errors. Standalone CLI: `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node contracts/scripts/validate-payments-closeout.mjs`. Aggregate validator/OpenAPI registration and cross-phase composition belong to serial integration, not this worktree.
 
@@ -93,7 +93,7 @@ All command paths have `/api/v1/` prefix. Their path version ID, body `target`, 
 
 | Normalized action | POST path | Closed request envelope | Synthetic action example and caller input |
 | --- | --- | --- | --- |
-| `ipc.submit` | `ipc-versions/{ipcVersionId}/commands/submit` | `IpcSubmissionEnvelope` | `PC-IPC-A-COMMITTED`: accepted `irVersion`, `claimedQuantity`, IR FileVersion ID. |
+| `ipc.submit` | `ipc-versions/{ipcVersionId}/commands/submit` | `IpcSubmissionEnvelope` | `PC-IPC-A-COMMITTED`: `irVersion`, `operativeDecisionRef`, `acceptedQuantityRef`, `workItemRef`, `unit`, `claimedQuantity`, drawing and inspection FileVersion IDs. |
 | `ipc.qs-certify` | `ipc-versions/{ipcVersionId}/commands/qs-certify` | `QsCertificationEnvelope` | `PC-QS-REDUCED-WITH-REASON-COMMITTED`: `qsQuantity`, `reductionReason`. |
 | `ipc.re-certify` | `ipc-versions/{ipcVersionId}/commands/re-certify` | `ReCertificationEnvelope` | `PC-RE-FIRST-COMMITTED`: exact current IPC selector. |
 | `ipc.owner-approve` | `ipc-versions/{ipcVersionId}/commands/owner-approve` | `OwnerApprovalEnvelope` | `PC-OWNER-INSTRUCTION-COMMITTED`: exact current IPC selector. |
@@ -101,7 +101,13 @@ All command paths have `/api/v1/` prefix. Their path version ID, body `target`, 
 | `ipc.receipt-confirm` | `ipc-versions/{ipcVersionId}/commands/confirm-receipt` | `ReceiptConfirmationEnvelope` | `PC-RECEIPT-SEPARATE-COMMITTED`: `verifiedPaymentEventId`; separate dated acknowledgement. |
 | `final-account.agree` | `final-account-versions/{finalAccountVersionId}/commands/agree` | `FinalAgreementEnvelope` | `PC-FINAL-AGREED-NOT-COMPLETE`: exact final-account version; due balance remains separate. |
 
-The standalone parity test bundles OpenAPI, validates fixture-derived public projections and examples against all seven envelopes, and rejects mismatched actions, caller authority/state, fingerprints, full internal pins and irrelevant action fields. IR and receipt event selectors are also checked against supplied source facts by the internal validator. This proves contract expressibility and shape closure, not a running route implementation.
+The standalone parity test bundles OpenAPI, validates fixture-derived public projections and examples against all seven envelopes, and rejects mismatched actions, caller authority/state, fingerprints, full internal pins and irrelevant action fields. The submission response and IPC read must carry structured Site Grade B conditions and warnings. IR, operative decision, accepted quantity and receipt event selectors are checked against supplied source facts by the internal validator. This proves contract expressibility and shape closure, not a running route implementation.
+
+### Site producer handoff
+
+Read-only producer reference: Site commit `c32b7b46e52abe5ebf2c90e8334427c199c95f6b`, `contracts/schemas/site-contracts.schema.json`, `contracts/fixtures/site.fixture.json`, `contracts/scripts/validate-site.mjs`. Site publishes `result.operativeDecisionRef` and `result.acceptedQuantityRef`; the Payments source fixture retains that `result` object. The selected immutable GradeDecision must point back to the same IR, drawing and accepted quantity; the AcceptedQuantity must point back to the same decision and IR, contract and work item. The IR scope, contract and drawing must match those links. The claim unit must equal the AcceptedQuantity unit. A/B are payable candidates; C/D cannot provide accepted quantity. The consumer retains every B condition (`description`, `responsibleCompanyId`, `status`) and all original drawing and inspection evidence pins. A rejected mismatch cannot fall through to a different decision, quantity, IR, work item, unit or evidence set.
+
+The Site source quantities are A 10 mÂ³, B 12 mÂ³ and released dependent A 3 mÂ³. The Payments synthetic snapshots mirror those values; the IDs in this fixture are independent synthetic IDs, so serial integration must use the producer's actual exact IDs and versions. `sources.consumption` is a separate Payments-owned authoritative record keyed by `acceptedQuantityRef`; absence or stale binding denies submission. The server resolves all full Site source facts and evidence from the public selectors. Contract payment period is explicit supplied contract configuration; rates and monetary formulas are outside this slice and cannot be inferred from Site quantity.
 
 ## Deliberately unresolved or outside this slice
 
@@ -113,14 +119,15 @@ Executed with `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node` (v22.23.2) in th
 
 | Command | Result |
 | --- | --- |
-| `node --test contracts/scripts/validate-payments-closeout.test.mjs` | 20 passed, 0 failed, including seven-action public parity. |
+| `node --test contracts/scripts/validate-payments-closeout.test.mjs` | 21 passed, 0 failed, including Site handoff and seven-action public parity. |
 | `node contracts/scripts/validate-payments-closeout.mjs` | Passed. |
 | `node --test contracts/scripts/validate-contracts.test.mjs` | Accepted master baseline 64 passed, 0 failed. |
 | `node contracts/scripts/validate-contracts.mjs` | Passed. |
 | `node ./contracts/node_modules/@redocly/cli/bin/cli.js lint contracts/openapi/phases/payments-closeout.yaml` | Valid, no warning. |
-| `node ./contracts/node_modules/@redocly/cli/bin/cli.js bundle contracts/openapi/phases/payments-closeout.yaml --ext json --output /tmp/pl01-parity.bundle.json` | Bundle created. |
+| `node ./contracts/node_modules/@redocly/cli/bin/cli.js bundle contracts/openapi/phases/payments-closeout.yaml --ext json --output /tmp/pl01-site-handoff.bundle.json` | Bundle created. |
 | `node ./contracts/node_modules/@redocly/cli/bin/cli.js lint contracts/openapi/v1.yaml` | Valid, existing health-route 4xx warning only. |
-| Bundled JSON OpenAPI validated with Ajv Draft 2020-12 in the focused Node test | Seven fixture-derived examples accepted; wrong action and forbidden public projections rejected for each route. |
+| Ajv Draft 2020-12 comparison of read-only Site fixture records against Payments' handoff schemas | All 6 GradeDecisions, 3 AcceptedQuantities, 6 inspection-evidence links and 6 decision results accepted. |
+| Bundled JSON OpenAPI validated with Ajv Draft 2020-12 in the focused Node test | Seven fixture-derived command examples and a conditional Site submission result accepted; wrong action, forbidden public projections and missing condition fields rejected. |
 | `git diff --check` | Exit 0. |
 
 The aggregate validator does not register this phase; its green result covers inherited contracts only. The final review SHA and worktree status are in the worker report. No shared/identity/API contract file changed relative to the base.
