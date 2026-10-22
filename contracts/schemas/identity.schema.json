@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/identity/v1",
+  "title": "Identity reference records",
+  "$defs": {
+    "Company": {
+      "type": "object",
+      "required": ["id", "label", "companyTypes", "status", "recordVersion"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "label": { "type": "string", "minLength": 1 },
+        "companyTypes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["Owner", "Consultant", "Contractor"] } },
+        "status": { "enum": ["active", "inactive"] },
+        "recordVersion": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "CustomerUser": {
+      "type": "object",
+      "required": ["id", "label", "companyId", "companyCapabilities", "status", "recordVersion"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "label": { "type": "string", "minLength": 1 },
+        "companyId": { "type": "string", "format": "uuid" },
+        "companyCapabilities": { "type": "array", "uniqueItems": true, "items": { "enum": ["COMPANY_BILLING_ADMINISTRATOR"] } },
+        "status": { "enum": ["active", "inactive"] },
+        "recordVersion": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "PlatformPrincipal": {
+      "type": "object",
+      "required": ["id", "label", "platformCapabilities", "recordVersion"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "label": { "type": "string", "minLength": 1 },
+        "platformCapabilities": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["PLATFORM_OPERATOR"] } },
+        "recordVersion": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "Role": {
+      "type": "object",
+      "required": ["id", "label", "roleFamily", "permissionIds"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "roleFamily": { "enum": ["Owner", "Consultant", "Contractor"] },
+        "permissionIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } }
+      },
+      "additionalProperties": false
+    },
+    "Permission": {
+      "type": "object",
+      "required": ["id", "label"],
+      "properties": { "id": { "type": "string", "minLength": 1 }, "label": { "type": "string", "minLength": 1 } },
+      "additionalProperties": false
+    },
+    "Session": {
+      "type": "object",
+      "required": ["opaqueReference", "principalKind", "principalId", "status", "recordVersion"],
+      "properties": {
+        "opaqueReference": { "type": "string", "minLength": 12 },
+        "principalKind": { "enum": ["customer-user", "platform-principal"] },
+        "principalId": { "type": "string", "format": "uuid" },
+        "status": { "enum": ["active", "revoked"] },
+        "recordVersion": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

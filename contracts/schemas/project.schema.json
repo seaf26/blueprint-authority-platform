@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/project/v1",
+  "title": "Project reference records",
+  "$defs": {
+    "Project": {
+      "type": "object",
+      "required": ["id", "label", "ownerCompanyId", "creatorCustomerUserId", "status", "recordVersion", "businessRevision", "settings"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "label": { "type": "string", "minLength": 1 },
+        "ownerCompanyId": { "type": "string", "format": "uuid" },
+        "creatorCustomerUserId": { "type": "string", "format": "uuid" },
+        "status": { "type": "string", "minLength": 1 },
+        "recordVersion": { "type": "integer", "minimum": 1 },
+        "businessRevision": { "type": "integer", "minimum": 1 },
+        "settings": {
+          "type": "object",
+          "required": ["settingsVersion", "timezone", "currency", "sourceRefs"],
+          "properties": {
+            "settingsVersion": { "type": "integer", "minimum": 1 },
+            "timezone": { "type": "string", "minLength": 1 },
+            "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+            "sourceRefs": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "TenderReference": {
+      "type": "object",
+      "required": ["id", "projectId", "status"],
+      "properties": { "id": { "type": "string", "format": "uuid" }, "projectId": { "type": "string", "format": "uuid" }, "status": { "type": "string", "minLength": 1 }, "awardRecommendationSubmitterCustomerUserId": { "type": "string", "format": "uuid" } },
+      "additionalProperties": false
+    },
+    "ContractReference": {
+      "type": "object",
+      "required": ["id", "projectId", "contractorCompanyId", "sourceRef", "status"],
+      "properties": { "id": { "type": "string", "format": "uuid" }, "projectId": { "type": "string", "format": "uuid" }, "contractorCompanyId": { "type": "string", "format": "uuid" }, "sourceRef": { "type": "string", "minLength": 1 }, "status": { "type": "string", "minLength": 1 } },
+      "additionalProperties": false
+    },
+    "DesignAppointmentReference": {
+      "type": "object",
+      "required": ["id", "projectId", "consultantCompanyId", "sourceAgreementRef", "sourceRef", "effectiveFrom", "effectiveUntil", "status", "authorisedRoleIds"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "projectId": { "type": "string", "format": "uuid" },
+        "consultantCompanyId": { "type": "string", "format": "uuid" },
+        "sourceAgreementRef": { "type": "string", "minLength": 1 },
+        "sourceRef": { "type": "string", "minLength": 1 },
+        "effectiveFrom": { "type": "string", "format": "date-time" },
+        "effectiveUntil": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "minLength": 1 },
+        "authorisedRoleIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } }
+      },
+      "additionalProperties": false
+    },
+    "ExecutionAppointmentReference": {
+      "type": "object",
+      "required": ["id", "projectId", "contractId", "consultantCompanyId", "sourceAgreementRef", "effectiveFrom", "effectiveUntil", "status"],
+      "properties": { "id": { "type": "string", "format": "uuid" }, "projectId": { "type": "string", "format": "uuid" }, "contractId": { "type": "string", "format": "uuid" }, "consultantCompanyId": { "type": "string", "format": "uuid" }, "sourceAgreementRef": { "type": "string", "minLength": 1 }, "effectiveFrom": { "type": "string", "format": "date-time" }, "effectiveUntil": { "type": "string", "format": "date-time" }, "status": { "type": "string", "minLength": 1 } },
+      "additionalProperties": false
+    }
+  }
+}

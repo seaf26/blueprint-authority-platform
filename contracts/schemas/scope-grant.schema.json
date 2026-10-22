@@ -1,18 +1,75 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://blueprint-authority.local/contracts/scope-grant/v1",
-  "title": "Current scoped access grant",
+  "$id": "https://blueprint-authority.local/contracts/scope-grant/v2",
+  "title": "Canonical scoped access grant",
   "type": "object",
-  "required": ["id", "actorId", "companyId", "projectId", "role", "grantVersion", "status"],
+  "required": ["id", "customerUserId", "companyId", "roleId", "permissionIds", "scope", "restrictions", "effectiveFrom", "effectiveUntil", "grantorCustomerUserId", "grantVersion", "recordVersion", "status"],
   "properties": {
     "id": { "type": "string", "format": "uuid" },
-    "actorId": { "type": "string", "format": "uuid" },
+    "customerUserId": { "type": "string", "format": "uuid" },
     "companyId": { "type": "string", "format": "uuid" },
-    "projectId": { "type": "string", "format": "uuid" },
-    "contractId": { "type": "string", "format": "uuid" },
-    "role": { "type": "string", "minLength": 1 },
+    "roleId": { "type": "string", "minLength": 1 },
+    "permissionIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+    "scope": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "companyId"],
+          "properties": { "kind": { "const": "company" }, "companyId": { "type": "string", "format": "uuid" } },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "projectId"],
+          "properties": { "kind": { "const": "project" }, "projectId": { "type": "string", "format": "uuid" } },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "projectId", "tenderId"],
+          "properties": { "kind": { "const": "tender" }, "projectId": { "type": "string", "format": "uuid" }, "tenderId": { "type": "string", "format": "uuid" } },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "projectId", "contractId"],
+          "properties": { "kind": { "const": "contract" }, "projectId": { "type": "string", "format": "uuid" }, "contractId": { "type": "string", "format": "uuid" } },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "restrictions": {
+      "type": "object",
+      "required": ["disciplines", "phases", "recordStates"],
+      "properties": {
+        "disciplines": {
+          "oneOf": [
+            { "const": ["ALL_DISCIPLINES"] },
+            { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["Architectural", "Structural", "Mechanical", "Electrical", "Plumbing"] } }
+          ]
+        },
+        "phases": {
+          "oneOf": [
+            { "const": ["ALL_PHASES"] },
+            { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["Design", "Tender", "Contracts", "Execution", "Payments"] } }
+          ]
+        },
+        "recordStates": {
+          "oneOf": [
+            { "const": ["ALL_RECORD_STATES"] },
+            { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^(?!ALL_RECORD_STATES$)[A-Za-z0-9._-]+$" } }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "effectiveFrom": { "type": "string", "format": "date-time" },
+    "effectiveUntil": { "type": "string", "format": "date-time" },
+    "grantorCustomerUserId": { "type": "string", "format": "uuid" },
     "grantVersion": { "type": "integer", "minimum": 1 },
-    "status": { "enum": ["active", "revoked"] }
+    "recordVersion": { "type": "integer", "minimum": 1 },
+    "status": { "enum": ["active", "revoked"] },
+    "revokedAt": { "type": "string", "format": "date-time" }
   },
   "additionalProperties": false
 }

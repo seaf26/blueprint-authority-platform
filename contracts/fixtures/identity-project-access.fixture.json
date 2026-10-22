@@ -1,0 +1,1576 @@
+{
+  "fixtureId": "FX-IDENTITY-PROJECT-ACCESS-001",
+  "schemaVersion": 1,
+  "synthetic": true,
+  "clock": {
+    "now": "2026-10-23T12:00:00+03:00",
+    "timezone": "Africa/Cairo"
+  },
+  "projectionGeneration": 7,
+  "provenance": {
+    "tasks": [
+      "PL-01.1",
+      "PL-01.3",
+      "PL-01.4A",
+      "PL-01.4C"
+    ],
+    "decisions": [
+      "DEC-24"
+    ],
+    "sourceCriteria": [
+      "BA-C01 AC3-4",
+      "BA-C02 AC2-5/AC7",
+      "BA-C03 AC1-2/AC6",
+      "BA-C09 AC3-4"
+    ]
+  },
+  "companies": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "label": "Synthetic Owner O1",
+      "companyTypes": [
+        "Owner"
+      ],
+      "status": "active",
+      "recordVersion": 1
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "label": "Synthetic Consultant C1",
+      "companyTypes": [
+        "Consultant"
+      ],
+      "status": "active",
+      "recordVersion": 1
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000003",
+      "label": "Synthetic Contractor A",
+      "companyTypes": [
+        "Contractor"
+      ],
+      "status": "active",
+      "recordVersion": 1
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000004",
+      "label": "Synthetic Contractor B",
+      "companyTypes": [
+        "Contractor"
+      ],
+      "status": "active",
+      "recordVersion": 1
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000005",
+      "label": "Synthetic Owner O2",
+      "companyTypes": [
+        "Owner"
+      ],
+      "status": "active",
+      "recordVersion": 1
+    }
+  ],
+  "customerUsers": [
+    {
+      "id": "10000000-0000-0000-0000-000000000001",
+      "label": "Synthetic Owner O1 CEO",
+      "companyId": "00000000-0000-0000-0000-000000000001",
+      "status": "active",
+      "recordVersion": 1,
+      "companyCapabilities": []
+    },
+    {
+      "id": "10000000-0000-0000-0000-000000000002",
+      "label": "Synthetic Consultant C1 Architect",
+      "companyId": "00000000-0000-0000-0000-000000000002",
+      "status": "active",
+      "recordVersion": 1,
+      "companyCapabilities": []
+    },
+    {
+      "id": "10000000-0000-0000-0000-000000000003",
+      "label": "Synthetic Contractor A Engineer",
+      "companyId": "00000000-0000-0000-0000-000000000003",
+      "status": "active",
+      "recordVersion": 1,
+      "companyCapabilities": []
+    },
+    {
+      "id": "10000000-0000-0000-0000-000000000004",
+      "label": "Synthetic Contractor B Engineer",
+      "companyId": "00000000-0000-0000-0000-000000000004",
+      "status": "active",
+      "recordVersion": 1,
+      "companyCapabilities": []
+    },
+    {
+      "id": "10000000-0000-0000-0000-000000000005",
+      "label": "Synthetic Owner O2 PM",
+      "companyId": "00000000-0000-0000-0000-000000000005",
+      "status": "active",
+      "recordVersion": 1,
+      "companyCapabilities": []
+    },
+    {
+      "id": "10000000-0000-0000-0000-000000000006",
+      "label": "Synthetic O1 Billing Administrator",
+      "companyId": "00000000-0000-0000-0000-000000000001",
+      "status": "active",
+      "recordVersion": 1,
+      "companyCapabilities": [
+        "COMPANY_BILLING_ADMINISTRATOR"
+      ]
+    },
+    {
+      "id": "10000000-0000-0000-0000-000000000007",
+      "label": "Synthetic O1 Admin Steward",
+      "companyId": "00000000-0000-0000-0000-000000000001",
+      "status": "active",
+      "recordVersion": 1,
+      "companyCapabilities": []
+    },
+    {
+      "id": "10000000-0000-0000-0000-000000000008",
+      "label": "Synthetic O2 Admin Steward",
+      "companyId": "00000000-0000-0000-0000-000000000005",
+      "status": "active",
+      "recordVersion": 1,
+      "companyCapabilities": []
+    }
+  ],
+  "platformPrincipals": [
+    {
+      "id": "11000000-0000-0000-0000-000000000001",
+      "label": "Synthetic Platform Operator",
+      "platformCapabilities": [
+        "PLATFORM_OPERATOR"
+      ],
+      "recordVersion": 1
+    }
+  ],
+  "roles": [
+    {
+      "id": "role-owner-ceo",
+      "label": "Owner CEO",
+      "roleFamily": "Owner",
+      "permissionIds": [
+        "project.read",
+        "contract.read",
+        "tender.award.approve",
+        "contract.list"
+      ]
+    },
+    {
+      "id": "role-consultant-discipline-engineer",
+      "label": "Consultant Discipline Engineer",
+      "roleFamily": "Consultant",
+      "permissionIds": [
+        "project.read",
+        "design.workspace.read"
+      ]
+    },
+    {
+      "id": "role-contractor-site-engineer",
+      "label": "Contractor Site Engineer",
+      "roleFamily": "Contractor",
+      "permissionIds": [
+        "contract.read",
+        "contract.list"
+      ]
+    },
+    {
+      "id": "role-contractor-director",
+      "label": "Contractor Director",
+      "roleFamily": "Contractor",
+      "permissionIds": [
+        "contract.read"
+      ]
+    },
+    {
+      "id": "role-execution-resident-engineer",
+      "label": "Execution Consultant Resident Engineer",
+      "roleFamily": "Consultant",
+      "permissionIds": [
+        "contract.read"
+      ]
+    }
+  ],
+  "permissions": [
+    {
+      "id": "project.read",
+      "label": "Read permitted project"
+    },
+    {
+      "id": "contract.read",
+      "label": "Read permitted contract"
+    },
+    {
+      "id": "design.workspace.read",
+      "label": "Read permitted design workspace"
+    },
+    {
+      "id": "tender.award.approve",
+      "label": "Approve an eligible award recommendation"
+    },
+    {
+      "id": "contract.list",
+      "label": "List permitted contracts"
+    }
+  ],
+  "sessions": [
+    {
+      "opaqueReference": "srv-session-owner-o1-001",
+      "principalKind": "customer-user",
+      "principalId": "10000000-0000-0000-0000-000000000001",
+      "status": "active",
+      "recordVersion": 1
+    }
+  ],
+  "projects": [
+    {
+      "id": "20000000-0000-0000-0000-000000000001",
+      "label": "Synthetic Project P1",
+      "ownerCompanyId": "00000000-0000-0000-0000-000000000001",
+      "creatorCustomerUserId": "10000000-0000-0000-0000-000000000001",
+      "status": "active",
+      "recordVersion": 3,
+      "businessRevision": 5,
+      "settings": {
+        "settingsVersion": 2,
+        "timezone": "Africa/Cairo",
+        "currency": "EGP",
+        "sourceRefs": [
+          "PRJ-01 v1",
+          "BA-C09 AC1"
+        ]
+      }
+    },
+    {
+      "id": "20000000-0000-0000-0000-000000000002",
+      "label": "Synthetic Project P2",
+      "ownerCompanyId": "00000000-0000-0000-0000-000000000005",
+      "creatorCustomerUserId": "10000000-0000-0000-0000-000000000005",
+      "status": "active",
+      "recordVersion": 1,
+      "businessRevision": 1,
+      "settings": {
+        "settingsVersion": 1,
+        "timezone": "Africa/Cairo",
+        "currency": "EGP",
+        "sourceRefs": [
+          "PRJ-01 v1",
+          "BA-C09 AC1"
+        ]
+      }
+    }
+  ],
+  "foreignReferences": {
+    "tenders": [
+      {
+        "id": "21000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-0000-0000-000000000001",
+        "status": "closed",
+        "awardRecommendationSubmitterCustomerUserId": "10000000-0000-0000-0000-000000000001"
+      }
+    ],
+    "contracts": [
+      {
+        "id": "22000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-0000-0000-000000000001",
+        "contractorCompanyId": "00000000-0000-0000-0000-000000000003",
+        "status": "active",
+        "sourceRef": "contract:K1"
+      },
+      {
+        "id": "22000000-0000-0000-0000-000000000002",
+        "projectId": "20000000-0000-0000-0000-000000000001",
+        "contractorCompanyId": "00000000-0000-0000-0000-000000000004",
+        "status": "active",
+        "sourceRef": "contract:K2"
+      }
+    ],
+    "designAppointments": [
+      {
+        "id": "23000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-0000-0000-000000000001",
+        "consultantCompanyId": "00000000-0000-0000-0000-000000000002",
+        "sourceAgreementRef": "agreement:synthetic-p1-c1",
+        "effectiveFrom": "2026-10-01T00:00:00+03:00",
+        "effectiveUntil": "2026-12-31T23:59:00+03:00",
+        "status": "effective",
+        "authorisedRoleIds": [
+          "role-consultant-discipline-engineer"
+        ],
+        "sourceRef": "appointment:DA-P1-C1"
+      }
+    ],
+    "executionAppointments": [
+      {
+        "id": "24000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-0000-0000-000000000001",
+        "consultantCompanyId": "00000000-0000-0000-0000-000000000002",
+        "sourceAgreementRef": "agreement:synthetic-execution-p1-c1",
+        "status": "effective",
+        "effectiveFrom": "2026-10-01T00:00:00+03:00",
+        "effectiveUntil": "2026-12-31T23:59:00+03:00",
+        "contractId": "22000000-0000-0000-0000-000000000001"
+      }
+    ]
+  },
+  "grants": [
+    {
+      "id": "30000000-0000-0000-0000-000000000001",
+      "customerUserId": "10000000-0000-0000-0000-000000000001",
+      "companyId": "00000000-0000-0000-0000-000000000001",
+      "roleId": "role-owner-ceo",
+      "permissionIds": [
+        "project.read",
+        "contract.read",
+        "contract.list"
+      ],
+      "scope": {
+        "kind": "project",
+        "projectId": "20000000-0000-0000-0000-000000000001"
+      },
+      "restrictions": {
+        "disciplines": [
+          "ALL_DISCIPLINES"
+        ],
+        "phases": [
+          "ALL_PHASES"
+        ],
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-12-31T23:59:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-0000-0000-000000000007",
+      "grantVersion": 2,
+      "recordVersion": 3,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-0000-0000-000000000002",
+      "customerUserId": "10000000-0000-0000-0000-000000000002",
+      "companyId": "00000000-0000-0000-0000-000000000002",
+      "roleId": "role-consultant-discipline-engineer",
+      "permissionIds": [
+        "project.read",
+        "design.workspace.read"
+      ],
+      "scope": {
+        "kind": "project",
+        "projectId": "20000000-0000-0000-0000-000000000001"
+      },
+      "restrictions": {
+        "disciplines": [
+          "Architectural"
+        ],
+        "phases": [
+          "Design"
+        ],
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-12-31T23:59:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-0000-0000-000000000007",
+      "grantVersion": 1,
+      "recordVersion": 1,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-0000-0000-000000000003",
+      "customerUserId": "10000000-0000-0000-0000-000000000003",
+      "companyId": "00000000-0000-0000-0000-000000000003",
+      "roleId": "role-contractor-site-engineer",
+      "permissionIds": [
+        "contract.read",
+        "contract.list"
+      ],
+      "scope": {
+        "kind": "contract",
+        "projectId": "20000000-0000-0000-0000-000000000001",
+        "contractId": "22000000-0000-0000-0000-000000000001"
+      },
+      "restrictions": {
+        "disciplines": [
+          "ALL_DISCIPLINES"
+        ],
+        "phases": [
+          "Execution"
+        ],
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-12-31T23:59:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-0000-0000-000000000007",
+      "grantVersion": 1,
+      "recordVersion": 1,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-0000-0000-000000000004",
+      "customerUserId": "10000000-0000-0000-0000-000000000004",
+      "companyId": "00000000-0000-0000-0000-000000000004",
+      "roleId": "role-contractor-site-engineer",
+      "permissionIds": [
+        "contract.read"
+      ],
+      "scope": {
+        "kind": "contract",
+        "projectId": "20000000-0000-0000-0000-000000000001",
+        "contractId": "22000000-0000-0000-0000-000000000002"
+      },
+      "restrictions": {
+        "disciplines": [
+          "ALL_DISCIPLINES"
+        ],
+        "phases": [
+          "Execution"
+        ],
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-12-31T23:59:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-0000-0000-000000000007",
+      "grantVersion": 1,
+      "recordVersion": 1,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-0000-0000-000000000005",
+      "customerUserId": "10000000-0000-0000-0000-000000000001",
+      "companyId": "00000000-0000-0000-0000-000000000001",
+      "roleId": "role-owner-ceo",
+      "permissionIds": [
+        "project.read"
+      ],
+      "scope": {
+        "kind": "project",
+        "projectId": "20000000-0000-0000-0000-000000000001"
+      },
+      "restrictions": {
+        "disciplines": [
+          "ALL_DISCIPLINES"
+        ],
+        "phases": [
+          "ALL_PHASES"
+        ],
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-09-01T00:00:00+03:00",
+      "effectiveUntil": "2026-10-22T23:59:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-0000-0000-000000000007",
+      "grantVersion": 1,
+      "recordVersion": 2,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-0000-0000-000000000006",
+      "customerUserId": "10000000-0000-0000-0000-000000000003",
+      "companyId": "00000000-0000-0000-0000-000000000003",
+      "roleId": "role-contractor-site-engineer",
+      "permissionIds": [
+        "contract.read",
+        "contract.list"
+      ],
+      "scope": {
+        "kind": "contract",
+        "projectId": "20000000-0000-0000-0000-000000000001",
+        "contractId": "22000000-0000-0000-0000-000000000001"
+      },
+      "restrictions": {
+        "disciplines": [
+          "ALL_DISCIPLINES"
+        ],
+        "phases": [
+          "Execution"
+        ],
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-12-31T23:59:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-0000-0000-000000000007",
+      "grantVersion": 2,
+      "recordVersion": 2,
+      "status": "revoked",
+      "revokedAt": "2026-10-22T10:00:00+03:00"
+    },
+    {
+      "id": "30000000-0000-0000-0000-000000000007",
+      "customerUserId": "10000000-0000-0000-0000-000000000002",
+      "companyId": "00000000-0000-0000-0000-000000000002",
+      "roleId": "role-consultant-discipline-engineer",
+      "permissionIds": [
+        "project.read",
+        "design.workspace.read"
+      ],
+      "scope": {
+        "kind": "project",
+        "projectId": "20000000-0000-0000-0000-000000000002"
+      },
+      "restrictions": {
+        "disciplines": [
+          "Structural"
+        ],
+        "phases": [
+          "Design"
+        ],
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-12-31T23:59:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-0000-0000-000000000008",
+      "grantVersion": 1,
+      "recordVersion": 1,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-0000-0000-000000000008",
+      "customerUserId": "10000000-0000-0000-0000-000000000001",
+      "companyId": "00000000-0000-0000-0000-000000000001",
+      "roleId": "role-owner-ceo",
+      "permissionIds": [
+        "project.read"
+      ],
+      "scope": {
+        "kind": "project",
+        "projectId": "20000000-0000-0000-0000-000000000001"
+      },
+      "restrictions": {
+        "disciplines": [
+          "ALL_DISCIPLINES"
+        ],
+        "phases": [
+          "ALL_PHASES"
+        ],
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-20T00:00:00+03:00",
+      "effectiveUntil": "2026-12-31T23:59:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-0000-0000-000000000007",
+      "grantVersion": 3,
+      "recordVersion": 4,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-0000-0000-000000000009",
+      "customerUserId": "10000000-0000-0000-0000-000000000001",
+      "companyId": "00000000-0000-0000-0000-000000000001",
+      "roleId": "role-owner-ceo",
+      "permissionIds": [
+        "tender.award.approve"
+      ],
+      "scope": {
+        "kind": "tender",
+        "projectId": "20000000-0000-0000-0000-000000000001",
+        "tenderId": "21000000-0000-0000-0000-000000000001"
+      },
+      "restrictions": {
+        "disciplines": [
+          "ALL_DISCIPLINES"
+        ],
+        "phases": [
+          "Tender"
+        ],
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-12-31T23:59:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-0000-0000-000000000007",
+      "grantVersion": 1,
+      "recordVersion": 1,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-0000-0000-000000000010",
+      "customerUserId": "10000000-0000-0000-0000-000000000002",
+      "companyId": "00000000-0000-0000-0000-000000000002",
+      "roleId": "role-execution-resident-engineer",
+      "permissionIds": [
+        "contract.read"
+      ],
+      "scope": {
+        "kind": "contract",
+        "projectId": "20000000-0000-0000-0000-000000000001",
+        "contractId": "22000000-0000-0000-0000-000000000001"
+      },
+      "restrictions": {
+        "disciplines": [
+          "ALL_DISCIPLINES"
+        ],
+        "phases": [
+          "Execution"
+        ],
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-12-31T23:59:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-0000-0000-000000000007",
+      "grantVersion": 1,
+      "recordVersion": 1,
+      "status": "active"
+    }
+  ],
+  "accessSnapshots": [
+    {
+      "id": "SNAP-CURRENT-OWNER-P1",
+      "principalKind": "customer-user",
+      "principalId": "10000000-0000-0000-0000-000000000001",
+      "capturedAt": "2026-10-23T11:59:00+03:00",
+      "projectionGeneration": 7,
+      "authorityState": "current",
+      "grantIds": [
+        "30000000-0000-0000-0000-000000000001",
+        "30000000-0000-0000-0000-000000000009"
+      ]
+    },
+    {
+      "id": "SNAP-ABSENT-A",
+      "principalKind": "customer-user",
+      "principalId": "10000000-0000-0000-0000-000000000003",
+      "capturedAt": "2026-10-23T11:59:00+03:00",
+      "projectionGeneration": 7,
+      "authorityState": "current",
+      "grantIds": []
+    },
+    {
+      "id": "SNAP-EXPIRED-OWNER",
+      "principalKind": "customer-user",
+      "principalId": "10000000-0000-0000-0000-000000000001",
+      "capturedAt": "2026-10-23T11:59:00+03:00",
+      "projectionGeneration": 7,
+      "authorityState": "current",
+      "grantIds": [
+        "30000000-0000-0000-0000-000000000005"
+      ]
+    },
+    {
+      "id": "SNAP-REVOKED-A",
+      "principalKind": "customer-user",
+      "principalId": "10000000-0000-0000-0000-000000000003",
+      "capturedAt": "2026-10-23T11:59:00+03:00",
+      "projectionGeneration": 7,
+      "authorityState": "current",
+      "grantIds": [
+        "30000000-0000-0000-0000-000000000006"
+      ]
+    },
+    {
+      "id": "SNAP-CURRENT-A-K1",
+      "principalKind": "customer-user",
+      "principalId": "10000000-0000-0000-0000-000000000003",
+      "capturedAt": "2026-10-23T11:59:00+03:00",
+      "projectionGeneration": 7,
+      "authorityState": "current",
+      "grantIds": [
+        "30000000-0000-0000-0000-000000000003"
+      ]
+    },
+    {
+      "id": "SNAP-CURRENT-C1-P1",
+      "principalKind": "customer-user",
+      "principalId": "10000000-0000-0000-0000-000000000002",
+      "capturedAt": "2026-10-23T11:59:00+03:00",
+      "projectionGeneration": 7,
+      "authorityState": "current",
+      "grantIds": [
+        "30000000-0000-0000-0000-000000000002"
+      ]
+    },
+    {
+      "id": "SNAP-CURRENT-C1-P2",
+      "principalKind": "customer-user",
+      "principalId": "10000000-0000-0000-0000-000000000002",
+      "capturedAt": "2026-10-23T11:59:00+03:00",
+      "projectionGeneration": 7,
+      "authorityState": "current",
+      "grantIds": [
+        "30000000-0000-0000-0000-000000000007"
+      ]
+    },
+    {
+      "id": "SNAP-CURRENT-C1-DUAL",
+      "principalKind": "customer-user",
+      "principalId": "10000000-0000-0000-0000-000000000002",
+      "capturedAt": "2026-10-23T11:59:00+03:00",
+      "projectionGeneration": 7,
+      "authorityState": "current",
+      "grantIds": [
+        "30000000-0000-0000-0000-000000000002",
+        "30000000-0000-0000-0000-000000000007"
+      ]
+    },
+    {
+      "id": "SNAP-BILLING",
+      "principalKind": "customer-user",
+      "principalId": "10000000-0000-0000-0000-000000000006",
+      "capturedAt": "2026-10-23T11:59:00+03:00",
+      "projectionGeneration": 7,
+      "authorityState": "current",
+      "grantIds": []
+    },
+    {
+      "id": "SNAP-PLATFORM",
+      "principalKind": "platform-principal",
+      "principalId": "11000000-0000-0000-0000-000000000001",
+      "capturedAt": "2026-10-23T11:59:00+03:00",
+      "projectionGeneration": 7,
+      "authorityState": "current",
+      "grantIds": []
+    },
+    {
+      "id": "SNAP-STALE-REVOKED-A",
+      "principalKind": "customer-user",
+      "principalId": "10000000-0000-0000-0000-000000000003",
+      "capturedAt": "2026-10-22T09:00:00+03:00",
+      "projectionGeneration": 6,
+      "authorityState": "stale",
+      "grantIds": [
+        "30000000-0000-0000-0000-000000000006"
+      ]
+    },
+    {
+      "id": "SNAP-INDEPENDENT-OWNER",
+      "principalKind": "customer-user",
+      "principalId": "10000000-0000-0000-0000-000000000001",
+      "capturedAt": "2026-10-23T11:59:00+03:00",
+      "projectionGeneration": 7,
+      "authorityState": "current",
+      "grantIds": [
+        "30000000-0000-0000-0000-000000000008"
+      ]
+    },
+    {
+      "id": "SNAP-CURRENT-A-REVOKED-PLUS-VALID",
+      "principalKind": "customer-user",
+      "principalId": "10000000-0000-0000-0000-000000000003",
+      "capturedAt": "2026-10-23T11:59:00+03:00",
+      "projectionGeneration": 7,
+      "authorityState": "current",
+      "grantIds": [
+        "30000000-0000-0000-0000-000000000006",
+        "30000000-0000-0000-0000-000000000003"
+      ]
+    },
+    {
+      "id": "SNAP-CURRENT-C1-EXEC-K1",
+      "principalKind": "customer-user",
+      "principalId": "10000000-0000-0000-0000-000000000002",
+      "capturedAt": "2026-10-23T11:59:00+03:00",
+      "projectionGeneration": 7,
+      "authorityState": "current",
+      "grantIds": [
+        "30000000-0000-0000-0000-000000000010"
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "SC-CURRENT-MATCHING-GRANT-ALLOWED",
+      "sourceRefs": [
+        "BA-C02 AC2"
+      ],
+      "given": "O1 has a current matching P1 grant",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1",
+        "action": "project.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "reason": "current matching grant",
+        "forbiddenDisclosures": [
+          "contract-list"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [
+            "20000000-0000-0000-0000-000000000001"
+          ],
+          "contractIds": [],
+          "sourceReferences": [],
+          "counts": {}
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-ABSENT-GRANT-DENIED",
+      "sourceRefs": [
+        "BA-C02 AC3"
+      ],
+      "given": "Contractor A has no snapshot grant",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000003",
+        "snapshotId": "SNAP-ABSENT-A",
+        "action": "project.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001"
+      },
+      "expected": {
+        "outcome": "denied",
+        "reason": "absent grant",
+        "forbiddenDisclosures": [
+          "project-detail"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [],
+          "sourceReferences": [],
+          "counts": {}
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-EXPIRED-GRANT-DENIED",
+      "sourceRefs": [
+        "BA-C02 AC3"
+      ],
+      "given": "The tested grant expired before the fixed clock",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-EXPIRED-OWNER",
+        "action": "project.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001"
+      },
+      "expected": {
+        "outcome": "denied",
+        "reason": "expired grant",
+        "forbiddenDisclosures": [
+          "project-detail"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [],
+          "sourceReferences": [],
+          "counts": {}
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-REVOKED-GRANT-DENIED",
+      "sourceRefs": [
+        "BA-C02 AC4"
+      ],
+      "given": "The tested K1 grant is revoked",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000003",
+        "snapshotId": "SNAP-REVOKED-A",
+        "action": "contract.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001",
+        "requestedContractId": "22000000-0000-0000-0000-000000000001"
+      },
+      "expected": {
+        "outcome": "denied",
+        "reason": "revoked grant",
+        "forbiddenDisclosures": [
+          "contract-detail",
+          "source-reference"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [],
+          "sourceReferences": [],
+          "counts": {}
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-MISMATCHED-GRANT-DENIED",
+      "sourceRefs": [
+        "BA-C02 AC5"
+      ],
+      "given": "Consultant C1 has a P2 Structural grant only",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000002",
+        "snapshotId": "SNAP-CURRENT-C1-P2",
+        "action": "design.workspace.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "phase": "Design"
+      },
+      "expected": {
+        "outcome": "denied",
+        "reason": "wrong project scope",
+        "forbiddenDisclosures": [
+          "project-detail",
+          "source-reference"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [],
+          "sourceReferences": [],
+          "counts": {}
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-CONTRACTOR-A-K1-ALLOWED",
+      "sourceRefs": [
+        "BA-C03 AC1"
+      ],
+      "given": "Contractor A requests its own K1",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000003",
+        "snapshotId": "SNAP-CURRENT-A-K1",
+        "action": "contract.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001",
+        "requestedContractId": "22000000-0000-0000-0000-000000000001",
+        "phase": "Execution"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "reason": "own contract scope",
+        "forbiddenDisclosures": [
+          "contract-list"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [
+            "22000000-0000-0000-0000-000000000001"
+          ],
+          "sourceReferences": [
+            "contract:K1"
+          ],
+          "counts": {}
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-CONTRACTOR-A-K2-DENIED",
+      "sourceRefs": [
+        "BA-C03 AC1"
+      ],
+      "given": "Contractor A guesses Contractor B K2",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000003",
+        "snapshotId": "SNAP-CURRENT-A-K1",
+        "action": "contract.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001",
+        "requestedContractId": "22000000-0000-0000-0000-000000000002",
+        "phase": "Execution"
+      },
+      "expected": {
+        "outcome": "denied",
+        "reason": "contractor isolation",
+        "forbiddenDisclosures": [
+          "contract-detail",
+          "source-reference"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [],
+          "sourceReferences": [],
+          "counts": {}
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-CONTRACTOR-A-K1-LIST-FILTERED",
+      "sourceRefs": [
+        "BA-C03 AC1"
+      ],
+      "given": "Contractor A requests its permitted contract list while rival K2 exists in the same project",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000003",
+        "snapshotId": "SNAP-CURRENT-A-K1",
+        "action": "contract.list",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001",
+        "phase": "Execution"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "reason": "filtered own-contract list and count",
+        "forbiddenDisclosures": [
+          "contract-detail"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [
+            "22000000-0000-0000-0000-000000000001"
+          ],
+          "sourceReferences": [
+            "contract:K1"
+          ],
+          "counts": {
+            "contracts": 1
+          }
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-OWNER-CROSS-COMPANY-ALLOWED",
+      "sourceRefs": [
+        "BA-C03 AC2"
+      ],
+      "given": "Owner O1 has a relevant P1 role across contractor records",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1",
+        "action": "contract.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001",
+        "requestedContractId": "22000000-0000-0000-0000-000000000001"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "reason": "explicit owner project grant",
+        "forbiddenDisclosures": [
+          "contract-list"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [
+            "22000000-0000-0000-0000-000000000001"
+          ],
+          "sourceReferences": [
+            "contract:K1"
+          ],
+          "counts": {}
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-CONSULTANT-CROSS-COMPANY-ALLOWED",
+      "sourceRefs": [
+        "BA-C03 AC2",
+        "BA-C09 AC3"
+      ],
+      "given": "C1 has a matching P1 Architectural grant and effective Design appointment",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000002",
+        "snapshotId": "SNAP-CURRENT-C1-P1",
+        "action": "design.workspace.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001",
+        "discipline": "Architectural",
+        "phase": "Design"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "reason": "appointed consultant with named-user grant",
+        "forbiddenDisclosures": [
+          "contract-list"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [
+            "20000000-0000-0000-0000-000000000001"
+          ],
+          "contractIds": [],
+          "sourceReferences": [
+            "appointment:DA-P1-C1"
+          ],
+          "counts": {}
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-DESIGN-APPOINTMENT-MISSING-DENIED",
+      "sourceRefs": [
+        "BA-C09 AC4"
+      ],
+      "given": "C1 has a P2 grant but no effective P2 Design appointment",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000002",
+        "snapshotId": "SNAP-CURRENT-C1-P2",
+        "action": "design.workspace.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000002",
+        "discipline": "Structural",
+        "phase": "Design"
+      },
+      "expected": {
+        "outcome": "denied",
+        "reason": "effective Design appointment absent",
+        "forbiddenDisclosures": [
+          "project-detail",
+          "source-reference"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [],
+          "sourceReferences": [],
+          "counts": {}
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-DESIGN-GRANT-MISSING-DENIED",
+      "sourceRefs": [
+        "BA-C09 AC4"
+      ],
+      "given": "C1 has an effective P1 appointment but no Structural P1 grant",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000002",
+        "snapshotId": "SNAP-CURRENT-C1-P1",
+        "action": "design.workspace.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "phase": "Design"
+      },
+      "expected": {
+        "outcome": "denied",
+        "reason": "named-user scope absent",
+        "forbiddenDisclosures": [
+          "project-detail"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [],
+          "sourceReferences": [],
+          "counts": {}
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-SCOPE-TUPLE-NOT-COMBINED-DENIED",
+      "sourceRefs": [
+        "BA-C02 AC5"
+      ],
+      "given": "C1 holds Architectural/P1 and Structural/P2 grants in the same current snapshot",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000002",
+        "snapshotId": "SNAP-CURRENT-C1-DUAL",
+        "action": "design.workspace.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001",
+        "discipline": "Structural",
+        "phase": "Design"
+      },
+      "expected": {
+        "outcome": "denied",
+        "reason": "grant tuples cannot be recombined",
+        "forbiddenDisclosures": [
+          "project-detail",
+          "source-reference"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [],
+          "sourceReferences": [],
+          "counts": {}
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-BILLING-ONLY-DENIED",
+      "sourceRefs": [
+        "BA-C02 AC7",
+        "DEC-24"
+      ],
+      "given": "Billing administrator has no project grant",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000006",
+        "snapshotId": "SNAP-BILLING",
+        "action": "tender.award.approve",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001"
+      },
+      "expected": {
+        "outcome": "denied",
+        "reason": "billing is not a construction role",
+        "forbiddenDisclosures": [
+          "project-detail"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [],
+          "sourceReferences": [],
+          "counts": {}
+        }
+      },
+      "exampleKind": "mutation-contract-only"
+    },
+    {
+      "id": "SC-PLATFORM-ONLY-DENIED",
+      "sourceRefs": [
+        "BA-C02 AC7",
+        "DEC-24"
+      ],
+      "given": "Platform Operator is a separate principal with no customer grant",
+      "input": {
+        "principalKind": "platform-principal",
+        "principalId": "11000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-PLATFORM",
+        "action": "project.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001"
+      },
+      "expected": {
+        "outcome": "denied",
+        "reason": "platform privilege does not confer project access",
+        "forbiddenDisclosures": [
+          "project-detail",
+          "contract-list"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [],
+          "sourceReferences": [],
+          "counts": {}
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-STALE-GRANT-REVOKED-DENIED",
+      "sourceRefs": [
+        "BA-C02 AC4"
+      ],
+      "given": "A stale snapshot names a later-revoked K1 grant",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000003",
+        "snapshotId": "SNAP-STALE-REVOKED-A",
+        "action": "contract.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001",
+        "requestedContractId": "22000000-0000-0000-0000-000000000001"
+      },
+      "expected": {
+        "outcome": "denied",
+        "reason": "stale snapshot cannot restore revoked grant",
+        "forbiddenDisclosures": [
+          "contract-detail",
+          "source-reference"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [],
+          "sourceReferences": [],
+          "counts": {}
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-INDEPENDENT-GRANT-ALLOWED",
+      "sourceRefs": [
+        "BA-C03 AC6"
+      ],
+      "given": "O1 has an independent current P1 grant",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-INDEPENDENT-OWNER",
+        "action": "project.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "reason": "independent valid grant remains governed independently",
+        "forbiddenDisclosures": [
+          "contract-list"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [
+            "20000000-0000-0000-0000-000000000001"
+          ],
+          "contractIds": [],
+          "sourceReferences": [],
+          "counts": {}
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-OWN-RECOMMENDATION-DUTY-DENIED",
+      "sourceRefs": [
+        "BA-C02 AC6",
+        "BA-C03 AC5",
+        "BA-T15"
+      ],
+      "given": "O1 holds a permissive award role but submitted the same recommendation",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1",
+        "action": "tender.award.approve",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001",
+        "requestedTenderId": "21000000-0000-0000-0000-000000000001",
+        "phase": "Tender"
+      },
+      "expected": {
+        "outcome": "denied",
+        "reason": "applicable own-recommendation separation-of-duties denial",
+        "forbiddenDisclosures": [
+          "source-reference"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [],
+          "sourceReferences": [],
+          "counts": {}
+        }
+      },
+      "exampleKind": "mutation-contract-only"
+    },
+    {
+      "id": "SC-REVOKED-WITH-INDEPENDENT-A-ALLOWED",
+      "exampleKind": "checked-reference-read",
+      "sourceRefs": [
+        "BA-C02 AC4-5"
+      ],
+      "given": "The current snapshot contains revoked G1 and independently valid G2 for Contractor A on K1",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000003",
+        "snapshotId": "SNAP-CURRENT-A-REVOKED-PLUS-VALID",
+        "action": "contract.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001",
+        "requestedContractId": "22000000-0000-0000-0000-000000000001",
+        "phase": "Execution"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "reason": "independent matching G2 remains effective",
+        "forbiddenDisclosures": [
+          "contract-list"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [
+            "22000000-0000-0000-0000-000000000001"
+          ],
+          "sourceReferences": [
+            "contract:K1"
+          ],
+          "counts": {}
+        }
+      }
+    },
+    {
+      "id": "SC-BILLING-ONLY-PROJECT-READ-DENIED",
+      "sourceRefs": [
+        "BA-C02 AC7",
+        "DEC-24"
+      ],
+      "given": "A Company Billing Administrator has an explicit billing capability but no project-content grant",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000006",
+        "snapshotId": "SNAP-BILLING",
+        "action": "project.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001"
+      },
+      "expected": {
+        "outcome": "denied",
+        "reason": "company billing capability is not project-content access",
+        "forbiddenDisclosures": [
+          "project-detail",
+          "contract-list"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [],
+          "sourceReferences": [],
+          "counts": {}
+        }
+      },
+      "exampleKind": "checked-reference-read"
+    },
+    {
+      "id": "SC-OWNER-K1-K2-LIST-ALLOWED",
+      "exampleKind": "checked-reference-read",
+      "sourceRefs": [
+        "BA-C03 AC2"
+      ],
+      "given": "An explicitly authorised Owner project grant lists both contractors in P1",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1",
+        "action": "contract.list",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "reason": "Owner project portfolio read across the two contracts",
+        "forbiddenDisclosures": [
+          "contract-detail"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [
+            "22000000-0000-0000-0000-000000000001",
+            "22000000-0000-0000-0000-000000000002"
+          ],
+          "sourceReferences": [
+            "contract:K1",
+            "contract:K2"
+          ],
+          "counts": {
+            "contracts": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "SC-EXECUTION-CONSULTANT-CROSS-COMPANY-K1-ALLOWED",
+      "exampleKind": "checked-reference-read",
+      "sourceRefs": [
+        "BA-C03 AC2"
+      ],
+      "given": "C1 has a separate effective Execution appointment and exact K1 grant despite Contractor A owning K1",
+      "input": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000002",
+        "snapshotId": "SNAP-CURRENT-C1-EXEC-K1",
+        "action": "contract.read",
+        "requestedProjectId": "20000000-0000-0000-0000-000000000001",
+        "requestedContractId": "22000000-0000-0000-0000-000000000001",
+        "phase": "Execution"
+      },
+      "expected": {
+        "outcome": "allowed",
+        "reason": "appointed Execution Consultant with matching K1 grant",
+        "forbiddenDisclosures": [
+          "contract-list"
+        ],
+        "forbiddenEffects": [
+          "no business transition",
+          "no committed business event"
+        ],
+        "declaredResponse": {
+          "projectIds": [],
+          "contractIds": [
+            "22000000-0000-0000-0000-000000000001"
+          ],
+          "sourceReferences": [
+            "contract:K1"
+          ],
+          "counts": {}
+        }
+      }
+    }
+  ],
+  "unresolvedDependencies": [
+    "Effective-time equality semantics are unresolved.",
+    "Unspecified inheritance and broad-scope policy remain unresolved.",
+    "Ambiguous historical access and lifecycle/reassignment policy remain unresolved.",
+    "This fixture does not define JWT, session token, SQL policy, command, API, or UI enforcement."
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/identity-project-fixture/v1",
+  "title": "Synthetic identity and project access fixture",
+  "type": "object",
+  "required": ["fixtureId", "schemaVersion", "synthetic", "clock", "projectionGeneration", "provenance", "companies", "customerUsers", "platformPrincipals", "roles", "permissions", "sessions", "projects", "foreignReferences", "grants", "accessSnapshots", "scenarios", "unresolvedDependencies"],
+  "properties": {
+    "fixtureId": { "const": "FX-IDENTITY-PROJECT-ACCESS-001" },
+    "schemaVersion": { "const": 1 },
+    "synthetic": { "const": true },
+    "clock": {
+      "type": "object",
+      "required": ["now", "timezone"],
+      "properties": { "now": { "const": "2026-10-23T12:00:00+03:00" }, "timezone": { "const": "Africa/Cairo" } },
+      "additionalProperties": false
+    },
+    "projectionGeneration": { "type": "integer", "minimum": 1 },
+    "provenance": {
+      "type": "object",
+      "required": ["tasks", "decisions", "sourceCriteria"],
+      "properties": {
+        "tasks": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "decisions": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "sourceCriteria": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } }
+      },
+      "additionalProperties": false
+    },
+    "companies": { "type": "array", "minItems": 5, "items": { "$ref": "https://blueprint-authority.local/contracts/identity/v1#/$defs/Company" } },
+    "customerUsers": { "type": "array", "minItems": 6, "items": { "$ref": "https://blueprint-authority.local/contracts/identity/v1#/$defs/CustomerUser" } },
+    "platformPrincipals": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/identity/v1#/$defs/PlatformPrincipal" } },
+    "roles": { "type": "array", "minItems": 4, "items": { "$ref": "https://blueprint-authority.local/contracts/identity/v1#/$defs/Role" } },
+    "permissions": { "type": "array", "minItems": 4, "items": { "$ref": "https://blueprint-authority.local/contracts/identity/v1#/$defs/Permission" } },
+    "sessions": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/identity/v1#/$defs/Session" } },
+    "projects": { "type": "array", "minItems": 2, "items": { "$ref": "https://blueprint-authority.local/contracts/project/v1#/$defs/Project" } },
+    "foreignReferences": {
+      "type": "object",
+      "required": ["tenders", "contracts", "designAppointments", "executionAppointments"],
+      "properties": {
+        "tenders": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/project/v1#/$defs/TenderReference" } },
+        "contracts": { "type": "array", "minItems": 2, "items": { "$ref": "https://blueprint-authority.local/contracts/project/v1#/$defs/ContractReference" } },
+        "designAppointments": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/project/v1#/$defs/DesignAppointmentReference" } },
+        "executionAppointments": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/project/v1#/$defs/ExecutionAppointmentReference" } }
+      },
+      "additionalProperties": false
+    },
+    "grants": { "type": "array", "minItems": 8, "items": { "$ref": "https://blueprint-authority.local/contracts/scope-grant/v2" } },
+    "accessSnapshots": {
+      "type": "array",
+      "minItems": 8,
+      "items": {
+        "type": "object",
+        "required": ["id", "principalKind", "principalId", "capturedAt", "projectionGeneration", "authorityState", "grantIds"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^SNAP-[A-Z0-9-]+$" },
+          "principalKind": { "enum": ["customer-user", "platform-principal"] },
+          "principalId": { "type": "string", "format": "uuid" },
+          "capturedAt": { "type": "string", "format": "date-time" },
+          "projectionGeneration": { "type": "integer", "minimum": 1 },
+          "authorityState": { "enum": ["current", "stale"] },
+          "grantIds": { "type": "array", "uniqueItems": true, "items": { "type": "string", "format": "uuid" } }
+        },
+        "additionalProperties": false
+      }
+    },
+    "scenarios": {
+      "type": "array",
+      "minItems": 18,
+      "items": {
+        "type": "object",
+        "required": ["id", "exampleKind", "sourceRefs", "given", "input", "expected"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^SC-[A-Z0-9-]+$" },
+          "exampleKind": { "enum": ["checked-reference-read", "mutation-contract-only"] },
+          "sourceRefs": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+          "given": { "type": "string", "minLength": 1 },
+          "input": {
+            "type": "object",
+            "required": ["principalKind", "principalId", "snapshotId", "action", "requestedProjectId"],
+            "properties": {
+              "principalKind": { "enum": ["customer-user", "platform-principal"] },
+              "principalId": { "type": "string", "format": "uuid" },
+              "snapshotId": { "type": "string", "pattern": "^SNAP-[A-Z0-9-]+$" },
+              "action": { "enum": ["project.read", "contract.read", "contract.list", "design.workspace.read", "tender.award.approve"] },
+              "requestedProjectId": { "type": "string", "format": "uuid" },
+              "requestedTenderId": { "type": "string", "format": "uuid" },
+              "requestedContractId": { "type": "string", "format": "uuid" },
+              "discipline": { "enum": ["Architectural", "Structural", "Mechanical", "Electrical", "Plumbing"] },
+              "phase": { "enum": ["Design", "Tender", "Contracts", "Execution", "Payments"] },
+              "recordState": { "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": false
+          },
+          "expected": {
+            "type": "object",
+            "required": ["outcome", "reason", "forbiddenDisclosures", "forbiddenEffects", "declaredResponse"],
+            "properties": {
+              "outcome": { "enum": ["allowed", "denied"] },
+              "reason": { "type": "string", "minLength": 1 },
+              "forbiddenDisclosures": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["project-list", "project-detail", "contract-list", "contract-count", "contract-detail", "source-reference"] } },
+              "forbiddenEffects": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+              "declaredResponse": {
+                "type": "object",
+                "required": ["projectIds", "contractIds", "sourceReferences", "counts"],
+                "properties": {
+                  "projectIds": { "type": "array", "uniqueItems": true, "items": { "type": "string", "format": "uuid" } },
+                  "contractIds": { "type": "array", "uniqueItems": true, "items": { "type": "string", "format": "uuid" } },
+                  "sourceReferences": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+                  "counts": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }
+                },
+                "additionalProperties": false
+              }
+            },
+            "allOf": [
+              {
+                "if": { "properties": { "outcome": { "const": "denied" } } },
+                "then": { "properties": { "declaredResponse": { "type": "object", "properties": { "projectIds": { "type": "array", "maxItems": 0 }, "contractIds": { "type": "array", "maxItems": 0 }, "sourceReferences": { "type": "array", "maxItems": 0 }, "counts": { "type": "object", "maxProperties": 0 } } } } }
+              }
+            ],
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "unresolvedDependencies": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } }
+  },
+  "additionalProperties": false
+}
