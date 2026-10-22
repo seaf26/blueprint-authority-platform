@@ -92,9 +92,37 @@ test("contracts phase binds appointment, shop revision, handover revision and co
     (candidate) => { candidate.facts.shopAssignments[1].shopRevision.businessVersion = 2; },
     (candidate) => { candidate.facts.shops[2].sourceEvidence.checksumSha256 = "f".repeat(64); },
     (candidate) => { candidate.transitions.find((item) => item.id === "CP-APPROVED-SHOP-DECISION").command.command.evidenceRefs[0].objectVersionId = "object.shop.alpha.latest"; },
-    (candidate) => { candidate.transitions.find((item) => item.id === "CP-HANDOVER-UNLOCKS-WITH-PENDING-PROGRAMME").command.command.evidenceRefs = []; },
-    (candidate) => { const revised = structuredClone(candidate.facts.handover[0]); revised.ref.businessVersion = 2; revised.signatures = []; candidate.facts.handover.push(revised); }
+    (candidate) => { candidate.transitions.find((item) => item.id === "CP-HANDOVER-UNLOCKS-WITH-PENDING-PROGRAMME").command.command.evidenceRefs = []; }
   ]) assert.notDeepEqual(errorsFor(change), []);
+});
+
+test("site activation requires the exact authoritative handover selector and signatures", () => {
+  const activationId = "CP-HANDOVER-UNLOCKS-WITH-PENDING-PROGRAMME";
+  const baseline = fixture();
+  assert.equal(baseline.facts.programme.status, "PendingApproval");
+  assert.deepEqual(validateContractsPhase(), []);
+  for (const change of [
+    (candidate) => { candidate.transitions.find((item) => item.id === activationId).command.handoverRevision.recordId = "70000000-0000-0000-0000-000000000099"; },
+    (candidate) => { candidate.transitions.find((item) => item.id === activationId).command.handoverRevision.businessVersion = 2; },
+    (candidate) => { candidate.transitions.find((item) => item.id === activationId).command.handoverRevision = structuredClone(candidate.facts.contracts[1].requiredHandoverRef); },
+    (candidate) => { candidate.facts.contracts[0].requiredHandoverRef.businessVersion = 2; },
+    (candidate) => {
+      const revised = structuredClone(candidate.facts.handover[0]);
+      revised.ref.businessVersion = 2;
+      revised.signatures = [];
+      const evidence = revised.attachmentEvidenceRefs[0];
+      evidence.fileVersionId = "80000000-0000-0000-0000-000000000303";
+      evidence.fileId = "81000000-0000-0000-0000-000000000303";
+      evidence.objectVersionId = "object.handover.alpha.2";
+      evidence.owningBusinessVersion = structuredClone(revised.ref);
+      candidate.facts.handover.push(revised);
+      candidate.facts.fileVersions.push(structuredClone(evidence));
+      candidate.facts.contracts[0].requiredHandoverRef = structuredClone(revised.ref);
+      const command = candidate.transitions.find((item) => item.id === activationId).command;
+      command.handoverRevision = structuredClone(revised.ref);
+      command.command.evidenceRefs = [structuredClone(evidence)];
+    }
+  ]) assert.ok(errorsFor(change).some((error) => error.includes(`${activationId}: derived outcome is denied`)));
 });
 
 test("site field register only contains a derived eligible exact shop revision", () => {
@@ -188,6 +216,7 @@ test("contracts phase binds a committed v2 event to its producer, source scope, 
 test("contracts phase fixture and transition schemas stay closed", () => {
   assert.ok(errorsFor((candidate) => { candidate.clientSuppliedActor = "not-authority"; }).some((error) => error.includes("must NOT have additional properties")));
   assert.ok(errorsFor((candidate) => { candidate.transitions[0].command.claimedRole = "OwnerCEO"; }).some((error) => error.includes("must NOT have additional properties")));
+  assert.ok(errorsFor((candidate) => { delete candidate.transitions.find((item) => item.id === "CP-HANDOVER-UNLOCKS-WITH-PENDING-PROGRAMME").command.handoverRevision; }).some((error) => error.includes("must have required property 'handoverRevision'")));
   assert.ok(errorsFor((candidate) => { candidate.facts.handover.push(structuredClone(candidate.facts.handover[0])); }).some((error) => error.includes("duplicate exact revision")));
 });
 
@@ -210,6 +239,10 @@ test("public API projection keeps storage pins internal and exposes application 
     assert.equal(fieldExample.data[0].file_version_id, internalField.fileVersionId);
     assert.equal(fieldExample.data[0].shop_revision.record_id, internalField.shopRevision.recordId);
     assert.equal(fieldExample.data[0].design_revision.record_id, internalField.designRevision.recordId);
+    const activation = publicApi.components.examples.ActivateSiteCommand.value;
+    const requiredHandover = fixture().facts.contracts[0].requiredHandoverRef;
+    assert.equal(activation.handover_revision.record_id, requiredHandover.recordId);
+    assert.equal(activation.handover_revision.business_version, requiredHandover.businessVersion);
     const ajv = new Ajv2020({ strict: false, allErrors: true });
     addFormats(ajv);
     for (const pathItem of Object.values(publicApi.paths)) for (const operation of Object.values(pathItem)) {

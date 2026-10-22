@@ -51,8 +51,8 @@ function contractHasSameVersionSignatures(fixture, contract) {
   return Boolean(owner && contractor && owner.actorId !== contractor.actorId);
 }
 
-function handoverUnlocks(fixture, contract) {
-  const handover = currentHandover(fixture, contract);
+function handoverUnlocks(fixture, contract, requestedRef) {
+  const handover = currentHandover(fixture, contract, requestedRef);
   if (!handover || !handover.effectiveDate) return false;
   const appointment = currentAppointment(fixture, contract);
   if (!appointment) return false;
@@ -70,9 +70,9 @@ function currentAppointment(fixture, contract) {
   return appointment.ref.recordType === "execution-appointment" && appointment.status === "active" && appointment.effectiveDate <= fixture.facts.asOfDate && sameRef(appointment.contractRef, contract.ref) && appointment.projectId === contract.scope.projectId ? appointment : undefined;
 }
 
-function currentHandover(fixture, contract) {
-  return fixture.facts.handover.filter((candidate) => candidate.ref.recordType === "site-handover" && sameRef(candidate.contractRef, contract.ref) && sameProjectContractScope(candidate.scope, contract.scope))
-    .sort((left, right) => right.ref.businessVersion - left.ref.businessVersion)[0];
+function currentHandover(fixture, contract, requestedRef) {
+  if (!sameRef(requestedRef, contract.requiredHandoverRef)) return undefined;
+  return fixture.facts.handover.find((candidate) => candidate.ref.recordType === "site-handover" && sameRef(candidate.ref, requestedRef) && sameRef(candidate.contractRef, contract.ref) && sameProjectContractScope(candidate.scope, contract.scope));
 }
 
 function acceptedLoaMatches(fixture, contract) {
@@ -106,7 +106,7 @@ function exactContractTerms(contract) {
 
 function actionEvidence(fixture, phaseCommand, contract) {
   if (phaseCommand.action.startsWith("contract.")) return contract.signedTermsEvidenceRefs[0];
-  if (phaseCommand.action === "site.activate") return currentHandover(fixture, contract)?.attachmentEvidenceRefs[0];
+  if (phaseCommand.action === "site.activate") return currentHandover(fixture, contract, phaseCommand.handoverRevision)?.attachmentEvidenceRefs[0];
   if (phaseCommand.action.startsWith("shop.")) return fixture.facts.shops.find((shop) => sameRef(shop.ref, phaseCommand.shopRevision))?.sourceEvidence;
   if (phaseCommand.action === "programme.approve") return fixture.facts.programme.sourceEvidence;
   return undefined;
@@ -130,7 +130,7 @@ function deriveOutcome(fixture, transition) {
   if (command.expectedConcurrencyVersion !== contract.versions.concurrencyVersion) return "denied";
   if (phaseCommand.action === "contract.create-draft") return grant.role === "OwnerProcurementManager" && contract.state === "Draft" && contract.signatures.length === 0 && acceptedLoaMatches(fixture, contract) && exactContractTerms(contract) ? "committed" : "denied";
   if (phaseCommand.action === "contract.record-signature") return ["OwnerCEO", "ContractorDirector"].includes(grant.role) && contract.signatures.some((signature) => signature.actorId === grant.actorId && signature.companyId === grant.companyId && signature.role === grant.role && signature.businessVersion === contract.ref.businessVersion) && contractHasSameVersionSignatures(fixture, contract) && exactContractTerms(contract) ? "committed" : "denied";
-  if (phaseCommand.action === "site.activate") return grant.role === "OwnerProjectManager" && grant.actorId === currentHandover(fixture, contract)?.designatedOwnerProjectManagerId && contract.state === "Active" && contractHasSameVersionSignatures(fixture, contract) && handoverUnlocks(fixture, contract) ? "committed" : "denied";
+  if (phaseCommand.action === "site.activate") return grant.role === "OwnerProjectManager" && grant.actorId === currentHandover(fixture, contract, phaseCommand.handoverRevision)?.designatedOwnerProjectManagerId && contract.state === "Active" && contractHasSameVersionSignatures(fixture, contract) && handoverUnlocks(fixture, contract, phaseCommand.handoverRevision) ? "committed" : "denied";
   if (phaseCommand.action === "shop.submit") {
     const match = exactShop(fixture, phaseCommand, contract);
     if (contract.state !== "Active" || grant.companyId !== contract.awardedCompanyId || !contract.permittedSubmitterRoles.includes(grant.role) || !match || match.shop.status !== "Prepared" || match.shop.submitterGrantId !== grant.grantId) return "denied";
@@ -224,7 +224,7 @@ function semanticErrors(fixture) {
       const grant = fixture.facts.grants.find((item) => item.grantId === transition.command.grantId);
       const contract = contractFor(fixture, transition.command.command.target);
       const action = transition.command.action;
-      const source = action === "site.activate" ? currentHandover(fixture, contract)?.ref : action.startsWith("shop.") ? transition.command.shopRevision : action === "programme.approve" ? transition.command.programmeRevision : transition.command.command.target;
+      const source = action === "site.activate" ? currentHandover(fixture, contract, transition.command.handoverRevision)?.ref : action.startsWith("shop.") ? transition.command.shopRevision : action === "programme.approve" ? transition.command.programmeRevision : transition.command.command.target;
       const resultRef = action.startsWith("shop.") || action === "programme.approve" ? source : transition.command.command.target;
       if (ids.length !== 1 || !event || !sameRef(event.source, source) || !sameRef(event.payload.result, resultRef) || !sameScope(event.scope, contract?.scope) || event.payload.transition !== action || event.causationId !== transition.command.command.commandId || event.attribution.actorId !== grant?.actorId || event.attribution.organisationId !== grant?.companyId || event.attribution.roleReference !== grant?.role || event.payload.evidenceRefs.length !== transition.command.command.evidenceRefs.length || event.payload.evidenceRefs.some((item, index) => !sameEvidence(item, transition.command.command.evidenceRefs[index]))) errors.push(`transitions/${transition.id}: committed event does not bind command, current actor and source`);
     }
