@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 
@@ -23,7 +27,7 @@ if (!existsSync(validatorUrl)) {
     for (const [scenarioId, change] of [
       ["PC-IPC-GRADE-CD-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-IPC-GRADE-CD-DENIED").facts.sources.ir.grade = "A"; }],
       ["PC-IPC-GRADE-C-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-IPC-GRADE-C-DENIED").facts.sources.ir.grade = "A"; }],
-      ["PC-IPC-RIVAL-CONTRACT-DENIED", (data) => { const item = data.scenarios.find((entry) => entry.id === "PC-IPC-RIVAL-CONTRACT-DENIED"); item.facts.sources.ir = structuredClone(data.scenarios.find((entry) => entry.id === "PC-IPC-A-COMMITTED").facts.sources.ir); item.input.evidenceRefs = [structuredClone(item.facts.sources.ir.evidenceRef)]; }],
+      ["PC-IPC-RIVAL-CONTRACT-DENIED", (data) => { const item = data.scenarios.find((entry) => entry.id === "PC-IPC-RIVAL-CONTRACT-DENIED"); item.facts.sources.ir = structuredClone(data.scenarios.find((entry) => entry.id === "PC-IPC-A-COMMITTED").facts.sources.ir); item.input.evidenceRefs = [structuredClone(item.facts.sources.ir.evidenceRef)]; item.input.irVersion = structuredClone(item.facts.sources.ir.evidenceRef.owningBusinessVersion); }],
       ["PC-IPC-CONSUMED-QUANTITY-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-IPC-CONSUMED-QUANTITY-DENIED").facts.sources.ir.previouslyConsumedQuantity = 0; }],
     ]) {
       const data = fixture();
@@ -178,6 +182,7 @@ if (!existsSync(validatorUrl)) {
   test("submitted source, command business version and immutable evidence pin must agree", () => {
     for (const [id, change] of [
       ["PC-IPC-A-COMMITTED", (item) => { item.input.businessVersion.businessVersion = 1; }],
+      ["PC-IPC-A-COMMITTED", (item) => { item.input.irVersion.businessVersion = 2; }],
       ["PC-IPC-A-COMMITTED", (item) => { item.input.evidenceRefs[0].checksumSha256 = "f".repeat(64); }],
       ["PC-QS-EXACT-COMMITTED", (item) => { item.facts.sources.submitted.locked = false; }],
       ["PC-PAYMENT-PARTIAL-COMMITTED", (item) => { item.input.evidenceRefs[0].fileVersionId = "24000000-0000-0000-0000-000000000005"; }],
@@ -215,6 +220,7 @@ if (!existsSync(validatorUrl)) {
       ["PC-PAYMENT-NONPOSITIVE-DENIED", (item) => { item.facts.sources.transfer.amount = 1; }],
       ["PC-FINAL-BALANCE-DUE-COMPLETE-DENIED", (item) => { item.facts.sources.finalAccount.amountDue = 0; item.facts.sources.finalAccount.verifiedSettlement = true; }],
       ["PC-RECEIPT-SEPARATE-COMMITTED", (item) => { item.facts.sources.receipt.alreadyConfirmed = true; }],
+      ["PC-RECEIPT-SEPARATE-COMMITTED", (item) => { item.input.paymentEventId = "26000000-0000-0000-0000-000000000099"; }],
       ["PC-ADVANCE-CAPPED-COMMITTED", (item) => { item.expected.advanceRecovery = 11; }],
       ["PC-ADVANCE-FULLY-RECOVERED-COMMITTED", (item) => { item.expected.advanceRecovery = 1; }],
       ["PC-RETENTION-FIRST-BEFORE-DLP-COMMITTED", (item) => { item.facts.sources.completion.ceoCountersignedRef.businessVersion = 2; }],
@@ -238,6 +244,65 @@ if (!existsSync(validatorUrl)) {
     assert.ok(document.includes("evidenceFileVersionIds:"));
     assert.ok(document.includes("submittedEvidenceFileVersionIds:"));
     assert.ok(document.includes("additionalProperties: false"));
+  });
+
+  test("each modeled mandatory payment action has one closed public command and route", () => {
+    const outputDir = mkdtempSync(join(tmpdir(), "pl01-openapi-parity-"));
+    try {
+      const specPath = fileURLToPath(new URL("../openapi/phases/payments-closeout.yaml", import.meta.url));
+      const cliPath = fileURLToPath(new URL("../node_modules/@redocly/cli/bin/cli.js", import.meta.url));
+      const bundlePath = join(outputDir, "payments-closeout.json");
+      execFileSync(process.execPath, [cliPath, "bundle", specPath, "--ext", "json", "--output", bundlePath], { stdio: "pipe" });
+      const document = JSON.parse(readFileSync(bundlePath, "utf8"));
+      const ajv = new Ajv2020({ strict: false, allErrors: true });
+      addFormats(ajv);
+      ajv.addSchema({ $id: "urn:pl01:public-api", components: document.components });
+      const cases = [
+        ["PC-IPC-A-COMMITTED", "ipc.submit", "submit", "IpcSubmissionEnvelope", "IpcSubmissionCommand"],
+        ["PC-QS-REDUCED-WITH-REASON-COMMITTED", "ipc.qs-certify", "qs-certify", "QsCertificationEnvelope", "QsReductionCommand"],
+        ["PC-RE-FIRST-COMMITTED", "ipc.re-certify", "re-certify", "ReCertificationEnvelope", "ReCertificationCommand"],
+        ["PC-OWNER-INSTRUCTION-COMMITTED", "ipc.owner-approve", "owner-approve", "OwnerApprovalEnvelope", "OwnerApprovalCommand"],
+        ["PC-PAYMENT-PARTIAL-COMMITTED", "ipc.payment-record", "record-verified-payment", "VerifiedPaymentEnvelope", "VerifiedInstallmentCommand"],
+        ["PC-RECEIPT-SEPARATE-COMMITTED", "ipc.receipt-confirm", "confirm-receipt", "ReceiptConfirmationEnvelope", "ReceiptConfirmationCommand"],
+        ["PC-FINAL-AGREED-NOT-COMPLETE", "final-account.agree", "agree", "FinalAgreementEnvelope", "FinalAgreementCommand"],
+      ];
+      const allPaths = Object.keys(document.paths);
+      assert.equal(allPaths.filter((path) => path.includes("/commands/")).length, cases.length);
+      for (const [scenarioId, action, suffix, envelope, example] of cases) {
+        const input = fixture().scenarios.find((item) => item.id === scenarioId).input;
+        const path = allPaths.find((item) => item.endsWith(`/commands/${suffix}`));
+        assert.ok(path, `${action} route`);
+        const operation = document.paths[path].post;
+        assert.equal(operation.requestBody.content["application/json"].schema.$ref, `#/components/schemas/${envelope}`);
+        const validate = ajv.compile({ $ref: `urn:pl01:public-api#/components/schemas/${envelope}` });
+        const command = {
+          commandId: input.commandId,
+          commandType: action,
+          target: input.target,
+          businessVersion: input.businessVersion,
+          expectedConcurrencyVersion: input.expectedConcurrencyVersion,
+          evidenceFileVersionIds: input.evidenceRefs.map((ref) => ref.fileVersionId),
+          retryKey: input.retryKey,
+        };
+        if (input.irVersion) command.irVersion = input.irVersion;
+        if (input.claimedQuantity !== undefined) command.claimedQuantity = input.claimedQuantity;
+        if (input.qsQuantity !== undefined) command.qsQuantity = input.qsQuantity;
+        if (input.reductionReason !== undefined) command.reductionReason = input.reductionReason;
+        if (input.transferId) command.verifiedTransferId = input.transferId;
+        if (input.paymentEventId) command.verifiedPaymentEventId = input.paymentEventId;
+        assert.equal(validate({ command }), true, `${action}: ${JSON.stringify(validate.errors)}`);
+        assert.deepEqual(document.components.examples[example].value, { command }, `${action} example matches normalized fixture projection`);
+        const otherAction = action === "ipc.submit" ? "ipc.qs-certify" : "ipc.submit";
+        assert.equal(validate({ command: { ...command, commandType: otherAction } }), false, `${action} rejects another action`);
+        assert.equal(validate({ command: { ...command, actorId: input.actorId } }), false, `${action} rejects caller actor`);
+        assert.equal(validate({ command: { ...command, inputFingerprint: input.fingerprint } }), false, `${action} rejects caller fingerprint`);
+        assert.equal(validate({ command: { ...command, sourceStatus: "Paid" } }), false, `${action} rejects caller state`);
+        assert.equal(validate({ command: { ...command, evidenceRefs: input.evidenceRefs } }), false, `${action} rejects full internal pins`);
+        assert.equal(validate({ command: { ...command, verifiedTransferId: "32000000-0000-0000-0000-000000000001", verifiedPaymentEventId: "26000000-0000-0000-0000-000000000002" } }), false, `${action} rejects unrelated action fields`);
+      }
+    } finally {
+      rmSync(outputDir, { recursive: true, force: true });
+    }
   });
 
   test("internal normalized commands are closed and phase actions bind target type", () => {

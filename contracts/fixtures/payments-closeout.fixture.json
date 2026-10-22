@@ -1244,7 +1244,12 @@
               "businessVersion": 1
             }
           }
-        ]
+        ],
+        "irVersion": {
+          "recordType": "inspection-request",
+          "recordId": "31000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        }
       },
       "facts": {
         "sources": {
@@ -1331,7 +1336,12 @@
               "businessVersion": 1
             }
           }
-        ]
+        ],
+        "irVersion": {
+          "recordType": "inspection-request",
+          "recordId": "31000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        }
       },
       "facts": {
         "sources": {
@@ -1418,7 +1428,12 @@
               "businessVersion": 1
             }
           }
-        ]
+        ],
+        "irVersion": {
+          "recordType": "inspection-request",
+          "recordId": "31000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        }
       },
       "facts": {
         "sources": {
@@ -1500,7 +1515,12 @@
               "businessVersion": 1
             }
           }
-        ]
+        ],
+        "irVersion": {
+          "recordType": "inspection-request",
+          "recordId": "31000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        }
       },
       "facts": {
         "sources": {
@@ -1582,7 +1602,12 @@
               "businessVersion": 1
             }
           }
-        ]
+        ],
+        "irVersion": {
+          "recordType": "inspection-request",
+          "recordId": "31000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        }
       },
       "facts": {
         "sources": {
@@ -1663,7 +1688,12 @@
               "businessVersion": 1
             }
           }
-        ]
+        ],
+        "irVersion": {
+          "recordType": "inspection-request",
+          "recordId": "31000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        }
       },
       "facts": {
         "sources": {
@@ -3476,7 +3506,12 @@
               "businessVersion": 1
             }
           }
-        ]
+        ],
+        "irVersion": {
+          "recordType": "inspection-request",
+          "recordId": "31000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        }
       },
       "facts": {
         "sources": {
@@ -3563,7 +3598,12 @@
               "businessVersion": 1
             }
           }
-        ]
+        ],
+        "irVersion": {
+          "recordType": "inspection-request",
+          "recordId": "31000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        }
       },
       "facts": {
         "sources": {
@@ -4076,7 +4116,8 @@
         "expectedConcurrencyVersion": 4,
         "evidenceRefs": [],
         "retryKey": "receipt.partial.001",
-        "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "paymentEventId": "26000000-0000-0000-0000-000000000002"
       },
       "facts": {
         "sources": {
@@ -4406,7 +4447,12 @@
               "businessVersion": 1
             }
           }
-        ]
+        ],
+        "irVersion": {
+          "recordType": "inspection-request",
+          "recordId": "31000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        }
       },
       "facts": {
         "sources": {
@@ -4806,7 +4852,12 @@
               "businessVersion": 1
             }
           }
-        ]
+        ],
+        "irVersion": {
+          "recordType": "inspection-request",
+          "recordId": "31000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        }
       },
       "facts": {
         "sources": {

@@ -142,6 +142,7 @@ function deriveOutcome(fixture, scenario) {
   switch (scenario.input.commandType) {
     case "ipc.submit":
       return sources?.ir && ["A", "B"].includes(sources.ir.grade) && sources.ir.contractId === ipc.contractId &&
+        sameVersion(scenario.input.irVersion, { recordType: "inspection-request", recordId: sources.ir.id, businessVersion: sources.ir.version }) &&
         sources.ir.contractorCompanyId === operativeContract?.contractorCompanyId &&
         sourceEvidence(fixture, sources.ir.evidenceRef) &&
         sameProjectContract(sources.ir.evidenceRef.scope, { projectId: operativeContract?.projectId, contractId: ipc.contractId }) &&
@@ -171,7 +172,8 @@ function deriveOutcome(fixture, scenario) {
         validTransfer(fixture, sources.transfer, scenario.input.target, sources.priorTransfers ?? []) &&
         paymentTotal(fixture, scenario) <= sources.ownerDecision.approvedPayable ? "committed" : "denied";
     case "ipc.receipt-confirm":
-      return sources?.receipt?.paymentEventId && sameVersion(sources.receipt.ipcRef, scenario.input.target) &&
+      return sources?.receipt?.paymentEventId && scenario.input.paymentEventId === sources.receipt.paymentEventId &&
+        sameVersion(sources.receipt.ipcRef, scenario.input.target) &&
         sources.receipt.paymentVerified === true && sources.receipt.alreadyConfirmed === false && Boolean(sources.serverTime) ? "committed" : "denied";
     case "retention.release":
       return sources.retention?.alreadyReleased === false &&

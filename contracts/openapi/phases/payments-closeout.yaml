@@ -9,7 +9,8 @@ info:
     The server supplies actor, grants, source records and current versions; no
     caller-supplied role/state is authority. HTTP evidence selectors expose only
     FileVersion IDs; the server resolves internal immutable object-version and
-    checksum pins. This API neither transfers funds nor verifies a bank,
+    checksum pins and computes the retry fingerprint from normalized input.
+    This API neither transfers funds nor verifies a bank,
     signature, legal enforceability, or finance formula.
 servers:
   - url: https://blueprint-authority.local
@@ -29,6 +30,60 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/ipc-versions/{ipcVersionId}/commands/submit:
+    post:
+      operationId: submitIrBackedIpcVersion
+      summary: Submit one prepared IPC version with an accepted IR selector and claimed quantity.
+      description: The server resolves the exact IR version and FileVersion pin, checks grade, contract, company and unconsumed quantity, then locks the submitted version. Draft creation and BOQ line authoring are separate unmodeled work.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/IpcVersionId' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/IpcSubmissionEnvelope' }, examples: { submit: { $ref: '#/components/examples/IpcSubmissionCommand' } } } }
+      responses:
+        '202': { description: Submitted result with the exact source version; no certification or payment., content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/TransitionBlocked' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/ipc-versions/{ipcVersionId}/commands/qs-certify:
+    post:
+      operationId: certifyIpcQuantityAsQs
+      summary: Certify or reduce the locked submitted quantity as the assigned QS.
+      description: A reduction requires a written reason compared with the server-held submitted quantity. This decision does not certify as RE or approve payment.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/IpcVersionId' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/QsCertificationEnvelope' }, examples: { reduced: { $ref: '#/components/examples/QsReductionCommand' } } } }
+      responses:
+        '202': { description: QS certification result for the exact submitted version., content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/TransitionBlocked' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/ipc-versions/{ipcVersionId}/commands/re-certify:
+    post:
+      operationId: certifyIpcAsResidentEngineer
+      summary: Certify the exact current QS-certified IPC version as the assigned RE.
+      description: The first committed RE certification starts the payment-clock origin at server time; a completed retry returns the original result and event.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/IpcVersionId' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReCertificationEnvelope' }, examples: { certify: { $ref: '#/components/examples/ReCertificationCommand' } } } }
+      responses:
+        '202': { description: RE certification result; Owner approval and transfer remain separate., content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/TransitionBlocked' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/ipc-versions/{ipcVersionId}/commands/owner-approve:
     post:
@@ -66,6 +121,24 @@ paths:
         '409': { $ref: '#/components/responses/VersionConflict' }
         '422': { $ref: '#/components/responses/TransitionBlocked' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/ipc-versions/{ipcVersionId}/commands/confirm-receipt:
+    post:
+      operationId: confirmContractorPaymentReceipt
+      summary: Record the Contractor's separate receipt confirmation for one verified payment event.
+      description: The server resolves the exact verified payment event and dates this receipt independently; it cannot change PartiallyPaid or Paid status.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/IpcVersionId' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReceiptConfirmationEnvelope' }, examples: { receipt: { $ref: '#/components/examples/ReceiptConfirmationCommand' } } } }
+      responses:
+        '202': { description: Separate dated receipt result; no transfer or payment-status mutation., content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/TransitionBlocked' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/final-account-versions/{finalAccountVersionId}/commands/agree:
     post:
       operationId: agreeFinalAccount
@@ -75,7 +148,7 @@ paths:
       parameters: [{ $ref: '#/components/parameters/FinalAccountVersionId' }]
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/FinalAgreementEnvelope' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/FinalAgreementEnvelope' }, examples: { agree: { $ref: '#/components/examples/FinalAgreementCommand' } } } }
       responses:
         '202': { description: 'Agreement result, pending separate settlement where balance remains.', content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
         '400': { $ref: '#/components/responses/InvalidRequest' }
@@ -99,6 +172,21 @@ components:
     TransitionBlocked: { description: Current authoritative gates or supplied evidence block the explicit command., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
     SourceUnavailable: { description: Required authoritative source cannot be evaluated., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
   schemas:
+    IpcSubmissionEnvelope:
+      type: object
+      required: [command]
+      properties: { command: { $ref: '#/components/schemas/IpcSubmissionCommandSchema' } }
+      additionalProperties: false
+    QsCertificationEnvelope:
+      type: object
+      required: [command]
+      properties: { command: { $ref: '#/components/schemas/QsCertificationCommandSchema' } }
+      additionalProperties: false
+    ReCertificationEnvelope:
+      type: object
+      required: [command]
+      properties: { command: { $ref: '#/components/schemas/ReCertificationCommandSchema' } }
+      additionalProperties: false
     OwnerApprovalEnvelope:
       type: object
       required: [command]
@@ -108,6 +196,11 @@ components:
       type: object
       required: [command]
       properties: { command: { $ref: '#/components/schemas/VerifiedPaymentCommandSchema' } }
+      additionalProperties: false
+    ReceiptConfirmationEnvelope:
+      type: object
+      required: [command]
+      properties: { command: { $ref: '#/components/schemas/ReceiptConfirmationCommandSchema' } }
       additionalProperties: false
     FinalAgreementEnvelope:
       type: object
@@ -129,6 +222,21 @@ components:
       required: [recordType, recordId, businessVersion]
       properties: { recordType: { type: string, pattern: '^[a-z][a-z0-9.-]{1,63}$' }, recordId: { type: string, format: uuid }, businessVersion: { type: integer, minimum: 1 } }
       additionalProperties: false
+    IpcVersionSelector:
+      type: object
+      required: [recordType, recordId, businessVersion]
+      properties: { recordType: { const: ipc-version }, recordId: { type: string, format: uuid }, businessVersion: { type: integer, minimum: 1 } }
+      additionalProperties: false
+    IrVersionSelector:
+      type: object
+      required: [recordType, recordId, businessVersion]
+      properties: { recordType: { const: inspection-request }, recordId: { type: string, format: uuid }, businessVersion: { type: integer, minimum: 1 } }
+      additionalProperties: false
+    FinalAccountVersionSelector:
+      type: object
+      required: [recordType, recordId, businessVersion]
+      properties: { recordType: { const: final-account-version }, recordId: { type: string, format: uuid }, businessVersion: { type: integer, minimum: 1 } }
+      additionalProperties: false
     Scope:
       type: object
       required: [projectId, contractId]
@@ -136,19 +244,71 @@ components:
       additionalProperties: false
     PhaseCommand:
       type: object
-      description: The server resolves source selectors and rejects target/businessVersion mismatch against current records.
-      required: [commandId, commandType, target, expectedConcurrencyVersion, businessVersion, evidenceFileVersionIds, retryKey, inputFingerprint]
+      description: The server resolves source selectors, checks target/businessVersion against current records and computes the normalized retry fingerprint. The caller cannot set actor, role, grant, source state, certification or approval.
+      required: [commandId, commandType, target, expectedConcurrencyVersion, businessVersion, evidenceFileVersionIds, retryKey]
       properties:
         commandId: { type: string, format: uuid }
-        commandType: { type: string, enum: [ipc.owner-approve, ipc.payment-record, final-account.agree] }
+        commandType: { type: string, enum: [ipc.submit, ipc.qs-certify, ipc.re-certify, ipc.owner-approve, ipc.payment-record, ipc.receipt-confirm, final-account.agree] }
         target: { $ref: '#/components/schemas/BusinessVersion' }
         expectedConcurrencyVersion: { type: integer, minimum: 1 }
         businessVersion: { $ref: '#/components/schemas/BusinessVersion' }
         evidenceFileVersionIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+        irVersion: { $ref: '#/components/schemas/BusinessVersion' }
+        claimedQuantity: { type: number, exclusiveMinimum: 0 }
+        qsQuantity: { type: number, minimum: 0 }
+        reductionReason: { type: string, minLength: 1 }
         verifiedTransferId: { type: string, format: uuid }
+        verifiedPaymentEventId: { type: string, format: uuid }
         retryKey: { type: string, pattern: '^[A-Za-z][A-Za-z0-9._:-]{2,127}$' }
-        inputFingerprint: { type: string, pattern: '^[a-f0-9]{64}$' }
       additionalProperties: false
+    IpcSubmissionCommandSchema:
+      allOf:
+        - $ref: '#/components/schemas/PhaseCommand'
+        - type: object
+          required: [commandType, target, irVersion, claimedQuantity, evidenceFileVersionIds]
+          properties:
+            commandType: { const: ipc.submit }
+            target: { $ref: '#/components/schemas/IpcVersionSelector' }
+            businessVersion: { $ref: '#/components/schemas/IpcVersionSelector' }
+            irVersion: { $ref: '#/components/schemas/IrVersionSelector' }
+            claimedQuantity: { type: number, exclusiveMinimum: 0 }
+            evidenceFileVersionIds: { type: array, minItems: 1, uniqueItems: true, items: { type: string, format: uuid } }
+            qsQuantity: false
+            reductionReason: false
+            verifiedTransferId: false
+            verifiedPaymentEventId: false
+    QsCertificationCommandSchema:
+      allOf:
+        - $ref: '#/components/schemas/PhaseCommand'
+        - type: object
+          required: [commandType, target, qsQuantity]
+          properties:
+            commandType: { const: ipc.qs-certify }
+            target: { $ref: '#/components/schemas/IpcVersionSelector' }
+            businessVersion: { $ref: '#/components/schemas/IpcVersionSelector' }
+            evidenceFileVersionIds: { type: array, maxItems: 0 }
+            irVersion: false
+            claimedQuantity: false
+            qsQuantity: { type: number, minimum: 0 }
+            reductionReason: { type: string, minLength: 1 }
+            verifiedTransferId: false
+            verifiedPaymentEventId: false
+    ReCertificationCommandSchema:
+      allOf:
+        - $ref: '#/components/schemas/PhaseCommand'
+        - type: object
+          required: [commandType, target]
+          properties:
+            commandType: { const: ipc.re-certify }
+            target: { $ref: '#/components/schemas/IpcVersionSelector' }
+            businessVersion: { $ref: '#/components/schemas/IpcVersionSelector' }
+            evidenceFileVersionIds: { type: array, maxItems: 0 }
+            irVersion: false
+            claimedQuantity: false
+            qsQuantity: false
+            reductionReason: false
+            verifiedTransferId: false
+            verifiedPaymentEventId: false
     OwnerApprovalCommandSchema:
       allOf:
         - $ref: '#/components/schemas/PhaseCommand'
@@ -156,8 +316,15 @@ components:
           required: [commandType, target]
           properties:
             commandType: { const: ipc.owner-approve }
+            businessVersion: { $ref: '#/components/schemas/IpcVersionSelector' }
+            evidenceFileVersionIds: { type: array, maxItems: 0 }
+            irVersion: false
+            claimedQuantity: false
+            qsQuantity: false
+            reductionReason: false
             verifiedTransferId: false
-            target: { type: object, required: [recordType, recordId, businessVersion], properties: { recordType: { const: ipc-version }, recordId: { type: string, format: uuid }, businessVersion: { type: integer, minimum: 1 } }, additionalProperties: false }
+            verifiedPaymentEventId: false
+            target: { $ref: '#/components/schemas/IpcVersionSelector' }
     VerifiedPaymentCommandSchema:
       allOf:
         - $ref: '#/components/schemas/PhaseCommand'
@@ -165,9 +332,31 @@ components:
           required: [commandType, target, evidenceFileVersionIds, verifiedTransferId]
           properties:
             commandType: { const: ipc.payment-record }
-            target: { type: object, required: [recordType, recordId, businessVersion], properties: { recordType: { const: ipc-version }, recordId: { type: string, format: uuid }, businessVersion: { type: integer, minimum: 1 } }, additionalProperties: false }
+            target: { $ref: '#/components/schemas/IpcVersionSelector' }
+            businessVersion: { $ref: '#/components/schemas/IpcVersionSelector' }
             evidenceFileVersionIds: { type: array, minItems: 1, uniqueItems: true, items: { type: string, format: uuid } }
+            irVersion: false
+            claimedQuantity: false
+            qsQuantity: false
+            reductionReason: false
             verifiedTransferId: { type: string, format: uuid }
+            verifiedPaymentEventId: false
+    ReceiptConfirmationCommandSchema:
+      allOf:
+        - $ref: '#/components/schemas/PhaseCommand'
+        - type: object
+          required: [commandType, target, verifiedPaymentEventId]
+          properties:
+            commandType: { const: ipc.receipt-confirm }
+            target: { $ref: '#/components/schemas/IpcVersionSelector' }
+            businessVersion: { $ref: '#/components/schemas/IpcVersionSelector' }
+            evidenceFileVersionIds: { type: array, maxItems: 0 }
+            irVersion: false
+            claimedQuantity: false
+            qsQuantity: false
+            reductionReason: false
+            verifiedTransferId: false
+            verifiedPaymentEventId: { type: string, format: uuid }
     FinalAgreementCommandSchema:
       allOf:
         - $ref: '#/components/schemas/PhaseCommand'
@@ -175,15 +364,22 @@ components:
           required: [commandType, target]
           properties:
             commandType: { const: final-account.agree }
+            businessVersion: { $ref: '#/components/schemas/FinalAccountVersionSelector' }
+            evidenceFileVersionIds: { type: array, maxItems: 0 }
+            irVersion: false
+            claimedQuantity: false
+            qsQuantity: false
+            reductionReason: false
             verifiedTransferId: false
-            target: { type: object, required: [recordType, recordId, businessVersion], properties: { recordType: { const: final-account-version }, recordId: { type: string, format: uuid }, businessVersion: { type: integer, minimum: 1 } }, additionalProperties: false }
+            verifiedPaymentEventId: false
+            target: { $ref: '#/components/schemas/FinalAccountVersionSelector' }
     PhaseCommandResult:
       type: object
       required: [reference, outcome, status]
       properties:
         reference: { type: object, required: [resultId, eventId], properties: { resultId: { type: string, format: uuid }, eventId: { type: string, format: uuid } }, additionalProperties: false }
         outcome: { type: string, enum: [committed, historical-result] }
-        status: { type: string, enum: [OwnerApproved, PartiallyPaid, Paid, Agreed] }
+        status: { type: string, enum: [Submitted, QsCertified, ReCertified, OwnerApproved, PartiallyPaid, Paid, ReceiptConfirmed, Agreed] }
       additionalProperties: false
     PhaseIpcRead:
       type: object
@@ -210,9 +406,19 @@ components:
           additionalProperties: false
       additionalProperties: false
   examples:
+    IpcSubmissionCommand:
+      value: { command: { commandId: '28000000-0000-0000-0000-000000000080', commandType: ipc.submit, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: ['24000000-0000-0000-0000-000000000002'], irVersion: { recordType: inspection-request, recordId: '31000000-0000-0000-0000-000000000001', businessVersion: 1 }, claimedQuantity: 1, retryKey: 'submit.a.001' } }
+    QsReductionCommand:
+      value: { command: { commandId: '28000000-0000-0000-0000-000000000090', commandType: ipc.qs-certify, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: [], qsQuantity: 8, reductionReason: 'Site measurement supports eight units.', retryKey: 'qs.reduced.001' } }
+    ReCertificationCommand:
+      value: { command: { commandId: '28000000-0000-0000-0000-000000000001', commandType: ipc.re-certify, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: [], retryKey: 'retry.re.certify.001' } }
     OwnerApprovalCommand:
-      value: { command: { commandId: '28000000-0000-0000-0000-000000000010', commandType: ipc.owner-approve, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: [], retryKey: 'approve.ipc.001', inputFingerprint: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' } }
+      value: { command: { commandId: '28000000-0000-0000-0000-000000000082', commandType: ipc.owner-approve, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: [], retryKey: 'owner.instruction.001' } }
     VerifiedInstallmentCommand:
-      value: { command: { commandId: '28000000-0000-0000-0000-000000000011', commandType: ipc.payment-record, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: ['24000000-0000-0000-0000-000000000004'], verifiedTransferId: '32000000-0000-0000-0000-000000000001', retryKey: 'bank.ref.001', inputFingerprint: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' } }
+      value: { command: { commandId: '28000000-0000-0000-0000-000000000002', commandType: ipc.payment-record, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: ['24000000-0000-0000-0000-000000000004'], verifiedTransferId: '32000000-0000-0000-0000-000000000001', retryKey: 'payment.40' } }
+    ReceiptConfirmationCommand:
+      value: { command: { commandId: '28000000-0000-0000-0000-000000000087', commandType: ipc.receipt-confirm, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: [], verifiedPaymentEventId: '26000000-0000-0000-0000-000000000002', retryKey: 'receipt.partial.001' } }
+    FinalAgreementCommand:
+      value: { command: { commandId: '28000000-0000-0000-0000-000000000030', commandType: final-account.agree, target: { recordType: final-account-version, recordId: '23000000-0000-0000-0000-000000000002', businessVersion: 1 }, expectedConcurrencyVersion: 1, businessVersion: { recordType: final-account-version, recordId: '23000000-0000-0000-0000-000000000002', businessVersion: 1 }, evidenceFileVersionIds: [], retryKey: 'final.agreed' } }
     PartialPosition:
       value: { data: { ref: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, scope: { projectId: '20000000-0000-0000-0000-000000000001', contractId: '22000000-0000-0000-0000-000000000001' }, status: PartiallyPaid, versions: { recordVersion: 2, concurrencyVersion: 4, businessVersion: 2, settingsVersion: 1, grantVersion: 1, projectionVersion: 1 }, submittedEvidenceFileVersionIds: ['24000000-0000-0000-0000-000000000002'], approvedPayable: 100, verifiedPaid: 40, balanceDue: 60, dueClockOrigin: '2026-10-23T10:00:00+03:00' } }

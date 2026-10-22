@@ -84,8 +84,24 @@ Task ownership trace: F-01 supplies the claim/quantity source; F-02 QS and RE se
 - Fixture `FX-PAYMENTS-CLOSEOUT-001`: 46 independent synthetic snapshots and 17 v2 committed transition events. `foreign.users`, projects, contracts, scoped home-company grants, effective Execution appointment, IR/IPC source records, bank facts, completion and final signatures are supplied facts. Requested action lives in `scenario.input`; `scenario.expected` is checked as an assertion, never read as authority.
 - Internal schema IDs: `https://blueprint-authority.local/contracts/payments-closeout/v1` and `https://blueprint-authority.local/contracts/payments-closeout-fixture/v1`. They reference workflow-common v1 and event-envelope v2. Existing event types and closed payload alternatives are unchanged. `PaymentsCloseoutTransitionEvent`, `PaymentsCloseoutNotificationEvent`, and `PaymentsCloseoutEvent` are phase-owned derived schemas; only transition events have scenario effects. Notification schema is shape-tested, not delivery-tested.
 - Full internal `EvidenceRef` pins retain FileVersion ID, file ID, opaque object version ID, SHA-256, original scope and original owning business version. An IR pin keeps its upstream `inspection-request` owner and Contractor source company; IPC/bank pins keep their IPC owner. The evaluator checks exact known pin plus permitted project/contract relationship. It does not reinterpret upstream ownership as IPC ownership.
-- Proposed public OpenAPI: `contracts/openapi/phases/payments-closeout.yaml`, GET `/api/v1/contracts/{contractId}/payment-position`, POST explicit Owner approval, verified-payment record and final-account agreement commands. Closed HTTP DTOs contain FileVersion IDs and exact business selectors only. The future server must resolve selectors to full pins and check current authority. Internal event v2 is not the public response shape. `ScopeRef.companyId` is a source scope attribute; grant home `companyId` comes from Identity. Event `attribution.organisationId` is audit metadata, not an authority predicate.
+- Proposed public OpenAPI: `contracts/openapi/phases/payments-closeout.yaml`, GET `/api/v1/contracts/{contractId}/payment-position` and the seven explicit POST commands below. Closed HTTP DTOs contain FileVersion IDs, exact business selectors and legitimate business inputs only. The future server must resolve selectors to full pins, check current authority and source state, and derive the retry fingerprint. Internal event v2 is not the public response shape. `ScopeRef.companyId` is a source scope attribute; grant home `companyId` comes from Identity. Event `attribution.organisationId` is audit metadata, not an authority predicate.
 - Integrator imports `validatePaymentsCloseoutContracts` from `contracts/scripts/validate-payments-closeout.mjs`. It accepts `{ overrideFixture?: object }` as a shallow top-level replacement and returns string errors. Standalone CLI: `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node contracts/scripts/validate-payments-closeout.mjs`. Aggregate validator/OpenAPI registration and cross-phase composition belong to serial integration, not this worktree.
+
+### Public command parity
+
+All command paths have `/api/v1/` prefix. Their path version ID, body `target`, and body `businessVersion` must identify the same current record; the server checks equality and concurrency. The public DTO cannot assert actor, grant, certification, payment state, full storage pin or retry fingerprint. QS reduction reason is conditionally required when `qsQuantity` is below the server-held submitted quantity.
+
+| Normalized action | POST path | Closed request envelope | Synthetic action example and caller input |
+| --- | --- | --- | --- |
+| `ipc.submit` | `ipc-versions/{ipcVersionId}/commands/submit` | `IpcSubmissionEnvelope` | `PC-IPC-A-COMMITTED`: accepted `irVersion`, `claimedQuantity`, IR FileVersion ID. |
+| `ipc.qs-certify` | `ipc-versions/{ipcVersionId}/commands/qs-certify` | `QsCertificationEnvelope` | `PC-QS-REDUCED-WITH-REASON-COMMITTED`: `qsQuantity`, `reductionReason`. |
+| `ipc.re-certify` | `ipc-versions/{ipcVersionId}/commands/re-certify` | `ReCertificationEnvelope` | `PC-RE-FIRST-COMMITTED`: exact current IPC selector. |
+| `ipc.owner-approve` | `ipc-versions/{ipcVersionId}/commands/owner-approve` | `OwnerApprovalEnvelope` | `PC-OWNER-INSTRUCTION-COMMITTED`: exact current IPC selector. |
+| `ipc.payment-record` | `ipc-versions/{ipcVersionId}/commands/record-verified-payment` | `VerifiedPaymentEnvelope` | `PC-PAYMENT-PARTIAL-COMMITTED`: `verifiedTransferId`, bank evidence FileVersion ID. |
+| `ipc.receipt-confirm` | `ipc-versions/{ipcVersionId}/commands/confirm-receipt` | `ReceiptConfirmationEnvelope` | `PC-RECEIPT-SEPARATE-COMMITTED`: `verifiedPaymentEventId`; separate dated acknowledgement. |
+| `final-account.agree` | `final-account-versions/{finalAccountVersionId}/commands/agree` | `FinalAgreementEnvelope` | `PC-FINAL-AGREED-NOT-COMPLETE`: exact final-account version; due balance remains separate. |
+
+The standalone parity test bundles OpenAPI, validates fixture-derived public projections and examples against all seven envelopes, and rejects mismatched actions, caller authority/state, fingerprints, full internal pins and irrelevant action fields. IR and receipt event selectors are also checked against supplied source facts by the internal validator. This proves contract expressibility and shape closure, not a running route implementation.
 
 ## Deliberately unresolved or outside this slice
 
@@ -97,14 +113,14 @@ Executed with `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node` (v22.23.2) in th
 
 | Command | Result |
 | --- | --- |
-| `node --test contracts/scripts/validate-payments-closeout.test.mjs` | 19 passed, 0 failed. |
+| `node --test contracts/scripts/validate-payments-closeout.test.mjs` | 20 passed, 0 failed, including seven-action public parity. |
 | `node contracts/scripts/validate-payments-closeout.mjs` | Passed. |
 | `node --test contracts/scripts/validate-contracts.test.mjs` | Accepted master baseline 64 passed, 0 failed. |
 | `node contracts/scripts/validate-contracts.mjs` | Passed. |
 | `node ./contracts/node_modules/@redocly/cli/bin/cli.js lint contracts/openapi/phases/payments-closeout.yaml` | Valid, no warning. |
-| `node ./contracts/node_modules/@redocly/cli/bin/cli.js bundle contracts/openapi/phases/payments-closeout.yaml --output /tmp/pl01-payments-verified.bundle.yaml` | Bundle created. |
+| `node ./contracts/node_modules/@redocly/cli/bin/cli.js bundle contracts/openapi/phases/payments-closeout.yaml --ext json --output /tmp/pl01-parity.bundle.json` | Bundle created. |
 | `node ./contracts/node_modules/@redocly/cli/bin/cli.js lint contracts/openapi/v1.yaml` | Valid, existing health-route 4xx warning only. |
-| `python3` with PyYAML and Draft 2020-12 JSON Schema against the standalone OpenAPI examples | 3 valid examples; 5 forbidden public projections rejected (actor field, empty payment selector, object version, checksum and ambiguous company scope). |
+| Bundled JSON OpenAPI validated with Ajv Draft 2020-12 in the focused Node test | Seven fixture-derived examples accepted; wrong action and forbidden public projections rejected for each route. |
 | `git diff --check` | Exit 0. |
 
 The aggregate validator does not register this phase; its green result covers inherited contracts only. The final review SHA and worktree status are in the worker report. No shared/identity/API contract file changed relative to the base.
