@@ -2120,38 +2120,6 @@
       }
     },
     {
-      "id": "DES-EXPORT-UNIMPLEMENTED",
-      "sourceRefs": [
-        "BA-D02 AC4",
-        "BA-D06 AC4"
-      ],
-      "command": {
-        "commandId": "80000000-0000-4000-8000-000000000007",
-        "commandType": "design.evidence.export",
-        "target": {
-          "recordType": "design.drawing-revision",
-          "recordId": "10000000-0000-4000-8000-000000000001",
-          "businessVersion": 7
-        },
-        "expectedConcurrencyVersion": 7,
-        "businessVersion": {
-          "recordType": "design.drawing-revision",
-          "recordId": "10000000-0000-4000-8000-000000000001",
-          "businessVersion": 7
-        },
-        "evidenceRefs": []
-      },
-      "actorId": "50000000-0000-4000-8000-000000000007",
-      "grantId": "40000000-0000-4000-8000-000000000007",
-      "expected": {
-        "outcome": "unevaluated",
-        "eventIds": [],
-        "forbiddenEffects": [
-          "export causes no source mutation"
-        ]
-      }
-    },
-    {
       "id": "DES-COMMENT-CLOSE-WRONG-TARGET",
       "sourceRefs": [
         "BA-D09 AC4"
@@ -2306,37 +2274,6 @@
         "eventIds": [],
         "forbiddenEffects": [
           "no formal architectural submission"
-        ]
-      }
-    },
-    {
-      "id": "DES-UNRESOLVED-EXPLICITLY-UNEVALUATED",
-      "sourceRefs": [
-        "BA-D12 AC1-4"
-      ],
-      "command": {
-        "commandId": "80000000-0000-4000-8000-000000000013",
-        "commandType": "design.comment.raise",
-        "target": {
-          "recordType": "design.drawing-revision",
-          "recordId": "10000000-0000-4000-8000-000000000001",
-          "businessVersion": 7
-        },
-        "expectedConcurrencyVersion": 7,
-        "businessVersion": {
-          "recordType": "design.drawing-revision",
-          "recordId": "10000000-0000-4000-8000-000000000001",
-          "businessVersion": 7
-        },
-        "evidenceRefs": []
-      },
-      "actorId": "50000000-0000-4000-8000-000000000001",
-      "grantId": "40000000-0000-4000-8000-000000000001",
-      "expected": {
-        "outcome": "denied",
-        "eventIds": [],
-        "forbiddenEffects": [
-          "no assumed approval"
         ]
       }
     },

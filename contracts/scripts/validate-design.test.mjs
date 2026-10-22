@@ -15,7 +15,11 @@ test("asserted outcomes cannot turn a denied fact into a commit", () => {
 });
 test("remaining commands cannot commit on a matching grant alone", () => {
   const f = fixture();
-  assert.equal(deriveDesignOutcome(f, caseById(f, "DES-EXPORT-UNIMPLEMENTED")), "unevaluated");
+  const exportAttempt = structuredClone(caseById(f, "DES-MAJOR-BLOCKS-SIGNOFF"));
+  exportAttempt.command.commandType = "design.evidence.export";
+  exportAttempt.actorId = f.facts.grants[6].actorId;
+  exportAttempt.grantId = f.facts.grants[6].grantId;
+  assert.equal(deriveDesignOutcome(f, exportAttempt), "unevaluated");
   assert.equal(deriveDesignOutcome(f, caseById(f, "DES-COMMENT-CLOSE-WRONG-TARGET")), "denied");
 });
 test("signoff needs current appointment, role, grant version, exact scope and assignment", () => {
