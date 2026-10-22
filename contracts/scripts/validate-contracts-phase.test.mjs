@@ -72,7 +72,9 @@ test("contracts phase treats exact retry as historical and conflicting retry as 
 test("contracts phase binds a committed v2 event to its producer, source scope, and command evidence", () => {
   for (const change of [
     (candidate) => { candidate.events[0].producer.name = "foreign-phase"; },
+    (candidate) => { candidate.events[0].source.recordType = "tender"; },
     (candidate) => { candidate.events[0].scope.contractId = "50000000-0000-0000-0000-000000000099"; },
+    (candidate) => { candidate.events[0].payload.transition = "shop.decide"; },
     (candidate) => { candidate.events[0].payload.evidenceRefs.push(candidate.facts.contracts[0].signedTermsEvidenceRefs[0]); }
   ]) assert.notDeepEqual(errorsFor(change), []);
 });
