@@ -34,15 +34,15 @@ paths:
   /api/v1/ipc-versions/{ipcVersionId}/commands/submit:
     post:
       operationId: submitIrBackedIpcVersion
-      summary: Submit one prepared IPC version with an accepted IR selector and claimed quantity.
-      description: The server resolves the exact IR version and FileVersion pin, checks grade, contract, company and unconsumed quantity, then locks the submitted version. Draft creation and BOQ line authoring are separate unmodeled work.
+      summary: Submit one prepared IPC version against an accepted Site decision and quantity.
+      description: The server resolves exact IR, operative Grade A/B decision and accepted-quantity references; checks reciprocal links, work item, unit, original linked FileVersion pins and Payments-owned prior consumption; then locks the submitted version. Every Grade B condition remains attached with its responsible company and status. Draft creation and BOQ line authoring are separate unmodeled work.
       security: [{ BearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/IpcVersionId' }]
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/IpcSubmissionEnvelope' }, examples: { submit: { $ref: '#/components/examples/IpcSubmissionCommand' } } } }
       responses:
-        '202': { description: Submitted result with the exact source version; no certification or payment., content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
+        '202': { description: 'Submitted result with exact Site decision, accepted quantity and all Grade B conditions; no certification or payment.', content: { application/json: { schema: { $ref: '#/components/schemas/IpcSubmissionResultEnvelope' }, examples: { conditions: { $ref: '#/components/examples/ConditionalSubmissionResult' } } } } }
         '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
@@ -212,6 +212,11 @@ components:
       required: [data]
       properties: { data: { $ref: '#/components/schemas/PhaseCommandResult' } }
       additionalProperties: false
+    IpcSubmissionResultEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { $ref: '#/components/schemas/IpcSubmissionResult' } }
+      additionalProperties: false
     PaymentPositionEnvelope:
       type: object
       required: [data]
@@ -231,6 +236,21 @@ components:
       type: object
       required: [recordType, recordId, businessVersion]
       properties: { recordType: { const: inspection-request }, recordId: { type: string, format: uuid }, businessVersion: { type: integer, minimum: 1 } }
+      additionalProperties: false
+    InspectionGradeSelector:
+      type: object
+      required: [recordType, recordId, businessVersion]
+      properties: { recordType: { const: inspection-grade }, recordId: { type: string, format: uuid }, businessVersion: { type: integer, minimum: 1 } }
+      additionalProperties: false
+    AcceptedQuantitySelector:
+      type: object
+      required: [recordType, recordId, businessVersion]
+      properties: { recordType: { const: accepted-quantity }, recordId: { type: string, format: uuid }, businessVersion: { type: integer, minimum: 1 } }
+      additionalProperties: false
+    SiteGradeCondition:
+      type: object
+      required: [description, responsibleCompanyId, status]
+      properties: { description: { type: string, minLength: 1 }, responsibleCompanyId: { type: string, format: uuid }, status: { const: open } }
       additionalProperties: false
     FinalAccountVersionSelector:
       type: object
@@ -254,6 +274,10 @@ components:
         businessVersion: { $ref: '#/components/schemas/BusinessVersion' }
         evidenceFileVersionIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
         irVersion: { $ref: '#/components/schemas/BusinessVersion' }
+        operativeDecisionRef: { $ref: '#/components/schemas/BusinessVersion' }
+        acceptedQuantityRef: { $ref: '#/components/schemas/BusinessVersion' }
+        workItemRef: { type: string, minLength: 1 }
+        unit: { type: string, minLength: 1 }
         claimedQuantity: { type: number, exclusiveMinimum: 0 }
         qsQuantity: { type: number, minimum: 0 }
         reductionReason: { type: string, minLength: 1 }
@@ -265,14 +289,18 @@ components:
       allOf:
         - $ref: '#/components/schemas/PhaseCommand'
         - type: object
-          required: [commandType, target, irVersion, claimedQuantity, evidenceFileVersionIds]
+          required: [commandType, target, irVersion, operativeDecisionRef, acceptedQuantityRef, workItemRef, unit, claimedQuantity, evidenceFileVersionIds]
           properties:
             commandType: { const: ipc.submit }
             target: { $ref: '#/components/schemas/IpcVersionSelector' }
             businessVersion: { $ref: '#/components/schemas/IpcVersionSelector' }
             irVersion: { $ref: '#/components/schemas/IrVersionSelector' }
+            operativeDecisionRef: { $ref: '#/components/schemas/InspectionGradeSelector' }
+            acceptedQuantityRef: { $ref: '#/components/schemas/AcceptedQuantitySelector' }
+            workItemRef: { type: string, minLength: 1 }
+            unit: { type: string, minLength: 1 }
             claimedQuantity: { type: number, exclusiveMinimum: 0 }
-            evidenceFileVersionIds: { type: array, minItems: 1, uniqueItems: true, items: { type: string, format: uuid } }
+            evidenceFileVersionIds: { type: array, minItems: 2, uniqueItems: true, items: { type: string, format: uuid } }
             qsQuantity: false
             reductionReason: false
             verifiedTransferId: false
@@ -288,6 +316,10 @@ components:
             businessVersion: { $ref: '#/components/schemas/IpcVersionSelector' }
             evidenceFileVersionIds: { type: array, maxItems: 0 }
             irVersion: false
+            operativeDecisionRef: false
+            acceptedQuantityRef: false
+            workItemRef: false
+            unit: false
             claimedQuantity: false
             qsQuantity: { type: number, minimum: 0 }
             reductionReason: { type: string, minLength: 1 }
@@ -304,6 +336,10 @@ components:
             businessVersion: { $ref: '#/components/schemas/IpcVersionSelector' }
             evidenceFileVersionIds: { type: array, maxItems: 0 }
             irVersion: false
+            operativeDecisionRef: false
+            acceptedQuantityRef: false
+            workItemRef: false
+            unit: false
             claimedQuantity: false
             qsQuantity: false
             reductionReason: false
@@ -319,6 +355,10 @@ components:
             businessVersion: { $ref: '#/components/schemas/IpcVersionSelector' }
             evidenceFileVersionIds: { type: array, maxItems: 0 }
             irVersion: false
+            operativeDecisionRef: false
+            acceptedQuantityRef: false
+            workItemRef: false
+            unit: false
             claimedQuantity: false
             qsQuantity: false
             reductionReason: false
@@ -336,6 +376,10 @@ components:
             businessVersion: { $ref: '#/components/schemas/IpcVersionSelector' }
             evidenceFileVersionIds: { type: array, minItems: 1, uniqueItems: true, items: { type: string, format: uuid } }
             irVersion: false
+            operativeDecisionRef: false
+            acceptedQuantityRef: false
+            workItemRef: false
+            unit: false
             claimedQuantity: false
             qsQuantity: false
             reductionReason: false
@@ -352,6 +396,10 @@ components:
             businessVersion: { $ref: '#/components/schemas/IpcVersionSelector' }
             evidenceFileVersionIds: { type: array, maxItems: 0 }
             irVersion: false
+            operativeDecisionRef: false
+            acceptedQuantityRef: false
+            workItemRef: false
+            unit: false
             claimedQuantity: false
             qsQuantity: false
             reductionReason: false
@@ -367,6 +415,10 @@ components:
             businessVersion: { $ref: '#/components/schemas/FinalAccountVersionSelector' }
             evidenceFileVersionIds: { type: array, maxItems: 0 }
             irVersion: false
+            operativeDecisionRef: false
+            acceptedQuantityRef: false
+            workItemRef: false
+            unit: false
             claimedQuantity: false
             qsQuantity: false
             reductionReason: false
@@ -380,10 +432,25 @@ components:
         reference: { type: object, required: [resultId, eventId], properties: { resultId: { type: string, format: uuid }, eventId: { type: string, format: uuid } }, additionalProperties: false }
         outcome: { type: string, enum: [committed, historical-result] }
         status: { type: string, enum: [Submitted, QsCertified, ReCertified, OwnerApproved, PartiallyPaid, Paid, ReceiptConfirmed, Agreed] }
+        siteGradeConditions: { type: array, items: { $ref: '#/components/schemas/SiteGradeCondition' } }
+        siteWarnings: { type: array, items: { type: string, minLength: 1 } }
+        operativeDecisionRef: { $ref: '#/components/schemas/InspectionGradeSelector' }
+        acceptedQuantityRef: { $ref: '#/components/schemas/AcceptedQuantitySelector' }
       additionalProperties: false
+    IpcSubmissionResult:
+      allOf:
+        - $ref: '#/components/schemas/PhaseCommandResult'
+        - type: object
+          required: [status, siteGradeConditions, siteWarnings, operativeDecisionRef, acceptedQuantityRef]
+          properties:
+            status: { const: Submitted }
+            siteGradeConditions: { type: array, items: { $ref: '#/components/schemas/SiteGradeCondition' } }
+            siteWarnings: { type: array, items: { type: string, minLength: 1 } }
+            operativeDecisionRef: { $ref: '#/components/schemas/InspectionGradeSelector' }
+            acceptedQuantityRef: { $ref: '#/components/schemas/AcceptedQuantitySelector' }
     PhaseIpcRead:
       type: object
-      required: [ref, scope, status, versions, submittedEvidenceFileVersionIds, approvedPayable, verifiedPaid, balanceDue]
+      required: [ref, scope, status, versions, submittedEvidenceFileVersionIds, siteGradeConditions, siteWarnings, approvedPayable, verifiedPaid, balanceDue]
       properties:
         ref: { $ref: '#/components/schemas/BusinessVersion' }
         scope: { $ref: '#/components/schemas/Scope' }
@@ -394,6 +461,8 @@ components:
         verifiedPaid: { type: number, minimum: 0 }
         balanceDue: { type: number, minimum: 0 }
         dueClockOrigin: { type: string, format: date-time }
+        siteGradeConditions: { type: array, items: { $ref: '#/components/schemas/SiteGradeCondition' } }
+        siteWarnings: { type: array, items: { type: string, minLength: 1 } }
       additionalProperties: false
     ErrorEnvelope:
       type: object
@@ -406,8 +475,10 @@ components:
           additionalProperties: false
       additionalProperties: false
   examples:
+    ConditionalSubmissionResult:
+      value: { data: { reference: { resultId: '29000000-0000-0000-0000-000000000012', eventId: '26000000-0000-0000-0000-000000000003' }, outcome: committed, status: Submitted, operativeDecisionRef: { recordType: inspection-grade, recordId: '38000000-0000-0000-0000-000000000002', businessVersion: 1 }, acceptedQuantityRef: { recordType: accepted-quantity, recordId: '37000000-0000-0000-0000-000000000002', businessVersion: 1 }, siteGradeConditions: [{ description: 'Visible unresolved Grade B condition', responsibleCompanyId: '30000000-0000-0000-0000-000000000001', status: open }], siteWarnings: ['Visible unresolved Grade B condition'] } }
     IpcSubmissionCommand:
-      value: { command: { commandId: '28000000-0000-0000-0000-000000000080', commandType: ipc.submit, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: ['24000000-0000-0000-0000-000000000002'], irVersion: { recordType: inspection-request, recordId: '31000000-0000-0000-0000-000000000001', businessVersion: 1 }, claimedQuantity: 1, retryKey: 'submit.a.001' } }
+      value: { command: { commandId: '28000000-0000-0000-0000-000000000080', commandType: ipc.submit, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: ['24000000-0000-0000-0000-000000000002', '24000000-0000-0000-0000-000000000007'], irVersion: { recordType: inspection-request, recordId: '31000000-0000-0000-0000-000000000001', businessVersion: 1 }, operativeDecisionRef: { recordType: inspection-grade, recordId: '38000000-0000-0000-0000-000000000001', businessVersion: 1 }, acceptedQuantityRef: { recordType: accepted-quantity, recordId: '37000000-0000-0000-0000-000000000001', businessVersion: 1 }, workItemRef: 'boq-item-a', unit: m3, claimedQuantity: 1, retryKey: 'submit.a.001' } }
     QsReductionCommand:
       value: { command: { commandId: '28000000-0000-0000-0000-000000000090', commandType: ipc.qs-certify, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: [], qsQuantity: 8, reductionReason: 'Site measurement supports eight units.', retryKey: 'qs.reduced.001' } }
     ReCertificationCommand:
@@ -421,4 +492,4 @@ components:
     FinalAgreementCommand:
       value: { command: { commandId: '28000000-0000-0000-0000-000000000030', commandType: final-account.agree, target: { recordType: final-account-version, recordId: '23000000-0000-0000-0000-000000000002', businessVersion: 1 }, expectedConcurrencyVersion: 1, businessVersion: { recordType: final-account-version, recordId: '23000000-0000-0000-0000-000000000002', businessVersion: 1 }, evidenceFileVersionIds: [], retryKey: 'final.agreed' } }
     PartialPosition:
-      value: { data: { ref: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, scope: { projectId: '20000000-0000-0000-0000-000000000001', contractId: '22000000-0000-0000-0000-000000000001' }, status: PartiallyPaid, versions: { recordVersion: 2, concurrencyVersion: 4, businessVersion: 2, settingsVersion: 1, grantVersion: 1, projectionVersion: 1 }, submittedEvidenceFileVersionIds: ['24000000-0000-0000-0000-000000000002'], approvedPayable: 100, verifiedPaid: 40, balanceDue: 60, dueClockOrigin: '2026-10-23T10:00:00+03:00' } }
+      value: { data: { ref: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, scope: { projectId: '20000000-0000-0000-0000-000000000001', contractId: '22000000-0000-0000-0000-000000000001' }, status: PartiallyPaid, versions: { recordVersion: 2, concurrencyVersion: 4, businessVersion: 2, settingsVersion: 1, grantVersion: 1, projectionVersion: 1 }, submittedEvidenceFileVersionIds: ['24000000-0000-0000-0000-000000000002', '24000000-0000-0000-0000-000000000007'], siteGradeConditions: [], siteWarnings: [], approvedPayable: 100, verifiedPaid: 40, balanceDue: 60, dueClockOrigin: '2026-10-23T10:00:00+03:00' } }

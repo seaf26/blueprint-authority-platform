@@ -525,6 +525,20 @@
               "paymentEventId": {
                 "type": "string",
                 "format": "uuid"
+              },
+              "operativeDecisionRef": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "acceptedQuantityRef": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "workItemRef": {
+                "type": "string",
+                "minLength": 1
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
               }
             },
             "additionalProperties": false
@@ -648,6 +662,12 @@
               "advanceRecovery": {
                 "type": "number",
                 "minimum": 0
+              },
+              "gradeConditions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/SiteGradeCondition"
+                }
               }
             },
             "additionalProperties": false
@@ -670,24 +690,19 @@
     "IrSource": {
       "type": "object",
       "required": [
-        "id",
-        "version",
+        "ref",
         "contractId",
         "contractorCompanyId",
-        "grade",
-        "acceptedQuantity",
-        "previouslyConsumedQuantity",
-        "condition",
-        "evidenceRef"
+        "workItemRef",
+        "gradeDecision",
+        "inspectionEvidence",
+        "result",
+        "scope",
+        "drawingRef"
       ],
       "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "version": {
-          "type": "integer",
-          "minimum": 1
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
         },
         "contractId": {
           "type": "string",
@@ -697,30 +712,31 @@
           "type": "string",
           "format": "uuid"
         },
-        "grade": {
-          "enum": [
-            "A",
-            "B",
-            "C",
-            "D"
-          ]
+        "workItemRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gradeDecision": {
+          "$ref": "#/$defs/SiteGradeDecision"
         },
         "acceptedQuantity": {
-          "type": "number",
-          "minimum": 0
+          "$ref": "#/$defs/SiteAcceptedQuantity"
         },
-        "previouslyConsumedQuantity": {
-          "type": "number",
-          "minimum": 0
+        "inspectionEvidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/SiteInspectionEvidenceLink"
+          }
         },
-        "condition": {
-          "type": [
-            "string",
-            "null"
-          ]
+        "result": {
+          "$ref": "#/$defs/SiteDecisionResult"
         },
-        "evidenceRef": {
-          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+        "scope": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef"
+        },
+        "drawingRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
         }
       },
       "additionalProperties": false
@@ -1205,6 +1221,9 @@
         },
         "receipt": {
           "$ref": "#/$defs/ReceiptSource"
+        },
+        "consumption": {
+          "$ref": "#/$defs/PaymentsConsumption"
         }
       },
       "additionalProperties": false
@@ -1230,6 +1249,240 @@
         },
         "alreadyConfirmed": {
           "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SiteGradeCondition": {
+      "type": "object",
+      "required": [
+        "description",
+        "responsibleCompanyId",
+        "status"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "responsibleCompanyId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "const": "open"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SiteGradeDecision": {
+      "type": "object",
+      "required": [
+        "ref",
+        "scope",
+        "irRef",
+        "grade",
+        "drawingRef",
+        "evidenceRefs",
+        "outcomeState",
+        "conditions",
+        "warnings",
+        "sourceCommandId",
+        "actorId",
+        "inspectedAt"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "scope": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef"
+        },
+        "irRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "grade": {
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ]
+        },
+        "drawingRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "evidenceRefs": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+          }
+        },
+        "outcomeState": {
+          "enum": [
+            "accepted",
+            "accepted-with-conditions",
+            "failed",
+            "rejected"
+          ]
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SiteGradeCondition"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "acceptedQuantityRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "sourceCommandId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "actorId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "inspectedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "linkedNcrRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "correctionIrRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SiteAcceptedQuantity": {
+      "type": "object",
+      "required": [
+        "ref",
+        "scope",
+        "irRef",
+        "decisionRef",
+        "contractId",
+        "workItemRef",
+        "verifiedQuantity",
+        "unit"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "scope": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef"
+        },
+        "irRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "decisionRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "contractId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "workItemRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verifiedQuantity": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "SiteInspectionEvidenceLink": {
+      "type": "object",
+      "required": [
+        "irRef",
+        "evidence"
+      ],
+      "properties": {
+        "irRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "evidence": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+        }
+      },
+      "additionalProperties": false
+    },
+    "PaymentsConsumption": {
+      "type": "object",
+      "required": [
+        "acceptedQuantityRef",
+        "consumedQuantity"
+      ],
+      "properties": {
+        "acceptedQuantityRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "consumedQuantity": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "SiteDecisionResult": {
+      "type": "object",
+      "required": [
+        "resultId",
+        "eventId",
+        "warnings"
+      ],
+      "properties": {
+        "resultId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "warnings": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "operativeDecisionRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "acceptedQuantityRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "linkedNcrRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "correctionIrRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "recordRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
         }
       },
       "additionalProperties": false
