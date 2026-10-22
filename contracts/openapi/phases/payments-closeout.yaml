@@ -7,8 +7,10 @@ info:
   description: >-
     Proposed, contract-only scoped reads and explicit payment/closeout commands.
     The server supplies actor, grants, source records and current versions; no
-    caller-supplied role/state is authority. This API neither transfers funds nor
-    verifies a bank, signature, legal enforceability, or finance formula.
+    caller-supplied role/state is authority. HTTP evidence selectors expose only
+    FileVersion IDs; the server resolves internal immutable object-version and
+    checksum pins. This API neither transfers funds nor verifies a bank,
+    signature, legal enforceability, or finance formula.
 servers:
   - url: https://blueprint-authority.local
 paths:
@@ -19,11 +21,6 @@ paths:
       security: [{ BearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/ContractId'
-        - name: as_of
-          in: query
-          required: false
-          description: Historical projection selector, not authority or a multi-request snapshot.
-          schema: { type: string, format: date-time }
       responses:
         '200':
           description: Current authorised payment position and exact source references.
@@ -42,7 +39,7 @@ paths:
       parameters: [{ $ref: '#/components/parameters/IpcVersionId' }]
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/CommandEnvelope' }, examples: { approve: { $ref: '#/components/examples/OwnerApprovalCommand' } } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/OwnerApprovalEnvelope' }, examples: { approve: { $ref: '#/components/examples/OwnerApprovalCommand' } } } }
       responses:
         '202': { description: 'Committed instruction result, not a bank transfer.', content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
         '400': { $ref: '#/components/responses/InvalidRequest' }
@@ -60,7 +57,7 @@ paths:
       parameters: [{ $ref: '#/components/parameters/IpcVersionId' }]
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/CommandEnvelope' }, examples: { installment: { $ref: '#/components/examples/VerifiedInstallmentCommand' } } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/VerifiedPaymentEnvelope' }, examples: { installment: { $ref: '#/components/examples/VerifiedInstallmentCommand' } } } }
       responses:
         '202': { description: 'Payment event committed; result reports PartiallyPaid or Paid from cumulative verified installments.', content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
         '400': { $ref: '#/components/responses/InvalidRequest' }
@@ -78,7 +75,7 @@ paths:
       parameters: [{ $ref: '#/components/parameters/FinalAccountVersionId' }]
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/CommandEnvelope' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/FinalAgreementEnvelope' } } }
       responses:
         '202': { description: 'Agreement result, pending separate settlement where balance remains.', content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
         '400': { $ref: '#/components/responses/InvalidRequest' }
@@ -102,10 +99,20 @@ components:
     TransitionBlocked: { description: Current authoritative gates or supplied evidence block the explicit command., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
     SourceUnavailable: { description: Required authoritative source cannot be evaluated., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
   schemas:
-    CommandEnvelope:
+    OwnerApprovalEnvelope:
       type: object
       required: [command]
-      properties: { command: { $ref: '#/components/schemas/PhaseCommand' } }
+      properties: { command: { $ref: '#/components/schemas/OwnerApprovalCommandSchema' } }
+      additionalProperties: false
+    VerifiedPaymentEnvelope:
+      type: object
+      required: [command]
+      properties: { command: { $ref: '#/components/schemas/VerifiedPaymentCommandSchema' } }
+      additionalProperties: false
+    FinalAgreementEnvelope:
+      type: object
+      required: [command]
+      properties: { command: { $ref: '#/components/schemas/FinalAgreementCommandSchema' } }
       additionalProperties: false
     CommandResultEnvelope:
       type: object
@@ -120,55 +127,73 @@ components:
     BusinessVersion:
       type: object
       required: [recordType, recordId, businessVersion]
-      properties: { recordType: { type: string }, recordId: { type: string, format: uuid }, businessVersion: { type: integer, minimum: 1 } }
-      additionalProperties: false
-    EvidenceReference:
-      type: object
-      required: [fileVersionId, fileId, objectVersionId, checksumSha256, scope, owningBusinessVersion]
-      properties:
-        fileVersionId: { type: string, format: uuid }
-        fileId: { type: string, format: uuid }
-        objectVersionId: { type: string }
-        checksumSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
-        scope: { $ref: '#/components/schemas/Scope' }
-        owningBusinessVersion: { $ref: '#/components/schemas/BusinessVersion' }
+      properties: { recordType: { type: string, pattern: '^[a-z][a-z0-9.-]{1,63}$' }, recordId: { type: string, format: uuid }, businessVersion: { type: integer, minimum: 1 } }
       additionalProperties: false
     Scope:
       type: object
-      required: [projectId]
-      properties: { projectId: { type: string, format: uuid }, companyId: { type: string, format: uuid }, contractId: { type: string, format: uuid } }
+      required: [projectId, contractId]
+      properties: { projectId: { type: string, format: uuid }, contractId: { type: string, format: uuid } }
       additionalProperties: false
     PhaseCommand:
       type: object
-      required: [commandId, commandType, target, expectedConcurrencyVersion, businessVersion, evidenceRefs]
+      description: The server resolves source selectors and rejects target/businessVersion mismatch against current records.
+      required: [commandId, commandType, target, expectedConcurrencyVersion, businessVersion, evidenceFileVersionIds, retryKey, inputFingerprint]
       properties:
         commandId: { type: string, format: uuid }
         commandType: { type: string, enum: [ipc.owner-approve, ipc.payment-record, final-account.agree] }
         target: { $ref: '#/components/schemas/BusinessVersion' }
         expectedConcurrencyVersion: { type: integer, minimum: 1 }
         businessVersion: { $ref: '#/components/schemas/BusinessVersion' }
-        evidenceRefs: { type: array, items: { $ref: '#/components/schemas/EvidenceReference' } }
-        retryKey: { type: string }
+        evidenceFileVersionIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+        verifiedTransferId: { type: string, format: uuid }
+        retryKey: { type: string, pattern: '^[A-Za-z][A-Za-z0-9._:-]{2,127}$' }
         inputFingerprint: { type: string, pattern: '^[a-f0-9]{64}$' }
       additionalProperties: false
+    OwnerApprovalCommandSchema:
+      allOf:
+        - $ref: '#/components/schemas/PhaseCommand'
+        - type: object
+          required: [commandType, target]
+          properties:
+            commandType: { const: ipc.owner-approve }
+            verifiedTransferId: false
+            target: { type: object, required: [recordType, recordId, businessVersion], properties: { recordType: { const: ipc-version }, recordId: { type: string, format: uuid }, businessVersion: { type: integer, minimum: 1 } }, additionalProperties: false }
+    VerifiedPaymentCommandSchema:
+      allOf:
+        - $ref: '#/components/schemas/PhaseCommand'
+        - type: object
+          required: [commandType, target, evidenceFileVersionIds, verifiedTransferId]
+          properties:
+            commandType: { const: ipc.payment-record }
+            target: { type: object, required: [recordType, recordId, businessVersion], properties: { recordType: { const: ipc-version }, recordId: { type: string, format: uuid }, businessVersion: { type: integer, minimum: 1 } }, additionalProperties: false }
+            evidenceFileVersionIds: { type: array, minItems: 1, uniqueItems: true, items: { type: string, format: uuid } }
+            verifiedTransferId: { type: string, format: uuid }
+    FinalAgreementCommandSchema:
+      allOf:
+        - $ref: '#/components/schemas/PhaseCommand'
+        - type: object
+          required: [commandType, target]
+          properties:
+            commandType: { const: final-account.agree }
+            verifiedTransferId: false
+            target: { type: object, required: [recordType, recordId, businessVersion], properties: { recordType: { const: final-account-version }, recordId: { type: string, format: uuid }, businessVersion: { type: integer, minimum: 1 } }, additionalProperties: false }
     PhaseCommandResult:
       type: object
-      required: [reference, outcome, status, forbiddenEffects]
+      required: [reference, outcome, status]
       properties:
         reference: { type: object, required: [resultId, eventId], properties: { resultId: { type: string, format: uuid }, eventId: { type: string, format: uuid } }, additionalProperties: false }
-        outcome: { type: string, enum: [committed, denied, historical-result, conflict] }
-        status: { type: string }
-        forbiddenEffects: { type: array, items: { type: string } }
+        outcome: { type: string, enum: [committed, historical-result] }
+        status: { type: string, enum: [OwnerApproved, PartiallyPaid, Paid, Agreed] }
       additionalProperties: false
     PhaseIpcRead:
       type: object
-      required: [ref, scope, status, versions, submittedEvidenceRefs, approvedPayable, verifiedPaid, balanceDue]
+      required: [ref, scope, status, versions, submittedEvidenceFileVersionIds, approvedPayable, verifiedPaid, balanceDue]
       properties:
         ref: { $ref: '#/components/schemas/BusinessVersion' }
         scope: { $ref: '#/components/schemas/Scope' }
         status: { type: string, enum: [Draft, Submitted, QsCertified, ReCertified, OwnerApproved, PartiallyPaid, Paid, Returned] }
         versions: { type: object, required: [recordVersion, concurrencyVersion, businessVersion, settingsVersion, grantVersion, projectionVersion], properties: { recordVersion: { type: integer, minimum: 1 }, concurrencyVersion: { type: integer, minimum: 1 }, businessVersion: { type: integer, minimum: 1 }, settingsVersion: { type: integer, minimum: 1 }, grantVersion: { type: integer, minimum: 1 }, projectionVersion: { type: integer, minimum: 1 } }, additionalProperties: false }
-        submittedEvidenceRefs: { type: array, items: { $ref: '#/components/schemas/EvidenceReference' } }
+        submittedEvidenceFileVersionIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
         approvedPayable: { type: number, exclusiveMinimum: 0 }
         verifiedPaid: { type: number, minimum: 0 }
         balanceDue: { type: number, minimum: 0 }
@@ -181,13 +206,13 @@ components:
         error:
           type: object
           required: [code, correlation_id]
-          properties: { code: { type: string, enum: [invalid_request, not_found, version_conflict, transition_blocked, source_unavailable] }, correlation_id: { type: string, format: uuid } }
+          properties: { code: { type: string, enum: [invalid_request, unauthenticated, not_found, version_conflict, transition_blocked, source_unavailable] }, correlation_id: { type: string, format: uuid } }
           additionalProperties: false
       additionalProperties: false
   examples:
     OwnerApprovalCommand:
-      value: { command: { commandId: '28000000-0000-0000-0000-000000000010', commandType: ipc.owner-approve, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceRefs: [], retryKey: 'approve.ipc.001', inputFingerprint: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' } }
+      value: { command: { commandId: '28000000-0000-0000-0000-000000000010', commandType: ipc.owner-approve, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: [], retryKey: 'approve.ipc.001', inputFingerprint: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' } }
     VerifiedInstallmentCommand:
-      value: { command: { commandId: '28000000-0000-0000-0000-000000000011', commandType: ipc.payment-record, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceRefs: [], retryKey: 'bank.ref.001', inputFingerprint: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' } }
+      value: { command: { commandId: '28000000-0000-0000-0000-000000000011', commandType: ipc.payment-record, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: ['24000000-0000-0000-0000-000000000004'], verifiedTransferId: '32000000-0000-0000-0000-000000000001', retryKey: 'bank.ref.001', inputFingerprint: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' } }
     PartialPosition:
-      value: { data: { ref: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, scope: { projectId: '20000000-0000-0000-0000-000000000001', companyId: '00000000-0000-0000-0000-000000000001', contractId: '22000000-0000-0000-0000-000000000001' }, status: PartiallyPaid, versions: { recordVersion: 2, concurrencyVersion: 4, businessVersion: 2, settingsVersion: 1, grantVersion: 1, projectionVersion: 1 }, submittedEvidenceRefs: [], approvedPayable: 100, verifiedPaid: 40, balanceDue: 60, dueClockOrigin: '2026-10-23T10:00:00+03:00' } }
+      value: { data: { ref: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, scope: { projectId: '20000000-0000-0000-0000-000000000001', contractId: '22000000-0000-0000-0000-000000000001' }, status: PartiallyPaid, versions: { recordVersion: 2, concurrencyVersion: 4, businessVersion: 2, settingsVersion: 1, grantVersion: 1, projectionVersion: 1 }, submittedEvidenceFileVersionIds: ['24000000-0000-0000-0000-000000000002'], approvedPayable: 100, verifiedPaid: 40, balanceDue: 60, dueClockOrigin: '2026-10-23T10:00:00+03:00' } }

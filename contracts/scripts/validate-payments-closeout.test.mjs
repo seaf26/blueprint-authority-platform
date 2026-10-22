@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import Ajv2020 from "ajv/dist/2020.js";
+import addFormats from "ajv-formats";
 
 const validatorUrl = new URL("./validate-payments-closeout.mjs", import.meta.url);
 const fixtureUrl = new URL("../fixtures/payments-closeout.fixture.json", import.meta.url);
@@ -19,9 +21,10 @@ if (!existsSync(validatorUrl)) {
 
   test("Grade C/D, rival-contract and consumed IR quantity cannot support an IPC", () => {
     for (const [scenarioId, change] of [
-      ["PC-IPC-GRADE-CD-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-IPC-GRADE-CD-DENIED").facts.irGrade = "A"; }],
-      ["PC-IPC-RIVAL-CONTRACT-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-IPC-RIVAL-CONTRACT-DENIED").facts.contractId = data.foreign.contracts[0].id; }],
-      ["PC-IPC-CONSUMED-QUANTITY-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-IPC-CONSUMED-QUANTITY-DENIED").facts.claimedQuantity = 1; data.scenarios.find((item) => item.id === "PC-IPC-CONSUMED-QUANTITY-DENIED").facts.availableQuantity = 1; }],
+      ["PC-IPC-GRADE-CD-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-IPC-GRADE-CD-DENIED").facts.sources.ir.grade = "A"; }],
+      ["PC-IPC-GRADE-C-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-IPC-GRADE-C-DENIED").facts.sources.ir.grade = "A"; }],
+      ["PC-IPC-RIVAL-CONTRACT-DENIED", (data) => { const item = data.scenarios.find((entry) => entry.id === "PC-IPC-RIVAL-CONTRACT-DENIED"); item.facts.sources.ir = structuredClone(data.scenarios.find((entry) => entry.id === "PC-IPC-A-COMMITTED").facts.sources.ir); item.input.evidenceRefs = [structuredClone(item.facts.sources.ir.evidenceRef)]; }],
+      ["PC-IPC-CONSUMED-QUANTITY-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-IPC-CONSUMED-QUANTITY-DENIED").facts.sources.ir.previouslyConsumedQuantity = 0; }],
     ]) {
       const data = fixture();
       change(data);
@@ -31,10 +34,10 @@ if (!existsSync(validatorUrl)) {
 
   test("sequence, exact versions, grants and separation of duties fail closed", () => {
     for (const [scenarioId, change] of [
-      ["PC-RE-MISSING-QS-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-RE-MISSING-QS-DENIED").facts.qsCertified = true; }],
-      ["PC-OWNER-CHANGED-VERSION-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-OWNER-CHANGED-VERSION-DENIED").facts.reVersion = 2; }],
-      ["PC-RE-REVOKED-GRANT-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-RE-REVOKED-GRANT-DENIED").facts.grantActive = true; }],
-      ["PC-FINAL-SITE-MANAGER-DENIED", (data) => { const item = data.scenarios.find((entry) => entry.id === "PC-FINAL-SITE-MANAGER-DENIED"); item.input.actorId = "10000000-0000-0000-0000-000000000005"; item.facts.directorSigned = true; }],
+      ["PC-RE-MISSING-QS-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-RE-MISSING-QS-DENIED").facts.sources.qsDecision = structuredClone(data.scenarios.find((item) => item.id === "PC-RE-FIRST-COMMITTED").facts.sources.qsDecision); }],
+      ["PC-OWNER-CHANGED-VERSION-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-OWNER-CHANGED-VERSION-DENIED").facts.sources.reDecision.ref.businessVersion = 2; }],
+      ["PC-RE-REVOKED-GRANT-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-RE-REVOKED-GRANT-DENIED").facts.revokedGrantIds = []; }],
+      ["PC-FINAL-SITE-MANAGER-DENIED", (data) => { const item = data.scenarios.find((entry) => entry.id === "PC-FINAL-SITE-MANAGER-DENIED"); item.input.actorId = "10000000-0000-0000-0000-000000000005"; item.facts.sources.finalAccount.signatures[1].actorId = data.foreign.grants[5].actorId; item.facts.sources.finalAccount.signatures[1].role = "ContractorDirector"; }],
     ]) {
       const data = fixture();
       change(data);
@@ -42,11 +45,20 @@ if (!existsSync(validatorUrl)) {
     }
   });
 
+  test("QS reduction requires a written reason on the exact submitted version", () => {
+    const withoutReason = fixture();
+    withoutReason.scenarios.find((item) => item.id === "PC-QS-REDUCED-WITH-REASON-COMMITTED").input.reductionReason = "";
+    assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: withoutReason }).length > 0);
+    const withReason = fixture();
+    withReason.scenarios.find((item) => item.id === "PC-QS-REDUCED-NO-REASON-DENIED").input.reductionReason = "Measured eight units";
+    assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: withReason }).some((error) => error.includes("PC-QS-REDUCED-NO-REASON-DENIED") && error.includes("derived outcome")));
+  });
+
   test("payment results derive from verified distinct installments and never receipt or instruction alone", () => {
     for (const [scenarioId, change] of [
-      ["PC-PAYMENT-UNVERIFIED-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-UNVERIFIED-DENIED").facts.transferVerified = true; }],
-      ["PC-PAYMENT-DUPLICATE-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-DUPLICATE-DENIED").facts.transferReferenceUnique = true; }],
-      ["PC-PAYMENT-EXCESS-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-EXCESS-DENIED").facts.transferAmount = 40; }],
+      ["PC-PAYMENT-UNVERIFIED-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-UNVERIFIED-DENIED").facts.sources.transfer.verified = true; }],
+      ["PC-PAYMENT-DUPLICATE-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-DUPLICATE-DENIED").facts.sources.transfer.reference = "transfer.new"; data.scenarios.find((item) => item.id === "PC-PAYMENT-DUPLICATE-DENIED").facts.sources.transfer.id = "32000000-0000-0000-0000-000000000003"; data.scenarios.find((item) => item.id === "PC-PAYMENT-DUPLICATE-DENIED").input.transferId = "32000000-0000-0000-0000-000000000003"; }],
+      ["PC-PAYMENT-EXCESS-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-EXCESS-DENIED").facts.sources.transfer.amount = 40; }],
     ]) {
       const data = fixture();
       change(data);
@@ -63,9 +75,9 @@ if (!existsSync(validatorUrl)) {
 
   test("closeout and penalty checks protect once-only and separate-ledger invariants", () => {
     for (const [scenarioId, change] of [
-      ["PC-CLOSEOUT-OPEN-DEFECT-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-CLOSEOUT-OPEN-DEFECT-DENIED").facts.requiredDefectsOpen = false; }],
+      ["PC-CLOSEOUT-OPEN-DEFECT-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-CLOSEOUT-OPEN-DEFECT-DENIED").facts.sources.completion.requiredDefectsOpen = false; }],
       ["PC-FINAL-AGREED-NOT-COMPLETE", (data) => { data.scenarios.find((item) => item.id === "PC-FINAL-AGREED-NOT-COMPLETE").expected.status = "Complete"; }],
-      ["PC-PENALTY-CONSULTANT-EXCLUDED", (data) => { data.scenarios.find((item) => item.id === "PC-PENALTY-CONSULTANT-EXCLUDED").facts.penaltyLiableParty = "Contractor"; }],
+      ["PC-PENALTY-CONSULTANT-EXCLUDED", (data) => { data.scenarios.find((item) => item.id === "PC-PENALTY-CONSULTANT-EXCLUDED").facts.sources.penalty.liableParty = "Contractor"; }],
       ["PC-PENALTY-PARTIAL-RESERVED", (data) => { data.scenarios.find((item) => item.id === "PC-PENALTY-PARTIAL-RESERVED").expected.penaltyState = "Applied"; }],
     ]) {
       const data = fixture();
@@ -81,6 +93,7 @@ if (!existsSync(validatorUrl)) {
       ["transition", (data) => { data.events[0].payload.transition = "site.ir.accept"; }],
       ["scope", (data) => { data.events[0].scope.contractId = data.foreign.contracts[1].id; }],
       ["evidence", (data) => { data.events[0].payload.evidenceRefs[0].checksumSha256 = "b".repeat(64); }],
+      ["attribution", (data) => { data.events[0].attribution.organisationId = data.foreign.contracts[0].ownerCompanyId; }],
     ]) {
       const data = fixture();
       change(data);
@@ -90,6 +103,162 @@ if (!existsSync(validatorUrl)) {
 
   test("fixture isolates VO, advance, retention and each closeout blocker", () => {
     const ids = new Set(fixture().scenarios.map((item) => item.id));
-    for (const id of ["PC-VO-UNAPPROVED-DENIED", "PC-ADVANCE-EXCESS-DENIED", "PC-RETENTION-ONCE-DENIED", "PC-CLOSEOUT-NO-COUNTERSIGN-DENIED", "PC-CLOSEOUT-DLP-OPEN-DENIED", "PC-RE-CONFLICTING-RETRY"]) assert.ok(ids.has(id), `fixture is missing ${id}`);
+    for (const id of ["PC-VO-UNAPPROVED-DENIED", "PC-ADVANCE-CAPPED-COMMITTED", "PC-RETENTION-FIRST-BEFORE-DLP-COMMITTED", "PC-RETENTION-FINAL-AFTER-DLP-COMMITTED", "PC-RETENTION-ONCE-DENIED", "PC-CLOSEOUT-NO-COUNTERSIGN-DENIED", "PC-CLOSEOUT-DLP-OPEN-DENIED", "PC-RE-CONFLICTING-RETRY"]) assert.ok(ids.has(id), `fixture is missing ${id}`);
+  });
+
+  test("current scoped grant and exact target revision bind the action", () => {
+    for (const [label, change] of [
+      ["rival company grant", (data) => { data.foreign.grants[3].companyId = data.foreign.contracts[1].ownerCompanyId; }],
+      ["revoked appointment", (data) => { data.foreign.executionAppointments[0].active = false; }],
+      ["stale target", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-PARTIAL-COMMITTED").input.target.businessVersion = 1; }],
+      ["stale concurrency", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-PARTIAL-COMMITTED").input.expectedConcurrencyVersion = 3; }],
+    ]) {
+      const data = fixture();
+      change(data);
+      assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: data }).some((error) => error.includes("derived outcome")), label);
+    }
+  });
+
+  test("every committed event binds action, actor, command and exact source", () => {
+    for (const [label, change] of [
+      ["missing committed event", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-FULL-COMMITTED").expected.eventIds = []; }],
+      ["wrong actor", (data) => { data.events[1].attribution.actorId = data.foreign.grants[4].actorId; }],
+      ["wrong cause", (data) => { data.events[1].causationId = data.events[0].causationId; }],
+      ["wrong source version", (data) => { data.events[1].source.businessVersion = 1; }],
+    ]) {
+      const data = fixture();
+      change(data);
+      assert.notDeepEqual(validatePaymentsCloseoutContracts({ overrideFixture: data }), [], label);
+    }
+  });
+
+  test("historical retry is bound to original actor and target", () => {
+    for (const change of [
+      (data) => { data.completedCommands[0].actorId = data.foreign.grants[4].actorId; },
+      (data) => { data.completedCommands[0].target.businessVersion = 1; },
+    ]) {
+      const data = fixture();
+      change(data);
+      assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: data }).some((error) => error.includes("PC-RE-IDENTICAL-RETRY-HISTORICAL") && error.includes("derived outcome")));
+    }
+    const wrongResult = fixture();
+    wrongResult.scenarios.find((item) => item.id === "PC-RE-IDENTICAL-RETRY-HISTORICAL").expected.resultId = "29000000-0000-0000-0000-000000000099";
+    assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: wrongResult }).some((error) => error.includes("retry must retain original result")));
+    const revoked = fixture();
+    revoked.scenarios.find((item) => item.id === "PC-RE-IDENTICAL-RETRY-HISTORICAL").facts.revokedGrantIds = [revoked.foreign.grants[2].id];
+    assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: revoked }).some((error) => error.includes("PC-RE-IDENTICAL-RETRY-HISTORICAL") && error.includes("derived outcome")));
+    const staleNew = fixture();
+    const stale = staleNew.scenarios.find((item) => item.id === "PC-RE-STALE-NEW-COMMAND-DENIED");
+    stale.input.target.businessVersion = 2;
+    stale.input.businessVersion.businessVersion = 2;
+    assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: staleNew }).some((error) => error.includes(stale.id) && error.includes("derived outcome")));
+  });
+
+  test("Owner, Contractor and Consultant companies remain distinct and current appointment is required", () => {
+    const data = fixture();
+    const [owner, contractor, consultant] = [data.foreign.contracts[0].ownerCompanyId, data.foreign.contracts[0].contractorCompanyId, data.foreign.executionAppointments[0].consultantCompanyId];
+    assert.equal(new Set([owner, contractor, consultant]).size, 3);
+    assert.deepEqual(validatePaymentsCloseoutContracts({ overrideFixture: data }), []);
+    data.foreign.executionAppointments[0].consultantCompanyId = data.foreign.contracts[1].contractorCompanyId;
+    assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: data }).some((error) => error.includes("PC-RE-FIRST-COMMITTED") && error.includes("derived outcome")));
+    const ambiguousAppointment = fixture();
+    ambiguousAppointment.foreign.executionAppointments.push({ ...structuredClone(ambiguousAppointment.foreign.executionAppointments[0]), id: "41000000-0000-0000-0000-000000000002", consultantCompanyId: ambiguousAppointment.foreign.contracts[1].contractorCompanyId });
+    assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: ambiguousAppointment }).some((error) => error.includes("PC-RE-FIRST-COMMITTED") && error.includes("derived outcome")));
+    const contractorMismatch = fixture();
+    contractorMismatch.foreign.grants[0].companyId = owner;
+    assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: contractorMismatch }).some((error) => error.includes("PC-IPC-A-COMMITTED") && error.includes("derived outcome")));
+    const wrongProjectOwner = fixture();
+    wrongProjectOwner.foreign.projects[0].ownerCompanyId = wrongProjectOwner.foreign.projects[1].ownerCompanyId;
+    assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: wrongProjectOwner }).some((error) => error.includes("PC-OWNER-INSTRUCTION-COMMITTED") && error.includes("derived outcome")));
+    const inactiveUser = fixture();
+    inactiveUser.foreign.users.find((user) => user.id === inactiveUser.foreign.grants[2].actorId).status = "Inactive";
+    assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: inactiveUser }).some((error) => error.includes("PC-RE-FIRST-COMMITTED") && error.includes("derived outcome")));
+  });
+
+  test("submitted source, command business version and immutable evidence pin must agree", () => {
+    for (const [id, change] of [
+      ["PC-IPC-A-COMMITTED", (item) => { item.input.businessVersion.businessVersion = 1; }],
+      ["PC-IPC-A-COMMITTED", (item) => { item.input.evidenceRefs[0].checksumSha256 = "f".repeat(64); }],
+      ["PC-QS-EXACT-COMMITTED", (item) => { item.facts.sources.submitted.locked = false; }],
+      ["PC-PAYMENT-PARTIAL-COMMITTED", (item) => { item.input.evidenceRefs[0].fileVersionId = "24000000-0000-0000-0000-000000000005"; }],
+    ]) {
+      const data = fixture();
+      change(data.scenarios.find((entry) => entry.id === id));
+      assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: data }).some((error) => error.includes(id) && error.includes("derived outcome")), id);
+    }
+  });
+
+  test("combined grants never allow a signer to approve their own source decision", () => {
+    const data = fixture();
+    const owner = data.scenarios.find((item) => item.id === "PC-OWNER-INSTRUCTION-COMMITTED");
+    owner.facts.sources.reDecision.actorId = owner.input.actorId;
+    data.foreign.executionAppointments[0].consultantCompanyId = data.foreign.projects[0].ownerCompanyId;
+    data.foreign.grants.push({ ...structuredClone(data.foreign.grants[2]), id: "11000000-0000-0000-0000-000000000099", actorId: owner.input.actorId, companyId: data.foreign.projects[0].ownerCompanyId });
+    assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: data }).some((error) => error.includes(owner.id) && error.includes("derived outcome")));
+  });
+
+  test("Owner Finance approval needs a named current capability", () => {
+    const data = fixture();
+    const scenario = data.scenarios.find((item) => item.id === "PC-OWNER-FINANCE-INSTRUCTION-COMMITTED");
+    assert.deepEqual(validatePaymentsCloseoutContracts({ overrideFixture: data }), []);
+    data.foreign.grants.find((grant) => grant.actorId === scenario.input.actorId).capabilities = [];
+    assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: data }).some((error) => error.includes(scenario.id) && error.includes("derived outcome")));
+  });
+
+  test("positive verified transfer, penalty exclusion and final signatures derive from source records", () => {
+    for (const [id, change] of [
+      ["PC-PAYMENT-PARTIAL-COMMITTED", (item) => { item.facts.sources.transfer.amount = 0; }],
+      ["PC-PAYMENT-PENDING-DISPUTED-COMMITTED", (item) => { item.facts.sources.penalties[1].status = "Reserved"; item.facts.sources.penalties[1].reservedIpcRef = structuredClone(item.input.target); }],
+      ["PC-PAYMENT-FULL-COMMITTED", (item) => { item.expected.penaltyStates["33000000-0000-0000-0000-000000000001"] = "Reserved"; }],
+      ["PC-FINAL-AGREED-NOT-COMPLETE", (item) => { item.facts.sources.finalAccount.signatures[1].ref.businessVersion = 2; }],
+      ["PC-FINAL-AGREED-NOT-COMPLETE", (item) => { item.facts.sources.finalAccount.signatures[1].role = "ContractorSiteManager"; }],
+      ["PC-PAYMENT-NONPOSITIVE-DENIED", (item) => { item.facts.sources.transfer.amount = 1; }],
+      ["PC-FINAL-BALANCE-DUE-COMPLETE-DENIED", (item) => { item.facts.sources.finalAccount.amountDue = 0; item.facts.sources.finalAccount.verifiedSettlement = true; }],
+      ["PC-RECEIPT-SEPARATE-COMMITTED", (item) => { item.facts.sources.receipt.alreadyConfirmed = true; }],
+      ["PC-ADVANCE-CAPPED-COMMITTED", (item) => { item.expected.advanceRecovery = 11; }],
+      ["PC-ADVANCE-FULLY-RECOVERED-COMMITTED", (item) => { item.expected.advanceRecovery = 1; }],
+      ["PC-RETENTION-FIRST-BEFORE-DLP-COMMITTED", (item) => { item.facts.sources.completion.ceoCountersignedRef.businessVersion = 2; }],
+      ["PC-RETENTION-FIRST-BEFORE-DLP-COMMITTED", (item) => { item.facts.sources.completion.ceoSignerId = "10000000-0000-0000-0000-000000000007"; }],
+      ["PC-RETENTION-FINAL-AFTER-DLP-COMMITTED", (item) => { item.facts.sources.completion.dlpEndsAt = "2026-11-23T12:00:00+03:00"; }],
+      ["PC-FINAL-DLP-OPEN-DENIED", (item) => { item.facts.sources.completion.dlpEndsAt = "2026-10-23T12:00:00+03:00"; }],
+      ["PC-FINAL-OPEN-DEFECT-DENIED", (item) => { item.facts.sources.completion.requiredDefectsOpen = false; }],
+    ]) {
+      const data = fixture();
+      change(data.scenarios.find((entry) => entry.id === id));
+      assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: data }).some((error) => error.includes(id)), id);
+    }
+    const wrongDirectorScope = fixture();
+    wrongDirectorScope.foreign.grants[5].scope.contractId = wrongDirectorScope.foreign.contracts[1].id;
+    assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: wrongDirectorScope }).some((error) => error.includes("PC-FINAL-AGREED-NOT-COMPLETE") && error.includes("derived outcome")));
+  });
+
+  test("public API projects FileVersion IDs without storage pins or fixture assertions", () => {
+    const document = readFileSync(new URL("../openapi/phases/payments-closeout.yaml", import.meta.url), "utf8");
+    for (const secretField of ["objectVersionId", "checksumSha256", "forbiddenEffects", "submittedEvidenceRefs", "evidenceRefs:", "companyId:"]) assert.ok(!document.includes(secretField), secretField);
+    assert.ok(document.includes("evidenceFileVersionIds:"));
+    assert.ok(document.includes("submittedEvidenceFileVersionIds:"));
+    assert.ok(document.includes("additionalProperties: false"));
+  });
+
+  test("internal normalized commands are closed and phase actions bind target type", () => {
+    const ajv = new Ajv2020({ strict: true, allErrors: true });
+    addFormats(ajv);
+    const schemaUrl = new URL("../schemas/", import.meta.url);
+    for (const name of readdirSync(schemaUrl).filter((item) => item.endsWith(".json"))) ajv.addSchema(JSON.parse(readFileSync(new URL(name, schemaUrl), "utf8")));
+    const validate = ajv.getSchema("https://blueprint-authority.local/contracts/payments-closeout/v1#/$defs/PaymentCloseoutCommand");
+    const input = fixture().scenarios.find((item) => item.id === "PC-IPC-A-COMMITTED").input;
+    const command = { commandId: input.commandId, commandType: input.commandType, target: input.target, businessVersion: input.businessVersion, expectedConcurrencyVersion: input.expectedConcurrencyVersion, evidenceRefs: input.evidenceRefs, retryKey: input.retryKey, inputFingerprint: input.fingerprint };
+    assert.equal(validate(command), true);
+    assert.equal(validate({ ...command, actorId: input.actorId }), false);
+    assert.equal(validate({ ...command, approval: "OwnerApproved" }), false);
+    assert.equal(validate({ ...command, commandType: "final-account.agree" }), false);
+    assert.equal(validate({ ...command, commandType: "ipc.payment-record", evidenceRefs: [] }), false);
+    const validateEvent = ajv.getSchema("https://blueprint-authority.local/contracts/payments-closeout/v1#/$defs/PaymentsCloseoutEvent");
+    const event = fixture().events[0];
+    assert.equal(validateEvent(event), true);
+    const notification = { ...structuredClone(event), eventType: "workflow.notification.requested", payload: { kind: "workflow-notification", requiredAction: "payment.follow-up", sourceRecord: structuredClone(event.source) } };
+    assert.equal(validateEvent(notification), true);
+    assert.equal(validateEvent({ ...notification, payload: { ...notification.payload, sealedFinancials: {} } }), false);
+    assert.equal(validateEvent({ ...notification, eventType: "workflow.transition.committed" }), false);
   });
 }
