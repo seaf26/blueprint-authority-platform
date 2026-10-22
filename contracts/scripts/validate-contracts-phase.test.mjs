@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import Ajv2020 from "ajv/dist/2020.js";
+import addFormats from "ajv-formats";
 import test from "node:test";
 
 import { validateContractsPhase } from "./validate-contracts-phase.mjs";
@@ -30,8 +36,74 @@ test("contracts phase refuses a wrong-company or stale same-version signer", () 
   for (const change of [
     (candidate) => { candidate.facts.contracts[0].signatures[0].companyId = "20000000-0000-0000-0000-000000000099"; },
     (candidate) => { candidate.facts.contracts[0].signatures[1].businessVersion = 1; },
+    (candidate) => { candidate.facts.contracts[0].signatures[1].actorId = candidate.facts.contracts[0].signatures[0].actorId; candidate.facts.grants.find((item) => item.grantId.endsWith("009")).actorId = candidate.facts.contracts[0].signatures[0].actorId; },
     (candidate) => { candidate.transitions.find((item) => item.id === "CP-SAME-VERSION-SIGNATURES").command.command.expectedConcurrencyVersion = 1; }
   ]) assert.ok(errorsFor(change).some((error) => error.includes("derived outcome is denied")));
+});
+
+test("contracts phase binds signature, activation and submission to the correct current role", () => {
+  for (const change of [
+    (candidate) => { candidate.transitions.find((item) => item.id === "CP-SAME-VERSION-SIGNATURES").command.grantId = "91000000-0000-0000-0000-000000000009"; candidate.facts.contracts[0].signatures[1].actorId = "90000000-0000-0000-0000-000000000099"; },
+    (candidate) => { candidate.transitions.find((item) => item.id === "CP-HANDOVER-UNLOCKS-WITH-PENDING-PROGRAMME").command.grantId = "91000000-0000-0000-0000-000000000003"; },
+    (candidate) => { candidate.facts.grants.find((item) => item.grantId.endsWith("004")).companyId = "30000000-0000-0000-0000-000000000002"; },
+    (candidate) => { candidate.facts.contracts[0].signedTermsEvidenceRefs = []; }
+  ]) assert.ok(errorsFor(change).length > 0);
+});
+
+test("contracts phase accepts distinct home companies and rejects a mismatched one", () => {
+  const valid = fixture();
+  assert.notEqual(valid.facts.grants[1].companyId, valid.facts.contracts[0].awardedCompanyId);
+  assert.notEqual(valid.facts.executionAppointments[0].companyId, valid.facts.contracts[0].awardedCompanyId);
+  assert.deepEqual(validateContractsPhase(), []);
+  assert.deepEqual(errorsFor((candidate) => {
+    candidate.facts.grants.find((item) => item.grantId.endsWith("010")).scope.companyId = "40000000-0000-0000-0000-000000000099";
+  }), []);
+  assert.ok(errorsFor((candidate) => {
+    candidate.facts.grants.find((item) => item.grantId.endsWith("010")).companyId = candidate.facts.contracts[0].awardedCompanyId;
+  }).some((error) => error.includes("CP-HANDOVER-UNLOCKS-WITH-PENDING-PROGRAMME: derived outcome is denied")));
+  assert.ok(errorsFor((candidate) => {
+    candidate.facts.executionAppointments[0].companyId = "40000000-0000-0000-0000-000000000099";
+  }).some((error) => error.includes("CP-HANDOVER-UNLOCKS-WITH-PENDING-PROGRAMME: derived outcome is denied")));
+  assert.ok(errorsFor((candidate) => {
+    candidate.facts.executionAppointments[0].effectiveDate = "2026-10-24";
+  }).some((error) => error.includes("CP-HANDOVER-UNLOCKS-WITH-PENDING-PROGRAMME: derived outcome is denied")));
+});
+
+test("contracts phase denies a revoked actor's completed private retry", () => {
+  assert.ok(errorsFor((candidate) => {
+    candidate.facts.grants.find((item) => item.grantId.endsWith("013")).status = "revoked";
+  }).some((error) => error.includes("CP-IDENTICAL-RETRY: derived outcome is denied")));
+});
+
+test("contracts phase requires exact inherited award facts or an explicitly reviewed difference", () => {
+  assert.ok(errorsFor((candidate) => {
+    candidate.facts.loaAcceptances.find((item) => item.ref.recordId.endsWith("003")).accepted = false;
+  }).some((error) => error.includes("CP-LOA-DRAFT: derived outcome is denied")));
+  assert.ok(errorsFor((candidate) => { candidate.facts.contracts[2].awardValueMinor++; }).some((error) => error.includes("accepted LOA inheritance is not exact")));
+  assert.deepEqual(errorsFor((candidate) => {
+    candidate.facts.contracts[2].awardValueMinor++;
+    candidate.facts.contracts[2].recordedDifferences.push({ field: "awardValueMinor", sourceValue: "20000000", revisedValue: "20000001", reason: "Both parties reviewed changed value", ownerReviewedBy: "90000000-0000-0000-0000-000000000014", contractorReviewedBy: "90000000-0000-0000-0000-000000000015" });
+  }), []);
+});
+
+test("contracts phase binds appointment, shop revision, handover revision and controlled files", () => {
+  for (const change of [
+    (candidate) => { candidate.facts.executionAppointments[0].status = "revoked"; },
+    (candidate) => { candidate.facts.shopAssignments[1].shopRevision.businessVersion = 2; },
+    (candidate) => { candidate.facts.shops[2].sourceEvidence.checksumSha256 = "f".repeat(64); },
+    (candidate) => { candidate.transitions.find((item) => item.id === "CP-APPROVED-SHOP-DECISION").command.command.evidenceRefs[0].objectVersionId = "object.shop.alpha.latest"; },
+    (candidate) => { candidate.transitions.find((item) => item.id === "CP-HANDOVER-UNLOCKS-WITH-PENDING-PROGRAMME").command.command.evidenceRefs = []; },
+    (candidate) => { const revised = structuredClone(candidate.facts.handover[0]); revised.ref.businessVersion = 2; revised.signatures = []; candidate.facts.handover.push(revised); }
+  ]) assert.notDeepEqual(errorsFor(change), []);
+});
+
+test("site field register only contains a derived eligible exact shop revision", () => {
+  assert.ok(errorsFor((candidate) => {
+    candidate.facts.fieldRegister[0].shopRevision = structuredClone(candidate.facts.shops[0].ref);
+  }).some((error) => error.includes("fieldRegister")));
+  assert.ok(errorsFor((candidate) => {
+    candidate.facts.designRevisions[1].majorCommentsOpen = true;
+  }).some((error) => error.includes("fieldRegister")));
 });
 
 test("contracts phase preserves contract-local handover and configured submission authority", () => {
@@ -43,6 +115,27 @@ test("contracts phase preserves contract-local handover and configured submissio
   assert.ok(errorsFor((candidate) => {
     candidate.transitions.find((item) => item.id === "CP-WARNED-UNAPPROVED-SHOP-SUBMISSION").command.confirmedDesignWarning = false;
   }).some((error) => error.includes("derived outcome is denied")));
+  assert.ok(errorsFor((candidate) => {
+    const contract = candidate.facts.contracts[1];
+    const handover = structuredClone(candidate.facts.handover[0]);
+    handover.ref.recordId = "70000000-0000-0000-0000-000000000002";
+    handover.contractRef = structuredClone(contract.ref);
+    handover.scope = structuredClone(contract.scope);
+    handover.designatedOwnerProjectManagerId = "90000000-0000-0000-0000-000000000016";
+    for (const [index, actor, company] of [[0, "016", "20000000-0000-0000-0000-000000000001"], [1, "018", contract.awardedCompanyId], [2, "017", candidate.facts.executionAppointments[1].companyId]]) {
+      handover.signatures[index].actorId = `90000000-0000-0000-0000-${actor.padStart(12, "0")}`;
+      handover.signatures[index].companyId = company;
+    }
+    const evidence = handover.attachmentEvidenceRefs[0];
+    evidence.fileVersionId = "80000000-0000-0000-0000-000000000302";
+    evidence.fileId = "81000000-0000-0000-0000-000000000302";
+    evidence.objectVersionId = "object.handover.beta.1";
+    evidence.scope = structuredClone(contract.scope);
+    evidence.owningBusinessVersion = structuredClone(handover.ref);
+    candidate.facts.fileVersions.push(structuredClone(evidence));
+    candidate.facts.handover.push(handover);
+    candidate.transitions.find((item) => item.id === "CP-OTHER-CONTRACT-HANDOVER").command.command.evidenceRefs = [structuredClone(evidence)];
+  }).some((error) => error.includes("CP-OTHER-CONTRACT-HANDOVER: derived outcome is committed")));
 });
 
 test("contracts phase blocks a Major-dependent approval and self approval", () => {
@@ -54,12 +147,19 @@ test("contracts phase blocks a Major-dependent approval and self approval", () =
   assert.ok(errorsFor((candidate) => {
     candidate.transitions.find((item) => item.id === "CP-SELF-APPROVAL-DENIED").expected.outcome = "committed";
   }).some((error) => error.includes("derived outcome is denied")));
+  assert.ok(errorsFor((candidate) => {
+    candidate.transitions.find((item) => item.id === "CP-APPROVED-SHOP-DECISION").command.decision = "Rejected";
+  }).some((error) => error.includes("derived outcome is denied")));
 });
 
 test("contracts phase requires a reasoned Resident Engineer override for a date mismatch", () => {
   assert.ok(errorsFor((candidate) => {
-    candidate.facts.programme.residentEngineerOverride = { present: false, reason: "" };
+    candidate.facts.programme.residentEngineerOverride.actorId = "90000000-0000-0000-0000-000000000099";
   }).some((error) => error.includes("derived outcome is denied")));
+  assert.deepEqual(errorsFor((candidate) => {
+    candidate.facts.programme.activities[0].plannedEnd = candidate.facts.contracts[0].completionDate;
+    candidate.facts.programme.residentEngineerOverride.actorId = "90000000-0000-0000-0000-000000000099";
+  }), []);
 });
 
 test("contracts phase treats exact retry as historical and conflicting retry as mutation-free", () => {
@@ -67,6 +167,9 @@ test("contracts phase treats exact retry as historical and conflicting retry as 
   assert.ok(errorsFor((candidate) => {
     candidate.transitions.find((item) => item.id === "CP-IDENTICAL-RETRY").command.command.inputFingerprint = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
   }).some((error) => error.includes("derived outcome is conflict")));
+  const staleErrors = errorsFor((candidate) => { candidate.facts.contracts[2].versions.concurrencyVersion = 2; });
+  assert.ok(staleErrors.some((error) => error.includes("CP-LOA-DRAFT: derived outcome is denied")));
+  assert.ok(staleErrors.every((error) => !error.includes("CP-IDENTICAL-RETRY: derived outcome")));
 });
 
 test("contracts phase binds a committed v2 event to its producer, source scope, and command evidence", () => {
@@ -75,6 +178,9 @@ test("contracts phase binds a committed v2 event to its producer, source scope, 
     (candidate) => { candidate.events[0].source.recordType = "tender"; },
     (candidate) => { candidate.events[0].scope.contractId = "50000000-0000-0000-0000-000000000099"; },
     (candidate) => { candidate.events[0].payload.transition = "shop.decide"; },
+    (candidate) => { candidate.events[2].source.businessVersion = 2; },
+    (candidate) => { candidate.events[2].attribution.organisationId = "30000000-0000-0000-0000-000000000001"; },
+    (candidate) => { candidate.events[5].payload.result.recordId = "74000000-0000-0000-0000-000000000099"; },
     (candidate) => { candidate.events[0].payload.evidenceRefs.push(candidate.facts.contracts[0].signedTermsEvidenceRefs[0]); }
   ]) assert.notDeepEqual(errorsFor(change), []);
 });
@@ -82,4 +188,38 @@ test("contracts phase binds a committed v2 event to its producer, source scope, 
 test("contracts phase fixture and transition schemas stay closed", () => {
   assert.ok(errorsFor((candidate) => { candidate.clientSuppliedActor = "not-authority"; }).some((error) => error.includes("must NOT have additional properties")));
   assert.ok(errorsFor((candidate) => { candidate.transitions[0].command.claimedRole = "OwnerCEO"; }).some((error) => error.includes("must NOT have additional properties")));
+  assert.ok(errorsFor((candidate) => { candidate.facts.handover.push(structuredClone(candidate.facts.handover[0])); }).some((error) => error.includes("duplicate exact revision")));
+});
+
+test("public API projection keeps storage pins internal and exposes application FileVersion identity", () => {
+  const directory = mkdtempSync(join(tmpdir(), "contracts-phase-public-"));
+  try {
+    const output = join(directory, "bundle.json");
+    const cli = fileURLToPath(new URL("../node_modules/@redocly/cli/bin/cli.js", import.meta.url));
+    const source = fileURLToPath(new URL("../openapi/phases/contracts-phase.yaml", import.meta.url));
+    const bundled = spawnSync(process.execPath, [cli, "bundle", source, "--dereferenced", "--output", output, "--ext", "json"], { encoding: "utf8" });
+    assert.equal(bundled.status, 0, bundled.stderr);
+    const publicApi = JSON.parse(readFileSync(output, "utf8"));
+    const serialized = JSON.stringify({ paths: publicApi.paths, schemas: publicApi.components.schemas, examples: publicApi.components.examples });
+    for (const forbidden of ["objectVersionId", "object_version_id", "bucket", "storage_key", "signed_url", "access_token", "checksum_sha256", "award_value_minor", "grant_id", "audience_grants"]) assert.ok(!serialized.includes(forbidden), `public API exposes ${forbidden}`);
+    const field = publicApi.components.schemas.FieldDocumentListEnvelope;
+    assert.ok(JSON.stringify(field).includes("file_version_id"));
+    const fieldExample = publicApi.components.examples.PendingProgrammeFieldDocuments.value;
+    const internalField = fixture().facts.fieldRegister[0];
+    assert.equal(fieldExample.data.length, 1);
+    assert.equal(fieldExample.data[0].file_version_id, internalField.fileVersionId);
+    assert.equal(fieldExample.data[0].shop_revision.record_id, internalField.shopRevision.recordId);
+    assert.equal(fieldExample.data[0].design_revision.record_id, internalField.designRevision.recordId);
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    addFormats(ajv);
+    for (const pathItem of Object.values(publicApi.paths)) for (const operation of Object.values(pathItem)) {
+      const bodies = [operation.requestBody?.content?.["application/json"], ...Object.values(operation.responses ?? {}).map((response) => response.content?.["application/json"])];
+      for (const body of bodies) if (body?.examples) {
+        const validate = ajv.compile(body.schema);
+        for (const example of Object.values(body.examples)) assert.ok(validate(example.value), JSON.stringify(validate.errors));
+      }
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

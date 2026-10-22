@@ -11,15 +11,15 @@
 
 ## Source criteria and decisions
 
-The executable candidate maps exact accepted-contract inheritance and explicit
-differences (BA-M01.1–4), CEO/awarded-Director same-version signatures and
-immutable signed terms (BA-M02.1–4), separately appointed execution roles and
-independent reviewers (BA-M03.1–4), configured submitters and the warned
-unapproved-design path (BA-M04.1–4), review assignment/independence
-(BA-M05.1–3), exact decision and field eligibility (BA-M06.1–4), programme
-baseline/RE override/progress (BA-M08.1–4, BA-M09.1–4, BA-M10.1–4),
-three-party handover and per-contract activation (BA-M11.1–4, BA-M12.1–4), and
-exact field/viewer references (BA-M13.1–4, BA-M14.1–5).
+The executable candidate tests the settled core of accepted LOA inheritance,
+explicit reviewed value/currency/rule differences, same-version CEO and
+awarded Director signatures, scoped execution appointment and independent
+shop reviewer, configured submission with a confirmed unapproved-design
+warning, exact shop/design/FileVersion references, reasoned RE programme
+override, three-party handover, and contract-local Site activation. It derives
+one eligible field reference from an approved exact shop decision. The exact
+criterion-level assertions and unimplemented remainder are in
+`verification.md`; no full BA-M story is claimed complete.
 
 It traces M-01 through M-06 and P-03/P-05 without implementing them, and maps
 G2 (accepted exact LOA before contract) and G3 (active contract plus all three
@@ -38,7 +38,9 @@ source, scope, transition and evidence); they add no closed-payload fields or
 new event type.
 
 `contracts-phase.*` wire names and synthetic cases are proposed engineering
-contracts. The business rules above are confirmed source decisions. Commercial
-values, signature method, amendment/suspension/termination, source
-invalidation, rejection corrections/idempotency detail, calendars, and all
-penalty/EOT calculations stay supplied or unresolved.
+contracts. The business rules above are confirmed source decisions. The
+synthetic award value is supplied data, not a commercial choice. Signature
+method, amendment/suspension/termination, source invalidation, rejection
+corrections/idempotency detail, calendars, and all penalty/EOT calculations
+stay supplied or unresolved. Internal v2 evidence pins remain full; public
+HTTP DTOs contain only application FileVersion IDs and exact selectors.

@@ -96,6 +96,68 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/GuardDenied' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/commands/create-draft:
+    post:
+      operationId: createContractDraftFromAcceptedLoa
+      tags: [Contracts phase]
+      summary: Create this Draft contract from its exact accepted LOA facts.
+      description: Award value, currency, tender, addenda and penalty references are derived from the accepted LOA; differences require both parties' recorded review.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecordSignatureRequest' }, examples: { draft: { $ref: '#/components/examples/CreateDraftCommand' } } } } }
+      responses:
+        '201': { description: Draft transition committed., content: { application/json: { schema: { $ref: '#/components/schemas/ContractResultEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/GuardDenied' }
+  /api/v1/contracts/{contractId}/commands/submit-shop:
+    post:
+      operationId: submitExactShopRevision
+      tags: [Contracts phase]
+      summary: Submit one prepared shop revision against its exact design reference.
+      description: A configured current Contractor submitter may confirm the unapproved-design warning; submission alone never grants field use.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ShopSubmitRequest' }, examples: { warned: { $ref: '#/components/examples/ShopSubmitCommand' } } } } }
+      responses:
+        '201': { description: Exact submitted revision committed., content: { application/json: { schema: { $ref: '#/components/schemas/ContractResultEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/GuardDenied' }
+  /api/v1/contracts/{contractId}/commands/decide-shop:
+    post:
+      operationId: decideAssignedShopRevision
+      tags: [Contracts phase]
+      summary: Decide an assigned shop revision with current appointed reviewer authority.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ShopDecisionRequest' }, examples: { approved: { $ref: '#/components/examples/ShopDecisionCommand' } } } } }
+      responses:
+        '201': { description: Exact revision decision committed., content: { application/json: { schema: { $ref: '#/components/schemas/ContractResultEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/GuardDenied' }
+  /api/v1/contracts/{contractId}/commands/approve-programme:
+    post:
+      operationId: approveExactProgrammeRevision
+      tags: [Contracts phase]
+      summary: Approve a submitted programme version using a supplied RE override if dates differ.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ProgrammeApprovalRequest' }, examples: { override: { $ref: '#/components/examples/ProgrammeApprovalCommand' } } } } }
+      responses:
+        '201': { description: Baseline decision committed., content: { application/json: { schema: { $ref: '#/components/schemas/ContractResultEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/GuardDenied' }
 components:
   securitySchemes:
     BearerAuth:
@@ -153,6 +215,38 @@ components:
         retry_key: { type: string, minLength: 3, maxLength: 128 }
         input_fingerprint: { type: string, pattern: '^[a-f0-9]{64}$' }
       additionalProperties: false
+    ShopSubmitRequest:
+      type: object
+      required: [command_id, expected_concurrency_version, business_version, shop_revision, design_revision, confirmed_design_warning]
+      properties:
+        command_id: { type: string, format: uuid }
+        expected_concurrency_version: { type: integer, minimum: 1 }
+        business_version: { type: integer, minimum: 1 }
+        shop_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
+        design_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
+        confirmed_design_warning: { type: boolean }
+      additionalProperties: false
+    ShopDecisionRequest:
+      type: object
+      required: [command_id, expected_concurrency_version, business_version, shop_revision, design_revision, decision]
+      properties:
+        command_id: { type: string, format: uuid }
+        expected_concurrency_version: { type: integer, minimum: 1 }
+        business_version: { type: integer, minimum: 1 }
+        shop_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
+        design_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
+        decision: { enum: [Approved, ApprovedWithComments, Rejected, ReviseAndResubmit] }
+        decision_reason: { type: string, minLength: 1, description: Required for Rejected or ReviseAndResubmit. }
+      additionalProperties: false
+    ProgrammeApprovalRequest:
+      type: object
+      required: [command_id, expected_concurrency_version, business_version, programme_revision]
+      properties:
+        command_id: { type: string, format: uuid }
+        expected_concurrency_version: { type: integer, minimum: 1 }
+        business_version: { type: integer, minimum: 1 }
+        programme_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
+      additionalProperties: false
     ContractResultEnvelope:
       type: object
       required: [data]
@@ -173,12 +267,12 @@ components:
           type: array
           items:
             type: object
-            required: [discipline, shop_revision, design_revision, checksum_sha256, field_eligible]
+            required: [discipline, shop_revision, design_revision, file_version_id, field_eligible]
             properties:
               discipline: { type: string }
               shop_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
               design_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
-              checksum_sha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+              file_version_id: { type: string, format: uuid }
               field_eligible: { const: true }
             additionalProperties: false
         programme_status: { enum: [PendingApproval, BaselineLocked] }
@@ -205,11 +299,26 @@ components:
           additionalProperties: false
       additionalProperties: false
   examples:
+    CreateDraftCommand:
+      value: { command_id: c0000000-0000-0000-0000-000000000001, expected_concurrency_version: 1, business_version: 1, retry_key: retry.contracts.alpha.1, input_fingerprint: dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd }
+    ShopSubmitCommand:
+      value: { command_id: c0000000-0000-0000-0000-000000000004, expected_concurrency_version: 2, business_version: 2, shop_revision: { record_type: shop-drawing, record_id: 74000000-0000-0000-0000-000000000001, business_version: 1 }, design_revision: { record_type: design-drawing, record_id: 72000000-0000-0000-0000-000000000001, business_version: 3 }, confirmed_design_warning: true }
+    ShopDecisionCommand:
+      value: { command_id: c0000000-0000-0000-0000-000000000013, expected_concurrency_version: 2, business_version: 2, shop_revision: { record_type: shop-drawing, record_id: 74000000-0000-0000-0000-000000000003, business_version: 1 }, design_revision: { record_type: design-drawing, record_id: 72000000-0000-0000-0000-000000000002, business_version: 1 }, decision: Approved }
+    ProgrammeApprovalCommand:
+      value: { command_id: c0000000-0000-0000-0000-000000000005, expected_concurrency_version: 2, business_version: 2, programme_revision: { record_type: programme, record_id: 75000000-0000-0000-0000-000000000001, business_version: 1 } }
     ActiveContractRead:
       value:
         data: { contract_id: 50000000-0000-0000-0000-000000000001, business_version: 2, state: Active, programme_status: PendingApproval, site_activation: Available }
     PendingProgrammeFieldDocuments:
-      value: { data: [], programme_status: PendingApproval }
+      value:
+        data:
+          - discipline: Structural
+            shop_revision: { record_type: shop-drawing, record_id: 74000000-0000-0000-0000-000000000003, business_version: 1 }
+            design_revision: { record_type: design-drawing, record_id: 72000000-0000-0000-0000-000000000002, business_version: 1 }
+            file_version_id: 80000000-0000-0000-0000-000000000103
+            field_eligible: true
+        programme_status: PendingApproval
     RecordSignatureCommand:
       value: { command_id: c0000000-0000-0000-0000-000000000002, expected_concurrency_version: 2, business_version: 2, retry_key: retry.contracts.alpha.1, input_fingerprint: dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd }
     ActivateSiteCommand:

@@ -1,67 +1,88 @@
-# Verification and integration handoff
+# Fresh verification and integration handoff
 
-## Candidate status
+## Status and scope
 
-This is a proposed engineering contract candidate, not an accepted business
-implementation. It remains pending fresh verification and Seaf review. No HTTP
-runtime, listener, provider, appointment lifecycle, or real data was started.
+PL-01 Contracts-phase contract candidate, based on `72a7f2710337aacad6da0530deb4e76c82d3b1a8`. Fresh verification corrected the candidate in the assigned worktree. This is a synthetic contract and proposed API, not a persisted service or accepted story. Seaf review and serial integration remain separate gates. No provider, runtime server, appointment lifecycle, or legal signature method was activated.
 
-## Actual checks
+The owned surface is `contracts-phase/v1`, `contracts-phase-fixture/v1`, `contracts/openapi/phases/contracts-phase.yaml`, `validateContractsPhase`, and the fixture. It consumes exact accepted LOA/tender/addenda/rule references, Design revision decisions, Identity grants and assigned appointment facts, and Controlled Evidence FileVersion IDs/checksums. It produces bounded `workflow.transition.committed` v2 examples with `contracts-phase@1.0.0`; `site.activate` sources the exact handover version, shop actions source the exact shop revision, and `programme.approve` sources the exact programme revision. No shared schema is changed. The standalone OpenAPI candidate still needs aggregate route reconciliation; there is no central suite registration in this ownership.
 
-Executed with Node `v22.20.0` from the installed local runtime:
+Company authority comes from `project.ownerCompanyId`, `contract.awardedCompanyId`, or the effective `executionAppointments[n].companyId`, matched to the current grant's home `companyId` and exact project/contract scope. Owner, Contractor and Consultant are intentionally different companies in the positive fixture. `ScopeRef.companyId` is preserved as source metadata but is not used to infer actor membership; the accepted shared contract does not assign it a uniform owner/actor meaning. Event `attribution.organisationId` is checked against the already-authorised grant only as a proposed phase event binding, not used to grant access. Foreign controlled evidence retains its original owner version and scope and is matched to its authoritative FileVersion entry before its project/contract relationship is checked.
 
-- `node --test contracts/scripts/validate-contracts-phase.test.mjs` — 9/9
-  focused checks passed.
-- `node contracts/scripts/validate-contracts-phase.mjs` — candidate fixture
-  validated.
-- `npm test` in `contracts/` — existing 64/64 master regression checks passed.
-- `npm run validate` in `contracts/` — existing master fixture validator passed.
-- `node ./node_modules/@redocly/cli/bin/cli.js lint
-  openapi/phases/contracts-phase.yaml` in `contracts/` — valid with no
-  warnings.
-- `node ./node_modules/@redocly/cli/bin/cli.js bundle
-  openapi/phases/contracts-phase.yaml --dereferenced --output
-  /tmp/contracts-phase-v22.bundle.json --ext json` — bundle created and parsed
-  as JSON.
+Internal normalized commands and v2 events carry full `EvidenceRef` pins, including opaque `objectVersionId`, for the exact terms, handover, shop or programme FileVersion. Empty pins and changed object version/checksum are rejected. The proposed public HTTP DTO is a separate closed projection: it exposes application `file_version_id` and exact revision selectors, and the server must resolve those against authoritative controlled evidence. It does not serialize `objectVersionId`, storage keys, signed URLs, or raw v2 event payloads to browsers. This transport mapping is proposed for integration review; it does not alter shared schemas.
 
-## Trace matrix
+## Exact criterion mapping
 
-| Source / gate | Candidate evidence |
-| --- | --- |
-| BA-M01.1–4; G2 | `ContractAggregate.acceptedLoa/tender/addenda/awardedScope`; exact accepted-LOA derivation and immutable-version evidence checks; `CP-LOA-DRAFT`. |
-| BA-M02.1–4 | same-version Owner CEO and awarded Contractor Director identity/role/company checks; `CP-SAME-VERSION-SIGNATURES`, wrong-company and stale-version tests. |
-| BA-M03.1–4; BA-M05.1–3 | supplied independent execution grant and assigned reviewer facts; combined self-design approval is denied. |
-| BA-M04.1–4; BA-M06.1–4; BA-M13–14 | contract-local submitter configuration; warned unapproved-design submission cannot imply approval/field use; exact design reference, open-Major and revoked/cross-scope guards. |
-| BA-M08–10 | supplied programme state; mismatch only commits with a reasoned current RE override. No EOT is inferred. |
-| BA-M11–12; G3; DEC-20 | exact Owner PM/Contractor Site Manager/RE handover version plus Active contract unlocks only that contract despite `PendingApproval` programme; adjacent contract stays denied. |
-| DEC-24–26; P-03/P-05 boundary | current grant override and closed event binding; identical retry returns historical identity, conflicting retry emits nothing. Penalty/EOT facts are references only. |
+`CP-*` names identify executable transitions. A fixture assertion proves only its stated guard, not the full story or a runtime feature.
 
-## Contracts and fixtures
+| Criterion | Named assertion and task/gate | Proven boundary or gap |
+| --- | --- | --- |
+| BA-M01.1 | `CP-LOA-DRAFT`, `acceptedLoaMatches`; M-01/G2 | Draft requires accepted exact LOA, awarded company/package, value/currency, tender, addenda and penalty-rule ref. Award record beyond LOA is supplied, not fetched. |
+| BA-M01.2 | `exactContractTerms`, configured roles and `completionDate`; M-01 | FileVersion bound proposed terms, date and submitter roles. Payment and inspection terms have no typed model yet. |
+| BA-M01.3 | missing/declined LOA corruption; M-01/G2 | Denies creation. |
+| BA-M01.4 | reviewed `recordedDifferences` value/currency/rule checks; M-01 | Exact source/revised values, reason and two current scoped reviewers required. Other term differences and legal review remain outside this candidate. |
+| BA-M02.1 | same-version signed terms evidence; M-01 | Exact term FileVersion is pinned. Human review UI/content comparison is not implemented. |
+| BA-M02.2 | `CP-SAME-VERSION-SIGNATURES`, Active invariant; M-01 | CEO and awarded Director, current grants/company, same business version; second signature is the command actor. Consent/signature method remains external. |
+| BA-M02.3 | stale/mixed signature tests; M-01 | Old version cannot activate current version. |
+| BA-M02.4 | closed command and immutable controlled terms; M-01 | No in-place term edit action; amendment/VO lifecycle remains quarantined. |
+| BA-M03.1 | `executionAppointments` exact project/contract/org/date/RE/reviewers; M-01 | Effective appointment is supplied fact; CEO appointment command and lifecycle not here. |
+| BA-M03.2 | current execution grants plus appointment company; M-01 | Named users are checked on exact contract and discipline, no generic consultant authority. |
+| BA-M03.3 | Design `designDecisionActorIds` versus current reviewer actor; M-01/M-02 | Combined role cannot decide dependent shop revision. |
+| BA-M03.4 | revoked appointment/unassigned reviewer corruption; M-02 | No ownerless shop decision. Missing-assignment reason response is not modeled. |
+| BA-M04.1 | `CP-WARNED-UNAPPROVED-SHOP-SUBMISSION`, exact shop/design/FileVersion; M-02 | Exact revision and discipline recorded. Drawing number/title, upload time and notification are not modeled. |
+| BA-M04.2 | `CP-MISSING-CONFIGURED-SUBMITTER`, wrong company/revoked grant; M-02 | Contract-selected current submitter role enforced. |
+| BA-M04.3 | confirmed warning and no approval/field-use result; M-02 | Warning confirmation is tested. Warning message/log is not persisted here. |
+| BA-M04.4 | committed shop source/revision; M-02 | No resubmission chain or Document Controller notification yet. |
+| BA-M05.1 | exact `shopAssignments` reviewer/discipline; M-02 | Assignment time and Under Review state not modeled. |
+| BA-M05.2 | exact shop/design facts in evaluator; M-02 | Prior review comments not modeled. |
+| BA-M05.3 | wrong assignment, appointment and design-decision actor tests; M-02 | Contract/discipline and duty conflict denied. |
+| BA-M05.4 | none; M-02 | RE queue, elapsed time and private list response remain runtime work. |
+| BA-M06.1 | `CP-APPROVED-SHOP-DECISION`, decision enum and rejection-reason guard; M-02 | Exact revision decision checked; reviewer time/comments and positive rejection case not yet modeled. |
+| BA-M06.2 | `CP-OPEN-MAJOR-DENIES-APPROVAL`; M-02 | Unapproved design or open Major denies approval. |
+| BA-M06.3 | `CP-APPROVED-SHOP-DECISION` and derived `fieldRegister`; M-02 | Exact eligible field reference is proven; no persisted promotion or notification. |
+| BA-M06.4 | negative decision reason guard; M-02 | No resubmission/history transition yet. |
+| BA-M08.1 | exact programme/FileVersion/activity fields; M-04 | Version, discipline, dates, predecessors, resources, milestone ref modeled; duration/cash flow and upload service absent. |
+| BA-M08.2 | none; M-04 | Extraction/correction UI absent. |
+| BA-M08.3 | `CP-PROGRAMME-RE-OVERRIDE`, date derivation and missing override test; M-04 | Latest activity planned end is compared with signed contract completion date; mismatch cannot approve absent exact reasoned RE override. |
+| BA-M08.4 | none; M-04 | Rejected/revised programme history absent. |
+| BA-M09.1 | programme facts and appointed reviewer grant; M-04 | Critical path/review record not modeled. |
+| BA-M09.2 | none; M-04 | Rejection/comment/notification transition absent. |
+| BA-M09.3 | exact approval event; M-04 | Durable baseline lock and dates are not produced. |
+| BA-M09.4 | exact programme version, RE actor, reason/current grant; M-04 | Override guard proven; no EOT inferred. |
+| BA-M10.1–4 | none; M-04 | Weekly actuals, comparison, corrections and scoped progress API remain implementation work; no baseline-free actual is claimed. |
+| BA-M11.1 | handover contract/date/conditions/constraints; M-05 | Inspection date/attachments are not modeled. |
+| BA-M11.2 | `CP-HANDOVER-UNLOCKS-WITH-PENDING-PROGRAMME`; M-05/G3 | Exact version has designated Owner PM, awarded Site Manager and appointed RE signatures. |
+| BA-M11.3 | missing-signature corruption; M-05/G3 | Activation denied; named missing-party response not modeled. |
+| BA-M11.4 | newer unsigned handover corruption; M-05/G3 | Latest revised version must collect all three signatures. |
+| BA-M12.1 | Active/signed contract and handover guards; M-05/G3 | Site activation denied if unmet; IR command/diagnostics outside this slice. |
+| BA-M12.2 | site event source is signed handover; M-05/G3/DEC-20 | Pending programme does not block intended contract. |
+| BA-M12.3 | handover effective date fact plus exact event source; M-05 | Clock calculation not modeled. |
+| BA-M12.4 | `CP-OTHER-CONTRACT-HANDOVER` and counterfactual completed-handover test; M-05/G3 | Other Active contract has its own Owner PM grant and Execution appointment yet remains locked until its own handover. |
+| BA-M13.1 | derived `fieldRegister` and matching pending-programme public example; M-02 | One exact approved revision/discipline is exposed; durable current-version selection across revisions remains runtime work. |
+| BA-M13.2 | ineligible/open-Major field-register corruption; M-02 | Blocked revision cannot enter eligible register; separate Not for site use history display is absent. |
+| BA-M13.3–4 | none; M-02 | Historical audit view and field-list scope authorisation remain runtime work. |
+| BA-M14.1 | exact source FileVersion ID/hash/owner version registry; M-06 | File identity and shop/design references tested; no upload workflow. |
+| BA-M14.2–5 | none; M-06/PL-15 | Autodesk/PDF viewer, conversion states, and private session authorisation require later API/runtime work. |
+| BA-PEN03.1–4 | none; P-03 | Rejection count and Pending charge calculation quarantined. |
+| BA-PEN05.2–3 | none; P-05 | EOT is not the programme mismatch override; dual EOT decisions/recalculation remain outside this candidate. |
 
-- Owned aggregate/schema ID: `https://blueprint-authority.local/contracts/contracts-phase/v1`.
-- Fixture schema ID: `https://blueprint-authority.local/contracts/contracts-phase-fixture/v1`.
-- Events: existing `https://blueprint-authority.local/contracts/event-envelope/v2`
-  specialized only as `ContractTransitionCommittedEvent`; producer is
-  `contracts-phase@1.0.0`, and only `workflow.transition.committed` is used.
-- Fixture has 12 transitions and 5 committed event samples. It derives outcomes
-  from supplied current facts; expected results never drive derivation.
+## Verification and limits
 
-## Serial integration requirements
+Focused tests cover genuine committed and denied draft, signature, shop, programme and handover cases; corruption checks include wrong signer/company/version, missing accepted LOA, unreviewed award difference, missing appointment, wrong shop assignment, altered FileVersion hash/object version, empty evidence, revised unsigned handover, wrong event source/attribution/result, stale new command, completed retry, conflicting retry and revoked historical access. Expected outcomes are assertions only; `deriveOutcome` reads fixture facts and command action. Closed public wire requests exclude client-supplied actor/company/state/approval, and the public bundle test rejects storage metadata. The OpenAPI public read contains only bounded references/status, not award values, grants or private signed terms.
 
-Register the phase only after its fresh verifier reviews it. Import
-`validateContractsPhase` from
-`contracts/scripts/validate-contracts-phase.mjs`; invoke
-`node contracts/scripts/validate-contracts-phase.mjs` at repository root.
-Register `contracts/openapi/phases/contracts-phase.yaml` in the aggregate API
-only after reconciling its explicitly proposed snake_case wire surface with the
-aggregate convention. Do not alter shared event v2: it has no payload slot for
-additional contract facts. Any required new event payload must be separately
-designed and owned by the serial integrator.
+A green synthetic fixture does not establish persistence, transactions/outbox, runtime authorisation, CAD conversion, notifications, legal effects, financial calculation or complete BA-M stories. The typed Phase command schema includes an internal `grantId` lookup; the public wire request never accepts it. The serial integrator must connect current Identity and evidence lookups, register the owned validator/OpenAPI after review, and keep shared contracts unchanged. No main merge or deployment is authorised by this result.
 
-## Deliberate limits
+## Node 22 review checks (2026-10-23)
 
-The candidate does not decide commercial values/rates/periods, legal signature
-method, amendments/suspension/termination, downstream invalidation, calendar
-rules, rejection correction details, actual penalty calculations, EOT
-calculation/reversal, or a live appointment/departure lifecycle. Foreign Tender,
-Design and Controlled Evidence facts remain references supplied by their owners.
+Installed binary: `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node`, `v22.23.2`.
+
+- `node --test contracts/scripts/validate-contracts-phase.test.mjs`: **16/16** focused tests pass, including Redocly dereferenced bundle parsing, JSON-schema validation of every public example, and rejection of storage metadata in the public projection.
+- `node contracts/scripts/validate-contracts-phase.mjs`: pass; 13 transitions, six committed v2 event samples, one derived eligible field reference.
+- `node --test contracts/scripts/validate-contracts.test.mjs`: **64/64** inherited tests pass.
+- `node contracts/scripts/validate-contracts.mjs`: four inherited fixture suites pass.
+- `node contracts/scripts/validate-api-contracts.mjs`: inherited API regression passes.
+- `node contracts/scripts/validate-workflow-common.mjs`: inherited shared workflow fixture passes.
+- `node contracts/node_modules/@redocly/cli/bin/cli.js lint contracts/openapi/phases/contracts-phase.yaml`: pass without warnings.
+- `node contracts/node_modules/@redocly/cli/bin/cli.js bundle contracts/openapi/phases/contracts-phase.yaml --dereferenced --output /tmp/contracts-phase-v22-review.bundle.json --ext json`: pass; Node parsed the JSON and confirmed the 3.1.0 version and phase paths. Temporary bundle removed.
+- `git diff --check`: pass. Only assigned Contracts-phase files changed; all accepted shared and foreign phase files remain byte-unchanged.
+
+No task listener was started. At the final review check, the separately owned preview at `127.0.0.1:18081/dashboard/default` was unavailable: PID 40895 and its port listener were absent. This verifier did not touch that process or the shared browser. The integrator should check the owner preview separately.
