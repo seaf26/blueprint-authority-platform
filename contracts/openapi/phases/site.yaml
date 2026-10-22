@@ -1,0 +1,256 @@
+openapi: 3.1.0
+info:
+  title: Blueprint Authority Site proposed engineering contract
+  version: 1.0.0-proposed
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Proposed phase-four wire contract. Business decisions are sourced from BA-E01–E10,
+    BA-E14–E15 and BA-E17; path and field names remain engineering proposals pending integration.
+servers:
+  - url: https://api.blueprint-authority.local/v1
+security:
+  - currentScopedSession: []
+paths:
+  /site/inspection-requests/{inspectionRequestId}:
+    get:
+      operationId: getScopedInspectionRequest
+      summary: Read one authorised IR without cross-contractor disclosure
+      parameters:
+        - $ref: '#/components/parameters/InspectionRequestId'
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/ContractId'
+      responses:
+        '200':
+          description: Current authorised projection.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InspectionRequestRead' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+  /site/inspection-requests:
+    post:
+      operationId: submitInspectionRequest
+      summary: Submit an IR from supplied current contract, handover, drawing and grant facts
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubmitInspectionRequestCommand' }
+      responses:
+        '201': { $ref: '#/components/responses/CommandAccepted' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+  /site/inspection-requests/{inspectionRequestId}/grades:
+    post:
+      operationId: recordInspectionGrade
+      summary: Record immutable A/B/C/D grade against an assigned IR
+      parameters:
+        - $ref: '#/components/parameters/InspectionRequestId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GradeInspectionCommand' }
+      responses:
+        '201': { $ref: '#/components/responses/CommandAccepted' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+  /site/ncrs/{ncrId}/closure:
+    post:
+      operationId: closeNcrExplicitly
+      summary: Record an explicit reasoned NCR closure; it does not create payable quantity
+      parameters:
+        - $ref: '#/components/parameters/NcrId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CloseNcrCommand' }
+      responses:
+        '201': { $ref: '#/components/responses/CommandAccepted' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+components:
+  parameters:
+    InspectionRequestId:
+      name: inspectionRequestId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    NcrId:
+      name: ncrId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ProjectId:
+      name: project_id
+      in: query
+      required: true
+      schema: { type: string, format: uuid }
+    ContractId:
+      name: contract_id
+      in: query
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 3, maxLength: 128 }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+  schemas:
+    SiteRef:
+      type: object
+      required: [recordType, recordId, businessVersion]
+      properties:
+        recordType: { type: string }
+        recordId: { type: string, format: uuid }
+        businessVersion: { type: integer, minimum: 1 }
+      additionalProperties: false
+    Scope:
+      type: object
+      required: [projectId]
+      properties:
+        projectId: { type: string, format: uuid }
+        companyId: { type: string, format: uuid }
+        contractId: { type: string, format: uuid }
+      additionalProperties: false
+    Evidence:
+      type: object
+      required: [fileVersionId, fileId, objectVersionId, checksumSha256, scope, owningBusinessVersion]
+      properties:
+        fileVersionId: { type: string, format: uuid }
+        fileId: { type: string, format: uuid }
+        objectVersionId: { type: string }
+        checksumSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+        scope: { $ref: '#/components/schemas/Scope' }
+        owningBusinessVersion: { $ref: '#/components/schemas/SiteRef' }
+      additionalProperties: false
+    SiteCommand:
+      description: Matches the proposed `site-contracts/v1` Command definition.
+      type: object
+      required: [commandId, commandType, target, expectedConcurrencyVersion, businessVersion, evidenceRefs, retryKey, inputFingerprint, contractId]
+      properties:
+        commandId: { type: string, format: uuid }
+        commandType: { enum: [site.ir.submit, site.ir.assign, site.ir.grade-a, site.ir.grade-b, site.ir.grade-c, site.ir.grade-d, site.ncr.close] }
+        target: { $ref: '#/components/schemas/SiteRef' }
+        expectedConcurrencyVersion: { type: integer, minimum: 1 }
+        businessVersion: { $ref: '#/components/schemas/SiteRef' }
+        evidenceRefs: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Evidence' } }
+        retryKey: { type: string, minLength: 3, maxLength: 128 }
+        inputFingerprint: { type: string, pattern: '^[a-f0-9]{64}$' }
+        contractId: { type: string, format: uuid }
+        drawingRef: { $ref: '#/components/schemas/SiteRef' }
+        reason: { type: string, minLength: 1 }
+        grade: { enum: [A, B, C, D] }
+      additionalProperties: false
+    InspectionRequestRead:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [ref, scope, contractId, discipline, state, drawingRef, locationConfirmed]
+          properties:
+            ref: { $ref: '#/components/schemas/SiteRef' }
+            scope: { $ref: '#/components/schemas/Scope' }
+            contractId: { type: string, format: uuid }
+            discipline: { type: string }
+            state: { enum: [draft, submitted, assigned, accepted, failed, rejected] }
+            drawingRef: { $ref: '#/components/schemas/SiteRef' }
+            locationConfirmed: { type: boolean }
+          additionalProperties: false
+        meta:
+          type: object
+          required: [projection_version]
+          properties: { projection_version: { type: integer, minimum: 1 } }
+          additionalProperties: false
+      additionalProperties: false
+    SubmitInspectionRequestCommand:
+      allOf:
+        - $ref: '#/components/schemas/SiteCommand'
+        - type: object
+          properties: { commandType: { const: site.ir.submit }, drawingRef: {} }
+          required: [drawingRef]
+    GradeInspectionCommand:
+      allOf:
+        - $ref: '#/components/schemas/SiteCommand'
+        - type: object
+          properties:
+            commandType: { enum: [site.ir.grade-a, site.ir.grade-b, site.ir.grade-c, site.ir.grade-d] }
+            grade: { enum: [A, B, C, D] }
+          required: [grade]
+    CloseNcrCommand:
+      allOf:
+        - $ref: '#/components/schemas/SiteCommand'
+        - type: object
+          properties: { commandType: { const: site.ncr.close }, reason: {} }
+          required: [reason]
+    CommandResult:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [result_id, event_id, outcome]
+          properties:
+            result_id: { type: string, format: uuid }
+            event_id: { type: string, format: uuid }
+            outcome: { enum: [committed, historical-result] }
+          additionalProperties: false
+      additionalProperties: false
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string, enum: [VALIDATION_FAILED, FORBIDDEN, NOT_FOUND, VERSION_CONFLICT] }
+            message: { type: string }
+            retryable: { type: boolean }
+            field_errors:
+              type: array
+              items:
+                type: object
+                required: [field, code]
+                properties: { field: { type: string }, code: { type: string } }
+                additionalProperties: false
+          additionalProperties: false
+      additionalProperties: false
+  responses:
+    CommandAccepted:
+      description: A committed command or an exact idempotent historical result.
+      content: { application/json: { schema: { $ref: '#/components/schemas/CommandResult' } } }
+    ValidationError:
+      description: Safe field-level validation failure; no state mutation or event.
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Forbidden:
+      description: Current scoped authority denied; no state mutation, event or private result disclosure.
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    SafeNotFound:
+      description: Missing or inaccessible scoped record.
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    VersionConflict:
+      description: Expected exact version or retry fingerprint conflicts; no duplicate mutation/event.
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  securitySchemes:
+    currentScopedSession:
+      type: http
+      scheme: bearer
+      bearerFormat: current-session
