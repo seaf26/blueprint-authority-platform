@@ -518,6 +518,13 @@
                 "items": {
                   "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
                 }
+              },
+              "irVersion": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "paymentEventId": {
+                "type": "string",
+                "format": "uuid"
               }
             },
             "additionalProperties": false
