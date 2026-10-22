@@ -3,170 +3,747 @@ jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Blueprint Authority Design phase API candidate
   version: 0.1.0-design-contract
-  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
-  description: >-
-    Proposed engineering wire contract only. The server derives the actor,
-    current appointment, grant, assignment, scope and record state; request bodies
-    cannot select them. Commands require an exact business/concurrency version and
-    idempotency pair. This document does not implement HTTP, signing, Autodesk, or SLA policy.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: Proposed Design wire contract for modeled issue, comment response/closure, sign-off, CEO approval, and freeze.
+    Server derives actor, company appointment, grant, assignment, scope, source FileVersion metadata, and state. HTTP/persistence
+    are not implemented.
 servers:
-  - url: https://blueprint-authority.local
+- url: https://blueprint-authority.local
 paths:
   /api/v1/projects/{projectId}/design/drawings/{drawingId}:
     get:
       operationId: getPermittedDesignDrawing
       summary: Read a Design drawing and its exact revision references.
-      security: [{ BearerAuth: [] }]
-      parameters: [{ $ref: '#/components/parameters/ProjectId' }, { $ref: '#/components/parameters/DrawingId' }]
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
       responses:
-        '200': { description: 'Current permitted read model, re-authorised at request time.', content: { application/json: { schema: { $ref: '#/components/schemas/DesignReadEnvelope' } } } }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
-        '409': { $ref: '#/components/responses/VersionConflict' }
-        '503': { $ref: '#/components/responses/SourceUnavailable' }
+        '200':
+          description: Current permitted read model, re-authorised at request time.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignReadEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/signoff:
     post:
       operationId: recordDesignTechnicalSignoff
       summary: Record an assigned Owner Technical Reviewer sign-off for one exact revision.
-      description: Open, in-progress, resolved, disputed, or on-hold Major comments block this command. Approval is not a freeze.
-      security: [{ BearerAuth: [] }]
-      parameters: [{ $ref: '#/components/parameters/ProjectId' }, { $ref: '#/components/parameters/DrawingId' }]
+      description: Open, in-progress, resolved, disputed, or on-hold Major comments block this command. Approval is not a
+        freeze.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/DesignCommandWire' }, examples: { signoff: { value: { commandId: 80000000-0000-4000-8000-000000000001, commandType: design.signoff.record, target: { recordType: design.drawing-revision, recordId: 10000000-0000-4000-8000-000000000001, businessVersion: 7 }, expectedConcurrencyVersion: 7, businessVersion: { recordType: design.drawing-revision, recordId: 10000000-0000-4000-8000-000000000001, businessVersion: 7 }, evidenceRefs: [], retryKey: design-signoff-001, inputFingerprint: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa } } } } }
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesignCommandWire'
+            examples:
+              des_major_blocks_signoff:
+                value:
+                  commandId: 80000000-0000-4000-8000-000000000004
+                  commandType: design.signoff.record
+                  target:
+                    recordType: design.drawing-revision
+                    recordId: 10000000-0000-4000-8000-000000000001
+                    businessVersion: 7
+                  expectedConcurrencyVersion: 7
+                  fileVersionIds: []
       responses:
-        '200': { description: 'Existing result for an identical, currently authorised retry.', content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
-        '201': { description: Committed exact-revision sign-off., content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
-        '400': { $ref: '#/components/responses/InvalidRequest' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/VersionConflict' }
-        '422': { $ref: '#/components/responses/GuardFailed' }
-        '503': { $ref: '#/components/responses/SourceUnavailable' }
+        '200':
+          description: Existing result for an identical, currently authorised retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '201':
+          description: Committed exact-revision sign-off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/GuardFailed'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
   /api/v1/projects/{projectId}/design/disciplines/{discipline}/commands/freeze:
     post:
       operationId: freezeDesignDiscipline
       summary: Freeze a complete, approved discipline package.
-      description: >-
-        The server uses the complete authoritative register, not a caller-supplied drawing subset.
-        Every drawing must be approved and every Major closed. Frozen membership is immutable;
-        all five named disciplines are required before any full-project or section tender publication.
-      security: [{ BearerAuth: [] }]
-      parameters: [{ $ref: '#/components/parameters/ProjectId' }, { $ref: '#/components/parameters/Discipline' }]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DesignCommandWire' } } } }
+      description: The server uses the complete authoritative register, not a caller-supplied drawing subset. Every drawing
+        must be approved and every Major closed. Frozen membership is immutable; all five named disciplines are required before
+        any full-project or section tender publication.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/Discipline'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesignCommandWire'
       responses:
-        '201': { description: Frozen package result., content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
-        '400': { $ref: '#/components/responses/InvalidRequest' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/VersionConflict' }
-        '422': { $ref: '#/components/responses/GuardFailed' }
-        '503': { $ref: '#/components/responses/SourceUnavailable' }
-  /api/v1/projects/{projectId}/design/evidence-exports:
+        '201':
+          description: Frozen package result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/GuardFailed'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/issue:
     post:
-      operationId: exportPermittedDesignEvidence
-      summary: Request a scoped, immutable design evidence export.
-      description: Export reads exact history and must not mutate drawings, comments, approvals, or source evidence.
-      security: [{ BearerAuth: [] }]
-      parameters: [{ $ref: '#/components/parameters/ProjectId' }]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DesignCommandWire' } } } }
+      operationId: issueDesignTransmittal
+      summary: Issue a nonempty exact-revision package as assigned Consultant Document Controller.
+      description: Number, cover letter, recipient and immutable included FileVersions come from authoritative draft state.
+        Failure creates no issue number or event.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/TransmittalId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesignCommandWire'
+            examples:
+              des_nonempty_issue:
+                value:
+                  commandId: 80000000-0000-4000-8000-000000000020
+                  commandType: design.transmittal.issue
+                  target:
+                    recordType: design.transmittal
+                    recordId: 00000301-0000-4000-8000-000000000001
+                    businessVersion: 1
+                  expectedConcurrencyVersion: 1
+                  fileVersionIds:
+                  - 13000000-0000-4000-8000-000000000201
       responses:
-        '201': { description: Scoped export request accepted., content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
-        '400': { $ref: '#/components/responses/InvalidRequest' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/VersionConflict' }
-        '503': { $ref: '#/components/responses/SourceUnavailable' }
+        '200':
+          description: Same completed result on a currently authorised exact retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '201':
+          description: Committed exact-target result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/GuardFailed'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/comments/{commentId}/commands/resolve:
+    post:
+      operationId: resolveDesignComment
+      summary: Resolve a comment after response and linked correcting revision.
+      description: The assigned Consultant Engineer must have supplied both a response and exact correcting FileVersion.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/CommentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesignCommandWire'
+      responses:
+        '200':
+          description: Same completed result on a currently authorised exact retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '201':
+          description: Committed exact-target result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/GuardFailed'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/comments/{commentId}/commands/close:
+    post:
+      operationId: closeDesignComment
+      summary: Close a resolved comment as its assigned Owner Reviewer.
+      description: A Consultant or unassigned actor cannot close the comment.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/CommentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesignCommandWire'
+      responses:
+        '200':
+          description: Same completed result on a currently authorised exact retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '201':
+          description: Committed exact-target result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/GuardFailed'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/ceo-approve:
+    post:
+      operationId: approveDesignRevision
+      summary: Approve an exact technically signed-off revision as assigned Owner CEO.
+      description: The CEO must be distinct from the recorded technical signer. Approval does not freeze.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesignCommandWire'
+      responses:
+        '200':
+          description: Same completed result on a currently authorised exact retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '201':
+          description: Committed exact-target result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/GuardFailed'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/receive:
+    post:
+      operationId: receiveDesignTransmittal
+      summary: Record Owner Document Controller receipt of a sent transmittal.
+      description: Server receipt time is separate from immutable sent time; assigned Owner Reviewer sees the exact issued
+        package. No elapsed time creates approval.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/TransmittalId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesignCommandWire'
+            examples:
+              owner_receipt:
+                value:
+                  commandId: 80000000-0000-4000-8000-000000000023
+                  commandType: design.transmittal.receive
+                  target:
+                    recordType: design.transmittal
+                    recordId: 00000301-0000-4000-8000-000000000001
+                    businessVersion: 2
+                  expectedConcurrencyVersion: 2
+                  fileVersionIds: []
+      responses:
+        '200':
+          description: Same completed result on a currently authorised exact retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '201':
+          description: Committed exact-target result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/GuardFailed'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/submit:
+    post:
+      operationId: submitDesignDrawing
+      summary: Formally submit a draft drawing revision.
+      description: Assigned Consultant Engineer and current grant required. When enabled for Architectural work, an approved
+        concept is required; a revise decision does not satisfy the gate.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesignCommandWire'
+      responses:
+        '200':
+          description: Same completed result on a currently authorised exact retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '201':
+          description: Committed exact-target result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/GuardFailed'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
 components:
   securitySchemes:
-    BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT, description: Boundary-only current-user authentication; claims and lifetimes remain unselected. }
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Boundary-only current-user authentication; claims and lifetimes remain unselected.
   parameters:
-    ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
-    DrawingId: { name: drawingId, in: path, required: true, schema: { type: string, format: uuid } }
-    Discipline: { name: discipline, in: path, required: true, schema: { type: string, enum: [architectural, structural, mep, low-current, civil] } }
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DrawingId:
+      name: drawingId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Discipline:
+      name: discipline
+      in: path
+      required: true
+      schema:
+        type: string
+        enum:
+        - architectural
+        - structural
+        - mep
+        - low-current
+        - civil
+    TransmittalId:
+      name: transmittalId
+      in: path
+      required: true
+      schema: &id001
+        type: string
+        format: uuid
+    CommentId:
+      name: commentId
+      in: path
+      required: true
+      schema: *id001
   responses:
-    Unauthenticated: { description: Missing or invalid current authentication., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
-    Forbidden: { description: 'Current actor lacks a required current grant, assignment, scope, or separation-of-duties check.', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
-    NotFoundOrInaccessible: { description: Missing or inaccessible record; deliberately indistinguishable., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
-    InvalidRequest: { description: Closed command shape or path mismatch is invalid., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
-    VersionConflict: { description: Stale version or a retry key reused with different command facts., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
-    GuardFailed: { description: Authoritative workflow guard is unsatisfied; no mutation or event occurs., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
-    SourceUnavailable: { description: Required authoritative source is unavailable; never infer approval., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+    Unauthenticated:
+      description: Missing or invalid current authentication.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Forbidden:
+      description: Current actor lacks a required current grant, assignment, scope, or separation-of-duties check.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    NotFoundOrInaccessible:
+      description: Missing or inaccessible record; deliberately indistinguishable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    InvalidRequest:
+      description: Closed command shape or path mismatch is invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    VersionConflict:
+      description: Stale version or a retry key reused with different command facts.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    GuardFailed:
+      description: Authoritative workflow guard is unsatisfied; no mutation or event occurs.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    SourceUnavailable:
+      description: Required authoritative source is unavailable; never infer approval.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
   schemas:
     DesignReadEnvelope:
       type: object
-      required: [data]
-      properties: { data: { $ref: '#/components/schemas/DesignReadWire' } }
+      required:
+      - data
+      properties:
+        data:
+          $ref: '#/components/schemas/DesignReadWire'
       additionalProperties: false
     CommandResultEnvelope:
       type: object
-      required: [data]
-      properties: { data: { $ref: '#/components/schemas/DesignResultWire' } }
+      required:
+      - data
+      properties:
+        data:
+          $ref: '#/components/schemas/DesignResultWire'
       additionalProperties: false
     BusinessVersionRefWire:
       type: object
-      required: [recordType, recordId, businessVersion]
+      required:
+      - recordType
+      - recordId
+      - businessVersion
       properties:
-        recordType: { type: string, pattern: '^[a-z][a-z0-9.-]{1,63}$' }
-        recordId: { type: string, format: uuid }
-        businessVersion: { type: integer, minimum: 1 }
+        recordType:
+          type: string
+          pattern: ^[a-z][a-z0-9.-]{1,63}$
+        recordId:
+          type: string
+          format: uuid
+        businessVersion:
+          type: integer
+          minimum: 1
       additionalProperties: false
     DesignCommandWire:
-      description: Mirrors the proposed DesignCommand schema in design-contracts.schema.json.
+      description: Public request. The server derives actor, company appointment, grant, assignment, full EvidenceRef, and
+        fingerprint; fileVersionIds are resolved against the exact target and project.
       type: object
-      required: [commandId, commandType, target, expectedConcurrencyVersion, businessVersion, evidenceRefs]
+      required:
+      - commandId
+      - commandType
+      - target
+      - expectedConcurrencyVersion
       properties:
-        commandId: { type: string, format: uuid }
-        commandType: { type: string, enum: [design.drawing.register, design.revision.upload, design.transmittal.issue, design.transmittal.receive, design.comment.raise, design.comment.resolve, design.comment.close, design.signoff.record, design.ceo.approve, design.ceo.reject, design.discipline.freeze, design.discipline.unfreeze, design.concept.submit, design.concept.approve, design.evidence.export] }
-        target: { $ref: '#/components/schemas/BusinessVersionRefWire' }
-        expectedConcurrencyVersion: { type: integer, minimum: 1 }
-        businessVersion: { $ref: '#/components/schemas/BusinessVersionRefWire' }
-        evidenceRefs: { type: array, items: { type: object } }
-        retryKey: { type: string, pattern: '^[A-Za-z][A-Za-z0-9._:-]{2,127}$' }
-        inputFingerprint: { type: string, pattern: '^[a-f0-9]{64}$' }
+        commandId: *id001
+        commandType:
+          type: string
+          enum:
+          - design.transmittal.issue
+          - design.comment.resolve
+          - design.comment.close
+          - design.signoff.record
+          - design.ceo.approve
+          - design.discipline.freeze
+          - design.transmittal.receive
+          - design.drawing.submit
+        target:
+          $ref: '#/components/schemas/BusinessVersionRefWire'
+        expectedConcurrencyVersion:
+          type: integer
+          minimum: 1
+        fileVersionIds:
+          type: array
+          uniqueItems: true
+          items: *id001
+        retryKey:
+          type: string
+          pattern: ^[A-Za-z][A-Za-z0-9._:-]{2,127}$
       additionalProperties: false
     DesignReadWire:
       description: Mirrors the proposed DesignRead schema in design-contracts.schema.json.
       type: object
-      required: [drawing, issuedTransmittalRefs, commentStates, viewerState]
+      required:
+      - drawing
+      - issuedTransmittalRefs
+      - commentStates
+      - viewerState
       properties:
         drawing:
           type: object
-          required: [ref, scope, discipline, drawingNumber, revisions, currentRevision, state, versions]
+          required:
+          - ref
+          - scope
+          - discipline
+          - drawingNumber
+          - revisions
+          - currentRevision
+          - state
+          - versions
           properties:
-            ref: { $ref: '#/components/schemas/BusinessVersionRefWire' }
-            scope: { type: object, required: [projectId], properties: { projectId: { type: string, format: uuid }, companyId: { type: string, format: uuid } }, additionalProperties: false }
-            discipline: { type: string, enum: [architectural, structural, mep, low-current, civil] }
-            drawingNumber: { type: string, minLength: 1, maxLength: 128 }
-            revisions: { type: array, minItems: 1, items: { type: object } }
-            currentRevision: { type: object }
-            state: { type: string, enum: [draft, submitted, pending-ceo-approval, approved, rejected, frozen] }
-            versions: { type: object }
+            ref:
+              $ref: '#/components/schemas/BusinessVersionRefWire'
+            scope:
+              type: object
+              required:
+              - projectId
+              properties:
+                projectId:
+                  type: string
+                  format: uuid
+                companyId:
+                  type: string
+                  format: uuid
+                contractId:
+                  type: string
+                  format: uuid
+                tenderId:
+                  type: string
+                  format: uuid
+              additionalProperties: false
+            discipline:
+              type: string
+              enum:
+              - architectural
+              - structural
+              - mep
+              - low-current
+              - civil
+            drawingNumber:
+              type: string
+              minLength: 1
+              maxLength: 128
+            revisions:
+              type: array
+              minItems: 1
+              items:
+                $ref: '#/components/schemas/PublicDrawingRevisionRefWire'
+            currentRevision:
+              $ref: '#/components/schemas/PublicDrawingRevisionRefWire'
+            state:
+              type: string
+              enum:
+              - draft
+              - submitted
+              - pending-ceo-approval
+              - approved
+              - rejected
+              - frozen
+            versions:
+              $ref: '#/components/schemas/PublicVersionSetWire'
           additionalProperties: false
-        issuedTransmittalRefs: { type: array, items: { $ref: '#/components/schemas/BusinessVersionRefWire' } }
-        commentStates: { type: array, items: { type: string, enum: [open, in-progress, resolved, closed, disputed, on-hold] } }
-        viewerState: { type: string, enum: [not-requested, ready, pending, failed, unsupported] }
+        issuedTransmittalRefs:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessVersionRefWire'
+        commentStates:
+          type: array
+          items:
+            type: string
+            enum:
+            - open
+            - in-progress
+            - resolved
+            - closed
+            - disputed
+            - on-hold
+        viewerState:
+          type: string
+          enum:
+          - not-requested
+          - ready
+          - pending
+          - failed
+          - unsupported
       additionalProperties: false
     DesignResultWire:
       description: Mirrors the proposed DesignResult schema in design-contracts.schema.json.
       type: object
-      required: [result, outcome, record, versions]
+      required:
+      - result
+      - outcome
+      - record
+      - versions
       properties:
-        result: { type: object, required: [resultId, eventId], properties: { resultId: { type: string, format: uuid }, eventId: { type: string, format: uuid } }, additionalProperties: false }
-        outcome: { type: string, enum: [committed, denied, conflict, historical-result, unevaluated] }
-        record: { $ref: '#/components/schemas/BusinessVersionRefWire' }
-        versions: { type: object }
+        result:
+          type: object
+          required:
+          - resultId
+          - eventId
+          properties:
+            resultId:
+              type: string
+              format: uuid
+            eventId:
+              type: string
+              format: uuid
+          additionalProperties: false
+        outcome:
+          type: string
+          enum:
+          - committed
+          - historical-result
+        record:
+          $ref: '#/components/schemas/BusinessVersionRefWire'
+        versions:
+          $ref: '#/components/schemas/PublicVersionSetWire'
+        issuedTransmittalNumber:
+          type: string
+          minLength: 1
       additionalProperties: false
     ErrorEnvelope:
       type: object
-      required: [error]
+      required:
+      - error
       properties:
         error:
           type: object
-          required: [code, message, retryable]
+          required:
+          - code
+          - message
+          - retryable
           properties:
-            code: { type: string, enum: [INVALID_REQUEST, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VERSION_CONFLICT, GUARD_FAILED, SOURCE_UNAVAILABLE] }
-            message: { type: string, maxLength: 160 }
-            retryable: { type: boolean }
+            code:
+              type: string
+              enum:
+              - INVALID_REQUEST
+              - UNAUTHENTICATED
+              - FORBIDDEN
+              - NOT_FOUND
+              - VERSION_CONFLICT
+              - GUARD_FAILED
+              - SOURCE_UNAVAILABLE
+            message:
+              type: string
+              maxLength: 160
+            retryable:
+              type: boolean
           additionalProperties: false
+      additionalProperties: false
+    PublicVersionSetWire:
+      type: object
+      required:
+      - businessVersion
+      - concurrencyVersion
+      properties:
+        businessVersion:
+          type: integer
+          minimum: 1
+        concurrencyVersion:
+          type: integer
+          minimum: 1
+      additionalProperties: false
+    PublicDrawingRevisionRefWire:
+      type: object
+      required:
+      - drawingId
+      - revisionId
+      - revisionCode
+      - businessVersion
+      properties:
+        drawingId: *id001
+        revisionId: *id001
+        revisionCode:
+          type: string
+          minLength: 1
+          maxLength: 64
+        businessVersion:
+          type: integer
+          minimum: 1
       additionalProperties: false
