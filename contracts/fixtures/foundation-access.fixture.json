@@ -1,0 +1,66 @@
+{
+  "fixtureId": "FX-FOUNDATION-ACCESS-001",
+  "schemaVersion": 1,
+  "synthetic": true,
+  "clock": {
+    "now": "2026-10-22T12:00:00+02:00",
+    "timezone": "Africa/Cairo"
+  },
+  "provenance": {
+    "tasks": ["PL-00", "PL-01", "PL-10"],
+    "decisions": ["DEC-24", "DEC-26"],
+    "status": "partial-foundation-only"
+  },
+  "companies": [
+    { "id": "00000000-0000-0000-0000-000000000001", "label": "Synthetic Owner Company" },
+    { "id": "00000000-0000-0000-0000-000000000002", "label": "Synthetic Rival Company" }
+  ],
+  "actors": [
+    { "id": "10000000-0000-0000-0000-000000000001", "label": "Synthetic Owner PM", "companyId": "00000000-0000-0000-0000-000000000001" },
+    { "id": "10000000-0000-0000-0000-000000000002", "label": "Synthetic Rival PM", "companyId": "00000000-0000-0000-0000-000000000002" }
+  ],
+  "projects": [
+    { "id": "20000000-0000-0000-0000-000000000010", "label": "Synthetic Cairo Project", "ownerCompanyId": "00000000-0000-0000-0000-000000000001", "version": 1 }
+  ],
+  "grants": [
+    {
+      "id": "30000000-0000-0000-0000-000000000001",
+      "actorId": "10000000-0000-0000-0000-000000000001",
+      "companyId": "00000000-0000-0000-0000-000000000001",
+      "projectId": "20000000-0000-0000-0000-000000000010",
+      "role": "Owner Project Manager",
+      "grantVersion": 1,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-0000-0000-000000000002",
+      "actorId": "10000000-0000-0000-0000-000000000002",
+      "companyId": "00000000-0000-0000-0000-000000000002",
+      "projectId": "20000000-0000-0000-0000-000000000010",
+      "role": "Rival Project Manager",
+      "grantVersion": 1,
+      "status": "revoked"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "SC-FOUNDATION-HEALTH-ALLOWED",
+      "given": "Synthetic baseline and reachable authoritative database",
+      "when": "GET /api/v1/health",
+      "then": "returns the shared data envelope with service status ok",
+      "forbiddenEffects": ["no workflow transition", "no outbox message"]
+    },
+    {
+      "id": "SC-FOUNDATION-RIVAL-DENIED",
+      "given": "Synthetic rival actor with revoked grant",
+      "when": "a future protected project route evaluates current scope",
+      "then": "must deny without a successful transition or success event",
+      "forbiddenEffects": ["no cross-company record read", "no successful project event"]
+    }
+  ],
+  "unresolvedDependencies": [
+    "JWT package, profile, session storage and refresh/revocation semantics",
+    "All-five-phase transition and exact API coverage",
+    "Identity and project lifecycle contracts required before the first user journey"
+  ]
+}

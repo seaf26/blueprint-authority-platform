@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/event-envelope/v1",
+  "title": "Transactional outbox event envelope",
+  "type": "object",
+  "required": ["eventId", "eventType", "schemaVersion", "occurredAt", "aggregate", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]+$" },
+    "schemaVersion": { "type": "integer", "minimum": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "aggregate": {
+      "type": "object",
+      "required": ["type", "id"],
+      "properties": {
+        "type": { "type": "string" },
+        "id": { "type": "string", "format": "uuid" }
+      },
+      "additionalProperties": false
+    },
+    "scope": { "type": "object" },
+    "payload": { "type": "object" }
+  },
+  "additionalProperties": false
+}

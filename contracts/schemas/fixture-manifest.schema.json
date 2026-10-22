@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/fixture-manifest/v1",
+  "title": "Synthetic fixture manifest",
+  "type": "object",
+  "required": ["fixtureId", "schemaVersion", "synthetic", "clock", "provenance", "actors", "companies", "grants", "scenarios", "unresolvedDependencies"],
+  "properties": {
+    "fixtureId": { "type": "string", "pattern": "^FX-[A-Z0-9-]+$" },
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "synthetic": { "const": true },
+    "clock": {
+      "type": "object",
+      "required": ["now", "timezone"],
+      "properties": {
+        "now": { "type": "string", "format": "date-time" },
+        "timezone": { "type": "string", "const": "Africa/Cairo" }
+      },
+      "additionalProperties": false
+    },
+    "provenance": { "type": "object" },
+    "actors": { "type": "array", "minItems": 1 },
+    "companies": { "type": "array", "minItems": 1 },
+    "grants": { "type": "array", "minItems": 1 },
+    "scenarios": { "type": "array", "minItems": 1 },
+    "unresolvedDependencies": { "type": "array", "minItems": 1 }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,28 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Dependencies and framework caches
+apps/api/vendor/
+apps/api/node_modules/
+apps/api/storage/*.key
+apps/api/storage/framework/
+apps/api/bootstrap/cache/
+apps/web/node_modules/
+apps/web/.next/
+apps/web/out/
+
+# Local services, logs, coverage and editor state
+.docker/
+.data/
+coverage/
+*.log
+.DS_Store
+.idea/
+.vscode/
+
+# Agent runtime material may contain local credentials or generated state
+.agents/

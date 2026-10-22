@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/shared-envelope/v1",
+  "title": "Blueprint Authority API response envelope",
+  "type": "object",
+  "required": ["data"],
+  "properties": {
+    "data": {},
+    "meta": { "type": "object" },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "source": { "type": "string" }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

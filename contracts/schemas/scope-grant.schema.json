@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/scope-grant/v1",
+  "title": "Current scoped access grant",
+  "type": "object",
+  "required": ["id", "actorId", "companyId", "projectId", "role", "grantVersion", "status"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "actorId": { "type": "string", "format": "uuid" },
+    "companyId": { "type": "string", "format": "uuid" },
+    "projectId": { "type": "string", "format": "uuid" },
+    "contractId": { "type": "string", "format": "uuid" },
+    "role": { "type": "string", "minLength": 1 },
+    "grantVersion": { "type": "integer", "minimum": 1 },
+    "status": { "enum": ["active", "revoked"] }
+  },
+  "additionalProperties": false
+}
