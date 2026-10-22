@@ -6,6 +6,17 @@
     "Uuid": { "type": "string", "format": "uuid" },
     "OpaqueReference": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9._:-]{2,127}$" },
     "PositiveVersion": { "type": "integer", "minimum": 1 },
+    "ScopeRef": {
+      "type": "object",
+      "required": ["projectId"],
+      "properties": {
+        "projectId": { "$ref": "#/$defs/Uuid" },
+        "companyId": { "$ref": "#/$defs/Uuid" },
+        "contractId": { "$ref": "#/$defs/Uuid" },
+        "tenderId": { "$ref": "#/$defs/Uuid" }
+      },
+      "additionalProperties": false
+    },
     "VersionSet": {
       "type": "object",
       "required": ["recordVersion", "concurrencyVersion", "businessVersion", "settingsVersion", "grantVersion", "projectionVersion"],
@@ -31,11 +42,13 @@
     },
     "EvidenceRef": {
       "type": "object",
-      "required": ["fileVersionId", "fileId", "checksumSha256", "owningBusinessVersion"],
+      "required": ["fileVersionId", "fileId", "objectVersionId", "checksumSha256", "scope", "owningBusinessVersion"],
       "properties": {
         "fileVersionId": { "$ref": "#/$defs/Uuid" },
         "fileId": { "$ref": "#/$defs/Uuid" },
+        "objectVersionId": { "$ref": "#/$defs/OpaqueReference" },
         "checksumSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "scope": { "$ref": "#/$defs/ScopeRef" },
         "owningBusinessVersion": { "$ref": "#/$defs/BusinessVersionRef" }
       },
       "additionalProperties": false
@@ -49,7 +62,7 @@
         "target": { "$ref": "#/$defs/BusinessVersionRef" },
         "expectedConcurrencyVersion": { "$ref": "#/$defs/PositiveVersion" },
         "businessVersion": { "$ref": "#/$defs/BusinessVersionRef" },
-        "evidenceRefs": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/EvidenceRef" } },
+        "evidenceRefs": { "type": "array", "items": { "$ref": "#/$defs/EvidenceRef" } },
         "retryKey": { "$ref": "#/$defs/OpaqueReference" },
         "inputFingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
       },

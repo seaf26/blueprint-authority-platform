@@ -15,6 +15,7 @@ apps/web/node_modules/
 apps/web/.next/
 apps/web/out/
 contracts/node_modules/
+.worktrees/
 
 # Local services, logs, coverage and editor state
 .docker/
