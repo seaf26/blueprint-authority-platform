@@ -115,7 +115,6 @@
             "drawings": {
               "type": "array",
               "minItems": 5,
-              "maxItems": 5,
               "items": {
                 "$ref": "#/$defs/Evidence"
               }
@@ -686,6 +685,141 @@
           "additionalProperties": false
         }
       ]
+    },
+    "DesignRevision": {
+      "type": "object",
+      "required": [
+        "drawingId",
+        "revisionId",
+        "revisionCode",
+        "businessVersion",
+        "sourceEvidence"
+      ],
+      "properties": {
+        "drawingId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "revisionId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "revisionCode": {
+          "type": "string",
+          "minLength": 1
+        },
+        "businessVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sourceEvidence": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignSourcePackage": {
+      "type": "object",
+      "required": [
+        "ref",
+        "scope",
+        "discipline",
+        "state",
+        "includedRevisions"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "scope": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef"
+        },
+        "discipline": {
+          "enum": [
+            "architectural",
+            "structural",
+            "mep",
+            "low-current",
+            "civil"
+          ]
+        },
+        "state": {
+          "const": "frozen"
+        },
+        "includedRevisions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/DesignRevision"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignSourceRecord": {
+      "type": "object",
+      "required": [
+        "ref",
+        "scope",
+        "discipline",
+        "state",
+        "currentRevision"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "scope": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef"
+        },
+        "discipline": {
+          "enum": [
+            "architectural",
+            "structural",
+            "mep",
+            "low-current",
+            "civil"
+          ]
+        },
+        "state": {
+          "const": "approved"
+        },
+        "currentRevision": {
+          "$ref": "#/$defs/DesignRevision"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignSource": {
+      "type": "object",
+      "required": [
+        "disciplinePackages",
+        "drawingRegister",
+        "records"
+      ],
+      "properties": {
+        "disciplinePackages": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/DesignSourcePackage"
+          }
+        },
+        "drawingRegister": {
+          "type": "array",
+          "minItems": 5,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+          }
+        },
+        "records": {
+          "type": "array",
+          "minItems": 5,
+          "items": {
+            "$ref": "#/$defs/DesignSourceRecord"
+          }
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

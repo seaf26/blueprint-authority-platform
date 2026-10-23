@@ -95,14 +95,14 @@
     "package": {
       "id": "40000000-0000-0000-0000-000000000001",
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001"
       },
       "businessVersion": 2,
       "kind": "section",
       "state": "closed",
       "packageNumber": "TN-2026-001-S1",
-      "ownerCompanyId": "30000000-0000-0000-0000-000000000001",
+      "ownerCompanyId": "30000000-0000-4000-8000-000000000002",
       "concurrencyVersion": 1,
       "issuedAt": "2026-10-23T08:00:00+03:00",
       "prequalificationDeadline": "2026-10-23T09:00:00+03:00",
@@ -111,29 +111,29 @@
       "sectionNumber": "S1",
       "designVersionRefs": [
         {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000001",
-          "businessVersion": 4
+          "recordType": "design.discipline-package",
+          "recordId": "00000201-0000-4000-8000-000000000001",
+          "businessVersion": 1
         },
         {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000002",
-          "businessVersion": 4
+          "recordType": "design.discipline-package",
+          "recordId": "00000202-0000-4000-8000-000000000001",
+          "businessVersion": 1
         },
         {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000003",
-          "businessVersion": 4
+          "recordType": "design.discipline-package",
+          "recordId": "00000203-0000-4000-8000-000000000001",
+          "businessVersion": 1
         },
         {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000004",
-          "businessVersion": 4
+          "recordType": "design.discipline-package",
+          "recordId": "00000204-0000-4000-8000-000000000001",
+          "businessVersion": 1
         },
         {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000005",
-          "businessVersion": 4
+          "recordType": "design.discipline-package",
+          "recordId": "00000205-0000-4000-8000-000000000001",
+          "businessVersion": 1
         }
       ],
       "documentVersions": {
@@ -143,7 +143,7 @@
           "objectVersionId": "obj:tender-boq-v2",
           "checksumSha256": "dc71c36331caf476888afec27d549022dcf6807db96bdf1c63a46be238fce70d",
           "scope": {
-            "projectId": "20000000-0000-0000-0000-000000000001",
+            "projectId": "20000000-0000-4000-8000-000000000001",
             "tenderId": "40000000-0000-0000-0000-000000000001"
           },
           "owningBusinessVersion": {
@@ -154,73 +154,93 @@
         },
         "drawings": [
           {
-            "fileVersionId": "50000000-0000-0000-0000-000000000022",
-            "fileId": "50000000-0000-0000-0000-000000000042",
-            "objectVersionId": "obj:tender-drawings-v2",
-            "checksumSha256": "7a0efd96b986562195819675e85391928dcb89cdac8df3c5ee7939803ee8949b",
+            "fileVersionId": "13000000-0000-4000-8000-000000000201",
+            "fileId": "14000000-0000-4000-8000-000000000201",
+            "objectVersionId": "object-version-201",
+            "checksumSha256": "00000000000000000000000000000000000000000000000000000000000000c9",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001"
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
             },
             "owningBusinessVersion": {
-              "recordType": "design.package",
-              "recordId": "41000000-0000-0000-0000-000000000001",
-              "businessVersion": 4
+              "recordType": "design.drawing-revision",
+              "recordId": "00000101-0000-4000-8000-000000000001",
+              "businessVersion": 2
             }
           },
           {
-            "fileVersionId": "50000000-0000-0000-0000-000000000301",
-            "fileId": "50000000-0000-0000-0000-000000000321",
-            "objectVersionId": "obj:design-Structural-frozen-v4",
-            "checksumSha256": "86755facbd2082f2b75fe5d1fe2d95cc9481da447f640e6403a3a7639b0b0b79",
+            "fileVersionId": "13000000-0000-4000-8000-000000000009",
+            "fileId": "14000000-0000-4000-8000-000000000009",
+            "objectVersionId": "object-version-9",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000009",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001"
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
             },
             "owningBusinessVersion": {
-              "recordType": "design.package",
-              "recordId": "41000000-0000-0000-0000-000000000002",
-              "businessVersion": 4
+              "recordType": "design.drawing-revision",
+              "recordId": "10000000-0000-4000-8000-000000000001",
+              "businessVersion": 9
             }
           },
           {
-            "fileVersionId": "50000000-0000-0000-0000-000000000302",
-            "fileId": "50000000-0000-0000-0000-000000000322",
-            "objectVersionId": "obj:design-MEP-frozen-v4",
-            "checksumSha256": "9deabf106304560771982175abfecb36bd7c6d5a4902c24a9a4ffc816b227aa9",
+            "fileVersionId": "13000000-0000-4000-8000-000000000102",
+            "fileId": "14000000-0000-4000-8000-000000000102",
+            "objectVersionId": "object-version-102",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000066",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001"
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
             },
             "owningBusinessVersion": {
-              "recordType": "design.package",
-              "recordId": "41000000-0000-0000-0000-000000000003",
-              "businessVersion": 4
+              "recordType": "design.drawing-revision",
+              "recordId": "00000102-0000-4000-8000-000000000001",
+              "businessVersion": 1
             }
           },
           {
-            "fileVersionId": "50000000-0000-0000-0000-000000000303",
-            "fileId": "50000000-0000-0000-0000-000000000323",
-            "objectVersionId": "obj:design-LowCurrent-frozen-v4",
-            "checksumSha256": "28854b771478ac170bb28f8ad173bc062eee61aa37bae3c163fc71226ca6863b",
+            "fileVersionId": "13000000-0000-4000-8000-000000000103",
+            "fileId": "14000000-0000-4000-8000-000000000103",
+            "objectVersionId": "object-version-103",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000067",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001"
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
             },
             "owningBusinessVersion": {
-              "recordType": "design.package",
-              "recordId": "41000000-0000-0000-0000-000000000004",
-              "businessVersion": 4
+              "recordType": "design.drawing-revision",
+              "recordId": "00000103-0000-4000-8000-000000000001",
+              "businessVersion": 1
             }
           },
           {
-            "fileVersionId": "50000000-0000-0000-0000-000000000304",
-            "fileId": "50000000-0000-0000-0000-000000000324",
-            "objectVersionId": "obj:design-Civil-frozen-v4",
-            "checksumSha256": "747baf2be12e976f8033d59b2472a18349f1d29bc678ed007ed4039607e90adb",
+            "fileVersionId": "13000000-0000-4000-8000-000000000104",
+            "fileId": "14000000-0000-4000-8000-000000000104",
+            "objectVersionId": "object-version-104",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000068",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001"
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
             },
             "owningBusinessVersion": {
-              "recordType": "design.package",
-              "recordId": "41000000-0000-0000-0000-000000000005",
-              "businessVersion": 4
+              "recordType": "design.drawing-revision",
+              "recordId": "00000104-0000-4000-8000-000000000001",
+              "businessVersion": 1
+            }
+          },
+          {
+            "fileVersionId": "13000000-0000-4000-8000-000000000105",
+            "fileId": "14000000-0000-4000-8000-000000000105",
+            "objectVersionId": "object-version-105",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000069",
+            "scope": {
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "design.drawing-revision",
+              "recordId": "00000105-0000-4000-8000-000000000001",
+              "businessVersion": 1
             }
           }
         ],
@@ -230,7 +250,7 @@
           "objectVersionId": "obj:tender-specifications-v2",
           "checksumSha256": "242571d47bc842301ee72c830c1dcf184d4d52730c23c51023880aaeb3c584ec",
           "scope": {
-            "projectId": "20000000-0000-0000-0000-000000000001",
+            "projectId": "20000000-0000-4000-8000-000000000001",
             "tenderId": "40000000-0000-0000-0000-000000000001"
           },
           "owningBusinessVersion": {
@@ -245,7 +265,7 @@
           "objectVersionId": "obj:tender-conditions-v2",
           "checksumSha256": "0fb343f1a30a476c16e896319ed1a435532ed99a4b39395abcc2e460c7b6f1dd",
           "scope": {
-            "projectId": "20000000-0000-0000-0000-000000000001",
+            "projectId": "20000000-0000-4000-8000-000000000001",
             "tenderId": "40000000-0000-0000-0000-000000000001"
           },
           "owningBusinessVersion": {
@@ -260,7 +280,7 @@
           "objectVersionId": "obj:tender-bidBondRules-v2",
           "checksumSha256": "014d4ddccf66576783bf51f4890bd6e5c226aeafef2fbcefb8e37b19a0051ece",
           "scope": {
-            "projectId": "20000000-0000-0000-0000-000000000001",
+            "projectId": "20000000-0000-4000-8000-000000000001",
             "tenderId": "40000000-0000-0000-0000-000000000001"
           },
           "owningBusinessVersion": {
@@ -275,7 +295,7 @@
           "objectVersionId": "obj:tender-penaltyRules-v2",
           "checksumSha256": "b5ca6a19b88be49c620ef0639a5e2e643778e5eaffe9d979c0af8891c1688c85",
           "scope": {
-            "projectId": "20000000-0000-0000-0000-000000000001",
+            "projectId": "20000000-0000-4000-8000-000000000001",
             "tenderId": "40000000-0000-0000-0000-000000000001"
           },
           "owningBusinessVersion": {
@@ -291,70 +311,75 @@
       {
         "discipline": "Architectural",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001"
+          "projectId": "20000000-0000-4000-8000-000000000001",
+          "companyId": "30000000-0000-4000-8000-000000000001"
         },
         "current": true,
         "state": "Frozen",
         "ref": {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000001",
-          "businessVersion": 4
+          "recordType": "design.discipline-package",
+          "recordId": "00000201-0000-4000-8000-000000000001",
+          "businessVersion": 1
         },
         "drawingCondition": "approved"
       },
       {
         "discipline": "Structural",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001"
+          "projectId": "20000000-0000-4000-8000-000000000001",
+          "companyId": "30000000-0000-4000-8000-000000000001"
         },
         "current": true,
         "state": "Frozen",
         "ref": {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000002",
-          "businessVersion": 4
+          "recordType": "design.discipline-package",
+          "recordId": "00000202-0000-4000-8000-000000000001",
+          "businessVersion": 1
         },
         "drawingCondition": "approved"
       },
       {
         "discipline": "MEP",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001"
+          "projectId": "20000000-0000-4000-8000-000000000001",
+          "companyId": "30000000-0000-4000-8000-000000000001"
         },
         "current": true,
         "state": "Frozen",
         "ref": {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000003",
-          "businessVersion": 4
+          "recordType": "design.discipline-package",
+          "recordId": "00000203-0000-4000-8000-000000000001",
+          "businessVersion": 1
         },
         "drawingCondition": "approved"
       },
       {
         "discipline": "LowCurrent",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001"
+          "projectId": "20000000-0000-4000-8000-000000000001",
+          "companyId": "30000000-0000-4000-8000-000000000001"
         },
         "current": true,
         "state": "Frozen",
         "ref": {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000004",
-          "businessVersion": 4
+          "recordType": "design.discipline-package",
+          "recordId": "00000204-0000-4000-8000-000000000001",
+          "businessVersion": 1
         },
         "drawingCondition": "approved"
       },
       {
         "discipline": "Civil",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001"
+          "projectId": "20000000-0000-4000-8000-000000000001",
+          "companyId": "30000000-0000-4000-8000-000000000001"
         },
         "current": true,
         "state": "Frozen",
         "ref": {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000005",
-          "businessVersion": 4
+          "recordType": "design.discipline-package",
+          "recordId": "00000205-0000-4000-8000-000000000001",
+          "businessVersion": 1
         },
         "drawingCondition": "approved"
       }
@@ -363,10 +388,10 @@
       {
         "id": "grant-procurement",
         "actorId": "10000000-0000-0000-0000-000000000001",
-        "companyId": "30000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000002",
         "action": "tender.publish",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active",
@@ -378,7 +403,7 @@
         "companyId": "30000000-0000-0000-0000-000000000002",
         "action": "tender.bid.submit",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active",
@@ -387,10 +412,10 @@
       {
         "id": "grant-chair",
         "actorId": "10000000-0000-0000-0000-000000000010",
-        "companyId": "30000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000002",
         "action": "tender.open",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active",
@@ -399,10 +424,10 @@
       {
         "id": "grant-attendee",
         "actorId": "10000000-0000-0000-0000-000000000011",
-        "companyId": "30000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000002",
         "action": "tender.open",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active",
@@ -411,10 +436,10 @@
       {
         "id": "grant-recommend",
         "actorId": "10000000-0000-0000-0000-000000000003",
-        "companyId": "30000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000002",
         "action": "tender.recommend",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active",
@@ -423,10 +448,10 @@
       {
         "id": "grant-ceo",
         "actorId": "10000000-0000-0000-0000-000000000004",
-        "companyId": "30000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000002",
         "action": "tender.award.approve",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active",
@@ -438,7 +463,7 @@
         "companyId": "30000000-0000-0000-0000-000000000002",
         "action": "tender.loa.accept",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active",
@@ -450,7 +475,7 @@
         "companyId": "30000000-0000-0000-0000-000000000002",
         "action": "tender.register",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active",
@@ -459,10 +484,10 @@
       {
         "id": "grant-technical",
         "actorId": "10000000-0000-0000-0000-000000000006",
-        "companyId": "30000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000002",
         "action": "tender.technical.evaluate",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active",
@@ -471,11 +496,11 @@
       {
         "id": "grant-combined-ceo",
         "actorId": "10000000-0000-0000-0000-000000000003",
-        "companyId": "30000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000002",
         "action": "tender.award.approve",
         "roleReference": "Owner.CEO",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active"
@@ -487,7 +512,7 @@
         "action": "tender.documents.read",
         "roleReference": "Contractor.Estimator",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active"
@@ -499,7 +524,7 @@
         "action": "tender.documents.read",
         "roleReference": "Contractor.Estimator",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active"
@@ -511,7 +536,7 @@
         "action": "tender.prequalification.submit",
         "roleReference": "Contractor.ContractsManager",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active"
@@ -519,11 +544,11 @@
       {
         "id": "grant-prequal-eval",
         "actorId": "10000000-0000-0000-0000-000000000006",
-        "companyId": "30000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000002",
         "action": "tender.prequalification.evaluate",
         "roleReference": "Owner.TechnicalEvaluator",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active"
@@ -531,11 +556,11 @@
       {
         "id": "grant-clarification-director",
         "actorId": "10000000-0000-0000-0000-000000000020",
-        "companyId": "30000000-0000-0000-0000-000000000003",
+        "companyId": "30000000-0000-4000-8000-000000000001",
         "action": "tender.clarification.answer",
         "roleReference": "Design.ProjectDirector",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active"
@@ -543,11 +568,11 @@
       {
         "id": "grant-addendum",
         "actorId": "10000000-0000-0000-0000-000000000001",
-        "companyId": "30000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000002",
         "action": "tender.addendum.publish",
         "roleReference": "Procurement.Manager",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active"
@@ -559,7 +584,7 @@
         "action": "tender.addendum.acknowledge",
         "roleReference": "Contractor.Estimator",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active"
@@ -571,7 +596,7 @@
         "action": "tender.register",
         "roleReference": "Contractor.ContractsManager",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active"
@@ -583,7 +608,7 @@
         "action": "tender.bid.submit",
         "roleReference": "Contractor.Estimator",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active"
@@ -591,11 +616,11 @@
       {
         "id": "grant-owner-status",
         "actorId": "10000000-0000-0000-0000-000000000001",
-        "companyId": "30000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000002",
         "action": "tender.status.read",
         "roleReference": "Procurement.Manager",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active"
@@ -607,7 +632,7 @@
         "action": "tender.status.read",
         "roleReference": "Contractor.Estimator",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active"
@@ -619,7 +644,7 @@
         "action": "tender.status.read",
         "roleReference": "Contractor.Estimator",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active"
@@ -631,7 +656,7 @@
         "action": "tender.bid.submit",
         "roleReference": "Contractor.Estimator",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active"
@@ -643,7 +668,7 @@
         "action": "tender.documents.read",
         "roleReference": "Contractor.Estimator",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "status": "active"
@@ -691,7 +716,7 @@
               "objectVersionId": "obj:qualification-companyRegistration-v1",
               "checksumSha256": "b3651c45941d77ffaa8188e3e28b2adc5eee57cde075f362aa2d58bd10091a7b",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -711,7 +736,7 @@
               "objectVersionId": "obj:qualification-projectHistory-v1",
               "checksumSha256": "7ed3d94e8df22b52362ee382c64bcc618c6349596c6a773396de260ab400859f",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -731,7 +756,7 @@
               "objectVersionId": "obj:qualification-employeeCount-v1",
               "checksumSha256": "5db7a24922688214880de92b80716d22d3131d62b38f5a8d90a34421986604bb",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -751,7 +776,7 @@
               "objectVersionId": "obj:qualification-equipment-v1",
               "checksumSha256": "50ddf0ac46a0f6a0c597a985b3eaa75980cfa036282a636dcbc6ded001c59809",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -771,7 +796,7 @@
               "objectVersionId": "obj:qualification-financialStatements-v1",
               "checksumSha256": "47494a732464df70dc1cbcb0036a6c4ccb5f623d388383ec7cbfc42fe86ae381",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -791,7 +816,7 @@
               "objectVersionId": "obj:qualification-solvencyLetter-v1",
               "checksumSha256": "828737024d91b0b7e37ff858645e195001340c251b581d066b09ee3d9dfee167",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -811,7 +836,7 @@
               "objectVersionId": "obj:qualification-bidBond-v1",
               "checksumSha256": "f33300fb017a76930261e11311972e22a35106f33a2279e4d342eddb234dca13",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -858,7 +883,7 @@
               "objectVersionId": "obj:qualification-company4-companyRegistration",
               "checksumSha256": "3a5d17fd8a1a5c2bd37bdcecc46cfd1cb308735247d3e3bca1e2e22fe095b071",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000004"
               },
@@ -878,7 +903,7 @@
               "objectVersionId": "obj:qualification-company4-projectHistory",
               "checksumSha256": "55e3b69e46ef9513370705308c1320bb8f82dc20635c26519fc4c49fa7b3acdb",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000004"
               },
@@ -898,7 +923,7 @@
               "objectVersionId": "obj:qualification-company4-employeeCount",
               "checksumSha256": "a7f502a8c43b7f9188768bce0b2be27bd029fafb946152a36a08afe7067fcc9d",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000004"
               },
@@ -918,7 +943,7 @@
               "objectVersionId": "obj:qualification-company4-equipment",
               "checksumSha256": "993515d756138c0a2512693d5f20a81bbe6409789c3c353397970b0875121ca1",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000004"
               },
@@ -938,7 +963,7 @@
               "objectVersionId": "obj:qualification-company4-financialStatements",
               "checksumSha256": "f0cc5940faa3e4c6b32be5f35ab251d1c2431faafa008b87956c414892514847",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000004"
               },
@@ -958,7 +983,7 @@
               "objectVersionId": "obj:qualification-company4-solvencyLetter",
               "checksumSha256": "438267ec48d223ffb08c1e0c4f856f8d6de3cebadef17162fbb65b07a7ba9377",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000004"
               },
@@ -978,7 +1003,7 @@
               "objectVersionId": "obj:qualification-company4-bidBond",
               "checksumSha256": "7d088d2ad5d6287aac33cf4f53fb299bfb4bc8bf8e8b8e68dec10c14241682e7",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000004"
               },
@@ -1052,13 +1077,13 @@
       "appointments": [
         {
           "actorId": "10000000-0000-0000-0000-000000000010",
-          "companyId": "30000000-0000-0000-0000-000000000001",
+          "companyId": "30000000-0000-4000-8000-000000000002",
           "packageId": "40000000-0000-0000-0000-000000000001",
           "active": true
         },
         {
           "actorId": "10000000-0000-0000-0000-000000000011",
-          "companyId": "30000000-0000-0000-0000-000000000001",
+          "companyId": "30000000-0000-4000-8000-000000000002",
           "packageId": "40000000-0000-0000-0000-000000000001",
           "active": true
         }
@@ -1070,14 +1095,14 @@
         {
           "actorId": "10000000-0000-0000-0000-000000000010",
           "version": 1,
-          "companyId": "30000000-0000-0000-0000-000000000001",
+          "companyId": "30000000-0000-4000-8000-000000000002",
           "roleReference": "Tender.CommitteeMember",
           "signedAt": "2026-10-23T10:30:30+03:00"
         },
         {
           "actorId": "10000000-0000-0000-0000-000000000011",
           "version": 1,
-          "companyId": "30000000-0000-0000-0000-000000000001",
+          "companyId": "30000000-0000-4000-8000-000000000002",
           "roleReference": "Tender.CommitteeMember",
           "signedAt": "2026-10-23T10:30:30+03:00"
         }
@@ -1243,7 +1268,7 @@
         "objectVersionId": "obj:tender-pkg-v2",
         "checksumSha256": "9af54023b9b56440f046f6261b1a4c0f2580a5fd7d40cb76bfdd9243b3c8b5f4",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "owningBusinessVersion": {
@@ -1258,7 +1283,7 @@
         "objectVersionId": "obj:bid-technical-v1",
         "checksumSha256": "0f0f01017262a28e40497f65870286521f6bab2a42305bdbcea19c07f5948bf5",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1274,7 +1299,7 @@
         "objectVersionId": "obj:bid-financial-v1",
         "checksumSha256": "a43fd775614752324107a174e4190fa7491cabbef1141f287ca4cff2f4d8575d",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1290,7 +1315,7 @@
         "objectVersionId": "obj:tender-boq-v2",
         "checksumSha256": "dc71c36331caf476888afec27d549022dcf6807db96bdf1c63a46be238fce70d",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "owningBusinessVersion": {
@@ -1300,26 +1325,12 @@
         }
       },
       {
-        "fileVersionId": "50000000-0000-0000-0000-000000000022",
-        "fileId": "50000000-0000-0000-0000-000000000042",
-        "objectVersionId": "obj:tender-drawings-v2",
-        "checksumSha256": "7a0efd96b986562195819675e85391928dcb89cdac8df3c5ee7939803ee8949b",
-        "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001"
-        },
-        "owningBusinessVersion": {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000001",
-          "businessVersion": 4
-        }
-      },
-      {
         "fileVersionId": "50000000-0000-0000-0000-000000000023",
         "fileId": "50000000-0000-0000-0000-000000000043",
         "objectVersionId": "obj:tender-specifications-v2",
         "checksumSha256": "242571d47bc842301ee72c830c1dcf184d4d52730c23c51023880aaeb3c584ec",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "owningBusinessVersion": {
@@ -1334,7 +1345,7 @@
         "objectVersionId": "obj:tender-conditions-v2",
         "checksumSha256": "0fb343f1a30a476c16e896319ed1a435532ed99a4b39395abcc2e460c7b6f1dd",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "owningBusinessVersion": {
@@ -1349,7 +1360,7 @@
         "objectVersionId": "obj:tender-bidBondRules-v2",
         "checksumSha256": "014d4ddccf66576783bf51f4890bd6e5c226aeafef2fbcefb8e37b19a0051ece",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "owningBusinessVersion": {
@@ -1364,7 +1375,7 @@
         "objectVersionId": "obj:tender-penaltyRules-v2",
         "checksumSha256": "b5ca6a19b88be49c620ef0639a5e2e643778e5eaffe9d979c0af8891c1688c85",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "owningBusinessVersion": {
@@ -1379,7 +1390,7 @@
         "objectVersionId": "obj:qualification-companyRegistration-v1",
         "checksumSha256": "b3651c45941d77ffaa8188e3e28b2adc5eee57cde075f362aa2d58bd10091a7b",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1395,7 +1406,7 @@
         "objectVersionId": "obj:qualification-projectHistory-v1",
         "checksumSha256": "7ed3d94e8df22b52362ee382c64bcc618c6349596c6a773396de260ab400859f",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1411,7 +1422,7 @@
         "objectVersionId": "obj:qualification-employeeCount-v1",
         "checksumSha256": "5db7a24922688214880de92b80716d22d3131d62b38f5a8d90a34421986604bb",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1427,7 +1438,7 @@
         "objectVersionId": "obj:qualification-equipment-v1",
         "checksumSha256": "50ddf0ac46a0f6a0c597a985b3eaa75980cfa036282a636dcbc6ded001c59809",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1443,7 +1454,7 @@
         "objectVersionId": "obj:qualification-financialStatements-v1",
         "checksumSha256": "47494a732464df70dc1cbcb0036a6c4ccb5f623d388383ec7cbfc42fe86ae381",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1459,7 +1470,7 @@
         "objectVersionId": "obj:qualification-solvencyLetter-v1",
         "checksumSha256": "828737024d91b0b7e37ff858645e195001340c251b581d066b09ee3d9dfee167",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1475,7 +1486,7 @@
         "objectVersionId": "obj:qualification-bidBond-v1",
         "checksumSha256": "f33300fb017a76930261e11311972e22a35106f33a2279e4d342eddb234dca13",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1491,7 +1502,7 @@
         "objectVersionId": "obj:loa-acceptance-v1",
         "checksumSha256": "9a1dd10fac8954fe86a48ce1a6a23d7cb479f2088f090355c5e917d766881f28",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1507,7 +1518,7 @@
         "objectVersionId": "obj:qualification-attempt1-companyRegistration",
         "checksumSha256": "976b3c3d35980bad0a2e6d1e4e740bc278b0dabb5f8fefd68950310c1057b9bb",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1523,7 +1534,7 @@
         "objectVersionId": "obj:qualification-attempt1-projectHistory",
         "checksumSha256": "5600f25f88f7ae5c92d20d4e9fa5ed582f0b11112e4dc05b7dc15a1ae56d1331",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1539,7 +1550,7 @@
         "objectVersionId": "obj:qualification-attempt1-employeeCount",
         "checksumSha256": "091be784f44cbfc6c4287b39d19cbc6b2c399b5829e093f01ed1758c8494a2b3",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1555,7 +1566,7 @@
         "objectVersionId": "obj:qualification-attempt1-equipment",
         "checksumSha256": "ea0d3fbedbf20ac7d8ac0e62582ad0638b647cd36f5e6fc7ed1d821e3d2088cf",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1571,7 +1582,7 @@
         "objectVersionId": "obj:qualification-attempt1-financialStatements",
         "checksumSha256": "652016327f5ef93991c2e02c24681eaa1e0d987755ed94578c6777a08d1cbae0",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1587,7 +1598,7 @@
         "objectVersionId": "obj:qualification-attempt1-solvencyLetter",
         "checksumSha256": "87790926f4e9d4be17e3c53998a27f665733b936f43747c36df3169df76b6d7f",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1603,7 +1614,7 @@
         "objectVersionId": "obj:qualification-attempt1-bidBond",
         "checksumSha256": "6b5e40b22b4f6f418d0e26f90b35e48831b98b7d4be2be90cdac61c98d3b621b",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1619,7 +1630,7 @@
         "objectVersionId": "obj:addendum-1-boq-v1",
         "checksumSha256": "706e14889af6549d284ba9368ac012f693b52adecd3e28219584a5cde0ce7ba7",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "owningBusinessVersion": {
@@ -1634,7 +1645,7 @@
         "objectVersionId": "obj:qualification-company4-companyRegistration",
         "checksumSha256": "3a5d17fd8a1a5c2bd37bdcecc46cfd1cb308735247d3e3bca1e2e22fe095b071",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000004"
         },
@@ -1650,7 +1661,7 @@
         "objectVersionId": "obj:qualification-company4-projectHistory",
         "checksumSha256": "55e3b69e46ef9513370705308c1320bb8f82dc20635c26519fc4c49fa7b3acdb",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000004"
         },
@@ -1666,7 +1677,7 @@
         "objectVersionId": "obj:qualification-company4-employeeCount",
         "checksumSha256": "a7f502a8c43b7f9188768bce0b2be27bd029fafb946152a36a08afe7067fcc9d",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000004"
         },
@@ -1682,7 +1693,7 @@
         "objectVersionId": "obj:qualification-company4-equipment",
         "checksumSha256": "993515d756138c0a2512693d5f20a81bbe6409789c3c353397970b0875121ca1",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000004"
         },
@@ -1698,7 +1709,7 @@
         "objectVersionId": "obj:qualification-company4-financialStatements",
         "checksumSha256": "f0cc5940faa3e4c6b32be5f35ab251d1c2431faafa008b87956c414892514847",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000004"
         },
@@ -1714,7 +1725,7 @@
         "objectVersionId": "obj:qualification-company4-solvencyLetter",
         "checksumSha256": "438267ec48d223ffb08c1e0c4f856f8d6de3cebadef17162fbb65b07a7ba9377",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000004"
         },
@@ -1730,7 +1741,7 @@
         "objectVersionId": "obj:qualification-company4-bidBond",
         "checksumSha256": "7d088d2ad5d6287aac33cf4f53fb299bfb4bc8bf8e8b8e68dec10c14241682e7",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000004"
         },
@@ -1746,7 +1757,7 @@
         "objectVersionId": "obj:company4-bid-technical-v1",
         "checksumSha256": "1252feb118b9070e48549593483bd7cbdffe7cc2dda14d1e139f060bbd646ccd",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000004"
         },
@@ -1762,7 +1773,7 @@
         "objectVersionId": "obj:company4-bid-financial-v1",
         "checksumSha256": "ad7d9c19436f0209c173068e91505953d9282b83007222337434a89f125ff0bc",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000004"
         },
@@ -1773,59 +1784,93 @@
         }
       },
       {
-        "fileVersionId": "50000000-0000-0000-0000-000000000301",
-        "fileId": "50000000-0000-0000-0000-000000000321",
-        "objectVersionId": "obj:design-Structural-frozen-v4",
-        "checksumSha256": "86755facbd2082f2b75fe5d1fe2d95cc9481da447f640e6403a3a7639b0b0b79",
+        "fileVersionId": "13000000-0000-4000-8000-000000000201",
+        "fileId": "14000000-0000-4000-8000-000000000201",
+        "objectVersionId": "object-version-201",
+        "checksumSha256": "00000000000000000000000000000000000000000000000000000000000000c9",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001"
+          "projectId": "20000000-0000-4000-8000-000000000001",
+          "companyId": "30000000-0000-4000-8000-000000000001"
         },
         "owningBusinessVersion": {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000002",
-          "businessVersion": 4
+          "recordType": "design.drawing-revision",
+          "recordId": "00000101-0000-4000-8000-000000000001",
+          "businessVersion": 2
         }
       },
       {
-        "fileVersionId": "50000000-0000-0000-0000-000000000302",
-        "fileId": "50000000-0000-0000-0000-000000000322",
-        "objectVersionId": "obj:design-MEP-frozen-v4",
-        "checksumSha256": "9deabf106304560771982175abfecb36bd7c6d5a4902c24a9a4ffc816b227aa9",
+        "fileVersionId": "13000000-0000-4000-8000-000000000009",
+        "fileId": "14000000-0000-4000-8000-000000000009",
+        "objectVersionId": "object-version-9",
+        "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000009",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001"
+          "projectId": "20000000-0000-4000-8000-000000000001",
+          "companyId": "30000000-0000-4000-8000-000000000001"
         },
         "owningBusinessVersion": {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000003",
-          "businessVersion": 4
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 9
         }
       },
       {
-        "fileVersionId": "50000000-0000-0000-0000-000000000303",
-        "fileId": "50000000-0000-0000-0000-000000000323",
-        "objectVersionId": "obj:design-LowCurrent-frozen-v4",
-        "checksumSha256": "28854b771478ac170bb28f8ad173bc062eee61aa37bae3c163fc71226ca6863b",
+        "fileVersionId": "13000000-0000-4000-8000-000000000102",
+        "fileId": "14000000-0000-4000-8000-000000000102",
+        "objectVersionId": "object-version-102",
+        "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000066",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001"
+          "projectId": "20000000-0000-4000-8000-000000000001",
+          "companyId": "30000000-0000-4000-8000-000000000001"
         },
         "owningBusinessVersion": {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000004",
-          "businessVersion": 4
+          "recordType": "design.drawing-revision",
+          "recordId": "00000102-0000-4000-8000-000000000001",
+          "businessVersion": 1
         }
       },
       {
-        "fileVersionId": "50000000-0000-0000-0000-000000000304",
-        "fileId": "50000000-0000-0000-0000-000000000324",
-        "objectVersionId": "obj:design-Civil-frozen-v4",
-        "checksumSha256": "747baf2be12e976f8033d59b2472a18349f1d29bc678ed007ed4039607e90adb",
+        "fileVersionId": "13000000-0000-4000-8000-000000000103",
+        "fileId": "14000000-0000-4000-8000-000000000103",
+        "objectVersionId": "object-version-103",
+        "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000067",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001"
+          "projectId": "20000000-0000-4000-8000-000000000001",
+          "companyId": "30000000-0000-4000-8000-000000000001"
         },
         "owningBusinessVersion": {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000005",
-          "businessVersion": 4
+          "recordType": "design.drawing-revision",
+          "recordId": "00000103-0000-4000-8000-000000000001",
+          "businessVersion": 1
+        }
+      },
+      {
+        "fileVersionId": "13000000-0000-4000-8000-000000000104",
+        "fileId": "14000000-0000-4000-8000-000000000104",
+        "objectVersionId": "object-version-104",
+        "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000068",
+        "scope": {
+          "projectId": "20000000-0000-4000-8000-000000000001",
+          "companyId": "30000000-0000-4000-8000-000000000001"
+        },
+        "owningBusinessVersion": {
+          "recordType": "design.drawing-revision",
+          "recordId": "00000104-0000-4000-8000-000000000001",
+          "businessVersion": 1
+        }
+      },
+      {
+        "fileVersionId": "13000000-0000-4000-8000-000000000105",
+        "fileId": "14000000-0000-4000-8000-000000000105",
+        "objectVersionId": "object-version-105",
+        "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000069",
+        "scope": {
+          "projectId": "20000000-0000-4000-8000-000000000001",
+          "companyId": "30000000-0000-4000-8000-000000000001"
+        },
+        "owningBusinessVersion": {
+          "recordType": "design.drawing-revision",
+          "recordId": "00000105-0000-4000-8000-000000000001",
+          "businessVersion": 1
         }
       }
     ],
@@ -1898,7 +1943,7 @@
         "objectVersionId": "obj:bid-technical-v1",
         "checksumSha256": "0f0f01017262a28e40497f65870286521f6bab2a42305bdbcea19c07f5948bf5",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1914,7 +1959,7 @@
         "objectVersionId": "obj:bid-financial-v1",
         "checksumSha256": "a43fd775614752324107a174e4190fa7491cabbef1141f287ca4cff2f4d8575d",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -1944,7 +1989,7 @@
             "objectVersionId": "obj:addendum-1-boq-v1",
             "checksumSha256": "706e14889af6549d284ba9368ac012f693b52adecd3e28219584a5cde0ce7ba7",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -2043,7 +2088,7 @@
             "objectVersionId": "obj:bid-technical-v1",
             "checksumSha256": "0f0f01017262a28e40497f65870286521f6bab2a42305bdbcea19c07f5948bf5",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -2068,7 +2113,7 @@
             "objectVersionId": "obj:company4-bid-technical-v1",
             "checksumSha256": "1252feb118b9070e48549593483bd7cbdffe7cc2dda14d1e139f060bbd646ccd",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000004"
             },
@@ -2115,7 +2160,7 @@
         "objectVersionId": "obj:loa-acceptance-v1",
         "checksumSha256": "9a1dd10fac8954fe86a48ce1a6a23d7cb479f2088f090355c5e917d766881f28",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -2167,7 +2212,7 @@
         "objectVersionId": "obj:loa-acceptance-v1",
         "checksumSha256": "9a1dd10fac8954fe86a48ce1a6a23d7cb479f2088f090355c5e917d766881f28",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002"
         },
@@ -2224,7 +2269,7 @@
               "objectVersionId": "obj:qualification-attempt1-companyRegistration",
               "checksumSha256": "976b3c3d35980bad0a2e6d1e4e740bc278b0dabb5f8fefd68950310c1057b9bb",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -2240,7 +2285,7 @@
               "objectVersionId": "obj:qualification-attempt1-projectHistory",
               "checksumSha256": "5600f25f88f7ae5c92d20d4e9fa5ed582f0b11112e4dc05b7dc15a1ae56d1331",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -2256,7 +2301,7 @@
               "objectVersionId": "obj:qualification-attempt1-employeeCount",
               "checksumSha256": "091be784f44cbfc6c4287b39d19cbc6b2c399b5829e093f01ed1758c8494a2b3",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -2272,7 +2317,7 @@
               "objectVersionId": "obj:qualification-attempt1-equipment",
               "checksumSha256": "ea0d3fbedbf20ac7d8ac0e62582ad0638b647cd36f5e6fc7ed1d821e3d2088cf",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -2288,7 +2333,7 @@
               "objectVersionId": "obj:qualification-attempt1-financialStatements",
               "checksumSha256": "652016327f5ef93991c2e02c24681eaa1e0d987755ed94578c6777a08d1cbae0",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -2304,7 +2349,7 @@
               "objectVersionId": "obj:qualification-attempt1-solvencyLetter",
               "checksumSha256": "87790926f4e9d4be17e3c53998a27f665733b936f43747c36df3169df76b6d7f",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -2320,7 +2365,7 @@
               "objectVersionId": "obj:qualification-attempt1-bidBond",
               "checksumSha256": "6b5e40b22b4f6f418d0e26f90b35e48831b98b7d4be2be90cdac61c98d3b621b",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -2356,7 +2401,7 @@
               "objectVersionId": "obj:qualification-companyRegistration-v1",
               "checksumSha256": "b3651c45941d77ffaa8188e3e28b2adc5eee57cde075f362aa2d58bd10091a7b",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -2372,7 +2417,7 @@
               "objectVersionId": "obj:qualification-projectHistory-v1",
               "checksumSha256": "7ed3d94e8df22b52362ee382c64bcc618c6349596c6a773396de260ab400859f",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -2388,7 +2433,7 @@
               "objectVersionId": "obj:qualification-employeeCount-v1",
               "checksumSha256": "5db7a24922688214880de92b80716d22d3131d62b38f5a8d90a34421986604bb",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -2404,7 +2449,7 @@
               "objectVersionId": "obj:qualification-equipment-v1",
               "checksumSha256": "50ddf0ac46a0f6a0c597a985b3eaa75980cfa036282a636dcbc6ded001c59809",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -2420,7 +2465,7 @@
               "objectVersionId": "obj:qualification-financialStatements-v1",
               "checksumSha256": "47494a732464df70dc1cbcb0036a6c4ccb5f623d388383ec7cbfc42fe86ae381",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -2436,7 +2481,7 @@
               "objectVersionId": "obj:qualification-solvencyLetter-v1",
               "checksumSha256": "828737024d91b0b7e37ff858645e195001340c251b581d066b09ee3d9dfee167",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -2452,7 +2497,7 @@
               "objectVersionId": "obj:qualification-bidBond-v1",
               "checksumSha256": "f33300fb017a76930261e11311972e22a35106f33a2279e4d342eddb234dca13",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002"
               },
@@ -2482,7 +2527,7 @@
               "objectVersionId": "obj:qualification-company4-companyRegistration",
               "checksumSha256": "3a5d17fd8a1a5c2bd37bdcecc46cfd1cb308735247d3e3bca1e2e22fe095b071",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000004"
               },
@@ -2498,7 +2543,7 @@
               "objectVersionId": "obj:qualification-company4-projectHistory",
               "checksumSha256": "55e3b69e46ef9513370705308c1320bb8f82dc20635c26519fc4c49fa7b3acdb",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000004"
               },
@@ -2514,7 +2559,7 @@
               "objectVersionId": "obj:qualification-company4-employeeCount",
               "checksumSha256": "a7f502a8c43b7f9188768bce0b2be27bd029fafb946152a36a08afe7067fcc9d",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000004"
               },
@@ -2530,7 +2575,7 @@
               "objectVersionId": "obj:qualification-company4-equipment",
               "checksumSha256": "993515d756138c0a2512693d5f20a81bbe6409789c3c353397970b0875121ca1",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000004"
               },
@@ -2546,7 +2591,7 @@
               "objectVersionId": "obj:qualification-company4-financialStatements",
               "checksumSha256": "f0cc5940faa3e4c6b32be5f35ab251d1c2431faafa008b87956c414892514847",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000004"
               },
@@ -2562,7 +2607,7 @@
               "objectVersionId": "obj:qualification-company4-solvencyLetter",
               "checksumSha256": "438267ec48d223ffb08c1e0c4f856f8d6de3cebadef17162fbb65b07a7ba9377",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000004"
               },
@@ -2578,7 +2623,7 @@
               "objectVersionId": "obj:qualification-company4-bidBond",
               "checksumSha256": "7d088d2ad5d6287aac33cf4f53fb299bfb4bc8bf8e8b8e68dec10c14241682e7",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "tenderId": "40000000-0000-0000-0000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000004"
               },
@@ -2595,8 +2640,8 @@
     "clarificationDeadline": "2026-10-23T09:30:00+03:00",
     "clarificationAppointment": {
       "actorId": "10000000-0000-0000-0000-000000000020",
-      "companyId": "30000000-0000-0000-0000-000000000003",
-      "projectId": "20000000-0000-0000-0000-000000000001",
+      "companyId": "30000000-0000-4000-8000-000000000001",
+      "projectId": "20000000-0000-4000-8000-000000000001",
       "packageId": "40000000-0000-0000-0000-000000000001",
       "phase": "Tender",
       "active": true
@@ -2626,7 +2671,7 @@
           },
           "status": "OutOfScope",
           "authorActorId": "10000000-0000-0000-0000-000000000020",
-          "authorCompanyId": "30000000-0000-0000-0000-000000000003",
+          "authorCompanyId": "30000000-0000-4000-8000-000000000001",
           "respondedAt": "2026-10-23T08:55:00+03:00",
           "visibility": "requester-only",
           "reason": "The requested feature is outside the issued section scope."
@@ -2657,7 +2702,7 @@
           },
           "status": "ScopeChangePending",
           "authorActorId": "10000000-0000-0000-0000-000000000020",
-          "authorCompanyId": "30000000-0000-0000-0000-000000000003",
+          "authorCompanyId": "30000000-0000-4000-8000-000000000001",
           "respondedAt": "2026-10-23T08:56:00+03:00",
           "visibility": "requester-only",
           "requiredAddendumNumber": 1
@@ -2679,7 +2724,7 @@
         "requesterActorId": "10000000-0000-0000-0000-000000000007",
         "askedAt": "2026-10-23T09:10:00+03:00",
         "questionText": "Confirm the issued drawing note.",
-        "sourceFileVersionId": "50000000-0000-0000-0000-000000000022",
+        "sourceFileVersionId": "13000000-0000-4000-8000-000000000201",
         "questionConcurrencyVersion": 1
       }
     ],
@@ -2728,7 +2773,450 @@
         "attemptedAt": "2026-10-23T09:10:00+03:00",
         "reason": "NOT_QUALIFIED"
       }
-    ]
+    ],
+    "designSource": {
+      "disciplinePackages": [
+        {
+          "ref": {
+            "recordType": "design.discipline-package",
+            "recordId": "00000201-0000-4000-8000-000000000001",
+            "businessVersion": 1
+          },
+          "scope": {
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001"
+          },
+          "discipline": "architectural",
+          "state": "frozen",
+          "includedRevisions": [
+            {
+              "drawingId": "11000000-0000-4000-8000-000000000101",
+              "revisionId": "12000000-0000-4000-8000-000000000201",
+              "revisionCode": "B",
+              "businessVersion": 2,
+              "sourceEvidence": {
+                "fileVersionId": "13000000-0000-4000-8000-000000000201",
+                "fileId": "14000000-0000-4000-8000-000000000201",
+                "objectVersionId": "object-version-201",
+                "checksumSha256": "00000000000000000000000000000000000000000000000000000000000000c9",
+                "scope": {
+                  "projectId": "20000000-0000-4000-8000-000000000001",
+                  "companyId": "30000000-0000-4000-8000-000000000001"
+                },
+                "owningBusinessVersion": {
+                  "recordType": "design.drawing-revision",
+                  "recordId": "00000101-0000-4000-8000-000000000001",
+                  "businessVersion": 2
+                }
+              }
+            },
+            {
+              "drawingId": "11000000-0000-4000-8000-000000000001",
+              "revisionId": "12000000-0000-4000-8000-000000000009",
+              "revisionCode": "C",
+              "businessVersion": 9,
+              "sourceEvidence": {
+                "fileVersionId": "13000000-0000-4000-8000-000000000009",
+                "fileId": "14000000-0000-4000-8000-000000000009",
+                "objectVersionId": "object-version-9",
+                "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000009",
+                "scope": {
+                  "projectId": "20000000-0000-4000-8000-000000000001",
+                  "companyId": "30000000-0000-4000-8000-000000000001"
+                },
+                "owningBusinessVersion": {
+                  "recordType": "design.drawing-revision",
+                  "recordId": "10000000-0000-4000-8000-000000000001",
+                  "businessVersion": 9
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ref": {
+            "recordType": "design.discipline-package",
+            "recordId": "00000202-0000-4000-8000-000000000001",
+            "businessVersion": 1
+          },
+          "scope": {
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001"
+          },
+          "discipline": "structural",
+          "state": "frozen",
+          "includedRevisions": [
+            {
+              "drawingId": "11000000-0000-4000-8000-000000000102",
+              "revisionId": "12000000-0000-4000-8000-000000000102",
+              "revisionCode": "A",
+              "businessVersion": 1,
+              "sourceEvidence": {
+                "fileVersionId": "13000000-0000-4000-8000-000000000102",
+                "fileId": "14000000-0000-4000-8000-000000000102",
+                "objectVersionId": "object-version-102",
+                "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000066",
+                "scope": {
+                  "projectId": "20000000-0000-4000-8000-000000000001",
+                  "companyId": "30000000-0000-4000-8000-000000000001"
+                },
+                "owningBusinessVersion": {
+                  "recordType": "design.drawing-revision",
+                  "recordId": "00000102-0000-4000-8000-000000000001",
+                  "businessVersion": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ref": {
+            "recordType": "design.discipline-package",
+            "recordId": "00000203-0000-4000-8000-000000000001",
+            "businessVersion": 1
+          },
+          "scope": {
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001"
+          },
+          "discipline": "mep",
+          "state": "frozen",
+          "includedRevisions": [
+            {
+              "drawingId": "11000000-0000-4000-8000-000000000103",
+              "revisionId": "12000000-0000-4000-8000-000000000103",
+              "revisionCode": "A",
+              "businessVersion": 1,
+              "sourceEvidence": {
+                "fileVersionId": "13000000-0000-4000-8000-000000000103",
+                "fileId": "14000000-0000-4000-8000-000000000103",
+                "objectVersionId": "object-version-103",
+                "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000067",
+                "scope": {
+                  "projectId": "20000000-0000-4000-8000-000000000001",
+                  "companyId": "30000000-0000-4000-8000-000000000001"
+                },
+                "owningBusinessVersion": {
+                  "recordType": "design.drawing-revision",
+                  "recordId": "00000103-0000-4000-8000-000000000001",
+                  "businessVersion": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ref": {
+            "recordType": "design.discipline-package",
+            "recordId": "00000204-0000-4000-8000-000000000001",
+            "businessVersion": 1
+          },
+          "scope": {
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001"
+          },
+          "discipline": "low-current",
+          "state": "frozen",
+          "includedRevisions": [
+            {
+              "drawingId": "11000000-0000-4000-8000-000000000104",
+              "revisionId": "12000000-0000-4000-8000-000000000104",
+              "revisionCode": "A",
+              "businessVersion": 1,
+              "sourceEvidence": {
+                "fileVersionId": "13000000-0000-4000-8000-000000000104",
+                "fileId": "14000000-0000-4000-8000-000000000104",
+                "objectVersionId": "object-version-104",
+                "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000068",
+                "scope": {
+                  "projectId": "20000000-0000-4000-8000-000000000001",
+                  "companyId": "30000000-0000-4000-8000-000000000001"
+                },
+                "owningBusinessVersion": {
+                  "recordType": "design.drawing-revision",
+                  "recordId": "00000104-0000-4000-8000-000000000001",
+                  "businessVersion": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ref": {
+            "recordType": "design.discipline-package",
+            "recordId": "00000205-0000-4000-8000-000000000001",
+            "businessVersion": 1
+          },
+          "scope": {
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001"
+          },
+          "discipline": "civil",
+          "state": "frozen",
+          "includedRevisions": [
+            {
+              "drawingId": "11000000-0000-4000-8000-000000000105",
+              "revisionId": "12000000-0000-4000-8000-000000000105",
+              "revisionCode": "A",
+              "businessVersion": 1,
+              "sourceEvidence": {
+                "fileVersionId": "13000000-0000-4000-8000-000000000105",
+                "fileId": "14000000-0000-4000-8000-000000000105",
+                "objectVersionId": "object-version-105",
+                "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000069",
+                "scope": {
+                  "projectId": "20000000-0000-4000-8000-000000000001",
+                  "companyId": "30000000-0000-4000-8000-000000000001"
+                },
+                "owningBusinessVersion": {
+                  "recordType": "design.drawing-revision",
+                  "recordId": "00000105-0000-4000-8000-000000000001",
+                  "businessVersion": 1
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "drawingRegister": [
+        {
+          "recordType": "design.drawing-revision",
+          "recordId": "00000101-0000-4000-8000-000000000001",
+          "businessVersion": 2
+        },
+        {
+          "recordType": "design.drawing-revision",
+          "recordId": "00000102-0000-4000-8000-000000000001",
+          "businessVersion": 1
+        },
+        {
+          "recordType": "design.drawing-revision",
+          "recordId": "00000103-0000-4000-8000-000000000001",
+          "businessVersion": 1
+        },
+        {
+          "recordType": "design.drawing-revision",
+          "recordId": "00000104-0000-4000-8000-000000000001",
+          "businessVersion": 1
+        },
+        {
+          "recordType": "design.drawing-revision",
+          "recordId": "00000105-0000-4000-8000-000000000001",
+          "businessVersion": 1
+        },
+        {
+          "recordType": "design.drawing-revision",
+          "recordId": "10000000-0000-4000-8000-000000000001",
+          "businessVersion": 9
+        }
+      ],
+      "records": [
+        {
+          "ref": {
+            "recordType": "design.drawing-revision",
+            "recordId": "00000101-0000-4000-8000-000000000001",
+            "businessVersion": 2
+          },
+          "scope": {
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001"
+          },
+          "discipline": "architectural",
+          "state": "approved",
+          "currentRevision": {
+            "drawingId": "11000000-0000-4000-8000-000000000101",
+            "revisionId": "12000000-0000-4000-8000-000000000201",
+            "revisionCode": "B",
+            "businessVersion": 2,
+            "sourceEvidence": {
+              "fileVersionId": "13000000-0000-4000-8000-000000000201",
+              "fileId": "14000000-0000-4000-8000-000000000201",
+              "objectVersionId": "object-version-201",
+              "checksumSha256": "00000000000000000000000000000000000000000000000000000000000000c9",
+              "scope": {
+                "projectId": "20000000-0000-4000-8000-000000000001",
+                "companyId": "30000000-0000-4000-8000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "design.drawing-revision",
+                "recordId": "00000101-0000-4000-8000-000000000001",
+                "businessVersion": 2
+              }
+            }
+          }
+        },
+        {
+          "ref": {
+            "recordType": "design.drawing-revision",
+            "recordId": "00000102-0000-4000-8000-000000000001",
+            "businessVersion": 1
+          },
+          "scope": {
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001"
+          },
+          "discipline": "structural",
+          "state": "approved",
+          "currentRevision": {
+            "drawingId": "11000000-0000-4000-8000-000000000102",
+            "revisionId": "12000000-0000-4000-8000-000000000102",
+            "revisionCode": "A",
+            "businessVersion": 1,
+            "sourceEvidence": {
+              "fileVersionId": "13000000-0000-4000-8000-000000000102",
+              "fileId": "14000000-0000-4000-8000-000000000102",
+              "objectVersionId": "object-version-102",
+              "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000066",
+              "scope": {
+                "projectId": "20000000-0000-4000-8000-000000000001",
+                "companyId": "30000000-0000-4000-8000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "design.drawing-revision",
+                "recordId": "00000102-0000-4000-8000-000000000001",
+                "businessVersion": 1
+              }
+            }
+          }
+        },
+        {
+          "ref": {
+            "recordType": "design.drawing-revision",
+            "recordId": "00000103-0000-4000-8000-000000000001",
+            "businessVersion": 1
+          },
+          "scope": {
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001"
+          },
+          "discipline": "mep",
+          "state": "approved",
+          "currentRevision": {
+            "drawingId": "11000000-0000-4000-8000-000000000103",
+            "revisionId": "12000000-0000-4000-8000-000000000103",
+            "revisionCode": "A",
+            "businessVersion": 1,
+            "sourceEvidence": {
+              "fileVersionId": "13000000-0000-4000-8000-000000000103",
+              "fileId": "14000000-0000-4000-8000-000000000103",
+              "objectVersionId": "object-version-103",
+              "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000067",
+              "scope": {
+                "projectId": "20000000-0000-4000-8000-000000000001",
+                "companyId": "30000000-0000-4000-8000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "design.drawing-revision",
+                "recordId": "00000103-0000-4000-8000-000000000001",
+                "businessVersion": 1
+              }
+            }
+          }
+        },
+        {
+          "ref": {
+            "recordType": "design.drawing-revision",
+            "recordId": "00000104-0000-4000-8000-000000000001",
+            "businessVersion": 1
+          },
+          "scope": {
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001"
+          },
+          "discipline": "low-current",
+          "state": "approved",
+          "currentRevision": {
+            "drawingId": "11000000-0000-4000-8000-000000000104",
+            "revisionId": "12000000-0000-4000-8000-000000000104",
+            "revisionCode": "A",
+            "businessVersion": 1,
+            "sourceEvidence": {
+              "fileVersionId": "13000000-0000-4000-8000-000000000104",
+              "fileId": "14000000-0000-4000-8000-000000000104",
+              "objectVersionId": "object-version-104",
+              "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000068",
+              "scope": {
+                "projectId": "20000000-0000-4000-8000-000000000001",
+                "companyId": "30000000-0000-4000-8000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "design.drawing-revision",
+                "recordId": "00000104-0000-4000-8000-000000000001",
+                "businessVersion": 1
+              }
+            }
+          }
+        },
+        {
+          "ref": {
+            "recordType": "design.drawing-revision",
+            "recordId": "00000105-0000-4000-8000-000000000001",
+            "businessVersion": 1
+          },
+          "scope": {
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001"
+          },
+          "discipline": "civil",
+          "state": "approved",
+          "currentRevision": {
+            "drawingId": "11000000-0000-4000-8000-000000000105",
+            "revisionId": "12000000-0000-4000-8000-000000000105",
+            "revisionCode": "A",
+            "businessVersion": 1,
+            "sourceEvidence": {
+              "fileVersionId": "13000000-0000-4000-8000-000000000105",
+              "fileId": "14000000-0000-4000-8000-000000000105",
+              "objectVersionId": "object-version-105",
+              "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000069",
+              "scope": {
+                "projectId": "20000000-0000-4000-8000-000000000001",
+                "companyId": "30000000-0000-4000-8000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "design.drawing-revision",
+                "recordId": "00000105-0000-4000-8000-000000000001",
+                "businessVersion": 1
+              }
+            }
+          }
+        },
+        {
+          "ref": {
+            "recordType": "design.drawing-revision",
+            "recordId": "10000000-0000-4000-8000-000000000001",
+            "businessVersion": 9
+          },
+          "scope": {
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001"
+          },
+          "discipline": "architectural",
+          "state": "approved",
+          "currentRevision": {
+            "drawingId": "11000000-0000-4000-8000-000000000001",
+            "revisionId": "12000000-0000-4000-8000-000000000009",
+            "revisionCode": "C",
+            "businessVersion": 9,
+            "sourceEvidence": {
+              "fileVersionId": "13000000-0000-4000-8000-000000000009",
+              "fileId": "14000000-0000-4000-8000-000000000009",
+              "objectVersionId": "object-version-9",
+              "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000009",
+              "scope": {
+                "projectId": "20000000-0000-4000-8000-000000000001",
+                "companyId": "30000000-0000-4000-8000-000000000001"
+              },
+              "owningBusinessVersion": {
+                "recordType": "design.drawing-revision",
+                "recordId": "10000000-0000-4000-8000-000000000001",
+                "businessVersion": 9
+              }
+            }
+          }
+        }
+      ]
+    }
   },
   "events": [
     {
@@ -2745,14 +3233,14 @@
         "businessVersion": 2
       },
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001"
       },
       "occurredAt": "2026-10-23T08:00:00+03:00",
       "recordedAt": "2026-10-23T08:00:00+03:00",
       "attribution": {
         "actorId": "10000000-0000-0000-0000-000000000001",
-        "organisationId": "30000000-0000-0000-0000-000000000001",
+        "organisationId": "30000000-0000-4000-8000-000000000002",
         "roleReference": "Procurement.Manager"
       },
       "correlationId": "60000000-0000-0000-0000-000000000020",
@@ -2772,7 +3260,7 @@
             "objectVersionId": "obj:tender-boq-v2",
             "checksumSha256": "dc71c36331caf476888afec27d549022dcf6807db96bdf1c63a46be238fce70d",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -2782,73 +3270,93 @@
             }
           },
           {
-            "fileVersionId": "50000000-0000-0000-0000-000000000022",
-            "fileId": "50000000-0000-0000-0000-000000000042",
-            "objectVersionId": "obj:tender-drawings-v2",
-            "checksumSha256": "7a0efd96b986562195819675e85391928dcb89cdac8df3c5ee7939803ee8949b",
+            "fileVersionId": "13000000-0000-4000-8000-000000000201",
+            "fileId": "14000000-0000-4000-8000-000000000201",
+            "objectVersionId": "object-version-201",
+            "checksumSha256": "00000000000000000000000000000000000000000000000000000000000000c9",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001"
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
             },
             "owningBusinessVersion": {
-              "recordType": "design.package",
-              "recordId": "41000000-0000-0000-0000-000000000001",
-              "businessVersion": 4
+              "recordType": "design.drawing-revision",
+              "recordId": "00000101-0000-4000-8000-000000000001",
+              "businessVersion": 2
             }
           },
           {
-            "fileVersionId": "50000000-0000-0000-0000-000000000301",
-            "fileId": "50000000-0000-0000-0000-000000000321",
-            "objectVersionId": "obj:design-Structural-frozen-v4",
-            "checksumSha256": "86755facbd2082f2b75fe5d1fe2d95cc9481da447f640e6403a3a7639b0b0b79",
+            "fileVersionId": "13000000-0000-4000-8000-000000000009",
+            "fileId": "14000000-0000-4000-8000-000000000009",
+            "objectVersionId": "object-version-9",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000009",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001"
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
             },
             "owningBusinessVersion": {
-              "recordType": "design.package",
-              "recordId": "41000000-0000-0000-0000-000000000002",
-              "businessVersion": 4
+              "recordType": "design.drawing-revision",
+              "recordId": "10000000-0000-4000-8000-000000000001",
+              "businessVersion": 9
             }
           },
           {
-            "fileVersionId": "50000000-0000-0000-0000-000000000302",
-            "fileId": "50000000-0000-0000-0000-000000000322",
-            "objectVersionId": "obj:design-MEP-frozen-v4",
-            "checksumSha256": "9deabf106304560771982175abfecb36bd7c6d5a4902c24a9a4ffc816b227aa9",
+            "fileVersionId": "13000000-0000-4000-8000-000000000102",
+            "fileId": "14000000-0000-4000-8000-000000000102",
+            "objectVersionId": "object-version-102",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000066",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001"
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
             },
             "owningBusinessVersion": {
-              "recordType": "design.package",
-              "recordId": "41000000-0000-0000-0000-000000000003",
-              "businessVersion": 4
+              "recordType": "design.drawing-revision",
+              "recordId": "00000102-0000-4000-8000-000000000001",
+              "businessVersion": 1
             }
           },
           {
-            "fileVersionId": "50000000-0000-0000-0000-000000000303",
-            "fileId": "50000000-0000-0000-0000-000000000323",
-            "objectVersionId": "obj:design-LowCurrent-frozen-v4",
-            "checksumSha256": "28854b771478ac170bb28f8ad173bc062eee61aa37bae3c163fc71226ca6863b",
+            "fileVersionId": "13000000-0000-4000-8000-000000000103",
+            "fileId": "14000000-0000-4000-8000-000000000103",
+            "objectVersionId": "object-version-103",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000067",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001"
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
             },
             "owningBusinessVersion": {
-              "recordType": "design.package",
-              "recordId": "41000000-0000-0000-0000-000000000004",
-              "businessVersion": 4
+              "recordType": "design.drawing-revision",
+              "recordId": "00000103-0000-4000-8000-000000000001",
+              "businessVersion": 1
             }
           },
           {
-            "fileVersionId": "50000000-0000-0000-0000-000000000304",
-            "fileId": "50000000-0000-0000-0000-000000000324",
-            "objectVersionId": "obj:design-Civil-frozen-v4",
-            "checksumSha256": "747baf2be12e976f8033d59b2472a18349f1d29bc678ed007ed4039607e90adb",
+            "fileVersionId": "13000000-0000-4000-8000-000000000104",
+            "fileId": "14000000-0000-4000-8000-000000000104",
+            "objectVersionId": "object-version-104",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000068",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001"
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
             },
             "owningBusinessVersion": {
-              "recordType": "design.package",
-              "recordId": "41000000-0000-0000-0000-000000000005",
-              "businessVersion": 4
+              "recordType": "design.drawing-revision",
+              "recordId": "00000104-0000-4000-8000-000000000001",
+              "businessVersion": 1
+            }
+          },
+          {
+            "fileVersionId": "13000000-0000-4000-8000-000000000105",
+            "fileId": "14000000-0000-4000-8000-000000000105",
+            "objectVersionId": "object-version-105",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000069",
+            "scope": {
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "design.drawing-revision",
+              "recordId": "00000105-0000-4000-8000-000000000001",
+              "businessVersion": 1
             }
           },
           {
@@ -2857,7 +3365,7 @@
             "objectVersionId": "obj:tender-specifications-v2",
             "checksumSha256": "242571d47bc842301ee72c830c1dcf184d4d52730c23c51023880aaeb3c584ec",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -2872,7 +3380,7 @@
             "objectVersionId": "obj:tender-conditions-v2",
             "checksumSha256": "0fb343f1a30a476c16e896319ed1a435532ed99a4b39395abcc2e460c7b6f1dd",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -2887,7 +3395,7 @@
             "objectVersionId": "obj:tender-bidBondRules-v2",
             "checksumSha256": "014d4ddccf66576783bf51f4890bd6e5c226aeafef2fbcefb8e37b19a0051ece",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -2902,7 +3410,7 @@
             "objectVersionId": "obj:tender-penaltyRules-v2",
             "checksumSha256": "b5ca6a19b88be49c620ef0639a5e2e643778e5eaffe9d979c0af8891c1688c85",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -2928,7 +3436,7 @@
         "businessVersion": 1
       },
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001"
       },
       "occurredAt": "2026-10-23T09:15:00+03:00",
@@ -2955,7 +3463,7 @@
             "objectVersionId": "obj:bid-technical-v1",
             "checksumSha256": "0f0f01017262a28e40497f65870286521f6bab2a42305bdbcea19c07f5948bf5",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -2971,7 +3479,7 @@
             "objectVersionId": "obj:bid-financial-v1",
             "checksumSha256": "a43fd775614752324107a174e4190fa7491cabbef1141f287ca4cff2f4d8575d",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -2998,14 +3506,14 @@
         "businessVersion": 1
       },
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001"
       },
       "occurredAt": "2026-10-23T10:30:00+03:00",
       "recordedAt": "2026-10-23T10:30:00+03:00",
       "attribution": {
         "actorId": "10000000-0000-0000-0000-000000000010",
-        "organisationId": "30000000-0000-0000-0000-000000000001",
+        "organisationId": "30000000-0000-4000-8000-000000000002",
         "roleReference": "Tender.CommitteeChair"
       },
       "correlationId": "60000000-0000-0000-0000-000000000020",
@@ -3035,14 +3543,14 @@
         "businessVersion": 1
       },
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001"
       },
       "occurredAt": "2026-10-23T10:31:00+03:00",
       "recordedAt": "2026-10-23T10:31:00+03:00",
       "attribution": {
         "actorId": "10000000-0000-0000-0000-000000000003",
-        "organisationId": "30000000-0000-0000-0000-000000000001",
+        "organisationId": "30000000-0000-4000-8000-000000000002",
         "roleReference": "Procurement.Manager"
       },
       "correlationId": "60000000-0000-0000-0000-000000000020",
@@ -3072,7 +3580,7 @@
         "businessVersion": 1
       },
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001"
       },
       "occurredAt": "2026-10-23T10:40:00+03:00",
@@ -3099,7 +3607,7 @@
             "objectVersionId": "obj:loa-acceptance-v1",
             "checksumSha256": "9a1dd10fac8954fe86a48ce1a6a23d7cb479f2088f090355c5e917d766881f28",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -3126,7 +3634,7 @@
         "businessVersion": 1
       },
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001"
       },
       "occurredAt": "2026-10-23T08:05:00+03:00",
@@ -3163,14 +3671,14 @@
         "businessVersion": 1
       },
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001"
       },
       "occurredAt": "2026-10-23T10:30:20+03:00",
       "recordedAt": "2026-10-23T10:30:20+03:00",
       "attribution": {
         "actorId": "10000000-0000-0000-0000-000000000006",
-        "organisationId": "30000000-0000-0000-0000-000000000001",
+        "organisationId": "30000000-0000-4000-8000-000000000002",
         "roleReference": "Owner.TechnicalEvaluator"
       },
       "correlationId": "60000000-0000-0000-0000-000000000020",
@@ -3200,14 +3708,14 @@
         "businessVersion": 2
       },
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001"
       },
       "occurredAt": "2026-10-23T10:35:00+03:00",
       "recordedAt": "2026-10-23T10:35:00+03:00",
       "attribution": {
         "actorId": "10000000-0000-0000-0000-000000000004",
-        "organisationId": "30000000-0000-0000-0000-000000000001",
+        "organisationId": "30000000-0000-4000-8000-000000000002",
         "roleReference": "Owner.CEO"
       },
       "correlationId": "60000000-0000-0000-0000-000000000020",
@@ -3237,7 +3745,7 @@
         "businessVersion": 1
       },
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001"
       },
       "occurredAt": "2026-10-23T08:40:00+03:00",
@@ -3264,7 +3772,7 @@
             "objectVersionId": "obj:qualification-companyRegistration-v1",
             "checksumSha256": "b3651c45941d77ffaa8188e3e28b2adc5eee57cde075f362aa2d58bd10091a7b",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -3280,7 +3788,7 @@
             "objectVersionId": "obj:qualification-projectHistory-v1",
             "checksumSha256": "7ed3d94e8df22b52362ee382c64bcc618c6349596c6a773396de260ab400859f",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -3296,7 +3804,7 @@
             "objectVersionId": "obj:qualification-employeeCount-v1",
             "checksumSha256": "5db7a24922688214880de92b80716d22d3131d62b38f5a8d90a34421986604bb",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -3312,7 +3820,7 @@
             "objectVersionId": "obj:qualification-equipment-v1",
             "checksumSha256": "50ddf0ac46a0f6a0c597a985b3eaa75980cfa036282a636dcbc6ded001c59809",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -3328,7 +3836,7 @@
             "objectVersionId": "obj:qualification-financialStatements-v1",
             "checksumSha256": "47494a732464df70dc1cbcb0036a6c4ccb5f623d388383ec7cbfc42fe86ae381",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -3344,7 +3852,7 @@
             "objectVersionId": "obj:qualification-solvencyLetter-v1",
             "checksumSha256": "828737024d91b0b7e37ff858645e195001340c251b581d066b09ee3d9dfee167",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -3360,7 +3868,7 @@
             "objectVersionId": "obj:qualification-bidBond-v1",
             "checksumSha256": "f33300fb017a76930261e11311972e22a35106f33a2279e4d342eddb234dca13",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -3387,14 +3895,14 @@
         "businessVersion": 1
       },
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001"
       },
       "occurredAt": "2026-10-23T08:45:00+03:00",
       "recordedAt": "2026-10-23T08:45:00+03:00",
       "attribution": {
         "actorId": "10000000-0000-0000-0000-000000000006",
-        "organisationId": "30000000-0000-0000-0000-000000000001",
+        "organisationId": "30000000-0000-4000-8000-000000000002",
         "roleReference": "Owner.TechnicalEvaluator"
       },
       "correlationId": "60000000-0000-0000-0000-000000000020",
@@ -3424,14 +3932,14 @@
         "businessVersion": 2
       },
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001"
       },
       "occurredAt": "2026-10-23T08:55:00+03:00",
       "recordedAt": "2026-10-23T08:55:00+03:00",
       "attribution": {
         "actorId": "10000000-0000-0000-0000-000000000020",
-        "organisationId": "30000000-0000-0000-0000-000000000003",
+        "organisationId": "30000000-0000-4000-8000-000000000001",
         "roleReference": "Design.ProjectDirector"
       },
       "correlationId": "60000000-0000-0000-0000-000000000020",
@@ -3461,14 +3969,14 @@
         "businessVersion": 2
       },
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001"
       },
       "occurredAt": "2026-10-23T08:56:00+03:00",
       "recordedAt": "2026-10-23T08:56:00+03:00",
       "attribution": {
         "actorId": "10000000-0000-0000-0000-000000000020",
-        "organisationId": "30000000-0000-0000-0000-000000000003",
+        "organisationId": "30000000-0000-4000-8000-000000000001",
         "roleReference": "Design.ProjectDirector"
       },
       "correlationId": "60000000-0000-0000-0000-000000000020",
@@ -3498,14 +4006,14 @@
         "businessVersion": 1
       },
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001"
       },
       "occurredAt": "2026-10-23T09:00:00+03:00",
       "recordedAt": "2026-10-23T09:00:00+03:00",
       "attribution": {
         "actorId": "10000000-0000-0000-0000-000000000001",
-        "organisationId": "30000000-0000-0000-0000-000000000001",
+        "organisationId": "30000000-0000-4000-8000-000000000002",
         "roleReference": "Procurement.Manager"
       },
       "correlationId": "60000000-0000-0000-0000-000000000020",
@@ -3525,7 +4033,7 @@
             "objectVersionId": "obj:addendum-1-boq-v1",
             "checksumSha256": "706e14889af6549d284ba9368ac012f693b52adecd3e28219584a5cde0ce7ba7",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -3551,7 +4059,7 @@
         "businessVersion": 1
       },
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001"
       },
       "occurredAt": "2026-10-23T09:05:00+03:00",
@@ -3619,7 +4127,7 @@
             "objectVersionId": "obj:tender-boq-v2",
             "checksumSha256": "dc71c36331caf476888afec27d549022dcf6807db96bdf1c63a46be238fce70d",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -3629,73 +4137,93 @@
             }
           },
           {
-            "fileVersionId": "50000000-0000-0000-0000-000000000022",
-            "fileId": "50000000-0000-0000-0000-000000000042",
-            "objectVersionId": "obj:tender-drawings-v2",
-            "checksumSha256": "7a0efd96b986562195819675e85391928dcb89cdac8df3c5ee7939803ee8949b",
+            "fileVersionId": "13000000-0000-4000-8000-000000000201",
+            "fileId": "14000000-0000-4000-8000-000000000201",
+            "objectVersionId": "object-version-201",
+            "checksumSha256": "00000000000000000000000000000000000000000000000000000000000000c9",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001"
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
             },
             "owningBusinessVersion": {
-              "recordType": "design.package",
-              "recordId": "41000000-0000-0000-0000-000000000001",
-              "businessVersion": 4
+              "recordType": "design.drawing-revision",
+              "recordId": "00000101-0000-4000-8000-000000000001",
+              "businessVersion": 2
             }
           },
           {
-            "fileVersionId": "50000000-0000-0000-0000-000000000301",
-            "fileId": "50000000-0000-0000-0000-000000000321",
-            "objectVersionId": "obj:design-Structural-frozen-v4",
-            "checksumSha256": "86755facbd2082f2b75fe5d1fe2d95cc9481da447f640e6403a3a7639b0b0b79",
+            "fileVersionId": "13000000-0000-4000-8000-000000000009",
+            "fileId": "14000000-0000-4000-8000-000000000009",
+            "objectVersionId": "object-version-9",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000009",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001"
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
             },
             "owningBusinessVersion": {
-              "recordType": "design.package",
-              "recordId": "41000000-0000-0000-0000-000000000002",
-              "businessVersion": 4
+              "recordType": "design.drawing-revision",
+              "recordId": "10000000-0000-4000-8000-000000000001",
+              "businessVersion": 9
             }
           },
           {
-            "fileVersionId": "50000000-0000-0000-0000-000000000302",
-            "fileId": "50000000-0000-0000-0000-000000000322",
-            "objectVersionId": "obj:design-MEP-frozen-v4",
-            "checksumSha256": "9deabf106304560771982175abfecb36bd7c6d5a4902c24a9a4ffc816b227aa9",
+            "fileVersionId": "13000000-0000-4000-8000-000000000102",
+            "fileId": "14000000-0000-4000-8000-000000000102",
+            "objectVersionId": "object-version-102",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000066",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001"
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
             },
             "owningBusinessVersion": {
-              "recordType": "design.package",
-              "recordId": "41000000-0000-0000-0000-000000000003",
-              "businessVersion": 4
+              "recordType": "design.drawing-revision",
+              "recordId": "00000102-0000-4000-8000-000000000001",
+              "businessVersion": 1
             }
           },
           {
-            "fileVersionId": "50000000-0000-0000-0000-000000000303",
-            "fileId": "50000000-0000-0000-0000-000000000323",
-            "objectVersionId": "obj:design-LowCurrent-frozen-v4",
-            "checksumSha256": "28854b771478ac170bb28f8ad173bc062eee61aa37bae3c163fc71226ca6863b",
+            "fileVersionId": "13000000-0000-4000-8000-000000000103",
+            "fileId": "14000000-0000-4000-8000-000000000103",
+            "objectVersionId": "object-version-103",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000067",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001"
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
             },
             "owningBusinessVersion": {
-              "recordType": "design.package",
-              "recordId": "41000000-0000-0000-0000-000000000004",
-              "businessVersion": 4
+              "recordType": "design.drawing-revision",
+              "recordId": "00000103-0000-4000-8000-000000000001",
+              "businessVersion": 1
             }
           },
           {
-            "fileVersionId": "50000000-0000-0000-0000-000000000304",
-            "fileId": "50000000-0000-0000-0000-000000000324",
-            "objectVersionId": "obj:design-Civil-frozen-v4",
-            "checksumSha256": "747baf2be12e976f8033d59b2472a18349f1d29bc678ed007ed4039607e90adb",
+            "fileVersionId": "13000000-0000-4000-8000-000000000104",
+            "fileId": "14000000-0000-4000-8000-000000000104",
+            "objectVersionId": "object-version-104",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000068",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001"
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
             },
             "owningBusinessVersion": {
-              "recordType": "design.package",
-              "recordId": "41000000-0000-0000-0000-000000000005",
-              "businessVersion": 4
+              "recordType": "design.drawing-revision",
+              "recordId": "00000104-0000-4000-8000-000000000001",
+              "businessVersion": 1
+            }
+          },
+          {
+            "fileVersionId": "13000000-0000-4000-8000-000000000105",
+            "fileId": "14000000-0000-4000-8000-000000000105",
+            "objectVersionId": "object-version-105",
+            "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000069",
+            "scope": {
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001"
+            },
+            "owningBusinessVersion": {
+              "recordType": "design.drawing-revision",
+              "recordId": "00000105-0000-4000-8000-000000000001",
+              "businessVersion": 1
             }
           },
           {
@@ -3704,7 +4232,7 @@
             "objectVersionId": "obj:tender-specifications-v2",
             "checksumSha256": "242571d47bc842301ee72c830c1dcf184d4d52730c23c51023880aaeb3c584ec",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -3719,7 +4247,7 @@
             "objectVersionId": "obj:tender-conditions-v2",
             "checksumSha256": "0fb343f1a30a476c16e896319ed1a435532ed99a4b39395abcc2e460c7b6f1dd",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -3734,7 +4262,7 @@
             "objectVersionId": "obj:tender-bidBondRules-v2",
             "checksumSha256": "014d4ddccf66576783bf51f4890bd6e5c226aeafef2fbcefb8e37b19a0051ece",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -3749,7 +4277,7 @@
             "objectVersionId": "obj:tender-penaltyRules-v2",
             "checksumSha256": "b5ca6a19b88be49c620ef0639a5e2e643778e5eaffe9d979c0af8891c1688c85",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -3759,7 +4287,33 @@
             }
           }
         ],
-        "sourceRefs": []
+        "sourceRefs": [
+          {
+            "recordType": "design.discipline-package",
+            "recordId": "00000201-0000-4000-8000-000000000001",
+            "businessVersion": 1
+          },
+          {
+            "recordType": "design.discipline-package",
+            "recordId": "00000202-0000-4000-8000-000000000001",
+            "businessVersion": 1
+          },
+          {
+            "recordType": "design.discipline-package",
+            "recordId": "00000203-0000-4000-8000-000000000001",
+            "businessVersion": 1
+          },
+          {
+            "recordType": "design.discipline-package",
+            "recordId": "00000204-0000-4000-8000-000000000001",
+            "businessVersion": 1
+          },
+          {
+            "recordType": "design.discipline-package",
+            "recordId": "00000205-0000-4000-8000-000000000001",
+            "businessVersion": 1
+          }
+        ]
       },
       "expected": {
         "outcome": "committed",
@@ -3917,11 +4471,12 @@
         ],
         "documentFileVersionIds": [
           "50000000-0000-0000-0000-000000000021",
-          "50000000-0000-0000-0000-000000000022",
-          "50000000-0000-0000-0000-000000000301",
-          "50000000-0000-0000-0000-000000000302",
-          "50000000-0000-0000-0000-000000000303",
-          "50000000-0000-0000-0000-000000000304",
+          "13000000-0000-4000-8000-000000000201",
+          "13000000-0000-4000-8000-000000000009",
+          "13000000-0000-4000-8000-000000000102",
+          "13000000-0000-4000-8000-000000000103",
+          "13000000-0000-4000-8000-000000000104",
+          "13000000-0000-4000-8000-000000000105",
           "50000000-0000-0000-0000-000000000023",
           "50000000-0000-0000-0000-000000000024",
           "50000000-0000-0000-0000-000000000025",
@@ -3978,7 +4533,7 @@
             "objectVersionId": "obj:qualification-companyRegistration-v1",
             "checksumSha256": "b3651c45941d77ffaa8188e3e28b2adc5eee57cde075f362aa2d58bd10091a7b",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -3994,7 +4549,7 @@
             "objectVersionId": "obj:qualification-projectHistory-v1",
             "checksumSha256": "7ed3d94e8df22b52362ee382c64bcc618c6349596c6a773396de260ab400859f",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -4010,7 +4565,7 @@
             "objectVersionId": "obj:qualification-employeeCount-v1",
             "checksumSha256": "5db7a24922688214880de92b80716d22d3131d62b38f5a8d90a34421986604bb",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -4026,7 +4581,7 @@
             "objectVersionId": "obj:qualification-equipment-v1",
             "checksumSha256": "50ddf0ac46a0f6a0c597a985b3eaa75980cfa036282a636dcbc6ded001c59809",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -4042,7 +4597,7 @@
             "objectVersionId": "obj:qualification-financialStatements-v1",
             "checksumSha256": "47494a732464df70dc1cbcb0036a6c4ccb5f623d388383ec7cbfc42fe86ae381",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -4058,7 +4613,7 @@
             "objectVersionId": "obj:qualification-solvencyLetter-v1",
             "checksumSha256": "828737024d91b0b7e37ff858645e195001340c251b581d066b09ee3d9dfee167",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -4074,7 +4629,7 @@
             "objectVersionId": "obj:qualification-bidBond-v1",
             "checksumSha256": "f33300fb017a76930261e11311972e22a35106f33a2279e4d342eddb234dca13",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -4243,7 +4798,7 @@
             "objectVersionId": "obj:addendum-1-boq-v1",
             "checksumSha256": "706e14889af6549d284ba9368ac012f693b52adecd3e28219584a5cde0ce7ba7",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -4327,7 +4882,7 @@
             "objectVersionId": "obj:bid-technical-v1",
             "checksumSha256": "0f0f01017262a28e40497f65870286521f6bab2a42305bdbcea19c07f5948bf5",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -4343,7 +4898,7 @@
             "objectVersionId": "obj:bid-financial-v1",
             "checksumSha256": "a43fd775614752324107a174e4190fa7491cabbef1141f287ca4cff2f4d8575d",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -4388,7 +4943,7 @@
             "objectVersionId": "obj:bid-technical-v1",
             "checksumSha256": "0f0f01017262a28e40497f65870286521f6bab2a42305bdbcea19c07f5948bf5",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -4404,7 +4959,7 @@
             "objectVersionId": "obj:bid-financial-v1",
             "checksumSha256": "a43fd775614752324107a174e4190fa7491cabbef1141f287ca4cff2f4d8575d",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },
@@ -4476,7 +5031,7 @@
             "objectVersionId": "obj:tender-pkg-v2",
             "checksumSha256": "9af54023b9b56440f046f6261b1a4c0f2580a5fd7d40cb76bfdd9243b3c8b5f4",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -4519,7 +5074,7 @@
             "objectVersionId": "obj:tender-pkg-v2",
             "checksumSha256": "9af54023b9b56440f046f6261b1a4c0f2580a5fd7d40cb76bfdd9243b3c8b5f4",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -4751,7 +5306,7 @@
             "objectVersionId": "obj:loa-acceptance-v1",
             "checksumSha256": "9a1dd10fac8954fe86a48ce1a6a23d7cb479f2088f090355c5e917d766881f28",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002"
             },

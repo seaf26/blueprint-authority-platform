@@ -13,6 +13,8 @@ const fixtureSchemaId = "https://blueprint-authority.local/contracts/tender-fixt
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const sameScope = (left, right) => left && right && ["projectId", "companyId", "contractId", "tenderId"].every((key) => left[key] === right[key]);
 const refEqual = (left, right) => left?.recordType === right?.recordType && left?.recordId === right?.recordId && left?.businessVersion === right?.businessVersion;
+const evidenceEqual = (left, right) => left?.fileVersionId === right?.fileVersionId && left?.fileId === right?.fileId && left?.objectVersionId === right?.objectVersionId && left?.checksumSha256 === right?.checksumSha256 && sameScope(left?.scope, right?.scope) && refEqual(left?.owningBusinessVersion, right?.owningBusinessVersion);
+const memberEqual = (left, right) => left?.drawingId === right?.drawingId && left?.revisionId === right?.revisionId && left?.revisionCode === right?.revisionCode && left?.businessVersion === right?.businessVersion && evidenceEqual(left?.sourceEvidence, right?.sourceEvidence);
 const refsEqual = (left, right) => left.length === right.length && left.every((ref, index) => refEqual(ref, right[index]));
 const refsSetEqual = (left, right) => left.length === right.length && left.every((ref) => right.some((candidate) => refEqual(ref, candidate))) && new Set(left.map((ref) => ref.recordId)).size === left.length;
 
@@ -42,20 +44,37 @@ export function publicationBlockers(facts) {
     const item = matches[0];
     if (!item.current || item.state !== "Frozen") return [{ discipline, reason: "not-current-frozen" }];
     if (item.drawingCondition !== "approved") return [{ discipline, reason: "drawing-condition-blocked" }];
-    if (item.ref.recordType !== "design.package" || !sameScope(item.scope, { projectId: facts.package.scope.projectId }) || !facts.package.designVersionRefs.some((ref) => refEqual(ref, item.ref))) return [{ discipline, reason: "scope-or-version-mismatch" }];
+    const source = facts.designSource.disciplinePackages.filter((entry) => entry.discipline === designDiscipline(discipline));
+    if (source.length !== 1 || source[0].state !== "frozen" || !refEqual(source[0].ref, item.ref) || !sameScope(source[0].scope, item.scope) || item.ref.recordType !== "design.discipline-package" || item.scope.projectId !== facts.package.scope.projectId || !facts.package.designVersionRefs.some((ref) => refEqual(ref, item.ref))) return [{ discipline, reason: "scope-or-version-mismatch" }];
+    if (!sourceMembersReady(facts, source[0])) return [{ discipline, reason: "revision-membership-mismatch" }];
+    if (source[0].includedRevisions.some((member) => !facts.package.documentVersions.drawings.some((pin) => evidenceEqual(member.sourceEvidence, pin)))) return [{ discipline, reason: "drawing-pin-mismatch" }];
     return [];
   });
 }
 
+function designDiscipline(name) { return { Architectural: "architectural", Structural: "structural", MEP: "mep", LowCurrent: "low-current", Civil: "civil" }[name]; }
+
+function sourceMembersReady(facts, sourcePackage) {
+  const { drawingRegister, records } = facts.designSource;
+  const registered = drawingRegister.map((ref) => records.find((record) => refEqual(record.ref, ref))).filter((record) => record?.discipline === sourcePackage.discipline);
+  const members = sourcePackage.includedRevisions;
+  return registered.length > 0 && registered.length === members.length &&
+    members.every((member) => registered.some((record) => record.state === "approved" && record.scope.projectId === sourcePackage.scope.projectId && record.scope.companyId === sourcePackage.scope.companyId && record.ref.recordType === "design.drawing-revision" && record.ref.businessVersion === member.businessVersion && refEqual(member.sourceEvidence.owningBusinessVersion, record.ref) && sameScope(member.sourceEvidence.scope, record.scope) && memberEqual(member, record.currentRevision))) &&
+    new Set(members.map((member) => member.revisionId)).size === members.length &&
+    new Set(members.map((member) => member.drawingId)).size === members.length;
+}
+
 function allFiveFreezes(facts) {
-  return facts.designFreezes.length === 5 && facts.package.designVersionRefs.length === 5 && new Set(facts.designFreezes.map((item) => item.ref.recordId)).size === 5 && publicationBlockers(facts).length === 0;
+  const source = facts.designSource;
+  return facts.designFreezes.length === 5 && facts.package.designVersionRefs.length === 5 && source.disciplinePackages.length === 5 && new Set(facts.designFreezes.map((item) => item.ref.recordId)).size === 5 && new Set(source.disciplinePackages.map((item) => item.ref.recordId)).size === 5 && source.drawingRegister.length === source.records.length && new Set(source.drawingRegister.map((ref) => ref.recordId)).size === source.drawingRegister.length && source.drawingRegister.every((ref) => ref.recordType === "design.drawing-revision" && source.records.some((record) => refEqual(record.ref, ref))) && source.records.every((record) => source.drawingRegister.some((ref) => refEqual(ref, record.ref))) && publicationBlockers(facts).length === 0;
 }
 
 function packageDocumentsComplete(facts) {
   const { drawings, ...tenderDocuments } = facts.package.documentVersions;
   const own = Object.values(tenderDocuments);
   const all = [...own, ...drawings];
-  return own.length === 5 && drawings.length === 5 && new Set(all.map((item) => item.fileVersionId)).size === 10 && own.every((item) => validateEvidence(facts, item) && refEqual(item.owningBusinessVersion, packageRef(facts)) && sameScope(item.scope, facts.package.scope)) && drawings.every((item) => validateEvidence(facts, item) && item.owningBusinessVersion.recordType === "design.package" && facts.package.designVersionRefs.some((ref) => refEqual(ref, item.owningBusinessVersion)) && sameScope(item.scope, { projectId: facts.package.scope.projectId })) && new Set(drawings.map((item) => item.owningBusinessVersion.recordId)).size === 5;
+  const members = facts.designSource.disciplinePackages.flatMap((sourcePackage) => sourcePackage.includedRevisions);
+  return own.length === 5 && drawings.length === members.length && new Set(all.map((item) => item.fileVersionId)).size === all.length && own.every((item) => validateEvidence(facts, item) && refEqual(item.owningBusinessVersion, packageRef(facts)) && sameScope(item.scope, facts.package.scope)) && drawings.every((item) => validateEvidence(facts, item) && item.owningBusinessVersion.recordType === "design.drawing-revision" && members.some((member) => evidenceEqual(member.sourceEvidence, item))) && members.every((member) => drawings.some((item) => evidenceEqual(item, member.sourceEvidence)));
 }
 
 const issuedDocumentRefs = (facts) => Object.values(facts.package.documentVersions).flatMap((value) => Array.isArray(value) ? value : [value]);
@@ -67,12 +86,15 @@ function qualified(facts, companyId, at = facts.now) {
 
 export function projectIssuedTenderDocuments({ facts, actorId, serverTime = facts.now }) {
   const companyId = currentCompany(facts, actorId, "tender.documents.read");
-  if (!companyId || !qualified(facts, companyId, serverTime) || !packageDocumentsComplete(facts)) return null;
+  if (!companyId || !qualified(facts, companyId, serverTime) || !allFiveFreezes(facts) || !packageDocumentsComplete(facts)) return null;
   return {
     package_id: facts.package.id,
     package_business_version: facts.package.businessVersion,
     issued_at: facts.package.issuedAt,
-    documents: Object.entries(facts.package.documentVersions).flatMap(([kind, value]) => (Array.isArray(value) ? value : [value]).map((ref) => ({ kind, file_version_id: ref.fileVersionId }))),
+    documents: Object.entries(facts.package.documentVersions).flatMap(([kind, value]) => (Array.isArray(value) ? value : [value]).map((ref) => {
+      const member = kind === "drawings" ? facts.designSource.disciplinePackages.flatMap((sourcePackage) => sourcePackage.includedRevisions.map((revision) => ({ sourcePackage, revision }))).find((entry) => evidenceEqual(entry.revision.sourceEvidence, ref)) : null;
+      return { kind, file_version_id: ref.fileVersionId, ...(member ? { source: { design_package_id: member.sourcePackage.ref.recordId, design_package_version: member.sourcePackage.ref.businessVersion, drawing_id: member.revision.drawingId, revision_id: member.revision.revisionId, revision_code: member.revision.revisionCode, revision_version: member.revision.businessVersion } } : {}) };
+    })),
     addenda: facts.addenda.map((item) => ({ number: item.number, business_version: item.ref.businessVersion, issued_at: item.issuedAt, ...(item.supersedesNumber ? { supersedes_number: item.supersedesNumber } : {}), changed_file_version_ids: item.affectedEvidenceRefs.map((ref) => ref.fileVersionId) }))
   };
 }
@@ -195,7 +217,7 @@ function derive(fixture, transition) {
   if (completed) return completed.inputFingerprint === command.inputFingerprint && completed.commandType === command.commandType && completed.actorId === actorId && refEqual(completed.target, command.target) && completed.expectedConcurrencyVersion === command.expectedConcurrencyVersion && refsEqual(completed.sourceRefs, command.sourceRefs) && JSON.stringify(completed.evidenceRefs) === JSON.stringify(command.evidenceRefs) ? "historical-result" : "conflict";
   if (!targetMatches(facts, command)) return "denied";
   switch (command.commandType) {
-    case "tender.publish": return companyId === facts.package.ownerCompanyId && serverTime === facts.package.issuedAt && allFiveFreezes(facts) && packageDocumentsComplete(facts) && JSON.stringify(command.evidenceRefs) === JSON.stringify(issuedDocumentRefs(facts)) ? "committed" : "denied";
+    case "tender.publish": return companyId === facts.package.ownerCompanyId && serverTime === facts.package.issuedAt && allFiveFreezes(facts) && packageDocumentsComplete(facts) && refsEqual(command.sourceRefs, facts.package.designVersionRefs) && JSON.stringify(command.evidenceRefs) === JSON.stringify(issuedDocumentRefs(facts)) ? "committed" : "denied";
     case "tender.register": return Date.parse(serverTime) >= Date.parse(facts.package.issuedAt) && Date.parse(serverTime) < Date.parse(facts.package.bidDeadline) && companyId !== facts.package.ownerCompanyId ? (facts.registrations.some((item) => item.companyId === companyId && item.packageId === facts.package.id) ? "historical-result" : "committed") : "denied";
     case "tender.prequalification.submit": return companyId !== facts.package.ownerCompanyId && prequalificationSubmitReady(facts, companyId, command, serverTime) ? "committed" : "denied";
     case "tender.prequalification.evaluate": return companyId === facts.package.ownerCompanyId && prequalificationEvaluationReady(facts, actorId, command, serverTime) ? "committed" : "denied";
