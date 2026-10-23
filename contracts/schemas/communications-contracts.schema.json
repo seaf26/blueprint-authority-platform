@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/communications/v1",
+  "title": "Scoped Communications contract v1",
+  "$defs": {
+    "LogicalNotice": { "type": "object", "required": ["noticeId", "eventId", "purpose", "recipientId", "state"], "properties": { "noticeId": { "type": "string", "pattern": "^notice:[a-z0-9:-]+$" }, "eventId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" }, "purpose": { "enum": ["inspection-overdue", "inspection-breach"] }, "recipientId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" }, "state": { "enum": ["persisted", "read"] } }, "additionalProperties": false },
+    "DeliveryAttempt": { "type": "object", "required": ["attemptId", "noticeId", "channel", "state"], "properties": { "attemptId": { "type": "string", "pattern": "^attempt:[a-z0-9:-]+$" }, "noticeId": { "type": "string", "pattern": "^notice:[a-z0-9:-]+$" }, "channel": { "enum": ["in-app", "email"] }, "state": { "enum": ["persisted-in-app", "provider-accepted", "evidenced-delivered", "failed", "acceptance-uncertain"] } }, "additionalProperties": false }
+  }
+}

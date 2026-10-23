@@ -18,6 +18,16 @@ The synthetic cursor fixture uses an opaque digest of the current actor, phase, 
 
 `validate-workflow-common.mjs` is the independently consumable workflow checkpoint interface. It compiles every schema, validates `workflow-foundation.fixture.json`, and derives each transition from supplied synthetic facts rather than trusting its label. It compares complete file/object-version identity, checksum, exact owner revision and scope against pinned issue facts; checks current access before private historical retry disclosure; and checks rollback, stable redelivery identity, and per-consumer progress. It is not a transaction, retry store, worker, authorization engine, storage system, or legal/audit implementation. See `specs/004-workflow-contract-foundations/verification.md` for the interface and required verification.
 
+`system-event-envelope/v1` is a separate, closed envelope for non-human source
+evaluations. It carries the producer/evaluation identity, source business version,
+scope, source/recording times and causation, and intentionally has no human actor,
+organisation, role or grant. `communications.fixture.json` consumes the actual
+Site fixture and invokes its validator before deriving overdue/breach source facts,
+current recipients, notice identity, per-channel outcomes and independent Reporting
+and Communications progress. It accepts unchanged human event v2 and system event
+v1 explicitly; malformed or unsupported forms fail visibly. It is not an outbox,
+delivery provider, permission engine, timer or current runtime policy.
+
 The Design, Tender, Contracts, Site, and Payments candidate documents live in
 `openapi/phases/` and are deliberately separate public DTO surfaces. Their
 browser/HTTP inputs carry application selectors and business inputs only; the

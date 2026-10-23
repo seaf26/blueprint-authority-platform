@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import * as validator from "./validate-contracts.mjs";
 import * as apiValidator from "./validate-api-contracts.mjs";
 import "./validate-contracts-phase.test.mjs";
+import "./validate-communications.test.mjs";
 import "./validate-design.test.mjs";
 import "./validate-payments-closeout.test.mjs";
 import "./validate-phase-integration.test.mjs";
@@ -28,6 +29,7 @@ test("master entrypoints retain every independently executable contract suite", 
     ["contracts-phase", "validateContractsPhase()", "validate-contracts-phase.test.mjs"],
     ["site", "validateSiteContracts()", "validate-site.test.mjs"],
     ["payments-closeout", "validatePaymentsCloseoutContracts()", "validate-payments-closeout.test.mjs"],
+    ["communications", "validateCommunications()", "validate-communications.test.mjs"],
     ["phase-integration", "validatePhaseIntegration()", "validate-phase-integration.test.mjs"],
   ]) {
     assert.ok(runner.includes(`["${name}", ${call}]`), `master validator omitted ${name}`);

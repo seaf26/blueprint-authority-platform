@@ -1,0 +1,74 @@
+{
+  "fixtureId": "FX-COMMUNICATIONS-001",
+  "schemaVersion": 1,
+  "synthetic": true,
+  "sourceBindings": {
+    "siteFixtureId": "FX-SITE-001",
+    "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }
+  },
+  "routing": [
+    { "ruleId": "site-overdue-execution-recipient", "version": 1, "eventType": "site.inspection.overdue.detected", "purpose": "inspection-overdue", "recipientRole": "execution-site-engineer", "syntheticSupplied": true },
+    { "ruleId": "site-breach-execution-recipient", "version": 1, "eventType": "site.inspection.consultant-breach.recorded", "purpose": "inspection-breach", "recipientRole": "execution-site-engineer", "syntheticSupplied": true },
+    { "ruleId": "site-owner-routing-unresolved", "version": 1, "eventType": "site.inspection.overdue.detected", "purpose": "inspection-overdue", "recipientRole": "owner-synthetic-routing", "syntheticSupplied": true }
+  ],
+  "events": [
+    {
+      "eventId": "70000000-0000-0000-0000-000000000000",
+      "eventType": "workflow.transition.committed", "schemaVersion": 2,
+      "producer": { "name": "site-contract", "version": "1.0.0" },
+      "source": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000001", "businessVersion": 1 },
+      "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" },
+      "occurredAt": "2026-10-23T08:59:00+03:00", "recordedAt": "2026-10-23T08:59:01+03:00",
+      "attribution": { "actorId": "50000000-0000-0000-0000-000000000001", "organisationId": "02000000-0000-0000-0000-000000000001", "roleReference": "contractor-site-engineer" },
+      "correlationId": "71000000-0000-0000-0000-000000000001", "causationId": "72000000-0000-0000-0000-000000000010",
+      "payload": { "kind": "workflow-transition", "transition": "site.ir.submit", "result": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000001", "businessVersion": 2 }, "evidenceRefs": [] }
+    },
+    {
+      "eventId": "73000000-0000-0000-0000-000000000001", "eventType": "site.inspection.overdue.detected", "schemaVersion": 1,
+      "producer": { "module": "communications-deadline-evaluator", "version": "1.0.0" }, "evaluation": { "kind": "supplied-source-deadline-evaluation", "sourceContract": "site-contracts/v1", "evaluatedAt": "2026-10-23T10:00:00+03:00" },
+      "source": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000010", "businessVersion": 1 },
+      "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" },
+      "occurredAt": "2026-10-23T09:00:00+03:00", "recordedAt": "2026-10-23T10:00:01+03:00", "causation": { "kind": "deadline-evaluation", "sourceFixtureId": "FX-SITE-001" },
+      "payload": { "kind": "inspection-overdue", "irRef": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000010", "businessVersion": 1 }, "originalDueAt": "2026-10-23T08:00:00+03:00", "adjustedDueAt": "2026-10-23T09:00:00+03:00", "responsibility": "Consultant" }
+    },
+    {
+      "eventId": "73000000-0000-0000-0000-000000000002", "eventType": "site.inspection.consultant-breach.recorded", "schemaVersion": 1,
+      "producer": { "module": "communications-deadline-evaluator", "version": "1.0.0" }, "evaluation": { "kind": "supplied-source-deadline-evaluation", "sourceContract": "site-contracts/v1", "evaluatedAt": "2026-10-23T14:00:00+03:00" },
+      "source": { "recordType": "consultant-sla-breach", "recordId": "35000000-0000-0000-0000-000000000001", "businessVersion": 1 },
+      "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" },
+      "occurredAt": "2026-10-23T13:00:00+03:00", "recordedAt": "2026-10-23T14:00:01+03:00", "causation": { "kind": "breach-recording", "sourceFixtureId": "FX-SITE-001" },
+      "payload": { "kind": "inspection-breach", "irRef": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000009", "businessVersion": 1 }, "breachRef": { "recordType": "consultant-sla-breach", "recordId": "35000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "originalDueAt": "2026-10-23T08:00:00+03:00", "adjustedDueAt": "2026-10-23T09:00:00+03:00", "responsibility": "Consultant" }
+    }
+  ],
+  "consumerProgress": [
+    { "eventId": "70000000-0000-0000-0000-000000000000", "consumer": "reporting", "state": "processed" },
+    { "eventId": "70000000-0000-0000-0000-000000000000", "consumer": "communications", "state": "pending" },
+    { "eventId": "73000000-0000-0000-0000-000000000001", "consumer": "reporting", "state": "processed" },
+    { "eventId": "73000000-0000-0000-0000-000000000001", "consumer": "communications", "state": "processed" },
+    { "eventId": "73000000-0000-0000-0000-000000000002", "consumer": "reporting", "state": "processed" },
+    { "eventId": "73000000-0000-0000-0000-000000000002", "consumer": "communications", "state": "processed" }
+  ],
+  "notices": [
+    { "noticeId": "notice:73000000-overdue-5002", "eventId": "73000000-0000-0000-0000-000000000001", "purpose": "inspection-overdue", "recipientId": "50000000-0000-0000-0000-000000000002", "state": "persisted" },
+    { "noticeId": "notice:73000000-breach-5002", "eventId": "73000000-0000-0000-0000-000000000002", "purpose": "inspection-breach", "recipientId": "50000000-0000-0000-0000-000000000002", "state": "read" }
+  ],
+  "attempts": [
+    { "attemptId": "attempt:overdue-in-app-1", "noticeId": "notice:73000000-overdue-5002", "channel": "in-app", "state": "persisted-in-app" },
+    { "attemptId": "attempt:overdue-email-1", "noticeId": "notice:73000000-overdue-5002", "channel": "email", "state": "acceptance-uncertain" },
+    { "attemptId": "attempt:breach-in-app-1", "noticeId": "notice:73000000-breach-5002", "channel": "in-app", "state": "evidenced-delivered" },
+    { "attemptId": "attempt:breach-email-1", "noticeId": "notice:73000000-breach-5002", "channel": "email", "state": "failed" }
+  ],
+  "accessCases": [
+    { "id": "CURRENT-RECIPIENT-SEND", "operation": "send", "actorId": "50000000-0000-0000-0000-000000000002", "expected": "allowed" },
+    { "id": "CROSS-COMPANY-RECIPIENT-OPEN", "operation": "open", "actorId": "50000000-0000-0000-0000-000000000002", "expected": "allowed" },
+    { "id": "RIVAL-CONTRACTOR-LIST", "operation": "list", "actorId": "50000000-0000-0000-0000-000000000001", "expected": "denied" },
+    { "id": "RIVAL-CONTRACTOR-COUNT", "operation": "count", "actorId": "50000000-0000-0000-0000-000000000001", "expected": "denied" },
+    { "id": "RIVAL-CONTRACTOR-DIGEST", "operation": "digest", "actorId": "50000000-0000-0000-0000-000000000001", "expected": "denied" },
+    { "id": "RIVAL-CONTRACTOR-ATTACHMENT", "operation": "attachment", "actorId": "50000000-0000-0000-0000-000000000001", "expected": "denied" }
+  ],
+  "unresolvedDependencies": [
+    "Owner routing is supplied synthetic configuration; no canonical Owner role or channel is selected.",
+    "Production routing matrix, provider semantics, retry/backoff/leases, retention and replay authority remain unresolved.",
+    "This fixture does not prove transactions, concurrency, provider delivery, JWT or current runtime policy enforcement."
+  ]
+}

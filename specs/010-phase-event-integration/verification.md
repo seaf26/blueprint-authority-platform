@@ -2,6 +2,12 @@
 
 ## Candidate and provenance
 
+Historical approval: Seaf accepted the overnight artifact at
+`36baf9bec1afb432561c8454ae37677a597979d4` on 2026-10-23. The evidence below is
+preserved as the accepted integration record; it does not complete PL-01. The next
+work is the independently reviewable system-event/Communications slice, not another
+verification of this already accepted candidate.
+
 - Integration branch: `codex/pl-01-phase-event-integration`
 - Shared base: `72a7f2710337aacad6da0530deb4e76c82d3b1a8`
 - Exact merged verified heads: Design `5b9d1c61420ea7d58b8a9438f21d1d953740087a`, Tender

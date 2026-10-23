@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { validateApiContracts } from "./validate-api-contracts.mjs";
+import { validateCommunications } from "./validate-communications.mjs";
 import { validateContractsPhase } from "./validate-contracts-phase.mjs";
 import { validateDesign } from "./validate-design.mjs";
 import { validatePaymentsCloseoutContracts } from "./validate-payments-closeout.mjs";
@@ -407,6 +408,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     ["contracts-phase", validateContractsPhase()],
     ["site", validateSiteContracts()],
     ["payments-closeout", validatePaymentsCloseoutContracts()],
+    ["communications", validateCommunications()],
     ["phase-integration", validatePhaseIntegration()],
   ];
   const failures = suites.filter(([, errors]) => errors.length > 0);
@@ -414,6 +416,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     console.error(`Contract validation failed:\n${failures.map(([name, errors]) => `- ${name}: ${errors.join(`\n- ${name}: `)}`).join("\n")}`);
     process.exitCode = 1;
   } else {
-    console.log("Contract validation passed: foundation, identity-project, API, workflow, every phase, and the all-five integration fixture are coherent.");
+    console.log("Contract validation passed: foundation, identity-project, API, workflow, every phase, Communications, and the all-five integration fixture are coherent.");
   }
 }

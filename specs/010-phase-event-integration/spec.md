@@ -64,6 +64,11 @@ send application selectors and business inputs, and server-owned facts resolve
 them. No raw object key, bucket, URL, or token is public. This is not an
 approved new product endpoint or authorization model.
 
-## Next step
+## Accepted historical integration and next bounded gap
 
-Fresh independent verification of the committed local integration candidate.
+Seaf accepted `36baf9bec1afb432561c8454ae37677a597979d4` on 2026-10-23 as the
+overnight integration artifact (recorded cumulative evidence: 196 tests and six
+OpenAPI documents). That acceptance is limited to this historical integration
+scope; full PL-01 remains in progress. The stale “fresh verification” next step is
+superseded by the separately scoped system-event/Communications contract slice in
+`specs/011-notification-contracts/`.
