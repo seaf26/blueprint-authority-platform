@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/pl-01-coverage/v1",
+  "title": "PL-01 coverage inventory manifest",
+  "type": "object",
+  "required": ["schemaVersion", "sourceIndexFingerprint", "evidenceRevision", "proofBoundary", "entityMapPath", "entityMapFingerprint", "decisionMappings", "evidence", "requirements", "gaps"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "sourceIndexFingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "evidenceRevision": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+    "proofBoundary": {"type": "string", "minLength": 40},
+    "entityMapPath": {"const": "docs/contracts/shared-entity-map.mmd"},
+    "entityMapFingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "decisionMappings": {"type": "array", "minItems": 26},
+    "evidence": {"type": "array", "minItems": 1},
+    "requirements": {"type": "array", "minItems": 1},
+    "gaps": {"type": "array", "minItems": 1}
+  },
+  "additionalProperties": false
+}

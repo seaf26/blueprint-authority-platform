@@ -15,6 +15,7 @@ import { validateDesign } from "./validate-design.mjs";
 import { validateGrantDiscipline } from "./validate-grant-discipline.mjs";
 import { validatePaymentsCloseoutContracts } from "./validate-payments-closeout.mjs";
 import { validatePhaseIntegration } from "./validate-phase-integration.mjs";
+import { validatePl01Coverage } from "./validate-pl-01-coverage.mjs";
 import { validateSessionProtectedAdministration } from "./validate-session-protected-admin.mjs";
 import { validateSiteContracts } from "./validate-site.mjs";
 import { validateTenderContracts } from "./validate-tender.mjs";
@@ -422,6 +423,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     ["payments-closeout", validatePaymentsCloseoutContracts()],
     ["communications", validateCommunications()],
     ["phase-integration", validatePhaseIntegration()],
+    ["pl-01-coverage", validatePl01Coverage()],
   ];
   const failures = suites.filter(([, errors]) => errors.length > 0);
   if (failures.length > 0) {

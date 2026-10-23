@@ -1,0 +1,46 @@
+%% PL-01 target relationship map. This is a full-target ownership inventory with
+%% partial definitions, not a complete implemented database ERD.
+%% Solid: accepted contract-only vocabulary. Dashed: proposed/later runtime.
+flowchart LR
+  Company[Company\nidentity/access · contract-only]
+  CustomerUser[CustomerUser\nidentity/access · contract-only]
+  PlatformPrincipal[PlatformPrincipal\nidentity · contract-only]
+  Project[Project\nidentity/project · contract-only]
+  Grant[Scoped grant\naccess-delegation · contract-only]
+  Appointment[Design/Execution appointment\nforeign reference · unresolved]
+  FileVersion[FileVersion/EvidenceRef\nworkflow-common · contract-only]
+  Audit[Audit/outbox/receipt\nworkflow/events · contract-only]
+  Notice[Company notice/route\ncommunications · contract-only]
+
+  Drawing[Drawing / Transmittal / Comment\ndesign · proposed]
+  Tender[Tender / Package / Bid / LOA\ntender · proposed]
+  Contract[Contract / Shop drawing / Handover\ncontracts · proposed]
+  Inspection[IR / Grade / NCR / RFI\nsite · proposed]
+  IPC[IPC / Transfer / Final account\npayments · proposed]
+  Penalty[Penalty rule / charge\npenalties · unresolved]
+  Subscription[Company entitlement\nsubscription · unresolved]
+  Chat[Appointed-team chat\noptional after award · unresolved]
+
+  Company -->|has 0..*| CustomerUser
+  Company -->|owns 0..*| Project
+  CustomerUser -->|receives 0..*| Grant
+  Grant -->|scopes 1| Project
+  Appointment -.->|authorizes 0..*| Grant
+  Project -.->|contains 0..*| Drawing
+  Project -.->|contains 0..*| Tender
+  Tender -.->|accepted LOA creates 0..1| Contract
+  Contract -.->|contains 0..*| Inspection
+  Inspection -.->|accepted quantity feeds 0..*| IPC
+  Tender -.->|issues 0..*| Penalty
+  Company -.->|has 0..1| Subscription
+  Contract -.->|optionally scopes 0..*| Chat
+  Drawing -->|pins 1..*| FileVersion
+  Tender -->|pins 1..*| FileVersion
+  Contract -->|pins 1..*| FileVersion
+  Inspection -->|pins 0..*| FileVersion
+  IPC -->|pins 0..*| FileVersion
+  Company -->|emits 0..*| Audit
+  Audit -->|may route 0..*| Notice
+
+  %% Foreign records stay foreign until a phase module defines them; PL-01 does
+  %% not assert storage ownership, cardinality, or implementation beyond lines above.

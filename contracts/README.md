@@ -1,6 +1,8 @@
 # Shared contracts
 
-These files define versioned shared vocabulary and labelled synthetic fixtures. They do not complete PL-01 or authorise any phase workflow.
+These files define versioned shared vocabulary and labelled synthetic fixtures. They do not complete PL-01 or authorise any phase workflow. The current public-contract index is nine OpenAPI documents with 68 operations; the older eight-document wording was stale.
+
+`coverage/pl-01-source-index.json` is a committed source snapshot of the approved 105-story, 436-criterion, 26-decision, 75-task, 10-gate handoff inventory. `coverage/pl-01-coverage.json` is its conservative requirements-to-evidence map: it validates source IDs, exact artifact/assertion locators, gap ownership and map drift, while explicitly refusing to infer provider/runtime behavior or owner acceptance. `docs/contracts/shared-entity-map.mmd` is a target ownership map with partial definitions, not an implemented database ERD.
 
 Foundation compatibility is explicit: `foundation-scope-grant-v1.schema.json` preserves the accepted project-only grant contract at `scope-grant/v1`; `fixture-manifest.schema.json` and `foundation-access.fixture.json` remain on that legacy fixture-only contract. `scope-grant.schema.json` is the single canonical v2 grant contract, used only by `identity-project-fixture.schema.json` and `identity-project-access.fixture.json`.
 
