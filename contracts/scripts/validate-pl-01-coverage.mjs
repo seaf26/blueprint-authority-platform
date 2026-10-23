@@ -1,90 +1,230 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolve } from "node:path";
+import Ajv2020 from "ajv/dist/2020.js";
 
 const contractRoot = fileURLToPath(new URL("..", import.meta.url));
 const repoRoot = resolve(contractRoot, "..");
-const baseRevision = "ae7ca8b0d50caa19304743dfd807226c6bd4c5e7";
-const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+const acceptedRevision = "ae7ca8b0d50caa19304743dfd807226c6bd4c5e7";
+const reviewed = {
+  source: "dddadea350d11486b21e5bbcceca8e7de221f12258dc88cab26705fc7b1f03b4",
+  diagram: "578fae5076fddff4f421cbbbf6b63b30434b2c27b68db11d6cf65c6b35776259",
+  evidence: "c6b7901555a45f34a17b5fce7e4d216e56b94151896055445366fe4920fd1878",
+  decisions: "8946d3a68ff812d99fd5a9d0673e83871c22390dbef15f4740716606626eb776",
+  coverage: "f2084ffc521af8a87c0463d897c3926c8017a65def944ce1e2bc27920a4b8a24",
+  gaps: "5873570d75bf6233e78c33fb2c6d4c7695adbc9fbeb12d0d7199f89d39328d15",
+};
 const hash = (value) => createHash("sha256").update(value).digest("hex");
-const duplicateValues = (values) => values.filter((value, index) => values.indexOf(value) !== index);
-const coveragePath = resolve(contractRoot, "coverage", "pl-01-coverage.json");
-const indexPath = resolve(contractRoot, "coverage", "pl-01-source-index.json");
+const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+const indexPath = resolve(contractRoot, "coverage/pl-01-source-index.json");
+const coveragePath = resolve(contractRoot, "coverage/pl-01-coverage.json");
+const schemaPath = resolve(contractRoot, "schemas/pl-01-coverage.schema.json");
+const ajv = new Ajv2020({ allErrors: true, strict: true });
+const validateManifestSchema = ajv.compile(readJson(schemaPath));
+const error = (errors, message) => errors.push(`PL-01: ${message}`);
+const duplicates = (values) => values.filter((value, index) => values.indexOf(value) !== index);
+const equalSet = (left, right) => left.length === right.length && left.every((value) => right.includes(value));
+const exactSourceFingerprint = (index) => hash(JSON.stringify({ ...index, snapshotFingerprint: undefined }));
+const coverageState = (manifest) => (manifest.requirements ?? []).map(({ criterionId, owningModule, disposition, contractCoverage, evidenceIds, mappingAuthority, conditionality }) => ({ criterionId, owningModule, disposition, contractCoverage, evidenceIds, mappingAuthority, conditionality }));
 
-function defaultInputs() { return { sourceIndex: readJson(indexPath), manifest: readJson(coveragePath) }; }
-function expectedCriterionIds(index) { return index.stories.flatMap((story) => story.acceptanceCriteria.map((criterion) => criterion.id)); }
-function sourceFingerprint(index) { const copy = { ...index, snapshotFingerprint: undefined }; return hash(JSON.stringify(copy)); }
-function error(errors, message) { errors.push(`PL-01: ${message}`); }
+function safePath(path) {
+  if (typeof path !== "string" || !path || path.startsWith("/") || path.includes("..")) return null;
+  const absolute = resolve(repoRoot, path);
+  return relative(repoRoot, absolute).startsWith(`..${sep}`) || !absolute.startsWith(`${repoRoot}${sep}`) ? null : absolute;
+}
+function artifactText(path, errors, label) {
+  const absolute = safePath(path);
+  if (!absolute || !existsSync(absolute)) { error(errors, `${label} has missing or unsafe path ${path}`); return null; }
+  return readFileSync(absolute, "utf8");
+}
+function acceptedTestEquivalent(path, source) {
+  if (path !== "contracts/scripts/validate-contracts.test.mjs") return source;
+  // The master test changed after the accepted revision only to register PL-01.
+  // Removing these exact two lines must recover the reviewed accepted file hash.
+  const additions = [
+    'import "./validate-pl-01-coverage.test.mjs";\n',
+    '    ["pl-01-coverage", "validatePl01Coverage()", "validate-pl-01-coverage.test.mjs"],\n',
+  ];
+  let equivalent = source;
+  for (const line of additions) {
+    if (equivalent.split(line).length !== 2) return null;
+    equivalent = equivalent.replace(line, "");
+  }
+  return equivalent;
+}
+function hasObjectId(value, target) {
+  if (Array.isArray(value)) return value.some((item) => hasObjectId(item, target));
+  if (!value || typeof value !== "object") return false;
+  return value.id === target || value.fixtureId === target || Object.values(value).some((item) => hasObjectId(item, target));
+}
+function hasFieldValue(value, field, target) {
+  if (Array.isArray(value)) return value.some((item) => hasFieldValue(item, field, target));
+  if (!value || typeof value !== "object") return false;
+  return value[field] === target || Object.values(value).some((item) => hasFieldValue(item, field, target));
+}
+function testBlock(source, title) {
+  const marker = `test("${title}"`;
+  const at = source.indexOf(marker);
+  if (at < 0 || source.indexOf(marker, at + marker.length) >= 0) return null;
+  const after = source.slice(at);
+  const next = after.slice(marker.length).search(/\n[ \t]*test\("/);
+  return next < 0 ? after : after.slice(0, marker.length + next);
+}
+function hasOperation(source, { route, method, operationId }) {
+  let currentRoute = "", currentMethod = "";
+  for (const line of source.split(/\r?\n/)) {
+    const path = line.match(/^  (\/.*):\s*$/);
+    if (path) { currentRoute = path[1]; currentMethod = ""; continue; }
+    const verb = line.match(/^    (get|post|put|patch|delete):\s*$/);
+    if (verb) { currentMethod = verb[1]; continue; }
+    const operation = line.match(/^      operationId:\s*([^\s#]+)/);
+    if (operation && currentRoute === route && currentMethod === method && operation[1] === operationId) return true;
+  }
+  return false;
+}
+function validateEvidence(item, errors, criterionIds) {
+  if (item.revision !== acceptedRevision || item.kind !== "accepted-contract") error(errors, `evidence ${item.id} does not pin the accepted contract revision`);
+  if (!item.boundary.includes("do not prove live API") || !item.boundary.includes("owner acceptance")) error(errors, `evidence ${item.id} overstates proof`);
+  const schemaText = artifactText(item.schema.path, errors, `evidence ${item.id} schema`);
+  const fixtureText = artifactText(item.fixture.path, errors, `evidence ${item.id} fixture`);
+  const testText = artifactText(item.test.path, errors, `evidence ${item.id} test`);
+  if (item.verification) {
+    const verificationText = artifactText(item.verification.path, errors, `evidence ${item.id} accepted verification`);
+    if (verificationText && hash(verificationText) !== item.verification.sha256) error(errors, `evidence ${item.id} accepted verification differs from its reviewed pin`);
+  }
+  let schema, fixture;
+  if (testText && hash(acceptedTestEquivalent(item.test.path, testText) ?? "") !== item.test.acceptedFileSha256) error(errors, `evidence ${item.id} test file is not pinned to the accepted revision`);
+  if (schemaText) {
+    if (hash(schemaText) !== item.schema.sha256) error(errors, `evidence ${item.id} schema differs from its accepted artifact pin`);
+    try { schema = JSON.parse(schemaText); } catch { error(errors, `evidence ${item.id} schema is not JSON`); }
+    if (schema?.$id !== item.schema.id) error(errors, `evidence ${item.id} has wrong schema $id`);
+  }
+  if (fixtureText) {
+    if (hash(fixtureText) !== item.fixture.sha256) error(errors, `evidence ${item.id} fixture differs from its accepted artifact pin`);
+    try { fixture = JSON.parse(fixtureText); } catch { error(errors, `evidence ${item.id} fixture is not JSON`); }
+    if (fixture && !hasObjectId(fixture, item.fixture.identifier)) error(errors, `evidence ${item.id} has a fabricated fixture identifier`);
+  }
+  for (const locator of item.unmappedAcceptedProof?.proofLocators ?? []) {
+    const block = testText && testBlock(testText, locator.testTitle);
+    if (!block || hash(block) !== locator.testAssertionSha256) error(errors, `evidence ${item.id} has stale accepted proof awaiting criterion mapping`);
+  }
+  const assertionIds = item.assertions.map((assertion) => assertion.criterionId);
+  for (const id of duplicates(assertionIds)) error(errors, `evidence ${item.id} repeats assertion for ${id}`);
+  for (const assertion of item.assertions) {
+    if (!criterionIds.includes(assertion.criterionId)) error(errors, `evidence ${item.id} asserts unknown criterion ${assertion.criterionId}`);
+    const block = testText && testBlock(testText, assertion.testTitle);
+    if (!block || hash(block) !== assertion.testAssertionSha256) error(errors, `evidence ${item.id}/${assertion.criterionId} has a fabricated or stale exact test assertion`);
+    if (fixture && !hasObjectId(fixture, assertion.fixtureAnchor)) error(errors, `evidence ${item.id}/${assertion.criterionId} has a fabricated fixture anchor`);
+    if (assertion.apiOperation) {
+      const api = assertion.apiOperation;
+      const text = artifactText(api.path, errors, `evidence ${item.id}/${assertion.criterionId} API`);
+      if (text && (hash(text) !== api.sha256 || !hasOperation(text, api))) error(errors, `evidence ${item.id}/${assertion.criterionId} has a stale or fabricated API operation`);
+    }
+    if (assertion.eventIdentifier && fixture && !hasFieldValue(fixture, assertion.eventIdentifier.field, assertion.eventIdentifier.value)) error(errors, `evidence ${item.id}/${assertion.criterionId} has a fabricated event identifier`);
+  }
+}
 
 export function validatePl01Coverage({ sourceIndex, manifest } = {}) {
-  ({ sourceIndex, manifest } = sourceIndex && manifest ? { sourceIndex, manifest } : defaultInputs());
+  if (sourceIndex === undefined && manifest === undefined) { sourceIndex = readJson(indexPath); manifest = readJson(coveragePath); }
   const errors = [];
-  const storyIds = sourceIndex.stories?.map((story) => story.id) ?? [];
-  const criteria = expectedCriterionIds(sourceIndex);
-  const decisionIds = sourceIndex.decisions?.map((decision) => decision.id) ?? [];
-  const taskIds = sourceIndex.taskRows?.map((task) => task.id) ?? [];
-  const gateIds = sourceIndex.gates?.map((gate) => gate.id) ?? [];
-  const expectedTotals = { stories: 105, criteria: 436, decisions: 26, tasks: 75, gates: 10 };
-
-  for (const [label, values, expected] of [["story", storyIds, expectedTotals.stories], ["criterion", criteria, expectedTotals.criteria], ["decision", decisionIds, expectedTotals.decisions], ["task", taskIds, expectedTotals.tasks], ["gate", gateIds, expectedTotals.gates]]) {
+  if (!sourceIndex || !manifest) return ["PL-01: both sourceIndex and manifest are required"];
+  if (!validateManifestSchema(manifest)) {
+    for (const problem of validateManifestSchema.errors.slice(0, 30)) error(errors, `manifest schema ${problem.instancePath || "/"}: ${problem.message}`);
+    return errors;
+  }
+  const stories = Array.isArray(sourceIndex.stories) ? sourceIndex.stories : [];
+  const decisions = Array.isArray(sourceIndex.decisions) ? sourceIndex.decisions : [];
+  const tasks = Array.isArray(sourceIndex.taskRows) ? sourceIndex.taskRows : [];
+  const gates = Array.isArray(sourceIndex.gates) ? sourceIndex.gates : [];
+  const storyIds = stories.map((item) => item.id);
+  const criteria = stories.flatMap((story) => Array.isArray(story.acceptanceCriteria) ? story.acceptanceCriteria.map((criterion) => criterion.id) : []);
+  const decisionIds = decisions.map((item) => item.id), taskIds = tasks.map((item) => item.id), gateIds = gates.map((item) => item.id);
+  const totals = { stories: 105, criteria: 436, decisions: 26, tasks: 75, gates: 10 };
+  for (const [label, values, expected] of [["story", storyIds, 105], ["criterion", criteria, 436], ["decision", decisionIds, 26], ["task", taskIds, 75], ["gate", gateIds, 10]]) {
     if (values.length !== expected) error(errors, `source ${label} count ${values.length} does not equal ${expected}`);
-    for (const value of duplicateValues(values)) error(errors, `duplicate source ${label} ${value}`);
+    for (const id of duplicates(values)) error(errors, `duplicate source ${label} ${id}`);
   }
-  for (const [key, value] of Object.entries(expectedTotals)) if (sourceIndex.totals?.[key] !== value) error(errors, `source totals/${key} is stale`);
-  if (sourceFingerprint(sourceIndex) !== sourceIndex.snapshotFingerprint) error(errors, "source snapshot fingerprint is stale or broken");
-  for (const story of sourceIndex.stories ?? []) for (const criterion of story.acceptanceCriteria ?? []) {
-    if (!criterion.text || !criterion.sourceRef || hash(criterion.text) !== criterion.sha256) error(errors, `source criterion ${criterion.id} has broken canonical content or fingerprint`);
+  for (const [label, expected] of Object.entries(totals)) if (sourceIndex.totals?.[label] !== expected) error(errors, `source ${label} total is stale`);
+  if (exactSourceFingerprint(sourceIndex) !== sourceIndex.snapshotFingerprint || sourceIndex.snapshotFingerprint !== reviewed.source) error(errors, "source content differs from the independently reviewed handoff snapshot");
+  for (const story of stories) for (const criterion of story.acceptanceCriteria ?? []) {
+    if (!criterion.text || !criterion.sourceRef || hash(criterion.text) !== criterion.sha256 || !criterion.id.startsWith(`${story.id}#`)) error(errors, `source criterion ${criterion.id} has broken text, ownership or fingerprint`);
   }
-  for (const storyId of storyIds) if (!(sourceIndex.taskRows ?? []).some((task) => task.storyIds?.includes(storyId))) error(errors, `source story ${storyId} has no source-assigned task link`);
-  for (const taskId of ["PL-00", "PL-10"]) if ((sourceIndex.taskRows?.find((task) => task.id === taskId)?.storyIds ?? []).length !== 0) error(errors, `${taskId} must remain infrastructure without story links`);
+  for (const decision of decisions) if (!decision.text || hash(decision.text) !== decision.sha256 || !decision.sourceRef.endsWith(`#${decision.id}`)) error(errors, `source decision ${decision.id} has broken canonical text, reference or fingerprint`);
+  for (const task of tasks) {
+    for (const id of task.storyIds ?? []) if (!storyIds.includes(id)) error(errors, `source task ${task.id} links unknown story ${id}`);
+    for (const id of duplicates(task.storyIds ?? [])) error(errors, `source task ${task.id} repeats story ${id}`);
+  }
+  for (const id of storyIds) if (!tasks.some((task) => task.storyIds?.includes(id))) error(errors, `source story ${id} has no source-assigned task`);
+  for (const id of ["PL-00", "PL-10"]) if (tasks.find((task) => task.id === id)?.storyIds?.length) error(errors, `${id} is infrastructure, not a source-assigned story task`);
+  if (manifest.sourceIndexFingerprint !== reviewed.source) error(errors, "manifest is not pinned to the reviewed source index");
+  if (manifest.evidenceRevision !== acceptedRevision) error(errors, "manifest evidence revision is not the accepted baseline");
+  const mapText = artifactText(manifest.entityMapPath, errors, "entity map");
+  if (mapText && (hash(mapText) !== reviewed.diagram || manifest.entityMapFingerprint !== reviewed.diagram)) error(errors, "entity diagram differs from its reviewed ownership map");
+  if (!manifest.proofBoundary?.includes("does not infer runtime completion") || !manifest.proofBoundary.includes("owner acceptance")) error(errors, "proof boundary claims unsupported completion");
+  if (hash(JSON.stringify(manifest.evidence)) !== reviewed.evidence) error(errors, "accepted evidence catalog changed without independent review");
+  if (hash(JSON.stringify(manifest.decisionMappings)) !== reviewed.decisions) error(errors, "decision mapping authority or targets changed without independent review");
+  if (hash(JSON.stringify(coverageState(manifest))) !== reviewed.coverage) error(errors, "criterion coverage, ownership or mapping authority changed without independent review");
+  if (hash(JSON.stringify(manifest.gaps)) !== reviewed.gaps) error(errors, "ranked criterion gaps changed without independent review");
 
-  if (manifest.sourceIndexFingerprint !== sourceIndex.snapshotFingerprint) error(errors, "coverage manifest has a stale source-index fingerprint");
-  if (manifest.evidenceRevision !== baseRevision) error(errors, "coverage evidence revision is not the accepted baseline");
-  if (manifest.entityMapPath !== "docs/contracts/shared-entity-map.mmd" || !existsSync(resolve(repoRoot, manifest.entityMapPath ?? ""))) error(errors, "entity map path is broken");
-  else if (hash(readFileSync(resolve(repoRoot, manifest.entityMapPath), "utf8")) !== manifest.entityMapFingerprint) error(errors, "entity map and manifest drifted");
-  if (!manifest.proofBoundary?.includes("does not infer runtime completion")) error(errors, "proof boundary must deny runtime inference");
-
-  const coverageIds = manifest.requirements?.map((entry) => entry.criterionId) ?? [];
-  for (const id of duplicateValues(coverageIds)) error(errors, `duplicate coverage criterion ${id}`);
-  for (const id of criteria) if (!coverageIds.includes(id)) error(errors, `missing coverage criterion ${id}`);
-  for (const id of coverageIds) if (!criteria.includes(id)) error(errors, `unknown coverage criterion ${id}`);
-  const sourceCriteria = new Map(sourceIndex.stories.flatMap((story) => story.acceptanceCriteria.map((criterion) => [criterion.id, { ...criterion, storyId: story.id }])));
-  const evidence = new Map((manifest.evidence ?? []).map((item) => [item.id, item]));
-  for (const item of manifest.evidence ?? []) {
-    for (const path of [item.schema, item.fixture, item.test?.path]) if (!path || !existsSync(resolve(repoRoot, path))) error(errors, `evidence ${item.id} has broken artifact reference ${path}`);
-    if (item.test?.path && !readFileSync(resolve(repoRoot, item.test.path), "utf8").includes(item.test.contains)) error(errors, `evidence ${item.id} has broken assertion locator`);
-    if (item.revision !== baseRevision || item.kind !== "accepted-contract" || !/(not|no )/.test(item.boundary ?? "")) error(errors, `evidence ${item.id} overstates accepted proof`);
-  }
-  const gaps = new Map((manifest.gaps ?? []).map((gap) => [gap.id, gap]));
+  const sourceCriteria = new Map(stories.flatMap((story) => (story.acceptanceCriteria ?? []).map((criterion) => [criterion.id, { ...criterion, storyId: story.id }])));
+  const requirementIds = (manifest.requirements ?? []).map((item) => item.criterionId);
+  for (const id of duplicates(requirementIds)) error(errors, `duplicate coverage criterion ${id}`);
+  for (const id of criteria) if (!requirementIds.includes(id)) error(errors, `missing coverage criterion ${id}`);
+  for (const id of requirementIds) if (!sourceCriteria.has(id)) error(errors, `unknown coverage criterion ${id}`);
+  const evidenceIds = (manifest.evidence ?? []).map((item) => item.id);
+  for (const id of duplicates(evidenceIds)) error(errors, `duplicate evidence ID ${id}`);
+  const evidenceById = new Map((manifest.evidence ?? []).map((item) => [item.id, item]));
+  for (const item of manifest.evidence ?? []) validateEvidence(item, errors, criteria);
+  const gapIds = (manifest.gaps ?? []).map((item) => item.id);
+  for (const id of duplicates(gapIds)) error(errors, `duplicate gap ID ${id}`);
+  for (const item of manifest.evidence ?? []) for (const id of item.unmappedAcceptedProof?.gapIds ?? []) if (!gapIds.includes(id)) error(errors, `evidence ${item.id} has unknown accepted-proof mapping gap ${id}`);
+  const gaps = new Map((manifest.gaps ?? []).map((item) => [item.id, item]));
   for (const entry of manifest.requirements ?? []) {
     const source = sourceCriteria.get(entry.criterionId);
     if (!source) continue;
     if (entry.storyId !== source.storyId || entry.sourceRef !== source.sourceRef || entry.sourceFingerprint !== source.sha256) error(errors, `coverage ${entry.criterionId} has stale source reference`);
+    const assignedTasks = tasks.filter((task) => task.storyIds?.includes(entry.storyId)).map((task) => task.id);
+    if (!equalSet(entry.sourceTaskIds ?? [], assignedTasks)) error(errors, `coverage ${entry.criterionId} misstates source-assigned story tasks`);
+    if (entry.mappingAuthority !== "proposed") error(errors, `coverage ${entry.criterionId} upgrades a criterion-level association without owner evidence`);
+    if (entry.runtimeCompletion !== "not-assessed" || entry.ownerAcceptance !== "not-assessed") error(errors, `coverage ${entry.criterionId} claims runtime or owner acceptance`);
+    if (entry.evidenceRevision !== acceptedRevision) error(errors, `coverage ${entry.criterionId} has stale evidence revision`);
     if (!taskIds.includes(entry.next?.taskId) && !gateIds.includes(entry.next?.gateId)) error(errors, `coverage ${entry.criterionId} has no existing next task or gate`);
-    if (!Array.isArray(entry.sourceTaskIds) || entry.sourceTaskIds.some((id) => !taskIds.includes(id))) error(errors, `coverage ${entry.criterionId} has broken owning task reference`);
-    if (!['source-assigned','owner-approved','proposed'].includes(entry.mappingAuthority)) error(errors, `coverage ${entry.criterionId} has invalid mapping authority`);
-    if (entry.runtimeCompletion !== "not-assessed" || entry.ownerAcceptance !== "not-assessed") error(errors, `coverage ${entry.criterionId} improperly claims runtime or owner acceptance`);
-    if (entry.evidenceRevision !== baseRevision) error(errors, `coverage ${entry.criterionId} has stale evidence revision`);
-    for (const evidenceId of entry.evidenceIds ?? []) if (!evidence.has(evidenceId)) error(errors, `coverage ${entry.criterionId} has unknown evidence ${evidenceId}`);
-    if (["verified", "partial"].includes(entry.contractCoverage) && !(entry.evidenceIds?.length)) error(errors, `coverage ${entry.criterionId} lacks exact accepted evidence`);
-    if (["partial", "missing", "unresolved"].includes(entry.contractCoverage) && (!entry.gapId || !gaps.has(entry.gapId))) error(errors, `coverage ${entry.criterionId} has no specific remaining gap`);
-    if (entry.contractCoverage === "not-required-for-PL01" && (entry.disposition !== "external-validation" || !entry.reason?.includes("PL-01"))) error(errors, `coverage ${entry.criterionId} has dishonest PL-01 exclusion`);
-    if (entry.storyId === "BA-C10" && (entry.conditionality !== "optional-after-award" || entry.next?.taskId !== "PL-17")) error(errors, `coverage ${entry.criterionId} loses optional chat conditionality`);
+    if (entry.contractCoverage === "verified") error(errors, `coverage ${entry.criterionId} has no full-criterion accepted assertion in this snapshot`);
+    if (["partial", "missing", "unresolved"].includes(entry.contractCoverage)) {
+      const gap = gaps.get(entry.gapId);
+      if (!gap) error(errors, `coverage ${entry.criterionId} has no specific remaining gap`);
+      else if (gap.criterionId !== entry.criterionId || gap.storyId !== entry.storyId || gap.affectedModule !== entry.owningModule || !gap.uncoveredRequirement.includes(source.text) || gap.next?.taskId !== entry.next?.taskId || !gap.dependency.includes("PL-01") || (!taskIds.includes(gap.downstreamTaskId) && !gateIds.includes(gap.downstreamTaskId))) error(errors, `coverage ${entry.criterionId} has stale, generic or misassigned gap/dependency`);
+      if (entry.disposition !== "PL01-contract" || entry.next?.taskId !== "PL-01") error(errors, `coverage ${entry.criterionId} hides an unresolved shared contract behind runtime deferral`);
+    } else if (entry.contractCoverage === "not-required-for-PL01" && (entry.disposition !== "external-validation" || entry.gapId || !entry.reason.includes("PL-01"))) error(errors, `coverage ${entry.criterionId} has unsupported PL-01 exclusion`);
+    const refs = entry.evidenceIds ?? [];
+    if (entry.contractCoverage === "partial" && refs.length === 0) error(errors, `coverage ${entry.criterionId} lacks accepted assertion evidence`);
+    if (["missing", "unresolved", "not-required-for-PL01"].includes(entry.contractCoverage) && refs.length) error(errors, `coverage ${entry.criterionId} claims evidence without a reviewed partial classification`);
+    for (const id of refs) {
+      const item = evidenceById.get(id);
+      if (!item) error(errors, `coverage ${entry.criterionId} refers to unknown evidence ${id}`);
+      else if (!item.assertions.some((assertion) => assertion.criterionId === entry.criterionId)) error(errors, `coverage ${entry.criterionId} cites evidence without a criterion-specific assertion`);
+    }
+    const chat = entry.storyId === "BA-C10";
+    if ((chat && entry.conditionality !== "optional-after-award") || (!chat && entry.conditionality !== "unconditional")) error(errors, `coverage ${entry.criterionId} changes optional chat conditionality`);
   }
-  const mapByDecision = new Map((manifest.decisionMappings ?? []).map((mapping) => [mapping.decisionId, mapping]));
-  for (const id of decisionIds) {
-    const mapping = mapByDecision.get(id); if (!mapping) { error(errors, `missing decision mapping ${id}`); continue; }
-    const sourceAssigned = sourceIndex.sourceAssignedDecisionTaskLinks?.[id];
-    if (sourceAssigned && (mapping.authority !== "source-assigned" || JSON.stringify(mapping.targets) !== JSON.stringify(sourceAssigned))) error(errors, `decision ${id} loses explicit source-assigned mapping`);
-    if (!sourceAssigned && mapping.authority === "source-assigned") error(errors, `decision ${id} incorrectly upgrades proposed mapping`);
-    if ((mapping.targets ?? []).some((target) => !taskIds.includes(target) && !gateIds.includes(target))) error(errors, `decision ${id} has unknown target`);
+  for (const gap of manifest.gaps ?? []) if (!(manifest.requirements ?? []).some((entry) => entry.gapId === gap.id)) error(errors, `orphan gap ${gap.id}`);
+  for (const item of manifest.evidence ?? []) for (const assertion of item.assertions) if (!(manifest.requirements ?? []).some((entry) => entry.criterionId === assertion.criterionId && entry.evidenceIds?.includes(item.id))) error(errors, `orphan evidence assertion ${item.id}/${assertion.criterionId}`);
+  const mappingIds = (manifest.decisionMappings ?? []).map((item) => item.decisionId);
+  for (const id of duplicates(mappingIds)) error(errors, `duplicate decision mapping ${id}`);
+  for (const id of decisionIds) if (!mappingIds.includes(id)) error(errors, `missing decision mapping ${id}`);
+  for (const id of mappingIds) if (!decisionIds.includes(id)) error(errors, `unknown decision mapping ${id}`);
+  for (const mapping of manifest.decisionMappings ?? []) {
+    const exact = sourceIndex.sourceAssignedDecisionTaskLinks?.[mapping.decisionId];
+    if (exact && (mapping.authority !== "source-assigned" || !equalSet(mapping.targets, exact))) error(errors, `decision ${mapping.decisionId} loses its exact source-assigned targets`);
+    if (!exact && mapping.authority !== "proposed") error(errors, `decision ${mapping.decisionId} upgrades proposed targets without owner approval`);
+    for (const target of mapping.targets) if (!taskIds.includes(target) && !gateIds.includes(target)) error(errors, `decision ${mapping.decisionId} has unknown target ${target}`);
   }
-  for (const gap of manifest.gaps ?? []) if (!storyIds.includes(gap.storyId) || (!taskIds.includes(gap.next?.taskId) && !gateIds.includes(gap.next?.gateId))) error(errors, `gap ${gap.id} has broken story or next target`);
   return errors;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const errors = validatePl01Coverage();
-  if (errors.length) { console.error(errors.join("\n")); process.exitCode = 1; } else console.log("PL-01 coverage inventory valid");
+  if (errors.length) { console.error(errors.join("\n")); process.exitCode = 1; }
+  else console.log("PL-01 source-pinned coverage inventory valid");
 }

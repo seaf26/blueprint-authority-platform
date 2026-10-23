@@ -3395,159 +3395,159 @@
   "decisions": [
     {
       "id": "DEC-01",
-      "text": "DEC-01–26 retain their original decision status. See the complete stories for acceptance criteria.",
+      "text": "**Resolved:** Write the full five-phase target roles as the main stories. Note the Owner-only Phase 1 pilot differences separately; do not substitute pilot actors for target actors.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-01",
-      "sha256": "1e136c3eaa6e2cbd69770427c30c786c7fa5812afb7a052b6d1d4d31cec1317d"
+      "sha256": "c6f13cc7da8ab71eac5ad1dd5843c605ad65a4e08b1e93326d7d93937f486695"
     },
     {
       "id": "DEC-02",
-      "text": "DEC-02 | **Resolved in principle:** Set a design-transmittal review SLA per project and flag overdue work; age never auto-approves. The exact review duration and whether its calendar counts working or continuous time remain project settings to specify. | | DEC-03 | **Resolved:** Set the required Tender Committee attendance threshold on each tender before opening. Every member who actually attends must sign the opening minutes. | | DEC-04 | **Resolved:** Set allowed Contractor shop-drawing submitter roles per contract. An unresolved Major comment on the referenced design blocks both shop-drawing approval and site use. | | DEC-05 | **Resolved:** Grade B is accepted with conditions. Open minor ",
+      "text": "**Resolved in principle:** Set a design-transmittal review SLA per project and flag overdue work; age never auto-approves. The exact review duration and whether its calendar counts working or continuous time remain project settings to specify.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-02",
-      "sha256": "abf3fae1b52f20d8317bad6cce06b40f36998b1217dfd3e576295601f5c3aa6e"
+      "sha256": "dabfdecb0d8411633885332d8740b5b0c40b99b7feb8ca70ba442d98e1e28362"
     },
     {
       "id": "DEC-03",
-      "text": "DEC-03 | **Resolved:** Set the required Tender Committee attendance threshold on each tender before opening. Every member who actually attends must sign the opening minutes. | | DEC-04 | **Resolved:** Set allowed Contractor shop-drawing submitter roles per contract. An unresolved Major comment on the referenced design blocks both shop-drawing approval and site use. | | DEC-05 | **Resolved:** Grade B is accepted with conditions. Open minor conditions do not block follow-on work or IPC inclusion; show a persistent warning to the Contractor, QS, and later approvers until closure. | | DEC-06 | **Resolved:** Grade C needs correction and a linked reinspection, without an automatic NCR. Grade D aut",
+      "text": "**Resolved:** Set the required Tender Committee attendance threshold on each tender before opening. Every member who actually attends must sign the opening minutes.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-03",
-      "sha256": "b5dd45167cd5676fb5708ff7cf3560a31a4c4b32d332723031ce1800719e58bd"
+      "sha256": "1375f3290705b1bb2e2d716e00649de1d6f7f3398b738d7cda062783ccb49923"
     },
     {
       "id": "DEC-04",
-      "text": "DEC-04 | **Resolved:** Set allowed Contractor shop-drawing submitter roles per contract. An unresolved Major comment on the referenced design blocks both shop-drawing approval and site use. | | DEC-05 | **Resolved:** Grade B is accepted with conditions. Open minor conditions do not block follow-on work or IPC inclusion; show a persistent warning to the Contractor, QS, and later approvers until closure. | | DEC-06 | **Resolved:** Grade C needs correction and a linked reinspection, without an automatic NCR. Grade D automatically creates an NCR. An independent NCR can still be raised for separately observed non-conformance. | | DEC-07 | **Resolved:** Inspection SLAs count continuous clock hours",
+      "text": "**Resolved:** Set allowed Contractor shop-drawing submitter roles per contract. An unresolved Major comment on the referenced design blocks both shop-drawing approval and site use.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-04",
-      "sha256": "f9381e1113c89f98a51080592d8e8d1057b96ff9f350ecd35b2029bb53e7d7d3"
+      "sha256": "d834ad604c86e16a3a629af911ed7e596bf166be4c35d2934fb072d402641b60"
     },
     {
       "id": "DEC-05",
-      "text": "DEC-05 | **Resolved:** Grade B is accepted with conditions. Open minor conditions do not block follow-on work or IPC inclusion; show a persistent warning to the Contractor, QS, and later approvers until closure. | | DEC-06 | **Resolved:** Grade C needs correction and a linked reinspection, without an automatic NCR. Grade D automatically creates an NCR. An independent NCR can still be raised for separately observed non-conformance. | | DEC-07 | **Resolved:** Inspection SLAs count continuous clock hours, including nights, weekends, and holidays. Verified system outages are excluded as documented in the specification; each contract supplies standard/complex duration and classification. | | DEC-",
+      "text": "**Resolved:** Grade B is accepted with conditions. Open minor conditions do not block follow-on work or IPC inclusion; show a persistent warning to the Contractor, QS, and later approvers until closure.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-05",
-      "sha256": "de09cf523b02c2af747e9f711511d765aba4be5b95d95129692c4a7c35f6e0e9"
+      "sha256": "0c868cac53ccd92a4fa994a5e4334bb7a4b1e844fcbf2c4abe1569451f432501"
     },
     {
       "id": "DEC-06",
-      "text": "DEC-06 | **Resolved:** Grade C needs correction and a linked reinspection, without an automatic NCR. Grade D automatically creates an NCR. An independent NCR can still be raised for separately observed non-conformance. | | DEC-07 | **Resolved:** Inspection SLAs count continuous clock hours, including nights, weekends, and holidays. Verified system outages are excluded as documented in the specification; each contract supplies standard/complex duration and classification. | | DEC-08 | **Resolved:** The IPC payment due period starts at Resident Engineer certification, not Contractor submission or Owner approval. | | DEC-09 | **Implementation detail:** Preserve separate QS Certified and RE Cert",
+      "text": "**Resolved:** Grade C needs correction and a linked reinspection, without an automatic NCR. Grade D automatically creates an NCR. An independent NCR can still be raised for separately observed non-conformance.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-06",
-      "sha256": "8aab5a81b1310cefe9bbd58e380aab7e9ae91479db461ee5f19c4913b01da204"
+      "sha256": "164a3e1d5ea954ec2623b049808ce7ef8bffad8b3d5fcee20a2a99ca67c205e9"
     },
     {
       "id": "DEC-07",
-      "text": "DEC-07 | **Resolved:** Inspection SLAs count continuous clock hours, including nights, weekends, and holidays. Verified system outages are excluded as documented in the specification; each contract supplies standard/complex duration and classification. | | DEC-08 | **Resolved:** The IPC payment due period starts at Resident Engineer certification, not Contractor submission or Owner approval. | | DEC-09 | **Implementation detail:** Preserve separate QS Certified and RE Certified decisions, actors, times, and statuses; the exact persisted enum names may be selected in the data model without collapsing the two gates. | | DEC-10 | **Resolved:** Only the Contractor Director signs the Contractor s",
+      "text": "**Resolved:** Inspection SLAs count continuous clock hours, including nights, weekends, and holidays. Verified system outages are excluded as documented in the specification; each contract supplies standard/complex duration and classification.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-07",
-      "sha256": "e139ec017e937873ffec7b8c7b8b3de1b540a4913824ea8560aadd3cf3970ad5"
+      "sha256": "8ac381f5ef437add3f66b21c70c026bf1da406f8de35495621279d63d2daa690"
     },
     {
       "id": "DEC-08",
-      "text": "DEC-08 | **Resolved:** The IPC payment due period starts at Resident Engineer certification, not Contractor submission or Owner approval. | | DEC-09 | **Implementation detail:** Preserve separate QS Certified and RE Certified decisions, actors, times, and statuses; the exact persisted enum names may be selected in the data model without collapsing the two gates. | | DEC-10 | **Resolved:** Only the Contractor Director signs the Contractor side of the final account, together with the Owner CEO on the same version. The final-account ledger must prevent double counting of VOs, retention, advances, and already paid IPCs; Finance/QS should approve the exact reconciliation formula. | | DEC-11 | **R",
+      "text": "**Resolved:** The IPC payment due period starts at Resident Engineer certification, not Contractor submission or Owner approval.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-08",
-      "sha256": "70a095d774d10c79dd283adc415cb061cacae1a6137f91293ed79ede630678eb"
+      "sha256": "ad7202262f438348d47814244f6e152716ce2bb40030fa39f5a3bf2724dfaf89"
     },
     {
       "id": "DEC-09",
-      "text": "DEC-09 | **Implementation detail:** Preserve separate QS Certified and RE Certified decisions, actors, times, and statuses; the exact persisted enum names may be selected in the data model without collapsing the two gates. | | DEC-10 | **Resolved:** Only the Contractor Director signs the Contractor side of the final account, together with the Owner CEO on the same version. The final-account ledger must prevent double counting of VOs, retention, advances, and already paid IPCs; Finance/QS should approve the exact reconciliation formula. | | DEC-11 | **Resolved:** The Penalty Engine is required in the finished system. No charge applies without Owner approval. Consultant inspection-SLA penaltie",
+      "text": "**Implementation detail:** Preserve separate QS Certified and RE Certified decisions, actors, times, and statuses; the exact persisted enum names may be selected in the data model without collapsing the two gates.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-09",
-      "sha256": "1bd7cbb028bacb7ca1a8e72a38ad11b76783933ccb825fe6b0a63d87294281dc"
+      "sha256": "f42526fd89b069a5cf411b436078e16fdcfa6b68c2c5b7c56cc415481ff243e7"
     },
     {
       "id": "DEC-10",
-      "text": "DEC-10 | **Resolved:** Only the Contractor Director signs the Contractor side of the final account, together with the Owner CEO on the same version. The final-account ledger must prevent double counting of VOs, retention, advances, and already paid IPCs; Finance/QS should approve the exact reconciliation formula. | | DEC-11 | **Resolved:** The Penalty Engine is required in the finished system. No charge applies without Owner approval. Consultant inspection-SLA penalties reduce Consultant fees; a Contractor penalty dispute holds only that amount while the undisputed IPC proceeds. For repeated shop-drawing rejection, the first two decisions warn and the third can generate a Pending event. | | ",
+      "text": "**Resolved:** Only the Contractor Director signs the Contractor side of the final account, together with the Owner CEO on the same version. The final-account ledger must prevent double counting of VOs, retention, advances, and already paid IPCs; Finance/QS should approve the exact reconciliation formula.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-10",
-      "sha256": "79311913db697ae8da608bb3260fe86432382b553dc451a4647cc103a75bc11a"
+      "sha256": "8cea3138b42898e901efa5ec5b8a86e541acec6f3cef0481c976c6159fe0a1bc"
     },
     {
       "id": "DEC-11",
-      "text": "DEC-11 | **Resolved:** The Penalty Engine is required in the finished system. No charge applies without Owner approval. Consultant inspection-SLA penalties reduce Consultant fees; a Contractor penalty dispute holds only that amount while the undisputed IPC proceeds. For repeated shop-drawing rejection, the first two decisions warn and the third can generate a Pending event. | | DEC-12 | **Partly resolved:** Egypt is the initial jurisdiction. Identity, version, consent, and time must be evidenced for signatures. The accepted signature method, penalty enforceability, and contract wording still require review for the actual Egyptian contracts before legal-effect claims or production use. | | DE",
+      "text": "**Resolved:** The Penalty Engine is required in the finished system. No charge applies without Owner approval. Consultant inspection-SLA penalties reduce Consultant fees; a Contractor penalty dispute holds only that amount while the undisputed IPC proceeds. For repeated shop-drawing rejection, the first two decisions warn and the third can generate a Pending event.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-11",
-      "sha256": "967ec24a6dfc2a37619c9bdb07938349bfc22c922f754a2ade88e5e6ca1aa3b1"
+      "sha256": "0d0cf586da1a37f58fa46aff27c6aa014d89fdd0e861e01a1ad2341a55a43567"
     },
     {
       "id": "DEC-12",
-      "text": "DEC-12 | **Partly resolved:** Egypt is the initial jurisdiction. Identity, version, consent, and time must be evidenced for signatures. The accepted signature method, penalty enforceability, and contract wording still require review for the actual Egyptian contracts before legal-effect claims or production use. | | DEC-13 | **Resolved:** Proposed penalty rules first appear in the issued tender package before bidding. Any pre-bid change is an acknowledged addendum; the signed contract locks the operative version. | | DEC-14 | **Resolved:** Architectural concept approval is a project setting. When enabled, it is a gate before formal detailed drawing submission; otherwise the concept review is ",
+      "text": "**Partly resolved:** Egypt is the initial jurisdiction. Identity, version, consent, and time must be evidenced for signatures. The accepted signature method, penalty enforceability, and contract wording still require review for the actual Egyptian contracts before legal-effect claims or production use.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-12",
-      "sha256": "311d3326ad93cc86702813c646e5df6f0dafa4ecb2ceaa93b6e9fc98691f8fda"
+      "sha256": "2a8f93f3ed4449d00377ef405bdbb27632b5a88b6e1fb62b6f36134b6d523a76"
     },
     {
       "id": "DEC-13",
-      "text": "DEC-13 | **Resolved:** Proposed penalty rules first appear in the issued tender package before bidding. Any pre-bid change is an acknowledged addendum; the signed contract locks the operative version. | | DEC-14 | **Resolved:** Architectural concept approval is a project setting. When enabled, it is a gate before formal detailed drawing submission; otherwise the concept review is recorded without blocking submission. | | DEC-15 | **Resolved:** Owner Finance records verified external bank-transfer evidence against the IPC's approved payable amount; only full verified settlement marks it Paid. Contractor receipt confirmation is a separate event and does not gate payment status. See DEC-21 for ",
+      "text": "**Resolved:** Proposed penalty rules first appear in the issued tender package before bidding. Any pre-bid change is an acknowledged addendum; the signed contract locks the operative version.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-13",
-      "sha256": "2187ed3870c1c8d085f050ae025f0672fb1608a5245b6681cec4471c593780c3"
+      "sha256": "1151f3c49b0dd6a8856d87eabb91169c67ab2d2f3d26c6fb8f66e9f00195817a"
     },
     {
       "id": "DEC-14",
-      "text": "DEC-14 | **Resolved:** Architectural concept approval is a project setting. When enabled, it is a gate before formal detailed drawing submission; otherwise the concept review is recorded without blocking submission. | | DEC-15 | **Resolved:** Owner Finance records verified external bank-transfer evidence against the IPC's approved payable amount; only full verified settlement marks it Paid. Contractor receipt confirmation is a separate event and does not gate payment status. See DEC-21 for partial transfers. | | DEC-16 | **Resolved:** A section tender still requires all five project design disciplines to be frozen before publication. | | DEC-17 | **Resolved:** Lead Architect is a separate De",
+      "text": "**Resolved:** Architectural concept approval is a project setting. When enabled, it is a gate before formal detailed drawing submission; otherwise the concept review is recorded without blocking submission.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-14",
-      "sha256": "d955b26b1d4dd0ee2abd3a250625c265a9115e8e804f3da21693caf026c75052"
+      "sha256": "a2b9cefa9892133885920f03d3a209c2472e9541124c351ecb0ae83ae76440f9"
     },
     {
       "id": "DEC-15",
-      "text": "DEC-15 | **Resolved:** Owner Finance records verified external bank-transfer evidence against the IPC's approved payable amount; only full verified settlement marks it Paid. Contractor receipt confirmation is a separate event and does not gate payment status. See DEC-21 for partial transfers. | | DEC-16 | **Resolved:** A section tender still requires all five project design disciplines to be frozen before publication. | | DEC-17 | **Resolved:** Lead Architect is a separate Design Consultant role. It can author the assigned architectural package and read the other disciplines, but cannot edit their work without a separate discipline grant; the Document Controller formally issues transmittals.",
+      "text": "**Resolved:** Owner Finance records verified external bank-transfer evidence against the IPC's approved payable amount; only full verified settlement marks it Paid. Contractor receipt confirmation is a separate event and does not gate payment status. See DEC-21 for partial transfers.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-15",
-      "sha256": "d53579595c3cfed6d53515890abcaeff4c37087c9843acfaf6050fed15536b2f"
+      "sha256": "4f872dd619cebb7d1607c618a0f52ba5c9686056b3f929718ea959ebebff35e5"
     },
     {
       "id": "DEC-16",
-      "text": "DEC-16 | **Resolved:** A section tender still requires all five project design disciplines to be frozen before publication. | | DEC-17 | **Resolved:** Lead Architect is a separate Design Consultant role. It can author the assigned architectural package and read the other disciplines, but cannot edit their work without a separate discipline grant; the Document Controller formally issues transmittals. | | DEC-18 | **Resolved:** The designated Owner Project Manager signs the Owner side of physical site handover. | | DEC-19 | **Resolved:** An Owner administrator verifies and audits a system outage before its duration can be excluded from an inspection SLA or proposed penalty. | | DEC-20 | **Reso",
+      "text": "**Resolved:** A section tender still requires all five project design disciplines to be frozen before publication.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-16",
-      "sha256": "665dc92e7aa51b334a81c05d7cf91e26e06c97f884868fce818e461f2fccffe9"
+      "sha256": "30116f5619bc6d5bbfd40b9de37738b3114e2421e6d064f125a8e354c0cd05e7"
     },
     {
       "id": "DEC-17",
-      "text": "DEC-17 | **Resolved:** Lead Architect is a separate Design Consultant role. It can author the assigned architectural package and read the other disciplines, but cannot edit their work without a separate discipline grant; the Document Controller formally issues transmittals. | | DEC-18 | **Resolved:** The designated Owner Project Manager signs the Owner side of physical site handover. | | DEC-19 | **Resolved:** An Owner administrator verifies and audits a system outage before its duration can be excluded from an inspection SLA or proposed penalty. | | DEC-20 | **Resolved:** An active signed contract and a three-party same-version site handover unlock Phase 4 and IR submission. An approved bas",
+      "text": "**Resolved:** Lead Architect is a separate Design Consultant role. It can author the assigned architectural package and read the other disciplines, but cannot edit their work without a separate discipline grant; the Document Controller formally issues transmittals.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-17",
-      "sha256": "9ecafd19c35ea75dfda3b66bb7a05f3ce50ed9d37f116c19d4fe8fb8e962093e"
+      "sha256": "0347d9585446f877f0a40d108022f95ef2c4876a9e596e61f8bcd96bf91d22b5"
     },
     {
       "id": "DEC-18",
-      "text": "DEC-18 | **Resolved:** The designated Owner Project Manager signs the Owner side of physical site handover. | | DEC-19 | **Resolved:** An Owner administrator verifies and audits a system outage before its duration can be excluded from an inspection SLA or proposed penalty. | | DEC-20 | **Resolved:** An active signed contract and a three-party same-version site handover unlock Phase 4 and IR submission. An approved baseline programme remains required for progress comparison but is not a site or IR activation gate. | | DEC-21 | **Resolved:** Verified external bank transfers below an IPC's approved payable amount put it in Partially Paid status with cumulative verified amount and balance due. O",
+      "text": "**Resolved:** The designated Owner Project Manager signs the Owner side of physical site handover.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-18",
-      "sha256": "9c64ac15d37f26e3ad73d63bff0ca062345cafec6bc4994b25f4b91ab0d295c9"
+      "sha256": "87e64bdd64914bc0c7bd98fe5b43610a203366e34a2a879e233973c28533817d"
     },
     {
       "id": "DEC-19",
-      "text": "DEC-19 | **Resolved:** An Owner administrator verifies and audits a system outage before its duration can be excluded from an inspection SLA or proposed penalty. | | DEC-20 | **Resolved:** An active signed contract and a three-party same-version site handover unlock Phase 4 and IR submission. An approved baseline programme remains required for progress comparison but is not a site or IR activation gate. | | DEC-21 | **Resolved:** Verified external bank transfers below an IPC's approved payable amount put it in Partially Paid status with cumulative verified amount and balance due. Only full verified settlement puts it in Paid status; each transfer remains separately evidenced. | | DEC-22 | **",
+      "text": "**Resolved:** An Owner administrator verifies and audits a system outage before its duration can be excluded from an inspection SLA or proposed penalty.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-19",
-      "sha256": "3535c2082919423667ae9691958b3ced4a2f2d9569d37f2783af2b727ca3ebff"
+      "sha256": "6bcd34b284beb6f5f0ab46a766bb7da399837603dd9e48c14036925751378bda"
     },
     {
       "id": "DEC-20",
-      "text": "DEC-20 | **Resolved:** An active signed contract and a three-party same-version site handover unlock Phase 4 and IR submission. An approved baseline programme remains required for progress comparison but is not a site or IR activation gate. | | DEC-21 | **Resolved:** Verified external bank transfers below an IPC's approved payable amount put it in Partially Paid status with cumulative verified amount and balance due. Only full verified settlement puts it in Paid status; each transfer remains separately evidenced. | | DEC-22 | **Resolved target direction:** Company subscription charges and construction payments are separate. Paymob is the first provider adapter, while Geidea/Fawry remain poss",
+      "text": "**Resolved:** An active signed contract and a three-party same-version site handover unlock Phase 4 and IR submission. An approved baseline programme remains required for progress comparison but is not a site or IR activation gate.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-20",
-      "sha256": "c3ffae53a4faec97ac9429ef282b352d8002589006262a093ddd0faa316ce141"
+      "sha256": "83dd78515bb71a331b4a445baa0fdd3525aeaa48a45f91953b958bfa0e798945"
     },
     {
       "id": "DEC-21",
-      "text": "DEC-21 for partial transfers. | | DEC-16 | **Resolved:** A section tender still requires all five project design disciplines to be frozen before publication. | | DEC-17 | **Resolved:** Lead Architect is a separate Design Consultant role. It can author the assigned architectural package and read the other disciplines, but cannot edit their work without a separate discipline grant; the Document Controller formally issues transmittals. | | DEC-18 | **Resolved:** The designated Owner Project Manager signs the Owner side of physical site handover. | | DEC-19 | **Resolved:** An Owner administrator verifies and audits a system outage before its duration can be excluded from an inspection SLA or pro",
+      "text": "**Resolved:** Verified external bank transfers below an IPC's approved payable amount put it in Partially Paid status with cumulative verified amount and balance due. Only full verified settlement puts it in Paid status; each transfer remains separately evidenced.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-21",
-      "sha256": "4d7d17fbfc55a9c7d0d700605027fa018cfc39b8283532b41bd3d268d540edd1"
+      "sha256": "706ce7b95e544aafc514b499cef4e5519a17d0a02dd8601a280a1166480eb742"
     },
     {
       "id": "DEC-22",
-      "text": "DEC-22 | **Resolved target direction:** Company subscription charges and construction payments are separate. Paymob is the first provider adapter, while Geidea/Fawry remain possible future adapters. A company with both Design and Execution Consultant appointments has one subscription and separate project grants. Plan prices and limits remain configuration choices. | | DEC-23 | **Resolved target direction:** An invited bidder may qualify and bid free. Its accepted LOA remains recorded after award, while contract/site mutations require Active or Grace entitlement. A failed renewal has seven calendar days of Grace before that company's mutations become read-only; its historical evidence remains",
+      "text": "**Resolved target direction:** Company subscription charges and construction payments are separate. Paymob is the first provider adapter, while Geidea/Fawry remain possible future adapters. A company with both Design and Execution Consultant appointments has one subscription and separate project grants. Plan prices and limits remain configuration choices.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-22",
-      "sha256": "23bbe844323834689cd05b1dcd84423f56092bd2bc28a4b7d8773715daba00ba"
+      "sha256": "b4604f3068b98916f911be0bad49270f63da2b74e6c4985141342c21b4411c86"
     },
     {
       "id": "DEC-23",
-      "text": "DEC-23 | **Resolved target direction:** An invited bidder may qualify and bid free. Its accepted LOA remains recorded after award, while contract/site mutations require Active or Grace entitlement. A failed renewal has seven calendar days of Grace before that company's mutations become read-only; its historical evidence remains accessible to other authorised parties. | | DEC-24 | **Resolved target direction:** A customer login belongs to one company and may hold multiple scoped project grants. Company Billing Administrator and Platform Operator are account/platform privileges outside the 26 project roles; Platform Operator is not a customer-company member and gains no automatic project-recor",
+      "text": "**Resolved target direction:** An invited bidder may qualify and bid free. Its accepted LOA remains recorded after award, while contract/site mutations require Active or Grace entitlement. A failed renewal has seven calendar days of Grace before that company's mutations become read-only; its historical evidence remains accessible to other authorised parties.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-23",
-      "sha256": "f217d1a74b3aa547147260d3059ed87e682e06e91a92c4b0e72079635824f081"
+      "sha256": "cd499f0c072a5b665cc3b7b6271de59214fafde7ea988a38b333ac61b4dab962"
     },
     {
       "id": "DEC-24",
-      "text": "DEC-24 | **Resolved target direction:** A customer login belongs to one company and may hold multiple scoped project grants. Company Billing Administrator and Platform Operator are account/platform privileges outside the 26 project roles; Platform Operator is not a customer-company member and gains no automatic project-record access. Separation-of-duties denial overrides combined grants. | | DEC-25 | **Resolved target direction:** Original design and shop CAD files remain private and immutable. Autodesk derivatives and same-version PDF fallback are linked to the exact source revision, and access is re-authorised for each viewer or file request. | | DEC-26 | **Resolved target direction:** Tra",
+      "text": "**Resolved target direction:** A customer login belongs to one company and may hold multiple scoped project grants. Company Billing Administrator and Platform Operator are account/platform privileges outside the 26 project roles; Platform Operator is not a customer-company member and gains no automatic project-record access. Separation-of-duties denial overrides combined grants.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-24",
-      "sha256": "75eca00a052d91231fd7c0546fc700c3939ecd2307791d611ac22e69b2eabdd5"
+      "sha256": "a45bda098ee5224d5a9f187a08da2465b3334d889caf5891f4f041008a0c2e8a"
     },
     {
       "id": "DEC-25",
-      "text": "DEC-25 | **Resolved target direction:** Original design and shop CAD files remain private and immutable. Autodesk derivatives and same-version PDF fallback are linked to the exact source revision, and access is re-authorised for each viewer or file request. | | DEC-26 | **Resolved target direction:** Transactional-outbox workers deliver scoped notifications after commit with retry and deduplication. Optional direct chat begins after award for appointed teams and never substitutes for a formal record-linked decision. | **Release validation still needed:** Define the project design-review SLA duration and calendar; each contract's inspection durations, payment period, rates, caps, retention, a",
+      "text": "**Resolved target direction:** Original design and shop CAD files remain private and immutable. Autodesk derivatives and same-version PDF fallback are linked to the exact source revision, and access is re-authorised for each viewer or file request.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-25",
-      "sha256": "27097a5a99e6619910325781ea5a0142b5ac1f90480b51695245b0cdaccefafd"
+      "sha256": "cc1918244009d722d025aa506b46c932d429f78ca7a34cdca70d863bf581540b"
     },
     {
       "id": "DEC-26",
-      "text": "DEC-26 | **Resolved target direction:** Transactional-outbox workers deliver scoped notifications after commit with retry and deduplication. Optional direct chat begins after award for appointed teams and never substitutes for a formal record-linked decision. | **Release validation still needed:** Define the project design-review SLA duration and calendar; each contract's inspection durations, payment period, rates, caps, retention, and advance rules; the standard for verifying bank evidence; the Finance/QS final-account reconciliation formula; and the Egyptian signing and penalty clauses. These are explicit configuration or expert-validation items, not assumed universal values.",
+      "text": "**Resolved target direction:** Transactional-outbox workers deliver scoped notifications after commit with retry and deduplication. Optional direct chat begins after award for appointed teams and never substitutes for a formal record-linked decision.",
       "sourceRef": "01_Requirements/DECISIONS_AND_OPEN_QUESTIONS.md#DEC-26",
-      "sha256": "e48a2298e268f21918bd5a1d198cf95a6f3400cb2d862f9be81236dad76871fc"
+      "sha256": "bdf54a32e40d3379124144a9b1cb4bbafc11244b5a420bc73a6b674e46e8e817"
     }
   ],
   "taskRows": [
@@ -4092,7 +4092,8 @@
       "expected": "C creates correction plus linked new IR and no automatic NCR; D creates linked NCR; neither becomes payable until later A/B evidence.",
       "storyIds": [
         "BA-E06",
-        "BA-E07"
+        "BA-E07",
+        "BA-E17"
       ],
       "decisionIds": [],
       "sourceRef": "04_Implementation/TASK_INDEX.csv#E-03"
@@ -4743,13 +4744,47 @@
     "gates": 10
   },
   "sourceAssignedDecisionTaskLinks": {
-    "DEC-20": ["M-05", "E-01", "Q-02", "G3"],
-    "DEC-21": ["F-03", "W-06", "Q-03", "G5"],
-    "DEC-22": ["PL-11", "PL-12", "PL-13", "W-07"],
-    "DEC-23": ["PL-13", "Q-06", "G0C"],
-    "DEC-24": ["PL-02", "PL-03", "PL-04", "PL-14", "Q-07"],
-    "DEC-25": ["PL-15", "D-07", "M-06", "W-08", "Q-07"],
-    "DEC-26": ["PL-16", "PL-17", "W-09", "Q-07", "G7"]
+    "DEC-20": [
+      "M-05",
+      "E-01",
+      "Q-02",
+      "G3"
+    ],
+    "DEC-21": [
+      "F-03",
+      "W-06",
+      "Q-03"
+    ],
+    "DEC-22": [
+      "PL-11",
+      "PL-12",
+      "PL-13",
+      "W-07"
+    ],
+    "DEC-23": [
+      "PL-13",
+      "Q-06"
+    ],
+    "DEC-24": [
+      "PL-02",
+      "PL-03",
+      "PL-04",
+      "PL-14",
+      "Q-07"
+    ],
+    "DEC-25": [
+      "PL-15",
+      "D-07",
+      "M-06",
+      "W-08",
+      "Q-07"
+    ],
+    "DEC-26": [
+      "PL-16",
+      "PL-17",
+      "W-09",
+      "Q-07"
+    ]
   },
-  "snapshotFingerprint": "98ba5c5cfb68584de05e7c9fb64475f74e458489c9ec13ba182703f10999530b"
+  "snapshotFingerprint": "dddadea350d11486b21e5bbcceca8e7de221f12258dc88cab26705fc7b1f03b4"
 }

@@ -1,46 +1,80 @@
-%% PL-01 target relationship map. This is a full-target ownership inventory with
-%% partial definitions, not a complete implemented database ERD.
-%% Solid: accepted contract-only vocabulary. Dashed: proposed/later runtime.
+%% PL-01 conceptual ownership and reference map. It is a partial target model,
+%% not an implemented database ERD. No unlabeled edge asserts a SQL foreign key.
+%% Solid arrows follow accepted shared-contract vocabulary or source requirements.
+%% Dashed arrows are proposed, conditional, or require a later module contract.
 flowchart LR
-  Company[Company\nidentity/access · contract-only]
-  CustomerUser[CustomerUser\nidentity/access · contract-only]
-  PlatformPrincipal[PlatformPrincipal\nidentity · contract-only]
-  Project[Project\nidentity/project · contract-only]
-  Grant[Scoped grant\naccess-delegation · contract-only]
-  Appointment[Design/Execution appointment\nforeign reference · unresolved]
-  FileVersion[FileVersion/EvidenceRef\nworkflow-common · contract-only]
-  Audit[Audit/outbox/receipt\nworkflow/events · contract-only]
-  Notice[Company notice/route\ncommunications · contract-only]
+  Company[Company<br/>Identity-owned · contract only]
+  CustomerUser[CustomerUser<br/>Identity-owned · contract only]
+  PlatformPrincipal[PlatformPrincipal<br/>identity-owned · separate from customer company]
+  Project[Project<br/>Projects-owned · contract only]
+  Role[Role and Permission<br/>Identity-owned access vocabulary · contract only]
+  Session[Opaque Session reference<br/>identity-owned · protocol unresolved]
+  Grant[Scoped Grant<br/>Identity-owned access contract · contract only]
+  Appointment[Design/Execution Appointment<br/>foreign source reference · lifecycle unresolved]
 
-  Drawing[Drawing / Transmittal / Comment\ndesign · proposed]
-  Tender[Tender / Package / Bid / LOA\ntender · proposed]
-  Contract[Contract / Shop drawing / Handover\ncontracts · proposed]
-  Inspection[IR / Grade / NCR / RFI\nsite · proposed]
-  IPC[IPC / Transfer / Final account\npayments · proposed]
-  Penalty[Penalty rule / charge\npenalties · unresolved]
-  Subscription[Company entitlement\nsubscription · unresolved]
-  Chat[Appointed-team chat\noptional after award · unresolved]
+  FileVersion[FileVersion<br/>Controlled Evidence-owned target · PL-05 unresolved]
+  EvidenceRef[EvidenceRef<br/>shared immutable reference value · contract only]
+  SourceEffect[Committed business effect<br/>producer module-owned · contract only]
+  Audit[Audit and receipt records<br/>source-module obligations · contract only]
+  Outbox[Outbox message<br/>API table migrated; producer transaction unproved]
+  Notice[Notice, route, channel attempt<br/>communications-owned · contract only]
+  ReportingCheckpoint[Reporting consumer checkpoint<br/>Reporting-owned · target contract unresolved]
+  ReportingProjection[Metric and work-queue projection<br/>Reporting-owned · rebuildable, non-authoritative]
+  ExportJob[ExportJob / Manifest<br/>Reporting-owned · target contract unresolved]
 
-  Company -->|has 0..*| CustomerUser
-  Company -->|owns 0..*| Project
-  CustomerUser -->|receives 0..*| Grant
-  Grant -->|scopes 1| Project
-  Appointment -.->|authorizes 0..*| Grant
-  Project -.->|contains 0..*| Drawing
-  Project -.->|contains 0..*| Tender
-  Tender -.->|accepted LOA creates 0..1| Contract
-  Contract -.->|contains 0..*| Inspection
-  Inspection -.->|accepted quantity feeds 0..*| IPC
-  Tender -.->|issues 0..*| Penalty
-  Company -.->|has 0..1| Subscription
-  Contract -.->|optionally scopes 0..*| Chat
-  Drawing -->|pins 1..*| FileVersion
-  Tender -->|pins 1..*| FileVersion
-  Contract -->|pins 1..*| FileVersion
-  Inspection -->|pins 0..*| FileVersion
-  IPC -->|pins 0..*| FileVersion
-  Company -->|emits 0..*| Audit
-  Audit -->|may route 0..*| Notice
+  Drawing[Drawing / Transmittal / Comment<br/>design-owned · partial contracts]
+  Tender[Tender / Package / Bid / LOA<br/>tender-owned · partial contracts]
+  Contract[Contract / Shop drawing / Handover<br/>contracts-owned · partial contracts]
+  Inspection[IR / Grade / NCR / RFI<br/>site-owned · partial contracts]
+  IPC[IPC / installment ledger / Final account<br/>payments-owned · partial contracts]
+  Bank[External verified bank-transfer fact<br/>foreign evidence, not payments-owned bank record]
+  PenaltyRule[Issued and operative penalty-rule references<br/>tender then contracts-owned · partial]
+  PenaltyCharge[Penalty event / charge<br/>penalties-owned · unresolved]
+  Subscription[Plan / period / entitlement<br/>subscription-owned · unresolved]
+  Chat[Appointed-team chat<br/>optional after award · unresolved]
 
-  %% Foreign records stay foreign until a phase module defines them; PL-01 does
-  %% not assert storage ownership, cardinality, or implementation beyond lines above.
+  Company -->|one company for each customer login| CustomerUser
+  Company -->|Owner company reference| Project
+  CustomerUser -->|holds explicit grants| Grant
+  Grant -->|role and permission IDs| Role
+  Grant -->|company scope when selected| Company
+  Grant -->|project scope when selected| Project
+  Grant -.->|tender scope reference| Tender
+  Grant -.->|contract scope reference| Contract
+  Appointment -.->|prerequisite for applicable Consultant access| Grant
+  CustomerUser -->|may have opaque session reference| Session
+
+  Drawing -.->|project ID| Project
+  Tender -.->|project ID| Project
+  Tender -.->|frozen Design version references| Drawing
+  Contract -.->|project ID| Project
+  Contract -.->|award and LOA source references| Tender
+  Inspection -.->|contract ID| Contract
+  IPC -.->|contract ID and operative terms| Contract
+  IPC -.->|accepted quantity and IR source references| Inspection
+  Tender -->|accepted LOA prerequisite for Procurement draft| Contract
+  Drawing -->|issued drawing revision pins| EvidenceRef
+  Tender -->|issued package file pins| EvidenceRef
+  Contract -->|signed or issued version pins| EvidenceRef
+  Inspection -.->|file pins where required| EvidenceRef
+  IPC -.->|supporting file pins where required| EvidenceRef
+  EvidenceRef -.->|exact version ID and checksum; catalogue pending| FileVersion
+
+  Tender -->|issues proposed rule version before bidding| PenaltyRule
+  Contract -->|locks operative rule version| PenaltyRule
+  PenaltyRule -.->|source for approved charge, never automatic| PenaltyCharge
+  PenaltyCharge -.->|approved Contractor charge may be reserved once| IPC
+  Bank -.->|verified transfer evidence referenced by| IPC
+  Company -.->|one current entitlement; historical periods retained| Subscription
+  Tender -.->|approved award may scope chat if enabled| Chat
+  Contract -.->|resulting contract may scope chat if enabled| Chat
+
+  SourceEffect -->|same transaction requires audit/receipt| Audit
+  SourceEffect -->|same transaction requires outbox| Outbox
+  Outbox -->|consumer route may materialize| Notice
+  Notice -.->|read checks current recipient, purpose, company and source authority| SourceEffect
+  Outbox -.->|committed source identity and version| ReportingCheckpoint
+  ReportingCheckpoint -.->|rebuilds derived read models| ReportingProjection
+  ReportingProjection -.->|scoped metric and work-queue views recheck current access| Grant
+  ReportingProjection -.->|authorised snapshot input| ExportJob
+  ExportJob -.->|private output and manifest FileVersion references| FileVersion
