@@ -114,7 +114,7 @@ test("derived events reject wrong producer, source type, transition, scope, and 
   }
 });
 
-test("BA-D14/T01/T02: publication pins required tender documents and five original Design drawing issues", () => {
+test("BA-D14/T01/T02: publication pins all six original Design drawing revisions across five frozen packages", () => {
   const missing = fixture(); delete missing.facts.package.documentVersions.boq;
   assert.ok(validateTenderContracts({ overrideFixture: missing }).some((e) => e.includes("must have required property 'boq'")));
   for (const mutate of [
@@ -124,6 +124,39 @@ test("BA-D14/T01/T02: publication pins required tender documents and five origin
     (d) => { d.facts.package.designVersionRefs[0].businessVersion++; },
     (d) => { d.facts.designFreezes[0].ref.recordId = d.facts.designFreezes[1].ref.recordId; }
   ]) denial("TN-PUBLISH-ALLOWED", mutate);
+});
+
+test("Design producer membership requires every current registered revision and original full pin", () => {
+  const data = fixture();
+  const { designSource, package: tenderPackage } = data.facts;
+  assert.equal(designSource.disciplinePackages.length, 5);
+  assert.equal(designSource.drawingRegister.length, 6);
+  assert.equal(designSource.disciplinePackages[0].includedRevisions.length, 2);
+  assert.deepEqual(tenderPackage.documentVersions.drawings.map((item) => item.fileVersionId), [
+    "13000000-0000-4000-8000-000000000201", "13000000-0000-4000-8000-000000000009",
+    "13000000-0000-4000-8000-000000000102", "13000000-0000-4000-8000-000000000103",
+    "13000000-0000-4000-8000-000000000104", "13000000-0000-4000-8000-000000000105"
+  ]);
+  assert.ok(tenderPackage.documentVersions.drawings.every((item) => item.owningBusinessVersion.recordType === "design.drawing-revision" && item.scope.companyId === "30000000-0000-4000-8000-000000000001"));
+  assert.deepEqual(validateTenderContracts(), []);
+  for (const mutate of [
+    (d) => { d.facts.package.documentVersions.drawings.splice(1, 1); },
+    (d) => { d.facts.designSource.disciplinePackages[0].includedRevisions.splice(1, 1); },
+    (d) => { d.facts.designSource.drawingRegister.pop(); },
+    (d) => { d.facts.package.documentVersions.drawings[0].owningBusinessVersion.recordId = d.facts.designSource.disciplinePackages[0].ref.recordId; },
+    (d) => { d.facts.package.documentVersions.drawings[0].scope.companyId = d.facts.package.ownerCompanyId; },
+    (d) => { d.facts.package.documentVersions.drawings[0].checksumSha256 = "f".repeat(64); },
+    (d) => { d.facts.designSource.disciplinePackages[0].includedRevisions[0].revisionId = "12000000-0000-4000-8000-000000000099"; },
+    (d) => { d.facts.designSource.disciplinePackages[0].includedRevisions[1] = structuredClone(d.facts.designSource.disciplinePackages[0].includedRevisions[0]); },
+    (d) => { d.facts.designSource.disciplinePackages[0].includedRevisions[1] = structuredClone(d.facts.designSource.disciplinePackages[1].includedRevisions[0]); },
+    (d) => { d.facts.designSource.disciplinePackages[0].ref.businessVersion++; },
+    (d) => { d.transitions.find((item) => item.id === "TN-PUBLISH-ALLOWED").command.sourceRefs.pop(); }
+  ]) denial("TN-PUBLISH-ALLOWED", mutate);
+  const missingMember = fixture(); missingMember.facts.designSource.disciplinePackages[0].includedRevisions.splice(1, 1);
+  assert.ok(publicationBlockers(missingMember.facts).some((item) => item.discipline === "Architectural" && item.reason === "revision-membership-mismatch"));
+  assert.equal(projectIssuedTenderDocuments({ facts: missingMember.facts, actorId: "10000000-0000-0000-0000-000000000002" }), null);
+  const missingPin = fixture(); missingPin.facts.package.documentVersions.drawings.splice(1, 1);
+  assert.ok(publicationBlockers(missingPin.facts).some((item) => item.discipline === "Architectural" && item.reason === "drawing-pin-mismatch"));
 });
 
 test("BA-D14 AC3: publication blockers name each missing or blocked discipline and drawing condition", () => {
@@ -295,7 +328,9 @@ test("BA-T07/T08: a third-company appointed Project Director keeps Out of Scope 
 test("a read-only public projection cannot contain storage pins or sealed financial data", () => {
   const data = fixture();
   const issued = projectIssuedTenderDocuments({ facts: data.facts, actorId: "10000000-0000-0000-0000-000000000002" });
-  assert.equal(issued.documents.length, 10);
+  assert.equal(issued.documents.length, 11);
+  assert.equal(issued.documents.filter((item) => item.kind === "drawings").length, 6);
+  assert.ok(issued.documents.filter((item) => item.kind === "drawings").every((item) => item.source.revision_id && item.source.design_package_id));
   assert.equal(issued.addenda[0].changed_file_version_ids[0], data.facts.addenda[0].affectedEvidenceRefs[0].fileVersionId);
   assert.deepEqual(projectIssuedTenderDocuments({ facts: data.facts, actorId: "10000000-0000-0000-0000-000000000007" }), issued);
   assert.equal(projectIssuedTenderDocuments({ facts: data.facts, actorId: "10000000-0000-0000-0000-000000000009" }), null);
@@ -348,6 +383,13 @@ test("standalone OpenAPI examples and public projections validate; privileged fi
     const validateIssued = validator("IssuedDocuments");
     assert.equal(validateIssued(issued), true, JSON.stringify(validateIssued.errors));
     assert.equal(validateIssued({ ...issued, object_version_id: "obj:private" }), false);
+    const missingSource = structuredClone(issued); delete missingSource.documents[1].source;
+    assert.equal(validateIssued(missingSource), false);
+    const forgedSource = structuredClone(issued); forgedSource.documents[1].source.object_version_id = "obj:private";
+    assert.equal(validateIssued(forgedSource), false);
+    const validatePublish = validator("PublishTenderCommand");
+    assert.equal(validatePublish({ expected_concurrency_version: 1, business_version: 2 }), true);
+    assert.equal(validatePublish({ expected_concurrency_version: 1, business_version: 2, evidence_file_version_ids: [issued.documents[1].file_version_id] }), false);
     const validateStatus = validator("TenderStatus");
     assert.equal(validateStatus(projectTenderStatus({ facts: fixture().facts, actorId: "10000000-0000-0000-0000-000000000001" })), true);
     assert.equal(validateStatus(projectTenderStatus({ facts: fixture().facts, actorId: "10000000-0000-0000-0000-000000000002" })), true);

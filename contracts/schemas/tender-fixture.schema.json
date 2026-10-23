@@ -62,6 +62,7 @@
       "required": [
         "now",
         "package",
+        "designSource",
         "designFreezes",
         "grants",
         "registrations",
@@ -1518,6 +1519,9 @@
             },
             "additionalProperties": false
           }
+        },
+        "designSource": {
+          "$ref": "https://blueprint-authority.local/contracts/tender/v1#/$defs/DesignSource"
         }
       },
       "additionalProperties": false
