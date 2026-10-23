@@ -30,17 +30,26 @@ token fields are prohibited on public DTOs. This is a proposed engineering
 transport boundary for owner review, not a JWT/storage/provider implementation
 or approval of new HTTP operations.
 
-`phase-integration.fixture.json` is one joined synthetic all-five lineage, not
-five independent happy fixtures. It demonstrates five frozen Design sources,
-Tender package/LOA acceptance, same-version contract signatures, a three-party
-handover with a pending programme, eligible field work, Site A/B/C/D decisions,
-and verified Payments sequence/closeout guards. It retains foreign evidence's
-original scope and owning business version, demonstrates distinct owner,
-consultant, and contractor companies, and treats authoritative grants,
-project/contract/appointment records—not `ScopeRef.companyId` or event
-attribution—as the access source. The Tender penalty-rules association is an
-explicit supplied Penalties rules-version-to-issued-FileVersion boundary; it is
-not an implemented Penalty Engine. See `specs/010-phase-event-integration/` for
-the criterion coverage and runtime/product gaps.
+`phase-integration.fixture.json` is a linked synthetic lineage with one project
+and contract across its downstream records. The validator reads the actual
+Tender fixture's committed handoff, package, acceptance, and issued Penalties
+document; it rejects changed source versions and pins. The integration fixture
+supplies its own Design freeze facts, Contracts counterpart, Site decisions and
+Payments claims so their refs can be exactly joined. The standalone phase
+fixtures remain independently validated examples, with different synthetic
+IDs; a passing integration check must not be described as consuming every
+standalone phase fixture's output. Site producer events, decisions, accepted
+quantities and original shop/photo evidence are joined to three Payments claim
+inputs with explicit Payments-owned prior consumption. The issued Penalties
+FileVersion remains owned by `tender.package`; an explicit supplied Penalties
+rules-version record maps it to the contract's rule reference. No Penalty Engine
+is implemented. See `specs/010-phase-event-integration/` for criterion coverage
+and remaining source/runtime gaps.
+
+`openapi/v1.yaml` is the aggregate public description: it retains health,
+`/me`, and project reads and references every phase operation. The integration
+validator bundles all six public documents, checks each phase path, operation,
+request and response against the aggregate, and rejects duplicate operation
+IDs or public storage pins. Standalone phase documents remain separately linted.
 
 Use Node 22 or later, run `npm ci --ignore-scripts --prefix contracts`, then run `npm run lint:openapi --prefix contracts`, `node contracts/scripts/validate-workflow-common.mjs`, `node contracts/scripts/validate-contracts.mjs`, `node contracts/scripts/validate-phase-integration.mjs`, and `node --test contracts/scripts/validate-contracts.test.mjs`. The master entrypoints register the shared suite, all five phase suites, and the all-five integration suite; schema discovery is flat and duplicate `$id` values fail. `@redocly/cli` is pinned at `2.69.0` after verifying its Node `>=22.12.0 || >=20.19.0 <21.0.0` metadata against this repository's Node 22 runtime.

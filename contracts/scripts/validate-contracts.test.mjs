@@ -18,6 +18,23 @@ import "./validate-workflow-common.test.mjs";
 
 const { validateContracts } = validator;
 
+test("master entrypoints retain every independently executable contract suite", () => {
+  const runner = readFileSync(new URL("./validate-contracts.mjs", import.meta.url), "utf8");
+  const tests = readFileSync(new URL("./validate-contracts.test.mjs", import.meta.url), "utf8");
+  for (const [name, call, testFile] of [
+    ["workflow-foundation", "validateWorkflowCommon()", "validate-workflow-common.test.mjs"],
+    ["design", "validateDesign()", "validate-design.test.mjs"],
+    ["tender", "validateTenderContracts()", "validate-tender.test.mjs"],
+    ["contracts-phase", "validateContractsPhase()", "validate-contracts-phase.test.mjs"],
+    ["site", "validateSiteContracts()", "validate-site.test.mjs"],
+    ["payments-closeout", "validatePaymentsCloseoutContracts()", "validate-payments-closeout.test.mjs"],
+    ["phase-integration", "validatePhaseIntegration()", "validate-phase-integration.test.mjs"],
+  ]) {
+    assert.ok(runner.includes(`["${name}", ${call}]`), `master validator omitted ${name}`);
+    assert.ok(tests.includes(`import "./${testFile}";`), `master test omitted ${testFile}`);
+  }
+});
+
 function readIdentityProjectFixture() {
   return JSON.parse(readFileSync(new URL("../fixtures/identity-project-access.fixture.json", import.meta.url), "utf8"));
 }

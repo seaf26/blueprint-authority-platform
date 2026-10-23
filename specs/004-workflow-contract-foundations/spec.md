@@ -8,6 +8,17 @@ Define a small shared vocabulary and synthetic reference fixture for future phas
 
 - Commands carry an exact target/business reference, expected concurrency version, an evidence-reference array (empty when none applies), and an opaque retry key plus fingerprint when retry semantics are required. Actor and grant facts are fixture authority, never caller input.
 - An evidence reference binds an immutable `FileVersion` identity, opaque object version, checksum, project/company/contract/tender scope, and owning business revision. A later upload is a new file version and cannot rewrite an issued reference.
+
+The v2 command/event is an **internal normalized contract**, extended by each
+phase's closed source/transition payload and producer binding. It is not an
+HTTP request DTO. Public operations accept only application selectors and
+legitimate business inputs; the server resolves actor, current grant, source
+record/version, and complete FileVersion pins. A downstream consumer retains
+the upstream evidence's original owning revision and scope, then checks its
+own permitted project/contract relation. It must not re-parent the evidence
+to a downstream record or empty a required evidence array to make a public
+projection safe. `ScopeRef.companyId` and event attribution identify context,
+not stand-alone authority.
 - Event envelope v2 has stable identity/type/schema version, producer, exact source/version, scope, occurred/recorded time, attribution, correlation/causation, and a closed typed phase payload. It never exposes provider tokens, raw storage paths, IP/audit values, session/grant records, legal-signature claims, sealed financial values, or broad recipient lists.
 - Synthetic transitions distinguish supplied facts/inputs, expected outcome, emitted IDs, and forbidden effects. Their outcome is independently derived from the supplied facts.
 - Completed identical retries return historical result/event identity only while current source access remains; an identical completion is not rejected as stale by its own commit. The same key with different facts conflicts. A new stale command is denied.

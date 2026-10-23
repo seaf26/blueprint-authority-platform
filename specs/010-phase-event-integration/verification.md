@@ -32,7 +32,58 @@ and is pending fresh independent verification and Seaf review.
 | Public/internal transport | public selector DTO, internal v2 full pin | raw object/bucket/URL/token and event-v2 projection rejected | Proposed engineering mapping pending owner review |
 | API parity and operation identity | six public OAS documents | Redocly bundle/lint, aggregate unique operation IDs; phase suite examples | Draft/upload and adjacent authoring APIs remain unmodeled |
 
+## Individual acceptance criteria and named checks
+
+The status below is for contract and synthetic-fixture evidence only: **M** means
+the named guard is modeled, **P** means only part of the criterion is modeled,
+and **U** means no executable criterion check. The task/gate column names the
+existing backlog owner; no row marks a story or gate complete. The phase
+verification files under `specs/005`–`009` hold the adjacent criteria.
+
+| Exact source criterion | Named executable assertion | Existing task/gate | Status and remaining requirement |
+| --- | --- | --- | --- |
+| BA-D14 AC1 | Design `all five distinct frozen and approved discipline facts are needed for tender readiness`; Tender `publication derives denial for four, duplicate, mismatched, or stale freezes` | D-05/T-01, G1 | M for five-gate fact; cross-fixture producer parity under correction. |
+| BA-D14 AC2 | Tender `publication derives denial for four, duplicate, mismatched, or stale freezes` | D-05/T-01, G1 | M for section and full package; no live commit. |
+| BA-D14 AC3 | Tender `BA-D14 AC3: publication blockers name each missing or blocked discipline and drawing condition` | D-05/T-01, G1 | P: proposed blocker response only. |
+| BA-D14 AC4 | Design `all five distinct frozen and approved discipline facts are needed for tender readiness`; integration `integration refuses broken producer, scope, company, version, authority, and evidence bindings` | D-05/T-01, G1 | P: re-freeze/republication transaction absent. |
+| BA-T01 AC1 | Tender `BA-D14/T01/T02: publication pins required tender documents and five original Design drawing issues` | T-01, G1 | P: content and all original Design revision pins require corrected producer join. |
+| BA-T01 AC2 | Tender `publication derives denial for four, duplicate, mismatched, or stale freezes`; integration `the joined all-five phase lineage validates` | T-01, G1 | M as fixture gate; transaction absent. |
+| BA-T16 AC1 | Tender `BA-T16/SUB04: selected Director acceptance binds issued LOA and private Contracts handoff`; integration `integration binds actual Tender producer facts rather than a green handoff summary` | T-06/M-01, G2 | M for exact accepted source; legal acceptance/runtime absent. |
+| BA-T16 AC4 | Tender `BA-T16/SUB04: selected Director acceptance binds issued LOA and private Contracts handoff` | T-06, G2 | M for wrong actor/company/version denial. |
+| BA-M01.1 | Contracts `contracts phase requires exact inherited award facts or an explicitly reviewed difference`; integration `integration binds actual Tender producer facts rather than a green handoff summary` | M-01, G2 | P: integrated contract is a supplied counterpart, not persisted creation. |
+| BA-M01.3 | Contracts `contracts phase requires exact inherited award facts or an explicitly reviewed difference` | M-01, G2 | M for missing/declined LOA denial. |
+| BA-M02.2 | Contracts `contracts phase refuses a wrong-company or stale same-version signer`; integration `integration refuses broken producer, scope, company, version, authority, and evidence bindings` | M-01, G3 | P: signature method/legal effect absent. |
+| BA-M02.3 | Contracts `contracts phase refuses a wrong-company or stale same-version signer` | M-01, G3 | M for stale/mixed version denial. |
+| BA-M03.1 | Contracts `contracts phase binds appointment, shop revision, handover revision and controlled files`; integration `integration refuses broken producer, scope, company, version, authority, and evidence bindings` | M-01, G3 | P: effective supplied appointment; lifecycle command absent. |
+| BA-M11.2 | Contracts `site activation requires the exact authoritative handover selector and signatures`; Site `completed handover unlocks Site while the programme baseline remains pending` | M-05, G3 | M as supplied-source guard; no signature service. |
+| BA-M11.3 | Contracts `site activation requires the exact authoritative handover selector and signatures` | M-05, G3 | P: denied; named missing-party response absent. |
+| BA-M11.4 | Contracts `site activation requires the exact authoritative handover selector and signatures` | M-05, G3 | M for required revised selector; no handover write API. |
+| BA-M12.2 | Contracts `site activation requires the exact authoritative handover selector and signatures`; integration `the joined all-five phase lineage validates` | M-05, G3 | M for pending-programme contract guard. |
+| BA-E01 AC1 | Site `IR intake fails closed on missing handover party, wrong contract, ineligible drawing, revoked grant, and missing assignment` | E-01, G3 | P: request/assignment model; runtime intake absent. |
+| BA-E04 AC1 | Site `Grade B open condition and accepted quantities derive from distinct source decisions`; integration `Site outputs are consumed by exact Payments selectors, quantity state, conditions and original evidence` | E-02/F-01, G4 | M for A quantity source; persistence absent. |
+| BA-E05 AC1 | Site `Grade B open condition and accepted quantities derive from distinct source decisions`; integration `Site outputs are consumed by exact Payments selectors, quantity state, conditions and original evidence` | E-02/F-01, G4 | P: structured B condition carried; rendered work/IPC view absent. |
+| BA-E06 AC3 | Site `grade C preserves the original decision and creates no NCR`; integration `integration protects programme, inspection, payment, closeout, retry and transport decisions` | E-03, G4 | M for no automatic NCR. |
+| BA-E07 AC1 | Site `grade D retry is idempotent and cannot duplicate its linked NCR` | E-03, G4 | P: linked NCR and retry; transaction absent. |
+| BA-F01 AC1 | Payments `accepted payments/closeout supplied-facts fixture validates`; integration `Site outputs are consumed by exact Payments selectors, quantity state, conditions and original evidence` | F-01, G4 | P: exact refs, quantity, unit and original evidence; period/rate/value line absent. |
+| BA-F01 AC2 | Payments `Grade C/D, rival-contract and consumed IR quantity cannot support an IPC` | F-01, G4 | P: denial source modeled; safe UI explanation absent. |
+| BA-F01 AC3 | Payments `accepted payments/closeout supplied-facts fixture validates`; integration `Site outputs are consumed by exact Payments selectors, quantity state, conditions and original evidence` | F-01, G4 | P: B condition output, no rendered line view. |
+| BA-F02 AC3 | Payments `Grade C/D, rival-contract and consumed IR quantity cannot support an IPC`; integration `Site outputs are consumed by exact Payments selectors, quantity state, conditions and original evidence` | F-01, G4 | M for Payments-owned consumed-quantity guard. |
+| BA-F07 AC2 | Payments `the first RE certification keeps the clock origin across an identical retry` | F-02, G5 | M for clock/retry identity; due-date calculation absent. |
+| BA-F08 AC4 | Payments `closeout and penalty checks protect once-only and separate-ledger invariants` | F-03/P-07, G5 | P: held/disputed excluded; net calculation absent. |
+| BA-F09 AC2 | Payments `payment results derive from verified distinct installments and never receipt or instruction alone` | F-03, G5 | M synthetic partial/full status; bank provider absent. |
+| BA-F09 AC3 | Payments `payment results derive from verified distinct installments and never receipt or instruction alone` | F-03, G5 | M for unverified/duplicate/wrong/excess denial. |
+| BA-F14 AC3 | Payments `sequence, exact versions, grants and separation of duties fail closed` | F-07, G6 | M for same-version CEO/Director guard; signature service absent. |
+| BA-F14 AC5 | Payments `closeout and penalty checks protect once-only and separate-ledger invariants` | F-07, G6 | P: Agreed remains due, verified settlement/adjustment runtime absent. |
+| BA-PEN08 AC2 | Payments `closeout and penalty checks protect once-only and separate-ledger invariants` | P-07/F-03, G5 | M for pending/disputed/Consultant exclusion; no Penalty Engine. |
+
+P-01/T-01/M-01 still require an authoritative Penalties rules-version record mapped
+to the exact issued `tender.package` FileVersion. The Tender fixture produces the
+issued document; it does not produce the Penalties record. The integration
+fixture supplies the mapping and denies a mismatched package, file pin or rule
+reference. P-02–P-06 penalty derivation and owner decision are upstream work.
+
 ## HTTP parity boundary
+
 
 Each phase OAS accepts only its action-specific public selectors and legitimate
 business inputs. The server must resolve current actor, scoped grant,

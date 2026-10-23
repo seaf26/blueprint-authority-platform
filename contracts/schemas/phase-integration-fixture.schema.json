@@ -3,7 +3,7 @@
   "$id": "https://blueprint-authority.local/contracts/phase-integration-fixture/v1",
   "title": "PL-01 all-five phase integration fixture",
   "type": "object",
-  "required": ["schemaVersion", "synthetic", "projectId", "companies", "authority", "design", "tender", "contract", "site", "payments", "internalEventV2", "publicProjection", "openApi"],
+  "required": ["schemaVersion", "synthetic", "projectId", "companies", "authority", "design", "tender", "penalties", "contract", "site", "payments", "internalEventV2", "publicProjection"],
   "properties": {
     "schemaVersion": { "const": 1 },
     "synthetic": { "const": true },
@@ -12,12 +12,12 @@
     "authority": { "type": "object" },
     "design": { "type": "object" },
     "tender": { "type": "object" },
+    "penalties": { "type": "object", "required": ["suppliedRulesVersions"], "properties": { "suppliedRulesVersions": { "type": "array", "minItems": 1, "items": { "type": "object" } } }, "additionalProperties": false },
     "contract": { "type": "object" },
     "site": { "type": "object" },
     "payments": { "type": "object" },
-    "internalEventV2": { "type": "object" },
-    "publicProjection": { "type": "object" },
-    "openApi": { "type": "object" }
+    "internalEventV2": { "$ref": "https://blueprint-authority.local/contracts/event-envelope/v2" },
+    "publicProjection": { "type": "object", "required": ["fileVersionIds", "selectors"], "properties": { "fileVersionIds": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }, "selectors": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } } }, "additionalProperties": false }
   },
   "additionalProperties": false,
   "$defs": { "company": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } }, "additionalProperties": false } }
