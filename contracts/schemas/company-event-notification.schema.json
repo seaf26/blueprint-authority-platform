@@ -62,7 +62,14 @@
           "minLength": 1
         },
         "purpose": {
-          "$ref": "#/$defs/purpose"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/purpose"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "companyId": {
           "$ref": "#/$defs/id"

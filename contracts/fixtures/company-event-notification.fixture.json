@@ -14,12 +14,30 @@
       ]
     },
     {
+      "id": "source-access-grant",
+      "producer": "access-delegation",
+      "kind": "command",
+      "sourceId": "GRANT-ISSUE-DESIGN-VALID",
+      "requiredRouteIds": [
+        "route-access-grant-unresolved"
+      ]
+    },
+    {
       "id": "source-recovery-containment",
       "producer": "company-verification-recovery",
       "kind": "command",
       "sourceId": "command:case-containment",
       "requiredRouteIds": [
         "route-recovery-containment"
+      ]
+    },
+    {
+      "id": "source-company-access",
+      "producer": "company-verification-recovery",
+      "kind": "command",
+      "sourceId": "command:case-replacement",
+      "requiredRouteIds": [
+        "route-company-access-unresolved"
       ]
     },
     {
@@ -136,6 +154,21 @@
       "sourceFingerprint": "1d41f8f53c11ba9b8f70f649d5529d5b0631f064fae2d3e20782dd8e848d9471"
     },
     {
+      "id": "route-access-grant-unresolved",
+      "version": 1,
+      "producer": "access-delegation",
+      "eventType": "access.grant.changed",
+      "purpose": null,
+      "companyId": "company-design",
+      "state": "routing-unresolved",
+      "recipientIds": [],
+      "channels": [],
+      "syntheticSupplied": true,
+      "stableIdentity": "access-delegation:event:GRANT-ISSUE-DESIGN-VALID",
+      "eventVersion": 1,
+      "sourceFingerprint": "bf883775b748696914001e1dde0da268f6facd8e04ecef1079aa3f407b339f7c"
+    },
+    {
       "id": "route-recovery-containment",
       "version": 1,
       "producer": "company-verification-recovery",
@@ -154,6 +187,21 @@
       "stableIdentity": "company-verification-recovery:event:command:case-containment",
       "eventVersion": 1,
       "sourceFingerprint": "127c87450dcf8b62e0ca6ccb9ba73624bf710872d656968c2eea8805cfe0f183"
+    },
+    {
+      "id": "route-company-access-unresolved",
+      "version": 1,
+      "producer": "company-verification-recovery",
+      "eventType": "identity.company-access.committed",
+      "purpose": null,
+      "companyId": "company-existing",
+      "state": "routing-unresolved",
+      "recipientIds": [],
+      "channels": [],
+      "syntheticSupplied": true,
+      "stableIdentity": "company-verification-recovery:event:command:case-replacement",
+      "eventVersion": 1,
+      "sourceFingerprint": "161a45057eb51b472e92b8686d5d12eb31c111c6ee8837e12bcd4ca6672d7631"
     },
     {
       "id": "route-first-administrator",
@@ -199,7 +247,7 @@
       "version": 1,
       "producer": "session-protected-administration",
       "eventType": "session.protected-administration.authorized",
-      "purpose": "company-administration",
+      "purpose": null,
       "companyId": "company:owner-a",
       "state": "routing-unresolved",
       "recipientIds": [],
@@ -339,64 +387,84 @@
   ],
   "consumerProgress": [
     {
+      "consumerId": "company-notification/v1",
       "stableIdentity": "access-delegation:event:INVITATION-CREATE-VALID",
+      "eventVersion": 1,
       "routeId": "route-access-invitation",
       "routeVersion": 1,
       "sourceFingerprint": "1d41f8f53c11ba9b8f70f649d5529d5b0631f064fae2d3e20782dd8e848d9471",
       "state": "processed",
-      "acknowledged": true,
-      "consumerId": "company-notification/v1",
-      "eventVersion": 1
+      "acknowledged": true
     },
     {
+      "consumerId": "company-notification/v1",
+      "stableIdentity": "access-delegation:event:GRANT-ISSUE-DESIGN-VALID",
+      "eventVersion": 1,
+      "routeId": "route-access-grant-unresolved",
+      "routeVersion": 1,
+      "sourceFingerprint": "bf883775b748696914001e1dde0da268f6facd8e04ecef1079aa3f407b339f7c",
+      "state": "routing-unresolved",
+      "acknowledged": false
+    },
+    {
+      "consumerId": "company-notification/v1",
       "stableIdentity": "company-verification-recovery:event:command:case-containment",
+      "eventVersion": 1,
       "routeId": "route-recovery-containment",
       "routeVersion": 1,
       "sourceFingerprint": "127c87450dcf8b62e0ca6ccb9ba73624bf710872d656968c2eea8805cfe0f183",
       "state": "processed",
-      "acknowledged": true,
-      "consumerId": "company-notification/v1",
-      "eventVersion": 1
+      "acknowledged": true
     },
     {
+      "consumerId": "company-notification/v1",
+      "stableIdentity": "company-verification-recovery:event:command:case-replacement",
+      "eventVersion": 1,
+      "routeId": "route-company-access-unresolved",
+      "routeVersion": 1,
+      "sourceFingerprint": "161a45057eb51b472e92b8686d5d12eb31c111c6ee8837e12bcd4ca6672d7631",
+      "state": "routing-unresolved",
+      "acknowledged": false
+    },
+    {
+      "consumerId": "company-notification/v1",
       "stableIdentity": "first-administrator:event:command:activate:owner-a",
+      "eventVersion": 1,
       "routeId": "route-first-administrator",
       "routeVersion": 1,
       "sourceFingerprint": "c31cf1eb9b23030c18c10d66f3cd26f6aaf3cf6d0ed3c14a1987b5aba967fa71",
       "state": "processed",
-      "acknowledged": true,
-      "consumerId": "company-notification/v1",
-      "eventVersion": 1
+      "acknowledged": true
     },
     {
+      "consumerId": "company-notification/v1",
       "stableIdentity": "session-protected-administration:decision:ADMIN-ALLOW",
+      "eventVersion": 1,
       "routeId": "route-session-administration",
       "routeVersion": 1,
       "sourceFingerprint": "27686a757072f0503e5fdc5fdfd5fac043b3743d25ea21afd5be74336bec5a92",
       "state": "processed",
-      "acknowledged": true,
-      "consumerId": "company-notification/v1",
-      "eventVersion": 1
+      "acknowledged": true
     },
     {
+      "consumerId": "company-notification/v1",
       "stableIdentity": "session-protected-administration:decision:ADMIN-ALLOW",
+      "eventVersion": 1,
       "routeId": "route-session-administration-unresolved",
       "routeVersion": 1,
       "sourceFingerprint": "27686a757072f0503e5fdc5fdfd5fac043b3743d25ea21afd5be74336bec5a92",
       "state": "routing-unresolved",
-      "acknowledged": false,
-      "consumerId": "company-notification/v1",
-      "eventVersion": 1
+      "acknowledged": false
     },
     {
+      "consumerId": "company-notification/v1",
       "stableIdentity": "session-protected-administration:invalidation:INVALIDATE-ALLOW",
+      "eventVersion": 1,
       "routeId": "route-session-invalidation",
       "routeVersion": 1,
       "sourceFingerprint": "c94fd340750c6bea04a00bdcb98b5d7cb74589040269095801d24e314f5ceb42",
       "state": "processed",
-      "acknowledged": true,
-      "consumerId": "company-notification/v1",
-      "eventVersion": 1
+      "acknowledged": true
     }
   ],
   "notices": [
@@ -661,5 +729,60 @@
       "providerReceiptRef": "provider:accepted:invalidation",
       "outcome": "provider-accepted"
     }
-  ]
+  ],
+  "historicalGrantEvidence": {
+    "sourceId": "source-access-grant",
+    "audit": {
+      "commandId": "GRANT-ISSUE-DESIGN-VALID",
+      "actorAccountId": "account-inviter",
+      "targetAccountId": "account-design",
+      "source": {
+        "kind": "grant",
+        "id": "grant:GRANT-ISSUE-DESIGN-VALID",
+        "beforeVersion": 0,
+        "afterVersion": 1
+      },
+      "companyId": "company-design",
+      "scope": {
+        "kind": "project",
+        "companyId": "company-design",
+        "projectId": "project-1"
+      },
+      "reason": "Provide the scoped role required for the stated work.",
+      "previousScope": null,
+      "nextScope": {
+        "kind": "project",
+        "companyId": "company-design",
+        "projectId": "project-1"
+      },
+      "occurredAt": "2026-10-23T10:00:00Z",
+      "effectiveAt": "2026-10-23T10:00:00Z"
+    },
+    "outbox": {
+      "eventId": "event:GRANT-ISSUE-DESIGN-VALID",
+      "commandId": "GRANT-ISSUE-DESIGN-VALID",
+      "type": "access.grant.changed",
+      "version": 1,
+      "occurredAt": "2026-10-23T10:00:00Z",
+      "actorAccountId": "account-inviter",
+      "companyId": "company-design",
+      "scope": {
+        "kind": "project",
+        "companyId": "company-design",
+        "projectId": "project-1"
+      },
+      "source": {
+        "kind": "grant",
+        "id": "grant:GRANT-ISSUE-DESIGN-VALID",
+        "version": 1
+      },
+      "projectId": "project-1"
+    },
+    "receipt": {
+      "commandId": "GRANT-ISSUE-DESIGN-VALID",
+      "fingerprint": "5257f25b6eabc82671a7469c6a4c4d9e85d4c90febe5725fba375695e192d6c0",
+      "sourceId": "grant:GRANT-ISSUE-DESIGN-VALID",
+      "sourceVersion": 1
+    }
+  }
 }

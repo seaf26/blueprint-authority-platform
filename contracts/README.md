@@ -92,7 +92,10 @@ recipient engine or public transport. It consumes exact committed source effects
 from Access Delegation, Company Recovery, First Administrator and
 Session/Protected Administration, preserving source type/version/body and
 producer-qualified identity while projecting only an allowlisted event type and
-notice kind. Current supplied, versioned route/recipient/destination facts are
+notice kind. The committed access-grant and company-access examples enter distinct unresolved
+routes because their company notice purpose, recipients and channels are not yet
+approved; they create no notice or successful checkpoint. Supplied, versioned
+route/recipient/destination facts are
 checked independently from historical provenance. A checkpoint identifies the
 `company-notification/v1` consumer, producer-qualified event and event version,
 source fingerprint, and route ID/version; `processed` means its logical notice

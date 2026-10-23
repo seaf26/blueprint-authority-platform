@@ -54,13 +54,18 @@ export const stableCompanyEventIdentity = (producer, rawIdentity) => `${producer
 
 // This only consumes each producer's already-derived committed effect. It never
 // authorises, repeats, or replays the original producer mutation.
-export function deriveCommittedCompanyEvents(overrides = {}, historicalAccessEvidence = readJson(fixturePath).historicalAccessEvidence) {
+export function deriveCommittedCompanyEvents(overrides = {}, historicalAccessEvidence = readJson(fixturePath).historicalAccessEvidence, historicalGrantEvidence = readJson(fixturePath).historicalGrantEvidence) {
   const sources = sourceFixtures(overrides);
   const accessCommand = sources["access-delegation"].commands.find((item) => item.id === "INVITATION-CREATE-VALID");
   const access = accessCommand && deriveAccessEffect(sources["access-delegation"], accessCommand);
+  const grantCommand = sources["access-delegation"].commands.find((item) => item.id === "GRANT-ISSUE-DESIGN-VALID");
+  const accessGrant = grantCommand && deriveAccessEffect(sources["access-delegation"], grantCommand);
   const recoveryCommand = sources["company-verification-recovery"].commands.find((item) => item.id === "command:case-containment");
   const recoveryEffect = recoveryCommand && deriveRecoveryEffect(sources["company-verification-recovery"], recoveryCommand);
   const recovery = recoveryEffect && commitDerivedEffect(sources["company-verification-recovery"], recoveryEffect);
+  const companyAccessCommand = sources["company-verification-recovery"].commands.find((item) => item.id === "command:case-replacement");
+  const companyAccessEffect = companyAccessCommand && deriveRecoveryEffect(sources["company-verification-recovery"], companyAccessCommand);
+  const companyAccess = companyAccessEffect && commitDerivedEffect(sources["company-verification-recovery"], companyAccessEffect);
   const firstCommand = sources["first-administrator"].commands.find((item) => item.id === "command:activate:owner-a");
   const firstEffect = firstCommand && deriveFirstAdministratorEffect(sources["first-administrator"], firstCommand);
   const first = firstEffect && commitFirstAdministratorEffect(sources["first-administrator"], firstEffect);
@@ -72,22 +77,26 @@ export function deriveCommittedCompanyEvents(overrides = {}, historicalAccessEvi
   const invalidationCommit = invalidationEffect && commitInvalidationEffect(sources["session-protected-administration"], invalidationEffect);
 
   const events = [];
-  const accessCommitted = access && same(historicalAccessEvidence?.audit, access.audit) && same(historicalAccessEvidence?.outbox, access.outbox) && same(historicalAccessEvidence?.receipt, access.receipt);
+  const accessCommitted = access && historicalAccessEvidence?.sourceId === "source-access-invitation" && same(historicalAccessEvidence.audit, access.audit) && same(historicalAccessEvidence.outbox, access.outbox) && same(historicalAccessEvidence.receipt, access.receipt);
   if (accessCommitted) events.push(sourceEvent("access-delegation", accessCommand.id, historicalAccessEvidence.outbox, historicalAccessEvidence.outbox.eventId, historicalAccessEvidence.outbox.companyId));
+  const grantCommitted = accessGrant && historicalGrantEvidence?.sourceId === "source-access-grant" && same(historicalGrantEvidence.audit, accessGrant.audit) && same(historicalGrantEvidence.outbox, accessGrant.outbox) && same(historicalGrantEvidence.receipt, accessGrant.receipt);
+  if (grantCommitted) events.push(sourceEvent("access-delegation", grantCommand.id, historicalGrantEvidence.outbox, historicalGrantEvidence.outbox.eventId, historicalGrantEvidence.outbox.companyId));
   const recordKey = (record) => record?.commandId ?? record?.decisionId ?? record?.invalidationId;
   const oneExact = (records, expected) => records.filter((item) => recordKey(item) === recordKey(expected)).length === 1 &&
     same(records.find((item) => recordKey(item) === recordKey(expected)), expected);
   const committedOutbox = (commit, effect) => commit?.committed && oneExact(commit.fixture.outboxEvents, effect.outbox) &&
     oneExact(commit.fixture.committedAudits, effect.audit) && oneExact(commit.fixture.committedReceipts, effect.receipt) ? effect.outbox : null;
   const recoveryOutbox = committedOutbox(recovery, recoveryEffect);
+  const companyAccessOutbox = committedOutbox(companyAccess, companyAccessEffect);
   const firstOutbox = committedOutbox(first, firstEffect);
   const protectedOutbox = committedOutbox(protectedCommit, protectedEffect);
   const invalidationOutbox = committedOutbox(invalidationCommit, invalidationEffect);
   if (recoveryOutbox) events.push(sourceEvent("company-verification-recovery", recoveryCommand.id, recoveryOutbox, recoveryOutbox.eventId, recoveryOutbox.companyId));
+  if (companyAccessOutbox) events.push(sourceEvent("company-verification-recovery", companyAccessCommand.id, companyAccessOutbox, companyAccessOutbox.eventId, companyAccessOutbox.companyId));
   if (firstOutbox) events.push(sourceEvent("first-administrator", firstCommand.id, firstOutbox, firstOutbox.eventId, firstOutbox.companyId));
   if (protectedOutbox) events.push(sourceEvent("session-protected-administration", sessionDecision.id, protectedOutbox, `decision:${sessionDecision.id}`, protectedOutbox.companyId));
   if (invalidationOutbox) events.push(sourceEvent("session-protected-administration", invalidation.id, invalidationOutbox, `invalidation:${invalidation.id}`, null));
-  const capture = freezeCapture({ events, sources, effects: { access, recoveryEffect, recovery, firstEffect, first, protectedEffect, protectedCommit, invalidationEffect, invalidationCommit } });
+  const capture = freezeCapture({ events, sources, effects: { access, accessGrant, recoveryEffect, recovery, companyAccessEffect, companyAccess, firstEffect, first, protectedEffect, protectedCommit, invalidationEffect, invalidationCommit } });
   trustedCaptures.add(capture);
   return capture;
 }
@@ -124,7 +133,7 @@ function safeDestination(fixture, route, recipientId, channel) {
 
 export function deriveNotificationLedger(fixture, overrides = {}, historicalCapture) {
   if (historicalCapture && !trustedCaptures.has(historicalCapture)) throw new TypeError("historicalCapture must come from accepted producer derivation");
-  const { events, sources } = historicalCapture ?? deriveCommittedCompanyEvents(overrides, fixture.historicalAccessEvidence);
+  const { events, sources } = historicalCapture ?? deriveCommittedCompanyEvents(overrides, fixture.historicalAccessEvidence, fixture.historicalGrantEvidence);
   const progress = [];
   const notices = [];
   for (const binding of fixture.sources) {
@@ -137,7 +146,7 @@ export function deriveNotificationLedger(fixture, overrides = {}, historicalCapt
       const exact = route.producer === event.producer && route.eventType === event.type && route.eventVersion === event.version &&
         route.stableIdentity === event.stableIdentity && route.sourceFingerprint === event.sourceFingerprint && route.companyId === companyId;
       const knownRecipients = route.recipientIds.every((id) => fixture.recipients.filter((item) => item.id === id && item.companyId === route.companyId).length === 1);
-      const state = exact && route.state === "ready" && knownRecipients && route.recipientIds.length && route.channels.length ? "processed" : "routing-unresolved";
+      const state = exact && route.state === "ready" && ["company-administration", "security-warning"].includes(route.purpose) && knownRecipients && route.recipientIds.length && route.channels.length ? "processed" : "routing-unresolved";
       progress.push({ consumerId: "company-notification/v1", stableIdentity: event.stableIdentity, eventVersion: event.version, routeId: route.id, routeVersion: route.version, sourceFingerprint: event.sourceFingerprint, state, acknowledged: state === "processed" });
       if (state !== "processed") continue;
       for (const recipientId of route.recipientIds) {
@@ -200,12 +209,14 @@ export function deriveCompanyChannelDecision(fixture, noticeId, channel, histori
 
 function semanticErrors(fixture, overrides) {
   const errors = [];
-  const historicalCapture = deriveCommittedCompanyEvents(overrides, fixture.historicalAccessEvidence);
+  const historicalCapture = deriveCommittedCompanyEvents(overrides, fixture.historicalAccessEvidence, fixture.historicalGrantEvidence);
   const { events, sources, effects } = historicalCapture;
   const expected = deriveNotificationLedger(fixture, overrides, historicalCapture);
   const accessEvidence = fixture.historicalAccessEvidence;
-  if (!effects.access || !same(accessEvidence.audit, effects.access.audit) || !same(accessEvidence.outbox, effects.access.outbox) || !same(accessEvidence.receipt, effects.access.receipt)) errors.push("historicalAccessEvidence: must exactly match the source-derived access audit/outbox/receipt; committed:true is insufficient");
-  if (![effects.recovery?.committed, effects.first?.committed, effects.protectedCommit?.committed, effects.invalidationCommit?.committed].every(Boolean)) errors.push("sources: every supported producer must commit through its accepted simulator");
+  if (accessEvidence.sourceId !== "source-access-invitation" || !effects.access || !same(accessEvidence.audit, effects.access.audit) || !same(accessEvidence.outbox, effects.access.outbox) || !same(accessEvidence.receipt, effects.access.receipt)) errors.push("historicalAccessEvidence: must exactly match the source-derived access audit/outbox/receipt; committed:true is insufficient");
+  const grantEvidence = fixture.historicalGrantEvidence;
+  if (grantEvidence.sourceId !== "source-access-grant" || !effects.accessGrant || !same(grantEvidence.audit, effects.accessGrant.audit) || !same(grantEvidence.outbox, effects.accessGrant.outbox) || !same(grantEvidence.receipt, effects.accessGrant.receipt)) errors.push("historicalGrantEvidence: must exactly match the source-derived grant audit/outbox/receipt");
+  if (![effects.recovery?.committed, effects.companyAccess?.committed, effects.first?.committed, effects.protectedCommit?.committed, effects.invalidationCommit?.committed].every(Boolean)) errors.push("sources: every supported producer must commit through its accepted simulator");
   if (events.length !== fixture.sources.length) errors.push("sources: each declared source must resolve to one actual committed producer event");
   const unique = (label, keys) => { if (new Set(keys).size !== keys.length) errors.push(`${label}: duplicate or conflicting identity`); };
   unique("sources", fixture.sources.map((item) => `${item.producer}:${item.sourceId}`));
@@ -246,8 +257,8 @@ function semanticErrors(fixture, overrides) {
   for (const route of fixture.routing) {
     if (routeIds.has(route.id)) errors.push(`routing/${route.id}: duplicate rule`);
     routeIds.add(route.id);
-    if (route.state === "routing-unresolved" && (route.recipientIds.length || route.channels.length)) errors.push(`routing/${route.id}: unresolved route cannot invent recipients or channels`);
-    if (route.state === "ready" && (!route.recipientIds.length || !route.channels.length)) errors.push(`routing/${route.id}: missing mapping is unresolved, not delivered-to-nobody`);
+    if (route.state === "routing-unresolved" && (route.purpose !== null || route.recipientIds.length || route.channels.length)) errors.push(`routing/${route.id}: unresolved route cannot invent purpose, recipients or channels`);
+    if (route.state === "ready" && (!route.purpose || !route.recipientIds.length || !route.channels.length)) errors.push(`routing/${route.id}: missing mapping is unresolved, not delivered-to-nobody`);
     const matches = events.filter((event) => event.producer === route.producer && event.stableIdentity === route.stableIdentity && event.type === route.eventType && event.version === route.eventVersion && event.sourceFingerprint === route.sourceFingerprint && companyForEvent(event, fixture, sources) === route.companyId);
     if (matches.length !== 1) errors.push(`routing/${route.id}: route must bind one exact committed event, version, source payload and company`);
     if (route.state === "ready" && route.recipientIds.some((id) => fixture.recipients.filter((recipient) => recipient.id === id && recipient.companyId === route.companyId).length !== 1)) errors.push(`routing/${route.id}: missing or foreign named recipient`);

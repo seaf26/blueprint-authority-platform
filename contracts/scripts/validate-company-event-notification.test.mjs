@@ -81,11 +81,36 @@ test("all committed producer families are consumed through their actual accepted
   const { events } = deriveCommittedCompanyEvents();
   assert.deepEqual(events.map((event) => [event.producer, event.type]), [
     ["access-delegation", "access.invitation.issued"],
+    ["access-delegation", "access.grant.changed"],
     ["company-verification-recovery", "identity.security.hold.committed"],
+    ["company-verification-recovery", "identity.company-access.committed"],
     ["first-administrator", "identity.first-administrator.activated"],
     ["session-protected-administration", "session.protected-administration.authorized"],
     ["session-protected-administration", "session.targeted-invalidated"],
   ]);
+});
+
+test("grant and company-access commits enter separate unresolved routes until exact notice policy is supplied", () => {
+  const data = fixture();
+  const { events, effects } = deriveCommittedCompanyEvents();
+  assert.equal(effects.accessGrant.outbox.type, "access.grant.changed");
+  assert.equal(effects.companyAccess.committed, true);
+  assert.equal(effects.companyAccess.fixture.outboxEvents.filter((item) => item.type === "identity.company-access.committed" && item.commandId === "command:case-replacement").length, 1);
+  const selected = events.filter((item) => ["GRANT-ISSUE-DESIGN-VALID", "command:case-replacement"].includes(item.sourceId));
+  assert.deepEqual(selected.map((item) => [item.sourceId, item.type, item.companyId]), [
+    ["GRANT-ISSUE-DESIGN-VALID", "access.grant.changed", "company-design"],
+    ["command:case-replacement", "identity.company-access.committed", "company-existing"],
+  ]);
+  const ledger = deriveNotificationLedger(data);
+  assert.deepEqual(ledger.progress.filter((item) => ["route-access-grant-unresolved", "route-company-access-unresolved"].includes(item.routeId)).map((item) => [item.state, item.acknowledged]), [
+    ["routing-unresolved", false], ["routing-unresolved", false],
+  ]);
+  assert.ok(!ledger.notices.some((item) => selected.some((event) => event.stableIdentity === item.stableIdentity)));
+  const forged = fixture(); forged.historicalGrantEvidence.receipt.fingerprint = "forged";
+  assert.ok(validateCompanyEventNotification({ overrideFixture: forged }).some((error) => error.includes("historicalGrantEvidence")));
+  const rejected = JSON.parse(readFileSync(new URL("../fixtures/company-verification-recovery.fixture.json", import.meta.url), "utf8"));
+  rejected.committedReceipts.push({ caseId: "case-replacement", idempotencyKey: "idempotency:case-replacement" });
+  assert.ok(!deriveCommittedCompanyEvents({ "company-verification-recovery": rejected }).events.some((item) => item.sourceId === "command:case-replacement"));
 });
 
 test("current revocation hides content without erasing historical notices or rerunning the producer", () => {
@@ -100,7 +125,7 @@ test("retry consumes a frozen historical commit capture after the original actor
   const captured = deriveCommittedCompanyEvents();
   const changed = JSON.parse(readFileSync(new URL("../fixtures/access-delegation.fixture.json", import.meta.url), "utf8"));
   changed.commands.find((item) => item.id === "INVITATION-CREATE-VALID").actorAccountId = "account:revoked-after-commit";
-  assert.ok(!deriveCommittedCompanyEvents({ "access-delegation": changed }).events.some((item) => item.producer === "access-delegation"));
+  assert.ok(!deriveCommittedCompanyEvents({ "access-delegation": changed }).events.some((item) => item.sourceId === "INVITATION-CREATE-VALID"));
   const data = fixture();
   const original = deriveNotificationLedger(data).notices.map((item) => item.noticeId);
   assert.deepEqual(deriveNotificationLedger(data, { "access-delegation": changed }, captured).notices.map((item) => item.noticeId), original);
@@ -175,13 +200,13 @@ test("rejected or already consumed source actions do not produce committed notif
   const recovery = JSON.parse(readFileSync(new URL("../fixtures/company-verification-recovery.fixture.json", import.meta.url), "utf8"));
   const sourceCommand = recovery.commands.find((item) => item.id === "command:case-containment");
   recovery.committedReceipts.push({ caseId: sourceCommand.caseId, idempotencyKey: sourceCommand.idempotencyKey });
-  assert.ok(!deriveCommittedCompanyEvents({ "company-verification-recovery": recovery }).events.some((item) => item.producer === "company-verification-recovery"));
+  assert.ok(!deriveCommittedCompanyEvents({ "company-verification-recovery": recovery }).events.some((item) => item.sourceId === "command:case-containment"));
 });
 
 test("a conflicting preexisting producer record cannot be composed with one committed record", () => {
   const recovery = JSON.parse(readFileSync(new URL("../fixtures/company-verification-recovery.fixture.json", import.meta.url), "utf8"));
   recovery.outboxEvents = [{ eventId: "event:command:case-containment", commandId: "command:case-containment", type: "forged.other", version: 1 }];
-  assert.ok(!deriveCommittedCompanyEvents({ "company-verification-recovery": recovery }).events.some((item) => item.producer === "company-verification-recovery"));
+  assert.ok(!deriveCommittedCompanyEvents({ "company-verification-recovery": recovery }).events.some((item) => item.sourceId === "command:case-containment"));
 });
 
 test("notice interaction disclosure is bound to the requesting recipient", () => {
@@ -194,6 +219,7 @@ test("a formerly unresolved required route can recover without replacing its suc
   const data = fixture();
   const unresolved = data.routing.find((item) => item.id === "route-session-administration-unresolved");
   unresolved.state = "ready";
+  unresolved.purpose = "company-administration";
   unresolved.recipientIds = ["recipient:backup"];
   unresolved.channels = ["in-app"];
   data.recipients.push({ ...structuredClone(data.recipients.find((item) => item.id === "recipient:ada")), id: "recipient:backup" });
@@ -211,6 +237,7 @@ test("two routes for one event recipient and purpose cannot create two logical n
   const data = fixture();
   const unresolved = data.routing.find((item) => item.id === "route-session-administration-unresolved");
   unresolved.state = "ready";
+  unresolved.purpose = "company-administration";
   unresolved.recipientIds = ["recipient:ada"];
   unresolved.channels = ["in-app"];
   const derived = deriveNotificationLedger(data);

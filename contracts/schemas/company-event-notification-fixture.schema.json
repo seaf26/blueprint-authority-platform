@@ -21,7 +21,8 @@
     "unresolvedDependencies",
     "authorityFacts",
     "reconciliations",
-    "providerEvidence"
+    "providerEvidence",
+    "historicalGrantEvidence"
   ],
   "properties": {
     "fixtureId": {
@@ -39,7 +40,7 @@
     },
     "sources": {
       "type": "array",
-      "minItems": 5,
+      "minItems": 7,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -136,7 +137,7 @@
     },
     "routing": {
       "type": "array",
-      "minItems": 6,
+      "minItems": 8,
       "items": {
         "$ref": "https://blueprint-authority.local/contracts/company-event-notification/v1#/$defs/route"
       }
@@ -620,6 +621,9 @@
           }
         }
       }
+    },
+    "historicalGrantEvidence": {
+      "type": "object"
     }
   }
 }
