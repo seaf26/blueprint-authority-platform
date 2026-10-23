@@ -4,6 +4,7 @@
 
 - Accepted base: `dd162d43b4116a000705097daf177265294fa84f`.
 - Branch: `feature/pl-01-company-verification-recovery-contracts`.
+- Verified implementation SHA: `c66868177ea802aa0ce35b9394d5d14e6babe89a`.
 - Scope: additive company-case schemas/fixture/evaluator/tests, standalone and
   aggregate OpenAPI registrations, README and spec evidence only.
 
@@ -20,9 +21,8 @@
 | Accepted schema/fixture comparison from `dd162d43b4116a000705097daf177265294fa84f` | No tracked accepted schema or fixture changed; only the three new company verification/recovery schema/fixture artifacts are untracked additions before commit. |
 | Listener check | No task-owned Node listener. |
 
-The implementation commit SHA is recorded after committing the verified source;
-the evidence-only follow-up commit records that candidate without changing the
-validated contracts.
+The evidence-only follow-up commit records this verified candidate without
+changing the validated contracts.
 
 ## Limits
 
