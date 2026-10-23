@@ -9,7 +9,11 @@ const contractRoot = fileURLToPath(new URL("..", import.meta.url));
 const schemaDirectory = join(contractRoot, "schemas");
 const fixturePath = join(contractRoot, "fixtures", "grant-discipline.fixture.json");
 const fixtureSchemaId = "https://blueprint-authority.local/contracts/grant-discipline-fixture/v1";
+export const designDisciplines = Object.freeze(readJson(join(schemaDirectory, "design-discipline.schema.json")).$defs.DesignDiscipline.enum);
 const convertibleDisciplines = new Map([["Architectural", "architectural"], ["Structural", "structural"]]);
+const legacyAjv = new Ajv2020({ allErrors: true, strict: true });
+addFormats(legacyAjv);
+const validLegacyGrant = legacyAjv.compile(readJson(join(schemaDirectory, "scope-grant.schema.json")));
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, "utf8"));
@@ -42,6 +46,8 @@ export function matchesCompleteDesignGrant(fixture, { principal, project, grant,
   if (grant.scope.kind !== "project" || grant.scope.projectId !== project.id) return false;
   if (grant.context.phase !== "Design" || !grant.context.designDisciplines.includes(request.discipline)) return false;
   if (!includesRecordState(grant.restrictions.recordStates, request.recordState)) return false;
+  if (role.roleFamily === "Owner") return principal.companyId === project.ownerCompanyId;
+  if (role.roleFamily !== "Consultant") return false;
   return fixture.designAppointments.some((appointment) =>
     appointment.projectId === project.id && appointment.consultantCompanyId === principal.companyId &&
     appointment.authorisedRoleIds.includes(grant.roleId) && appointment.status === "effective" && inEffectiveRange(appointment, now));
@@ -51,7 +57,7 @@ export function findCompleteDesignGrant(fixture, authority, request) {
   const snapshot = fixture.snapshots.find((item) => item.id === authority.snapshotId);
   const principal = fixture.principals.find((item) => item.id === authority.principalId);
   const project = fixture.projects.find((item) => item.id === request.projectId);
-  if (!snapshot || !principal || !project || snapshot.principalId !== principal.id || snapshot.authorityState !== "current") return undefined;
+  if (!snapshot || !principal || !project || snapshot.principalId !== principal.id || snapshot.authorityState !== "current" || snapshot.projectionGeneration !== fixture.projectionGeneration) return undefined;
   return snapshot.grantIds
     .map((id) => fixture.grants.find((item) => item.id === id))
     .find((grant) => matchesCompleteDesignGrant(fixture, { principal, project, grant, request }));
@@ -64,9 +70,10 @@ export function deriveDesignReadOutcome(fixture, scenario) {
 // V2 remains authoritative for legacy reads. This is an explicit opt-in data
 // conversion proposal for the two vocabulary values whose meaning is unchanged.
 export function convertLegacyDesignGrant(legacyGrant) {
+  if (!validLegacyGrant(legacyGrant)) return { ok: false, reason: "unsupported-legacy-design-grant" };
   const restrictions = legacyGrant?.restrictions;
   const legacyDiscipline = restrictions?.disciplines;
-  if (!Array.isArray(restrictions?.phases) || restrictions.phases.length !== 1 || restrictions.phases[0] !== "Design" || !Array.isArray(legacyDiscipline) || legacyDiscipline.length !== 1 || !convertibleDisciplines.has(legacyDiscipline[0])) {
+  if (!Array.isArray(restrictions?.phases) || restrictions.phases.length !== 1 || restrictions.phases[0] !== "Design" || !Array.isArray(legacyDiscipline) || legacyDiscipline.length === 0 || !legacyDiscipline.every((discipline) => convertibleDisciplines.has(discipline))) {
     return { ok: false, reason: "unsupported-legacy-design-grant" };
   }
   const { restrictions: ignoredRestrictions, ...preserved } = legacyGrant;
@@ -74,7 +81,7 @@ export function convertLegacyDesignGrant(legacyGrant) {
     ok: true,
     grant: {
       ...preserved,
-      context: { phase: "Design", designDisciplines: [convertibleDisciplines.get(legacyDiscipline[0])] },
+      context: { phase: "Design", designDisciplines: legacyDiscipline.map((discipline) => convertibleDisciplines.get(discipline)) },
       restrictions: { recordStates: [...restrictions.recordStates] },
     },
   };
@@ -87,7 +94,11 @@ function checkReferences(fixture) {
   const projects = new Set(fixture.projects.map((item) => item.id));
   const roles = new Map(fixture.roles.map((item) => [item.id, item]));
   const grants = new Map(fixture.grants.map((item) => [item.id, item]));
+  for (const [name, items] of [["projects", fixture.projects], ["grants", fixture.grants], ["snapshots", fixture.snapshots]]) {
+    if (new Set(items.map((item) => item.id)).size !== items.length) errors.push(`${name}: duplicate id`);
+  }
   for (const principal of fixture.principals) if (!companies.has(principal.companyId)) errors.push(`principals/${principal.id}: unknown company`);
+  for (const project of fixture.projects) if (!companies.has(project.ownerCompanyId)) errors.push(`projects/${project.id}: unknown Owner company`);
   for (const appointment of fixture.designAppointments) {
     if (!projects.has(appointment.projectId)) errors.push(`designAppointments/${appointment.id}: unknown project`);
     if (!companies.has(appointment.consultantCompanyId)) errors.push(`designAppointments/${appointment.id}: unknown company`);
@@ -98,24 +109,34 @@ function checkReferences(fixture) {
     const principal = principals.get(grant.customerUserId);
     if (!principal || principal.companyId !== grant.companyId) errors.push(`grants/${grant.id}: principal/company mismatch`);
     if (!companies.has(grant.companyId)) errors.push(`grants/${grant.id}: unknown company`);
+    if (!principals.has(grant.grantorCustomerUserId)) errors.push(`grants/${grant.id}: unknown grantor`);
     if (!roles.has(grant.roleId)) errors.push(`grants/${grant.id}: unknown role`);
     if (grant.scope.kind === "project" && !projects.has(grant.scope.projectId)) errors.push(`grants/${grant.id}: unknown project`);
   }
   for (const snapshot of fixture.snapshots) {
     if (!principals.has(snapshot.principalId)) errors.push(`snapshots/${snapshot.id}: unknown principal`);
+    if (snapshot.projectionGeneration !== fixture.projectionGeneration) errors.push(`snapshots/${snapshot.id}: stale projection generation`);
     for (const grantId of snapshot.grantIds) if (!grants.has(grantId)) errors.push(`snapshots/${snapshot.id}: unknown grant ${grantId}`);
+  }
+  for (const apiCase of fixture.apiCases) {
+    const snapshot = fixture.snapshots.find((item) => item.id === apiCase.authority.snapshotId);
+    if (!principals.has(apiCase.authority.principalId) || !snapshot || snapshot.principalId !== apiCase.authority.principalId) errors.push(`apiCases/${apiCase.id}: principal/snapshot mismatch`);
+    if (apiCase.sourceChange && (!snapshot?.grantIds.includes(apiCase.sourceChange.revokeGrantId) || grants.get(apiCase.sourceChange.revokeGrantId)?.status !== "active" || apiCase.sourceChange.projectionGeneration <= fixture.projectionGeneration)) errors.push(`apiCases/${apiCase.id}: invalid current-grant revocation source change`);
   }
   for (const scenario of fixture.scenarios) {
     const derived = deriveDesignReadOutcome(fixture, scenario);
     if (derived !== scenario.expected.outcome) errors.push(`scenarios/${scenario.id}: derived outcome is ${derived}`);
   }
-  for (const id of ["DESIGN-ARCHITECTURAL-ALLOWED", "DESIGN-STRUCTURAL-ALLOWED", "DESIGN-MEP-ALLOWED", "DESIGN-LOW-CURRENT-ALLOWED", "DESIGN-CIVIL-ALLOWED", "DESIGN-WRONG-DISCIPLINE-DENIED", "DESIGN-WRONG-PROJECT-DENIED", "DESIGN-ABSENT-GRANT-DENIED", "DESIGN-EXPIRED-GRANT-DENIED", "DESIGN-REVOKED-GRANT-DENIED", "DESIGN-MISSING-APPOINTMENT-DENIED", "DESIGN-WRONG-COMPANY-DENIED"]) {
+  for (const id of ["DESIGN-ARCHITECTURAL-ALLOWED", "DESIGN-STRUCTURAL-ALLOWED", "DESIGN-MEP-ALLOWED", "DESIGN-LOW-CURRENT-ALLOWED", "DESIGN-CIVIL-ALLOWED", "DESIGN-OWNER-MEP-ALLOWED", "DESIGN-SECOND-PROJECT-ALLOWED", "DESIGN-WRONG-DISCIPLINE-DENIED", "DESIGN-WRONG-PROJECT-DENIED", "DESIGN-ABSENT-GRANT-DENIED", "DESIGN-EXPIRED-GRANT-DENIED", "DESIGN-REVOKED-GRANT-DENIED", "DESIGN-MISSING-APPOINTMENT-DENIED", "DESIGN-WRONG-COMPANY-DENIED"]) {
     if (!fixture.scenarios.some((scenario) => scenario.id === id)) errors.push(`scenarios: missing ${id}`);
   }
   for (const legacyCase of fixture.legacyConversionCases) {
     const converted = convertLegacyDesignGrant(legacyCase.legacyGrant);
-    if (["LEGACY-ARCHITECTURAL", "LEGACY-STRUCTURAL"].includes(legacyCase.id) && !converted.ok) errors.push(`legacyConversionCases/${legacyCase.id}: compatible conversion rejected`);
-    if (!["LEGACY-ARCHITECTURAL", "LEGACY-STRUCTURAL"].includes(legacyCase.id) && converted.ok) errors.push(`legacyConversionCases/${legacyCase.id}: unsupported conversion accepted`);
+    if (["LEGACY-ARCHITECTURAL", "LEGACY-STRUCTURAL", "LEGACY-BOTH"].includes(legacyCase.id) && !converted.ok) errors.push(`legacyConversionCases/${legacyCase.id}: compatible conversion rejected`);
+    if (!["LEGACY-ARCHITECTURAL", "LEGACY-STRUCTURAL", "LEGACY-BOTH"].includes(legacyCase.id) && converted.ok) errors.push(`legacyConversionCases/${legacyCase.id}: unsupported conversion accepted`);
+  }
+  for (const id of ["LEGACY-ARCHITECTURAL", "LEGACY-STRUCTURAL", "LEGACY-BOTH", "LEGACY-MECHANICAL", "LEGACY-ELECTRICAL", "LEGACY-PLUMBING", "LEGACY-WILDCARD", "LEGACY-MIXED"]) {
+    if (!fixture.legacyConversionCases.some((legacyCase) => legacyCase.id === id)) errors.push(`legacyConversionCases: missing ${id}`);
   }
   return errors;
 }

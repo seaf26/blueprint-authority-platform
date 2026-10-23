@@ -8,12 +8,13 @@ import { isDeepStrictEqual } from "node:util";
 
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
-import { findCompleteDesignGrant } from "./validate-grant-discipline.mjs";
+import { designDisciplines, findCompleteDesignGrant, validateGrantDiscipline } from "./validate-grant-discipline.mjs";
 
 const contractRoot = fileURLToPath(new URL("..", import.meta.url));
 const schemaDirectory = join(contractRoot, "schemas");
 const sourceFixturePath = join(contractRoot, "fixtures", "identity-project-access.fixture.json");
 const apiFixturePath = join(contractRoot, "fixtures", "identity-project-api.fixture.json");
+const designFixturePath = join(contractRoot, "fixtures", "grant-discipline.fixture.json");
 const apiFixtureSchemaId = "https://blueprint-authority.local/contracts/identity-project-api-fixture/v1";
 const redoclyCliPath = join(contractRoot, "node_modules", "@redocly", "cli", "bin", "cli.js");
 const errorByStatus = {
@@ -92,7 +93,7 @@ function checkDocument(document) {
   for (const path of ["/api/v1/projects", "/api/v1/projects/{projectId}"]) {
     const parameters = [...(document.paths?.[path]?.parameters || []), ...(document.paths?.[path]?.get?.parameters || [])];
     const designDiscipline = parameters.find((parameter) => parameter.in === "query" && parameter.name === "design_discipline");
-    if (!designDiscipline || JSON.stringify(designDiscipline.schema?.enum) !== JSON.stringify(["architectural", "structural", "mep", "low-current", "civil"])) errors.push(`OpenAPI: ${path} must expose the closed Design discipline selector`);
+    if (!designDiscipline || !isDeepStrictEqual(designDiscipline.schema?.enum, designDisciplines)) errors.push(`OpenAPI: ${path} must expose the closed Design discipline selector`);
   }
   if (!document.components?.schemas?.ApiFieldError?.properties?.field?.enum?.includes("design_discipline")) errors.push("OpenAPI: invalid Design selector needs a safe field error");
   for (const [name, fields] of [
@@ -208,7 +209,7 @@ export function validateDesignSelector(query) {
   if (query.design_discipline === undefined) return [];
   if (query.phase !== "Design") return ["design_discipline requires phase=Design"];
   if (query.discipline !== undefined) return ["design_discipline cannot be combined with discipline"];
-  if (!["architectural", "structural", "mep", "low-current", "civil"].includes(query.design_discipline)) return ["design_discipline must be an approved Design discipline"];
+  if (!designDisciplines.includes(query.design_discipline)) return ["design_discipline must be an approved Design discipline"];
   return [];
 }
 
@@ -250,6 +251,54 @@ export function derivePermittedPage(sourceFixture, authority, query) {
     .filter((project) => cursor.marker === undefined || project.id > cursor.marker);
   const data = visible.slice(0, pageSize);
   return { data, page: { item_count: data.length, next_cursor: visible.length > pageSize ? cursorFor(authority.principalId, query, pageSize, data.at(-1).id) : null } };
+}
+
+function checkDesignApiCase(sourceFixture, fixtureCase, operationRecord) {
+  const errors = [];
+  const { authority, request, response } = fixtureCase;
+  const requestErrors = validateRequest(operationRecord, request);
+  const selectorErrors = validateDesignSelector(request.query);
+  const cursorError = request.operationId === "listPermittedProjects" && request.query.cursor !== undefined
+    ? cursorMarker(sourceFixture, authority.principalId, request.query, request.query.page_size ?? 25).error : undefined;
+  const invalid = requestErrors.length > 0 || selectorErrors.length > 0 || Boolean(cursorError);
+  if (request.query.design_discipline === undefined) errors.push("new Design API case must use design_discipline");
+  if (response.body.meta?.data_as_of !== sourceFixture.clock.now || response.body.meta?.source_version !== sourceFixture.projectionGeneration) errors.push("response meta differs from current Design source facts");
+  if (invalid) {
+    const requestField = requestErrors[0]?.match(/^request\/(?:query|path)\/([^:]+)/)?.[1];
+    const field = requestErrors.length > 0
+      ? (["projectId", "phase", "discipline", "design_discipline", "cursor", "page_size"].includes(requestField) ? requestField : "request")
+      : selectorErrors.length > 0 ? "design_discipline" : "cursor";
+    const code = field === "cursor" ? "MALFORMED_CURSOR" : field === "page_size" ? "OUT_OF_RANGE" : "INVALID_VALUE";
+    if (response.status !== 400) errors.push("invalid Design request must receive 400");
+    if (!response.body.error?.field_errors?.some((item) => item.field === field && item.code === code)) errors.push(`invalid Design request must identify ${field}/${code}`);
+  } else if (request.operationId === "listPermittedProjects") {
+    const expected = derivePermittedDesignPage(sourceFixture, authority, request.query);
+    if (expected.error || response.status !== 200 || !isDeepStrictEqual(response.body.data, expected.data) || !isDeepStrictEqual(response.body.page, expected.page)) errors.push("Design project list differs from current complete-grant predicate");
+  } else {
+    const projectId = request.path.projectId;
+    const allowed = derivePermittedDesignProjectIds(sourceFixture, authority, request.query).includes(projectId);
+    const project = sourceFixture.projects.find((item) => item.id === projectId);
+    if (allowed && (response.status !== 200 || !isDeepStrictEqual(response.body.data, projectReference(project)))) errors.push("permitted Design detail differs from current project facts");
+    if (!allowed && response.status !== 404) errors.push("inaccessible Design detail must use safe 404");
+  }
+  if (response.status !== 200) {
+    const [code, message, retryable] = errorByStatus[response.status] || [];
+    if (response.body.error?.code !== code || response.body.error?.message !== message || response.body.error?.retryable !== retryable || (response.status !== 400 && "field_errors" in (response.body.error || {}))) errors.push("Design error response differs from safe mapping");
+  }
+  return errors;
+}
+
+function sourceForDesignApiCase(fixture, fixtureCase) {
+  if (!fixtureCase.sourceChange) return fixture;
+  const current = structuredClone(fixture);
+  const { revokeGrantId, projectionGeneration } = fixtureCase.sourceChange;
+  const grant = current.grants.find((item) => item.id === revokeGrantId);
+  const snapshot = current.snapshots.find((item) => item.id === fixtureCase.authority.snapshotId);
+  grant.status = "revoked";
+  grant.revokedAt = current.clock.now;
+  current.projectionGeneration = projectionGeneration;
+  snapshot.projectionGeneration = projectionGeneration;
+  return current;
 }
 
 function checkCaseSemantics(sourceFixture, fixtureCase) {
@@ -304,9 +353,12 @@ function checkCaseSemantics(sourceFixture, fixtureCase) {
   return errors;
 }
 
-export function validateApiContracts({ overrideFixture = {}, overrideDocument } = {}) {
+export function validateApiContracts({ overrideFixture = {}, overrideDesignFixture = {}, overrideDocument } = {}) {
   const apiFixture = { ...readJson(apiFixturePath), ...overrideFixture };
+  const designFixture = { ...readJson(designFixturePath), ...overrideDesignFixture };
   const errors = [];
+  const designFixtureErrors = validateGrantDiscipline({ overrideFixture: overrideDesignFixture });
+  if (designFixtureErrors.length > 0) return designFixtureErrors.map((error) => `Design source: ${error}`);
   try {
     const validateFixture = createFixtureValidator().getSchema(apiFixtureSchemaId);
     if (!validateFixture) return [`Missing schema ${apiFixtureSchemaId}`];
@@ -345,6 +397,18 @@ export function validateApiContracts({ overrideFixture = {}, overrideDocument } 
     }
     errors.push(...validateResponseBody(document, operation.operation, fixtureCase.response, fixtureCase.response.body).map((error) => `cases/${fixtureCase.id}/${error}`));
     errors.push(...checkCaseSemantics(sourceFixture, fixtureCase).map((error) => `cases/${fixtureCase.id}/${error}`));
+  }
+  const designCaseIds = new Set();
+  for (const fixtureCase of designFixture.apiCases) {
+    if (designCaseIds.has(fixtureCase.id)) errors.push(`Design API cases: duplicate ${fixtureCase.id}`);
+    designCaseIds.add(fixtureCase.id);
+    const operation = operationById(document, fixtureCase.request.operationId);
+    if (!operation) { errors.push(`Design API cases/${fixtureCase.id}: unknown operation`); continue; }
+    errors.push(...validateResponseBody(document, operation.operation, fixtureCase.response, fixtureCase.response.body).map((error) => `Design API cases/${fixtureCase.id}/${error}`));
+    errors.push(...checkDesignApiCase(sourceForDesignApiCase(designFixture, fixtureCase), fixtureCase, operation).map((error) => `Design API cases/${fixtureCase.id}/${error}`));
+  }
+  for (const id of ["API-DESIGN-LIST-CONSULTANT-FIRST", "API-DESIGN-LIST-CONSULTANT-SECOND", "API-DESIGN-LIST-REVOKED-NEXT", "API-DESIGN-DETAIL-CONSULTANT", "API-DESIGN-DETAIL-OWNER", "API-DESIGN-DETAIL-WRONG-DISCIPLINE", "API-DESIGN-DETAIL-NO-APPOINTMENT", "API-DESIGN-LIST-WRONG-PHASE", "API-DESIGN-DETAIL-CONFLICT", "API-DESIGN-LIST-WILDCARD", "API-DESIGN-LIST-FOREIGN-CURSOR", "API-DESIGN-LIST-CALLER-AUTHORITY"]) {
+    if (!designCaseIds.has(id)) errors.push(`Design API cases: missing ${id}`);
   }
   return errors;
 }
