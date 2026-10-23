@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/access-delegation/v1",
+  "title": "Access delegation contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["invitation", "nomination", "delegationAuthority", "scopedGrantCommand", "companyDomainEvent"],
+  "properties": {
+    "invitation": { "$ref": "#/$defs/invitation" },
+    "nomination": { "$ref": "#/$defs/nomination" },
+    "delegationAuthority": { "$ref": "#/$defs/delegationAuthority" },
+    "scopedGrantCommand": { "$ref": "#/$defs/scopedGrantCommand" },
+    "companyDomainEvent": { "$ref": "#/$defs/companyDomainEvent" }
+  },
+  "$defs": {
+    "id": { "type": "string", "minLength": 1 },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "companyId"],
+      "properties": {
+        "kind": { "enum": ["company", "project", "tender", "contract"] },
+        "companyId": { "$ref": "#/$defs/id" },
+        "projectId": { "$ref": "#/$defs/id" },
+        "tenderId": { "$ref": "#/$defs/id" },
+        "contractId": { "$ref": "#/$defs/id" }
+      }
+    },
+    "invitation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "companyId", "inviterAccountId", "recipientProof", "purpose", "status", "expiresAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "companyId": { "$ref": "#/$defs/id" }, "inviterAccountId": { "$ref": "#/$defs/id" },
+        "recipientProof": { "$ref": "#/$defs/id" }, "purpose": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["issued", "accepted", "superseded", "revoked", "expired"] }, "expiresAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "nomination": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "nominatorAccountId", "targetAccountId", "targetCompanyId", "projectId", "status"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "nominatorAccountId": { "$ref": "#/$defs/id" }, "targetAccountId": { "$ref": "#/$defs/id" },
+        "targetCompanyId": { "$ref": "#/$defs/id" }, "projectId": { "$ref": "#/$defs/id" }, "status": { "enum": ["requested", "accepted", "withdrawn"] }
+      }
+    },
+    "delegationAuthority": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "actorAccountId", "sourceCompanyId", "targetCompanyIds", "targetRoleIds", "scopeKinds", "status"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "actorAccountId": { "$ref": "#/$defs/id" }, "sourceCompanyId": { "$ref": "#/$defs/id" },
+        "targetCompanyIds": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/id" } },
+        "targetRoleIds": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/id" } },
+        "scopeKinds": { "type": "array", "minItems": 1, "items": { "enum": ["company", "project", "tender", "contract"] } },
+        "status": { "const": "active" }
+      }
+    },
+    "scopedGrantCommand": {
+      "type": "object", "additionalProperties": false,
+      "required": ["commandId", "type", "actorAccountId", "targetAccountId", "roleId", "scope"],
+      "properties": {
+        "commandId": { "$ref": "#/$defs/id" }, "type": { "enum": ["issue", "narrow", "revoke"] },
+        "actorAccountId": { "$ref": "#/$defs/id" }, "targetAccountId": { "$ref": "#/$defs/id" }, "roleId": { "$ref": "#/$defs/id" },
+        "scope": { "$ref": "#/$defs/scope" }
+      }
+    },
+    "companyDomainEvent": {
+      "type": "object", "additionalProperties": false,
+      "required": ["eventId", "type", "occurredAt", "actorAccountId", "companyId", "source", "version"],
+      "properties": {
+        "eventId": { "$ref": "#/$defs/id" }, "type": { "enum": ["access.invitation.accepted", "access.grant.changed"] },
+        "occurredAt": { "type": "string", "format": "date-time" }, "actorAccountId": { "$ref": "#/$defs/id" }, "companyId": { "$ref": "#/$defs/id" },
+        "source": { "type": "object", "additionalProperties": false, "required": ["kind", "id", "version"], "properties": { "kind": { "enum": ["invitation", "grant"] }, "id": { "$ref": "#/$defs/id" }, "version": { "type": "integer", "minimum": 1 } } },
+        "version": { "const": 1 }
+      }
+    }
+  }
+}

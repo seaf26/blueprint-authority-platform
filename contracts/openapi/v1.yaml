@@ -104,6 +104,12 @@ paths:
         '403': { $ref: '#/components/responses/UnsupportedPrincipal' }
         '404': { $ref: '#/components/responses/ProjectNotFound' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/companies/{companyId}/invitations:
+    $ref: './access-delegation.yaml#/paths/~1api~1v1~1companies~1{companyId}~1invitations'
+  /api/v1/companies/{companyId}/nominations:
+    $ref: './access-delegation.yaml#/paths/~1api~1v1~1companies~1{companyId}~1nominations'
+  /api/v1/access-grants/commands:
+    $ref: './access-delegation.yaml#/paths/~1api~1v1~1access-grants~1commands'
   /api/v1/contracts/{contractId}:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}'
   /api/v1/contracts/{contractId}/field-documents:

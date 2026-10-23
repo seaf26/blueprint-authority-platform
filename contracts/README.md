@@ -6,6 +6,18 @@ Foundation compatibility is explicit: `foundation-scope-grant-v1.schema.json` pr
 
 `scope-grant/v3` is additive and Design-context-only. Its closed vocabulary is `architectural`, `structural`, `mep`, `low-current`, and `civil`; `design-discipline/v1` records Plumbing only as an MEP child/package datum. V3 has no wildcard, Site-trade, child-grant, or inheritance policy. `grant-discipline.fixture.json` and `validate-grant-discipline.mjs` consume one complete current grant plus current principal, role, project, and, for Consultants, effective Design appointment facts. Owner grants require the project's Owner company. An explicit conversion preserves non-restriction fields for a valid Design-only v2 grant containing Architectural and/or Structural; it rejects Mechanical, Electrical, Plumbing, wildcard, mixed, and malformed legacy forms as a whole. It neither migrates data nor changes legacy v2 evaluation.
 
+`access-delegation/v1` is additive. It models named own-company invitations,
+external nominations, a supplied explicit Owner role/company/scope delegation
+allowlist, scoped grant issue/narrow/revoke commands and a company-capable
+domain event. It records the complete 26-role company/function catalogue and
+allowed contexts, not a permission catalogue. Invitations create/reuse only one
+company membership and no business grant; different-company identities conflict
+without being moved. Current target eligibility and consent do not block an
+authorised removal. The evaluator derives command results/effects from source
+facts and applies grant changes to the accepted v3 Design predicate. It does
+not implement JWT/SQL transactions, token/delivery/replay protocols, protected
+administrator approval, Communications adaptation or runtime concurrency.
+
 The canonical slice models Company, one-company CustomerUser, distinct PlatformPrincipal, Role, Permission, opaque Session reference, Project Owner/creator/version data, and foreign appointment/tender/contract references. A grant always declares an explicit Company, Project, Tender or Contract scope and complete discipline/phase/record-state restrictions. Missing scope is never represented as broad access. Exact record-state codes, lifecycle policy, and settings defaults remain for later contracts; the fixture's Egypt values are examples.
 
 `validate-contracts.mjs` compiles every declared schema and validates both suites. It checks references and derives the fixture's limited read outcomes and visible IDs/counts/source references from complete grants and foreign facts. The two mutation examples are labelled contract-only. It is not a JWT, SQL or production authorization engine, and fixture checks are not proof of runtime enforcement. Fixtures use no real people, company data, credentials, commercial values, or provider data.
@@ -76,4 +88,4 @@ validator bundles all six public documents, checks each phase path, operation,
 request and response against the aggregate, and rejects duplicate operation
 IDs or public storage pins. Standalone phase documents remain separately linted.
 
-Use Node 22 or later, run `npm ci --ignore-scripts --prefix contracts`, then run `npm run lint:openapi --prefix contracts`, `node contracts/scripts/validate-workflow-common.mjs`, `node contracts/scripts/validate-contracts.mjs`, `node contracts/scripts/validate-phase-integration.mjs`, and `node --test contracts/scripts/validate-contracts.test.mjs`. The master entrypoints register the shared suite, all five phase suites, and the all-five integration suite; schema discovery is flat and duplicate `$id` values fail. `@redocly/cli` is pinned at `2.69.0` after verifying its Node `>=22.12.0 || >=20.19.0 <21.0.0` metadata against this repository's Node 22 runtime.
+Use Node 22 or later, run `npm ci --ignore-scripts --prefix contracts`, then run `npm run lint:openapi --prefix contracts`, `node contracts/scripts/validate-access-delegation.mjs`, `node contracts/scripts/validate-workflow-common.mjs`, `node contracts/scripts/validate-contracts.mjs`, `node contracts/scripts/validate-phase-integration.mjs`, and `node --test contracts/scripts/validate-contracts.test.mjs`. The master entrypoints register the shared suite, access delegation, all five phase suites, and the all-five integration suite; schema discovery is flat and duplicate `$id` values fail. `@redocly/cli` is pinned at `2.69.0` after verifying its Node `>=22.12.0 || >=20.19.0 <21.0.0` metadata against this repository's Node 22 runtime.

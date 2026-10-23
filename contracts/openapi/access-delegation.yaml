@@ -1,0 +1,85 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority access delegation contract
+  version: 0.1.0-access-delegation-proposed
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Proposed invitation and scoped-grant transport only. The server resolves the
+    current actor, recipient proof, company membership, nomination, appointment,
+    participation and delegation authority. This document defines no token,
+    delivery, replay, JWT, transaction or protected-administrator protocol.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/companies/{companyId}/invitations:
+    post:
+      operationId: createOrdinaryCompanyInvitation
+      summary: Create an ordinary own-company invitation.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/InvitationCommand' } } } }
+      responses:
+        '201': { $ref: '#/components/responses/Committed' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/companies/{companyId}/nominations:
+    post:
+      operationId: nominateExternalProjectParticipant
+      summary: Nominate own-company staff for another party's project work.
+      description: Nomination is a request only and creates no project grant.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/CompanyId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NominationCommand' } } } }
+      responses:
+        '202': { $ref: '#/components/responses/Committed' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/access-grants/commands:
+    post:
+      operationId: changeScopedAccessGrant
+      summary: Issue, narrowly replace, or revoke one scoped construction-role grant.
+      description: >-
+        The server validates one complete current delegation tuple and exact source
+        facts. Removal rechecks actor authority but does not require current target
+        eligibility or consent. A committed change writes audit/outbox effects.
+      security: [ { BearerAuth: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/GrantChangeCommand' } } } }
+      responses:
+        '201': { $ref: '#/components/responses/Committed' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/GuardFailed' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  parameters:
+    CompanyId: { name: companyId, in: path, required: true, schema: { type: string, minLength: 1 } }
+  schemas:
+    InvitationCommand:
+      type: object
+      additionalProperties: false
+      required: [recipient_proof, purpose]
+      properties: { recipient_proof: { type: string, minLength: 1 }, purpose: { type: string, minLength: 1 } }
+    NominationCommand:
+      type: object
+      additionalProperties: false
+      required: [account_id, project_id]
+      properties: { account_id: { type: string, minLength: 1 }, project_id: { type: string, minLength: 1 } }
+    GrantChangeCommand:
+      type: object
+      additionalProperties: false
+      required: [type, target_account_id, role_id, scope]
+      properties:
+        type: { type: string, enum: [issue, narrow, revoke] }
+        target_account_id: { type: string, minLength: 1 }
+        role_id: { type: string, minLength: 1 }
+        scope: { type: object, additionalProperties: false, required: [kind, company_id], properties: { kind: { type: string, enum: [company, project, tender, contract] }, company_id: { type: string, minLength: 1 }, project_id: { type: string }, tender_id: { type: string }, contract_id: { type: string } } }
+    CommandResultEnvelope: { type: object, additionalProperties: false, required: [data], properties: { data: { type: object, additionalProperties: false, required: [command_id], properties: { command_id: { type: string } } } } }
+    ErrorEnvelope: { type: object, additionalProperties: false, required: [error], properties: { error: { type: string } } }
+  responses:
+    Committed: { description: Committed source-derived command result., content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
+    InvalidRequest: { description: Invalid input., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+    Forbidden: { description: Current facts do not authorise this command., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+    Conflict: { description: Identity or exact-command conflict; acceptance replay policy remains unspecified., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+    GuardFailed: { description: Current source facts do not satisfy the command guard., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }

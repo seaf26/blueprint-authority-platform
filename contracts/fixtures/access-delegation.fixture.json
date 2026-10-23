@@ -1,0 +1,99 @@
+{
+  "synthetic": true,
+  "clock": { "now": "2026-10-23T10:00:00Z" },
+  "companies": [
+    { "id": "company-owner", "functionId": "owner" },
+    { "id": "company-design", "functionId": "design-consultant" },
+    { "id": "company-contractor", "functionId": "contractor" },
+    { "id": "company-execution", "functionId": "execution-consultant" }
+  ],
+  "accounts": [
+    { "id": "account-inviter", "recipientProof": "proof-inviter", "status": "active" },
+    { "id": "account-new", "recipientProof": "proof-new", "status": "active" },
+    { "id": "account-other", "recipientProof": "proof-other", "status": "active" },
+    { "id": "account-design", "recipientProof": "proof-design", "status": "active" },
+    { "id": "account-contractor-director", "recipientProof": "proof-director", "status": "active" },
+    { "id": "account-target", "recipientProof": "proof-target", "status": "active" }
+  ],
+  "memberships": [
+    { "companyId": "company-owner", "accountId": "account-inviter", "status": "active" },
+    { "companyId": "company-design", "accountId": "account-design", "status": "active" },
+    { "companyId": "company-contractor", "accountId": "account-contractor-director", "status": "active" },
+    { "companyId": "company-execution", "accountId": "account-other", "status": "active" },
+    { "companyId": "company-design", "accountId": "account-target", "status": "inactive" }
+  ],
+  "roles": [
+    { "id": "owner-administrator", "companyFunctionId": "owner", "contexts": ["company", "project"] },
+    { "id": "owner-ceo", "companyFunctionId": "owner", "contexts": ["company", "project", "contract"] },
+    { "id": "owner-project-manager", "companyFunctionId": "owner", "contexts": ["company", "project"] },
+    { "id": "owner-procurement-manager", "companyFunctionId": "owner", "contexts": ["project", "tender", "contract"] },
+    { "id": "owner-technical-reviewer", "companyFunctionId": "owner", "contexts": ["project"] },
+    { "id": "owner-document-controller", "companyFunctionId": "owner", "contexts": ["project"] },
+    { "id": "owner-finance", "companyFunctionId": "owner", "contexts": ["project", "contract"] },
+    { "id": "owner-technical-evaluator", "companyFunctionId": "owner", "contexts": ["tender"] },
+    { "id": "owner-tender-committee-chair", "companyFunctionId": "owner", "contexts": ["tender"] },
+    { "id": "owner-tender-committee-member", "companyFunctionId": "owner", "contexts": ["tender"] },
+    { "id": "owner-auditor", "companyFunctionId": "owner", "contexts": ["project"] },
+    { "id": "design-project-director", "companyFunctionId": "design-consultant", "contexts": ["project"] },
+    { "id": "design-lead-architect", "companyFunctionId": "design-consultant", "contexts": ["project"] },
+    { "id": "design-discipline-engineer", "companyFunctionId": "design-consultant", "contexts": ["project"] },
+    { "id": "design-document-controller", "companyFunctionId": "design-consultant", "contexts": ["project"] },
+    { "id": "contractor-director", "companyFunctionId": "contractor", "contexts": ["tender", "contract"] },
+    { "id": "contractor-contracts-manager", "companyFunctionId": "contractor", "contexts": ["tender"] },
+    { "id": "contractor-estimator", "companyFunctionId": "contractor", "contexts": ["tender"] },
+    { "id": "contractor-site-manager", "companyFunctionId": "contractor", "contexts": ["contract"] },
+    { "id": "contractor-site-engineer", "companyFunctionId": "contractor", "contexts": ["contract"] },
+    { "id": "contractor-document-controller", "companyFunctionId": "contractor", "contexts": ["contract"] },
+    { "id": "execution-resident-engineer", "companyFunctionId": "execution-consultant", "contexts": ["project", "contract"] },
+    { "id": "execution-site-engineer", "companyFunctionId": "execution-consultant", "contexts": ["contract"] },
+    { "id": "execution-scheduler", "companyFunctionId": "execution-consultant", "contexts": ["contract"] },
+    { "id": "execution-document-controller", "companyFunctionId": "execution-consultant", "contexts": ["project", "contract"] },
+    { "id": "execution-quantity-surveyor", "companyFunctionId": "execution-consultant", "contexts": ["contract"] }
+  ],
+  "invitations": [
+    { "id": "invite-new", "companyId": "company-owner", "inviterAccountId": "account-inviter", "recipientProof": "proof-new", "purpose": "ordinary own-company account", "status": "issued", "expiresAt": "2026-11-01T00:00:00Z" },
+    { "id": "invite-other", "companyId": "company-owner", "inviterAccountId": "account-inviter", "recipientProof": "proof-other", "purpose": "ordinary own-company account", "status": "issued", "expiresAt": "2026-11-01T00:00:00Z" },
+    { "id": "invite-revoked", "companyId": "company-owner", "inviterAccountId": "account-inviter", "recipientProof": "proof-new", "purpose": "ordinary own-company account", "status": "revoked", "expiresAt": "2026-11-01T00:00:00Z" },
+    { "id": "invite-superseded", "companyId": "company-owner", "inviterAccountId": "account-inviter", "recipientProof": "proof-new", "purpose": "ordinary own-company account", "status": "superseded", "expiresAt": "2026-11-01T00:00:00Z" },
+    { "id": "invite-expired", "companyId": "company-owner", "inviterAccountId": "account-inviter", "recipientProof": "proof-new", "purpose": "ordinary own-company account", "status": "issued", "expiresAt": "2026-10-22T00:00:00Z" }
+  ],
+  "nominations": [
+    { "id": "nom-design", "nominatorAccountId": "account-inviter", "targetAccountId": "account-design", "targetCompanyId": "company-design", "projectId": "project-1", "status": "accepted" },
+    { "id": "nom-contractor", "nominatorAccountId": "account-inviter", "targetAccountId": "account-contractor-director", "targetCompanyId": "company-contractor", "projectId": "project-1", "status": "accepted" }
+  ],
+  "authorities": [
+    { "id": "authority-owner", "actorAccountId": "account-inviter", "sourceCompanyId": "company-owner", "targetCompanyIds": ["company-design", "company-contractor", "company-execution"], "targetRoleIds": ["design-project-director", "design-discipline-engineer", "contractor-director", "contractor-estimator", "execution-resident-engineer"], "scopeKinds": ["project", "tender", "contract"], "status": "active" }
+  ],
+  "participations": [ { "companyId": "company-contractor", "projectId": "project-1", "tenderId": "tender-1", "status": "participating" } ],
+  "appointments": [ { "companyId": "company-contractor", "projectId": "project-1", "contractId": "contract-draft", "status": "draft" } ],
+  "grants": [ { "id": "grant-existing", "accountId": "account-design", "companyId": "company-design", "roleId": "design-discipline-engineer", "scope": { "kind": "project", "companyId": "company-design", "projectId": "project-1" }, "status": "active", "actions": ["design.workspace.read", "design.comment.respond"], "historyVersion": 1 } ],
+  "commands": [
+    { "id": "INVITATION-ACCEPT-VALID", "type": "invite", "invitationId": "invite-new", "targetAccountId": "account-new", "expected": { "status": 201, "effects": { "membership": { "companyId": "company-owner", "accountId": "account-new", "operation": "created" }, "grants": [], "audit": true, "outbox": true } } },
+    { "id": "INVITATION-ACCEPT-WRONG-RECIPIENT", "type": "invite", "invitationId": "invite-new", "targetAccountId": "account-other", "expected": { "status": 403, "effects": { "membership": null, "grants": [], "audit": false, "outbox": false } } },
+    { "id": "INVITATION-ACCEPT-OTHER-COMPANY-CONFLICT", "type": "invite", "invitationId": "invite-other", "targetAccountId": "account-other", "expected": { "status": 409, "effects": { "membership": null, "grants": [], "audit": false, "outbox": false } } },
+    { "id": "INVITATION-ACCEPT-REVOKED", "type": "invite", "invitationId": "invite-revoked", "targetAccountId": "account-new", "expected": { "status": 422, "effects": { "membership": null, "grants": [], "audit": false, "outbox": false } } },
+    { "id": "INVITATION-ACCEPT-SUPERSEDED", "type": "invite", "invitationId": "invite-superseded", "targetAccountId": "account-new", "expected": { "status": 422, "effects": { "membership": null, "grants": [], "audit": false, "outbox": false } } },
+    { "id": "INVITATION-ACCEPT-EXPIRED", "type": "invite", "invitationId": "invite-expired", "targetAccountId": "account-new", "expected": { "status": 422, "effects": { "membership": null, "grants": [], "audit": false, "outbox": false } } },
+    { "id": "GRANT-ISSUE-DESIGN-VALID", "type": "issue", "actorAccountId": "account-inviter", "targetAccountId": "account-design", "roleId": "design-project-director", "scope": { "kind": "project", "companyId": "company-design", "projectId": "project-1" }, "expected": { "status": 201, "effects": { "membership": null, "grants": ["issued"], "audit": true, "outbox": true } } },
+    { "id": "GRANT-ISSUE-SELF-DENIED", "type": "issue", "actorAccountId": "account-inviter", "targetAccountId": "account-inviter", "roleId": "design-project-director", "scope": { "kind": "project", "companyId": "company-design", "projectId": "project-1" }, "expected": { "status": 403, "effects": { "membership": null, "grants": [], "audit": false, "outbox": false } } },
+    { "id": "GRANT-ISSUE-INCOMPLETE-TUPLE-DENIED", "type": "issue", "actorAccountId": "account-inviter", "targetAccountId": "account-design", "roleId": "design-project-director", "scope": { "kind": "project", "companyId": "company-design", "projectId": "project-1" }, "forceMissingAuthority": true, "expected": { "status": 403, "effects": { "membership": null, "grants": [], "audit": false, "outbox": false } } },
+    { "id": "GRANT-ISSUE-MISSING-NOMINATION-DENIED", "type": "issue", "actorAccountId": "account-inviter", "targetAccountId": "account-target", "roleId": "design-project-director", "scope": { "kind": "project", "companyId": "company-design", "projectId": "project-1" }, "expected": { "status": 403, "effects": { "membership": null, "grants": [], "audit": false, "outbox": false } } },
+    { "id": "GRANT-ISSUE-WRONG-ROLE-DENIED", "type": "issue", "actorAccountId": "account-inviter", "targetAccountId": "account-design", "roleId": "owner-ceo", "scope": { "kind": "project", "companyId": "company-design", "projectId": "project-1" }, "expected": { "status": 403, "effects": { "membership": null, "grants": [], "audit": false, "outbox": false } } },
+    { "id": "GRANT-ISSUE-TENDER-PARTICIPATION-VALID", "type": "issue", "actorAccountId": "account-inviter", "targetAccountId": "account-contractor-director", "roleId": "contractor-estimator", "scope": { "kind": "tender", "companyId": "company-contractor", "projectId": "project-1", "tenderId": "tender-1" }, "expected": { "status": 201, "effects": { "membership": null, "grants": ["issued"], "audit": true, "outbox": true } } },
+    { "id": "GRANT-ISSUE-DRAFT-CONTRACT-SIGNING-VALID", "type": "issue", "actorAccountId": "account-inviter", "targetAccountId": "account-contractor-director", "roleId": "contractor-director", "scope": { "kind": "contract", "companyId": "company-contractor", "projectId": "project-1", "contractId": "contract-draft" }, "expected": { "status": 201, "effects": { "membership": null, "grants": ["issued"], "audit": true, "outbox": true } } },
+    { "id": "GRANT-NARROW-VALID", "type": "narrow", "actorAccountId": "account-inviter", "targetAccountId": "account-design", "grantId": "grant-existing", "roleId": "design-discipline-engineer", "scope": { "kind": "project", "companyId": "company-design", "projectId": "project-1" }, "actions": ["design.workspace.read"], "expected": { "status": 201, "effects": { "membership": null, "grants": ["narrowed"], "audit": true, "outbox": true } } },
+    { "id": "GRANT-NARROW-EXPANSION-DENIED", "type": "narrow", "actorAccountId": "account-inviter", "targetAccountId": "account-design", "grantId": "grant-existing", "roleId": "design-discipline-engineer", "scope": { "kind": "project", "companyId": "company-design", "projectId": "project-1" }, "actions": ["design.workspace.read", "design.comment.respond", "design.freeze"], "expected": { "status": 422, "effects": { "membership": null, "grants": [], "audit": false, "outbox": false } } },
+    { "id": "GRANT-REVOKE-INACTIVE-TARGET-VALID", "type": "revoke", "actorAccountId": "account-inviter", "targetAccountId": "account-target", "grantId": "grant-existing", "roleId": "design-discipline-engineer", "scope": { "kind": "project", "companyId": "company-design", "projectId": "project-1" }, "expected": { "status": 201, "effects": { "membership": null, "grants": ["revoked"], "audit": true, "outbox": true } } }
+  ],
+  "designReadProofs": [
+    { "id": "DESIGN-BEFORE-ALLOWED", "change": null, "expectedOutcome": "allowed" },
+    { "id": "DESIGN-REVOKED-DENIED", "change": { "grantId": "30000000-0000-4000-8000-000000000003", "status": "revoked" }, "expectedOutcome": "denied" },
+    { "id": "DESIGN-INDEPENDENT-GRANT-ALLOWED", "change": { "grantId": "30000000-0000-4000-8000-000000000003", "status": "revoked", "independentGrant": true }, "expectedOutcome": "allowed" }
+  ],
+  "unresolvedDependencies": [
+    "Invitation token transport, lifetime, resend limit and replay response are unresolved.",
+    "Protected administrator change approval and authentication freshness remain outside this evaluator.",
+    "The Communications adapter and actual invitation delivery remain later work.",
+    "This contract does not prove JWT, SQL transactions, runtime concurrency or delivery."
+  ]
+}

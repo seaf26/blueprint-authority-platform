@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { validateApiContracts } from "./validate-api-contracts.mjs";
+import { validateAccessDelegation } from "./validate-access-delegation.mjs";
 import { validateCommunications } from "./validate-communications.mjs";
 import { validateContractsPhase } from "./validate-contracts-phase.mjs";
 import { validateDesign } from "./validate-design.mjs";
@@ -401,6 +402,7 @@ export function validateIdentityProjectContracts({ overrideFixture = {} } = {}) 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const suites = [
     ["foundation", validateContracts()],
+    ["access-delegation", validateAccessDelegation()],
     ["identity-project", validateIdentityProjectContracts()],
     ["identity-project-api", validateApiContracts()],
     ["grant-discipline", validateGrantDiscipline()],
@@ -418,6 +420,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     console.error(`Contract validation failed:\n${failures.map(([name, errors]) => `- ${name}: ${errors.join(`\n- ${name}: `)}`).join("\n")}`);
     process.exitCode = 1;
   } else {
-    console.log("Contract validation passed: foundation, identity-project, v3 grant discipline, API, workflow, every phase, Communications, and the all-five integration fixture are coherent.");
+    console.log("Contract validation passed: foundation, access delegation, identity-project, v3 grant discipline, API, workflow, every phase, Communications, and the all-five integration fixture are coherent.");
   }
 }

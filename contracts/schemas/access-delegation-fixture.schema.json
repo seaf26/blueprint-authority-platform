@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/access-delegation-fixture/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["synthetic", "clock", "companies", "accounts", "roles", "memberships", "invitations", "nominations", "authorities", "participations", "appointments", "grants", "commands", "designReadProofs", "unresolvedDependencies"],
+  "properties": {
+    "synthetic": { "const": true },
+    "clock": { "type": "object", "additionalProperties": false, "required": ["now"], "properties": { "now": { "type": "string", "format": "date-time" } } },
+    "companies": { "type": "array", "minItems": 4, "items": { "type": "object", "required": ["id", "functionId"], "properties": { "id": { "type": "string" }, "functionId": { "type": "string" } }, "additionalProperties": false } },
+    "accounts": { "type": "array", "minItems": 1, "items": { "type": "object" } },
+    "roles": { "type": "array", "minItems": 26, "items": { "type": "object" } },
+    "memberships": { "type": "array", "items": { "type": "object" } },
+    "invitations": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/access-delegation/v1#/$defs/invitation" } },
+    "nominations": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/access-delegation/v1#/$defs/nomination" } },
+    "authorities": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/access-delegation/v1#/$defs/delegationAuthority" } },
+    "participations": { "type": "array", "items": { "type": "object" } },
+    "appointments": { "type": "array", "items": { "type": "object" } },
+    "grants": { "type": "array", "items": { "type": "object" } },
+    "commands": { "type": "array", "minItems": 1, "items": { "type": "object" } },
+    "designReadProofs": { "type": "array", "minItems": 3, "items": { "type": "object" } },
+    "unresolvedDependencies": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+  }
+}
