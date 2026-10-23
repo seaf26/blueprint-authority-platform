@@ -3,22 +3,759 @@
   "$id": "https://blueprint-authority.local/contracts/access-delegation-fixture/v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["synthetic", "clock", "companies", "accounts", "roles", "memberships", "invitations", "nominations", "authorities", "participations", "appointments", "grants", "commands", "designReadProofs", "unresolvedDependencies"],
+  "required": [
+    "synthetic",
+    "clock",
+    "companies",
+    "accounts",
+    "roles",
+    "memberships",
+    "invitations",
+    "nominations",
+    "authorities",
+    "participations",
+    "appointments",
+    "grants",
+    "commands",
+    "designReadProofs",
+    "unresolvedDependencies",
+    "projects",
+    "tenders",
+    "contracts",
+    "accountCapabilities",
+    "ownerAdministrators",
+    "designAppointments",
+    "executionAppointments",
+    "designSource",
+    "apiCases",
+    "committedReceipts",
+    "actorEntitlements",
+    "organisationNominations"
+  ],
   "properties": {
-    "synthetic": { "const": true },
-    "clock": { "type": "object", "additionalProperties": false, "required": ["now"], "properties": { "now": { "type": "string", "format": "date-time" } } },
-    "companies": { "type": "array", "minItems": 4, "items": { "type": "object", "required": ["id", "functionId"], "properties": { "id": { "type": "string" }, "functionId": { "type": "string" } }, "additionalProperties": false } },
-    "accounts": { "type": "array", "minItems": 1, "items": { "type": "object" } },
-    "roles": { "type": "array", "minItems": 26, "items": { "type": "object" } },
-    "memberships": { "type": "array", "items": { "type": "object" } },
-    "invitations": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/access-delegation/v1#/$defs/invitation" } },
-    "nominations": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/access-delegation/v1#/$defs/nomination" } },
-    "authorities": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/access-delegation/v1#/$defs/delegationAuthority" } },
-    "participations": { "type": "array", "items": { "type": "object" } },
-    "appointments": { "type": "array", "items": { "type": "object" } },
-    "grants": { "type": "array", "items": { "type": "object" } },
-    "commands": { "type": "array", "minItems": 1, "items": { "type": "object" } },
-    "designReadProofs": { "type": "array", "minItems": 3, "items": { "type": "object" } },
-    "unresolvedDependencies": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+    "synthetic": {
+      "const": true
+    },
+    "clock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "now"
+      ],
+      "properties": {
+        "now": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "companies": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "functionIds"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "functionIds": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "owner",
+                "design-consultant",
+                "contractor",
+                "execution-consultant"
+              ]
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "accounts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "recipientRef",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "recipientRef": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "active",
+              "inactive",
+              "suspended"
+            ]
+          }
+        }
+      }
+    },
+    "roles": {
+      "type": "array",
+      "minItems": 26,
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/access-delegation/v1#/$defs/roleCatalogueEntry"
+      }
+    },
+    "memberships": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "companyId",
+          "accountId",
+          "status"
+        ],
+        "properties": {
+          "companyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "active",
+              "inactive"
+            ]
+          }
+        }
+      }
+    },
+    "invitations": {
+      "type": "array",
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/access-delegation/v1#/$defs/invitation"
+      }
+    },
+    "nominations": {
+      "type": "array",
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/access-delegation/v1#/$defs/nomination"
+      }
+    },
+    "authorities": {
+      "type": "array",
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/access-delegation/v1#/$defs/delegationAuthority"
+      }
+    },
+    "participations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "companyId",
+          "projectId",
+          "tenderId",
+          "status"
+        ],
+        "properties": {
+          "companyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tenderId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "participating",
+              "ended",
+              "withdrawn"
+            ]
+          }
+        }
+      }
+    },
+    "appointments": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "grants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "accountId",
+          "companyId",
+          "roleId",
+          "scope",
+          "status",
+          "actions",
+          "effectiveFrom",
+          "effectiveUntil",
+          "historyVersion"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "companyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "roleId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "$ref": "https://blueprint-authority.local/contracts/access-delegation/v1#/$defs/scope"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "revoked"
+            ]
+          },
+          "actions": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "effectiveUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "historyVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "commands": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "expected"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "enum": [
+              "invite-create",
+              "invite",
+              "nominate",
+              "issue",
+              "narrow",
+              "revoke"
+            ]
+          },
+          "expected": {
+            "$ref": "https://blueprint-authority.local/contracts/access-delegation/v1#/$defs/commandResult"
+          }
+        }
+      }
+    },
+    "designReadProofs": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "commandId",
+          "alternate",
+          "expectedOutcome"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "commandId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "alternate": {
+            "type": "boolean"
+          },
+          "expectedOutcome": {
+            "enum": [
+              "allowed",
+              "denied"
+            ]
+          }
+        }
+      }
+    },
+    "unresolvedDependencies": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "projects": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "ownerCompanyId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ownerCompanyId": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "tenders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "projectId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "contracts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "projectId",
+          "contractorCompanyId",
+          "tenderId",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "contractorCompanyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tenderId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "active",
+              "ended"
+            ]
+          }
+        }
+      }
+    },
+    "accountCapabilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accountId",
+          "companyId",
+          "capability",
+          "status"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "companyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "capability": {
+            "enum": [
+              "invite-company-user",
+              "nominate-own-staff"
+            ]
+          },
+          "status": {
+            "enum": [
+              "active",
+              "revoked"
+            ]
+          }
+        }
+      }
+    },
+    "ownerAdministrators": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accountId",
+          "companyId",
+          "status"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "companyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "active",
+              "revoked"
+            ]
+          }
+        }
+      }
+    },
+    "designAppointments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "projectId",
+          "companyId",
+          "status",
+          "effectiveFrom",
+          "effectiveUntil"
+        ],
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "companyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "effective",
+              "ended"
+            ]
+          },
+          "contractId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "effectiveUntil": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "executionAppointments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "projectId",
+          "companyId",
+          "status",
+          "effectiveFrom",
+          "effectiveUntil"
+        ],
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "companyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "effective",
+              "ended"
+            ]
+          },
+          "contractId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "effectiveUntil": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "designSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "principalId",
+        "snapshotId",
+        "request",
+        "alternateGrant"
+      ],
+      "properties": {
+        "principalId": {
+          "type": "string"
+        },
+        "snapshotId": {
+          "type": "string"
+        },
+        "request": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "projectId",
+            "discipline",
+            "recordState"
+          ],
+          "properties": {
+            "action": {
+              "type": "string"
+            },
+            "projectId": {
+              "type": "string"
+            },
+            "discipline": {
+              "type": "string"
+            },
+            "recordState": {
+              "type": "string"
+            }
+          }
+        },
+        "alternateGrant": {
+          "$ref": "https://blueprint-authority.local/contracts/scope-grant/v3"
+        }
+      }
+    },
+    "apiCases": {
+      "type": "array",
+      "minItems": 9,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "operationId",
+          "sourceCommandId",
+          "request",
+          "response"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "operationId": {
+            "type": "string"
+          },
+          "sourceCommandId": {
+            "type": "string"
+          },
+          "request": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "object"
+              },
+              "body": {
+                "type": "object"
+              }
+            }
+          },
+          "response": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "body"
+            ],
+            "properties": {
+              "status": {
+                "type": "integer"
+              },
+              "body": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "committedReceipts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "fingerprint",
+          "sourceId",
+          "sourceVersion"
+        ],
+        "properties": {
+          "commandId": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "sourceVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "actorEntitlements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accountId",
+          "status"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "current",
+              "expired-unresolved"
+            ]
+          }
+        }
+      }
+    },
+    "organisationNominations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accountId",
+          "companyId",
+          "roleId",
+          "status"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "companyId": {
+            "type": "string"
+          },
+          "roleId": {
+            "enum": [
+              "owner-ceo",
+              "owner-project-manager"
+            ]
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "withdrawn"
+            ]
+          }
+        }
+      }
+    }
   }
 }

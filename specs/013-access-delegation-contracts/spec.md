@@ -18,12 +18,16 @@ database behavior.
 - External staff nomination is a request, not authority. Grant issuance needs
   one current target-role/company/scope delegation tuple plus relevant
   nomination, tender participation, or draft-contract appointment facts.
+- One Consultant company may hold independent Design and Execution functions;
+  each role still needs its own matching appointment and delegation tuple.
 - The catalogue records all 26 distinct construction roles and their allowed
   Company, Project, Tender or Contract contexts. It is not a permission
   catalogue. Privileges and role possession alone do not administer grants.
 - Issue, demonstrable narrowing and removal retain a historical source grant;
   denied commands have no committed audit/outbox success effects. Removal
-  rechecks actor authority, not target eligibility or consent.
+  rechecks actor authority, not target eligibility or consent. Committed audits
+  bind actor, target, reason, previous/next scope, effective time and source
+  version to the outbox event.
 - A connected proof applies grant status changes to accepted v3 Design facts and
   uses its existing complete-grant predicate: revocation denies and an
   independent valid grant still permits access.
@@ -46,4 +50,4 @@ authorization, transactions, delivery or UI behavior.
 | BA-C02 AC1–5 | Complete scoped delegation tuple, current relationship facts, history-aware changes and connected v3 read proof | Partial |
 | BA-C02 AC6–7 / DEC-24 | No tuple mixing/self-grant or privilege escalation; duty denials remain outside the grant-change evaluator | Partial |
 | BA-C03 AC1–2/4–6 | Contractor participation, draft signing and independent-grant evidence without Site activation | Partial |
-| BA-C04 AC1–3 | Committed command audit/outbox declarations and denied-command no-effect rule | Partial |
+| BA-C04 AC1–3 | Source-derived audit reason, old/new scope, effective time, actor/target and source version; matched outbox; denied-command no-effect rule | Partial |

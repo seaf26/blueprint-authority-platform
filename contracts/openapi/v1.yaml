@@ -106,6 +106,8 @@ paths:
         '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/companies/{companyId}/invitations:
     $ref: './access-delegation.yaml#/paths/~1api~1v1~1companies~1{companyId}~1invitations'
+  /api/v1/companies/{companyId}/invitations/{invitationId}/acceptances:
+    $ref: './access-delegation.yaml#/paths/~1api~1v1~1companies~1{companyId}~1invitations~1{invitationId}~1acceptances'
   /api/v1/companies/{companyId}/nominations:
     $ref: './access-delegation.yaml#/paths/~1api~1v1~1companies~1{companyId}~1nominations'
   /api/v1/access-grants/commands:

@@ -4,73 +4,823 @@
   "title": "Access delegation contract",
   "type": "object",
   "additionalProperties": false,
-  "required": ["invitation", "nomination", "delegationAuthority", "scopedGrantCommand", "companyDomainEvent"],
+  "required": [
+    "invitation",
+    "nomination",
+    "delegationAuthority",
+    "scopedGrantCommand",
+    "companyDomainEvent",
+    "auditRecord",
+    "roleCatalogueEntry",
+    "accountCapability",
+    "ordinaryInvitationCreateCommand",
+    "ordinaryInvitationAcceptanceCommand",
+    "externalNominationCommand",
+    "commandResult"
+  ],
   "properties": {
-    "invitation": { "$ref": "#/$defs/invitation" },
-    "nomination": { "$ref": "#/$defs/nomination" },
-    "delegationAuthority": { "$ref": "#/$defs/delegationAuthority" },
-    "scopedGrantCommand": { "$ref": "#/$defs/scopedGrantCommand" },
-    "companyDomainEvent": { "$ref": "#/$defs/companyDomainEvent" }
+    "invitation": {
+      "$ref": "#/$defs/invitation"
+    },
+    "nomination": {
+      "$ref": "#/$defs/nomination"
+    },
+    "delegationAuthority": {
+      "$ref": "#/$defs/delegationAuthority"
+    },
+    "scopedGrantCommand": {
+      "$ref": "#/$defs/scopedGrantCommand"
+    },
+    "companyDomainEvent": {
+      "$ref": "#/$defs/companyDomainEvent"
+    },
+    "auditRecord": {
+      "$ref": "#/$defs/auditRecord"
+    },
+    "roleCatalogueEntry": {
+      "$ref": "#/$defs/roleCatalogueEntry"
+    },
+    "accountCapability": {
+      "$ref": "#/$defs/accountCapability"
+    },
+    "ordinaryInvitationCreateCommand": {
+      "$ref": "#/$defs/ordinaryInvitationCreateCommand"
+    },
+    "ordinaryInvitationAcceptanceCommand": {
+      "$ref": "#/$defs/ordinaryInvitationAcceptanceCommand"
+    },
+    "externalNominationCommand": {
+      "$ref": "#/$defs/externalNominationCommand"
+    },
+    "commandResult": {
+      "$ref": "#/$defs/commandResult"
+    }
   },
   "$defs": {
-    "id": { "type": "string", "minLength": 1 },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
     "scope": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "companyId"],
+      "required": [
+        "kind",
+        "companyId"
+      ],
       "properties": {
-        "kind": { "enum": ["company", "project", "tender", "contract"] },
-        "companyId": { "$ref": "#/$defs/id" },
-        "projectId": { "$ref": "#/$defs/id" },
-        "tenderId": { "$ref": "#/$defs/id" },
-        "contractId": { "$ref": "#/$defs/id" }
-      }
+        "kind": {
+          "enum": [
+            "company",
+            "project",
+            "tender",
+            "contract"
+          ]
+        },
+        "companyId": {
+          "$ref": "#/$defs/id"
+        },
+        "projectId": {
+          "$ref": "#/$defs/id"
+        },
+        "tenderId": {
+          "$ref": "#/$defs/id"
+        },
+        "contractId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "company"
+            },
+            "projectId": false,
+            "tenderId": false,
+            "contractId": false
+          }
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "project"
+            },
+            "tenderId": false,
+            "contractId": false
+          },
+          "required": [
+            "projectId"
+          ]
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "tender"
+            },
+            "contractId": false
+          },
+          "required": [
+            "projectId",
+            "tenderId"
+          ]
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "contract"
+            },
+            "tenderId": false
+          },
+          "required": [
+            "projectId",
+            "contractId"
+          ]
+        }
+      ]
     },
     "invitation": {
-      "type": "object", "additionalProperties": false,
-      "required": ["id", "companyId", "inviterAccountId", "recipientProof", "purpose", "status", "expiresAt"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "companyId",
+        "inviterAccountId",
+        "recipientRef",
+        "purpose",
+        "status",
+        "expiresAt",
+        "recordVersion"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" }, "companyId": { "$ref": "#/$defs/id" }, "inviterAccountId": { "$ref": "#/$defs/id" },
-        "recipientProof": { "$ref": "#/$defs/id" }, "purpose": { "type": "string", "minLength": 1 },
-        "status": { "enum": ["issued", "accepted", "superseded", "revoked", "expired"] }, "expiresAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "companyId": {
+          "$ref": "#/$defs/id"
+        },
+        "inviterAccountId": {
+          "$ref": "#/$defs/id"
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "issued",
+            "accepted",
+            "superseded",
+            "revoked",
+            "expired"
+          ]
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "recordVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "recipientRef": {
+          "$ref": "#/$defs/id"
+        }
       }
     },
     "nomination": {
-      "type": "object", "additionalProperties": false,
-      "required": ["id", "nominatorAccountId", "targetAccountId", "targetCompanyId", "projectId", "status"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "nominatorAccountId",
+        "targetAccountId",
+        "targetCompanyId",
+        "projectId",
+        "status",
+        "recordVersion"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" }, "nominatorAccountId": { "$ref": "#/$defs/id" }, "targetAccountId": { "$ref": "#/$defs/id" },
-        "targetCompanyId": { "$ref": "#/$defs/id" }, "projectId": { "$ref": "#/$defs/id" }, "status": { "enum": ["requested", "accepted", "withdrawn"] }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "nominatorAccountId": {
+          "$ref": "#/$defs/id"
+        },
+        "targetAccountId": {
+          "$ref": "#/$defs/id"
+        },
+        "targetCompanyId": {
+          "$ref": "#/$defs/id"
+        },
+        "projectId": {
+          "$ref": "#/$defs/id"
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "requested",
+            "accepted",
+            "withdrawn"
+          ]
+        },
+        "recordVersion": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     },
     "delegationAuthority": {
-      "type": "object", "additionalProperties": false,
-      "required": ["id", "actorAccountId", "sourceCompanyId", "targetCompanyIds", "targetRoleIds", "scopeKinds", "status"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "actorAccountId",
+        "ownerCompanyId",
+        "targetCompanyId",
+        "targetRoleId",
+        "scope",
+        "effectiveFrom",
+        "effectiveUntil",
+        "status"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" }, "actorAccountId": { "$ref": "#/$defs/id" }, "sourceCompanyId": { "$ref": "#/$defs/id" },
-        "targetCompanyIds": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/id" } },
-        "targetRoleIds": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/id" } },
-        "scopeKinds": { "type": "array", "minItems": 1, "items": { "enum": ["company", "project", "tender", "contract"] } },
-        "status": { "const": "active" }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "actorAccountId": {
+          "$ref": "#/$defs/id"
+        },
+        "ownerCompanyId": {
+          "$ref": "#/$defs/id"
+        },
+        "targetCompanyId": {
+          "$ref": "#/$defs/id"
+        },
+        "targetRoleId": {
+          "$ref": "#/$defs/id"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "effectiveFrom": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effectiveUntil": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "revoked"
+          ]
+        }
       }
     },
     "scopedGrantCommand": {
-      "type": "object", "additionalProperties": false,
-      "required": ["commandId", "type", "actorAccountId", "targetAccountId", "roleId", "scope"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "actorAccountId",
+        "targetAccountId",
+        "roleId",
+        "scope",
+        "grantId",
+        "reason"
+      ],
       "properties": {
-        "commandId": { "$ref": "#/$defs/id" }, "type": { "enum": ["issue", "narrow", "revoke"] },
-        "actorAccountId": { "$ref": "#/$defs/id" }, "targetAccountId": { "$ref": "#/$defs/id" }, "roleId": { "$ref": "#/$defs/id" },
-        "scope": { "$ref": "#/$defs/scope" }
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": [
+            "issue",
+            "narrow",
+            "revoke"
+          ]
+        },
+        "actorAccountId": {
+          "$ref": "#/$defs/id"
+        },
+        "targetAccountId": {
+          "$ref": "#/$defs/id"
+        },
+        "roleId": {
+          "$ref": "#/$defs/id"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "grantId": {
+          "$ref": "#/$defs/id"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "effectiveFrom": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "effectiveUntil": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expectedVersion": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "auditRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commandId",
+        "actorAccountId",
+        "targetAccountId",
+        "source",
+        "companyId",
+        "scope",
+        "occurredAt",
+        "reason",
+        "previousScope",
+        "nextScope",
+        "effectiveAt"
+      ],
+      "properties": {
+        "commandId": {
+          "$ref": "#/$defs/id"
+        },
+        "actorAccountId": {
+          "$ref": "#/$defs/id"
+        },
+        "targetAccountId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "companyId": {
+          "$ref": "#/$defs/id"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "previousScope": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/scope" }
+          ]
+        },
+        "nextScope": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/scope" }
+          ]
+        },
+        "effectiveAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "beforeVersion",
+            "afterVersion"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "invitation",
+                "nomination",
+                "grant"
+              ]
+            },
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "beforeVersion": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "afterVersion": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
       }
     },
     "companyDomainEvent": {
-      "type": "object", "additionalProperties": false,
-      "required": ["eventId", "type", "occurredAt", "actorAccountId", "companyId", "source", "version"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "commandId",
+        "type",
+        "occurredAt",
+        "actorAccountId",
+        "companyId",
+        "source",
+        "version",
+        "scope"
+      ],
       "properties": {
-        "eventId": { "$ref": "#/$defs/id" }, "type": { "enum": ["access.invitation.accepted", "access.grant.changed"] },
-        "occurredAt": { "type": "string", "format": "date-time" }, "actorAccountId": { "$ref": "#/$defs/id" }, "companyId": { "$ref": "#/$defs/id" },
-        "source": { "type": "object", "additionalProperties": false, "required": ["kind", "id", "version"], "properties": { "kind": { "enum": ["invitation", "grant"] }, "id": { "$ref": "#/$defs/id" }, "version": { "type": "integer", "minimum": 1 } } },
-        "version": { "const": 1 }
+        "eventId": {
+          "$ref": "#/$defs/id"
+        },
+        "commandId": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": [
+            "access.invitation.issued",
+            "access.invitation.accepted",
+            "access.nomination.requested",
+            "access.grant.changed"
+          ]
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actorAccountId": {
+          "$ref": "#/$defs/id"
+        },
+        "companyId": {
+          "$ref": "#/$defs/id"
+        },
+        "projectId": {
+          "$ref": "#/$defs/id"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "version"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "invitation",
+                "nomination",
+                "grant"
+              ]
+            },
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "version": {
+          "const": 1
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "enum": [
+                "access.invitation.issued",
+                "access.invitation.accepted"
+              ]
+            },
+            "projectId": false,
+            "scope": {
+              "properties": {
+                "kind": {
+                  "const": "company"
+                }
+              },
+              "type": "object"
+            },
+            "source": {
+              "properties": {
+                "kind": {
+                  "const": "invitation"
+                }
+              },
+              "type": "object"
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "access.nomination.requested"
+            },
+            "projectId": {
+              "$ref": "#/$defs/id"
+            },
+            "scope": {
+              "properties": {
+                "kind": {
+                  "const": "project"
+                }
+              },
+              "type": "object"
+            },
+            "source": {
+              "properties": {
+                "kind": {
+                  "const": "nomination"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "projectId"
+          ]
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "access.grant.changed"
+            },
+            "source": {
+              "properties": {
+                "kind": {
+                  "const": "grant"
+                }
+              },
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "roleCatalogueEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "companyFunctionId",
+        "contexts"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "companyFunctionId": {
+          "enum": [
+            "owner",
+            "design-consultant",
+            "contractor",
+            "execution-consultant"
+          ]
+        },
+        "contexts": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "company",
+              "project",
+              "tender",
+              "contract"
+            ]
+          }
+        }
+      }
+    },
+    "accountCapability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId",
+        "companyId",
+        "capability",
+        "status"
+      ],
+      "properties": {
+        "accountId": {
+          "$ref": "#/$defs/id"
+        },
+        "companyId": {
+          "$ref": "#/$defs/id"
+        },
+        "capability": {
+          "enum": [
+            "invite-company-user",
+            "nominate-own-staff"
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "revoked"
+          ]
+        }
+      }
+    },
+    "ordinaryInvitationCreateCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "actorAccountId",
+        "companyId",
+        "invitationId"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "const": "invite-create"
+        },
+        "actorAccountId": {
+          "$ref": "#/$defs/id"
+        },
+        "companyId": {
+          "$ref": "#/$defs/id"
+        },
+        "invitationId": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "ordinaryInvitationAcceptanceCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "companyId",
+        "invitationId",
+        "targetAccountId",
+        "recipientVerified"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "const": "invite"
+        },
+        "companyId": {
+          "$ref": "#/$defs/id"
+        },
+        "invitationId": {
+          "$ref": "#/$defs/id"
+        },
+        "targetAccountId": {
+          "$ref": "#/$defs/id"
+        },
+        "recipientVerified": {
+          "type": "boolean"
+        }
+      }
+    },
+    "externalNominationCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "actorAccountId",
+        "companyId",
+        "targetAccountId",
+        "projectId",
+        "nominationId",
+        "reason"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "const": "nominate"
+        },
+        "actorAccountId": {
+          "$ref": "#/$defs/id"
+        },
+        "companyId": {
+          "$ref": "#/$defs/id"
+        },
+        "targetAccountId": {
+          "$ref": "#/$defs/id"
+        },
+        "projectId": {
+          "$ref": "#/$defs/id"
+        },
+        "nominationId": {
+          "$ref": "#/$defs/id"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "commandResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "effects"
+      ],
+      "properties": {
+        "status": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 599
+        },
+        "effects": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "membership",
+            "grants",
+            "audit",
+            "outbox"
+          ],
+          "properties": {
+            "membership": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "companyId",
+                    "accountId",
+                    "operation"
+                  ],
+                  "properties": {
+                    "companyId": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "accountId": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "operation": {
+                      "enum": [
+                        "created",
+                        "reused"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "grants": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "issued",
+                  "narrowed",
+                  "revoked"
+                ]
+              }
+            },
+            "audit": {
+              "type": "boolean"
+            },
+            "outbox": {
+              "type": "boolean"
+            }
+          }
+        }
       }
     }
   }

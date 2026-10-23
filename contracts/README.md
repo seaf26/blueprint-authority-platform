@@ -13,10 +13,16 @@ domain event. It records the complete 26-role company/function catalogue and
 allowed contexts, not a permission catalogue. Invitations create/reuse only one
 company membership and no business grant; different-company identities conflict
 without being moved. Current target eligibility and consent do not block an
-authorised removal. The evaluator derives command results/effects from source
-facts and applies grant changes to the accepted v3 Design predicate. It does
-not implement JWT/SQL transactions, token/delivery/replay protocols, protected
-administrator approval, Communications adaptation or runtime concurrency.
+authorised removal. One Consultant company may hold separate Design and
+Execution appointments and grants. The evaluator derives command results,
+versioned grant changes, reason/scope/time audit records and outbox events from
+source facts, then applies grant changes to the accepted v3 Design predicate.
+Four standalone HTTP operations cover invitation issue/acceptance, nomination
+and scoped grant change. Identical committed-command replay has no selected
+HTTP response, and expired actor-administration entitlement has no selected
+grant decision; both emit no new effects in this fixture. It does not implement
+JWT/SQL transactions, token delivery, protected-administrator approval,
+Communications adaptation or runtime concurrency.
 
 The canonical slice models Company, one-company CustomerUser, distinct PlatformPrincipal, Role, Permission, opaque Session reference, Project Owner/creator/version data, and foreign appointment/tender/contract references. A grant always declares an explicit Company, Project, Tender or Contract scope and complete discipline/phase/record-state restrictions. Missing scope is never represented as broad access. Exact record-state codes, lifecycle policy, and settings defaults remain for later contracts; the fixture's Egypt values are examples.
 
@@ -83,9 +89,11 @@ is implemented. See `specs/010-phase-event-integration/` for criterion coverage
 and remaining source/runtime gaps.
 
 `openapi/v1.yaml` is the aggregate public description: it retains health,
-`/me`, and project reads and references every phase operation. The integration
-validator bundles all six public documents, checks each phase path, operation,
-request and response against the aggregate, and rejects duplicate operation
-IDs or public storage pins. Standalone phase documents remain separately linted.
+`/me`, and project reads and references every phase and access-delegation
+operation. The integration validator bundles all seven public documents,
+checks each standalone path, operation, request and response against the
+aggregate, and rejects duplicate operation IDs or public storage pins. The
+aggregate contains 53 operations: the accepted 49 plus four access-delegation
+operations. Standalone documents remain separately linted.
 
 Use Node 22 or later, run `npm ci --ignore-scripts --prefix contracts`, then run `npm run lint:openapi --prefix contracts`, `node contracts/scripts/validate-access-delegation.mjs`, `node contracts/scripts/validate-workflow-common.mjs`, `node contracts/scripts/validate-contracts.mjs`, `node contracts/scripts/validate-phase-integration.mjs`, and `node --test contracts/scripts/validate-contracts.test.mjs`. The master entrypoints register the shared suite, access delegation, all five phase suites, and the all-five integration suite; schema discovery is flat and duplicate `$id` values fail. `@redocly/cli` is pinned at `2.69.0` after verifying its Node `>=22.12.0 || >=20.19.0 <21.0.0` metadata against this repository's Node 22 runtime.
