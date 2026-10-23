@@ -1,13 +1,7 @@
 # Plan
 
-1. Add additive company-case and fixture schemas; leave accepted Identity,
-   grant, workflow, EvidenceRef and Communications bytes unchanged.
-2. Define synthetic case facts for the three evidence claims, trusted-human
-   independence, current scoped platform authority, exact approval binding,
-   recipient destination and containment obligations.
-3. Derive first-account, same-person, replacement and containment outcomes
-   from facts; correlate one audit/outbox effect and protect replay disclosure.
-4. Add closed public transport definitions, aggregate registrations and
-   standalone-operation comparison coverage.
-5. Run focused/cumulative validator/tests, all OpenAPI lint, accepted-byte and
-   diff checks; record evidence and remaining runtime gaps.
+1. Preserve the accepted base contracts and add company-scoped case, evidence, approval, hold, audit, event and receipt definitions.
+2. Derive claim checks from exact synthetic source/version relationships, with historical verifier authority, current approver/executor/responder authority and distinct case/evidence/outcome disclosure.
+3. Prove first-account activation, same-person recovery, named replacement, targeted containment and independent hold release through source-derived effects, one synthetic commit and guarded replay.
+4. Register protected transport operations and compare source-derived request/response examples with the standalone and aggregate OpenAPI documents. Feed applied activation into the accepted ordinary-invitation predicate.
+5. Run focused and cumulative Node 22 checks, all standalone validators, OpenAPI lint, aggregate operation comparison, accepted-byte and clean-diff checks; record exact evidence and remaining runtime gaps.

@@ -24,22 +24,32 @@ grant decision; both emit no new effects in this fixture. It does not implement
 JWT/SQL transactions, token delivery, protected-administrator approval,
 Communications adaptation or runtime concurrency.
 
-`company-verification-recovery/v1` is separately additive and company-scoped:
-it records restricted case evidence references with source/version/checksum,
-trusted-human verifier/approver independence, exact approved action snapshots,
-current platform authority, recipient destination verification, and one correlated
-audit/outbox effect. It distinguishes first-admin activation, same-person
-recovery, a named replacement, and a targeted containment hold. It neither
-changes accepted project-bound EvidenceRef nor exposes evidence, recovery
-secrets, actor assertions, verification assertions, approval facts, or output
-privileges through public requests. A completed retry requires current disclosure
-authority and returns its recorded outcome without another mutation. Hold removal
-requires a separate reviewed action; case closure, expiry, or overdue review does
-not remove it. The synthetic contract specifies invalidation obligations for
-Next.js sessions, API refresh credentials, reset/recovery paths, and unsafe
-pending activations, but implements none of them. It makes no production
-selection of staff, evidence source, retention, expiry, JWT/session or provider
-settings, and leaves Communications consumption/delivery separate.
+`company-verification-recovery/v1` is separately additive and company-scoped.
+It records distinct company/person/mandate evidence claims with exact protected
+source/version/checksum pins, a separately verified destination, case and
+evidence fingerprints, and trusted-human verifier/approver independence. A
+review records the verifier's authority at review time; decision and first
+execution recheck current, exact company/purpose approver and executor authority.
+The synthetic evaluator distinguishes creating a uniquely verified
+Owner/Consultant/Contractor record from matching a verified existing company,
+then proves first-admin activation, same-person recovery, named
+replacement, targeted emergency containment and independently approved hold
+release. Case, evidence and committed-outcome disclosure require current scoped
+permissions. Safe reason codes and closed public schemas keep evidence contents,
+credentials and private free text out of audit, events and HTTP responses.
+An applied effect, not an invented grant, is projected into the accepted
+ordinary-invitation predicate. Completed replay returns a stored outcome only
+after disclosure checks; it emits no second mutation. The synthetic CAS helper
+checks stale/forged effects but is not SQL locking or runtime concurrency proof.
+The fixture's exact initial administration set contains only
+`invite-company-user`; this is a bounded capability proof, not a complete
+first-administrator entitlement catalogue or a business grant.
+Hold facts remain independent of case closure, expiry or overdue review. The
+contract states invalidation obligations for Next.js sessions, API refresh and
+reset/recovery paths and unsafe pending activations; it implements none of them.
+No production staffing, proof source, retention, expiry, response target,
+JWT/session or provider values are selected, and company-event Communications
+consumption/delivery remains separate.
 
 The canonical slice models Company, one-company CustomerUser, distinct PlatformPrincipal, Role, Permission, opaque Session reference, Project Owner/creator/version data, and foreign appointment/tender/contract references. A grant always declares an explicit Company, Project, Tender or Contract scope and complete discipline/phase/record-state restrictions. Missing scope is never represented as broad access. Exact record-state codes, lifecycle policy, and settings defaults remain for later contracts; the fixture's Egypt values are examples.
 
@@ -107,11 +117,11 @@ and remaining source/runtime gaps.
 
 `openapi/v1.yaml` is the aggregate public description: it retains health,
 `/me`, and project reads and references every phase and access-delegation
-operation. The integration validator bundles all seven public documents,
+operation. The integration validator bundles all eight public documents,
 checks each standalone path, operation, request and response against the
 aggregate, and rejects duplicate operation IDs or public storage pins. The
 aggregate contains the accepted prior operations plus four access-delegation and
-three company-verification/recovery operations. Standalone documents remain
+13 company-verification/recovery operations. Standalone documents remain
 separately linted.
 
 Use Node 22 or later, run `npm ci --ignore-scripts --prefix contracts`, then run `npm run lint:openapi --prefix contracts`, `node contracts/scripts/validate-access-delegation.mjs`, `node contracts/scripts/validate-workflow-common.mjs`, `node contracts/scripts/validate-contracts.mjs`, `node contracts/scripts/validate-phase-integration.mjs`, and `node --test contracts/scripts/validate-contracts.test.mjs`. The master entrypoints register the shared suite, access delegation, all five phase suites, and the all-five integration suite; schema discovery is flat and duplicate `$id` values fail. `@redocly/cli` is pinned at `2.69.0` after verifying its Node `>=22.12.0 || >=20.19.0 <21.0.0` metadata against this repository's Node 22 runtime.

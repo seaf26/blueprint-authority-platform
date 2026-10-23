@@ -5,15 +5,35 @@ info:
   version: 0.1.0-company-verification-recovery-proposed
   license: { name: Proprietary, identifier: LicenseRef-Proprietary }
   description: >-
-    Proposed case transport only. Identity resolves current actor, company,
-    human identity, evidence access, verifier/approver independence, authority,
-    case state and effect preconditions. Public inputs cannot assert any of those facts.
+    Proposed protected case transport. Identity resolves the signed-in actor,
+    trusted human relationships, exact company, evidence versions and current
+    scoped authority. Controlled Evidence stores originals; Communications
+    later consumes safe events. Request bodies propose actions but cannot assert
+    verification, approval, platform authority or committed effects.
 servers: [ { url: https://blueprint-authority.local } ]
 paths:
+  /api/v1/company-security-reports:
+    post:
+      operationId: reportCompanyAccountCompromise
+      summary: Open restricted triage for a target-specific compromise report.
+      description: A report does not suspend an account or establish credibility. Identity records the named target and awaits corroborated responder triage.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SecurityReportRequest' }
+            examples:
+              targeted_report: { value: { company_reference: company-containment, target_reference: compromised-admin, reason: suspected-compromise } }
+      responses:
+        '202': { $ref: '#/components/responses/CaseAccepted' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /api/v1/company-verification-cases:
     post:
       operationId: requestCompanyVerificationCase
-      summary: Request a restricted company verification or recovery case.
+      summary: Request a named first-administrator, same-person, replacement or hold-restoration case.
       security: [ { BearerAuth: [] } ]
       requestBody:
         required: true
@@ -21,29 +41,124 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/CaseRequest' }
             examples:
-              first_admin: { value: { case_type: first-admin, company_reference: company-new, recipient_reference: beneficiary, reason: first administrator request } }
+              owner_first_admin: { value: { case_type: first-admin, company_reference: company-owner-new, recipient_reference: beneficiary-owner, destination_reference: 'destination:case-owner-new', requested_capabilities: [invite-company-user], reason: first-admin-request } }
+              same_person: { value: { case_type: same-person-recovery, company_reference: company-existing, recipient_reference: established-admin, destination_reference: 'destination:case-same-person', requested_capabilities: [], reason: channel-loss } }
+              restore_hold: { value: { case_type: hold-restore, company_reference: company-existing, recipient_reference: established-admin, destination_reference: 'destination:case-hold-restore', requested_capabilities: [], hold_reference: hold-established, reason: remediation-complete } }
       responses:
         '202': { $ref: '#/components/responses/CaseAccepted' }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
-  /api/v1/company-verification-cases/{caseId}/commands/apply:
+  /api/v1/company-verification-cases/{caseId}:
+    get:
+      operationId: getCompanyVerificationCase
+      summary: Read a restricted case after current company and purpose disclosure checks.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/CaseId' } ]
+      responses:
+        '200': { $ref: '#/components/responses/CaseRead' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/v1/company-verification-cases/{caseId}/evidence:
     post:
-      operationId: applyApprovedCompanyVerificationCase
-      summary: Apply one exact independently approved case outcome.
-      description: >-
-        The server consumes one current approval after resolving the case and
-        all protected facts. A completed retry returns the stored outcome only
-        after current disclosure-authority checks; it never performs another mutation.
+      operationId: submitCompanyCaseEvidence
+      summary: Submit a protected evidence handle for versioned review.
+      description: The server resolves source, version, scope and checksum in Controlled Evidence; the caller cannot assert a verified claim.
       security: [ { BearerAuth: [] } ]
       parameters: [ { $ref: '#/components/parameters/CaseId' } ]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ApplyCaseCommand' }
+            schema: { $ref: '#/components/schemas/EvidenceSubmission' }
             examples:
-              accepted_first_admin: { value: { recipient_acceptance: true, idempotency_key: synthetic-first-admin-apply } }
+              protected_handle: { value: { evidence_submission_ref: evidence:case-owner-new:company, expected_case_revision: 2 } }
+      responses:
+        '202': { $ref: '#/components/responses/CaseAccepted' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    get:
+      operationId: getCompanyCaseEvidenceReferences
+      summary: Read case-scoped protected evidence references after current evidence-read authority.
+      description: Returns opaque handles and claim outcomes only, never originals, source contents or recovery secrets.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/CaseId' } ]
+      responses:
+        '200': { $ref: '#/components/responses/EvidenceReferences' }
+        '403': { $ref: '#/components/responses/Error' }
+  /api/v1/company-verification-cases/{caseId}/acceptance:
+    post:
+      operationId: acceptNamedCompanyCaseRecipient
+      summary: Record exact named recipient acceptance from the current recipient session.
+      description: Identity binds the established recipient through current authentication where usable or the approved independent recovery proof, plus the verified destination and exact case revision. The body conveys no authority claim.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/CaseId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaseRevisionRequest' }
+            examples:
+              exact_recipient: { value: { expected_case_revision: 2 } }
+      responses:
+        '200': { $ref: '#/components/responses/CaseRead' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/company-verification-cases/{caseId}/review:
+    post:
+      operationId: reviewCompanyVerificationCase
+      summary: Record a company-scoped verifier's evidence recommendation.
+      description: The server checks current verification authority and human independence, then pins exact evidence source versions. A recommendation grants no privilege.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/CaseId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewRequest' }
+            examples:
+              verified: { value: { recommendation: verified, expected_case_revision: 2, reason: claims-verified } }
+      responses:
+        '200': { $ref: '#/components/responses/CaseRead' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company-verification-cases/{caseId}/decision:
+    post:
+      operationId: decideCompanyVerificationCase
+      summary: Independently approve, reject or request more evidence.
+      description: Approval binds the server's exact company, recipient, action, capabilities, destination version, case and evidence revisions, expiry and current-state preconditions. Any material change requires a new review.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/CaseId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DecisionRequest' }
+            examples:
+              approve: { value: { decision: approve, expected_case_revision: 2, reason: approve-exact-case } }
+      responses:
+        '200': { $ref: '#/components/responses/CaseRead' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company-verification-cases/{caseId}/commands/apply:
+    post:
+      operationId: applyApprovedCompanyVerificationCase
+      summary: Apply one exact first-administrator, same-person or named-replacement approval.
+      description: First execution rechecks the approver and executor's current authority, recipient acceptance, case snapshot and effect preconditions. A completed retry checks current outcome-disclosure authority before returning the stored result, without rerunning mutation guards.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/CaseId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IdempotentCommand' }
+            examples:
+              owner_first_admin: { value: { idempotency_key: 'idempotency:case-owner-new' } }
       responses:
         '200': { $ref: '#/components/responses/StoredOutcome' }
         '201': { $ref: '#/components/responses/CommittedOutcome' }
@@ -54,48 +169,196 @@ paths:
   /api/v1/company-verification-cases/{caseId}/containment:
     post:
       operationId: containCompromisedCompanyAccount
-      summary: Apply a targeted, corroborated security hold.
-      description: This does not restore access, appoint an administrator, remove another hold, or change company membership.
+      summary: Impose a targeted corroborated hold under separate responder authority.
+      description: A report alone is triage. The committed hold requires session/refresh/reset path invalidation and unsafe pending-activation review; an overdue review or closed case cannot lift it.
       security: [ { BearerAuth: [] } ]
       parameters: [ { $ref: '#/components/parameters/CaseId' } ]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ContainmentCommand' }
+            schema: { $ref: '#/components/schemas/IdempotentCommand' }
             examples:
-              credible_targeted: { value: { idempotency_key: synthetic-containment-apply } }
+              targeted: { value: { idempotency_key: 'idempotency:case-containment' } }
       responses:
+        '200': { $ref: '#/components/responses/StoredOutcome' }
         '201': { $ref: '#/components/responses/CommittedOutcome' }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company-verification-cases/{caseId}/holds/{holdId}/release:
+    post:
+      operationId: releaseApprovedCompanySecurityHold
+      summary: Release only one exact hold after independent restoration approval and remediation.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/CaseId' }, { $ref: '#/components/parameters/HoldId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IdempotentCommand' }
+            examples:
+              exact_hold: { value: { idempotency_key: 'idempotency:case-hold-restore' } }
+      responses:
+        '200': { $ref: '#/components/responses/StoredOutcome' }
+        '201': { $ref: '#/components/responses/CommittedOutcome' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/company-verification-cases/{caseId}/outcome:
+    get:
+      operationId: getCompanyVerificationCaseOutcome
+      summary: Read the committed outcome under current company and purpose disclosure authority.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/CaseId' } ]
+      responses:
+        '200': { $ref: '#/components/responses/StoredOutcome' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/v1/company-verification-cases/{caseId}/close:
+    post:
+      operationId: closeCompanyVerificationCase
+      summary: Close case review without removing any separate security hold.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/CaseId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaseRevisionRequest' }
+            examples:
+              close_review: { value: { expected_case_revision: 3 } }
+      responses:
+        '200': { $ref: '#/components/responses/CaseRead' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
   parameters:
     CaseId: { name: caseId, in: path, required: true, schema: { type: string, minLength: 1 } }
+    HoldId: { name: holdId, in: path, required: true, schema: { type: string, minLength: 1 } }
   schemas:
     CaseRequest:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [case_type, company_reference, recipient_reference, destination_reference, requested_capabilities, reason]
+          properties:
+            case_type: { const: first-admin }
+            company_reference: { type: string, minLength: 1 }
+            recipient_reference: { type: string, minLength: 1 }
+            destination_reference: { type: string, minLength: 1 }
+            requested_capabilities: { const: [invite-company-user] }
+            reason: { const: first-admin-request }
+        - type: object
+          additionalProperties: false
+          required: [case_type, company_reference, recipient_reference, destination_reference, requested_capabilities, reason]
+          properties:
+            case_type: { const: same-person-recovery }
+            company_reference: { type: string, minLength: 1 }
+            recipient_reference: { type: string, minLength: 1 }
+            destination_reference: { type: string, minLength: 1 }
+            requested_capabilities: { const: [] }
+            reason: { const: channel-loss }
+        - type: object
+          additionalProperties: false
+          required: [case_type, company_reference, recipient_reference, destination_reference, requested_capabilities, reason]
+          properties:
+            case_type: { const: replacement-recovery }
+            company_reference: { type: string, minLength: 1 }
+            recipient_reference: { type: string, minLength: 1 }
+            destination_reference: { type: string, minLength: 1 }
+            requested_capabilities: { const: [invite-company-user] }
+            reason: { const: administrator-replacement }
+        - type: object
+          additionalProperties: false
+          required: [case_type, company_reference, recipient_reference, destination_reference, requested_capabilities, reason, hold_reference]
+          properties:
+            case_type: { const: hold-restore }
+            company_reference: { type: string, minLength: 1 }
+            recipient_reference: { type: string, minLength: 1 }
+            destination_reference: { type: string, minLength: 1 }
+            requested_capabilities: { const: [] }
+            reason: { const: remediation-complete }
+            hold_reference: { type: string, minLength: 1 }
+    SecurityReportRequest:
       type: object
       additionalProperties: false
-      required: [case_type, company_reference, recipient_reference, reason]
+      required: [company_reference, target_reference, reason]
       properties:
-        case_type: { type: string, enum: [first-admin, same-person-recovery, replacement-recovery] }
         company_reference: { type: string, minLength: 1 }
-        recipient_reference: { type: string, minLength: 1 }
-        reason: { type: string, minLength: 1 }
-    ApplyCaseCommand:
+        target_reference: { type: string, minLength: 1 }
+        reason: { const: suspected-compromise }
+    EvidenceSubmission:
       type: object
       additionalProperties: false
-      required: [recipient_acceptance, idempotency_key]
+      required: [evidence_submission_ref, expected_case_revision]
       properties:
-        recipient_acceptance: { const: true }
-        idempotency_key: { type: string, minLength: 1 }
-    ContainmentCommand:
+        evidence_submission_ref: { type: string, minLength: 1 }
+        expected_case_revision: { type: integer, minimum: 1 }
+    CaseRevisionRequest:
+      type: object
+      additionalProperties: false
+      required: [expected_case_revision]
+      properties: { expected_case_revision: { type: integer, minimum: 1 } }
+    ReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [recommendation, expected_case_revision, reason]
+      properties:
+        recommendation: { enum: [verified, needs-evidence, reject] }
+        expected_case_revision: { type: integer, minimum: 1 }
+        reason: { enum: [claims-verified, needs-evidence, reject-claim] }
+    DecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [decision, expected_case_revision, reason]
+      properties:
+        decision: { enum: [approve, needs-evidence, reject] }
+        expected_case_revision: { type: integer, minimum: 1 }
+        reason: { enum: [approve-exact-case, needs-evidence, rejected] }
+    IdempotentCommand:
       type: object
       additionalProperties: false
       required: [idempotency_key]
       properties: { idempotency_key: { type: string, minLength: 1 } }
+    CaseEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [case_id, status, case_revision]
+          properties:
+            case_id: { type: string, minLength: 1 }
+            status: { enum: [requested, reviewing, needs-evidence, rejected, approved, executed, closed, triaged] }
+            case_revision: { type: integer, minimum: 1 }
+    EvidenceEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [case_id, evidence_revision, references]
+          properties:
+            case_id: { type: string, minLength: 1 }
+            evidence_revision: { type: integer, minimum: 1 }
+            references:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [evidence_ref, claim, result]
+                properties:
+                  evidence_ref: { type: string, minLength: 1 }
+                  claim: { enum: [company, person, mandate, compromise, remediation] }
+                  result: { enum: [verified, insufficient, disputed] }
     OutcomeEnvelope:
       type: object
       additionalProperties: false
@@ -107,7 +370,7 @@ components:
           required: [case_id, outcome, source_version]
           properties:
             case_id: { type: string, minLength: 1 }
-            outcome: { type: string, enum: [company-access-activated, same-person-recovered, replacement-activated, containment-committed] }
+            outcome: { enum: [company-access-activated, same-person-recovered, replacement-activated, containment-committed, hold-released] }
             source_version: { type: integer, minimum: 1 }
     ErrorEnvelope:
       type: object
@@ -118,9 +381,11 @@ components:
           type: object
           additionalProperties: false
           required: [code]
-          properties: { code: { type: string, enum: [INVALID_REQUEST, FORBIDDEN, CONFLICT, GUARD_FAILED] } }
+          properties: { code: { enum: [INVALID_REQUEST, FORBIDDEN, NOT_FOUND, CONFLICT, GUARD_FAILED] } }
   responses:
-    CaseAccepted: { description: Restricted case accepted for review; no verification or privilege has been granted., content: { application/json: { schema: { $ref: '#/components/schemas/OutcomeEnvelope' } } } }
-    CommittedOutcome: { description: One approved or containment effect was committed with correlated audit/outbox obligations., content: { application/json: { schema: { $ref: '#/components/schemas/OutcomeEnvelope' } } } }
-    StoredOutcome: { description: "Previously recorded outcome, disclosed only after current disclosure-authority checks.", content: { application/json: { schema: { $ref: '#/components/schemas/OutcomeEnvelope' } } } }
-    Error: { description: Generic protected-case failure; response contains no evidence or recovery secret., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
+    CaseAccepted: { description: Case accepted for restricted review; no verification or privilege granted., content: { application/json: { schema: { $ref: '#/components/schemas/CaseEnvelope' } } } }
+    CaseRead: { description: Restricted case summary without evidence content., content: { application/json: { schema: { $ref: '#/components/schemas/CaseEnvelope' } } } }
+    EvidenceReferences: { description: Opaque case-scoped references only; no protected originals or secrets., content: { application/json: { schema: { $ref: '#/components/schemas/EvidenceEnvelope' } } } }
+    CommittedOutcome: { description: One approved or containment effect committed with correlated audit/outbox obligations., content: { application/json: { schema: { $ref: '#/components/schemas/OutcomeEnvelope' } } } }
+    StoredOutcome: { description: Recorded outcome disclosed only after current scoped authority checks., content: { application/json: { schema: { $ref: '#/components/schemas/OutcomeEnvelope' } } } }
+    Error: { description: Generic protected-case failure without evidence or recovery secret., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }

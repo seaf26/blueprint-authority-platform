@@ -2,13 +2,154 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://blueprint-authority.local/contracts/company-verification-recovery-fixture/v1",
   "type": "object", "additionalProperties": false,
-  "required": ["synthetic", "clock", "companies", "accounts", "destinations", "platformAuthorities", "cases", "commands", "committedReceipts", "disclosureAuthorities", "unresolvedDependencies"],
+  "required": ["synthetic", "clock", "companies", "accounts", "destinations", "platformAuthorities", "cases", "acceptances", "holds", "commands", "committedReceipts", "unresolvedDependencies"],
   "properties": {
     "synthetic": { "const": true },
     "clock": { "type": "object", "additionalProperties": false, "required": ["now"], "properties": { "now": { "type": "string", "format": "date-time" } } },
-    "companies": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["id", "status"], "properties": { "id": { "type": "string", "minLength": 1 }, "status": { "enum": ["eligible", "conflict"] } } } },
-    "accounts": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["id", "humanId", "status", "companyIds"], "properties": { "id": { "type": "string", "minLength": 1 }, "humanId": { "type": "string", "minLength": 1 }, "status": { "enum": ["active", "held", "inactive"] }, "companyIds": { "type": "array", "items": { "type": "string", "minLength": 1 } } } } },
-    "destinations": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["ref", "accountId", "verified"], "properties": { "ref": { "type": "string", "minLength": 1 }, "accountId": { "type": "string", "minLength": 1 }, "verified": { "type": "boolean" } } } },
-    "platformAuthorities": { "type": "array" }, "cases": { "type": "array", "minItems": 1 }, "commands": { "type": "array", "minItems": 1 }, "committedReceipts": { "type": "array" }, "disclosureAuthorities": { "type": "array" }, "unresolvedDependencies": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+    "companies": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/company" } },
+    "accounts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/account" } },
+    "destinations": { "type": "array", "items": { "$ref": "#/$defs/destination" } },
+    "platformAuthorities": { "type": "array", "items": { "$ref": "#/$defs/authority" } },
+    "cases": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/case" } },
+    "acceptances": { "type": "array", "items": { "$ref": "#/$defs/acceptance" } },
+    "holds": { "type": "array", "items": { "$ref": "#/$defs/hold" } },
+    "commands": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/command" } },
+    "committedReceipts": { "type": "array", "items": { "$ref": "#/$defs/receipt" } },
+    "committedAudits": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/company-verification-recovery/v1#/$defs/auditRecord" } },
+    "outboxEvents": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/company-verification-recovery/v1#/$defs/companyEvent" } },
+    "unresolvedDependencies": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+  },
+  "$defs": {
+    "id": { "type": "string", "minLength": 1 },
+    "ids": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+    "company": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "legalIdentityKey", "status", "recordOrigin", "revision", "adminAccountIds"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "kind": { "enum": ["owner", "consultant", "contractor"] },
+        "legalIdentityKey": { "$ref": "#/$defs/id" }, "status": { "enum": ["verified", "conflict", "unverified"] },
+        "recordOrigin": { "enum": ["new-verified-candidate", "verified-existing"] },
+        "revision": { "type": "integer", "minimum": 1 }, "adminAccountIds": { "$ref": "#/$defs/ids" }
+      }
+    },
+    "account": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "humanId", "status", "revision", "companyIds", "capabilities", "grants", "restrictions", "historyRefs"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "humanId": { "$ref": "#/$defs/id" }, "status": { "enum": ["active", "inactive"] },
+        "revision": { "type": "integer", "minimum": 1 }, "companyIds": { "$ref": "#/$defs/ids" },
+        "capabilities": { "$ref": "#/$defs/ids" }, "grants": { "$ref": "#/$defs/ids" },
+        "restrictions": { "$ref": "#/$defs/ids" }, "historyRefs": { "$ref": "#/$defs/ids" },
+        "recoveryDestinationRef": { "$ref": "#/$defs/id" }
+      }
+    },
+    "destination": {
+      "type": "object", "additionalProperties": false,
+      "required": ["ref", "companyId", "accountId", "revision", "verified", "independentlyVerified", "source", "objectVersion", "status"],
+      "properties": {
+        "ref": { "$ref": "#/$defs/id" }, "companyId": { "$ref": "#/$defs/id" }, "accountId": { "$ref": "#/$defs/id" },
+        "revision": { "type": "integer", "minimum": 1 }, "verified": { "type": "boolean" },
+        "independentlyVerified": { "type": "boolean" }, "source": { "$ref": "#/$defs/id" },
+        "objectVersion": { "$ref": "#/$defs/id" }, "status": { "enum": ["active", "revoked"] }
+      }
+    },
+    "authority": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "accountId", "companyId", "purpose", "permissions", "status", "effectiveFrom", "until", "sourceVersion"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "accountId": { "$ref": "#/$defs/id" }, "companyId": { "$ref": "#/$defs/id" },
+        "purpose": { "enum": ["bootstrap", "recovery", "containment"] },
+        "permissions": { "type": "array", "uniqueItems": true, "items": { "enum": ["case-verify", "case-approve", "case-execute", "case-disclose", "case-evidence-read", "containment-execute"] } },
+        "status": { "enum": ["active", "revoked"] },
+        "effectiveFrom": { "type": "string", "format": "date-time" },
+        "until": { "type": "string", "format": "date-time" },
+        "revokedAt": { "type": "string", "format": "date-time" },
+        "sourceVersion": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "case": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "type", "companyId", "requesterAccountId", "recipientAccountId", "destinationRef", "requestedCapabilities", "reason", "status", "revision", "evidenceRevision", "evidence"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "type": { "$ref": "https://blueprint-authority.local/contracts/company-verification-recovery/v1#/$defs/caseType" },
+        "companyId": { "$ref": "#/$defs/id" }, "requesterAccountId": { "$ref": "#/$defs/id" },
+        "recipientAccountId": { "$ref": "#/$defs/id" }, "destinationRef": { "$ref": "#/$defs/id" },
+        "requestedCapabilities": { "$ref": "https://blueprint-authority.local/contracts/company-verification-recovery/v1#/$defs/capabilities" },
+        "reason": { "enum": ["first-admin-request", "channel-loss", "administrator-replacement", "remediation-complete", "suspected-compromise"] },
+        "status": { "enum": ["requested", "reviewing", "needs-evidence", "rejected", "approved", "executed", "closed", "triaged"] },
+        "revision": { "type": "integer", "minimum": 1 }, "evidenceRevision": { "type": "integer", "minimum": 1 },
+        "evidence": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/company-verification-recovery/v1#/$defs/evidencePin" } },
+        "review": { "$ref": "#/$defs/review" },
+        "approval": { "$ref": "https://blueprint-authority.local/contracts/company-verification-recovery/v1#/$defs/approval" },
+        "replacedAccountId": { "$ref": "#/$defs/id" }, "holdId": { "$ref": "#/$defs/id" },
+        "reviewDueAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "review": {
+      "type": "object", "additionalProperties": false,
+      "required": ["verifierAccountId", "authorityId", "authoritySourceVersion", "verifiedAt", "caseRevision", "caseFingerprint", "destinationFingerprint", "evidenceRevision", "evidenceFingerprint", "recommendation"],
+      "properties": {
+        "verifierAccountId": { "$ref": "#/$defs/id" },
+        "authorityId": { "$ref": "#/$defs/id" },
+        "authoritySourceVersion": { "type": "integer", "minimum": 1 },
+        "verifiedAt": { "type": "string", "format": "date-time" },
+        "caseRevision": { "type": "integer", "minimum": 1 },
+        "caseFingerprint": { "$ref": "#/$defs/id" },
+        "destinationFingerprint": { "$ref": "#/$defs/id" },
+        "evidenceRevision": { "type": "integer", "minimum": 1 },
+        "evidenceFingerprint": { "$ref": "#/$defs/id" },
+        "recommendation": { "enum": ["verified", "needs-evidence", "reject"] }
+      }
+    },
+    "acceptance": {
+      "type": "object", "additionalProperties": false,
+      "required": ["ref", "caseId", "accountId", "destinationRef", "caseRevision", "status"],
+      "properties": {
+        "ref": { "$ref": "#/$defs/id" }, "caseId": { "$ref": "#/$defs/id" },
+        "accountId": { "$ref": "#/$defs/id" }, "destinationRef": { "$ref": "#/$defs/id" },
+        "caseRevision": { "type": "integer", "minimum": 1 }, "status": { "enum": ["accepted", "revoked"] }
+      }
+    },
+    "hold": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "caseId", "companyId", "accountId", "status", "reason", "evidenceRevision", "affectedPaths", "pendingActivationReview", "reviewDueAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "caseId": { "$ref": "#/$defs/id" },
+        "companyId": { "$ref": "#/$defs/id" }, "accountId": { "$ref": "#/$defs/id" },
+        "status": { "enum": ["active", "released"] }, "reason": { "const": "suspected-compromise" },
+        "evidenceRevision": { "type": "integer", "minimum": 1 },
+        "affectedPaths": { "type": "array", "uniqueItems": true, "items": { "enum": ["nextjs-session", "api-refresh", "reset-recovery"] } },
+        "pendingActivationReview": { "const": true }, "reviewDueAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "command": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "idempotencyKey", "type", "caseId", "actorAccountId"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "idempotencyKey": { "$ref": "#/$defs/id" },
+        "type": { "enum": ["apply", "contain", "release"] }, "caseId": { "$ref": "#/$defs/id" },
+        "actorAccountId": { "$ref": "#/$defs/id" }
+      }
+    },
+    "receipt": {
+      "type": "object", "additionalProperties": false,
+      "required": ["idempotencyKey", "fingerprint", "commandId", "caseId", "companyId", "purpose", "outcome"],
+      "properties": {
+        "idempotencyKey": { "$ref": "#/$defs/id" }, "fingerprint": { "$ref": "#/$defs/id" },
+        "commandId": { "$ref": "#/$defs/id" }, "caseId": { "$ref": "#/$defs/id" },
+        "companyId": { "$ref": "#/$defs/id" },
+        "purpose": { "enum": ["bootstrap", "recovery", "containment"] },
+        "outcome": { "type": "object", "additionalProperties": false, "required": ["status", "body"],
+          "properties": { "status": { "const": 201 }, "body": { "type": "object", "additionalProperties": false,
+            "required": ["caseId", "outcome", "sourceVersion"], "properties": {
+              "caseId": { "$ref": "#/$defs/id" },
+              "outcome": { "enum": ["company-access-activated", "same-person-recovered", "replacement-activated", "containment-committed", "hold-released"] },
+              "sourceVersion": { "type": "integer", "minimum": 1 }
+            }
+          } }
+        }
+      }
+    }
   }
 }

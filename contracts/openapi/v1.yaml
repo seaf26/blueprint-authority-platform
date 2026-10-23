@@ -114,10 +114,28 @@ paths:
     $ref: './access-delegation.yaml#/paths/~1api~1v1~1access-grants~1commands'
   /api/v1/company-verification-cases:
     $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases'
+  /api/v1/company-verification-cases/{caseId}:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}'
+  /api/v1/company-verification-cases/{caseId}/evidence:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1evidence'
+  /api/v1/company-verification-cases/{caseId}/acceptance:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1acceptance'
+  /api/v1/company-verification-cases/{caseId}/review:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1review'
+  /api/v1/company-verification-cases/{caseId}/decision:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1decision'
   /api/v1/company-verification-cases/{caseId}/commands/apply:
     $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1commands~1apply'
   /api/v1/company-verification-cases/{caseId}/containment:
     $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1containment'
+  /api/v1/company-verification-cases/{caseId}/holds/{holdId}/release:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1holds~1{holdId}~1release'
+  /api/v1/company-verification-cases/{caseId}/outcome:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1outcome'
+  /api/v1/company-verification-cases/{caseId}/close:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1close'
+  /api/v1/company-security-reports:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-security-reports'
   /api/v1/contracts/{contractId}:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}'
   /api/v1/contracts/{contractId}/field-documents:

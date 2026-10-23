@@ -1,58 +1,24 @@
 # PL-01 company verification, first-account setup and emergency recovery contracts
 
-## Brief
+## Brief and boundary
 
-This bounded PL-01 contract slice defines synthetic, company-scoped facts for
-verification cases, first-account activation, same-person recovery, named
-replacement, and emergency containment. It is additive only: it introduces no
-runtime API, UI, provider, data migration, credential, payment, subscription,
-or real-evidence action.
+This is bounded spec 014 on accepted base `dd162d43b4116a000705097daf177265294fa84f`. It defines synthetic, company-scoped Identity case facts, protected evidence references, authority decisions and proposed effects. It does not add runtime API, UI, persistence, credential handling, provider configuration or real-account actions. Accepted Identity, grant, workflow, Communications and project-bound EvidenceRef schemas and fixtures remain unchanged.
 
-## Contract outcome
+## Contract decisions
 
-- A protected case records distinct company, person and mandate evidence claims
-  with source/object-version/checksum/revision rather than document contents.
-- First administrator activation binds one eligible company, named recipient,
-  verified destination, exact approved capability, evidence/case revisions,
-  expiry and current preconditions. An existing administrator, company conflict,
-  changed snapshot, unverified destination, or cross-company identity conflict
-  is denied without a success effect.
-- A trusted human relationship—not account-ID inequality—establishes verifier
-  and approver independence. Requester, beneficiary, verifier and approver are
-  distinct for sensitive bootstrap/replacement cases. Same-person recovery
-  permits requester and established beneficiary to be the same human while
-  retaining distinct verifier and approver. Execution needs no third human.
-- Same-person recovery preserves the existing person and permitted access;
-  replacement activates a new named account with exact approved powers. Neither
-  changes historic identity/signatures, company membership, revoked grants,
-  subscription state, unrelated restrictions, or construction decisions.
-- A corroborated targeted containment command has separate responder authority.
-  It records revocation obligations for affected Next.js sessions, API refresh
-  credentials, reset/recovery paths and unsafe pending activations. It cannot
-  restore access. An uncertain allegation is triage only; case closure, expiry
-  or overdue review never removes a hold.
-- A successful effect has one correlated audit and company-scoped outbox fact
-  without evidence/secrets. Replay reads the recorded outcome only after
-  current disclosure authority and never emits a second mutation/audit/outbox.
+- A first administrator is activated only after separate verified company identity, named person and current company mandate claims. Each protected evidence pin carries source, object version, checksum and case evidence revision. The company claim binds a unique legal identity key; the mandate binds the named recipient, exact action and capability plus a verified authority-chain source. A verified destination has its own source/version and is independently checked. The four synthetic first-admin cases distinguish creating a verified Owner, Consultant or Contractor company record from matching an already verified company without an administrator. No Owner introduction, email domain, subscription payment or public assertion confers platform authority.
+- The verifier is independent of requester and beneficiary. The approver is a different human from requester, beneficiary and verifier, using trusted human relationships across accounts. The review pins historical verification authority and exact case/evidence/destination versions. Decision and first execution recheck current approver and executor authority for the exact company and purpose. Execution needs no extra third human.
+- Approval binds company, recipient, action, capability, destination, case and evidence fingerprints, expiry and the current company/admin/account/hold snapshot. Any material change needs renewed review. A separately recorded recipient acceptance is required. Missing mandate or conflicting company/person evidence denies activation. Existing administrators and cross-company account conflicts cannot be overridden.
+- Same-person recovery changes only the established holder's safe destination; it requires identity proof but no fresh nomination solely for that holder. A named replacement gets its own account and exact approved capability; the former identity, signatures and restrictions are untouched. No case revives revoked grants, clears unrelated suspensions, changes subscription or company membership without exact approval, or changes construction decisions.
+- A target-specific corroborated compromise permits a separately authorised responder to impose a hold before an approver is available. A report alone remains triage. The hold records affected Next.js session, API refresh and reset/recovery invalidation obligations, pending-activation review and a synthetic review deadline. An active hold blocks current account use even if a token has not expired. Restoration is a separate independently approved hold-release case after remediation. Closing a case or missing review time never releases the hold.
+- A successful synthetic commit produces one source-correlated audit/outbox pair and one stored receipt. A completed retry checks current disclosure authority and returns the recorded outcome without rerunning first-execution preconditions or changing state. Public transport exposes only closed proposal, case-summary, opaque protected-reference and outcome shapes. Case and evidence reads require distinct current company/purpose permissions. Public inputs cannot assert verifier, approver, actor, evidence verdict, platform permission or effect.
 
-## Boundaries and provenance
+The approved bootstrap or replacement effect is applied to cloned facts before its resulting company membership and narrow `invite-company-user` capability are passed into the accepted ordinary-invitation evaluator. Same-person recovery keeps the separate hold and unrelated restriction blocking invitation in the synthetic connected proof. The protected case API has 13 standalone operations, including report intake, request, evidence submission/read, recipient acceptance, review, decision, apply, containment, exact hold release, outcome read and case closure. All are registered in the aggregate description.
 
-The slice supports BA-C01 AC2/4, BA-C02 AC3–7, BA-C03 AC6, BA-C04 AC1–3 and
-DEC-24 as inherited boundaries. Exact first-admin, human-independence,
-containment and retry rules derive from approved PL-01.4A/PL-01.4B policy.
-It does not claim completion of those stories or live enforcement.
+The fixture's exact approved initial capability set contains only `invite-company-user`. This demonstrates one company-administration capability and no business grant; it does not select or prove the complete first-administrator entitlement catalogue. Any additional initial powers need their own approved vocabulary and exact-case proof.
 
-Controlled Evidence owns protected originals; Identity owns cases/authority and
-effects; Communications remains a later consumer of outbox effects. Existing
-project-bound `EvidenceRef`, closed enums, accepted schemas and fixtures are
-unchanged. Public OpenAPI inputs do not carry actor, verification, approval,
-evidence, output privilege or recovery-secret assertions.
+## Attribution and remaining gates
 
-## Explicit limits
+BA-C01 AC2/4, BA-C02 AC3–7, BA-C03 AC6, BA-C04 AC1–3 and DEC-24 are inherited compatibility boundaries, not completed stories. The specific first-admin, different-human, evidence, containment and exact-case retry rules derive from approved PL-01.4A/PL-01.4B. This slice does not claim all BA-C02 duty/privilege or BA-C03 isolation criteria.
 
-Fixture values are labelled synthetic. They do not appoint staff, choose
-jurisdiction-specific evidence, establish a legal mandate, set expiry/retention
-or response targets, choose JWT/session/token settings, or prove any live
-revocation/runtime-concurrency behavior. Ordinary trusted-channel password reset
-and accepted ordinary invitations remain separate; the contract stops at a
-narrow connected ordinary-invitation capability proof.
+Operational personnel/backups, jurisdiction-specific evidence sources and alternatives, containment indicators, real response/expiry/retention values, authentication and token settings remain unselected. The complete first-administrator entitlement catalogue, protected-administrator changes beyond these cases, sole-admin additional-role exceptions, ordinary reset transport, appointment/departure/reassignment, company-event Communications consumption/delivery, durable transaction/concurrency controls and live session/JWT invalidation need separate review and implementation. Fixture times and references are labelled synthetic and establish no legal mandate or production setting. PL-01 remains In progress pending Seaf's review of this exact verified revision.
