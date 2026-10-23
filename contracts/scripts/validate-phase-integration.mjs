@@ -5,6 +5,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
+import { deriveTenderReadiness, validateDesign } from "./validate-design.mjs";
+import { validateTenderContracts } from "./validate-tender.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const schemaId = "https://blueprint-authority.local/contracts/phase-integration-fixture/v1";
@@ -18,6 +20,20 @@ const ref = (item) => `${item?.recordType}:${item?.recordId}:${item?.businessVer
 const equal = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 const evidenceEqual = (left, right) => equal(left, right);
 
+function connectedTenderSource(design, tender) {
+  const joined = structuredClone(tender);
+  const frozen = design.facts.freezeResults[0].frozenPackage;
+  joined.facts.designSource.disciplinePackages[0] = {
+    ref: structuredClone(frozen.ref), scope: structuredClone(frozen.scope),
+    discipline: frozen.discipline, state: frozen.state,
+    includedRevisions: structuredClone(frozen.includedRevisions),
+  };
+  joined.facts.designFreezes[0].ref = structuredClone(frozen.ref);
+  joined.facts.package.designVersionRefs[0] = structuredClone(frozen.ref);
+  joined.transitions.find((item) => item.id === "TN-PUBLISH-ALLOWED").command.sourceRefs[0] = structuredClone(frozen.ref);
+  return joined;
+}
+
 function schemaValidator() {
   const schemas = readdirSync(schemaDirectory).filter((name) => name.endsWith(".json")).sort().map((name) => json(join(schemaDirectory, name)));
   const ids = schemas.map((schema) => schema.$id).filter(Boolean);
@@ -25,7 +41,13 @@ function schemaValidator() {
   const ajv = new Ajv2020({ allErrors: true, strict: true });
   addFormats(ajv);
   for (const schema of schemas) ajv.addSchema(schema);
-  return { fixture: ajv.getSchema(schemaId), event: ajv.getSchema("https://blueprint-authority.local/contracts/event-envelope/v2") };
+  return {
+    fixture: ajv.getSchema(schemaId),
+    event: ajv.getSchema("https://blueprint-authority.local/contracts/event-envelope/v2"),
+    siteDecision: ajv.getSchema("https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/GradeDecision"),
+    siteQuantity: ajv.getSchema("https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/AcceptedQuantity"),
+    siteEvent: ajv.getSchema("https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/SiteCommittedEvent"),
+  };
 }
 
 export function compareOpenApiDocuments(documents) {
@@ -82,7 +104,7 @@ function aggregateOpenApi() {
   aggregateOpenApiErrors = errors; return errors;
 }
 
-function semanticErrors(f, tenderSource) {
+function semanticErrors(f, tenderSource, designSource) {
   const errors = [];
   const fail = (message, condition) => { if (!condition) errors.push(`integration/${message}`); };
   const companyIds = Object.values(f.companies).map((company) => company.id);
@@ -98,6 +120,14 @@ function semanticErrors(f, tenderSource) {
   fail("authority: SoD denial beats combined active grants", activeGrant(attempt.submitGrant, "ContractorIpcSubmitter", f.companies.contractor.id) && activeGrant(attempt.certifyGrant, "QSCertifier", f.companies.contractor.id) && f.authority.grants[attempt.submitGrant].userId === attempt.submitterUserId && f.authority.grants[attempt.certifyGrant].userId === attempt.certifierUserId && attempt.submitterUserId === attempt.certifierUserId && attempt.contractId === f.contract.ref.recordId && f.authority.sodDenied === true);
   const expectedDisciplines = ["Architectural", "Structural", "MEP", "LowCurrent", "Civil"];
   fail("design: exact five current frozen discipline sources required before tender", f.design.freezes.length === 5 && expectedDisciplines.every((discipline) => f.design.freezes.filter((freeze) => freeze.discipline === discipline && freeze.state === "Frozen" && freeze.current === true && freeze.projectId === f.projectId).length === 1));
+  const designFacts = structuredClone(designSource.facts);
+  const frozenArchitectural = designFacts.freezeResults?.[0]?.frozenPackage;
+  if (frozenArchitectural) designFacts.disciplinePackages[0] = frozenArchitectural;
+  const readiness = deriveTenderReadiness(designFacts);
+  const sourceFreezes = readiness.freezeRefs.map((item, index) => ({ discipline: expectedDisciplines[index], ref: item.packageRef, projectId: designFacts.disciplinePackages[index].scope.projectId, state: "Frozen", current: true }));
+  fail("design: actual post-freeze result must produce five exact Tender sources", readiness.ready && equal(f.design.freezes, sourceFreezes) && equal(tenderSource.facts.package.designVersionRefs, readiness.freezeRefs.map((item) => item.packageRef)) && equal(tenderSource.facts.designFreezes.map((item) => item.ref), readiness.freezeRefs.map((item) => item.packageRef)));
+  const originalDrawings = designFacts.disciplinePackages.flatMap((item) => item.includedRevisions.map((member) => member.sourceEvidence));
+  fail("design: all original drawing revisions and pins must enter Tender publication", originalDrawings.length === 6 && equal(tenderSource.facts.package.documentVersions.drawings, originalDrawings) && equal(tenderSource.facts.designSource.disciplinePackages.flatMap((item) => item.includedRevisions.map((member) => member.sourceEvidence)), originalDrawings));
   fail("tender: project must match shared lineage", f.tender.projectId === f.projectId);
   fail("tender: exact frozen Design sources required", f.tender.freezeRefs.length === f.design.freezes.length && f.tender.freezeRefs.every((source) => f.design.freezes.some((freeze) => ref(freeze.ref) === ref(source) && freeze.state === "Frozen" && freeze.current)));
   const handoff = tenderSource.facts.handoff;
@@ -109,8 +139,12 @@ function semanticErrors(f, tenderSource) {
   const penalty = packageFacts.documentVersions.penaltyRules;
   const suppliedRules = f.penalties.suppliedRulesVersions.filter((item) => equal(item.ref, f.tender.penaltyRulesMapping.rulesVersionRef));
   fail("tender: original issued penalty evidence and supplied Penalties rules mapping required", evidenceEqual(f.tender.issuedPenaltyEvidence, penalty) && evidenceEqual(f.tender.penaltyRulesMapping.issuedEvidence, penalty) && equal(f.tender.penaltyRulesMapping.packageRef, f.tender.packageRef) && f.tender.penaltyRulesMapping.projectId === f.projectId && equal(f.contract.penaltyRulesRef, f.tender.penaltyRulesMapping.rulesVersionRef) && f.contract.penaltyRulesRef.recordType === "penalty-rules" && f.contract.penaltyRulesRef.businessVersion > 0 && suppliedRules.length === 1 && suppliedRules[0].projectId === f.projectId && equal(suppliedRules[0].packageRef, f.tender.packageRef) && suppliedRules[0].issuedFileVersionId === penalty.fileVersionId && evidenceEqual(suppliedRules[0].issuedEvidence, penalty));
-  fail("site: project/contract and exact three-party handover required", f.site.projectId === f.projectId && f.site.contractId === f.contract.ref.recordId && ref(f.site.handover.contractRef) === ref(f.contract.ref) && equal(f.contract.requiredHandoverRef, f.site.handover.ref) && f.site.handover.signers.length === 3 && ["owner", "consultant", "contractor"].every((role) => f.site.handover.signers.filter((signer) => signer.role === role && signer.companyId === f.companies[role].id && signer.handoverVersion === f.site.handover.ref.businessVersion).length === 1));
-  fail("site: programme pending permits valid G3", f.site.programme.state === "pending" && f.site.shopDrawing.fieldEligible === true && f.site.shopDrawing.status === "approved-for-field" && equal(f.site.fieldRevision.shopRef, f.site.shopDrawing.ref) && f.design.freezes.some((freeze) => equal(freeze.ref, f.site.fieldRevision.sourceRef)));
+  const handover = f.contract.handover;
+  const handoverRoles = { owner: ["ownerPm", "OwnerProjectManager"], contractor: ["contractorManager", "ContractorSiteManager"], consultant: ["residentEngineer", "ExecutionResidentEngineer"] };
+  fail("site: project/contract and exact three-party handover required", f.site.projectId === f.projectId && f.site.contractId === f.contract.ref.recordId && equal(f.site.handover.contractRef, f.contract.ref) && equal(f.contract.requiredHandoverRef, f.site.handover.ref) && equal(handover.ref, f.contract.requiredHandoverRef) && equal(handover.contractRef, f.contract.ref) && handover.scope.projectId === f.projectId && handover.scope.contractId === f.contract.ref.recordId && handover.scope.companyId === f.companies.contractor.id && f.site.handover.signers.length === 3 && handover.signatures.length === 3 && Object.entries(handoverRoles).every(([party, [grantName, role]]) => { const company = f.companies[party].id; const signer = f.site.handover.signers.find((item) => item.role === party); const source = handover.signatures.find((item) => item.role === role); return activeGrant(grantName, role, company) && signer && source && signer.actorId === source.actorId && source.actorId === f.authority.grants[grantName].userId && signer.companyId === company && source.companyId === company && signer.handoverVersion === handover.ref.businessVersion && source.businessVersion === handover.ref.businessVersion && (party !== "consultant" || source.actorId === f.authority.appointments.execution.residentEngineerActorId); }));
+  const fieldEntry = f.contract.fieldRegister.find((entry) => equal(entry.shopRef, f.site.shopDrawing.ref));
+  fail("site: programme pending permits valid G3 and exact field register", f.site.programme.state === "pending" && f.site.shopDrawing.fieldEligible === true && f.site.shopDrawing.status === "approved-for-field" && equal(f.site.fieldRevision.shopRef, f.site.shopDrawing.ref) && f.design.freezes.some((freeze) => equal(freeze.ref, f.site.fieldRevision.sourceRef)) && fieldEntry?.state === "approved-for-field" && equal(fieldEntry.sourceDesignRef, f.site.fieldRevision.sourceRef) && evidenceEqual(fieldEntry.evidence, f.site.shopDrawing.evidence));
+  fail("site: SLA hours come from named contract configuration", equal(f.site.slaHours, f.contract.configuration.siteInspectionSlaHours) && Number.isInteger(f.site.slaHours.standard) && f.site.slaHours.standard > 0 && Number.isInteger(f.site.slaHours.complex) && f.site.slaHours.complex > 0);
   const decisions = f.site.producerDecisions;
   const quantities = f.site.acceptedQuantities;
   const events = f.site.sourceEvents;
@@ -122,25 +156,39 @@ function semanticErrors(f, tenderSource) {
   fail("site: A/B and dependent A quantities required", equal(quantities.map((item) => item.verifiedQuantity), [10, 12, 3]) && equal(decisions.map((item) => item.grade), ["A", "B", "C", "D", "A"]) && decisions[1].conditions.length > 0 && decisions[1].warnings.length > 0);
   fail("site: C correction does not automatically create NCR", decisions[2].outcomeState === "failed" && !decisions[2].linkedNcrRef && !!decisions[2].correctionIrRef && !decisions[2].acceptedQuantityRef);
   fail("site: D links one NCR and no payable quantity", decisions[3].outcomeState === "rejected" && !!decisions[3].linkedNcrRef && !decisions[3].acceptedQuantityRef);
-  fail("payments: exact Site consumer/project/contract and original evidence required", f.payments.projectId === f.projectId && f.payments.contractId === f.contract.ref.recordId && evidenceEqual(f.payments.siteEvidence, decisions[0].evidenceRefs[1]) && evidenceEqual(f.internalEventV2.payload.evidenceRefs[1], decisions[0].evidenceRefs[1]));
+  fail("payments: exact Site consumer/project/contract and original evidence required", f.payments.projectId === f.projectId && f.payments.contractId === f.contract.ref.recordId && evidenceEqual(f.payments.siteEvidence, decisions[0].evidenceRefs[1]) && equal(f.internalEventV2, events[0]));
   fail("payments: each claim consumes exact Site decision, quantity and original evidence with explicit prior consumption", f.payments.claims.length === 3 && f.payments.previousConsumption.length === 3 && f.payments.claims.every((claim, index) => { const decision = decisions.find((item) => equal(item.ref, claim.operativeDecisionRef)); const quantity = quantities.find((item) => equal(item.ref, claim.acceptedQuantityRef)); const consumed = f.payments.previousConsumption.find((item) => equal(item.acceptedQuantityRef, claim.acceptedQuantityRef)); return decision && quantity && consumed && equal(claim.irRef, decision.irRef) && equal(quantity.decisionRef, decision.ref) && equal(quantity.irRef, claim.irRef) && equal(claim.evidenceRefs, decision.evidenceRefs) && equal(claim.gradeConditions, decision.conditions) && claim.workItemRef === quantity.workItemRef && claim.unit === quantity.unit && claim.claimedQuantity === quantity.verifiedQuantity && Number.isFinite(consumed.consumedQuantity) && consumed.consumedQuantity >= 0 && claim.claimedQuantity + consumed.consumedQuantity <= quantity.verifiedQuantity && f.payments.quantities[index] === claim.claimedQuantity; }));
-  fail("payments: IPC/QS/RE/Owner sequence required", f.payments.ipc.qsCertified && f.payments.ipc.reCertified && f.payments.ipc.ownerApproved);
-  fail("payments: RE starts the payment clock and completed retry retains identity", f.payments.reCertification.clockOrigin === "re-certification" && f.payments.reCertification.retry.commandId === "re-001" && f.payments.reCertification.retry.eventId === "event-re-001");
-  fail("payments: verified partial/full installments only", f.payments.installments.length === 2 && f.payments.installments.every((item) => item.bankVerified) && f.payments.installments.map((item) => item.status).join(",") === "partial,full");
-  fail("payments: disputed penalty is nonblocking for undisputed payment", f.payments.penalty.state === "disputed" && f.payments.penalty.disputedBlocksUndisputed === false);
+  const ipc = f.payments.ipc;
+  fail("payments: IPC/QS/RE/Owner sequence derives from exact source decisions", ipc.qsCertified && ipc.reCertified && ipc.ownerApproved && activeGrant("contractorIpc", "ContractorIpcSubmitter", f.companies.contractor.id) && activeGrant("qs", "QuantitySurveyor", f.companies.consultant.id) && activeGrant("residentEngineer", "ExecutionResidentEngineer", f.companies.consultant.id) && activeGrant("payments", "OwnerCEO", f.companies.owner.id) && equal(ipc.submittedClaims, f.payments.claims.map((claim) => ({ operativeDecisionRef: claim.operativeDecisionRef, acceptedQuantityRef: claim.acceptedQuantityRef, claimedQuantity: claim.claimedQuantity }))) && equal(ipc.submission.ipcRef, ipc.ref) && ipc.submission.actorId === f.authority.grants.contractorIpc.userId && equal(ipc.qsDecision.ipcRef, ipc.ref) && ipc.qsDecision.actorId === f.authority.grants.qs.userId && equal(ipc.reDecision.ipcRef, ipc.ref) && equal(ipc.reDecision.qsRef, ipc.qsDecision.ref) && ipc.reDecision.actorId === f.authority.grants.residentEngineer.userId && equal(ipc.ownerDecision.ipcRef, ipc.ref) && equal(ipc.ownerDecision.reRef, ipc.reDecision.ref) && ipc.ownerDecision.actorId === f.authority.grants.payments.userId && ipc.ownerDecision.decision === "Approved" && Date.parse(ipc.submission.submittedAt) < Date.parse(ipc.qsDecision.certifiedAt) && Date.parse(ipc.qsDecision.certifiedAt) < Date.parse(ipc.reDecision.certifiedAt) && Date.parse(ipc.reDecision.certifiedAt) < Date.parse(ipc.ownerDecision.approvedAt));
+  fail("payments: RE starts the payment clock and completed retry retains identity", f.payments.reCertification.clockOrigin === "re-certification" && equal(f.payments.reCertification.decisionRef, ipc.reDecision.ref) && f.payments.reCertification.dueClockOrigin === ipc.reDecision.certifiedAt && f.payments.reCertification.retry.commandId === ipc.reDecision.commandId && f.payments.reCertification.retry.eventId === ipc.reDecision.eventId);
+  let cumulative = 0;
+  const transfersValid = f.payments.bankTransfers.length === 2 && new Set(f.payments.bankTransfers.map((item) => item.id)).size === 2 && new Set(f.payments.bankTransfers.map((item) => item.reference)).size === 2 && f.payments.bankTransfers.every((transfer, index) => { cumulative += transfer.amountMinor; const installment = f.payments.installments[index]; return transfer.verified === true && transfer.amountMinor > 0 && equal(transfer.ipcRef, ipc.ref) && Date.parse(transfer.verifiedAt) > Date.parse(ipc.ownerDecision.approvedAt) && installment?.transferId === transfer.id && installment.bankVerified === true && installment.cumulativePaidMinor === cumulative && installment.balanceDueMinor === ipc.approvedPayableMinor - cumulative && installment.status === (cumulative === ipc.approvedPayableMinor ? "full" : "partial"); });
+  fail("payments: verified partial/full installments only", ipc.approvedPayableMinor > 0 && transfersValid && cumulative === ipc.approvedPayableMinor);
+  fail("payments: disputed penalty is nonblocking for undisputed payment", f.payments.penalty.state === "disputed" && f.payments.penalty.appliedAmountMinor === 0 && f.payments.penalty.disputedBlocksUndisputed === false);
   fail("payments: subscriptions and consultant financial ledgers remain separate", f.payments.ledgers.subscriptions !== f.payments.ledgers.consultant);
-  fail("payments: agreed final account remains incomplete while balance is due", f.payments.finalAccount.agreed && f.payments.finalAccount.balanceDue && f.payments.finalAccount.state === "not-complete");
+  const account = f.payments.finalAccount;
+  fail("payments: agreed final account remains incomplete while balance is due", account.agreed && account.balanceDue && account.state === "not-complete" && account.ref.recordType === "final-account-version" && account.signatures.length === 2 && activeGrant("contractorDirector", "ContractorDirector", f.companies.contractor.id) && account.signatures.some((item) => item.role === "OwnerCEO" && item.actorId === f.authority.grants.payments.userId && item.companyId === f.companies.owner.id && item.businessVersion === account.ref.businessVersion) && account.signatures.some((item) => item.role === "ContractorDirector" && item.actorId === f.authority.grants.contractorDirector.userId && item.companyId === f.companies.contractor.id && item.businessVersion === account.ref.businessVersion) && account.balanceDueMinor > 0 && account.verifiedSettlementMinor === 0 && account.approvedAdjustmentMinor === 0);
   const publicText = JSON.stringify(f.publicProjection);
-  fail("transport: public projection cannot disclose internal v2 pins", !/objectVersionId|checksumSha256|objectKey|bucket|token|eventV2|https?:\/\//i.test(publicText) && equal(f.publicProjection.fileVersionIds, decisions[0].evidenceRefs.map((item) => item.fileVersionId)));
+  fail("transport: public projection cannot disclose internal v2 pins", !/objectVersionId|checksumSha256|objectKey|bucket|token|eventV2|https?:\/\//i.test(publicText) && equal(f.publicProjection.fileVersionIds, decisions[0].evidenceRefs.map((item) => item.fileVersionId)) && equal(f.publicProjection.selectors, [f.payments.claims[0].irRef.recordId, f.payments.claims[0].acceptedQuantityRef.recordId]));
   return errors;
 }
 
-export function validatePhaseIntegration({ overrideFixture = {}, overrideTenderSource } = {}) {
+export function validatePhaseIntegration({ overrideFixture = {}, overrideTenderSource, overrideDesignSource } = {}) {
   const fixture = { ...json(fixturePath), ...overrideFixture };
-  try { const validate = schemaValidator(); if (!validate.fixture || !validate.event) return ["integration/schema: fixture or event schema is missing"]; if (!validate.fixture(fixture)) return validate.fixture.errors.map((error) => `integration/schema${error.instancePath || "/"}: ${error.message}`); if (!validate.event(fixture.internalEventV2)) return validate.event.errors.map((error) => `integration/event-v2${error.instancePath || "/"}: ${error.message}`); }
+  try {
+    const validate = schemaValidator();
+    if (Object.values(validate).some((item) => !item)) return ["integration/schema: required fixture, event, or Site producer schema is missing"];
+    if (!validate.fixture(fixture)) return validate.fixture.errors.map((error) => `integration/schema${error.instancePath || "/"}: ${error.message}`);
+    if (!validate.event(fixture.internalEventV2)) return validate.event.errors.map((error) => `integration/event-v2${error.instancePath || "/"}: ${error.message}`);
+    for (const [label, name, items] of [["decision", "siteDecision", fixture.site.producerDecisions], ["quantity", "siteQuantity", fixture.site.acceptedQuantities], ["event", "siteEvent", fixture.site.sourceEvents]]) for (const [index, item] of items.entries()) if (!validate[name](item)) return validate[name].errors.map((error) => `integration/site-${label}/${index}${error.instancePath || "/"}: ${error.message}`);
+  }
   catch (error) { return [`integration/schema: ${error.message}`]; }
-  const tenderSource = overrideTenderSource ?? json(join(root, "fixtures", "tender.fixture.json"));
-  try { return [...aggregateOpenApi(), ...semanticErrors(fixture, tenderSource)]; }
+  const tenderStandalone = overrideTenderSource ?? json(join(root, "fixtures", "tender.fixture.json"));
+  const designSource = overrideDesignSource ?? json(join(root, "fixtures", "design.fixture.json"));
+  try {
+    const tenderSource = connectedTenderSource(designSource, tenderStandalone);
+    return [...aggregateOpenApi(), ...validateDesign({ overrideFixture: designSource }).map((error) => `integration/design-source: ${error}`), ...validateTenderContracts({ overrideFixture: tenderSource }).map((error) => `integration/tender-source: ${error}`), ...semanticErrors(fixture, tenderSource, designSource)];
+  }
   catch (error) { return [`integration/semantic: missing or malformed source fact (${error.message})`]; }
 }
 

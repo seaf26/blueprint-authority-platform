@@ -18,6 +18,15 @@ story completion.
 | Site | `c32b7b46e52abe5ebf2c90e8334427c199c95f6b` | phase schemas, public DTO/OpenAPI parity, fixture/tests |
 | Payments | `99f026b0f436f342ea634e5ce7fd7d9ac75cd1b1` | phase schemas, public DTO/OpenAPI parity, fixture/tests |
 
+Fresh phase verification later supplied Tender correction
+`c9bcdf916d41af18b92e6861abdc7b3a0dfdab6b` and Contracts correction
+`402684976da681b8500fedbae2eaefa180e15b3c`; both are merged as literal
+ancestors. The integration adapter applies Design's verified Architectural
+freeze output before constructing the connected Tender publication snapshot,
+then validates that snapshot with the Tender phase validator. Standalone phase
+fixtures still have independent IDs and cannot by themselves prove a joined
+transaction.
+
 ## Integration ownership
 
 This slice owns the common registry and aggregate validation wiring in

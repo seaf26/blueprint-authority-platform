@@ -19,11 +19,17 @@ test("integration refuses broken producer, scope, company, version, authority, a
   for (const [label, mutate] of [
     ["wrong project", (f) => { f.tender.projectId = "project-rival"; }],
     ["wrong company", (f) => { f.contract.contractorCompanyId = f.companies.consultant.id; }],
+    ["wrong member company", (f) => { f.authority.users.find((u) => u.id === f.authority.grants.site.userId).companyId = f.companies.owner.id; }],
+    ["expired appointment", (f) => { f.authority.appointments.execution.effectiveUntil = "2026-01-01T00:00:00+02:00"; }],
     ["wrong contract", (f) => { f.site.contractId = "contract-rival"; }],
+    ["wrong field source", (f) => { f.contract.fieldRegister[0].sourceDesignRef.businessVersion += 1; }],
+    ["invented SLA", (f) => { f.site.slaHours.standard = 12; }],
     ["wrong discipline", (f) => { f.design.freezes[4].discipline = "Architectural"; }],
     ["missing phase ref", (f) => { f.design.freezes.pop(); }],
     ["business version", (f) => { f.contract.acceptedLoaRef.businessVersion += 1; }],
     ["forged parent", (f) => { f.site.handover.contractRef.recordId = "contract-rival"; }],
+    ["wrong handover signer", (f) => { f.contract.handover.signatures[2].actorId = "other-re"; }],
+    ["wrong handover revision", (f) => { f.site.handover.signers[0].handoverVersion += 1; }],
     ["revoked authority", (f) => { f.authority.grants.site.status = "revoked"; }],
     ["foreign source", (f) => { f.payments.siteEvidence.owningBusinessVersion.recordId = "forged-site-decision"; }],
     ["mismatched evidence", (f) => { f.tender.acceptanceEvidence.checksumSha256 = "f".repeat(64); }],
@@ -41,9 +47,16 @@ test("integration protects programme, inspection, payment, closeout, retry and t
     ["C automatic NCR", (f) => { f.site.inspections[2].ncrRef = { recordId: "ncr-automatic" }; }],
     ["D linked NCR", (f) => { delete f.site.inspections[3].ncrRef; }],
     ["RE clock", (f) => { f.payments.reCertification.clockOrigin = "owner-approval"; }],
+    ["missing QS source", (f) => { f.payments.ipc.reDecision.qsRef.businessVersion += 1; }],
+    ["changed Owner source", (f) => { f.payments.ipc.ownerDecision.reRef.recordId = "foreign"; }],
     ["bank verified", (f) => { f.payments.installments[0].bankVerified = false; }],
+    ["duplicate bank reference", (f) => { f.payments.bankTransfers[1].reference = f.payments.bankTransfers[0].reference; }],
+    ["unverified bank source", (f) => { f.payments.bankTransfers[0].verified = false; }],
+    ["partial status forged", (f) => { f.payments.installments[0].status = "full"; }],
     ["penalty nonblocking", (f) => { f.payments.penalty.disputedBlocksUndisputed = true; }],
     ["separate ledgers", (f) => { f.payments.ledgers.consultant = f.payments.ledgers.subscriptions; }],
+    ["final signer version", (f) => { f.payments.finalAccount.signatures[1].businessVersion += 1; }],
+    ["unsettled final balance", (f) => { f.payments.finalAccount.state = "complete"; }],
     ["SoD denial", (f) => { f.authority.sodDenied = false; }],
     ["retry identity", (f) => { f.payments.reCertification.retry.eventId = "new-event"; }],
     ["storage disclosure", (f) => { f.publicProjection.objectKey = "private/key"; }],
@@ -81,6 +94,12 @@ test("integration binds actual Tender producer facts rather than a green handoff
   source.facts.handoff.acceptedLoaRef.businessVersion -= 1;
   source.facts.loaAcceptance.evidenceRef.objectVersionId = "forged-object-version";
   assert.match(validatePhaseIntegration({ overrideTenderSource: source }).join("\n"), /integration\/tender: accepted committed handoff/);
+});
+
+test("post-freeze Design output supplies all six original revisions to the connected Tender publication", () => {
+  const design = JSON.parse(readFileSync(new URL("../fixtures/design.fixture.json", import.meta.url), "utf8"));
+  design.facts.freezeResults[0].frozenPackage.includedRevisions[1].sourceEvidence.objectVersionId = "forged-object-version";
+  assert.match(validatePhaseIntegration({ overrideDesignSource: design }).join("\n"), /integration\/design: all original drawing revisions and pins/);
 });
 
 test("Site outputs are consumed by exact Payments selectors, quantity state, conditions and original evidence", () => {

@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "synthetic": true,
-  "projectId": "20000000-0000-0000-0000-000000000001",
+  "projectId": "20000000-0000-4000-8000-000000000001",
   "companies": {
     "owner": {
-      "id": "30000000-0000-0000-0000-000000000001"
+      "id": "30000000-0000-4000-8000-000000000002"
     },
     "consultant": {
-      "id": "40000000-0000-0000-0000-000000000001"
+      "id": "30000000-0000-4000-8000-000000000001"
     },
     "contractor": {
       "id": "30000000-0000-0000-0000-000000000002"
@@ -17,25 +17,25 @@
     "grants": {
       "design": {
         "status": "active",
-        "companyId": "40000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000001",
         "userId": "user-design",
         "roleId": "Design.ProjectDirector",
-        "projectId": "20000000-0000-0000-0000-000000000001"
+        "projectId": "20000000-0000-4000-8000-000000000001"
       },
       "site": {
         "status": "active",
-        "companyId": "40000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000001",
         "userId": "50000000-0000-0000-0000-000000000002",
         "roleId": "ExecutionSiteEngineer",
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "contractId": "10000000-0000-0000-0000-000000000001"
       },
       "payments": {
         "status": "active",
-        "companyId": "30000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000002",
         "userId": "user-owner",
         "roleId": "OwnerCEO",
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "contractId": "10000000-0000-0000-0000-000000000001"
       },
       "contractor": {
@@ -43,7 +43,7 @@
         "companyId": "30000000-0000-0000-0000-000000000002",
         "roleId": "ContractorSiteEngineer",
         "status": "active",
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "contractId": "10000000-0000-0000-0000-000000000001"
       },
       "sodSubmit": {
@@ -51,7 +51,7 @@
         "companyId": "30000000-0000-0000-0000-000000000002",
         "roleId": "ContractorIpcSubmitter",
         "status": "active",
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "contractId": "10000000-0000-0000-0000-000000000001"
       },
       "sodCertify": {
@@ -59,27 +59,76 @@
         "companyId": "30000000-0000-0000-0000-000000000002",
         "roleId": "QSCertifier",
         "status": "active",
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "contractId": "10000000-0000-0000-0000-000000000001"
+      },
+      "ownerPm": {
+        "userId": "90000000-0000-0000-0000-000000000003",
+        "companyId": "30000000-0000-4000-8000-000000000002",
+        "roleId": "OwnerProjectManager",
+        "status": "active",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "contractId": "10000000-0000-0000-0000-000000000001"
+      },
+      "contractorManager": {
+        "userId": "90000000-0000-0000-0000-000000000004",
+        "companyId": "30000000-0000-0000-0000-000000000002",
+        "roleId": "ContractorSiteManager",
+        "status": "active",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "contractId": "10000000-0000-0000-0000-000000000001"
+      },
+      "residentEngineer": {
+        "userId": "90000000-0000-0000-0000-000000000005",
+        "companyId": "30000000-0000-4000-8000-000000000001",
+        "roleId": "ExecutionResidentEngineer",
+        "status": "active",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "contractId": "10000000-0000-0000-0000-000000000001"
+      },
+      "qs": {
+        "userId": "90000000-0000-0000-0000-000000000006",
+        "companyId": "30000000-0000-4000-8000-000000000001",
+        "roleId": "QuantitySurveyor",
+        "status": "active",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "contractId": "10000000-0000-0000-0000-000000000001"
+      },
+      "contractorIpc": {
+        "userId": "user-contractor",
+        "companyId": "30000000-0000-0000-0000-000000000002",
+        "roleId": "ContractorIpcSubmitter",
+        "status": "active",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "contractId": "10000000-0000-0000-0000-000000000001"
+      },
+      "contractorDirector": {
+        "userId": "user-director",
+        "companyId": "30000000-0000-0000-0000-000000000002",
+        "roleId": "ContractorDirector",
+        "status": "active",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "contractId": "10000000-0000-0000-0000-000000000001"
       }
     },
     "appointments": {
       "design": {
-        "companyId": "40000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000001",
         "sourceAgreementRef": "design-appointment-001",
         "effective": true,
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "effectiveFrom": "2026-01-01T00:00:00+02:00",
         "effectiveUntil": "2027-01-01T00:00:00+02:00"
       },
       "execution": {
-        "companyId": "40000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000001",
         "sourceAgreementRef": "execution-appointment-001",
         "effective": true,
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "contractId": "10000000-0000-0000-0000-000000000001",
         "effectiveFrom": "2026-01-01T00:00:00+02:00",
-        "effectiveUntil": "2027-01-01T00:00:00+02:00"
+        "effectiveUntil": "2027-01-01T00:00:00+02:00",
+        "residentEngineerActorId": "90000000-0000-0000-0000-000000000005"
       }
     },
     "sodDenied": true,
@@ -87,17 +136,17 @@
     "users": [
       {
         "id": "user-design",
-        "companyId": "40000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000001",
         "status": "active"
       },
       {
         "id": "50000000-0000-0000-0000-000000000002",
-        "companyId": "40000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000001",
         "status": "active"
       },
       {
         "id": "user-owner",
-        "companyId": "30000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000002",
         "status": "active"
       },
       {
@@ -109,11 +158,36 @@
         "id": "user-sod",
         "companyId": "30000000-0000-0000-0000-000000000002",
         "status": "active"
+      },
+      {
+        "id": "90000000-0000-0000-0000-000000000003",
+        "companyId": "30000000-0000-4000-8000-000000000002",
+        "status": "active"
+      },
+      {
+        "id": "90000000-0000-0000-0000-000000000004",
+        "companyId": "30000000-0000-0000-0000-000000000002",
+        "status": "active"
+      },
+      {
+        "id": "90000000-0000-0000-0000-000000000005",
+        "companyId": "30000000-0000-4000-8000-000000000001",
+        "status": "active"
+      },
+      {
+        "id": "90000000-0000-0000-0000-000000000006",
+        "companyId": "30000000-0000-4000-8000-000000000001",
+        "status": "active"
+      },
+      {
+        "id": "user-director",
+        "companyId": "30000000-0000-0000-0000-000000000002",
+        "status": "active"
       }
     ],
     "project": {
-      "id": "20000000-0000-0000-0000-000000000001",
-      "ownerCompanyId": "30000000-0000-0000-0000-000000000001"
+      "id": "20000000-0000-4000-8000-000000000001",
+      "ownerCompanyId": "30000000-0000-4000-8000-000000000002"
     },
     "sodAttempt": {
       "submitterUserId": "user-sod",
@@ -128,62 +202,62 @@
       {
         "discipline": "Architectural",
         "ref": {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000001",
-          "businessVersion": 4
+          "recordType": "design.discipline-package",
+          "recordId": "00000201-0000-4000-8000-000000000001",
+          "businessVersion": 2
         },
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "state": "Frozen",
         "current": true
       },
       {
         "discipline": "Structural",
         "ref": {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000002",
-          "businessVersion": 4
+          "recordType": "design.discipline-package",
+          "recordId": "00000202-0000-4000-8000-000000000001",
+          "businessVersion": 1
         },
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "state": "Frozen",
         "current": true
       },
       {
         "discipline": "MEP",
         "ref": {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000003",
-          "businessVersion": 4
+          "recordType": "design.discipline-package",
+          "recordId": "00000203-0000-4000-8000-000000000001",
+          "businessVersion": 1
         },
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "state": "Frozen",
         "current": true
       },
       {
         "discipline": "LowCurrent",
         "ref": {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000004",
-          "businessVersion": 4
+          "recordType": "design.discipline-package",
+          "recordId": "00000204-0000-4000-8000-000000000001",
+          "businessVersion": 1
         },
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "state": "Frozen",
         "current": true
       },
       {
         "discipline": "Civil",
         "ref": {
-          "recordType": "design.package",
-          "recordId": "41000000-0000-0000-0000-000000000005",
-          "businessVersion": 4
+          "recordType": "design.discipline-package",
+          "recordId": "00000205-0000-4000-8000-000000000001",
+          "businessVersion": 1
         },
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "state": "Frozen",
         "current": true
       }
     ]
   },
   "tender": {
-    "projectId": "20000000-0000-0000-0000-000000000001",
+    "projectId": "20000000-0000-4000-8000-000000000001",
     "packageRef": {
       "recordType": "tender.package",
       "recordId": "40000000-0000-0000-0000-000000000001",
@@ -191,29 +265,29 @@
     },
     "freezeRefs": [
       {
-        "recordType": "design.package",
-        "recordId": "41000000-0000-0000-0000-000000000001",
-        "businessVersion": 4
+        "recordType": "design.discipline-package",
+        "recordId": "00000201-0000-4000-8000-000000000001",
+        "businessVersion": 2
       },
       {
-        "recordType": "design.package",
-        "recordId": "41000000-0000-0000-0000-000000000002",
-        "businessVersion": 4
+        "recordType": "design.discipline-package",
+        "recordId": "00000202-0000-4000-8000-000000000001",
+        "businessVersion": 1
       },
       {
-        "recordType": "design.package",
-        "recordId": "41000000-0000-0000-0000-000000000003",
-        "businessVersion": 4
+        "recordType": "design.discipline-package",
+        "recordId": "00000203-0000-4000-8000-000000000001",
+        "businessVersion": 1
       },
       {
-        "recordType": "design.package",
-        "recordId": "41000000-0000-0000-0000-000000000004",
-        "businessVersion": 4
+        "recordType": "design.discipline-package",
+        "recordId": "00000204-0000-4000-8000-000000000001",
+        "businessVersion": 1
       },
       {
-        "recordType": "design.package",
-        "recordId": "41000000-0000-0000-0000-000000000005",
-        "businessVersion": 4
+        "recordType": "design.discipline-package",
+        "recordId": "00000205-0000-4000-8000-000000000001",
+        "businessVersion": 1
       }
     ],
     "loaRef": {
@@ -227,7 +301,7 @@
       "objectVersionId": "obj:loa-acceptance-v1",
       "checksumSha256": "9a1dd10fac8954fe86a48ce1a6a23d7cb479f2088f090355c5e917d766881f28",
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001",
         "companyId": "30000000-0000-0000-0000-000000000002"
       },
@@ -243,7 +317,7 @@
         "recordId": "penalties-rules-v1",
         "businessVersion": 1
       },
-      "projectId": "20000000-0000-0000-0000-000000000001",
+      "projectId": "20000000-0000-4000-8000-000000000001",
       "packageRef": {
         "recordType": "tender.package",
         "recordId": "40000000-0000-0000-0000-000000000001",
@@ -255,7 +329,7 @@
         "objectVersionId": "obj:tender-penaltyRules-v2",
         "checksumSha256": "b5ca6a19b88be49c620ef0639a5e2e643778e5eaffe9d979c0af8891c1688c85",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "tenderId": "40000000-0000-0000-0000-000000000001"
         },
         "owningBusinessVersion": {
@@ -288,7 +362,7 @@
       "objectVersionId": "obj:tender-penaltyRules-v2",
       "checksumSha256": "b5ca6a19b88be49c620ef0639a5e2e643778e5eaffe9d979c0af8891c1688c85",
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001"
       },
       "owningBusinessVersion": {
@@ -299,7 +373,7 @@
     }
   },
   "contract": {
-    "projectId": "20000000-0000-0000-0000-000000000001",
+    "projectId": "20000000-0000-4000-8000-000000000001",
     "contractorCompanyId": "30000000-0000-0000-0000-000000000002",
     "ref": {
       "recordType": "contract",
@@ -322,7 +396,7 @@
       "objectVersionId": "obj:loa-acceptance-v1",
       "checksumSha256": "9a1dd10fac8954fe86a48ce1a6a23d7cb479f2088f090355c5e917d766881f28",
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "tenderId": "40000000-0000-0000-0000-000000000001",
         "companyId": "30000000-0000-0000-0000-000000000002"
       },
@@ -356,7 +430,7 @@
     "signatures": [
       {
         "role": "OwnerCEO",
-        "companyId": "30000000-0000-0000-0000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000002",
         "businessVersion": 1
       },
       {
@@ -369,10 +443,84 @@
       "recordType": "site-handover",
       "recordId": "handover-001",
       "businessVersion": 1
+    },
+    "configuration": {
+      "siteInspectionSlaHours": {
+        "standard": 24,
+        "complex": 48
+      }
+    },
+    "fieldRegister": [
+      {
+        "shopRef": {
+          "recordType": "shop-drawing",
+          "recordId": "20000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "sourceDesignRef": {
+          "recordType": "design.discipline-package",
+          "recordId": "00000202-0000-4000-8000-000000000001",
+          "businessVersion": 1
+        },
+        "evidence": {
+          "fileVersionId": "90000000-0000-0000-0000-000000000001",
+          "fileId": "90000000-0000-0000-0000-000000000001",
+          "objectVersionId": "site-drawing-v2",
+          "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "scope": {
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-0000-0000-000000000002",
+            "contractId": "10000000-0000-0000-0000-000000000001"
+          },
+          "owningBusinessVersion": {
+            "recordType": "shop-drawing",
+            "recordId": "20000000-0000-0000-0000-000000000001",
+            "businessVersion": 2
+          }
+        },
+        "state": "approved-for-field"
+      }
+    ],
+    "handover": {
+      "ref": {
+        "recordType": "site-handover",
+        "recordId": "handover-001",
+        "businessVersion": 1
+      },
+      "contractRef": {
+        "recordType": "contract",
+        "recordId": "10000000-0000-0000-0000-000000000001",
+        "businessVersion": 1
+      },
+      "scope": {
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "companyId": "30000000-0000-0000-0000-000000000002",
+        "contractId": "10000000-0000-0000-0000-000000000001"
+      },
+      "signatures": [
+        {
+          "role": "OwnerProjectManager",
+          "actorId": "90000000-0000-0000-0000-000000000003",
+          "companyId": "30000000-0000-4000-8000-000000000002",
+          "businessVersion": 1
+        },
+        {
+          "role": "ContractorSiteManager",
+          "actorId": "90000000-0000-0000-0000-000000000004",
+          "companyId": "30000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        {
+          "role": "ExecutionResidentEngineer",
+          "actorId": "90000000-0000-0000-0000-000000000005",
+          "companyId": "30000000-0000-4000-8000-000000000001",
+          "businessVersion": 1
+        }
+      ]
     }
   },
   "site": {
-    "projectId": "20000000-0000-0000-0000-000000000001",
+    "projectId": "20000000-0000-4000-8000-000000000001",
     "contractId": "10000000-0000-0000-0000-000000000001",
     "handover": {
       "ref": {
@@ -388,18 +536,21 @@
       "signers": [
         {
           "role": "owner",
-          "companyId": "30000000-0000-0000-0000-000000000001",
-          "handoverVersion": 1
+          "companyId": "30000000-0000-4000-8000-000000000002",
+          "handoverVersion": 1,
+          "actorId": "90000000-0000-0000-0000-000000000003"
         },
         {
           "role": "consultant",
-          "companyId": "40000000-0000-0000-0000-000000000001",
-          "handoverVersion": 1
+          "companyId": "30000000-0000-4000-8000-000000000001",
+          "handoverVersion": 1,
+          "actorId": "90000000-0000-0000-0000-000000000005"
         },
         {
           "role": "contractor",
           "companyId": "30000000-0000-0000-0000-000000000002",
-          "handoverVersion": 1
+          "handoverVersion": 1,
+          "actorId": "90000000-0000-0000-0000-000000000004"
         }
       ]
     },
@@ -408,9 +559,9 @@
     },
     "fieldRevision": {
       "sourceRef": {
-        "recordType": "design.package",
-        "recordId": "41000000-0000-0000-0000-000000000002",
-        "businessVersion": 4
+        "recordType": "design.discipline-package",
+        "recordId": "00000202-0000-4000-8000-000000000001",
+        "businessVersion": 1
       },
       "shopRef": {
         "recordType": "shop-drawing",
@@ -484,7 +635,7 @@
           "businessVersion": 1
         },
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002",
           "contractId": "10000000-0000-0000-0000-000000000001"
         },
@@ -509,7 +660,7 @@
             "objectVersionId": "site-drawing-v2",
             "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002",
               "contractId": "10000000-0000-0000-0000-000000000001"
             },
@@ -525,8 +676,8 @@
             "objectVersionId": "inspection-photo-21-v1",
             "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000015",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
-              "companyId": "40000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001",
               "contractId": "10000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -554,7 +705,7 @@
           "businessVersion": 1
         },
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002",
           "contractId": "10000000-0000-0000-0000-000000000001"
         },
@@ -579,7 +730,7 @@
             "objectVersionId": "site-drawing-v2",
             "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002",
               "contractId": "10000000-0000-0000-0000-000000000001"
             },
@@ -595,8 +746,8 @@
             "objectVersionId": "inspection-photo-22-v1",
             "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000016",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
-              "companyId": "40000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001",
               "contractId": "10000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -631,7 +782,7 @@
           "businessVersion": 1
         },
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002",
           "contractId": "10000000-0000-0000-0000-000000000001"
         },
@@ -656,7 +807,7 @@
             "objectVersionId": "site-drawing-v2",
             "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002",
               "contractId": "10000000-0000-0000-0000-000000000001"
             },
@@ -672,8 +823,8 @@
             "objectVersionId": "inspection-photo-23-v1",
             "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000017",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
-              "companyId": "40000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001",
               "contractId": "10000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -702,7 +853,7 @@
           "businessVersion": 1
         },
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002",
           "contractId": "10000000-0000-0000-0000-000000000001"
         },
@@ -727,7 +878,7 @@
             "objectVersionId": "site-drawing-v2",
             "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002",
               "contractId": "10000000-0000-0000-0000-000000000001"
             },
@@ -743,8 +894,8 @@
             "objectVersionId": "inspection-photo-24-v1",
             "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000018",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
-              "companyId": "40000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001",
               "contractId": "10000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -771,7 +922,7 @@
           "businessVersion": 1
         },
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002",
           "contractId": "10000000-0000-0000-0000-000000000001"
         },
@@ -796,7 +947,7 @@
             "objectVersionId": "site-drawing-v2",
             "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002",
               "contractId": "10000000-0000-0000-0000-000000000001"
             },
@@ -812,8 +963,8 @@
             "objectVersionId": "inspection-photo-26-v1",
             "checksumSha256": "000000000000000000000000000000000000000000000000000000000000001a",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
-              "companyId": "40000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001",
               "contractId": "10000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -841,7 +992,7 @@
           "businessVersion": 1
         },
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002",
           "contractId": "10000000-0000-0000-0000-000000000001"
         },
@@ -867,7 +1018,7 @@
           "businessVersion": 1
         },
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002",
           "contractId": "10000000-0000-0000-0000-000000000001"
         },
@@ -893,7 +1044,7 @@
           "businessVersion": 1
         },
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002",
           "contractId": "10000000-0000-0000-0000-000000000001"
         },
@@ -928,7 +1079,7 @@
           "businessVersion": 1
         },
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002",
           "contractId": "10000000-0000-0000-0000-000000000001"
         },
@@ -936,7 +1087,7 @@
         "recordedAt": "2026-10-23T09:00:01+03:00",
         "attribution": {
           "actorId": "50000000-0000-0000-0000-000000000002",
-          "organisationId": "40000000-0000-0000-0000-000000000001",
+          "organisationId": "30000000-0000-4000-8000-000000000001",
           "roleReference": "execution-site-engineer"
         },
         "correlationId": "71000000-0000-0000-0000-000000000001",
@@ -956,7 +1107,7 @@
               "objectVersionId": "site-drawing-v2",
               "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002",
                 "contractId": "10000000-0000-0000-0000-000000000001"
               },
@@ -972,8 +1123,8 @@
               "objectVersionId": "inspection-photo-21-v1",
               "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000015",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
-                "companyId": "40000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
+                "companyId": "30000000-0000-4000-8000-000000000001",
                 "contractId": "10000000-0000-0000-0000-000000000001"
               },
               "owningBusinessVersion": {
@@ -999,7 +1150,7 @@
           "businessVersion": 1
         },
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002",
           "contractId": "10000000-0000-0000-0000-000000000001"
         },
@@ -1007,7 +1158,7 @@
         "recordedAt": "2026-10-23T09:01:01+03:00",
         "attribution": {
           "actorId": "50000000-0000-0000-0000-000000000002",
-          "organisationId": "40000000-0000-0000-0000-000000000001",
+          "organisationId": "30000000-0000-4000-8000-000000000001",
           "roleReference": "execution-site-engineer"
         },
         "correlationId": "71000000-0000-0000-0000-000000000002",
@@ -1027,7 +1178,7 @@
               "objectVersionId": "site-drawing-v2",
               "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002",
                 "contractId": "10000000-0000-0000-0000-000000000001"
               },
@@ -1043,8 +1194,8 @@
               "objectVersionId": "inspection-photo-22-v1",
               "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000016",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
-                "companyId": "40000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
+                "companyId": "30000000-0000-4000-8000-000000000001",
                 "contractId": "10000000-0000-0000-0000-000000000001"
               },
               "owningBusinessVersion": {
@@ -1070,7 +1221,7 @@
           "businessVersion": 1
         },
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002",
           "contractId": "10000000-0000-0000-0000-000000000001"
         },
@@ -1078,7 +1229,7 @@
         "recordedAt": "2026-10-23T09:02:01+03:00",
         "attribution": {
           "actorId": "50000000-0000-0000-0000-000000000002",
-          "organisationId": "40000000-0000-0000-0000-000000000001",
+          "organisationId": "30000000-0000-4000-8000-000000000001",
           "roleReference": "execution-site-engineer"
         },
         "correlationId": "71000000-0000-0000-0000-000000000003",
@@ -1098,7 +1249,7 @@
               "objectVersionId": "site-drawing-v2",
               "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002",
                 "contractId": "10000000-0000-0000-0000-000000000001"
               },
@@ -1114,8 +1265,8 @@
               "objectVersionId": "inspection-photo-23-v1",
               "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000017",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
-                "companyId": "40000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
+                "companyId": "30000000-0000-4000-8000-000000000001",
                 "contractId": "10000000-0000-0000-0000-000000000001"
               },
               "owningBusinessVersion": {
@@ -1141,7 +1292,7 @@
           "businessVersion": 1
         },
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002",
           "contractId": "10000000-0000-0000-0000-000000000001"
         },
@@ -1149,7 +1300,7 @@
         "recordedAt": "2026-10-23T09:03:01+03:00",
         "attribution": {
           "actorId": "50000000-0000-0000-0000-000000000002",
-          "organisationId": "40000000-0000-0000-0000-000000000001",
+          "organisationId": "30000000-0000-4000-8000-000000000001",
           "roleReference": "execution-site-engineer"
         },
         "correlationId": "71000000-0000-0000-0000-000000000004",
@@ -1169,7 +1320,7 @@
               "objectVersionId": "site-drawing-v2",
               "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002",
                 "contractId": "10000000-0000-0000-0000-000000000001"
               },
@@ -1185,8 +1336,8 @@
               "objectVersionId": "inspection-photo-24-v1",
               "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000018",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
-                "companyId": "40000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
+                "companyId": "30000000-0000-4000-8000-000000000001",
                 "contractId": "10000000-0000-0000-0000-000000000001"
               },
               "owningBusinessVersion": {
@@ -1212,7 +1363,7 @@
           "businessVersion": 1
         },
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002",
           "contractId": "10000000-0000-0000-0000-000000000001"
         },
@@ -1220,7 +1371,7 @@
         "recordedAt": "2026-10-23T09:20:01+03:00",
         "attribution": {
           "actorId": "50000000-0000-0000-0000-000000000002",
-          "organisationId": "40000000-0000-0000-0000-000000000001",
+          "organisationId": "30000000-0000-4000-8000-000000000001",
           "roleReference": "execution-site-engineer"
         },
         "correlationId": "71000000-0000-0000-0000-000000000007",
@@ -1240,7 +1391,7 @@
               "objectVersionId": "site-drawing-v2",
               "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
                 "companyId": "30000000-0000-0000-0000-000000000002",
                 "contractId": "10000000-0000-0000-0000-000000000001"
               },
@@ -1256,8 +1407,8 @@
               "objectVersionId": "inspection-photo-26-v1",
               "checksumSha256": "000000000000000000000000000000000000000000000000000000000000001a",
               "scope": {
-                "projectId": "20000000-0000-0000-0000-000000000001",
-                "companyId": "40000000-0000-0000-0000-000000000001",
+                "projectId": "20000000-0000-4000-8000-000000000001",
+                "companyId": "30000000-0000-4000-8000-000000000001",
                 "contractId": "10000000-0000-0000-0000-000000000001"
               },
               "owningBusinessVersion": {
@@ -1277,7 +1428,7 @@
         "businessVersion": 2
       },
       "contractId": "10000000-0000-0000-0000-000000000001",
-      "projectId": "20000000-0000-0000-0000-000000000001",
+      "projectId": "20000000-0000-4000-8000-000000000001",
       "discipline": "Structural",
       "fieldEligible": true,
       "status": "approved-for-field",
@@ -1287,7 +1438,7 @@
         "objectVersionId": "site-drawing-v2",
         "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "scope": {
-          "projectId": "20000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
           "companyId": "30000000-0000-0000-0000-000000000002",
           "contractId": "10000000-0000-0000-0000-000000000001"
         },
@@ -1311,8 +1462,8 @@
           "objectVersionId": "inspection-photo-21-v1",
           "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000015",
           "scope": {
-            "projectId": "20000000-0000-0000-0000-000000000001",
-            "companyId": "40000000-0000-0000-0000-000000000001",
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001",
             "contractId": "10000000-0000-0000-0000-000000000001"
           },
           "owningBusinessVersion": {
@@ -1334,8 +1485,8 @@
           "objectVersionId": "inspection-photo-22-v1",
           "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000016",
           "scope": {
-            "projectId": "20000000-0000-0000-0000-000000000001",
-            "companyId": "40000000-0000-0000-0000-000000000001",
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001",
             "contractId": "10000000-0000-0000-0000-000000000001"
           },
           "owningBusinessVersion": {
@@ -1357,8 +1508,8 @@
           "objectVersionId": "inspection-photo-23-v1",
           "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000017",
           "scope": {
-            "projectId": "20000000-0000-0000-0000-000000000001",
-            "companyId": "40000000-0000-0000-0000-000000000001",
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001",
             "contractId": "10000000-0000-0000-0000-000000000001"
           },
           "owningBusinessVersion": {
@@ -1380,8 +1531,8 @@
           "objectVersionId": "inspection-photo-24-v1",
           "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000018",
           "scope": {
-            "projectId": "20000000-0000-0000-0000-000000000001",
-            "companyId": "40000000-0000-0000-0000-000000000001",
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001",
             "contractId": "10000000-0000-0000-0000-000000000001"
           },
           "owningBusinessVersion": {
@@ -1403,8 +1554,8 @@
           "objectVersionId": "inspection-photo-26-v1",
           "checksumSha256": "000000000000000000000000000000000000000000000000000000000000001a",
           "scope": {
-            "projectId": "20000000-0000-0000-0000-000000000001",
-            "companyId": "40000000-0000-0000-0000-000000000001",
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001",
             "contractId": "10000000-0000-0000-0000-000000000001"
           },
           "owningBusinessVersion": {
@@ -1414,10 +1565,14 @@
           }
         }
       }
-    ]
+    ],
+    "slaHours": {
+      "standard": 24,
+      "complex": 48
+    }
   },
   "payments": {
-    "projectId": "20000000-0000-0000-0000-000000000001",
+    "projectId": "20000000-0000-4000-8000-000000000001",
     "contractId": "10000000-0000-0000-0000-000000000001",
     "siteEvidence": {
       "fileVersionId": "90000000-0000-0000-0000-000000000021",
@@ -1425,8 +1580,8 @@
       "objectVersionId": "inspection-photo-21-v1",
       "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000015",
       "scope": {
-        "projectId": "20000000-0000-0000-0000-000000000001",
-        "companyId": "40000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "companyId": "30000000-0000-4000-8000-000000000001",
         "contractId": "10000000-0000-0000-0000-000000000001"
       },
       "owningBusinessVersion": {
@@ -1443,28 +1598,157 @@
     "ipc": {
       "qsCertified": true,
       "reCertified": true,
-      "ownerApproved": true
+      "ownerApproved": true,
+      "ref": {
+        "recordType": "ipc-version",
+        "recordId": "23000000-0000-0000-0000-000000000001",
+        "businessVersion": 1
+      },
+      "submittedClaims": [
+        {
+          "operativeDecisionRef": {
+            "recordType": "inspection-grade",
+            "recordId": "81000000-0000-0000-0000-000000000001",
+            "businessVersion": 1
+          },
+          "acceptedQuantityRef": {
+            "recordType": "accepted-quantity",
+            "recordId": "80000000-0000-0000-0000-000000000001",
+            "businessVersion": 1
+          },
+          "claimedQuantity": 10
+        },
+        {
+          "operativeDecisionRef": {
+            "recordType": "inspection-grade",
+            "recordId": "81000000-0000-0000-0000-000000000002",
+            "businessVersion": 1
+          },
+          "acceptedQuantityRef": {
+            "recordType": "accepted-quantity",
+            "recordId": "80000000-0000-0000-0000-000000000002",
+            "businessVersion": 1
+          },
+          "claimedQuantity": 12
+        },
+        {
+          "operativeDecisionRef": {
+            "recordType": "inspection-grade",
+            "recordId": "81000000-0000-0000-0000-000000000007",
+            "businessVersion": 1
+          },
+          "acceptedQuantityRef": {
+            "recordType": "accepted-quantity",
+            "recordId": "80000000-0000-0000-0000-000000000003",
+            "businessVersion": 1
+          },
+          "claimedQuantity": 3
+        }
+      ],
+      "submission": {
+        "ref": {
+          "recordType": "ipc-submission",
+          "recordId": "23000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        },
+        "ipcRef": {
+          "recordType": "ipc-version",
+          "recordId": "23000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "submittedAt": "2026-10-23T09:30:00+03:00",
+        "actorId": "user-contractor"
+      },
+      "qsDecision": {
+        "ref": {
+          "recordType": "ipc.qs-certification",
+          "recordId": "23000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "ipcRef": {
+          "recordType": "ipc-version",
+          "recordId": "23000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "actorId": "90000000-0000-0000-0000-000000000006",
+        "certifiedAt": "2026-10-23T09:45:00+03:00"
+      },
+      "reDecision": {
+        "ref": {
+          "recordType": "ipc.re-certification",
+          "recordId": "23000000-0000-0000-0000-000000000004",
+          "businessVersion": 1
+        },
+        "ipcRef": {
+          "recordType": "ipc-version",
+          "recordId": "23000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "qsRef": {
+          "recordType": "ipc.qs-certification",
+          "recordId": "23000000-0000-0000-0000-000000000003",
+          "businessVersion": 1
+        },
+        "actorId": "90000000-0000-0000-0000-000000000005",
+        "certifiedAt": "2026-10-23T10:00:00+03:00",
+        "commandId": "re-001",
+        "eventId": "event-re-001"
+      },
+      "ownerDecision": {
+        "ref": {
+          "recordType": "ipc.owner-decision",
+          "recordId": "23000000-0000-0000-0000-000000000005",
+          "businessVersion": 1
+        },
+        "ipcRef": {
+          "recordType": "ipc-version",
+          "recordId": "23000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "reRef": {
+          "recordType": "ipc.re-certification",
+          "recordId": "23000000-0000-0000-0000-000000000004",
+          "businessVersion": 1
+        },
+        "actorId": "user-owner",
+        "approvedAt": "2026-10-23T10:15:00+03:00",
+        "decision": "Approved"
+      },
+      "approvedPayableMinor": 100
     },
     "reCertification": {
       "clockOrigin": "re-certification",
       "retry": {
         "commandId": "re-001",
         "eventId": "event-re-001"
-      }
+      },
+      "decisionRef": {
+        "recordType": "ipc.re-certification",
+        "recordId": "23000000-0000-0000-0000-000000000004",
+        "businessVersion": 1
+      },
+      "dueClockOrigin": "2026-10-23T10:00:00+03:00"
     },
     "installments": [
       {
         "status": "partial",
-        "bankVerified": true
+        "bankVerified": true,
+        "transferId": "transfer-1",
+        "cumulativePaidMinor": 40,
+        "balanceDueMinor": 60
       },
       {
         "status": "full",
-        "bankVerified": true
+        "bankVerified": true,
+        "transferId": "transfer-2",
+        "cumulativePaidMinor": 100,
+        "balanceDueMinor": 0
       }
     ],
     "penalty": {
       "state": "disputed",
-      "disputedBlocksUndisputed": false
+      "disputedBlocksUndisputed": false,
+      "appliedAmountMinor": 0
     },
     "ledgers": {
       "subscriptions": "platform-subscriptions",
@@ -1473,7 +1757,29 @@
     "finalAccount": {
       "agreed": true,
       "state": "not-complete",
-      "balanceDue": true
+      "balanceDue": true,
+      "ref": {
+        "recordType": "final-account-version",
+        "recordId": "23000000-0000-0000-0000-000000000006",
+        "businessVersion": 1
+      },
+      "signatures": [
+        {
+          "role": "OwnerCEO",
+          "actorId": "user-owner",
+          "companyId": "30000000-0000-4000-8000-000000000002",
+          "businessVersion": 1
+        },
+        {
+          "role": "ContractorDirector",
+          "actorId": "user-director",
+          "companyId": "30000000-0000-0000-0000-000000000002",
+          "businessVersion": 1
+        }
+      ],
+      "balanceDueMinor": 25,
+      "verifiedSettlementMinor": 0,
+      "approvedAdjustmentMinor": 0
     },
     "claims": [
       {
@@ -1502,7 +1808,7 @@
             "objectVersionId": "site-drawing-v2",
             "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002",
               "contractId": "10000000-0000-0000-0000-000000000001"
             },
@@ -1518,8 +1824,8 @@
             "objectVersionId": "inspection-photo-21-v1",
             "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000015",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
-              "companyId": "40000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001",
               "contractId": "10000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -1557,7 +1863,7 @@
             "objectVersionId": "site-drawing-v2",
             "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002",
               "contractId": "10000000-0000-0000-0000-000000000001"
             },
@@ -1573,8 +1879,8 @@
             "objectVersionId": "inspection-photo-22-v1",
             "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000016",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
-              "companyId": "40000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001",
               "contractId": "10000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -1618,7 +1924,7 @@
             "objectVersionId": "site-drawing-v2",
             "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
               "companyId": "30000000-0000-0000-0000-000000000002",
               "contractId": "10000000-0000-0000-0000-000000000001"
             },
@@ -1634,8 +1940,8 @@
             "objectVersionId": "inspection-photo-26-v1",
             "checksumSha256": "000000000000000000000000000000000000000000000000000000000000001a",
             "scope": {
-              "projectId": "20000000-0000-0000-0000-000000000001",
-              "companyId": "40000000-0000-0000-0000-000000000001",
+              "projectId": "20000000-0000-4000-8000-000000000001",
+              "companyId": "30000000-0000-4000-8000-000000000001",
               "contractId": "10000000-0000-0000-0000-000000000001"
             },
             "owningBusinessVersion": {
@@ -1673,6 +1979,32 @@
         },
         "consumedQuantity": 0
       }
+    ],
+    "bankTransfers": [
+      {
+        "id": "transfer-1",
+        "ipcRef": {
+          "recordType": "ipc-version",
+          "recordId": "23000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "reference": "bank-ref-1",
+        "amountMinor": 40,
+        "verified": true,
+        "verifiedAt": "2026-10-24T10:00:00+03:00"
+      },
+      {
+        "id": "transfer-2",
+        "ipcRef": {
+          "recordType": "ipc-version",
+          "recordId": "23000000-0000-0000-0000-000000000001",
+          "businessVersion": 1
+        },
+        "reference": "bank-ref-2",
+        "amountMinor": 60,
+        "verified": true,
+        "verifiedAt": "2026-10-25T10:00:00+03:00"
+      }
     ]
   },
   "internalEventV2": {
@@ -1689,7 +2021,7 @@
       "businessVersion": 1
     },
     "scope": {
-      "projectId": "20000000-0000-0000-0000-000000000001",
+      "projectId": "20000000-0000-4000-8000-000000000001",
       "companyId": "30000000-0000-0000-0000-000000000002",
       "contractId": "10000000-0000-0000-0000-000000000001"
     },
@@ -1697,7 +2029,7 @@
     "recordedAt": "2026-10-23T09:00:01+03:00",
     "attribution": {
       "actorId": "50000000-0000-0000-0000-000000000002",
-      "organisationId": "03000000-0000-0000-0000-000000000001",
+      "organisationId": "30000000-0000-4000-8000-000000000001",
       "roleReference": "execution-site-engineer"
     },
     "correlationId": "71000000-0000-0000-0000-000000000001",
@@ -1717,7 +2049,7 @@
           "objectVersionId": "site-drawing-v2",
           "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "scope": {
-            "projectId": "20000000-0000-0000-0000-000000000001",
+            "projectId": "20000000-0000-4000-8000-000000000001",
             "companyId": "30000000-0000-0000-0000-000000000002",
             "contractId": "10000000-0000-0000-0000-000000000001"
           },
@@ -1733,8 +2065,8 @@
           "objectVersionId": "inspection-photo-21-v1",
           "checksumSha256": "0000000000000000000000000000000000000000000000000000000000000015",
           "scope": {
-            "projectId": "20000000-0000-0000-0000-000000000001",
-            "companyId": "40000000-0000-0000-0000-000000000001",
+            "projectId": "20000000-0000-4000-8000-000000000001",
+            "companyId": "30000000-0000-4000-8000-000000000001",
             "contractId": "10000000-0000-0000-0000-000000000001"
           },
           "owningBusinessVersion": {
@@ -1764,7 +2096,7 @@
           "recordId": "penalties-rules-v1",
           "businessVersion": 1
         },
-        "projectId": "20000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
         "packageRef": {
           "recordType": "tender.package",
           "recordId": "40000000-0000-0000-0000-000000000001",
@@ -1777,7 +2109,7 @@
           "objectVersionId": "obj:tender-penaltyRules-v2",
           "checksumSha256": "b5ca6a19b88be49c620ef0639a5e2e643778e5eaffe9d979c0af8891c1688c85",
           "scope": {
-            "projectId": "20000000-0000-0000-0000-000000000001",
+            "projectId": "20000000-0000-4000-8000-000000000001",
             "tenderId": "40000000-0000-0000-0000-000000000001"
           },
           "owningBusinessVersion": {

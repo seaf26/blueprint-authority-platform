@@ -31,17 +31,19 @@ transport boundary for owner review, not a JWT/storage/provider implementation
 or approval of new HTTP operations.
 
 `phase-integration.fixture.json` is a linked synthetic lineage with one project
-and contract across its downstream records. The validator reads the actual
-Tender fixture's committed handoff, package, acceptance, and issued Penalties
-document; it rejects changed source versions and pins. The integration fixture
-supplies its own Design freeze facts, Contracts counterpart, Site decisions and
-Payments claims so their refs can be exactly joined. The standalone phase
-fixtures remain independently validated examples, with different synthetic
-IDs; a passing integration check must not be described as consuming every
-standalone phase fixture's output. Site producer events, decisions, accepted
-quantities and original shop/photo evidence are joined to three Payments claim
-inputs with explicit Payments-owned prior consumption. The issued Penalties
-FileVersion remains owned by `tender.package`; an explicit supplied Penalties
+and contract across its downstream records. It applies the verified Design
+Architectural freeze result, derives all five source refs and six original
+drawing pins, constructs a connected Tender publication snapshot, and runs the
+Tender phase validator on it. The validator then reads that snapshot's committed
+handoff, acceptance, and issued Penalties document and rejects changed source
+versions and pins. The integration fixture supplies a Contracts counterpart,
+Site decisions and Payments claims so their refs can be exactly joined. The
+standalone Contracts, Site and Payments fixtures remain independently validated
+examples with different synthetic IDs; a passing integration check does not
+claim they were transacted or consumed literally. Site producer events,
+decisions, accepted quantities and original shop/photo evidence are joined to
+three Payments claim inputs with explicit Payments-owned prior consumption.
+The issued Penalties FileVersion remains owned by `tender.package`; an explicit supplied Penalties
 rules-version record maps it to the contract's rule reference. No Penalty Engine
 is implemented. See `specs/010-phase-event-integration/` for criterion coverage
 and remaining source/runtime gaps.

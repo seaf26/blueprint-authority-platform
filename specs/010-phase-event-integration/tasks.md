@@ -10,5 +10,5 @@
   needed for those tests.
 - [x] Aggregate OpenAPI/Redocly validation and record public/internal transport
   parity and known unmodeled/boundary gaps.
-- [ ] Execute final diff/reference hygiene, commit the local candidate, and
-  request fresh independent review.
+- [x] Execute final diff/reference hygiene, commit the local candidate, and
+  complete fresh independent verification.

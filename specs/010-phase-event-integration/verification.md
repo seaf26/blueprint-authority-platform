@@ -5,32 +5,33 @@
 - Integration branch: `codex/pl-01-phase-event-integration`
 - Shared base: `72a7f2710337aacad6da0530deb4e76c82d3b1a8`
 - Exact merged verified heads: Design `5b9d1c61420ea7d58b8a9438f21d1d953740087a`, Tender
-  `94abe82acc5d0123d0eb91dc101974ae58dd9e48`, Contracts
-  `92c77c363114a49bcbf6c1b1ac242fbe78ae2ed1`, Site
+  `c9bcdf916d41af18b92e6861abdc7b3a0dfdab6b`, Contracts
+  `402684976da681b8500fedbae2eaefa180e15b3c`, Site
   `c32b7b46e52abe5ebf2c90e8334427c199c95f6b`, Payments
   `99f026b0f436f342ea634e5ce7fd7d9ac75cd1b1`.
 
 The phase ranges were first cherry-picked with `-x` to retain direct candidate
-provenance; non-fast-forward merges of the five exact verified heads then made
-all supplied SHAs literal ancestors. This is a local integration candidate only
-and is pending fresh independent verification and Seaf review.
+provenance; non-fast-forward merges of the five original verified heads then made
+those SHAs literal ancestors. The later Tender and Contracts independently checked
+corrections were also merged by exact SHA. This is a local integration candidate
+only, pending Seaf review.
 
 ## Criterion-to-coverage matrix
 
 | Criterion / protected decision | Schema or fixture binding | Assertion / existing coverage | Status / gap |
 | --- | --- | --- | --- |
-| G1: all five before Tender | five Design freezes → Tender `freezeRefs` | `validate-phase-integration` exact-set check; Tender suite | Contract proof only |
-| Tender → LOA → same-version contract | `loaRef`, `acceptedLoaRef`, signed contract | exact refs and `sameVersionSigned` | Legal signature/runtime absent |
-| Penalties source boundary | supplied `rulesVersionRef` → issued FileVersion ID | Tender acceptance evidence/mapping exactness | Penalty Engine not implemented |
+| G1: all five before Tender | post-freeze Design output → five Tender refs and six original drawing pins | `post-freeze Design output supplies all six original revisions to the connected Tender publication`; connected Tender suite | Contract proof only |
+| Tender → LOA → same-version contract | actual committed Tender handoff, acceptance evidence, exact-value contract counterpart and two versioned signatures | `integration binds actual Tender producer facts rather than a green handoff summary` | Legal signature/runtime absent |
+| Penalties source boundary | supplied Penalties rules record/version → original issued FileVersion | missing/wrong mapping mutations | Penalty Engine not implemented |
 | G3 handover with pending programme | three named signers, `programme.state=pending` | Site handover and pending-programme check | No lifecycle engine |
-| Field revision and A/B/C/D | Design source, Site inspection array | A/B operative; B warnings; C no automatic NCR; D linked NCR | No Site runtime |
-| Payments handoff and quantities | Site-owned original evidence; A=10, B=12, dependent A=3 | evidence pin equality, IPC→QS→RE→Owner check | Payments state/provider absent |
+| Field revision and A/B/C/D | exact Design source, contract field register, Site decision/quantity/event records | A/B operative; B conditions; C no automatic NCR; D linked NCR | No Site runtime |
+| Payments handoff and quantities | original shop and Consultant photo pins; exact decision/quantity refs; A=10, B=12, dependent A=3 | `Site outputs are consumed by exact Payments selectors, quantity state, conditions and original evidence` | Payments state/provider absent |
 | RE clock / verified bank installments | `clockOrigin=re-certification`; partial/full verified | exact clock/retry and bank checks | No bank verification provider |
 | Penalty / ledgers / final account | disputed nonblocking; distinct ledgers; balance due | exact semantic checks | Financial calculations/commercial policy absent |
-| Authority and companies | distinct owner/consultant/contractor; effective appointments/grants | wrong company, revoked grant, SoD denial mutations | No JWT/policy/DB enforcement |
+| Authority and companies | distinct home companies, project Owner, contract Contractor, effective Consultant appointment and actor/grant equality | wrong member company, revoked grant, expired appointment and SoD denial mutations | No JWT/policy/DB enforcement |
 | Original evidence ownership | full internal EvidenceRef kept across consumer boundary | source/pin equality and forged source mutation | Storage resolver absent |
 | Public/internal transport | public selector DTO, internal v2 full pin | raw object/bucket/URL/token and event-v2 projection rejected | Proposed engineering mapping pending owner review |
-| API parity and operation identity | six public OAS documents | Redocly bundle/lint, aggregate unique operation IDs; phase suite examples | Draft/upload and adjacent authoring APIs remain unmodeled |
+| API parity and operation identity | aggregate plus five standalone phase OAS documents | Redocly bundle/lint, missing/duplicate aggregate operation mutation, phase suite examples | Upload and adjacent authoring APIs remain unmodeled |
 
 ## Individual acceptance criteria and named checks
 
@@ -42,11 +43,11 @@ verification files under `specs/005`–`009` hold the adjacent criteria.
 
 | Exact source criterion | Named executable assertion | Existing task/gate | Status and remaining requirement |
 | --- | --- | --- | --- |
-| BA-D14 AC1 | Design `all five distinct frozen and approved discipline facts are needed for tender readiness`; Tender `publication derives denial for four, duplicate, mismatched, or stale freezes` | D-05/T-01, G1 | M for five-gate fact; cross-fixture producer parity under correction. |
+| BA-D14 AC1 | Design `all five distinct frozen and approved discipline facts are needed for tender readiness`; Tender `publication derives denial for four, duplicate, mismatched, or stale freezes`; integration `post-freeze Design output supplies all six original revisions to the connected Tender publication` | D-05/T-01, G1 | M for five-gate fact and connected source parity. |
 | BA-D14 AC2 | Tender `publication derives denial for four, duplicate, mismatched, or stale freezes` | D-05/T-01, G1 | M for section and full package; no live commit. |
 | BA-D14 AC3 | Tender `BA-D14 AC3: publication blockers name each missing or blocked discipline and drawing condition` | D-05/T-01, G1 | P: proposed blocker response only. |
 | BA-D14 AC4 | Design `all five distinct frozen and approved discipline facts are needed for tender readiness`; integration `integration refuses broken producer, scope, company, version, authority, and evidence bindings` | D-05/T-01, G1 | P: re-freeze/republication transaction absent. |
-| BA-T01 AC1 | Tender `BA-D14/T01/T02: publication pins required tender documents and five original Design drawing issues` | T-01, G1 | P: content and all original Design revision pins require corrected producer join. |
+| BA-T01 AC1 | Tender `BA-D14/T01/T02: publication pins required tender documents and five original Design drawing issues`; integration `post-freeze Design output supplies all six original revisions to the connected Tender publication` | T-01, G1 | M for all six original Design revision pins; live publication absent. |
 | BA-T01 AC2 | Tender `publication derives denial for four, duplicate, mismatched, or stale freezes`; integration `the joined all-five phase lineage validates` | T-01, G1 | M as fixture gate; transaction absent. |
 | BA-T16 AC1 | Tender `BA-T16/SUB04: selected Director acceptance binds issued LOA and private Contracts handoff`; integration `integration binds actual Tender producer facts rather than a green handoff summary` | T-06/M-01, G2 | M for exact accepted source; legal acceptance/runtime absent. |
 | BA-T16 AC4 | Tender `BA-T16/SUB04: selected Director acceptance binds issued LOA and private Contracts handoff` | T-06, G2 | M for wrong actor/company/version denial. |
@@ -93,20 +94,20 @@ authority, role, company, state, approval, storage locator, or internal event
 fields are rejected. No public document is represented as raw event v2.
 
 The modeled core actions are Design sign-off/freeze, Tender publish and award
-acceptance, Contracts signing/activation and handover selection, Site IR/grade,
-and Payments IPC/QS/RE/Owner decisions. Draft preparation, upload/download,
-BOQ authoring, identity/appointment lifecycle, Penalty Engine rules production,
+acceptance, Contracts draft creation/signing/activation and handover selection,
+Site IR/grade, and Payments IPC/QS/RE/Owner decisions. Upload/download, BOQ
+authoring, identity/appointment lifecycle, Penalty Engine rules production,
 provider callbacks, and adjacent browser workflow are explicitly unmodeled.
 
 ## Checks executed
 
 | Command | Actual result |
 | --- | --- |
-| `node --test contracts/scripts/validate-phase-integration.test.mjs` | 4/4 passed (Node 22.23.2) |
+| `node --test contracts/scripts/validate-phase-integration.test.mjs` | 8/8 passed (Node 22.23.2) |
 | `node contracts/scripts/validate-contracts.mjs` | all foundation, identity/API, workflow, five phase and integration suites passed |
 | `npm run lint:openapi --prefix contracts` | 6 public documents valid; one inherited root-health warning |
 | `node contracts/scripts/validate-phase-integration.mjs` | passed |
-| `node --test contracts/scripts/validate-contracts.test.mjs` | 185/185 passed (Node 22.23.2) |
+| `node --test contracts/scripts/validate-contracts.test.mjs` | 196/196 passed (Node 22.23.2) |
 
 The exact executable used for the final cumulative gates was
 `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node` (`v22.23.2`). Redocly
