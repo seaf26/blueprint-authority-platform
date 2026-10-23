@@ -1,0 +1,55 @@
+{
+  "synthetic": true,
+  "clock": { "now": "2026-10-23T10:00:00Z" },
+  "policies": [
+    { "id": "policy:access", "version": 1, "purpose": "access", "configuredAlgorithm": "synthetic-asymmetric", "configuredIssuer": "synthetic-issuer", "configuredAudience": "synthetic-api", "requiredClaimsProfile": "synthetic-required-claims/v1" },
+    { "id": "policy:fresh", "version": 1, "purpose": "fresh-authentication", "configuredAlgorithm": "synthetic-asymmetric", "configuredIssuer": "synthetic-issuer", "configuredAudience": "synthetic-api", "requiredClaimsProfile": "synthetic-required-claims/v1" }
+  ],
+  "identityMappings": [
+    { "principalId": "10000000-0000-0000-0000-000000000001", "accountId": "account:ada", "readSnapshotId": "SNAP-CURRENT-OWNER-P1" },
+    { "principalId": "10000000-0000-0000-0000-000000000003", "accountId": "account:nominated", "readSnapshotId": "SNAP-ABSENT-A" }
+  ],
+  "sessions": [
+    { "id": "session:ada-a", "principalId": "10000000-0000-0000-0000-000000000001", "accountId": "account:ada", "status": "active", "version": 1 },
+    { "id": "session:ada-b", "principalId": "10000000-0000-0000-0000-000000000001", "accountId": "account:ada", "status": "active", "version": 1 },
+    { "id": "session:nominated-a", "principalId": "10000000-0000-0000-0000-000000000003", "accountId": "account:nominated", "status": "active", "version": 1 },
+    { "id": "session:nominated-b", "principalId": "10000000-0000-0000-0000-000000000003", "accountId": "account:nominated", "status": "active", "version": 1 },
+    { "id": "session:revoked", "principalId": "10000000-0000-0000-0000-000000000001", "accountId": "account:ada", "status": "revoked", "version": 1 }
+  ],
+  "accountHolds": [],
+  "authorityOverrides": { "actorEntitlementStatus": "current" },
+  "authenticationEvidence": [
+    { "id": "AUTH-ALLOW", "principalId": "10000000-0000-0000-0000-000000000001", "sessionId": "session:ada-a", "policyId": "policy:access", "policyVersion": 1, "purpose": "access", "validatedAt": "2026-10-23T09:59:00Z", "expiresAt": "2026-10-23T10:10:00Z", "validation": { "result": "valid", "algorithm": "synthetic-asymmetric", "keyLocation": "server-configured", "issuer": "synthetic-issuer", "audience": "synthetic-api", "claimsProfile": "synthetic-required-claims/v1" } },
+    { "id": "FRESH-ADA-A", "principalId": "10000000-0000-0000-0000-000000000001", "sessionId": "session:ada-a", "policyId": "policy:fresh", "policyVersion": 1, "purpose": "fresh-authentication", "validatedAt": "2026-10-23T09:59:30Z", "expiresAt": "2026-10-23T10:05:00Z", "validation": { "result": "valid", "algorithm": "synthetic-asymmetric", "keyLocation": "server-configured", "issuer": "synthetic-issuer", "audience": "synthetic-api", "claimsProfile": "synthetic-required-claims/v1" } },
+    { "id": "AUTH-WRONG-POLICY", "principalId": "10000000-0000-0000-0000-000000000001", "sessionId": "session:ada-a", "policyId": "policy:access", "policyVersion": 2, "purpose": "access", "validatedAt": "2026-10-23T09:59:00Z", "expiresAt": "2026-10-23T10:10:00Z", "validation": { "result": "valid", "algorithm": "synthetic-asymmetric", "keyLocation": "server-configured", "issuer": "synthetic-issuer", "audience": "synthetic-api", "claimsProfile": "synthetic-required-claims/v1" } },
+    { "id": "AUTH-WRONG-PURPOSE", "principalId": "10000000-0000-0000-0000-000000000001", "sessionId": "session:ada-a", "policyId": "policy:fresh", "policyVersion": 1, "purpose": "access", "validatedAt": "2026-10-23T09:59:00Z", "expiresAt": "2026-10-23T10:10:00Z", "validation": { "result": "valid", "algorithm": "synthetic-asymmetric", "keyLocation": "server-configured", "issuer": "synthetic-issuer", "audience": "synthetic-api", "claimsProfile": "synthetic-required-claims/v1" } },
+    { "id": "AUTH-WRONG-PRINCIPAL", "principalId": "10000000-0000-0000-0000-000000000003", "sessionId": "session:ada-a", "policyId": "policy:access", "policyVersion": 1, "purpose": "access", "validatedAt": "2026-10-23T09:59:00Z", "expiresAt": "2026-10-23T10:10:00Z", "validation": { "result": "valid", "algorithm": "synthetic-asymmetric", "keyLocation": "server-configured", "issuer": "synthetic-issuer", "audience": "synthetic-api", "claimsProfile": "synthetic-required-claims/v1" } },
+    { "id": "AUTH-REVOKED", "principalId": "10000000-0000-0000-0000-000000000001", "sessionId": "session:revoked", "policyId": "policy:access", "policyVersion": 1, "purpose": "access", "validatedAt": "2026-10-23T09:59:00Z", "expiresAt": "2026-10-23T10:10:00Z", "validation": { "result": "valid", "algorithm": "synthetic-asymmetric", "keyLocation": "server-configured", "issuer": "synthetic-issuer", "audience": "synthetic-api", "claimsProfile": "synthetic-required-claims/v1" } },
+    { "id": "AUTH-EXPIRED", "principalId": "10000000-0000-0000-0000-000000000001", "sessionId": "session:ada-a", "policyId": "policy:access", "policyVersion": 1, "purpose": "access", "validatedAt": "2026-10-23T09:00:00Z", "expiresAt": "2026-10-23T09:30:00Z", "validation": { "result": "valid", "algorithm": "synthetic-asymmetric", "keyLocation": "server-configured", "issuer": "synthetic-issuer", "audience": "synthetic-api", "claimsProfile": "synthetic-required-claims/v1" } }
+  ],
+  "readCases": [
+    { "id": "READ-ALLOW", "evidenceId": "AUTH-ALLOW", "query": {} },
+    { "id": "READ-GRANT-REVOKED", "evidenceId": "AUTH-ALLOW", "query": {}, "sourceMutation": "revoke-primary-project-read" },
+    { "id": "READ-INDEPENDENT-GRANT", "evidenceId": "AUTH-ALLOW", "query": {}, "sourceMutation": "retain-independent-project-read" }
+  ],
+  "administrativeApprovals": [
+    { "id": "approval:session-admin", "approvedByAccountId": "account:approver", "companyId": "company:owner-a", "targetAccountId": "account:nominated", "action": "protected-admin-change", "capability": "company-account-administration", "status": "approved", "version": 1 }
+  ],
+  "protectedDecisions": [
+    { "id": "ADMIN-ALLOW", "idempotencyKey": "idem:session-admin:allow", "actorPrincipalId": "10000000-0000-0000-0000-000000000001", "sessionId": "session:ada-a", "accessEvidenceId": "AUTH-ALLOW", "freshEvidenceId": "FRESH-ADA-A", "approvalId": "approval:session-admin", "action": "protected-admin-change", "companyId": "company:owner-a", "targetAccountId": "account:nominated", "capability": "company-account-administration", "sourceVersions": { "policy": 1, "session": 1, "delegation": 1, "approval": 1, "target": 1 } },
+    { "id": "ADMIN-CHANGED-INTENT", "idempotencyKey": "idem:session-admin:changed", "actorPrincipalId": "10000000-0000-0000-0000-000000000001", "sessionId": "session:ada-a", "accessEvidenceId": "AUTH-ALLOW", "freshEvidenceId": "FRESH-ADA-A", "approvalId": "approval:session-admin", "action": "protected-admin-change", "companyId": "company:owner-a", "targetAccountId": "account:billing", "capability": "company-account-administration", "sourceVersions": { "policy": 1, "session": 1, "delegation": 1, "approval": 1, "target": 1 } },
+    { "id": "ADMIN-STALE-DELEGATION", "idempotencyKey": "idem:session-admin:stale", "actorPrincipalId": "10000000-0000-0000-0000-000000000001", "sessionId": "session:ada-a", "accessEvidenceId": "AUTH-ALLOW", "freshEvidenceId": "FRESH-ADA-A", "approvalId": "approval:session-admin", "action": "protected-admin-change", "companyId": "company:owner-a", "targetAccountId": "account:nominated", "capability": "company-account-administration", "sourceVersions": { "policy": 1, "session": 1, "delegation": 2, "approval": 1, "target": 1 } },
+    { "id": "ADMIN-SOD", "idempotencyKey": "idem:session-admin:sod", "actorPrincipalId": "10000000-0000-0000-0000-000000000001", "sessionId": "session:ada-a", "accessEvidenceId": "AUTH-ALLOW", "freshEvidenceId": "FRESH-ADA-A", "approvalId": "approval:session-admin", "action": "protected-admin-change", "companyId": "company:owner-a", "targetAccountId": "account:nominated", "capability": "company-account-administration", "sourceVersions": { "policy": 1, "session": 1, "delegation": 1, "approval": 1, "target": 1 }, "sodConflict": true },
+    { "id": "ADMIN-OTHER-SESSION", "idempotencyKey": "idem:session-admin:other-session", "actorPrincipalId": "10000000-0000-0000-0000-000000000001", "sessionId": "session:ada-b", "accessEvidenceId": "AUTH-ALLOW", "freshEvidenceId": "FRESH-ADA-A", "approvalId": "approval:session-admin", "action": "protected-admin-change", "companyId": "company:owner-a", "targetAccountId": "account:nominated", "capability": "company-account-administration", "sourceVersions": { "policy": 1, "session": 1, "delegation": 1, "approval": 1, "target": 1 } },
+    { "id": "ADMIN-OTHER-ACTOR", "idempotencyKey": "idem:session-admin:other-actor", "actorPrincipalId": "10000000-0000-0000-0000-000000000003", "sessionId": "session:nominated-a", "accessEvidenceId": "AUTH-ALLOW", "freshEvidenceId": "FRESH-ADA-A", "approvalId": "approval:session-admin", "action": "protected-admin-change", "companyId": "company:owner-a", "targetAccountId": "account:nominated", "capability": "company-account-administration", "sourceVersions": { "policy": 1, "session": 1, "delegation": 1, "approval": 1, "target": 1 } }
+  ],
+  "invalidations": [
+    { "id": "INVALIDATE-ALLOW", "authorisingDecisionId": "ADMIN-ALLOW", "targetAccountId": "account:nominated", "targetSessionIds": ["session:nominated-a"], "sourceVersions": { "policy": 1, "session": 1, "delegation": 1, "approval": 1, "target": 1 } }
+  ],
+  "committedReceipts": [], "committedAudits": [], "outboxEvents": [],
+  "unresolvedDependencies": [
+    "Synthetic evidence does not verify JWT cryptography, credential login, browser cookie or CSRF enforcement.",
+    "Token/freshness timings, logout family scope, refresh and approval-issuance protocols remain unresolved.",
+    "Pure effects do not prove database transaction or concurrent race behaviour."
+  ]
+}

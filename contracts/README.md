@@ -24,6 +24,19 @@ grant decision; both emit no new effects in this fixture. It does not implement
 JWT/SQL transactions, token delivery, protected-administrator approval,
 Communications adaptation or runtime concurrency.
 
+`session-protected-admin/v1` is additive and internal: trusted synthetic adapter
+facts bind a public UUID principal to one opaque session, current policy/version,
+validation classification, purpose, and trusted clock. The evaluator derives
+`authenticationState` for the accepted project-read predicate and invokes the
+accepted `deriveCapabilityDecision` only after fresh-authentication and
+independent-approval evidence is exact for the actor, session, action, company,
+target, capability, and current source versions. It models exact authorised
+target-session invalidation plus pure audit/outbox/receipt effects; it neither
+adds a public operation nor chooses JWT cryptography, credential login, refresh,
+cookie/CSRF, logout-family, approval-issuance, database-race, or production
+timing policy. `specs/016-session-protected-admin-contracts/spec.md` contains the
+source-linked acceptance matrix and fixture-to-guard mapping.
+
 `company-verification-recovery/v1` is separately additive and company-scoped.
 It records distinct company/person/mandate evidence claims with exact protected
 source/version/checksum pins, a separately verified destination, case and
@@ -139,4 +152,4 @@ aggregate contains the accepted prior operations plus four access-delegation and
 13 company-verification/recovery operations. Standalone documents remain
 separately linted.
 
-Use Node 22 or later, run `npm ci --ignore-scripts --prefix contracts`, then run `npm run lint:openapi --prefix contracts`, `node contracts/scripts/validate-access-delegation.mjs`, `node contracts/scripts/validate-workflow-common.mjs`, `node contracts/scripts/validate-contracts.mjs`, `node contracts/scripts/validate-phase-integration.mjs`, and `node --test contracts/scripts/validate-contracts.test.mjs`. The master entrypoints register the shared suite, access delegation, all five phase suites, and the all-five integration suite; schema discovery is flat and duplicate `$id` values fail. `@redocly/cli` is pinned at `2.69.0` after verifying its Node `>=22.12.0 || >=20.19.0 <21.0.0` metadata against this repository's Node 22 runtime.
+Use Node 22 or later, run `npm ci --ignore-scripts --prefix contracts`, then run `npm run lint:openapi --prefix contracts`, `node contracts/scripts/validate-access-delegation.mjs`, `node contracts/scripts/validate-session-protected-admin.mjs`, `node contracts/scripts/validate-workflow-common.mjs`, `node contracts/scripts/validate-contracts.mjs`, `node contracts/scripts/validate-phase-integration.mjs`, and `node --test contracts/scripts/validate-contracts.test.mjs`. The master entrypoints register the shared suite, access delegation, session/protected administration, all five phase suites, and the all-five integration suite; schema discovery is flat and duplicate `$id` values fail. `@redocly/cli` is pinned at `2.69.0` after verifying its Node `>=22.12.0 || >=20.19.0 <21.0.0` metadata against this repository's Node 22 runtime.

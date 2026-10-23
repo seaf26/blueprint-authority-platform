@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/session-protected-admin/v1",
+  "title": "Trusted synthetic session and protected-administration evidence",
+  "$defs": {
+    "id": { "type": "string", "minLength": 1 },
+    "time": { "type": "string", "format": "date-time" },
+    "version": { "type": "integer", "minimum": 1 },
+    "sourceVersions": {
+      "type": "object", "additionalProperties": false,
+      "required": ["policy", "session", "delegation", "approval", "target"],
+      "properties": { "policy": { "$ref": "#/$defs/version" }, "session": { "$ref": "#/$defs/version" }, "delegation": { "$ref": "#/$defs/version" }, "approval": { "$ref": "#/$defs/version" }, "target": { "$ref": "#/$defs/version" } }
+    },
+    "policy": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "version", "purpose", "configuredAlgorithm", "configuredIssuer", "configuredAudience", "requiredClaimsProfile"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "version": { "$ref": "#/$defs/version" },
+        "purpose": { "enum": ["access", "fresh-authentication"] },
+        "configuredAlgorithm": { "const": "synthetic-asymmetric" },
+        "configuredIssuer": { "const": "synthetic-issuer" },
+        "configuredAudience": { "const": "synthetic-api" },
+        "requiredClaimsProfile": { "const": "synthetic-required-claims/v1" }
+      }
+    },
+    "session": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "principalId", "accountId", "status", "version"],
+      "properties": { "id": { "$ref": "#/$defs/id" }, "principalId": { "$ref": "#/$defs/id" }, "accountId": { "$ref": "#/$defs/id" }, "status": { "enum": ["active", "revoked", "invalidated"] }, "version": { "$ref": "#/$defs/version" } }
+    },
+    "evidence": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "principalId", "sessionId", "policyId", "policyVersion", "purpose", "validatedAt", "expiresAt", "validation"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "principalId": { "$ref": "#/$defs/id" }, "sessionId": { "$ref": "#/$defs/id" }, "policyId": { "$ref": "#/$defs/id" }, "policyVersion": { "$ref": "#/$defs/version" }, "purpose": { "enum": ["access", "fresh-authentication"] }, "validatedAt": { "$ref": "#/$defs/time" }, "expiresAt": { "$ref": "#/$defs/time" },
+        "validation": {
+          "type": "object", "additionalProperties": false,
+          "required": ["result", "algorithm", "keyLocation", "issuer", "audience", "claimsProfile"],
+          "properties": { "result": { "const": "valid" }, "algorithm": { "const": "synthetic-asymmetric" }, "keyLocation": { "const": "server-configured" }, "issuer": { "const": "synthetic-issuer" }, "audience": { "const": "synthetic-api" }, "claimsProfile": { "const": "synthetic-required-claims/v1" } }
+        }
+      }
+    },
+    "decision": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "idempotencyKey", "actorPrincipalId", "sessionId", "accessEvidenceId", "freshEvidenceId", "approvalId", "action", "companyId", "targetAccountId", "capability", "sourceVersions"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "idempotencyKey": { "$ref": "#/$defs/id" }, "actorPrincipalId": { "$ref": "#/$defs/id" }, "sessionId": { "$ref": "#/$defs/id" }, "accessEvidenceId": { "$ref": "#/$defs/id" }, "freshEvidenceId": { "$ref": "#/$defs/id" }, "approvalId": { "$ref": "#/$defs/id" }, "action": { "const": "protected-admin-change" }, "companyId": { "const": "company:owner-a" }, "targetAccountId": { "enum": ["account:nominated", "account:billing"] }, "capability": { "const": "company-account-administration" }, "sourceVersions": { "$ref": "#/$defs/sourceVersions" }, "sodConflict": { "type": "boolean" }
+      }
+    },
+    "approval": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "approvedByAccountId", "companyId", "targetAccountId", "action", "capability", "status", "version"],
+      "properties": { "id": { "$ref": "#/$defs/id" }, "approvedByAccountId": { "$ref": "#/$defs/id" }, "companyId": { "const": "company:owner-a" }, "targetAccountId": { "enum": ["account:nominated", "account:billing"] }, "action": { "const": "protected-admin-change" }, "capability": { "const": "company-account-administration" }, "status": { "enum": ["approved", "revoked"] }, "version": { "$ref": "#/$defs/version" } }
+    },
+    "invalidation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "authorisingDecisionId", "targetAccountId", "targetSessionIds", "sourceVersions"],
+      "properties": { "id": { "$ref": "#/$defs/id" }, "authorisingDecisionId": { "$ref": "#/$defs/id" }, "targetAccountId": { "enum": ["account:nominated", "account:billing"] }, "targetSessionIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }, "sourceVersions": { "$ref": "#/$defs/sourceVersions" } }
+    }
+  }
+}

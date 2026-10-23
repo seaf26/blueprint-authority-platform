@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/session-protected-admin-fixture/v1",
+  "type": "object", "additionalProperties": false,
+  "required": ["synthetic", "clock", "policies", "identityMappings", "sessions", "accountHolds", "authorityOverrides", "authenticationEvidence", "readCases", "administrativeApprovals", "protectedDecisions", "invalidations", "committedReceipts", "committedAudits", "outboxEvents", "unresolvedDependencies"],
+  "properties": {
+    "synthetic": { "const": true },
+    "clock": { "type": "object", "additionalProperties": false, "required": ["now"], "properties": { "now": { "type": "string", "format": "date-time" } } },
+    "policies": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/session-protected-admin/v1#/$defs/policy" } },
+    "identityMappings": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["principalId", "accountId", "readSnapshotId"], "properties": { "principalId": { "type": "string", "format": "uuid" }, "accountId": { "type": "string" }, "readSnapshotId": { "type": "string" } } } },
+    "sessions": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/session-protected-admin/v1#/$defs/session" } },
+    "accountHolds": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["accountId", "status"], "properties": { "accountId": { "type": "string" }, "status": { "const": "active" } } } },
+    "authorityOverrides": { "type": "object", "additionalProperties": false, "required": ["actorEntitlementStatus"], "properties": { "actorEntitlementStatus": { "enum": ["current", "revoked", "expired-unresolved"] } } },
+    "authenticationEvidence": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/session-protected-admin/v1#/$defs/evidence" } },
+    "readCases": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["id", "evidenceId", "query"], "properties": { "id": { "type": "string" }, "evidenceId": { "type": "string" }, "sourceMutation": { "enum": ["revoke-primary-project-read", "retain-independent-project-read"] }, "query": { "type": "object", "additionalProperties": false, "properties": { "phase": { "type": "string" }, "discipline": { "type": "string" } } } } } },
+    "administrativeApprovals": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/session-protected-admin/v1#/$defs/approval" } },
+    "protectedDecisions": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/session-protected-admin/v1#/$defs/decision" } },
+    "invalidations": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/session-protected-admin/v1#/$defs/invalidation" } },
+    "committedReceipts": { "type": "array", "items": { "type": "object" } }, "committedAudits": { "type": "array", "items": { "type": "object" } }, "outboxEvents": { "type": "array", "items": { "type": "object" } },
+    "unresolvedDependencies": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+  }
+}

@@ -18,6 +18,7 @@ import "./validate-grant-discipline.test.mjs";
 import "./validate-payments-closeout.test.mjs";
 import "./validate-phase-integration.test.mjs";
 import "./validate-site.test.mjs";
+import "./validate-session-protected-admin.test.mjs";
 import "./validate-tender.test.mjs";
 import "./validate-workflow-common.test.mjs";
 
@@ -30,6 +31,7 @@ test("master entrypoints retain every independently executable contract suite", 
     ["access-delegation", "validateAccessDelegation()", "validate-access-delegation.test.mjs"],
     ["company-verification-recovery", "validateCompanyVerificationRecovery()", "validate-company-verification-recovery.test.mjs"],
     ["first-administrator", "validateFirstAdministrator()", "validate-first-administrator.test.mjs"],
+    ["session-protected-administration", "validateSessionProtectedAdministration()", "validate-session-protected-admin.test.mjs"],
     ["workflow-foundation", "validateWorkflowCommon()", "validate-workflow-common.test.mjs"],
     ["design", "validateDesign()", "validate-design.test.mjs"],
     ["grant-discipline", "validateGrantDiscipline()", "validate-grant-discipline.test.mjs"],

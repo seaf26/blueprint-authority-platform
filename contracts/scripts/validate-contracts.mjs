@@ -14,6 +14,7 @@ import { validateDesign } from "./validate-design.mjs";
 import { validateGrantDiscipline } from "./validate-grant-discipline.mjs";
 import { validatePaymentsCloseoutContracts } from "./validate-payments-closeout.mjs";
 import { validatePhaseIntegration } from "./validate-phase-integration.mjs";
+import { validateSessionProtectedAdministration } from "./validate-session-protected-admin.mjs";
 import { validateSiteContracts } from "./validate-site.mjs";
 import { validateTenderContracts } from "./validate-tender.mjs";
 import { validateWorkflowCommon } from "./validate-workflow-common.mjs";
@@ -407,6 +408,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     ["access-delegation", validateAccessDelegation()],
     ["company-verification-recovery", validateCompanyVerificationRecovery()],
     ["first-administrator", validateFirstAdministrator()],
+    ["session-protected-administration", validateSessionProtectedAdministration()],
     ["identity-project", validateIdentityProjectContracts()],
     ["identity-project-api", validateApiContracts()],
     ["grant-discipline", validateGrantDiscipline()],
@@ -424,6 +426,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     console.error(`Contract validation failed:\n${failures.map(([name, errors]) => `- ${name}: ${errors.join(`\n- ${name}: `)}`).join("\n")}`);
     process.exitCode = 1;
   } else {
-    console.log("Contract validation passed: foundation, access delegation, company verification/recovery, first-administrator, identity-project, v3 grant discipline, API, workflow, every phase, Communications, and the all-five integration fixture are coherent.");
+    console.log("Contract validation passed: foundation, access delegation, company verification/recovery, first-administrator, session/protected administration, identity-project, v3 grant discipline, API, workflow, every phase, Communications, and the all-five integration fixture are coherent.");
   }
 }
