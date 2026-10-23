@@ -3,7 +3,7 @@ name: Proposed foundation checks
 on:
   pull_request:
   push:
-    branches: ["codex/**"]
+    branches: ["feature/**", "bug/**"]
 
 jobs:
   api:
