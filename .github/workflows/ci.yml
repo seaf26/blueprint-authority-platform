@@ -34,11 +34,14 @@ jobs:
           php-version: "8.3"
           extensions: pdo_mysql
           coverage: none
-      - run: mkdir -p bootstrap/cache
+      - run: |
+          mkdir -p bootstrap/cache storage/framework/views
+          test -f .env || cp .env.example .env
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: composer audit --locked
       - run: composer run format:check
       - run: composer run analyse
+      - run: php artisan key:generate --force --no-interaction
       - run: php artisan test
         env:
           DB_CONNECTION: mysql
