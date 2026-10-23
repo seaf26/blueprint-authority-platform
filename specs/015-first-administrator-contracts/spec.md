@@ -11,7 +11,9 @@ protected-change operations.
 ## Contract
 
 - A profile is bound to one company, one named recipient, a closed capability
-  vocabulary, and exact delegation scopes. Its ID and version are bound through
+  vocabulary, explicit delegable administrative capabilities, and exact company,
+  project, tender or contract scopes. Its ID, version and protected evidence
+  reference/version/checksum are bound through
   the reviewed case, independent approval, recipient acceptance, command,
   effect, audit/outbox, and replay receipt.
 - The synthetic activation requires current authority, distinct reviewer and
@@ -20,9 +22,10 @@ protected-change operations.
   expired, or revoked profile facts deny activation.
 - Capability decisions derive from the activated profile plus supplied current
   facts. Company administration never supplies project-content access; billing
-  never supplies construction authority. Project-role delegation requires one
-  compatible named scope entry plus own-company nomination and an applicable
-  participation/appointment. Entries cannot be spliced.
+  never supplies construction authority. Scoped role changes use the accepted
+  access-delegation grant decision, including target compatibility, current actor
+  authority, nomination and applicable participation/appointment. Entries cannot
+  be spliced.
 - Protected administrative delegation consumes independently authorised,
   fresh-authenticated facts. It cannot self-expand, silently subdelegate, or
   remove a final administrator without a verified replacement safeguard.

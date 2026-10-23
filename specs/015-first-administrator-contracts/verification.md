@@ -66,3 +66,86 @@ Subscription-expiry entitlements, live authentication/session facts, detailed
 protected-change operations and unapproved appointment/departure/reassignment
 remain unresolved as directed. Hosted CI, independent verification and Seaf
 review are later gates; this record does not mark PL-01 accepted.
+
+## Independent verification and corrections — 2026-10-24
+
+The verifier started from clean candidate `9445f560fe5f7985948acbe59a41d93b69767a15` on
+`feature/pl-01-first-administrator-contracts` and compared it with accepted base
+`f3028b1dfec4d612478664c907c5ef636fd310e6`. The approved PL-01 task and
+the company-evidence (§§2–5), delegation-matrix (§§2, 4–5), first-account and
+scoped-permission sources were checked before changing the additive slice.
+The implementation's earlier 5/5 focused result above is its original
+checkpoint; the independent focused and aggregate counts below supersede it.
+
+### Confirmed findings fixed in the additive slice
+
+- Activation ignored requester independence, company/case-scoped authority,
+  verified company identity, duplicate/wildcard/unknown scopes, and material
+  evidence changes. The case and schema now bind the full profile, named
+  requester/recipient, evidence reference/version/checksum and exact authority
+  through review, approval and acceptance. Tests use same-human alternate
+  accounts and profile/company/role substitutions.
+- The old commit helper accepted a precomputed effect after state changed, and
+  an activated account could gain rights by editing the profile registry.
+  The pure commit now rederives and compares its whole effect against current
+  facts; the account keeps an exact activated profile snapshot, which the
+  capability decision checks against the receipt and current record.
+- Retry matching previously included a newly generated internal command ID.
+  Completed retries now require current case/company disclosure authority and
+  match the unchanged request intent, return the stored safe body, and make no
+  second effect. Changed intent conflicts. The declared outcome-read operation
+  has a corresponding synthetic disclosure decision.
+- Project-role delegation previously checked only three Owner role strings and
+  blocked valid external-company grants. Company, project, tender and contract
+  scope entries now feed the accepted access-delegation `deriveCommand`
+  predicate. Tests cover company CEO creation, external Design nomination and
+  appointment, Contractor tender participation and draft-contract grant,
+  incorrect parent/Owner links, entry splicing, stale grant versions,
+  revocation/narrowing after target eligibility lapses, and actor expiry.
+- Account suspension, organisation registration, billing and protected changes
+  lacked target-specific boundaries. Decisions now check own-company targets,
+  Owner registration for all three supported organisation types with duplicate
+  identity denial, explicitly delegable capabilities, exact independent
+  approval and fresh-authentication facts, and a verified replacement fact for
+  final-admin removal. Separate business grants are needed for project content;
+  a valid grant still loses to a same-human, record-specific approval conflict.
+- The fixture validator now detects a committed audit, outbox or receipt that
+  differs on profile, delegation limits or protected evidence binding, and it
+  accepts the expected post-commit revisions of an executed case.
+
+### Final local gate evidence
+
+Node runtime: `/opt/homebrew/opt/node@22/bin/node` (`v22.23.2`); installed
+dependencies were not changed. Red/green regressions were observed before
+each corresponding fix. The final focused command
+`/opt/homebrew/opt/node@22/bin/node --test contracts/scripts/validate-first-administrator.test.mjs`
+passed **27/27**, 0 failures.
+
+| Command | Result |
+| --- | --- |
+| `/opt/homebrew/opt/node@22/bin/node --test contracts/scripts/validate-contracts.test.mjs` | Passed **297/297**, 0 failures, 0 skips; 94.8 s. |
+| `/opt/homebrew/opt/node@22/bin/node contracts/scripts/validate-contracts.mjs` | Passed all registered contract validators. |
+| `/opt/homebrew/opt/node@22/bin/node contracts/scripts/validate-phase-integration.mjs` | Passed the aggregate public/internal and phase integration gate. |
+| `PATH=/opt/homebrew/opt/node@22/bin:$PATH npm run lint:openapi --prefix contracts` | Passed 9/9 public documents; one existing health-operation 4XX warning. |
+| Redocly dereferenced bundle count/identity check with Node 22 | 68 aggregate operations; both first-administrator operations match the standalone document's 2/2 operations. |
+| Git blob comparison against accepted base for every prior schema, fixture and standalone OpenAPI file | 54/54 byte-identical; 0 mismatches. The aggregate `openapi/v1.yaml` has only the intended additive path registration. |
+| `git diff --check` | Passed, 0 whitespace errors. |
+
+The Redocly CLI printed its available-version notice for 2.70.0; no package
+was upgraded. The one lint warning is the unchanged public health operation
+without a 4XX response. An auxiliary operation-count command initially used a
+duplicate `contracts/` path and failed before the corrected bundle command
+reported the counts above; required gates were unaffected.
+
+### Coverage limits and handoff
+
+These are synthetic contracts and supplied-fact decisions. The illustrative
+business-grant/record conflict is limited to the approved recommendation duty
+rule; it does not implement the full Tender or Design workflow. Company-account
+invitations, suspension, billing and protected changes are decisions rather
+than running service mutations. Actual JWT/session checks, database locking,
+account activation, subscription-expiry administrative entitlement policy,
+protected-change protocol details, and departure/reassignment remain future
+contracts. Hosted `api`, `contracts` and `web` checks and Seaf's exact-revision
+review belong to the publishing/acceptance stage; this verifier did not run or
+claim them.

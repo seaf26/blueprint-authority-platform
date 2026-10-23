@@ -52,12 +52,14 @@ JWT/session or provider values are selected, and company-event Communications
 consumption/delivery remains separate.
 
 `first-administrator/v1` is a separate additive profile/case flow. It binds a
-closed, versioned profile's company, named recipient, capabilities and exact
-delegation scopes through mandate, independent review/approval, acceptance,
+closed, versioned profile's company, named recipient, capabilities, delegable
+administrative capabilities and exact company/project/tender/contract scopes
+through mandate, reviewed material evidence, approval and acceptance,
 activation effect, audit/outbox and stored replay. It proves supplied-fact
 decisions for company account administration, staff nomination, Owner
 organisation registration, Owner project-role delegation, protected
-administrative delegation and billing delegation. No default package or
+administrative delegation and billing delegation. Scoped role changes use the
+accepted access-delegation eligibility decision. No default package or
 universal “Company Administrator” role exists. Project content and construction
 decisions remain denied unless separately authorised by their own contracts;
 record-specific separation of duties still wins. This synthetic slice leaves
