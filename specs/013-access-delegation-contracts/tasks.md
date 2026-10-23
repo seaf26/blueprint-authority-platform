@@ -5,4 +5,4 @@
 - [x] Implement invitation, nomination/delegation, grant change and connected
   v3 Design checks.
 - [x] Register validator, tests, OpenAPI surface and README boundary note.
-- [ ] Record final focused/cumulative checks, legacy bytes and revision.
+- [x] Record final focused/cumulative checks, legacy bytes and revision.
