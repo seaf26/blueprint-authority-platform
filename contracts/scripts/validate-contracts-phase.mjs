@@ -92,10 +92,38 @@ function acceptedLoaMatches(fixture, contract) {
     fixture.facts.grants.some((grant) => grant.actorId === difference.contractorReviewedBy && grant.role === "ContractorDirector" && grant.status === "active" && sameProjectContractScope(grant.scope, contract.scope) && grantCompanyMatches(fixture, grant, contract))));
 }
 
+function designSourceValid(fixture, design, contract) {
+  const project = fixture.facts.projects.find((item) => item.projectId === contract.scope.projectId);
+  const revision = design.currentRevision;
+  const evidence = revision.sourceEvidence;
+  if (!project || design.ref.recordType !== "design.drawing-revision" || Object.hasOwn(design.scope, "contractId") || design.scope.projectId !== project.projectId ||
+    design.scope.companyId !== project.designConsultantCompanyId || revision.businessVersion !== design.ref.businessVersion ||
+    !sameRef(evidence.owningBusinessVersion, design.ref) || !sameScope(evidence.scope, design.scope) ||
+    !fixture.facts.fileVersions.some((item) => sameEvidence(item, evidence))) return false;
+  const handoff = design.approvedHandoff;
+  if (design.state !== "approved") return handoff === null;
+  if (!handoff || !sameRef(handoff.drawingRef, design.ref) || handoff.revision.drawingId !== revision.drawingId ||
+    handoff.revision.revisionId !== revision.revisionId || handoff.revision.revisionCode !== revision.revisionCode ||
+    handoff.revision.businessVersion !== revision.businessVersion || handoff.revision.fileVersionId !== evidence.fileVersionId ||
+    handoff.technicalSignerId === handoff.ceoActorId || design.designDecisionActorIds.length !== 2 ||
+    !design.designDecisionActorIds.includes(handoff.technicalSignerId) || !design.designDecisionActorIds.includes(handoff.ceoActorId) ||
+    design.majorComments.some((item) => item.state !== "closed") ||
+    handoff.closedMajorCommentRefs.length !== design.majorComments.length ||
+    !handoff.closedMajorCommentRefs.every((ref) => design.majorComments.some((item) => sameRef(item.ref, ref)))) return false;
+  return true;
+}
+
+function designApproved(design) {
+  return design.state === "approved" && design.approvedHandoff !== null;
+}
+
 function exactShop(fixture, phaseCommand, contract) {
   const shop = fixture.facts.shops.find((item) => sameRef(item.ref, phaseCommand.shopRevision));
   const design = fixture.facts.designRevisions.find((item) => sameRef(item.ref, phaseCommand.designRevision));
-  if (!shop || !design || shop.ref.recordType !== "shop-drawing" || design.ref.recordType !== "design-drawing" || !sameRef(shop.contractRef, contract.ref) || !sameProjectContractScope(shop.scope, contract.scope) || !sameRef(shop.designRevision, design.ref) || !sameProjectContractScope(design.scope, contract.scope)) return undefined;
+  if (!shop || !design || shop.ref.recordType !== "shop-drawing" || !sameRef(shop.contractRef, contract.ref) ||
+    !sameProjectContractScope(shop.scope, contract.scope) || !sameRef(shop.designRevision, design.ref) ||
+    shop.designRevisionId !== phaseCommand.designRevisionId || shop.designRevisionId !== design.currentRevision.revisionId ||
+    !designSourceValid(fixture, design, contract)) return undefined;
   if (!sameRef(shop.sourceEvidence.owningBusinessVersion, shop.ref) || !sameProjectContractScope(shop.sourceEvidence.scope, shop.scope)) return undefined;
   return { shop, design };
 }
@@ -122,6 +150,7 @@ function deriveOutcome(fixture, transition) {
   const evidence = actionEvidence(fixture, phaseCommand, contract);
   if (!evidence || command.evidenceRefs.length !== 1 || !sameEvidence(command.evidenceRefs[0], evidence) ||
     !fixture.facts.fileVersions.some((fileVersion) => sameEvidence(fileVersion, evidence))) return "denied";
+  if (phaseCommand.action === "contract.create-draft" && (!sameRef(phaseCommand.acceptedLoaRevision, contract.acceptedLoa) || phaseCommand.termsFileVersionId !== evidence.fileVersionId)) return "denied";
   const completed = command.retryKey && fixture.completedCommands.find((entry) => entry.retryKey === command.retryKey);
   if (completed) {
     if (completed.inputFingerprint !== command.inputFingerprint || completed.grantId !== phaseCommand.grantId || completed.action !== phaseCommand.action || !sameRef(completed.target, command.target)) return "conflict";
@@ -135,7 +164,7 @@ function deriveOutcome(fixture, transition) {
     const match = exactShop(fixture, phaseCommand, contract);
     if (contract.state !== "Active" || grant.companyId !== contract.awardedCompanyId || !contract.permittedSubmitterRoles.includes(grant.role) || !match || match.shop.status !== "Prepared" || match.shop.submitterGrantId !== grant.grantId) return "denied";
     const { design } = match;
-    return design.approval === "Approved" || phaseCommand.confirmedDesignWarning === true ? "committed" : "denied";
+    return designApproved(design) || phaseCommand.confirmedDesignWarning === true ? "committed" : "denied";
   }
   if (phaseCommand.action === "shop.decide") {
     const match = exactShop(fixture, phaseCommand, contract);
@@ -143,7 +172,7 @@ function deriveOutcome(fixture, transition) {
     const assigned = fixture.facts.shopAssignments.some((item) => item.reviewerGrantId === phaseCommand.grantId && sameRef(item.contractRef, contract.ref) && sameRef(item.shopRevision, phaseCommand.shopRevision) && item.discipline === match?.shop.discipline);
     if (contract.state !== "Active" || grant.role !== "ExecutionSiteEngineer" || !match || match.shop.status !== "Submitted" || !appointment || grant.companyId !== appointment.companyId || !appointment.assignedReviewers.some((item) => item.actorId === grant.actorId && item.discipline === match.shop.discipline) || !assigned || match.design.designDecisionActorIds.includes(grant.actorId)) return "denied";
     const { design } = match;
-    if (["Approved", "ApprovedWithComments"].includes(phaseCommand.decision) && (design.approval !== "Approved" || design.majorCommentsOpen)) return "denied";
+    if (["Approved", "ApprovedWithComments"].includes(phaseCommand.decision) && !designApproved(design)) return "denied";
     if (["Rejected", "ReviseAndResubmit"].includes(phaseCommand.decision) && !phaseCommand.decisionReason?.trim()) return "denied";
     return "committed";
   }
@@ -200,6 +229,10 @@ function semanticErrors(fixture) {
     if (!exactContractTerms(contract) || !contract.signedTermsEvidenceRefs.every(evidenceIsControlled)) errors.push(`contract/${contract.ref.recordId}: terms evidence is not immutable for this version and scope`);
     if (contract.state === "Active" && !contractHasSameVersionSignatures(fixture, contract)) errors.push(`contract/${contract.ref.recordId}: Active requires current same-version signatures`);
   }
+  for (const design of fixture.facts.designRevisions) {
+    const relatedContract = fixture.facts.contracts.find((contract) => contract.scope.projectId === design.scope.projectId);
+    if (!relatedContract || !designSourceValid(fixture, design, relatedContract)) errors.push(`design/${design.ref.recordId}@${design.ref.businessVersion}: original source or approved handoff is inconsistent`);
+  }
   for (const shop of fixture.facts.shops) if (!evidenceIsControlled(shop.sourceEvidence) || !sameRef(shop.sourceEvidence.owningBusinessVersion, shop.ref)) errors.push(`shop/${shop.ref.recordId}: source FileVersion does not bind exact revision`);
   if (!evidenceIsControlled(fixture.facts.programme.sourceEvidence) || !sameRef(fixture.facts.programme.sourceEvidence.owningBusinessVersion, fixture.facts.programme.ref)) errors.push("programme: source FileVersion does not bind exact revision");
   const eventById = new Map(fixture.events.map((event) => [event.eventId, event]));
@@ -235,8 +268,8 @@ function semanticErrors(fixture) {
     .map((transition) => fixture.facts.shops.find((shop) => sameRef(shop.ref, transition.command.shopRevision)));
   const currentApproved = approved.filter((shop) => shop && !approved.some((candidate) => candidate !== shop && candidate.ref.recordId === shop.ref.recordId && candidate.ref.businessVersion > shop.ref.businessVersion));
   if (fixture.facts.fieldRegister.length !== currentApproved.length) errors.push("fieldRegister: eligible decision count disagrees");
-  for (const shop of currentApproved) if (!fixture.facts.fieldRegister.some((entry) => sameRef(entry.contractRef, shop.contractRef) && sameRef(entry.shopRevision, shop.ref) && sameRef(entry.designRevision, shop.designRevision) && entry.discipline === shop.discipline && entry.fileVersionId === shop.sourceEvidence.fileVersionId)) errors.push(`fieldRegister/${shop.ref.recordId}: exact eligible reference missing`);
-  for (const entry of fixture.facts.fieldRegister) if (!currentApproved.some((shop) => sameRef(entry.shopRevision, shop.ref) && sameRef(entry.contractRef, shop.contractRef) && sameRef(entry.designRevision, shop.designRevision) && entry.fileVersionId === shop.sourceEvidence.fileVersionId)) errors.push(`fieldRegister/${entry.shopRevision.recordId}: ineligible or mismatched reference`);
+  for (const shop of currentApproved) if (!fixture.facts.fieldRegister.some((entry) => sameRef(entry.contractRef, shop.contractRef) && sameRef(entry.shopRevision, shop.ref) && sameRef(entry.designRevision, shop.designRevision) && entry.designRevisionId === shop.designRevisionId && entry.discipline === shop.discipline && entry.fileVersionId === shop.sourceEvidence.fileVersionId)) errors.push(`fieldRegister/${shop.ref.recordId}: exact eligible reference missing`);
+  for (const entry of fixture.facts.fieldRegister) if (!currentApproved.some((shop) => sameRef(entry.shopRevision, shop.ref) && sameRef(entry.contractRef, shop.contractRef) && sameRef(entry.designRevision, shop.designRevision) && entry.designRevisionId === shop.designRevisionId && entry.fileVersionId === shop.sourceEvidence.fileVersionId)) errors.push(`fieldRegister/${entry.shopRevision.recordId}: ineligible or mismatched reference`);
   return errors;
 }
 

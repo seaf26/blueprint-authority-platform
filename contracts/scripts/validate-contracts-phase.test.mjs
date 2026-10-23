@@ -32,6 +32,57 @@ test("contracts phase accepts the supplied authoritative candidate", () => {
   assert.deepEqual(validateContractsPhase(), []);
 });
 
+test("contracts phase consumes the project-scoped Design revision and exact approved handoff", () => {
+  const candidate = fixture();
+  const design = candidate.facts.designRevisions[1];
+  const shop = candidate.facts.shops[2];
+  assert.equal(design.ref.recordType, "design.drawing-revision");
+  assert.equal(design.scope.projectId, candidate.facts.projects[0].projectId);
+  assert.equal(design.scope.companyId, candidate.facts.projects[0].designConsultantCompanyId);
+  assert.equal(Object.hasOwn(design.scope, "contractId"), false);
+  assert.equal(design.currentRevision.sourceEvidence.scope.companyId, design.scope.companyId);
+  assert.equal(shop.designRevisionId, design.approvedHandoff.revision.revisionId);
+  assert.equal(design.approvedHandoff.revision.fileVersionId, design.currentRevision.sourceEvidence.fileVersionId);
+  assert.deepEqual(validateContractsPhase({ overrideFixture: candidate }), []);
+});
+
+test("contracts phase rejects altered Design source identity and approval history", () => {
+  const approvedId = "CP-APPROVED-SHOP-DECISION";
+  for (const change of [
+    (candidate) => { candidate.facts.designRevisions[1].scope.projectId = "20000000-0000-4000-8000-000000000099"; },
+    (candidate) => { candidate.facts.designRevisions[1].scope.companyId = candidate.facts.projects[0].ownerCompanyId; },
+    (candidate) => { const design = candidate.facts.designRevisions[1]; design.scope.contractId = candidate.facts.contracts[0].scope.contractId; design.currentRevision.sourceEvidence.scope.contractId = design.scope.contractId; candidate.facts.fileVersions.find((item) => item.fileVersionId === design.currentRevision.sourceEvidence.fileVersionId).scope.contractId = design.scope.contractId; },
+    (candidate) => { candidate.facts.designRevisions[1].currentRevision.sourceEvidence.scope.companyId = candidate.facts.projects[0].ownerCompanyId; },
+    (candidate) => { candidate.facts.designRevisions[1].currentRevision.sourceEvidence.checksumSha256 = "f".repeat(64); },
+    (candidate) => { candidate.facts.designRevisions[1].currentRevision.revisionId = candidate.facts.designRevisions[0].currentRevision.revisionId; },
+    (candidate) => { candidate.facts.designRevisions[1].ref.businessVersion = 8; },
+    (candidate) => { candidate.facts.designRevisions[1].state = "pending-ceo-approval"; },
+    (candidate) => { candidate.facts.designRevisions[1].approvedHandoff.technicalSignerId = "50000000-0000-4000-8000-000000000099"; },
+    (candidate) => { candidate.facts.designRevisions[1].designDecisionActorIds.pop(); },
+    (candidate) => { candidate.facts.designRevisions[1].approvedHandoff.revision.fileVersionId = candidate.facts.designRevisions[0].currentRevision.sourceEvidence.fileVersionId; }
+  ]) assert.ok(errorsFor(change).some((error) => error.includes(`${approvedId}: derived outcome is denied`)));
+});
+
+test("contracts phase rejects swapped Design revision and foreign shop contract association", () => {
+  const approvedId = "CP-APPROVED-SHOP-DECISION";
+  for (const change of [
+    (candidate) => { candidate.facts.shops[2].designRevision = structuredClone(candidate.facts.designRevisions[0].ref); },
+    (candidate) => { candidate.transitions.find((item) => item.id === approvedId).command.designRevisionId = candidate.facts.designRevisions[0].currentRevision.revisionId; },
+    (candidate) => { candidate.facts.shops[2].contractRef = structuredClone(candidate.facts.contracts[1].ref); },
+    (candidate) => { candidate.facts.shops[2].scope.contractId = candidate.facts.contracts[1].scope.contractId; }
+  ]) assert.ok(errorsFor(change).some((error) => error.includes(`${approvedId}: derived outcome is denied`)));
+});
+
+test("contracts phase rejects either Design decision actor as the dependent shop reviewer", () => {
+  for (const designActorId of fixture().facts.designRevisions[1].designDecisionActorIds) {
+    assert.ok(errorsFor((candidate) => {
+      const reviewerGrant = candidate.facts.grants.find((item) => item.grantId === "91000000-0000-0000-0000-000000000005");
+      reviewerGrant.actorId = designActorId;
+      candidate.facts.executionAppointments[0].assignedReviewers[0].actorId = designActorId;
+    }).some((error) => error.includes("CP-APPROVED-SHOP-DECISION: derived outcome is denied")));
+  }
+});
+
 test("contracts phase refuses a wrong-company or stale same-version signer", () => {
   for (const change of [
     (candidate) => { candidate.facts.contracts[0].signatures[0].companyId = "20000000-0000-0000-0000-000000000099"; },
@@ -86,6 +137,21 @@ test("contracts phase requires exact inherited award facts or an explicitly revi
   }), []);
 });
 
+test("draft creation binds public source selectors to accepted LOA and controlled terms", () => {
+  const draftId = "CP-LOA-DRAFT";
+  for (const change of [
+    (candidate) => { candidate.transitions.find((item) => item.id === draftId).command.acceptedLoaRevision.businessVersion = 2; },
+    (candidate) => { candidate.transitions.find((item) => item.id === draftId).command.acceptedLoaRevision.recordId = candidate.facts.contracts[0].acceptedLoa.recordId; },
+    (candidate) => { candidate.transitions.find((item) => item.id === draftId).command.termsFileVersionId = candidate.facts.contracts[0].signedTermsEvidenceRefs[0].fileVersionId; }
+  ]) assert.ok(errorsFor(change).some((error) => error.includes(`${draftId}: derived outcome is denied`)));
+  for (const field of ["acceptedLoaRevision", "termsFileVersionId"]) assert.ok(errorsFor((candidate) => {
+    delete candidate.transitions.find((item) => item.id === draftId).command[field];
+  }).some((error) => error.includes(`must have required property '${field}'`)));
+  assert.ok(errorsFor((candidate) => {
+    candidate.transitions.find((item) => item.id === "CP-IDENTICAL-RETRY").command.termsFileVersionId = candidate.facts.contracts[0].signedTermsEvidenceRefs[0].fileVersionId;
+  }).some((error) => error.includes("CP-IDENTICAL-RETRY: derived outcome is denied")));
+});
+
 test("contracts phase binds appointment, shop revision, handover revision and controlled files", () => {
   for (const change of [
     (candidate) => { candidate.facts.executionAppointments[0].status = "revoked"; },
@@ -130,7 +196,7 @@ test("site field register only contains a derived eligible exact shop revision",
     candidate.facts.fieldRegister[0].shopRevision = structuredClone(candidate.facts.shops[0].ref);
   }).some((error) => error.includes("fieldRegister")));
   assert.ok(errorsFor((candidate) => {
-    candidate.facts.designRevisions[1].majorCommentsOpen = true;
+    candidate.facts.designRevisions[1].majorComments[0].state = "open";
   }).some((error) => error.includes("fieldRegister")));
 });
 
@@ -150,7 +216,7 @@ test("contracts phase preserves contract-local handover and configured submissio
     handover.contractRef = structuredClone(contract.ref);
     handover.scope = structuredClone(contract.scope);
     handover.designatedOwnerProjectManagerId = "90000000-0000-0000-0000-000000000016";
-    for (const [index, actor, company] of [[0, "016", "20000000-0000-0000-0000-000000000001"], [1, "018", contract.awardedCompanyId], [2, "017", candidate.facts.executionAppointments[1].companyId]]) {
+    for (const [index, actor, company] of [[0, "016", candidate.facts.projects[0].ownerCompanyId], [1, "018", contract.awardedCompanyId], [2, "017", candidate.facts.executionAppointments[1].companyId]]) {
       handover.signatures[index].actorId = `90000000-0000-0000-0000-${actor.padStart(12, "0")}`;
       handover.signatures[index].companyId = company;
     }
@@ -168,9 +234,14 @@ test("contracts phase preserves contract-local handover and configured submissio
 
 test("contracts phase blocks a Major-dependent approval and self approval", () => {
   assert.ok(errorsFor((candidate) => {
-    candidate.facts.designRevisions[0].approval = "Approved";
-    candidate.facts.designRevisions[0].majorCommentsOpen = true;
-    candidate.transitions.find((item) => item.id === "CP-OPEN-MAJOR-DENIES-APPROVAL").expected.outcome = "committed";
+    const shop = candidate.facts.shops[2];
+    const command = candidate.transitions.find((item) => item.id === "CP-OPEN-MAJOR-DENIES-APPROVAL");
+    command.command.shopRevision = structuredClone(shop.ref);
+    command.command.designRevision = structuredClone(shop.designRevision);
+    command.command.designRevisionId = shop.designRevisionId;
+    command.command.command.evidenceRefs = [structuredClone(shop.sourceEvidence)];
+    command.expected.outcome = "committed";
+    candidate.facts.designRevisions[1].majorComments[0].state = "open";
   }).some((error) => error.includes("derived outcome is denied")));
   assert.ok(errorsFor((candidate) => {
     candidate.transitions.find((item) => item.id === "CP-SELF-APPROVAL-DENIED").expected.outcome = "committed";
@@ -245,6 +316,25 @@ test("public API projection keeps storage pins internal and exposes application 
     assert.equal(activation.handover_revision.business_version, requiredHandover.businessVersion);
     const ajv = new Ajv2020({ strict: false, allErrors: true });
     addFormats(ajv);
+    const draftOperation = publicApi.paths["/api/v1/contracts/{contractId}/commands/create-draft"].post;
+    const draftRequest = draftOperation.requestBody.content["application/json"].schema;
+    const draftExample = publicApi.components.examples.CreateDraftCommand.value;
+    const internalDraft = fixture().transitions.find((item) => item.id === "CP-LOA-DRAFT").command;
+    assert.equal(draftOperation.operationId, "createContractDraftFromAcceptedLoa");
+    assert.equal(draftExample.accepted_loa_revision.record_id, internalDraft.acceptedLoaRevision.recordId);
+    assert.equal(draftExample.accepted_loa_revision.business_version, internalDraft.acceptedLoaRevision.businessVersion);
+    assert.equal(draftExample.terms_file_version_id, internalDraft.termsFileVersionId);
+    assert.equal(draftExample.terms_file_version_id, internalDraft.command.evidenceRefs[0].fileVersionId);
+    const validateDraft = ajv.compile(draftRequest);
+    assert.ok(validateDraft(draftExample), JSON.stringify(validateDraft.errors));
+    for (const field of ["accepted_loa_revision", "terms_file_version_id"]) {
+      const missing = structuredClone(draftExample);
+      delete missing[field];
+      assert.equal(validateDraft(missing), false, `${field} must be required`);
+    }
+    for (const [field, value] of [["actor_id", "90000000-0000-0000-0000-000000000001"], ["state", "Draft"], ["grant_id", "91000000-0000-0000-0000-000000000013"], ["object_version_id", "object.terms.gamma.1"]]) {
+      assert.equal(validateDraft({ ...draftExample, [field]: value }), false, `${field} must be rejected`);
+    }
     for (const pathItem of Object.values(publicApi.paths)) for (const operation of Object.values(pathItem)) {
       const bodies = [operation.requestBody?.content?.["application/json"], ...Object.values(operation.responses ?? {}).map((response) => response.content?.["application/json"])];
       for (const body of bodies) if (body?.examples) {

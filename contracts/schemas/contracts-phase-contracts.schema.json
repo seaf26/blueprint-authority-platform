@@ -287,10 +287,41 @@
         },
         "handoverRevision": {
           "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "designRevisionId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "acceptedLoaRevision": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "termsFileVersionId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
         }
       },
       "additionalProperties": false,
       "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "contract.create-draft"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "acceptedLoaRevision",
+              "termsFileVersionId"
+            ],
+            "properties": {
+              "acceptedLoaRevision": {},
+              "termsFileVersionId": {}
+            }
+          }
+        },
         {
           "if": {
             "properties": {
@@ -308,6 +339,33 @@
             ],
             "properties": {
               "handoverRevision": {}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "enum": [
+                  "shop.submit",
+                  "shop.decide"
+                ]
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "designRevision",
+              "designRevisionId",
+              "shopRevision"
+            ],
+            "properties": {
+              "designRevision": {},
+              "designRevisionId": {},
+              "shopRevision": {}
             }
           }
         }
@@ -438,6 +496,158 @@
           }
         }
       ]
+    },
+    "DesignApprovedRevisionHandoff": {
+      "type": "object",
+      "required": [
+        "drawingRef",
+        "revision",
+        "technicalSignerId",
+        "ceoActorId",
+        "closedMajorCommentRefs"
+      ],
+      "properties": {
+        "drawingRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "revision": {
+          "type": "object",
+          "required": [
+            "drawingId",
+            "revisionId",
+            "revisionCode",
+            "businessVersion",
+            "fileVersionId"
+          ],
+          "properties": {
+            "drawingId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "revisionId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "revisionCode": {
+              "type": "string",
+              "minLength": 1
+            },
+            "businessVersion": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+            },
+            "fileVersionId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            }
+          },
+          "additionalProperties": false
+        },
+        "technicalSignerId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "ceoActorId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "closedMajorCommentRefs": {
+          "type": "array",
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignRevisionSource": {
+      "type": "object",
+      "required": [
+        "ref",
+        "scope",
+        "state",
+        "currentRevision",
+        "designDecisionActorIds",
+        "majorComments",
+        "approvedHandoff"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "scope": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef"
+        },
+        "state": {
+          "enum": [
+            "approved",
+            "pending-ceo-approval"
+          ]
+        },
+        "currentRevision": {
+          "type": "object",
+          "required": [
+            "drawingId",
+            "revisionId",
+            "revisionCode",
+            "businessVersion",
+            "sourceEvidence"
+          ],
+          "properties": {
+            "drawingId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "revisionId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+            },
+            "revisionCode": {
+              "type": "string",
+              "minLength": 1
+            },
+            "businessVersion": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+            },
+            "sourceEvidence": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+            }
+          },
+          "additionalProperties": false
+        },
+        "designDecisionActorIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+          }
+        },
+        "majorComments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "ref",
+              "state"
+            ],
+            "properties": {
+              "ref": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "state": {
+                "enum": [
+                  "open",
+                  "closed"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "approvedHandoff": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/DesignApprovedRevisionHandoff"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
     }
   }
 }
