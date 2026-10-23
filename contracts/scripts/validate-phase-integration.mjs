@@ -13,7 +13,7 @@ const schemaId = "https://blueprint-authority.local/contracts/phase-integration-
 const fixturePath = join(root, "fixtures", "phase-integration.fixture.json");
 const schemaDirectory = join(root, "schemas");
 const redocly = join(root, "node_modules", "@redocly", "cli", "bin", "cli.js");
-const openApiFiles = ["openapi/v1.yaml", "openapi/access-delegation.yaml", "openapi/phases/design.yaml", "openapi/phases/tender.yaml", "openapi/phases/contracts-phase.yaml", "openapi/phases/site.yaml", "openapi/phases/payments-closeout.yaml"];
+const openApiFiles = ["openapi/v1.yaml", "openapi/access-delegation.yaml", "openapi/company-verification-recovery.yaml", "openapi/phases/design.yaml", "openapi/phases/tender.yaml", "openapi/phases/contracts-phase.yaml", "openapi/phases/site.yaml", "openapi/phases/payments-closeout.yaml"];
 
 const json = (path) => JSON.parse(readFileSync(path, "utf8"));
 const ref = (item) => `${item?.recordType}:${item?.recordId}:${item?.businessVersion}`;

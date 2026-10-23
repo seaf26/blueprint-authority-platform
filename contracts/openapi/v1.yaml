@@ -112,6 +112,12 @@ paths:
     $ref: './access-delegation.yaml#/paths/~1api~1v1~1companies~1{companyId}~1nominations'
   /api/v1/access-grants/commands:
     $ref: './access-delegation.yaml#/paths/~1api~1v1~1access-grants~1commands'
+  /api/v1/company-verification-cases:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases'
+  /api/v1/company-verification-cases/{caseId}/commands/apply:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1commands~1apply'
+  /api/v1/company-verification-cases/{caseId}/containment:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1containment'
   /api/v1/contracts/{contractId}:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}'
   /api/v1/contracts/{contractId}/field-documents:

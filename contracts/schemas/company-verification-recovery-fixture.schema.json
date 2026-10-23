@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/company-verification-recovery-fixture/v1",
+  "type": "object", "additionalProperties": false,
+  "required": ["synthetic", "clock", "companies", "accounts", "destinations", "platformAuthorities", "cases", "commands", "committedReceipts", "disclosureAuthorities", "unresolvedDependencies"],
+  "properties": {
+    "synthetic": { "const": true },
+    "clock": { "type": "object", "additionalProperties": false, "required": ["now"], "properties": { "now": { "type": "string", "format": "date-time" } } },
+    "companies": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["id", "status"], "properties": { "id": { "type": "string", "minLength": 1 }, "status": { "enum": ["eligible", "conflict"] } } } },
+    "accounts": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["id", "humanId", "status", "companyIds"], "properties": { "id": { "type": "string", "minLength": 1 }, "humanId": { "type": "string", "minLength": 1 }, "status": { "enum": ["active", "held", "inactive"] }, "companyIds": { "type": "array", "items": { "type": "string", "minLength": 1 } } } } },
+    "destinations": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["ref", "accountId", "verified"], "properties": { "ref": { "type": "string", "minLength": 1 }, "accountId": { "type": "string", "minLength": 1 }, "verified": { "type": "boolean" } } } },
+    "platformAuthorities": { "type": "array" }, "cases": { "type": "array", "minItems": 1 }, "commands": { "type": "array", "minItems": 1 }, "committedReceipts": { "type": "array" }, "disclosureAuthorities": { "type": "array" }, "unresolvedDependencies": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+  }
+}

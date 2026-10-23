@@ -24,6 +24,23 @@ grant decision; both emit no new effects in this fixture. It does not implement
 JWT/SQL transactions, token delivery, protected-administrator approval,
 Communications adaptation or runtime concurrency.
 
+`company-verification-recovery/v1` is separately additive and company-scoped:
+it records restricted case evidence references with source/version/checksum,
+trusted-human verifier/approver independence, exact approved action snapshots,
+current platform authority, recipient destination verification, and one correlated
+audit/outbox effect. It distinguishes first-admin activation, same-person
+recovery, a named replacement, and a targeted containment hold. It neither
+changes accepted project-bound EvidenceRef nor exposes evidence, recovery
+secrets, actor assertions, verification assertions, approval facts, or output
+privileges through public requests. A completed retry requires current disclosure
+authority and returns its recorded outcome without another mutation. Hold removal
+requires a separate reviewed action; case closure, expiry, or overdue review does
+not remove it. The synthetic contract specifies invalidation obligations for
+Next.js sessions, API refresh credentials, reset/recovery paths, and unsafe
+pending activations, but implements none of them. It makes no production
+selection of staff, evidence source, retention, expiry, JWT/session or provider
+settings, and leaves Communications consumption/delivery separate.
+
 The canonical slice models Company, one-company CustomerUser, distinct PlatformPrincipal, Role, Permission, opaque Session reference, Project Owner/creator/version data, and foreign appointment/tender/contract references. A grant always declares an explicit Company, Project, Tender or Contract scope and complete discipline/phase/record-state restrictions. Missing scope is never represented as broad access. Exact record-state codes, lifecycle policy, and settings defaults remain for later contracts; the fixture's Egypt values are examples.
 
 `validate-contracts.mjs` compiles every declared schema and validates both suites. It checks references and derives the fixture's limited read outcomes and visible IDs/counts/source references from complete grants and foreign facts. The two mutation examples are labelled contract-only. It is not a JWT, SQL or production authorization engine, and fixture checks are not proof of runtime enforcement. Fixtures use no real people, company data, credentials, commercial values, or provider data.
@@ -93,7 +110,8 @@ and remaining source/runtime gaps.
 operation. The integration validator bundles all seven public documents,
 checks each standalone path, operation, request and response against the
 aggregate, and rejects duplicate operation IDs or public storage pins. The
-aggregate contains 53 operations: the accepted 49 plus four access-delegation
-operations. Standalone documents remain separately linted.
+aggregate contains the accepted prior operations plus four access-delegation and
+three company-verification/recovery operations. Standalone documents remain
+separately linted.
 
 Use Node 22 or later, run `npm ci --ignore-scripts --prefix contracts`, then run `npm run lint:openapi --prefix contracts`, `node contracts/scripts/validate-access-delegation.mjs`, `node contracts/scripts/validate-workflow-common.mjs`, `node contracts/scripts/validate-contracts.mjs`, `node contracts/scripts/validate-phase-integration.mjs`, and `node --test contracts/scripts/validate-contracts.test.mjs`. The master entrypoints register the shared suite, access delegation, all five phase suites, and the all-five integration suite; schema discovery is flat and duplicate `$id` values fail. `@redocly/cli` is pinned at `2.69.0` after verifying its Node `>=22.12.0 || >=20.19.0 <21.0.0` metadata against this repository's Node 22 runtime.

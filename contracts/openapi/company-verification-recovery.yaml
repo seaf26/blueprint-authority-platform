@@ -1,0 +1,126 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority company verification and recovery contract
+  version: 0.1.0-company-verification-recovery-proposed
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Proposed case transport only. Identity resolves current actor, company,
+    human identity, evidence access, verifier/approver independence, authority,
+    case state and effect preconditions. Public inputs cannot assert any of those facts.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/company-verification-cases:
+    post:
+      operationId: requestCompanyVerificationCase
+      summary: Request a restricted company verification or recovery case.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaseRequest' }
+            examples:
+              first_admin: { value: { case_type: first-admin, company_reference: company-new, recipient_reference: beneficiary, reason: first administrator request } }
+      responses:
+        '202': { $ref: '#/components/responses/CaseAccepted' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/company-verification-cases/{caseId}/commands/apply:
+    post:
+      operationId: applyApprovedCompanyVerificationCase
+      summary: Apply one exact independently approved case outcome.
+      description: >-
+        The server consumes one current approval after resolving the case and
+        all protected facts. A completed retry returns the stored outcome only
+        after current disclosure-authority checks; it never performs another mutation.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/CaseId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApplyCaseCommand' }
+            examples:
+              accepted_first_admin: { value: { recipient_acceptance: true, idempotency_key: synthetic-first-admin-apply } }
+      responses:
+        '200': { $ref: '#/components/responses/StoredOutcome' }
+        '201': { $ref: '#/components/responses/CommittedOutcome' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/company-verification-cases/{caseId}/containment:
+    post:
+      operationId: containCompromisedCompanyAccount
+      summary: Apply a targeted, corroborated security hold.
+      description: This does not restore access, appoint an administrator, remove another hold, or change company membership.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/CaseId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContainmentCommand' }
+            examples:
+              credible_targeted: { value: { idempotency_key: synthetic-containment-apply } }
+      responses:
+        '201': { $ref: '#/components/responses/CommittedOutcome' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  parameters:
+    CaseId: { name: caseId, in: path, required: true, schema: { type: string, minLength: 1 } }
+  schemas:
+    CaseRequest:
+      type: object
+      additionalProperties: false
+      required: [case_type, company_reference, recipient_reference, reason]
+      properties:
+        case_type: { type: string, enum: [first-admin, same-person-recovery, replacement-recovery] }
+        company_reference: { type: string, minLength: 1 }
+        recipient_reference: { type: string, minLength: 1 }
+        reason: { type: string, minLength: 1 }
+    ApplyCaseCommand:
+      type: object
+      additionalProperties: false
+      required: [recipient_acceptance, idempotency_key]
+      properties:
+        recipient_acceptance: { const: true }
+        idempotency_key: { type: string, minLength: 1 }
+    ContainmentCommand:
+      type: object
+      additionalProperties: false
+      required: [idempotency_key]
+      properties: { idempotency_key: { type: string, minLength: 1 } }
+    OutcomeEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [case_id, outcome, source_version]
+          properties:
+            case_id: { type: string, minLength: 1 }
+            outcome: { type: string, enum: [company-access-activated, same-person-recovered, replacement-activated, containment-committed] }
+            source_version: { type: integer, minimum: 1 }
+    ErrorEnvelope:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code]
+          properties: { code: { type: string, enum: [INVALID_REQUEST, FORBIDDEN, CONFLICT, GUARD_FAILED] } }
+  responses:
+    CaseAccepted: { description: Restricted case accepted for review; no verification or privilege has been granted., content: { application/json: { schema: { $ref: '#/components/schemas/OutcomeEnvelope' } } } }
+    CommittedOutcome: { description: One approved or containment effect was committed with correlated audit/outbox obligations., content: { application/json: { schema: { $ref: '#/components/schemas/OutcomeEnvelope' } } } }
+    StoredOutcome: { description: "Previously recorded outcome, disclosed only after current disclosure-authority checks.", content: { application/json: { schema: { $ref: '#/components/schemas/OutcomeEnvelope' } } } }
+    Error: { description: Generic protected-case failure; response contains no evidence or recovery secret., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
