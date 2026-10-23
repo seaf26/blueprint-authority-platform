@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "synthetic": true,
+  "projectId": "project-pl01-001",
+  "companies": {
+    "owner": { "id": "company-owner-001" },
+    "consultant": { "id": "company-consultant-001" },
+    "contractor": { "id": "company-contractor-001" }
+  },
+  "authority": {
+    "grants": { "design": { "status": "active", "companyId": "company-consultant-001" }, "site": { "status": "active", "companyId": "company-consultant-001" }, "payments": { "status": "active", "companyId": "company-owner-001" } },
+    "appointments": { "design": { "companyId": "company-consultant-001", "sourceAgreementRef": "design-appointment-001", "effective": true }, "execution": { "companyId": "company-consultant-001", "sourceAgreementRef": "execution-appointment-001", "effective": true } },
+    "sodDenied": true
+  },
+  "design": {
+    "freezes": [
+      { "discipline": "Architectural", "ref": { "recordType": "design.package", "recordId": "41000000-0000-0000-0000-000000000001", "businessVersion": 4 } },
+      { "discipline": "Structural", "ref": { "recordType": "design.package", "recordId": "41000000-0000-0000-0000-000000000002", "businessVersion": 4 } },
+      { "discipline": "Mechanical", "ref": { "recordType": "design.package", "recordId": "41000000-0000-0000-0000-000000000003", "businessVersion": 4 } },
+      { "discipline": "Electrical", "ref": { "recordType": "design.package", "recordId": "41000000-0000-0000-0000-000000000004", "businessVersion": 4 } },
+      { "discipline": "Plumbing", "ref": { "recordType": "design.package", "recordId": "41000000-0000-0000-0000-000000000005", "businessVersion": 4 } }
+    ]
+  },
+  "tender": {
+    "projectId": "project-pl01-001",
+    "packageRef": { "recordType": "tender.package", "recordId": "40000000-0000-0000-0000-000000000001", "businessVersion": 2 },
+    "freezeRefs": [
+      { "recordType": "design.package", "recordId": "41000000-0000-0000-0000-000000000001", "businessVersion": 4 }, { "recordType": "design.package", "recordId": "41000000-0000-0000-0000-000000000002", "businessVersion": 4 }, { "recordType": "design.package", "recordId": "41000000-0000-0000-0000-000000000003", "businessVersion": 4 }, { "recordType": "design.package", "recordId": "41000000-0000-0000-0000-000000000004", "businessVersion": 4 }, { "recordType": "design.package", "recordId": "41000000-0000-0000-0000-000000000005", "businessVersion": 4 }
+    ],
+    "loaRef": { "recordType": "letter-of-award", "recordId": "43000000-0000-0000-0000-000000000001", "businessVersion": 1 },
+    "acceptanceEvidence": { "fileVersionId": "50000000-0000-0000-0000-000000000026", "fileId": "50000000-0000-0000-0000-000000000046", "objectVersionId": "obj:tender-penaltyRules-v2", "checksumSha256": "b5ca6a19b88be49c620ef0639a5e2e643778e5eaffe9d979c0af8891c1688c85", "scope": { "projectId": "project-pl01-001" }, "owningBusinessVersion": { "recordType": "tender.package", "recordId": "40000000-0000-0000-0000-000000000001", "businessVersion": 2 } },
+    "penaltyRulesMapping": { "rulesVersionRef": "penalties-rules-v1", "issuedFileVersionId": "50000000-0000-0000-0000-000000000026" }
+  },
+  "contract": {
+    "projectId": "project-pl01-001", "contractorCompanyId": "company-contractor-001", "ref": { "recordType": "contract", "recordId": "contract-001", "businessVersion": 1 },
+    "acceptedLoaRef": { "recordType": "letter-of-award", "recordId": "43000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "sameVersionSigned": true
+  },
+  "site": {
+    "projectId": "project-pl01-001", "contractId": "contract-001", "handover": { "ref": { "recordType": "site-handover", "recordId": "handover-001", "businessVersion": 1 }, "contractRef": { "recordType": "contract", "recordId": "contract-001", "businessVersion": 1 }, "signers": ["owner", "consultant", "contractor"] },
+    "programme": { "state": "pending" }, "fieldRevision": { "sourceRef": { "recordType": "design.package", "recordId": "41000000-0000-0000-0000-000000000002", "businessVersion": 4 }, "eligible": true },
+    "inspections": [
+      { "grade": "A", "operative": true, "acceptedQuantity": 10, "unit": "m3", "workItem": "boq-a" }, { "grade": "B", "operative": true, "acceptedQuantity": 12, "unit": "m3", "workItem": "boq-b", "warnings": ["condition remains visible"] }, { "grade": "C", "operative": false, "ncrRef": null }, { "grade": "D", "operative": false, "ncrRef": { "recordId": "ncr-001" } }
+    ]
+  },
+  "payments": {
+    "projectId": "project-pl01-001", "contractId": "contract-001", "siteEvidence": { "fileVersionId": "site-photo-001", "fileId": "site-file-001", "objectVersionId": "site-object-v1", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "project-pl01-001", "contractId": "contract-001" }, "owningBusinessVersion": { "recordType": "inspection-grade", "recordId": "inspection-a-001", "businessVersion": 1 } },
+    "quantities": [10, 12, 3], "ipc": { "qsCertified": true, "reCertified": true, "ownerApproved": true }, "reCertification": { "clockOrigin": "re-certification", "retry": { "commandId": "re-001", "eventId": "event-re-001" } },
+    "installments": [{ "status": "partial", "bankVerified": true }, { "status": "full", "bankVerified": true }], "penalty": { "state": "disputed", "disputedBlocksUndisputed": false }, "ledgers": { "subscriptions": "platform-subscriptions", "consultant": "consultant-financials" }, "finalAccount": { "agreed": true, "state": "not-complete", "balanceDue": true }
+  },
+  "internalEventV2": { "eventType": "payments.ipc.owner-approved.v2", "evidenceRefs": [{ "fileVersionId": "site-photo-001", "fileId": "site-file-001", "objectVersionId": "site-object-v1", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "project-pl01-001", "contractId": "contract-001" }, "owningBusinessVersion": { "recordType": "inspection-grade", "recordId": "inspection-a-001", "businessVersion": 1 } }] },
+  "publicProjection": { "fileVersionIds": ["site-photo-001"], "selectors": ["inspection-a-001"] },
+  "openApi": { "operationIds": { "read": "getCurrentUser", "design": "recordDesignSignoff", "tender": "publishTenderPackage", "contracts": "getScopedContract", "site": "submitInspectionRequest", "payments": "submitIrBackedIpcVersion" } }
+}

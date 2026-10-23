@@ -8,6 +8,12 @@ import { fileURLToPath } from "node:url";
 
 import * as validator from "./validate-contracts.mjs";
 import * as apiValidator from "./validate-api-contracts.mjs";
+import "./validate-contracts-phase.test.mjs";
+import "./validate-design.test.mjs";
+import "./validate-payments-closeout.test.mjs";
+import "./validate-phase-integration.test.mjs";
+import "./validate-site.test.mjs";
+import "./validate-tender.test.mjs";
 import "./validate-workflow-common.test.mjs";
 
 const { validateContracts } = validator;

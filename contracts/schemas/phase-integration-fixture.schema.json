@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/phase-integration-fixture/v1",
+  "title": "PL-01 all-five phase integration fixture",
+  "type": "object",
+  "required": ["schemaVersion", "synthetic", "projectId", "companies", "authority", "design", "tender", "contract", "site", "payments", "internalEventV2", "publicProjection", "openApi"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "synthetic": { "const": true },
+    "projectId": { "type": "string", "minLength": 1 },
+    "companies": { "type": "object", "required": ["owner", "consultant", "contractor"], "properties": { "owner": { "$ref": "#/$defs/company" }, "consultant": { "$ref": "#/$defs/company" }, "contractor": { "$ref": "#/$defs/company" } }, "additionalProperties": false },
+    "authority": { "type": "object" },
+    "design": { "type": "object" },
+    "tender": { "type": "object" },
+    "contract": { "type": "object" },
+    "site": { "type": "object" },
+    "payments": { "type": "object" },
+    "internalEventV2": { "type": "object" },
+    "publicProjection": { "type": "object" },
+    "openApi": { "type": "object" }
+  },
+  "additionalProperties": false,
+  "$defs": { "company": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } }, "additionalProperties": false } }
+}

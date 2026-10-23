@@ -1,2 +1,15 @@
 extends:
   - recommended
+apis:
+  foundation:
+    root: openapi/v1.yaml
+  design:
+    root: openapi/phases/design.yaml
+  tender:
+    root: openapi/phases/tender.yaml
+  contracts-phase:
+    root: openapi/phases/contracts-phase.yaml
+  site:
+    root: openapi/phases/site.yaml
+  payments-closeout:
+    root: openapi/phases/payments-closeout.yaml

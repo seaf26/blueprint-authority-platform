@@ -18,4 +18,29 @@ The synthetic cursor fixture uses an opaque digest of the current actor, phase, 
 
 `validate-workflow-common.mjs` is the independently consumable workflow checkpoint interface. It compiles every schema, validates `workflow-foundation.fixture.json`, and derives each transition from supplied synthetic facts rather than trusting its label. It compares complete file/object-version identity, checksum, exact owner revision and scope against pinned issue facts; checks current access before private historical retry disclosure; and checks rollback, stable redelivery identity, and per-consumer progress. It is not a transaction, retry store, worker, authorization engine, storage system, or legal/audit implementation. See `specs/004-workflow-contract-foundations/verification.md` for the interface and required verification.
 
-Use Node 22 or later, run `npm ci --ignore-scripts --prefix contracts`, then run `npm run lint:openapi --prefix contracts`, `node contracts/scripts/validate-workflow-common.mjs`, `node contracts/scripts/validate-contracts.mjs`, and `node --test contracts/scripts/validate-contracts.test.mjs`. `@redocly/cli` is pinned at `2.69.0` after verifying its Node `>=22.12.0 || >=20.19.0 <21.0.0` metadata against this repository's Node 22 runtime.
+The Design, Tender, Contracts, Site, and Payments candidate documents live in
+`openapi/phases/` and are deliberately separate public DTO surfaces. Their
+browser/HTTP inputs carry application selectors and business inputs only; the
+server resolves actor, authority, current state, immutable evidence pins, and
+source records. The normalized internal v2 command/event form retains complete
+`EvidenceRef` pins (`fileVersionId`, `fileId`, `objectVersionId`, checksum,
+scope, and owning business version). It must never be projected as a public
+event or stripped to an empty evidence array. Raw object key, bucket, URL, and
+token fields are prohibited on public DTOs. This is a proposed engineering
+transport boundary for owner review, not a JWT/storage/provider implementation
+or approval of new HTTP operations.
+
+`phase-integration.fixture.json` is one joined synthetic all-five lineage, not
+five independent happy fixtures. It demonstrates five frozen Design sources,
+Tender package/LOA acceptance, same-version contract signatures, a three-party
+handover with a pending programme, eligible field work, Site A/B/C/D decisions,
+and verified Payments sequence/closeout guards. It retains foreign evidence's
+original scope and owning business version, demonstrates distinct owner,
+consultant, and contractor companies, and treats authoritative grants,
+project/contract/appointment records—not `ScopeRef.companyId` or event
+attribution—as the access source. The Tender penalty-rules association is an
+explicit supplied Penalties rules-version-to-issued-FileVersion boundary; it is
+not an implemented Penalty Engine. See `specs/010-phase-event-integration/` for
+the criterion coverage and runtime/product gaps.
+
+Use Node 22 or later, run `npm ci --ignore-scripts --prefix contracts`, then run `npm run lint:openapi --prefix contracts`, `node contracts/scripts/validate-workflow-common.mjs`, `node contracts/scripts/validate-contracts.mjs`, `node contracts/scripts/validate-phase-integration.mjs`, and `node --test contracts/scripts/validate-contracts.test.mjs`. The master entrypoints register the shared suite, all five phase suites, and the all-five integration suite; schema discovery is flat and duplicate `$id` values fail. `@redocly/cli` is pinned at `2.69.0` after verifying its Node `>=22.12.0 || >=20.19.0 <21.0.0` metadata against this repository's Node 22 runtime.

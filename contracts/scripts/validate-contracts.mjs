@@ -5,6 +5,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { validateApiContracts } from "./validate-api-contracts.mjs";
+import { validateContractsPhase } from "./validate-contracts-phase.mjs";
+import { validateDesign } from "./validate-design.mjs";
+import { validatePaymentsCloseoutContracts } from "./validate-payments-closeout.mjs";
+import { validatePhaseIntegration } from "./validate-phase-integration.mjs";
+import { validateSiteContracts } from "./validate-site.mjs";
+import { validateTenderContracts } from "./validate-tender.mjs";
 import { validateWorkflowCommon } from "./validate-workflow-common.mjs";
 
 const contractRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -27,6 +33,8 @@ function createValidator() {
   const ajv = new Ajv2020({ allErrors: true, strict: true });
   addFormats(ajv);
   const schemas = readdirSync(schemaDirectory).filter((name) => name.endsWith(".json")).sort().map((file) => readJson(join(schemaDirectory, file)));
+  const schemaIds = schemas.map((schema) => schema.$id).filter(Boolean);
+  if (new Set(schemaIds).size !== schemaIds.length) throw new Error("Duplicate schema IDs discovered by flat schema scan");
   for (const schema of schemas) ajv.addSchema(schema);
   for (const schema of schemas) if (!ajv.getSchema(schema.$id)) throw new Error(`Missing compiled schema ${schema.$id}`);
   return ajv;
@@ -394,12 +402,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     ["identity-project", validateIdentityProjectContracts()],
     ["identity-project-api", validateApiContracts()],
     ["workflow-foundation", validateWorkflowCommon()],
+    ["design", validateDesign()],
+    ["tender", validateTenderContracts()],
+    ["contracts-phase", validateContractsPhase()],
+    ["site", validateSiteContracts()],
+    ["payments-closeout", validatePaymentsCloseoutContracts()],
+    ["phase-integration", validatePhaseIntegration()],
   ];
   const failures = suites.filter(([, errors]) => errors.length > 0);
   if (failures.length > 0) {
     console.error(`Contract validation failed:\n${failures.map(([name, errors]) => `- ${name}: ${errors.join(`\n- ${name}: `)}`).join("\n")}`);
     process.exitCode = 1;
   } else {
-    console.log("Contract validation passed: foundation, identity-project, identity-project API, and workflow foundation schemas and synthetic references are coherent.");
+    console.log("Contract validation passed: foundation, identity-project, API, workflow, every phase, and the all-five integration fixture are coherent.");
   }
 }

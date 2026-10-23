@@ -7,7 +7,7 @@
   "scripts": {
     "test": "node --test scripts/validate-contracts.test.mjs",
     "validate": "node scripts/validate-contracts.mjs",
-    "lint:openapi": "node ./node_modules/@redocly/cli/bin/cli.js lint openapi/v1.yaml"
+    "lint:openapi": "node scripts/lint-openapi.mjs"
   },
   "dependencies": {
     "@redocly/cli": "2.69.0",
