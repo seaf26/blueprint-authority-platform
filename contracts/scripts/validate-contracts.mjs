@@ -7,6 +7,7 @@ import addFormats from "ajv-formats";
 import { validateApiContracts } from "./validate-api-contracts.mjs";
 import { validateAccessDelegation } from "./validate-access-delegation.mjs";
 import { validateCompanyVerificationRecovery } from "./validate-company-verification-recovery.mjs";
+import { validateFirstAdministrator } from "./validate-first-administrator.mjs";
 import { validateCommunications } from "./validate-communications.mjs";
 import { validateContractsPhase } from "./validate-contracts-phase.mjs";
 import { validateDesign } from "./validate-design.mjs";
@@ -405,6 +406,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     ["foundation", validateContracts()],
     ["access-delegation", validateAccessDelegation()],
     ["company-verification-recovery", validateCompanyVerificationRecovery()],
+    ["first-administrator", validateFirstAdministrator()],
     ["identity-project", validateIdentityProjectContracts()],
     ["identity-project-api", validateApiContracts()],
     ["grant-discipline", validateGrantDiscipline()],
@@ -422,6 +424,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     console.error(`Contract validation failed:\n${failures.map(([name, errors]) => `- ${name}: ${errors.join(`\n- ${name}: `)}`).join("\n")}`);
     process.exitCode = 1;
   } else {
-    console.log("Contract validation passed: foundation, access delegation, company verification/recovery, identity-project, v3 grant discipline, API, workflow, every phase, Communications, and the all-five integration fixture are coherent.");
+    console.log("Contract validation passed: foundation, access delegation, company verification/recovery, first-administrator, identity-project, v3 grant discipline, API, workflow, every phase, Communications, and the all-five integration fixture are coherent.");
   }
 }

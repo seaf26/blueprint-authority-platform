@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/first-administrator/v1",
+  "title": "First-administrator permission profile facts",
+  "$defs": {
+    "id": { "type": "string", "minLength": 1 },
+    "date": { "type": "string", "format": "date-time" },
+    "capability": { "enum": ["company-account-administration", "company-staff-nomination", "owner-organisation-registration", "owner-project-role-delegation", "administrative-delegation", "billing-delegation"] },
+    "capabilities": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/capability" } },
+    "delegationScope": { "type": "object", "additionalProperties": false, "required": ["companyId", "projectId", "roles"], "properties": { "companyId": { "$ref": "#/$defs/id" }, "projectId": { "$ref": "#/$defs/id" }, "roles": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["OwnerCEO", "OwnerProjectManager", "OwnerProjectEngineer"] } } } },
+    "profile": { "type": "object", "additionalProperties": false, "required": ["id", "version", "companyId", "recipientAccountId", "capabilities", "delegationScopes"], "properties": { "id": { "$ref": "#/$defs/id" }, "version": { "type": "integer", "minimum": 1 }, "companyId": { "$ref": "#/$defs/id" }, "recipientAccountId": { "$ref": "#/$defs/id" }, "capabilities": { "$ref": "#/$defs/capabilities" }, "delegationScopes": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/delegationScope" } } } },
+    "profileBinding": { "type": "object", "additionalProperties": false, "required": ["companyId", "recipientAccountId", "profile"], "properties": { "companyId": { "$ref": "#/$defs/id" }, "recipientAccountId": { "$ref": "#/$defs/id" }, "profile": { "$ref": "#/$defs/profile" }, "evidenceRef": { "$ref": "#/$defs/id" } } },
+    "effect": { "type": "object", "additionalProperties": false, "required": ["caseId", "companyId", "recipientAccountId", "profileId", "profileVersion", "capabilities", "delegationScopes"], "properties": { "caseId": { "$ref": "#/$defs/id" }, "companyId": { "$ref": "#/$defs/id" }, "recipientAccountId": { "$ref": "#/$defs/id" }, "profileId": { "$ref": "#/$defs/id" }, "profileVersion": { "type": "integer", "minimum": 1 }, "capabilities": { "$ref": "#/$defs/capabilities" }, "delegationScopes": { "type": "array", "items": { "$ref": "#/$defs/delegationScope" } } } }
+  }
+}

@@ -51,6 +51,19 @@ No production staffing, proof source, retention, expiry, response target,
 JWT/session or provider values are selected, and company-event Communications
 consumption/delivery remains separate.
 
+`first-administrator/v1` is a separate additive profile/case flow. It binds a
+closed, versioned profile's company, named recipient, capabilities and exact
+delegation scopes through mandate, independent review/approval, acceptance,
+activation effect, audit/outbox and stored replay. It proves supplied-fact
+decisions for company account administration, staff nomination, Owner
+organisation registration, Owner project-role delegation, protected
+administrative delegation and billing delegation. No default package or
+universal “Company Administrator” role exists. Project content and construction
+decisions remain denied unless separately authorised by their own contracts;
+record-specific separation of duties still wins. This synthetic slice leaves
+live JWT/session, subscription-expiry and detailed protected-change,
+appointment/departure/reassignment behaviour unresolved.
+
 The canonical slice models Company, one-company CustomerUser, distinct PlatformPrincipal, Role, Permission, opaque Session reference, Project Owner/creator/version data, and foreign appointment/tender/contract references. A grant always declares an explicit Company, Project, Tender or Contract scope and complete discipline/phase/record-state restrictions. Missing scope is never represented as broad access. Exact record-state codes, lifecycle policy, and settings defaults remain for later contracts; the fixture's Egypt values are examples.
 
 `validate-contracts.mjs` compiles every declared schema and validates both suites. It checks references and derives the fixture's limited read outcomes and visible IDs/counts/source references from complete grants and foreign facts. The two mutation examples are labelled contract-only. It is not a JWT, SQL or production authorization engine, and fixture checks are not proof of runtime enforcement. Fixtures use no real people, company data, credentials, commercial values, or provider data.

@@ -10,6 +10,7 @@ import * as validator from "./validate-contracts.mjs";
 import * as apiValidator from "./validate-api-contracts.mjs";
 import "./validate-access-delegation.test.mjs";
 import "./validate-company-verification-recovery.test.mjs";
+import "./validate-first-administrator.test.mjs";
 import "./validate-contracts-phase.test.mjs";
 import "./validate-communications.test.mjs";
 import "./validate-design.test.mjs";
@@ -28,6 +29,7 @@ test("master entrypoints retain every independently executable contract suite", 
   for (const [name, call, testFile] of [
     ["access-delegation", "validateAccessDelegation()", "validate-access-delegation.test.mjs"],
     ["company-verification-recovery", "validateCompanyVerificationRecovery()", "validate-company-verification-recovery.test.mjs"],
+    ["first-administrator", "validateFirstAdministrator()", "validate-first-administrator.test.mjs"],
     ["workflow-foundation", "validateWorkflowCommon()", "validate-workflow-common.test.mjs"],
     ["design", "validateDesign()", "validate-design.test.mjs"],
     ["grant-discipline", "validateGrantDiscipline()", "validate-grant-discipline.test.mjs"],
