@@ -93,14 +93,22 @@ from Access Delegation, Company Recovery, First Administrator and
 Session/Protected Administration, preserving source type/version/body and
 producer-qualified identity while projecting only an allowlisted event type and
 notice kind. Current supplied, versioned route/recipient/destination facts are
-checked independently from historical provenance. Missing/conflicting route
-facts stay recoverable and unacknowledged; a known route can still persist while
-another required route remains unresolved. Ordinary content is filtered again
-for list/count/digest/open/attachment. A held person may receive a minimal
+checked independently from historical provenance. A checkpoint identifies the
+`company-notification/v1` consumer, producer-qualified event and event version,
+source fingerprint, and route ID/version; `processed` means its logical notice
+was materialized, not that an external channel delivered. Missing/conflicting
+route facts stay recoverable and unacknowledged; a known route can persist while
+another required route remains unresolved. Current revocation leaves historical
+notices intact while list/count/digest/open and channel retry recheck exact
+recipient and purpose facts. Attachments are denied because this slice carries
+no file access proof. A held person may receive a minimal
 security warning at a supplied verified safe destination without private-case
 disclosure or restored authority. Logical notices, route/version checkpoints and
 channel attempts are separate; in-app persistence, provider acceptance,
-evidenced delivery and uncertainty are not interchangeable. This does not
+evidenced delivery and uncertainty are not interchangeable. Accepted/delivered
+states require separate synthetic evidence bound to the exact attempt. An
+uncertain email attempt needs a supplied, exact reconciliation before any retry.
+This does not
 select recipient matrices, templates, destination-verification workflow,
 providers, retry/lease/retention/replay policy, transactions or runtime
 authorisation. See `specs/017-company-event-notification-contracts/`.

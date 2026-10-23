@@ -4,78 +4,662 @@
   "synthetic": true,
   "evaluatedAt": "2026-10-23T10:30:00Z",
   "sources": [
-    { "id": "source-access-invitation", "producer": "access-delegation", "kind": "command", "sourceId": "INVITATION-CREATE-VALID", "requiredRouteIds": ["route-access-invitation"] },
-    { "id": "source-recovery-containment", "producer": "company-verification-recovery", "kind": "command", "sourceId": "command:case-containment", "requiredRouteIds": ["route-recovery-containment"] },
-    { "id": "source-first-administrator", "producer": "first-administrator", "kind": "command", "sourceId": "command:activate:owner-a", "requiredRouteIds": ["route-first-administrator"] },
-    { "id": "source-session-decision", "producer": "session-protected-administration", "kind": "decision", "sourceId": "ADMIN-ALLOW", "requiredRouteIds": ["route-session-administration", "route-session-administration-unresolved"] },
-    { "id": "source-session-invalidation", "producer": "session-protected-administration", "kind": "invalidation", "sourceId": "INVALIDATE-ALLOW", "requiredRouteIds": ["route-session-invalidation"] }
+    {
+      "id": "source-access-invitation",
+      "producer": "access-delegation",
+      "kind": "command",
+      "sourceId": "INVITATION-CREATE-VALID",
+      "requiredRouteIds": [
+        "route-access-invitation"
+      ]
+    },
+    {
+      "id": "source-recovery-containment",
+      "producer": "company-verification-recovery",
+      "kind": "command",
+      "sourceId": "command:case-containment",
+      "requiredRouteIds": [
+        "route-recovery-containment"
+      ]
+    },
+    {
+      "id": "source-first-administrator",
+      "producer": "first-administrator",
+      "kind": "command",
+      "sourceId": "command:activate:owner-a",
+      "requiredRouteIds": [
+        "route-first-administrator"
+      ]
+    },
+    {
+      "id": "source-session-decision",
+      "producer": "session-protected-administration",
+      "kind": "decision",
+      "sourceId": "ADMIN-ALLOW",
+      "requiredRouteIds": [
+        "route-session-administration",
+        "route-session-administration-unresolved"
+      ]
+    },
+    {
+      "id": "source-session-invalidation",
+      "producer": "session-protected-administration",
+      "kind": "invalidation",
+      "sourceId": "INVALIDATE-ALLOW",
+      "requiredRouteIds": [
+        "route-session-invalidation"
+      ]
+    }
   ],
   "scopeBindings": [
-    { "sourceId": "INVALIDATE-ALLOW", "authorityCompanyId": "company:owner-a", "companyMappingVersion": 1 }
+    {
+      "sourceId": "INVALIDATE-ALLOW",
+      "authorityCompanyId": "company:owner-a",
+      "companyMappingVersion": 1,
+      "producer": "session-protected-administration",
+      "targetAccountId": "account:nominated",
+      "sourceRef": "case:compromise:nominated-a",
+      "sourceVersion": 1,
+      "publicCompanyId": "00000000-0000-0000-0000-000000000001"
+    }
   ],
   "historicalAccessEvidence": {
     "sourceId": "source-access-invitation",
-    "audit": { "commandId": "INVITATION-CREATE-VALID", "actorAccountId": "account-inviter", "targetAccountId": null, "source": { "kind": "invitation", "id": "invite-draft", "beforeVersion": 1, "afterVersion": 2 }, "companyId": "company-owner", "scope": { "kind": "company", "companyId": "company-owner" }, "reason": "ordinary own-company account", "previousScope": null, "nextScope": { "kind": "company", "companyId": "company-owner" }, "occurredAt": "2026-10-23T10:00:00Z", "effectiveAt": "2026-10-23T10:00:00Z" },
-    "outbox": { "eventId": "event:INVITATION-CREATE-VALID", "commandId": "INVITATION-CREATE-VALID", "type": "access.invitation.issued", "version": 1, "occurredAt": "2026-10-23T10:00:00Z", "actorAccountId": "account-inviter", "companyId": "company-owner", "scope": { "kind": "company", "companyId": "company-owner" }, "source": { "kind": "invitation", "id": "invite-draft", "version": 2 } },
-    "receipt": { "commandId": "INVITATION-CREATE-VALID", "fingerprint": "74909dcfa1ef17b403e4a26896abe3824008a379a939e62cece6db7c64cdc645", "sourceId": "invite-draft", "sourceVersion": 2 }
+    "audit": {
+      "commandId": "INVITATION-CREATE-VALID",
+      "actorAccountId": "account-inviter",
+      "targetAccountId": null,
+      "source": {
+        "kind": "invitation",
+        "id": "invite-draft",
+        "beforeVersion": 1,
+        "afterVersion": 2
+      },
+      "companyId": "company-owner",
+      "scope": {
+        "kind": "company",
+        "companyId": "company-owner"
+      },
+      "reason": "ordinary own-company account",
+      "previousScope": null,
+      "nextScope": {
+        "kind": "company",
+        "companyId": "company-owner"
+      },
+      "occurredAt": "2026-10-23T10:00:00Z",
+      "effectiveAt": "2026-10-23T10:00:00Z"
+    },
+    "outbox": {
+      "eventId": "event:INVITATION-CREATE-VALID",
+      "commandId": "INVITATION-CREATE-VALID",
+      "type": "access.invitation.issued",
+      "version": 1,
+      "occurredAt": "2026-10-23T10:00:00Z",
+      "actorAccountId": "account-inviter",
+      "companyId": "company-owner",
+      "scope": {
+        "kind": "company",
+        "companyId": "company-owner"
+      },
+      "source": {
+        "kind": "invitation",
+        "id": "invite-draft",
+        "version": 2
+      }
+    },
+    "receipt": {
+      "commandId": "INVITATION-CREATE-VALID",
+      "fingerprint": "74909dcfa1ef17b403e4a26896abe3824008a379a939e62cece6db7c64cdc645",
+      "sourceId": "invite-draft",
+      "sourceVersion": 2
+    }
   },
   "routing": [
-    { "id": "route-access-invitation", "version": 1, "producer": "access-delegation", "eventType": "access.invitation.issued", "purpose": "company-administration", "companyId": "company-owner", "state": "ready", "recipientIds": ["recipient:owner"], "channels": ["in-app", "email"], "syntheticSupplied": true },
-    { "id": "route-recovery-containment", "version": 1, "producer": "company-verification-recovery", "eventType": "identity.security.hold.committed", "purpose": "security-warning", "companyId": "company-containment", "state": "ready", "recipientIds": ["recipient:compromised"], "channels": ["in-app", "email"], "syntheticSupplied": true },
-    { "id": "route-first-administrator", "version": 1, "producer": "first-administrator", "eventType": "identity.first-administrator.activated", "purpose": "company-administration", "companyId": "company:owner-a", "state": "ready", "recipientIds": ["recipient:ada"], "channels": ["in-app", "email"], "syntheticSupplied": true },
-    { "id": "route-session-administration", "version": 1, "producer": "session-protected-administration", "eventType": "session.protected-administration.authorized", "purpose": "company-administration", "companyId": "company:owner-a", "state": "ready", "recipientIds": ["recipient:ada"], "channels": ["in-app"], "syntheticSupplied": true },
-    { "id": "route-session-administration-unresolved", "version": 1, "producer": "session-protected-administration", "eventType": "session.protected-administration.authorized", "purpose": "company-administration", "companyId": "company:owner-a", "state": "routing-unresolved", "recipientIds": [], "channels": [], "syntheticSupplied": true },
-    { "id": "route-session-invalidation", "version": 1, "producer": "session-protected-administration", "eventType": "session.targeted-invalidated", "purpose": "security-warning", "companyId": "company:owner-a", "state": "ready", "recipientIds": ["recipient:nominated"], "channels": ["in-app", "email"], "syntheticSupplied": true }
+    {
+      "id": "route-access-invitation",
+      "version": 1,
+      "producer": "access-delegation",
+      "eventType": "access.invitation.issued",
+      "purpose": "company-administration",
+      "companyId": "company-owner",
+      "state": "ready",
+      "recipientIds": [
+        "recipient:owner"
+      ],
+      "channels": [
+        "in-app",
+        "email"
+      ],
+      "syntheticSupplied": true,
+      "stableIdentity": "access-delegation:event:INVITATION-CREATE-VALID",
+      "eventVersion": 1,
+      "sourceFingerprint": "1d41f8f53c11ba9b8f70f649d5529d5b0631f064fae2d3e20782dd8e848d9471"
+    },
+    {
+      "id": "route-recovery-containment",
+      "version": 1,
+      "producer": "company-verification-recovery",
+      "eventType": "identity.security.hold.committed",
+      "purpose": "security-warning",
+      "companyId": "company-containment",
+      "state": "ready",
+      "recipientIds": [
+        "recipient:compromised"
+      ],
+      "channels": [
+        "in-app",
+        "email"
+      ],
+      "syntheticSupplied": true,
+      "stableIdentity": "company-verification-recovery:event:command:case-containment",
+      "eventVersion": 1,
+      "sourceFingerprint": "127c87450dcf8b62e0ca6ccb9ba73624bf710872d656968c2eea8805cfe0f183"
+    },
+    {
+      "id": "route-first-administrator",
+      "version": 1,
+      "producer": "first-administrator",
+      "eventType": "identity.first-administrator.activated",
+      "purpose": "company-administration",
+      "companyId": "company:owner-a",
+      "state": "ready",
+      "recipientIds": [
+        "recipient:ada"
+      ],
+      "channels": [
+        "in-app",
+        "email"
+      ],
+      "syntheticSupplied": true,
+      "stableIdentity": "first-administrator:event:command:activate:owner-a",
+      "eventVersion": 1,
+      "sourceFingerprint": "c31cf1eb9b23030c18c10d66f3cd26f6aaf3cf6d0ed3c14a1987b5aba967fa71"
+    },
+    {
+      "id": "route-session-administration",
+      "version": 1,
+      "producer": "session-protected-administration",
+      "eventType": "session.protected-administration.authorized",
+      "purpose": "company-administration",
+      "companyId": "company:owner-a",
+      "state": "ready",
+      "recipientIds": [
+        "recipient:ada"
+      ],
+      "channels": [
+        "in-app"
+      ],
+      "syntheticSupplied": true,
+      "stableIdentity": "session-protected-administration:decision:ADMIN-ALLOW",
+      "eventVersion": 1,
+      "sourceFingerprint": "27686a757072f0503e5fdc5fdfd5fac043b3743d25ea21afd5be74336bec5a92"
+    },
+    {
+      "id": "route-session-administration-unresolved",
+      "version": 1,
+      "producer": "session-protected-administration",
+      "eventType": "session.protected-administration.authorized",
+      "purpose": "company-administration",
+      "companyId": "company:owner-a",
+      "state": "routing-unresolved",
+      "recipientIds": [],
+      "channels": [],
+      "syntheticSupplied": true,
+      "stableIdentity": "session-protected-administration:decision:ADMIN-ALLOW",
+      "eventVersion": 1,
+      "sourceFingerprint": "27686a757072f0503e5fdc5fdfd5fac043b3743d25ea21afd5be74336bec5a92"
+    },
+    {
+      "id": "route-session-invalidation",
+      "version": 1,
+      "producer": "session-protected-administration",
+      "eventType": "session.targeted-invalidated",
+      "purpose": "security-warning",
+      "companyId": "company:owner-a",
+      "state": "ready",
+      "recipientIds": [
+        "recipient:nominated"
+      ],
+      "channels": [
+        "in-app",
+        "email"
+      ],
+      "syntheticSupplied": true,
+      "stableIdentity": "session-protected-administration:invalidation:INVALIDATE-ALLOW",
+      "eventVersion": 1,
+      "sourceFingerprint": "c94fd340750c6bea04a00bdcb98b5d7cb74589040269095801d24e314f5ceb42"
+    }
   ],
   "recipients": [
-    { "id": "recipient:owner", "companyId": "company-owner", "status": "active", "ordinaryPurposes": ["company-administration"], "securityWarningEligible": false, "destinations": [{ "channel": "in-app", "version": 1, "verified": true, "status": "active" }, { "channel": "email", "version": 1, "verified": true, "status": "active" }] },
-    { "id": "recipient:compromised", "companyId": "company-containment", "status": "held", "ordinaryPurposes": [], "securityWarningEligible": true, "destinations": [{ "channel": "in-app", "version": 1, "verified": true, "status": "active" }, { "channel": "email", "version": 2, "verified": true, "status": "active" }] },
-    { "id": "recipient:ada", "companyId": "company:owner-a", "status": "active", "ordinaryPurposes": ["company-administration"], "securityWarningEligible": false, "destinations": [{ "channel": "in-app", "version": 1, "verified": true, "status": "active" }, { "channel": "email", "version": 1, "verified": true, "status": "active" }] },
-    { "id": "recipient:nominated", "companyId": "company:owner-a", "status": "held", "ordinaryPurposes": [], "securityWarningEligible": true, "destinations": [{ "channel": "in-app", "version": 1, "verified": true, "status": "active" }, { "channel": "email", "version": 1, "verified": true, "status": "active" }] },
-    { "id": "recipient:revoked", "companyId": "company:owner-a", "status": "revoked", "ordinaryPurposes": ["company-administration"], "securityWarningEligible": false, "destinations": [{ "channel": "in-app", "version": 2, "verified": false, "status": "active" }] }
+    {
+      "id": "recipient:owner",
+      "companyId": "company-owner",
+      "status": "active",
+      "ordinaryPurposes": [
+        "company-administration"
+      ],
+      "securityWarningEligible": false,
+      "destinations": [
+        {
+          "channel": "in-app",
+          "version": 1,
+          "verified": true,
+          "status": "active"
+        },
+        {
+          "channel": "email",
+          "version": 1,
+          "verified": true,
+          "status": "active"
+        }
+      ]
+    },
+    {
+      "id": "recipient:compromised",
+      "companyId": "company-containment",
+      "status": "held",
+      "ordinaryPurposes": [],
+      "securityWarningEligible": true,
+      "destinations": [
+        {
+          "channel": "in-app",
+          "version": 1,
+          "verified": true,
+          "status": "active"
+        },
+        {
+          "channel": "email",
+          "version": 2,
+          "verified": true,
+          "status": "active"
+        }
+      ]
+    },
+    {
+      "id": "recipient:ada",
+      "companyId": "company:owner-a",
+      "status": "active",
+      "ordinaryPurposes": [
+        "company-administration"
+      ],
+      "securityWarningEligible": false,
+      "destinations": [
+        {
+          "channel": "in-app",
+          "version": 1,
+          "verified": true,
+          "status": "active"
+        },
+        {
+          "channel": "email",
+          "version": 1,
+          "verified": true,
+          "status": "active"
+        }
+      ]
+    },
+    {
+      "id": "recipient:nominated",
+      "companyId": "company:owner-a",
+      "status": "held",
+      "ordinaryPurposes": [],
+      "securityWarningEligible": true,
+      "destinations": [
+        {
+          "channel": "in-app",
+          "version": 1,
+          "verified": true,
+          "status": "active"
+        },
+        {
+          "channel": "email",
+          "version": 1,
+          "verified": true,
+          "status": "active"
+        }
+      ]
+    },
+    {
+      "id": "recipient:revoked",
+      "companyId": "company:owner-a",
+      "status": "revoked",
+      "ordinaryPurposes": [
+        "company-administration"
+      ],
+      "securityWarningEligible": false,
+      "destinations": [
+        {
+          "channel": "in-app",
+          "version": 2,
+          "verified": false,
+          "status": "active"
+        }
+      ]
+    }
   ],
   "consumerProgress": [
-    { "stableIdentity": "access-delegation:event:INVITATION-CREATE-VALID", "routeId": "route-access-invitation", "routeVersion": 1, "sourceFingerprint": "1d41f8f53c11ba9b8f70f649d5529d5b0631f064fae2d3e20782dd8e848d9471", "state": "processed", "acknowledged": true },
-    { "stableIdentity": "company-verification-recovery:event:command:case-containment", "routeId": "route-recovery-containment", "routeVersion": 1, "sourceFingerprint": "127c87450dcf8b62e0ca6ccb9ba73624bf710872d656968c2eea8805cfe0f183", "state": "processed", "acknowledged": true },
-    { "stableIdentity": "first-administrator:event:command:activate:owner-a", "routeId": "route-first-administrator", "routeVersion": 1, "sourceFingerprint": "c31cf1eb9b23030c18c10d66f3cd26f6aaf3cf6d0ed3c14a1987b5aba967fa71", "state": "processed", "acknowledged": true },
-    { "stableIdentity": "session-protected-administration:decision:ADMIN-ALLOW", "routeId": "route-session-administration", "routeVersion": 1, "sourceFingerprint": "27686a757072f0503e5fdc5fdfd5fac043b3743d25ea21afd5be74336bec5a92", "state": "processed", "acknowledged": true },
-    { "stableIdentity": "session-protected-administration:decision:ADMIN-ALLOW", "routeId": "route-session-administration-unresolved", "routeVersion": 1, "sourceFingerprint": "27686a757072f0503e5fdc5fdfd5fac043b3743d25ea21afd5be74336bec5a92", "state": "routing-unresolved", "acknowledged": false },
-    { "stableIdentity": "session-protected-administration:invalidation:INVALIDATE-ALLOW", "routeId": "route-session-invalidation", "routeVersion": 1, "sourceFingerprint": "c94fd340750c6bea04a00bdcb98b5d7cb74589040269095801d24e314f5ceb42", "state": "processed", "acknowledged": true }
+    {
+      "stableIdentity": "access-delegation:event:INVITATION-CREATE-VALID",
+      "routeId": "route-access-invitation",
+      "routeVersion": 1,
+      "sourceFingerprint": "1d41f8f53c11ba9b8f70f649d5529d5b0631f064fae2d3e20782dd8e848d9471",
+      "state": "processed",
+      "acknowledged": true,
+      "consumerId": "company-notification/v1",
+      "eventVersion": 1
+    },
+    {
+      "stableIdentity": "company-verification-recovery:event:command:case-containment",
+      "routeId": "route-recovery-containment",
+      "routeVersion": 1,
+      "sourceFingerprint": "127c87450dcf8b62e0ca6ccb9ba73624bf710872d656968c2eea8805cfe0f183",
+      "state": "processed",
+      "acknowledged": true,
+      "consumerId": "company-notification/v1",
+      "eventVersion": 1
+    },
+    {
+      "stableIdentity": "first-administrator:event:command:activate:owner-a",
+      "routeId": "route-first-administrator",
+      "routeVersion": 1,
+      "sourceFingerprint": "c31cf1eb9b23030c18c10d66f3cd26f6aaf3cf6d0ed3c14a1987b5aba967fa71",
+      "state": "processed",
+      "acknowledged": true,
+      "consumerId": "company-notification/v1",
+      "eventVersion": 1
+    },
+    {
+      "stableIdentity": "session-protected-administration:decision:ADMIN-ALLOW",
+      "routeId": "route-session-administration",
+      "routeVersion": 1,
+      "sourceFingerprint": "27686a757072f0503e5fdc5fdfd5fac043b3743d25ea21afd5be74336bec5a92",
+      "state": "processed",
+      "acknowledged": true,
+      "consumerId": "company-notification/v1",
+      "eventVersion": 1
+    },
+    {
+      "stableIdentity": "session-protected-administration:decision:ADMIN-ALLOW",
+      "routeId": "route-session-administration-unresolved",
+      "routeVersion": 1,
+      "sourceFingerprint": "27686a757072f0503e5fdc5fdfd5fac043b3743d25ea21afd5be74336bec5a92",
+      "state": "routing-unresolved",
+      "acknowledged": false,
+      "consumerId": "company-notification/v1",
+      "eventVersion": 1
+    },
+    {
+      "stableIdentity": "session-protected-administration:invalidation:INVALIDATE-ALLOW",
+      "routeId": "route-session-invalidation",
+      "routeVersion": 1,
+      "sourceFingerprint": "c94fd340750c6bea04a00bdcb98b5d7cb74589040269095801d24e314f5ceb42",
+      "state": "processed",
+      "acknowledged": true,
+      "consumerId": "company-notification/v1",
+      "eventVersion": 1
+    }
   ],
   "notices": [
-    { "noticeId": "notice:access-delegation:event:INVITATION-CREATE-VALID:route-access-invitation:recipient:owner", "stableIdentity": "access-delegation:event:INVITATION-CREATE-VALID", "routeId": "route-access-invitation", "routeVersion": 1, "recipientId": "recipient:owner", "purpose": "company-administration", "projection": { "kind": "company-event", "eventType": "access.invitation.issued" } },
-    { "noticeId": "notice:company-verification-recovery:event:command:case-containment:route-recovery-containment:recipient:compromised", "stableIdentity": "company-verification-recovery:event:command:case-containment", "routeId": "route-recovery-containment", "routeVersion": 1, "recipientId": "recipient:compromised", "purpose": "security-warning", "projection": { "kind": "security-warning", "eventType": "identity.security.hold.committed" } },
-    { "noticeId": "notice:first-administrator:event:command:activate:owner-a:route-first-administrator:recipient:ada", "stableIdentity": "first-administrator:event:command:activate:owner-a", "routeId": "route-first-administrator", "routeVersion": 1, "recipientId": "recipient:ada", "purpose": "company-administration", "projection": { "kind": "company-event", "eventType": "identity.first-administrator.activated" } },
-    { "noticeId": "notice:session-protected-administration:decision:ADMIN-ALLOW:route-session-administration:recipient:ada", "stableIdentity": "session-protected-administration:decision:ADMIN-ALLOW", "routeId": "route-session-administration", "routeVersion": 1, "recipientId": "recipient:ada", "purpose": "company-administration", "projection": { "kind": "company-event", "eventType": "session.protected-administration.authorized" } },
-    { "noticeId": "notice:session-protected-administration:invalidation:INVALIDATE-ALLOW:route-session-invalidation:recipient:nominated", "stableIdentity": "session-protected-administration:invalidation:INVALIDATE-ALLOW", "routeId": "route-session-invalidation", "routeVersion": 1, "recipientId": "recipient:nominated", "purpose": "security-warning", "projection": { "kind": "security-warning", "eventType": "session.targeted-invalidated" } }
+    {
+      "noticeId": "notice:access-delegation:event:INVITATION-CREATE-VALID:company-administration:recipient:owner",
+      "stableIdentity": "access-delegation:event:INVITATION-CREATE-VALID",
+      "routeId": "route-access-invitation",
+      "routeVersion": 1,
+      "recipientId": "recipient:owner",
+      "purpose": "company-administration",
+      "projection": {
+        "kind": "company-event",
+        "eventType": "access.invitation.issued"
+      }
+    },
+    {
+      "noticeId": "notice:company-verification-recovery:event:command:case-containment:security-warning:recipient:compromised",
+      "stableIdentity": "company-verification-recovery:event:command:case-containment",
+      "routeId": "route-recovery-containment",
+      "routeVersion": 1,
+      "recipientId": "recipient:compromised",
+      "purpose": "security-warning",
+      "projection": {
+        "kind": "security-warning",
+        "eventType": "identity.security.hold.committed"
+      }
+    },
+    {
+      "noticeId": "notice:first-administrator:event:command:activate:owner-a:company-administration:recipient:ada",
+      "stableIdentity": "first-administrator:event:command:activate:owner-a",
+      "routeId": "route-first-administrator",
+      "routeVersion": 1,
+      "recipientId": "recipient:ada",
+      "purpose": "company-administration",
+      "projection": {
+        "kind": "company-event",
+        "eventType": "identity.first-administrator.activated"
+      }
+    },
+    {
+      "noticeId": "notice:session-protected-administration:decision:ADMIN-ALLOW:company-administration:recipient:ada",
+      "stableIdentity": "session-protected-administration:decision:ADMIN-ALLOW",
+      "routeId": "route-session-administration",
+      "routeVersion": 1,
+      "recipientId": "recipient:ada",
+      "purpose": "company-administration",
+      "projection": {
+        "kind": "company-event",
+        "eventType": "session.protected-administration.authorized"
+      }
+    },
+    {
+      "noticeId": "notice:session-protected-administration:invalidation:INVALIDATE-ALLOW:security-warning:recipient:nominated",
+      "stableIdentity": "session-protected-administration:invalidation:INVALIDATE-ALLOW",
+      "routeId": "route-session-invalidation",
+      "routeVersion": 1,
+      "recipientId": "recipient:nominated",
+      "purpose": "security-warning",
+      "projection": {
+        "kind": "security-warning",
+        "eventType": "session.targeted-invalidated"
+      }
+    }
   ],
   "attempts": [
-    { "attemptId": "channel:notice:access-delegation:event:INVITATION-CREATE-VALID:route-access-invitation:recipient:owner:in-app:1", "noticeId": "notice:access-delegation:event:INVITATION-CREATE-VALID:route-access-invitation:recipient:owner", "channel": "in-app", "attemptNumber": 1, "state": "persisted-in-app" },
-    { "attemptId": "channel:notice:access-delegation:event:INVITATION-CREATE-VALID:route-access-invitation:recipient:owner:email:1", "noticeId": "notice:access-delegation:event:INVITATION-CREATE-VALID:route-access-invitation:recipient:owner", "channel": "email", "attemptNumber": 1, "state": "provider-accepted", "providerReceiptRef": "provider:accepted:access" },
-    { "attemptId": "channel:notice:company-verification-recovery:event:command:case-containment:route-recovery-containment:recipient:compromised:in-app:1", "noticeId": "notice:company-verification-recovery:event:command:case-containment:route-recovery-containment:recipient:compromised", "channel": "in-app", "attemptNumber": 1, "state": "persisted-in-app" },
-    { "attemptId": "channel:notice:company-verification-recovery:event:command:case-containment:route-recovery-containment:recipient:compromised:email:1", "noticeId": "notice:company-verification-recovery:event:command:case-containment:route-recovery-containment:recipient:compromised", "channel": "email", "attemptNumber": 1, "state": "acceptance-uncertain" },
-    { "attemptId": "channel:notice:first-administrator:event:command:activate:owner-a:route-first-administrator:recipient:ada:in-app:1", "noticeId": "notice:first-administrator:event:command:activate:owner-a:route-first-administrator:recipient:ada", "channel": "in-app", "attemptNumber": 1, "state": "persisted-in-app" },
-    { "attemptId": "channel:notice:first-administrator:event:command:activate:owner-a:route-first-administrator:recipient:ada:email:1", "noticeId": "notice:first-administrator:event:command:activate:owner-a:route-first-administrator:recipient:ada", "channel": "email", "attemptNumber": 1, "state": "evidenced-delivered", "providerReceiptRef": "provider:accepted:first", "deliveryEvidenceRef": "delivery:first" },
-    { "attemptId": "channel:notice:session-protected-administration:decision:ADMIN-ALLOW:route-session-administration:recipient:ada:in-app:1", "noticeId": "notice:session-protected-administration:decision:ADMIN-ALLOW:route-session-administration:recipient:ada", "channel": "in-app", "attemptNumber": 1, "state": "persisted-in-app" },
-    { "attemptId": "channel:notice:session-protected-administration:invalidation:INVALIDATE-ALLOW:route-session-invalidation:recipient:nominated:in-app:1", "noticeId": "notice:session-protected-administration:invalidation:INVALIDATE-ALLOW:route-session-invalidation:recipient:nominated", "channel": "in-app", "attemptNumber": 1, "state": "persisted-in-app" },
-    { "attemptId": "channel:notice:session-protected-administration:invalidation:INVALIDATE-ALLOW:route-session-invalidation:recipient:nominated:email:1", "noticeId": "notice:session-protected-administration:invalidation:INVALIDATE-ALLOW:route-session-invalidation:recipient:nominated", "channel": "email", "attemptNumber": 1, "state": "failed" },
-    { "attemptId": "channel:notice:session-protected-administration:invalidation:INVALIDATE-ALLOW:route-session-invalidation:recipient:nominated:email:2", "noticeId": "notice:session-protected-administration:invalidation:INVALIDATE-ALLOW:route-session-invalidation:recipient:nominated", "channel": "email", "attemptNumber": 2, "state": "provider-accepted", "providerReceiptRef": "provider:accepted:invalidation" }
+    {
+      "attemptId": "channel:notice:access-delegation:event:INVITATION-CREATE-VALID:company-administration:recipient:owner:in-app:1",
+      "noticeId": "notice:access-delegation:event:INVITATION-CREATE-VALID:company-administration:recipient:owner",
+      "channel": "in-app",
+      "attemptNumber": 1,
+      "state": "persisted-in-app"
+    },
+    {
+      "attemptId": "channel:notice:access-delegation:event:INVITATION-CREATE-VALID:company-administration:recipient:owner:email:1",
+      "noticeId": "notice:access-delegation:event:INVITATION-CREATE-VALID:company-administration:recipient:owner",
+      "channel": "email",
+      "attemptNumber": 1,
+      "state": "provider-accepted",
+      "providerReceiptRef": "provider:accepted:access"
+    },
+    {
+      "attemptId": "channel:notice:company-verification-recovery:event:command:case-containment:security-warning:recipient:compromised:in-app:1",
+      "noticeId": "notice:company-verification-recovery:event:command:case-containment:security-warning:recipient:compromised",
+      "channel": "in-app",
+      "attemptNumber": 1,
+      "state": "persisted-in-app"
+    },
+    {
+      "attemptId": "channel:notice:company-verification-recovery:event:command:case-containment:security-warning:recipient:compromised:email:1",
+      "noticeId": "notice:company-verification-recovery:event:command:case-containment:security-warning:recipient:compromised",
+      "channel": "email",
+      "attemptNumber": 1,
+      "state": "acceptance-uncertain"
+    },
+    {
+      "attemptId": "channel:notice:first-administrator:event:command:activate:owner-a:company-administration:recipient:ada:in-app:1",
+      "noticeId": "notice:first-administrator:event:command:activate:owner-a:company-administration:recipient:ada",
+      "channel": "in-app",
+      "attemptNumber": 1,
+      "state": "persisted-in-app"
+    },
+    {
+      "attemptId": "channel:notice:first-administrator:event:command:activate:owner-a:company-administration:recipient:ada:email:1",
+      "noticeId": "notice:first-administrator:event:command:activate:owner-a:company-administration:recipient:ada",
+      "channel": "email",
+      "attemptNumber": 1,
+      "state": "evidenced-delivered",
+      "providerReceiptRef": "provider:accepted:first",
+      "deliveryEvidenceRef": "delivery:first"
+    },
+    {
+      "attemptId": "channel:notice:session-protected-administration:decision:ADMIN-ALLOW:company-administration:recipient:ada:in-app:1",
+      "noticeId": "notice:session-protected-administration:decision:ADMIN-ALLOW:company-administration:recipient:ada",
+      "channel": "in-app",
+      "attemptNumber": 1,
+      "state": "persisted-in-app"
+    },
+    {
+      "attemptId": "channel:notice:session-protected-administration:invalidation:INVALIDATE-ALLOW:security-warning:recipient:nominated:in-app:1",
+      "noticeId": "notice:session-protected-administration:invalidation:INVALIDATE-ALLOW:security-warning:recipient:nominated",
+      "channel": "in-app",
+      "attemptNumber": 1,
+      "state": "persisted-in-app"
+    },
+    {
+      "attemptId": "channel:notice:session-protected-administration:invalidation:INVALIDATE-ALLOW:security-warning:recipient:nominated:email:1",
+      "noticeId": "notice:session-protected-administration:invalidation:INVALIDATE-ALLOW:security-warning:recipient:nominated",
+      "channel": "email",
+      "attemptNumber": 1,
+      "state": "failed"
+    },
+    {
+      "attemptId": "channel:notice:session-protected-administration:invalidation:INVALIDATE-ALLOW:security-warning:recipient:nominated:email:2",
+      "noticeId": "notice:session-protected-administration:invalidation:INVALIDATE-ALLOW:security-warning:recipient:nominated",
+      "channel": "email",
+      "attemptNumber": 2,
+      "state": "provider-accepted",
+      "providerReceiptRef": "provider:accepted:invalidation"
+    }
   ],
   "accessCases": [],
   "interactions": [
-    { "kind": "read", "noticeId": "notice:first-administrator:event:command:activate:owner-a:route-first-administrator:recipient:ada", "businessEffect": "none", "contentDisclosure": "current-scoped" },
-    { "kind": "click", "noticeId": "notice:first-administrator:event:command:activate:owner-a:route-first-administrator:recipient:ada", "businessEffect": "none", "contentDisclosure": "current-scoped" },
-    { "kind": "ack", "noticeId": "notice:first-administrator:event:command:activate:owner-a:route-first-administrator:recipient:ada", "businessEffect": "none", "contentDisclosure": "current-scoped" },
-    { "kind": "delayed-event", "noticeId": "notice:first-administrator:event:command:activate:owner-a:route-first-administrator:recipient:ada", "businessEffect": "none", "contentDisclosure": "current-scoped" },
-    { "kind": "operational-replay", "noticeId": "notice:first-administrator:event:command:activate:owner-a:route-first-administrator:recipient:ada", "businessEffect": "none", "contentDisclosure": "none" }
-  ],
-  "rejectedEvents": [
-    { "id": "rejected-unknown-version", "state": "unsupported-visible", "recoverable": true, "acknowledged": false },
-    { "id": "rejected-missing-company-binding", "state": "missing-context-visible", "recoverable": true, "acknowledged": false }
+    {
+      "kind": "read",
+      "noticeId": "notice:first-administrator:event:command:activate:owner-a:company-administration:recipient:ada",
+      "businessEffect": "none",
+      "contentDisclosure": "current-scoped",
+      "actorRecipientId": "recipient:ada"
+    },
+    {
+      "kind": "click",
+      "noticeId": "notice:first-administrator:event:command:activate:owner-a:company-administration:recipient:ada",
+      "businessEffect": "none",
+      "contentDisclosure": "current-scoped",
+      "actorRecipientId": "recipient:ada"
+    },
+    {
+      "kind": "ack",
+      "noticeId": "notice:first-administrator:event:command:activate:owner-a:company-administration:recipient:ada",
+      "businessEffect": "none",
+      "contentDisclosure": "current-scoped",
+      "actorRecipientId": "recipient:ada"
+    },
+    {
+      "kind": "delayed-event",
+      "noticeId": "notice:first-administrator:event:command:activate:owner-a:company-administration:recipient:ada",
+      "businessEffect": "none",
+      "contentDisclosure": "current-scoped",
+      "actorRecipientId": "recipient:ada"
+    },
+    {
+      "kind": "operational-replay",
+      "noticeId": "notice:first-administrator:event:command:activate:owner-a:company-administration:recipient:ada",
+      "businessEffect": "none",
+      "contentDisclosure": "none",
+      "actorRecipientId": "operator:ops"
+    }
   ],
   "unresolvedDependencies": [
     "Company recipient/channel/template matrix, destination verification, invitation delivery, provider/retry/retention/lease/replay policies and runtime races remain unresolved.",
     "Trusted routing and destination facts are synthetic inputs, never production defaults.",
     "This adapter does not prove live SQL concurrency, provider delivery, browser/runtime authentication or operational checkpoint leasing."
+  ],
+  "authorityFacts": [
+    {
+      "id": "authority:route-access-invitation:recipient:owner",
+      "recipientId": "recipient:owner",
+      "stableIdentity": "access-delegation:event:INVITATION-CREATE-VALID",
+      "sourceFingerprint": "1d41f8f53c11ba9b8f70f649d5529d5b0631f064fae2d3e20782dd8e848d9471",
+      "companyId": "company-owner",
+      "purpose": "company-administration",
+      "kind": "ordinary-disclosure",
+      "version": 1,
+      "status": "current"
+    },
+    {
+      "id": "authority:route-recovery-containment:recipient:compromised",
+      "recipientId": "recipient:compromised",
+      "stableIdentity": "company-verification-recovery:event:command:case-containment",
+      "sourceFingerprint": "127c87450dcf8b62e0ca6ccb9ba73624bf710872d656968c2eea8805cfe0f183",
+      "companyId": "company-containment",
+      "purpose": "security-warning",
+      "kind": "minimal-security",
+      "version": 1,
+      "status": "current"
+    },
+    {
+      "id": "authority:route-first-administrator:recipient:ada",
+      "recipientId": "recipient:ada",
+      "stableIdentity": "first-administrator:event:command:activate:owner-a",
+      "sourceFingerprint": "c31cf1eb9b23030c18c10d66f3cd26f6aaf3cf6d0ed3c14a1987b5aba967fa71",
+      "companyId": "company:owner-a",
+      "purpose": "company-administration",
+      "kind": "ordinary-disclosure",
+      "version": 1,
+      "status": "current"
+    },
+    {
+      "id": "authority:route-session-administration:recipient:ada",
+      "recipientId": "recipient:ada",
+      "stableIdentity": "session-protected-administration:decision:ADMIN-ALLOW",
+      "sourceFingerprint": "27686a757072f0503e5fdc5fdfd5fac043b3743d25ea21afd5be74336bec5a92",
+      "companyId": "company:owner-a",
+      "purpose": "company-administration",
+      "kind": "ordinary-disclosure",
+      "version": 1,
+      "status": "current"
+    },
+    {
+      "id": "authority:route-session-invalidation:recipient:nominated",
+      "recipientId": "recipient:nominated",
+      "stableIdentity": "session-protected-administration:invalidation:INVALIDATE-ALLOW",
+      "sourceFingerprint": "c94fd340750c6bea04a00bdcb98b5d7cb74589040269095801d24e314f5ceb42",
+      "companyId": "company:owner-a",
+      "purpose": "security-warning",
+      "kind": "minimal-security",
+      "version": 1,
+      "status": "current"
+    }
+  ],
+  "reconciliations": [],
+  "providerEvidence": [
+    {
+      "attemptId": "channel:notice:access-delegation:event:INVITATION-CREATE-VALID:company-administration:recipient:owner:email:1",
+      "noticeId": "notice:access-delegation:event:INVITATION-CREATE-VALID:company-administration:recipient:owner",
+      "channel": "email",
+      "providerReceiptRef": "provider:accepted:access",
+      "outcome": "provider-accepted"
+    },
+    {
+      "attemptId": "channel:notice:first-administrator:event:command:activate:owner-a:company-administration:recipient:ada:email:1",
+      "noticeId": "notice:first-administrator:event:command:activate:owner-a:company-administration:recipient:ada",
+      "channel": "email",
+      "providerReceiptRef": "provider:accepted:first",
+      "deliveryEvidenceRef": "delivery:first",
+      "outcome": "evidenced-delivered"
+    },
+    {
+      "attemptId": "channel:notice:session-protected-administration:invalidation:INVALIDATE-ALLOW:security-warning:recipient:nominated:email:2",
+      "noticeId": "notice:session-protected-administration:invalidation:INVALIDATE-ALLOW:security-warning:recipient:nominated",
+      "channel": "email",
+      "providerReceiptRef": "provider:accepted:invalidation",
+      "outcome": "provider-accepted"
+    }
   ]
 }
