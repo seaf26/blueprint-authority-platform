@@ -103,17 +103,26 @@ paths:
       operationId: createContractDraftFromAcceptedLoa
       tags: [Contracts phase]
       summary: Create this Draft contract from its exact accepted LOA facts.
-      description: Award value, currency, tender, addenda and penalty references are derived from the accepted LOA; differences require both parties' recorded review.
+      description: >-
+        The caller names the exact accepted LOA revision and proposed terms
+        FileVersion. The server resolves both from authoritative sources,
+        verifies the LOA inheritance and terms ownership for this contract
+        version, then maps the file to the internal immutable EvidenceRef.
+        Award value, currency, tender, addenda and penalty references are
+        derived from the accepted LOA; differences require both parties'
+        recorded review. This operation does not author terms or create an LOA.
       security: [{ BearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/ContractId' }]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RecordSignatureRequest' }, examples: { draft: { $ref: '#/components/examples/CreateDraftCommand' } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateDraftRequest' }, examples: { draft: { $ref: '#/components/examples/CreateDraftCommand' } } } } }
       responses:
         '201': { description: Draft transition committed., content: { application/json: { schema: { $ref: '#/components/schemas/ContractResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/GuardDenied' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/contracts/{contractId}/commands/submit-shop:
     post:
       operationId: submitExactShopRevision
@@ -207,6 +216,18 @@ components:
         retry_key: { type: string, minLength: 3, maxLength: 128 }
         input_fingerprint: { type: string, pattern: '^[a-f0-9]{64}$' }
       additionalProperties: false
+    CreateDraftRequest:
+      type: object
+      required: [command_id, expected_concurrency_version, business_version, accepted_loa_revision, terms_file_version_id, retry_key, input_fingerprint]
+      properties:
+        command_id: { type: string, format: uuid }
+        expected_concurrency_version: { type: integer, minimum: 1 }
+        business_version: { type: integer, minimum: 1 }
+        accepted_loa_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
+        terms_file_version_id: { type: string, format: uuid }
+        retry_key: { type: string, minLength: 3, maxLength: 128 }
+        input_fingerprint: { type: string, pattern: '^[a-f0-9]{64}$' }
+      additionalProperties: false
     ActivateSiteRequest:
       type: object
       required: [command_id, expected_concurrency_version, business_version, handover_revision, retry_key, input_fingerprint]
@@ -220,24 +241,26 @@ components:
       additionalProperties: false
     ShopSubmitRequest:
       type: object
-      required: [command_id, expected_concurrency_version, business_version, shop_revision, design_revision, confirmed_design_warning]
+      required: [command_id, expected_concurrency_version, business_version, shop_revision, design_revision, design_revision_id, confirmed_design_warning]
       properties:
         command_id: { type: string, format: uuid }
         expected_concurrency_version: { type: integer, minimum: 1 }
         business_version: { type: integer, minimum: 1 }
         shop_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
         design_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
+        design_revision_id: { type: string, format: uuid }
         confirmed_design_warning: { type: boolean }
       additionalProperties: false
     ShopDecisionRequest:
       type: object
-      required: [command_id, expected_concurrency_version, business_version, shop_revision, design_revision, decision]
+      required: [command_id, expected_concurrency_version, business_version, shop_revision, design_revision, design_revision_id, decision]
       properties:
         command_id: { type: string, format: uuid }
         expected_concurrency_version: { type: integer, minimum: 1 }
         business_version: { type: integer, minimum: 1 }
         shop_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
         design_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
+        design_revision_id: { type: string, format: uuid }
         decision: { enum: [Approved, ApprovedWithComments, Rejected, ReviseAndResubmit] }
         decision_reason: { type: string, minLength: 1, description: Required for Rejected or ReviseAndResubmit. }
       additionalProperties: false
@@ -270,11 +293,12 @@ components:
           type: array
           items:
             type: object
-            required: [discipline, shop_revision, design_revision, file_version_id, field_eligible]
+            required: [discipline, shop_revision, design_revision, design_revision_id, file_version_id, field_eligible]
             properties:
               discipline: { type: string }
               shop_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
               design_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
+              design_revision_id: { type: string, format: uuid }
               file_version_id: { type: string, format: uuid }
               field_eligible: { const: true }
             additionalProperties: false
@@ -303,11 +327,11 @@ components:
       additionalProperties: false
   examples:
     CreateDraftCommand:
-      value: { command_id: c0000000-0000-0000-0000-000000000001, expected_concurrency_version: 1, business_version: 1, retry_key: retry.contracts.alpha.1, input_fingerprint: dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd }
+      value: { command_id: c0000000-0000-0000-0000-000000000001, expected_concurrency_version: 1, business_version: 1, accepted_loa_revision: { record_type: letter-of-award, record_id: 60000000-0000-0000-0000-000000000003, business_version: 1 }, terms_file_version_id: 80000000-0000-0000-0000-000000000003, retry_key: retry.contracts.alpha.1, input_fingerprint: dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd }
     ShopSubmitCommand:
-      value: { command_id: c0000000-0000-0000-0000-000000000004, expected_concurrency_version: 2, business_version: 2, shop_revision: { record_type: shop-drawing, record_id: 74000000-0000-0000-0000-000000000001, business_version: 1 }, design_revision: { record_type: design-drawing, record_id: 72000000-0000-0000-0000-000000000001, business_version: 3 }, confirmed_design_warning: true }
+      value: { command_id: c0000000-0000-0000-0000-000000000004, expected_concurrency_version: 2, business_version: 2, shop_revision: { record_type: shop-drawing, record_id: 74000000-0000-0000-0000-000000000001, business_version: 1 }, design_revision: { record_type: design.drawing-revision, record_id: 10000000-0000-4000-8000-000000000001, business_version: 8 }, design_revision_id: 12000000-0000-4000-8000-000000000002, confirmed_design_warning: true }
     ShopDecisionCommand:
-      value: { command_id: c0000000-0000-0000-0000-000000000013, expected_concurrency_version: 2, business_version: 2, shop_revision: { record_type: shop-drawing, record_id: 74000000-0000-0000-0000-000000000003, business_version: 1 }, design_revision: { record_type: design-drawing, record_id: 72000000-0000-0000-0000-000000000002, business_version: 1 }, decision: Approved }
+      value: { command_id: c0000000-0000-0000-0000-000000000013, expected_concurrency_version: 2, business_version: 2, shop_revision: { record_type: shop-drawing, record_id: 74000000-0000-0000-0000-000000000003, business_version: 1 }, design_revision: { record_type: design.drawing-revision, record_id: 10000000-0000-4000-8000-000000000001, business_version: 9 }, design_revision_id: 12000000-0000-4000-8000-000000000009, decision: Approved }
     ProgrammeApprovalCommand:
       value: { command_id: c0000000-0000-0000-0000-000000000005, expected_concurrency_version: 2, business_version: 2, programme_revision: { record_type: programme, record_id: 75000000-0000-0000-0000-000000000001, business_version: 1 } }
     ActiveContractRead:
@@ -316,9 +340,10 @@ components:
     PendingProgrammeFieldDocuments:
       value:
         data:
-          - discipline: Structural
+          - discipline: architectural
             shop_revision: { record_type: shop-drawing, record_id: 74000000-0000-0000-0000-000000000003, business_version: 1 }
-            design_revision: { record_type: design-drawing, record_id: 72000000-0000-0000-0000-000000000002, business_version: 1 }
+            design_revision: { record_type: design.drawing-revision, record_id: 10000000-0000-4000-8000-000000000001, business_version: 9 }
+            design_revision_id: 12000000-0000-4000-8000-000000000009
             file_version_id: 80000000-0000-0000-0000-000000000103
             field_eligible: true
         programme_status: PendingApproval
