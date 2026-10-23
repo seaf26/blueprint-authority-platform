@@ -87,6 +87,24 @@ record-specific separation of duties still wins. This synthetic slice leaves
 live JWT/session, subscription-expiry and detailed protected-change,
 appointment/departure/reassignment behaviour unresolved.
 
+`company-event-notification/v1` is an additive internal adapter, not a generic
+recipient engine or public transport. It consumes exact committed source effects
+from Access Delegation, Company Recovery, First Administrator and
+Session/Protected Administration, preserving source type/version/body and
+producer-qualified identity while projecting only an allowlisted event type and
+notice kind. Current supplied, versioned route/recipient/destination facts are
+checked independently from historical provenance. Missing/conflicting route
+facts stay recoverable and unacknowledged; a known route can still persist while
+another required route remains unresolved. Ordinary content is filtered again
+for list/count/digest/open/attachment. A held person may receive a minimal
+security warning at a supplied verified safe destination without private-case
+disclosure or restored authority. Logical notices, route/version checkpoints and
+channel attempts are separate; in-app persistence, provider acceptance,
+evidenced delivery and uncertainty are not interchangeable. This does not
+select recipient matrices, templates, destination-verification workflow,
+providers, retry/lease/retention/replay policy, transactions or runtime
+authorisation. See `specs/017-company-event-notification-contracts/`.
+
 The canonical slice models Company, one-company CustomerUser, distinct PlatformPrincipal, Role, Permission, opaque Session reference, Project Owner/creator/version data, and foreign appointment/tender/contract references. A grant always declares an explicit Company, Project, Tender or Contract scope and complete discipline/phase/record-state restrictions. Missing scope is never represented as broad access. Exact record-state codes, lifecycle policy, and settings defaults remain for later contracts; the fixture's Egypt values are examples.
 
 `validate-contracts.mjs` compiles every declared schema and validates both suites. It checks references and derives the fixture's limited read outcomes and visible IDs/counts/source references from complete grants and foreign facts. The two mutation examples are labelled contract-only. It is not a JWT, SQL or production authorization engine, and fixture checks are not proof of runtime enforcement. Fixtures use no real people, company data, credentials, commercial values, or provider data.

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/company-event-notification/v1",
+  "title": "Internal company-event notification adapter v1",
+  "$defs": {
+    "id": { "type": "string", "minLength": 1 },
+    "time": { "type": "string", "format": "date-time" },
+    "purpose": { "enum": ["company-administration", "security-warning"] },
+    "channel": { "enum": ["in-app", "email"] },
+    "route": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "version", "producer", "eventType", "purpose", "companyId", "state", "recipientIds", "channels", "syntheticSupplied"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "version": { "type": "integer", "minimum": 1 },
+        "producer": { "enum": ["access-delegation", "company-verification-recovery", "first-administrator", "session-protected-administration"] },
+        "eventType": { "type": "string", "minLength": 1 }, "purpose": { "$ref": "#/$defs/purpose" },
+        "companyId": { "$ref": "#/$defs/id" }, "state": { "enum": ["ready", "routing-unresolved"] },
+        "recipientIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "channels": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/channel" } },
+        "syntheticSupplied": { "const": true }
+      }
+    }
+  }
+}

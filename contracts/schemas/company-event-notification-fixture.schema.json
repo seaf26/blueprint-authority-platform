@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/company-event-notification-fixture/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["fixtureId", "schemaVersion", "synthetic", "evaluatedAt", "sources", "scopeBindings", "historicalAccessEvidence", "routing", "recipients", "consumerProgress", "notices", "attempts", "accessCases", "interactions", "rejectedEvents", "unresolvedDependencies"],
+  "properties": {
+    "fixtureId": { "const": "FX-COMPANY-EVENT-NOTIFICATION-001" },
+    "schemaVersion": { "const": 1 },
+    "synthetic": { "const": true },
+    "evaluatedAt": { "type": "string", "format": "date-time" },
+    "sources": {
+      "type": "array", "minItems": 5,
+      "items": { "type": "object", "additionalProperties": false, "required": ["id", "producer", "kind", "sourceId", "requiredRouteIds"], "properties": { "id": { "type": "string" }, "producer": { "enum": ["access-delegation", "company-verification-recovery", "first-administrator", "session-protected-administration"] }, "kind": { "enum": ["command", "decision", "invalidation"] }, "sourceId": { "type": "string" }, "requiredRouteIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } } } }
+    },
+    "scopeBindings": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["sourceId", "authorityCompanyId", "companyMappingVersion"], "properties": { "sourceId": { "type": "string" }, "authorityCompanyId": { "type": "string" }, "companyMappingVersion": { "type": "integer", "minimum": 1 } } } },
+    "historicalAccessEvidence": { "type": "object" },
+    "routing": { "type": "array", "minItems": 6, "items": { "$ref": "https://blueprint-authority.local/contracts/company-event-notification/v1#/$defs/route" } },
+    "recipients": {
+      "type": "array", "minItems": 5,
+      "items": { "type": "object", "additionalProperties": false, "required": ["id", "companyId", "status", "ordinaryPurposes", "securityWarningEligible", "destinations"], "properties": { "id": { "type": "string" }, "companyId": { "type": "string" }, "status": { "enum": ["active", "revoked", "held", "suspended"] }, "ordinaryPurposes": { "type": "array", "uniqueItems": true, "items": { "enum": ["company-administration"] } }, "securityWarningEligible": { "type": "boolean" }, "destinations": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["channel", "version", "verified", "status"], "properties": { "channel": { "enum": ["in-app", "email"] }, "version": { "type": "integer", "minimum": 1 }, "verified": { "type": "boolean" }, "status": { "enum": ["active", "replaced", "revoked"] } } } } } }
+    },
+    "consumerProgress": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["stableIdentity", "routeId", "routeVersion", "sourceFingerprint", "state", "acknowledged"], "properties": { "stableIdentity": { "type": "string" }, "routeId": { "type": "string" }, "routeVersion": { "type": "integer", "minimum": 1 }, "sourceFingerprint": { "type": "string" }, "state": { "enum": ["processed", "routing-unresolved", "identity-conflict-visible", "unsupported-visible"] }, "acknowledged": { "type": "boolean" } } } },
+    "notices": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["noticeId", "stableIdentity", "routeId", "routeVersion", "recipientId", "purpose", "projection"], "properties": { "noticeId": { "type": "string" }, "stableIdentity": { "type": "string" }, "routeId": { "type": "string" }, "routeVersion": { "type": "integer", "minimum": 1 }, "recipientId": { "type": "string" }, "purpose": { "enum": ["company-administration", "security-warning"] }, "projection": { "type": "object", "additionalProperties": false, "required": ["kind", "eventType"], "properties": { "kind": { "enum": ["company-event", "security-warning"] }, "eventType": { "type": "string" } } } } } },
+    "attempts": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["attemptId", "noticeId", "channel", "attemptNumber", "state"], "properties": { "attemptId": { "type": "string" }, "noticeId": { "type": "string" }, "channel": { "enum": ["in-app", "email"] }, "attemptNumber": { "type": "integer", "minimum": 1 }, "state": { "enum": ["persisted-in-app", "provider-accepted", "evidenced-delivered", "failed", "acceptance-uncertain"] }, "providerReceiptRef": { "type": "string" }, "deliveryEvidenceRef": { "type": "string" } } } },
+    "accessCases": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["id", "operation", "recipientId", "evaluatedAt", "expected", "declaredResult"], "properties": { "id": { "type": "string" }, "operation": { "enum": ["list", "count", "digest", "open", "attachment"] }, "recipientId": { "type": "string" }, "requestedNoticeId": { "type": "string" }, "evaluatedAt": { "type": "string", "format": "date-time" }, "expected": { "enum": ["allowed", "denied"] }, "declaredResult": { "type": "object" } } } },
+    "interactions": { "type": "array", "minItems": 4, "items": { "type": "object", "additionalProperties": false, "required": ["kind", "noticeId", "businessEffect", "contentDisclosure"], "properties": { "kind": { "enum": ["read", "click", "ack", "delayed-event", "operational-replay"] }, "noticeId": { "type": "string" }, "businessEffect": { "const": "none" }, "contentDisclosure": { "enum": ["current-scoped", "none"] } } } },
+    "rejectedEvents": { "type": "array", "minItems": 2, "items": { "type": "object", "additionalProperties": false, "required": ["id", "state", "recoverable", "acknowledged"], "properties": { "id": { "type": "string" }, "state": { "enum": ["unsupported-visible", "missing-context-visible"] }, "recoverable": { "const": true }, "acknowledged": { "const": false } } } },
+    "unresolvedDependencies": { "type": "array", "items": { "type": "string" } }
+  }
+}
