@@ -8,6 +8,7 @@ import { validateApiContracts } from "./validate-api-contracts.mjs";
 import { validateCommunications } from "./validate-communications.mjs";
 import { validateContractsPhase } from "./validate-contracts-phase.mjs";
 import { validateDesign } from "./validate-design.mjs";
+import { validateGrantDiscipline } from "./validate-grant-discipline.mjs";
 import { validatePaymentsCloseoutContracts } from "./validate-payments-closeout.mjs";
 import { validatePhaseIntegration } from "./validate-phase-integration.mjs";
 import { validateSiteContracts } from "./validate-site.mjs";
@@ -402,6 +403,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     ["foundation", validateContracts()],
     ["identity-project", validateIdentityProjectContracts()],
     ["identity-project-api", validateApiContracts()],
+    ["grant-discipline", validateGrantDiscipline()],
     ["workflow-foundation", validateWorkflowCommon()],
     ["design", validateDesign()],
     ["tender", validateTenderContracts()],
@@ -416,6 +418,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     console.error(`Contract validation failed:\n${failures.map(([name, errors]) => `- ${name}: ${errors.join(`\n- ${name}: `)}`).join("\n")}`);
     process.exitCode = 1;
   } else {
-    console.log("Contract validation passed: foundation, identity-project, API, workflow, every phase, Communications, and the all-five integration fixture are coherent.");
+    console.log("Contract validation passed: foundation, identity-project, v3 grant discipline, API, workflow, every phase, Communications, and the all-five integration fixture are coherent.");
   }
 }

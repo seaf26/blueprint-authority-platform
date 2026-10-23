@@ -8,6 +8,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
+import { findCompleteDesignGrant } from "./validate-grant-discipline.mjs";
 
 const contractRoot = fileURLToPath(new URL("..", import.meta.url));
 const schemaDirectory = join(contractRoot, "schemas");
@@ -88,6 +89,12 @@ function checkDocument(document) {
       if (actual && !isDeepStrictEqual(actual, document.components?.schemas?.[expectedName])) errors.push(`OpenAPI: ${path} ${status} must use ${expectedName}`);
     }
   }
+  for (const path of ["/api/v1/projects", "/api/v1/projects/{projectId}"]) {
+    const parameters = [...(document.paths?.[path]?.parameters || []), ...(document.paths?.[path]?.get?.parameters || [])];
+    const designDiscipline = parameters.find((parameter) => parameter.in === "query" && parameter.name === "design_discipline");
+    if (!designDiscipline || JSON.stringify(designDiscipline.schema?.enum) !== JSON.stringify(["architectural", "structural", "mep", "low-current", "civil"])) errors.push(`OpenAPI: ${path} must expose the closed Design discipline selector`);
+  }
+  if (!document.components?.schemas?.ApiFieldError?.properties?.field?.enum?.includes("design_discipline")) errors.push("OpenAPI: invalid Design selector needs a safe field error");
   for (const [name, fields] of [
     ["CurrentCustomerUser", ["id", "label", "company_id", "record_version"]],
     ["ProjectReadReference", ["id", "label", "record_version"]],
@@ -150,7 +157,9 @@ function containsRestriction(values, value, allToken) {
 // The API implementation may use a different opaque encoding, but it must bind
 // the same actor, selectors and page size and recheck grants on every request.
 export function cursorFor(principalId, query, pageSize, lastProjectId) {
-  const context = JSON.stringify([principalId, query.phase ?? null, query.discipline ?? null, pageSize, lastProjectId]);
+  const context = query.design_discipline === undefined
+    ? JSON.stringify([principalId, query.phase ?? null, query.discipline ?? null, pageSize, lastProjectId])
+    : JSON.stringify([principalId, query.phase ?? null, query.discipline ?? null, query.design_discipline, pageSize, lastProjectId]);
   return `c1_${createHash("sha256").update(context).digest("base64url")}`;
 }
 
@@ -162,6 +171,10 @@ function cursorMarker(sourceFixture, principalId, query, pageSize) {
 }
 
 export function derivePermittedProjectIds(sourceFixture, authority, query) {
+  if (query.design_discipline !== undefined) {
+    if (validateDesignSelector(query).length > 0 || !Array.isArray(sourceFixture.snapshots)) return [];
+    return derivePermittedDesignProjectIds(sourceFixture, authority, query);
+  }
   const snapshot = sourceFixture.accessSnapshots.find((item) => item.id === authority.snapshotId);
   const principal = sourceFixture.customerUsers.find((item) => item.id === authority.principalId);
   if (!snapshot || !principal || authority.principalKind !== "customer-user" || snapshot.principalKind !== authority.principalKind || snapshot.principalId !== principal.id || principal.status !== "active" || snapshot.authorityState !== "current" || snapshot.projectionGeneration !== sourceFixture.projectionGeneration) return [];
@@ -189,6 +202,39 @@ export function derivePermittedProjectIds(sourceFixture, authority, query) {
     visible.add(grant.scope.projectId);
   }
   return [...visible].sort();
+}
+
+export function validateDesignSelector(query) {
+  if (query.design_discipline === undefined) return [];
+  if (query.phase !== "Design") return ["design_discipline requires phase=Design"];
+  if (query.discipline !== undefined) return ["design_discipline cannot be combined with discipline"];
+  if (!["architectural", "structural", "mep", "low-current", "civil"].includes(query.design_discipline)) return ["design_discipline must be an approved Design discipline"];
+  return [];
+}
+
+// The v3 list/detail predicate delegates its grant, timing, role, project, and
+// appointment match to the same helper as direct Design reads. Legacy queries
+// continue to use derivePermittedProjectIds unchanged.
+export function derivePermittedDesignProjectIds(sourceFixture, authority, query) {
+  if (validateDesignSelector(query).length > 0) return [];
+  const request = { action: "project.read", discipline: query.design_discipline, recordState: authority.recordState ?? "project-read" };
+  return sourceFixture.projects
+    .filter((project) => findCompleteDesignGrant(sourceFixture, authority, { ...request, projectId: project.id }))
+    .map((project) => project.id)
+    .sort();
+}
+
+export function derivePermittedDesignPage(sourceFixture, authority, query) {
+  const selectorErrors = validateDesignSelector(query);
+  if (selectorErrors.length > 0) return { error: selectorErrors[0] };
+  const pageSize = query.page_size ?? 25;
+  const cursor = cursorMarker(sourceFixture, authority.principalId, query, pageSize);
+  if (cursor.error) return { error: cursor.error };
+  const visible = derivePermittedDesignProjectIds(sourceFixture, authority, query)
+    .map((id) => sourceFixture.projects.find((project) => project.id === id)).filter(Boolean).map(projectReference)
+    .filter((project) => cursor.marker === undefined || project.id > cursor.marker);
+  const data = visible.slice(0, pageSize);
+  return { data, page: { item_count: data.length, next_cursor: visible.length > pageSize ? cursorFor(authority.principalId, query, pageSize, data.at(-1).id) : null } };
 }
 
 function projectReference(project) {

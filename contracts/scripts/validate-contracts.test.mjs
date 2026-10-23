@@ -11,6 +11,7 @@ import * as apiValidator from "./validate-api-contracts.mjs";
 import "./validate-contracts-phase.test.mjs";
 import "./validate-communications.test.mjs";
 import "./validate-design.test.mjs";
+import "./validate-grant-discipline.test.mjs";
 import "./validate-payments-closeout.test.mjs";
 import "./validate-phase-integration.test.mjs";
 import "./validate-site.test.mjs";
@@ -25,6 +26,7 @@ test("master entrypoints retain every independently executable contract suite", 
   for (const [name, call, testFile] of [
     ["workflow-foundation", "validateWorkflowCommon()", "validate-workflow-common.test.mjs"],
     ["design", "validateDesign()", "validate-design.test.mjs"],
+    ["grant-discipline", "validateGrantDiscipline()", "validate-grant-discipline.test.mjs"],
     ["tender", "validateTenderContracts()", "validate-tender.test.mjs"],
     ["contracts-phase", "validateContractsPhase()", "validate-contracts-phase.test.mjs"],
     ["site", "validateSiteContracts()", "validate-site.test.mjs"],

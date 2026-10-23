@@ -68,6 +68,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Phase'
         - $ref: '#/components/parameters/Discipline'
+        - $ref: '#/components/parameters/DesignDiscipline'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/PageSize'
       responses:
@@ -91,6 +92,7 @@ paths:
         - $ref: '#/components/parameters/ProjectId'
         - $ref: '#/components/parameters/Phase'
         - $ref: '#/components/parameters/Discipline'
+        - $ref: '#/components/parameters/DesignDiscipline'
       responses:
         '200':
           description: A currently permitted project reference.
@@ -217,6 +219,16 @@ components:
       required: false
       description: Narrows context only. ALL_DISCIPLINES is intentionally not a caller selector.
       schema: { type: string, enum: [Architectural, Structural, Mechanical, Electrical, Plumbing] }
+    DesignDiscipline:
+      name: design_discipline
+      in: query
+      required: false
+      description: >-
+        Narrows a Design-context v3 grant only. It requires phase=Design and
+        cannot be combined with the legacy discipline selector. Plumbing is an
+        MEP child/package datum, not a selector or authority inheritance rule.
+      schema:
+        $ref: '../schemas/design-discipline.schema.json#/$defs/DesignDiscipline'
     Cursor:
       name: cursor
       in: query
@@ -330,7 +342,7 @@ components:
       type: object
       required: [field, code]
       properties:
-        field: { type: string, enum: [request, projectId, phase, discipline, cursor, page_size] }
+        field: { type: string, enum: [request, projectId, phase, discipline, design_discipline, cursor, page_size] }
         code: { type: string, enum: [INVALID_VALUE, MALFORMED_CURSOR, OUT_OF_RANGE] }
       additionalProperties: false
     ApiError:

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/design-discipline/v1",
+  "title": "Approved Design discipline vocabulary",
+  "$defs": {
+    "DesignDiscipline": {
+      "enum": ["architectural", "structural", "mep", "low-current", "civil"]
+    },
+    "MepChild": {
+      "enum": ["hvac", "fire", "elevators", "plumbing", "gas", "bms", "medical-gases"]
+    },
+    "Taxonomy": {
+      "type": "object",
+      "required": ["disciplines", "mepChildren"],
+      "properties": {
+        "disciplines": {
+          "const": ["architectural", "structural", "mep", "low-current", "civil"]
+        },
+        "mepChildren": {
+          "const": ["hvac", "fire", "elevators", "plumbing", "gas", "bms", "medical-gases"]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
