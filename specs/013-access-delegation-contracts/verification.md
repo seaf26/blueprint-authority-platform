@@ -7,8 +7,8 @@
 - Candidate inspected: `859bedd69a402e601c8dd71130fef5a92bb5f840`
   (implementation `05b247fac5309a8307f48f7708429815e6208ec6`).
 - Final verified **code** SHA: `fe205228dce7c34e06c4e960f9f4843f845e4e6e`.
-  The subsequent evidence-only commit changes this record, not the verified
-  contracts; its branch-tip SHA is supplied in the verifier handoff.
+  Subsequent documentation-only commits change the spec/evidence, not the
+  verified contracts; the branch-tip SHA is supplied in the verifier handoff.
 - Scope: additive access schemas/fixture/evaluator/tests, standalone and
   aggregate OpenAPI, and spec/README evidence. No runtime, UI, dependency,
   legacy schema/fixture, Communications consumer or delivery change.
@@ -55,12 +55,35 @@
    helper is evaluated after an authorised grant change and with an independent
    supplied grant.
 
+## Requirements attribution check
+
+- BA-C02 AC5 and DEC-24 supply the combined-grant scope and no-tuple-mixing
+  rule. This slice checks exact company/project/tender/contract/time facts;
+  discipline, phase and record-state enforcement remains with the accepted
+  grant predicate and later access policy.
+- Approved PL-01.4A §3 and PL-01.4C §§2,5 supply the exact current delegation
+  tuple and ordinary self-grant/self-expansion denials. PL-01.4C §§1,3,6
+  supplies pre-activation Tender participation and draft-contract signing
+  eligibility, while later business and Site gates remain separate.
+- BA-C02 AC4–5 and approved PL-01.4A §6 supply revoked-grant removal and
+  independent-valid-grant continuity. BA-C02 AC6–7 and DEC-24 separately
+  require record-level duty denial and no construction permission from Billing
+  Administrator or Platform Operator privilege; this evaluator does not prove
+  those inherited access-policy requirements.
+- BA-C03 AC1–2/4–6 concerns rival-contractor isolation, authorised
+  Owner/Execution Consultant collaboration, dependent Design/shop approval
+  conflicts, own-submission/conflicting-decision denial, and independence of
+  company B's access from company A's subscription or revocation. The
+  draft-signing and alternate-grant cases here are not evidence of full BA-C03
+  coverage.
+
 ## Limits and review state
 
 These synthetic checks do not establish live JWT/SQL authorization, atomic
 transactions, concurrent acceptance, persisted retry semantics, invitation
 transport or delivery, protected-admin approval, subscription-expiry policy,
-Communications adaptation or UI behavior. No package install, push,
+record-level duty enforcement, rival-contractor isolation, Communications
+adaptation or UI behavior. No package install, push,
 deployment, vault-memory or journal change was made during verification.
 
 The verified contract slice is ready for Seaf review. PL-01 remains In
