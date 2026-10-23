@@ -34,6 +34,7 @@ jobs:
           php-version: "8.3"
           extensions: pdo_mysql
           coverage: none
+      - run: mkdir -p bootstrap/cache
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: composer audit --locked
       - run: composer run format:check
