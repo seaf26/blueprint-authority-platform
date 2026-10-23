@@ -24,17 +24,25 @@ grant decision; both emit no new effects in this fixture. It does not implement
 JWT/SQL transactions, token delivery, protected-administrator approval,
 Communications adaptation or runtime concurrency.
 
-`session-protected-admin/v1` is additive and internal: trusted synthetic adapter
-facts bind a public UUID principal to one opaque session, current policy/version,
-validation classification, purpose, and trusted clock. The evaluator derives
-`authenticationState` for the accepted project-read predicate and invokes the
-accepted `deriveCapabilityDecision` only after fresh-authentication and
-independent-approval evidence is exact for the actor, session, action, company,
-target, capability, and current source versions. It models exact authorised
-target-session invalidation plus pure audit/outbox/receipt effects; it neither
-adds a public operation nor chooses JWT cryptography, credential login, refresh,
-cookie/CSRF, logout-family, approval-issuance, database-race, or production
-timing policy. `specs/016-session-protected-admin-contracts/spec.md` contains the
+`session-protected-admin/v1` is additive and internal. Trusted synthetic adapter
+facts bind a public UUID principal through explicit one-to-one person/company
+mappings to one versioned session, a purpose-specific validation classification,
+an explicitly accepted policy version, and a supplied clock. A policy revision
+can keep an older evidence version accepted without silently logging out every
+session. The bridge derives the accepted `/me` response from the mapped current
+identity at its existing fixture/schema seam, calls the accepted project-read
+predicate on current grant/appointment snapshots, and calls the accepted
+`deriveCapabilityDecision` with current account, delegation, approver-authority,
+fresh-proof, exact-intent and duty-lineage facts. A caller's `fresh`, `approved`,
+or duty hint cannot supply these facts. Protected commits re-evaluate current
+source versions; completed retries use a separately supplied current disclosure
+session and return the stored result without repeating effects or first-execution
+proof checks. Supplied trusted logout, reset and containment sources invalidate
+only their exact authorised sessions and produce matching audit/outbox/receipt
+records. Reset/containment source issuance is not implemented. No public
+operation, JWT cryptography, credential login, refresh, cookie/CSRF,
+logout-family, approval-issuance, database-race, or production timing policy is
+selected. `specs/016-session-protected-admin-contracts/spec.md` contains the
 source-linked acceptance matrix and fixture-to-guard mapping.
 
 `company-verification-recovery/v1` is separately additive and company-scoped.

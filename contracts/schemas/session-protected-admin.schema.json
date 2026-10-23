@@ -8,19 +8,36 @@
     "version": { "type": "integer", "minimum": 1 },
     "sourceVersions": {
       "type": "object", "additionalProperties": false,
-      "required": ["policy", "session", "delegation", "approval", "target"],
-      "properties": { "policy": { "$ref": "#/$defs/version" }, "session": { "$ref": "#/$defs/version" }, "delegation": { "$ref": "#/$defs/version" }, "approval": { "$ref": "#/$defs/version" }, "target": { "$ref": "#/$defs/version" } }
+      "required": ["accessPolicy", "freshPolicy", "session", "identity", "companyMapping", "company", "actor", "entitlement", "delegationProfileId", "delegation", "approval", "approvalAuthority", "target", "dutyRecord"],
+      "properties": {
+        "accessPolicy": { "$ref": "#/$defs/version" }, "freshPolicy": { "$ref": "#/$defs/version" },
+        "session": { "$ref": "#/$defs/version" }, "identity": { "$ref": "#/$defs/version" }, "companyMapping": { "$ref": "#/$defs/version" }, "company": { "$ref": "#/$defs/version" },
+        "actor": { "$ref": "#/$defs/version" }, "entitlement": { "$ref": "#/$defs/version" }, "delegationProfileId": { "$ref": "#/$defs/id" },
+        "delegation": { "$ref": "#/$defs/version" }, "approval": { "$ref": "#/$defs/version" },
+        "approvalAuthority": { "$ref": "#/$defs/version" }, "target": { "$ref": "#/$defs/version" }, "dutyRecord": { "$ref": "#/$defs/version" }
+      }
+    },
+    "intentBinding": {
+      "type": "object", "additionalProperties": false,
+      "required": ["actorPrincipalId", "sessionId", "action", "companyId", "targetAccountId", "capability", "dutyRecordId", "sourceVersions"],
+      "properties": {
+        "actorPrincipalId": { "$ref": "#/$defs/id" }, "sessionId": { "$ref": "#/$defs/id" },
+        "action": { "enum": ["protected-admin-change", "remove-administrator"] }, "companyId": { "const": "company:owner-a" },
+        "targetAccountId": { "enum": ["account:nominated", "account:billing", "account:ada"] },
+        "capability": { "const": "company-account-administration" }, "dutyRecordId": { "$ref": "#/$defs/id" },
+        "sourceVersions": { "$ref": "#/$defs/sourceVersions" }
+      }
     },
     "policy": {
       "type": "object", "additionalProperties": false,
-      "required": ["id", "version", "purpose", "configuredAlgorithm", "configuredIssuer", "configuredAudience", "requiredClaimsProfile"],
+      "required": ["id", "version", "acceptedEvidenceVersions", "purpose", "configuredAlgorithm", "configuredKeyId", "configuredIssuer", "configuredAudience", "requiredClaimsProfile"],
       "properties": {
         "id": { "$ref": "#/$defs/id" }, "version": { "$ref": "#/$defs/version" },
+        "acceptedEvidenceVersions": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/version" } },
         "purpose": { "enum": ["access", "fresh-authentication"] },
-        "configuredAlgorithm": { "const": "synthetic-asymmetric" },
-        "configuredIssuer": { "const": "synthetic-issuer" },
-        "configuredAudience": { "const": "synthetic-api" },
-        "requiredClaimsProfile": { "const": "synthetic-required-claims/v1" }
+        "configuredAlgorithm": { "$ref": "#/$defs/id" }, "configuredKeyId": { "$ref": "#/$defs/id" },
+        "configuredIssuer": { "$ref": "#/$defs/id" }, "configuredAudience": { "$ref": "#/$defs/id" },
+        "requiredClaimsProfile": { "$ref": "#/$defs/id" }
       }
     },
     "session": {
@@ -30,32 +47,43 @@
     },
     "evidence": {
       "type": "object", "additionalProperties": false,
-      "required": ["id", "principalId", "sessionId", "policyId", "policyVersion", "purpose", "validatedAt", "expiresAt", "validation"],
+      "required": ["id", "principalId", "sessionId", "sessionVersion", "identityVersion", "companyMappingVersion", "policyId", "policyVersion", "purpose", "validatedAt", "expiresAt", "validation"],
       "properties": {
-        "id": { "$ref": "#/$defs/id" }, "principalId": { "$ref": "#/$defs/id" }, "sessionId": { "$ref": "#/$defs/id" }, "policyId": { "$ref": "#/$defs/id" }, "policyVersion": { "$ref": "#/$defs/version" }, "purpose": { "enum": ["access", "fresh-authentication"] }, "validatedAt": { "$ref": "#/$defs/time" }, "expiresAt": { "$ref": "#/$defs/time" },
+        "id": { "$ref": "#/$defs/id" }, "principalId": { "$ref": "#/$defs/id" }, "sessionId": { "$ref": "#/$defs/id" }, "sessionVersion": { "$ref": "#/$defs/version" }, "identityVersion": { "$ref": "#/$defs/version" }, "companyMappingVersion": { "$ref": "#/$defs/version" }, "policyId": { "$ref": "#/$defs/id" }, "policyVersion": { "$ref": "#/$defs/version" }, "purpose": { "enum": ["access", "fresh-authentication"] }, "validatedAt": { "$ref": "#/$defs/time" }, "expiresAt": { "$ref": "#/$defs/time" }, "binding": { "$ref": "#/$defs/intentBinding" },
         "validation": {
           "type": "object", "additionalProperties": false,
-          "required": ["result", "algorithm", "keyLocation", "issuer", "audience", "claimsProfile"],
-          "properties": { "result": { "const": "valid" }, "algorithm": { "const": "synthetic-asymmetric" }, "keyLocation": { "const": "server-configured" }, "issuer": { "const": "synthetic-issuer" }, "audience": { "const": "synthetic-api" }, "claimsProfile": { "const": "synthetic-required-claims/v1" } }
+          "required": ["result", "algorithm", "keyId", "keyLocation", "issuer", "audience", "claimsProfile"],
+          "properties": { "result": { "enum": ["valid", "invalid"] }, "algorithm": { "$ref": "#/$defs/id" }, "keyId": { "$ref": "#/$defs/id" }, "keyLocation": { "const": "server-configured" }, "issuer": { "$ref": "#/$defs/id" }, "audience": { "$ref": "#/$defs/id" }, "claimsProfile": { "$ref": "#/$defs/id" } }
         }
       }
     },
     "decision": {
       "type": "object", "additionalProperties": false,
-      "required": ["id", "idempotencyKey", "actorPrincipalId", "sessionId", "accessEvidenceId", "freshEvidenceId", "approvalId", "action", "companyId", "targetAccountId", "capability", "sourceVersions"],
+      "required": ["id", "idempotencyKey", "actorPrincipalId", "sessionId", "accessEvidenceId", "freshEvidenceId", "approvalId", "action", "companyId", "targetAccountId", "capability", "dutyRecordId", "sourceVersions", "expectedStatus"],
       "properties": {
-        "id": { "$ref": "#/$defs/id" }, "idempotencyKey": { "$ref": "#/$defs/id" }, "actorPrincipalId": { "$ref": "#/$defs/id" }, "sessionId": { "$ref": "#/$defs/id" }, "accessEvidenceId": { "$ref": "#/$defs/id" }, "freshEvidenceId": { "$ref": "#/$defs/id" }, "approvalId": { "$ref": "#/$defs/id" }, "action": { "const": "protected-admin-change" }, "companyId": { "const": "company:owner-a" }, "targetAccountId": { "enum": ["account:nominated", "account:billing"] }, "capability": { "const": "company-account-administration" }, "sourceVersions": { "$ref": "#/$defs/sourceVersions" }, "sodConflict": { "type": "boolean" }
+        "id": { "$ref": "#/$defs/id" }, "idempotencyKey": { "$ref": "#/$defs/id" }, "actorPrincipalId": { "$ref": "#/$defs/id" }, "sessionId": { "$ref": "#/$defs/id" }, "accessEvidenceId": { "$ref": "#/$defs/id" }, "freshEvidenceId": { "$ref": "#/$defs/id" }, "approvalId": { "$ref": "#/$defs/id" }, "action": { "enum": ["protected-admin-change", "remove-administrator"] }, "companyId": { "const": "company:owner-a" }, "targetAccountId": { "enum": ["account:nominated", "account:billing", "account:ada"] }, "capability": { "const": "company-account-administration" }, "dutyRecordId": { "$ref": "#/$defs/id" }, "sourceVersions": { "$ref": "#/$defs/sourceVersions" }, "sodConflict": { "type": "boolean" }, "expectedStatus": { "enum": [200, 403] }
       }
     },
     "approval": {
       "type": "object", "additionalProperties": false,
-      "required": ["id", "approvedByAccountId", "companyId", "targetAccountId", "action", "capability", "status", "version"],
-      "properties": { "id": { "$ref": "#/$defs/id" }, "approvedByAccountId": { "$ref": "#/$defs/id" }, "companyId": { "const": "company:owner-a" }, "targetAccountId": { "enum": ["account:nominated", "account:billing"] }, "action": { "const": "protected-admin-change" }, "capability": { "const": "company-account-administration" }, "status": { "enum": ["approved", "revoked"] }, "version": { "$ref": "#/$defs/version" } }
+      "required": ["id", "approvedByAccountId", "authorityId", "companyId", "targetAccountId", "action", "capability", "status", "version", "approvedAt", "expiresAt", "binding"],
+      "properties": { "id": { "$ref": "#/$defs/id" }, "approvedByAccountId": { "$ref": "#/$defs/id" }, "authorityId": { "$ref": "#/$defs/id" }, "companyId": { "const": "company:owner-a" }, "targetAccountId": { "enum": ["account:nominated", "account:billing", "account:ada"] }, "action": { "enum": ["protected-admin-change", "remove-administrator"] }, "capability": { "const": "company-account-administration" }, "status": { "enum": ["approved", "revoked"] }, "version": { "$ref": "#/$defs/version" }, "approvedAt": { "$ref": "#/$defs/time" }, "expiresAt": { "$ref": "#/$defs/time" }, "binding": { "$ref": "#/$defs/intentBinding" } }
+    },
+    "approvalAuthority": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "accountId", "companyId", "action", "capability", "status", "version", "effectiveFrom", "effectiveUntil"],
+      "properties": { "id": { "$ref": "#/$defs/id" }, "accountId": { "$ref": "#/$defs/id" }, "companyId": { "const": "company:owner-a" }, "action": { "enum": ["protected-admin-change", "remove-administrator"] }, "capability": { "const": "company-account-administration" }, "status": { "enum": ["current", "revoked"] }, "version": { "$ref": "#/$defs/version" }, "effectiveFrom": { "$ref": "#/$defs/time" }, "effectiveUntil": { "$ref": "#/$defs/time" } }
+    },
+    "invalidationSource": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "sourceRef", "status", "version", "effectiveFrom", "effectiveUntil", "targetAccountId", "targetSessionIds", "targetSessionVersions"],
+      "properties": { "id": { "$ref": "#/$defs/id" }, "kind": { "enum": ["logout", "verified-reset", "approved-containment"] }, "sourceRef": { "$ref": "#/$defs/id" }, "status": { "enum": ["authorised", "revoked"] }, "version": { "$ref": "#/$defs/version" }, "effectiveFrom": { "$ref": "#/$defs/time" }, "effectiveUntil": { "$ref": "#/$defs/time" }, "targetAccountId": { "$ref": "#/$defs/id" }, "targetSessionIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }, "targetSessionVersions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/version" } }, "accessEvidenceId": { "$ref": "#/$defs/id" }
+      }
     },
     "invalidation": {
       "type": "object", "additionalProperties": false,
-      "required": ["id", "authorisingDecisionId", "targetAccountId", "targetSessionIds", "sourceVersions"],
-      "properties": { "id": { "$ref": "#/$defs/id" }, "authorisingDecisionId": { "$ref": "#/$defs/id" }, "targetAccountId": { "enum": ["account:nominated", "account:billing"] }, "targetSessionIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }, "sourceVersions": { "$ref": "#/$defs/sourceVersions" } }
+      "required": ["id", "idempotencyKey", "sourceId", "sourceVersion", "targetAccountId", "targetSessionIds", "expectedEffect"],
+      "properties": { "id": { "$ref": "#/$defs/id" }, "idempotencyKey": { "$ref": "#/$defs/id" }, "sourceId": { "$ref": "#/$defs/id" }, "sourceVersion": { "$ref": "#/$defs/version" }, "targetAccountId": { "$ref": "#/$defs/id" }, "targetSessionIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }, "expectedEffect": { "type": "boolean" } }
     }
   }
 }
