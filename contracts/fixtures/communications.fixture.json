@@ -2,14 +2,15 @@
   "fixtureId": "FX-COMMUNICATIONS-001",
   "schemaVersion": 1,
   "synthetic": true,
+  "noticeEvaluatedAt": "2026-10-23T10:30:00+03:00",
   "sourceBindings": {
     "siteFixtureId": "FX-SITE-001",
     "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }
   },
   "routing": [
-    { "ruleId": "site-overdue-execution-recipient", "version": 1, "eventType": "site.inspection.overdue.detected", "purpose": "inspection-overdue", "recipientRole": "execution-site-engineer", "syntheticSupplied": true },
-    { "ruleId": "site-breach-execution-recipient", "version": 1, "eventType": "site.inspection.consultant-breach.recorded", "purpose": "inspection-breach", "recipientRole": "execution-site-engineer", "syntheticSupplied": true },
-    { "ruleId": "site-owner-routing-unresolved", "version": 1, "eventType": "site.inspection.overdue.detected", "purpose": "inspection-overdue", "recipientRole": "owner-synthetic-routing", "syntheticSupplied": true }
+    { "ruleId": "site-overdue-resident-engineer", "version": 1, "eventType": "site.inspection.overdue.detected", "purpose": "inspection-overdue", "recipientRole": "resident-engineer", "state": "synthetic-supplied", "channels": ["in-app", "email"], "syntheticSupplied": true },
+    { "ruleId": "site-overdue-owner-unresolved", "version": 1, "eventType": "site.inspection.overdue.detected", "purpose": "inspection-overdue", "recipientRole": "owner-unresolved", "state": "routing-unresolved", "channels": [], "syntheticSupplied": true },
+    { "ruleId": "site-breach-owner-unresolved", "version": 1, "eventType": "site.inspection.consultant-breach.recorded", "purpose": "inspection-breach", "recipientRole": "owner-unresolved", "state": "routing-unresolved", "channels": [], "syntheticSupplied": true }
   ],
   "events": [
     {
@@ -21,50 +22,60 @@
       "occurredAt": "2026-10-23T08:59:00+03:00", "recordedAt": "2026-10-23T08:59:01+03:00",
       "attribution": { "actorId": "50000000-0000-0000-0000-000000000001", "organisationId": "02000000-0000-0000-0000-000000000001", "roleReference": "contractor-site-engineer" },
       "correlationId": "71000000-0000-0000-0000-000000000001", "causationId": "72000000-0000-0000-0000-000000000010",
-      "payload": { "kind": "workflow-transition", "transition": "site.ir.submit", "result": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000001", "businessVersion": 2 }, "evidenceRefs": [] }
+      "payload": { "kind": "workflow-transition", "transition": "site.ir.submit", "result": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000001", "businessVersion": 2 }, "evidenceRefs": [
+        { "fileVersionId": "90000000-0000-0000-0000-000000000001", "fileId": "90000000-0000-0000-0000-000000000001", "objectVersionId": "site-drawing-v2", "checksumSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" }, "owningBusinessVersion": { "recordType": "shop-drawing", "recordId": "20000000-0000-0000-0000-000000000001", "businessVersion": 2 } }
+      ] }
     },
     {
       "eventId": "73000000-0000-0000-0000-000000000001", "eventType": "site.inspection.overdue.detected", "schemaVersion": 1,
-      "producer": { "module": "communications-deadline-evaluator", "version": "1.0.0" }, "evaluation": { "kind": "supplied-source-deadline-evaluation", "sourceContract": "site-contracts/v1", "evaluatedAt": "2026-10-23T10:00:00+03:00" },
+      "producer": { "module": "site-contract", "version": "1.0.0" }, "evaluation": { "kind": "supplied-source-deadline-evaluation", "sourceContract": "site-contracts/v1", "evaluatedAt": "2026-10-23T10:00:00+03:00" },
       "source": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000010", "businessVersion": 1 },
       "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" },
       "occurredAt": "2026-10-23T09:00:00+03:00", "recordedAt": "2026-10-23T10:00:01+03:00", "causation": { "kind": "deadline-evaluation", "sourceFixtureId": "FX-SITE-001" },
-      "payload": { "kind": "inspection-overdue", "irRef": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000010", "businessVersion": 1 }, "originalDueAt": "2026-10-23T08:00:00+03:00", "adjustedDueAt": "2026-10-23T09:00:00+03:00", "responsibility": "Consultant" }
+      "payload": { "kind": "inspection-overdue", "irRef": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000010", "businessVersion": 1 }, "submittedAt": "2026-10-22T08:00:00+03:00", "originalDueAt": "2026-10-23T08:00:00+03:00", "adjustedDueAt": "2026-10-23T09:00:00+03:00", "escalationDueAt": "2026-10-23T13:00:00+03:00", "responsibility": "Consultant" }
     },
     {
       "eventId": "73000000-0000-0000-0000-000000000002", "eventType": "site.inspection.consultant-breach.recorded", "schemaVersion": 1,
-      "producer": { "module": "communications-deadline-evaluator", "version": "1.0.0" }, "evaluation": { "kind": "supplied-source-deadline-evaluation", "sourceContract": "site-contracts/v1", "evaluatedAt": "2026-10-23T14:00:00+03:00" },
+      "producer": { "module": "site-contract", "version": "1.0.0" }, "evaluation": { "kind": "supplied-source-deadline-evaluation", "sourceContract": "site-contracts/v1", "evaluatedAt": "2026-10-23T14:00:00+03:00" },
       "source": { "recordType": "consultant-sla-breach", "recordId": "35000000-0000-0000-0000-000000000001", "businessVersion": 1 },
       "scope": { "projectId": "01000000-0000-0000-0000-000000000001", "companyId": "02000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" },
       "occurredAt": "2026-10-23T13:00:00+03:00", "recordedAt": "2026-10-23T14:00:01+03:00", "causation": { "kind": "breach-recording", "sourceFixtureId": "FX-SITE-001" },
-      "payload": { "kind": "inspection-breach", "irRef": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000009", "businessVersion": 1 }, "breachRef": { "recordType": "consultant-sla-breach", "recordId": "35000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "originalDueAt": "2026-10-23T08:00:00+03:00", "adjustedDueAt": "2026-10-23T09:00:00+03:00", "responsibility": "Consultant" }
+      "payload": { "kind": "inspection-breach", "irRef": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000009", "businessVersion": 1 }, "breachRef": { "recordType": "consultant-sla-breach", "recordId": "35000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "submittedAt": "2026-10-22T08:00:00+03:00", "originalDueAt": "2026-10-23T08:00:00+03:00", "adjustedDueAt": "2026-10-23T09:00:00+03:00", "escalationDueAt": "2026-10-23T13:00:00+03:00", "responsibility": "Consultant" }
     }
+  ],
+  "rejectedEvents": [
+    { "caseId": "UNSUPPORTED-SYSTEM-VERSION", "envelope": { "eventId": "74000000-0000-0000-0000-000000000001", "schemaVersion": 99, "eventType": "site.inspection.overdue.detected" }, "progress": { "consumer": "communications", "state": "unsupported-visible", "operatorVisible": true, "recoverable": true, "acknowledged": false } },
+    { "caseId": "MALFORMED-HUMAN-V2", "envelope": { "eventId": "74000000-0000-0000-0000-000000000002", "schemaVersion": 2, "eventType": "workflow.transition.committed", "attribution": { "actorId": "not-a-uuid" } }, "progress": { "consumer": "communications", "state": "malformed-visible", "operatorVisible": true, "recoverable": true, "acknowledged": false } }
+  ],
+  "intents": [
+    { "intentId": "intent:overdue-ir10-resident-engineer", "eventId": "73000000-0000-0000-0000-000000000001", "purpose": "inspection-overdue", "routingRule": { "ruleId": "site-overdue-resident-engineer", "version": 1 }, "sourceRef": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000010", "businessVersion": 1 }, "irRef": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000010", "businessVersion": 1 }, "sourceAssignmentInspectorId": "50000000-0000-0000-0000-000000000002", "requiredAction": "review-overdue-ir", "dueAt": "2026-10-23T13:00:00+03:00", "ageFromAt": null, "state": "ready" },
+    { "intentId": "intent:overdue-ir10-owner-unresolved", "eventId": "73000000-0000-0000-0000-000000000001", "purpose": "inspection-overdue", "routingRule": { "ruleId": "site-overdue-owner-unresolved", "version": 1 }, "sourceRef": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000010", "businessVersion": 1 }, "irRef": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000010", "businessVersion": 1 }, "sourceAssignmentInspectorId": "50000000-0000-0000-0000-000000000002", "requiredAction": null, "dueAt": "2026-10-23T13:00:00+03:00", "ageFromAt": null, "state": "routing-unresolved" },
+    { "intentId": "intent:breach-ir9-owner-unresolved", "eventId": "73000000-0000-0000-0000-000000000002", "purpose": "inspection-breach", "routingRule": { "ruleId": "site-breach-owner-unresolved", "version": 1 }, "sourceRef": { "recordType": "consultant-sla-breach", "recordId": "35000000-0000-0000-0000-000000000001", "businessVersion": 1 }, "irRef": { "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000009", "businessVersion": 1 }, "sourceAssignmentInspectorId": "50000000-0000-0000-0000-000000000002", "requiredAction": null, "dueAt": null, "ageFromAt": "2026-10-23T14:00:00+03:00", "state": "routing-unresolved" }
   ],
   "consumerProgress": [
     { "eventId": "70000000-0000-0000-0000-000000000000", "consumer": "reporting", "state": "processed" },
     { "eventId": "70000000-0000-0000-0000-000000000000", "consumer": "communications", "state": "pending" },
     { "eventId": "73000000-0000-0000-0000-000000000001", "consumer": "reporting", "state": "processed" },
-    { "eventId": "73000000-0000-0000-0000-000000000001", "consumer": "communications", "state": "processed" },
+    { "eventId": "73000000-0000-0000-0000-000000000001", "consumer": "communications", "state": "routing-unresolved" },
     { "eventId": "73000000-0000-0000-0000-000000000002", "consumer": "reporting", "state": "processed" },
-    { "eventId": "73000000-0000-0000-0000-000000000002", "consumer": "communications", "state": "processed" }
+    { "eventId": "73000000-0000-0000-0000-000000000002", "consumer": "communications", "state": "routing-unresolved" }
   ],
   "notices": [
-    { "noticeId": "notice:73000000-overdue-5002", "eventId": "73000000-0000-0000-0000-000000000001", "purpose": "inspection-overdue", "recipientId": "50000000-0000-0000-0000-000000000002", "state": "persisted" },
-    { "noticeId": "notice:73000000-breach-5002", "eventId": "73000000-0000-0000-0000-000000000002", "purpose": "inspection-breach", "recipientId": "50000000-0000-0000-0000-000000000002", "state": "read" }
+    { "noticeId": "notice:73000000-0000-0000-0000-000000000001:inspection-overdue:50000000-0000-0000-0000-000000000003", "intentId": "intent:overdue-ir10-resident-engineer", "eventId": "73000000-0000-0000-0000-000000000001", "purpose": "inspection-overdue", "recipientId": "50000000-0000-0000-0000-000000000003", "persistedAt": "2026-10-23T10:00:02+03:00", "state": "read", "actionState": "pending" }
   ],
   "attempts": [
-    { "attemptId": "attempt:overdue-in-app-1", "noticeId": "notice:73000000-overdue-5002", "channel": "in-app", "state": "persisted-in-app" },
-    { "attemptId": "attempt:overdue-email-1", "noticeId": "notice:73000000-overdue-5002", "channel": "email", "state": "acceptance-uncertain" },
-    { "attemptId": "attempt:breach-in-app-1", "noticeId": "notice:73000000-breach-5002", "channel": "in-app", "state": "evidenced-delivered" },
-    { "attemptId": "attempt:breach-email-1", "noticeId": "notice:73000000-breach-5002", "channel": "email", "state": "failed" }
+    { "attemptId": "channel:notice:73000000-0000-0000-0000-000000000001:inspection-overdue:50000000-0000-0000-0000-000000000003:in-app:1", "channelId": "channel:notice:73000000-0000-0000-0000-000000000001:inspection-overdue:50000000-0000-0000-0000-000000000003:in-app", "attemptNumber": 1, "noticeId": "notice:73000000-0000-0000-0000-000000000001:inspection-overdue:50000000-0000-0000-0000-000000000003", "channel": "in-app", "state": "persisted-in-app" },
+    { "attemptId": "channel:notice:73000000-0000-0000-0000-000000000001:inspection-overdue:50000000-0000-0000-0000-000000000003:email:1", "channelId": "channel:notice:73000000-0000-0000-0000-000000000001:inspection-overdue:50000000-0000-0000-0000-000000000003:email", "attemptNumber": 1, "noticeId": "notice:73000000-0000-0000-0000-000000000001:inspection-overdue:50000000-0000-0000-0000-000000000003", "channel": "email", "state": "acceptance-uncertain" }
   ],
   "accessCases": [
-    { "id": "CURRENT-RECIPIENT-SEND", "operation": "send", "actorId": "50000000-0000-0000-0000-000000000002", "expected": "allowed" },
-    { "id": "CROSS-COMPANY-RECIPIENT-OPEN", "operation": "open", "actorId": "50000000-0000-0000-0000-000000000002", "expected": "allowed" },
-    { "id": "RIVAL-CONTRACTOR-LIST", "operation": "list", "actorId": "50000000-0000-0000-0000-000000000001", "expected": "denied" },
-    { "id": "RIVAL-CONTRACTOR-COUNT", "operation": "count", "actorId": "50000000-0000-0000-0000-000000000001", "expected": "denied" },
-    { "id": "RIVAL-CONTRACTOR-DIGEST", "operation": "digest", "actorId": "50000000-0000-0000-0000-000000000001", "expected": "denied" },
-    { "id": "RIVAL-CONTRACTOR-ATTACHMENT", "operation": "attachment", "actorId": "50000000-0000-0000-0000-000000000001", "expected": "denied" }
+    { "id": "CURRENT-RESIDENT-ENGINEER-SEND", "operation": "send", "actorId": "50000000-0000-0000-0000-000000000003", "evaluatedAt": "2026-10-23T10:30:00+03:00", "requestedNoticeId": "notice:73000000-0000-0000-0000-000000000001:inspection-overdue:50000000-0000-0000-0000-000000000003", "expected": "allowed", "declaredResult": { "noticeIds": ["notice:73000000-0000-0000-0000-000000000001:inspection-overdue:50000000-0000-0000-0000-000000000003"] } },
+    { "id": "CROSS-COMPANY-RESIDENT-ENGINEER-OPEN", "operation": "open", "actorId": "50000000-0000-0000-0000-000000000003", "evaluatedAt": "2026-10-23T10:30:00+03:00", "requestedNoticeId": "notice:73000000-0000-0000-0000-000000000001:inspection-overdue:50000000-0000-0000-0000-000000000003", "expected": "allowed", "declaredResult": { "sourceRefs": [{ "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000010", "businessVersion": 1 }], "requiredActions": ["review-overdue-ir"], "dueAts": ["2026-10-23T13:00:00+03:00"] } },
+    { "id": "CURRENT-RESIDENT-ENGINEER-LIST", "operation": "list", "actorId": "50000000-0000-0000-0000-000000000003", "evaluatedAt": "2026-10-23T10:30:00+03:00", "expected": "allowed", "declaredResult": { "noticeIds": ["notice:73000000-0000-0000-0000-000000000001:inspection-overdue:50000000-0000-0000-0000-000000000003"], "sourceRefs": [{ "recordType": "inspection-request", "recordId": "30000000-0000-0000-0000-000000000010", "businessVersion": 1 }] } },
+    { "id": "CURRENT-RESIDENT-ENGINEER-COUNT", "operation": "count", "actorId": "50000000-0000-0000-0000-000000000003", "evaluatedAt": "2026-10-23T10:30:00+03:00", "expected": "allowed", "declaredResult": { "count": 1 } },
+    { "id": "RIVAL-CONTRACTOR-LIST", "operation": "list", "actorId": "50000000-0000-0000-0000-000000000001", "evaluatedAt": "2026-10-23T10:30:00+03:00", "expected": "denied", "declaredResult": { "noticeIds": [], "sourceRefs": [] } },
+    { "id": "RIVAL-CONTRACTOR-COUNT", "operation": "count", "actorId": "50000000-0000-0000-0000-000000000001", "evaluatedAt": "2026-10-23T10:30:00+03:00", "expected": "denied", "declaredResult": { "count": 0 } },
+    { "id": "RIVAL-CONTRACTOR-DIGEST", "operation": "digest", "actorId": "50000000-0000-0000-0000-000000000001", "evaluatedAt": "2026-10-23T10:30:00+03:00", "expected": "denied", "declaredResult": { "noticeIds": [], "sourceRefs": [] } },
+    { "id": "RIVAL-CONTRACTOR-ATTACHMENT", "operation": "attachment", "actorId": "50000000-0000-0000-0000-000000000001", "evaluatedAt": "2026-10-23T10:30:00+03:00", "requestedNoticeId": "notice:73000000-0000-0000-0000-000000000001:inspection-overdue:50000000-0000-0000-0000-000000000003", "expected": "denied", "declaredResult": { "fileVersionIds": [] } }
   ],
   "unresolvedDependencies": [
     "Owner routing is supplied synthetic configuration; no canonical Owner role or channel is selected.",

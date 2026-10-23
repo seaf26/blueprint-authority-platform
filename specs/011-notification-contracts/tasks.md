@@ -5,4 +5,5 @@
 - [x] Bind on-time, overdue and breach notifications to actual Site facts.
 - [x] Add recipient, dedupe, delivery-state, compatibility and disclosure checks.
 - [x] Register aggregate validation and tests.
-- [ ] Obtain fresh verification and Seaf review of the exact local revision.
+- [x] Run fresh focused and cumulative verification for this local revision.
+- [ ] Obtain Seaf review of the exact local revision.

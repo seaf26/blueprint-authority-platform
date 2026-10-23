@@ -1,51 +1,74 @@
-# PL-01 scoped notification contracts — lean specification
+# PL-01 system events and scoped Communications — lean specification
 
 ## Brief and boundary
 
-Task PL-01 / BA-C05 AC1–7 with relevant BA-E08 AC1/3. This local contract slice
-adds a closed `system-event-envelope/v1` beside unchanged human `event-envelope/v2`,
-and deterministic Communications source bindings. It is not a worker, provider,
-API, UI, chat, routing-matrix, deadline calculator, appointment lifecycle or JWT
-implementation.
+Task PL-01 covers a bounded part of BA-C05 AC1–7 and BA-E08 AC1/3. This slice
+adds a closed `system-event-envelope/v1` beside the unchanged human
+`event-envelope/v2`. It supplies synthetic routing, intents, private notices,
+channel outcomes and source-derived fixture checks. It is not a worker, API, UI,
+provider, timer, appointment lifecycle, JWT implementation or full PL-01 result.
 
-The source of Site deadline, breach and Consultant responsibility facts remains
-`contracts/fixtures/site.fixture.json`. The Communications validator invokes the
-Site validator and reads those records; it does not make a disconnected clock or
-breach copy.
+The validated Site fixture owns IR deadlines, escalation, breach and Consultant
+responsibility. The Communications fixture references those exact records and
+never calculates a contractual deadline. `site-contract` is the typed system
+producer; Communications consumes its event. The human-v2 example is the exact
+accepted Site producer event, including its evidence pin.
 
-## Contract decisions encoded for review
+## Contract encoding for review
 
-- System events carry a stable event ID, exact event/schema version, producer and
-  evaluation identity, source/business version, project/contract scope, occurrence
-  and recording time, and causation without invented human actor, company role or
-  grant attribution.
-- The consumer fixture explicitly admits accepted human v2 and system v1 envelopes.
-  Unknown/malformed versions are validation failures, visible for recovery rather
-  than successful acknowledgements.
-- A logical notice identity is `eventId + purpose + recipientId`; in-app notice,
-  channel and attempt identifiers/outcomes remain separate. Reporting and
-  Communications checkpoint each event independently.
-- The fixture treats persisted in-app, provider accepted, evidenced delivery, read,
-  failure and uncertain acceptance as different facts. No result claims exactly-once
-  external delivery or a repeated formal action.
-- Recipient eligibility is derived from current Site assignment, current complete
-  grant, effective Execution appointment and source scope. The same recheck controls
-  send/open/list/count/digest/attachment. No ordinary-read duty denial is invented.
-- A supplied synthetic Owner routing record is clearly labelled unresolved; it is
-  not a production Owner role/channel default and produces no recipient.
+- System events have stable IDs, source business versions, exact project/company/
+  contract scope, source occurrence and recording times, Site evaluation identity
+  and causation. They cannot carry a fictional human actor, grant or role.
+- Accepted human v2 and system v1 are validated separately. Synthetic rejected
+  envelope records show unsupported and malformed forms as operator-visible,
+  recoverable and unacknowledged. This does not implement a recovery store.
+- Intents contain event, purpose, versioned supplied route, exact source/IR,
+  optional display action and source supplied due/age context. The event carries
+  the exact submission and due facts. Intents carry no
+  named recipient. The display action `review-overdue-ir` does not grant a Site
+  command or decide reassignment authority.
+- The supplied Resident Engineer route produces one current, named cross-company
+  notice for overdue IR 10 with synthetic in-app/email channels. Separate Owner
+  intents for overdue and breach remain `routing-unresolved`; they produce no
+  recipient or successful Communications checkpoint. No canonical Owner role or
+  channel has been selected.
+- A logical notice ID is the event + purpose + recipient tuple. Channel IDs are
+  per notice/channel and attempt IDs add an attempt number. A failed external
+  attempt can be retried without another in-app notice. Uncertain acceptance
+  remains distinct from provider acceptance and evidenced delivery.
+- The validated producer Site snapshot proves initial provenance. Supplied
+  current Site facts and operation times independently govern send, open, list,
+  count, digest and attachment projections. Complete alternative grants are
+  evaluated independently. A notice has a persistence time after its recorded
+  event; access before that time is denied. The Resident Engineer notice example
+  is evaluated at 10:30, within Site's supplied 10:00–13:00 window; the later
+  breach event is a separate scenario in this synthetic fixture. A read notice
+  does not complete the Site action. Completion, reassignment, expiry of the
+  supplied window or loss of the relevant current Site permission suppresses an
+  obsolete pending prompt. Current source/history access can still expose the
+  persisted notice after completion when a valid grant covers the new state;
+  former participant access is not inferred. Ambiguous active assignments fail
+  validation rather than selecting one inspector.
 
-## Coverage map
+## Criterion coverage
 
-| Requirement | Evidence | Status |
+| Criterion | Synthetic contract evidence | Status |
 | --- | --- | --- |
-| BA-C05 AC1–3 | stable source event/notice identities, independent checkpoints and channel outcomes | Modeled in synthetic contract |
-| BA-C05 AC4–6 | current recipient/access rechecks, no metadata/count/digest/attachment disclosure | Modeled in synthetic contract |
-| BA-C05 AC7 | source event is not a business action; completed/reassigned source mutations suppress stale recipients | Partial: no runtime transaction/worker |
-| BA-E08 AC1/3 | actual Site on-time/overdue/breach IR facts and Consultant attribution | Modeled in fixture binding |
+| BA-C05 AC1 | Versioned RE route and configured test channels; Owner routes remain unresolved | Partial |
+| BA-C05 AC2 | Exact overdue IR, submission/due times, display action and source-linked open projection | Partial |
+| BA-C05 AC3 | Current completion/reassignment/window/permission suppresses prior pending action while valid current source access can retain history; no new assignee queue | Partial |
+| BA-C05 AC4 | Source-filtered notice IDs, source refs, count and digest; no text/template or HTTP response | Partial |
+| BA-C05 AC5 | Stable event/progress vocabulary only; no atomic outbox or rollback test | Uncovered |
+| BA-C05 AC6 | One logical in-app notice, numbered channel retry, failed/uncertain/accepted/delivered states | Partial |
+| BA-C05 AC7 | Current scope at modeled send/open and empty denied attachment projection; no live retrieval/race | Partial |
+| BA-E08 AC1 | Site on-time/overdue binding and RE notice; required Owner delivery unresolved | Partial |
+| BA-E08 AC3 | Site breach and Consultant responsibility bound; required Owner delivery unresolved | Partial |
 
-## Explicit gaps
+## Remaining decisions and runtime limits
 
-Production routing matrix/channels/templates, reminder timing, provider semantics,
-retry/backoff/leases, retention, replay authority, provider callbacks and runtime
-atomicity/concurrency are unresolved. This does not choose an Owner role/channel,
-provider, appointment/departure lifecycle, signature, commercial or financial rule.
+Owner role/channel selection, production routing matrix and templates, reminder
+timing, provider semantics, retry/backoff/leases, retention, replay authority and
+live attachment access remain open. This contract does not prove MySQL atomicity,
+rollback silence, concurrent claims, real provider delivery or formal action
+execution. The separate Design discipline vocabulary gap does not change the
+accepted grant schema in this slice; these Site examples use Structural scope.

@@ -1,51 +1,52 @@
-# PL-01 scoped notification contracts — implementation record
+# PL-01 scoped notification contracts — verification record
 
-## Scope and source bindings
+## Source evidence
 
-The fixture consumes `FX-SITE-001` through the existing Site validator:
+The fixture consumes validated `FX-SITE-001`. Site owns the IR clock, adjusted
+deadline, escalation window, breach record and Consultant responsibility.
+Communications binds exact Site record IDs, business versions, scope and times;
+the human-v2 example equals Site's accepted event including its evidence pin.
+An on-time IR emits no overdue notice. The overdue IR 10 creates one synthetic
+Resident Engineer notice. Owner delivery for overdue and breach remains
+`routing-unresolved`, with no named Owner recipient.
 
-- on-time IR `30000000-0000-0000-0000-000000000001` creates no overdue event;
-- overdue IR `30000000-0000-0000-0000-000000000010` preserves original due
-  `2026-10-23T08:00:00+03:00`, adjusted due `2026-10-23T09:00:00+03:00`, and
-  Consultant responsibility;
-- breach IR `30000000-0000-0000-0000-000000000009` preserves breach
-  `35000000-0000-0000-0000-000000000001` and the same supplied due facts.
-
-Focused tests mutate producer, source, scope, timing, event versions, breach refs,
-logical notice identity, channel identity, recipient grant/assignment/source state,
-and a valid alternate grant/reassignment. They also retain an uncertain provider
-acceptance and demonstrate Reporting progress changing independently of
-Communications progress.
+The Resident Engineer notice is persisted after its source event and evaluated
+at 10:30 within Site's supplied 10:00–13:00 window. The later breach event is
+an independent fixture scenario. Send/open/list/count/digest/attachment examples
+derive results from current Site access at each operation time. A valid grant
+for an accepted IR can retain historical notice access after completion while
+the prompt is suppressed. Revocation or wrong scope conceals private results.
+Ambiguous current assignments fail rather than choosing an inspector.
 
 ## Criterion status
 
-| Criterion | Named assertion | Status | Limit |
-| --- | --- | --- |
-| BA-C05 AC1 | `system event bindings reject producer, source, version, scope and evaluated time mutations`; logical `eventId + purpose + recipientId` identity | Modeled | No transactional outbox/claim implementation |
-| BA-C05 AC2 | `human v2 and system v1 are explicit compatibility forms`; Reporting/Communications checkpoints are distinct | Modeled | Consumer recovery store is not implemented |
-| BA-C05 AC3 | `logical notice identity deduplicates separately from channels and preserves honest external outcomes` | Modeled | No real email/realtime provider or formal-action executor |
-| BA-C05 AC4 | `current scoped source access governs send/open/list/count/digest/attachment` | Modeled | Synthetic contract checks, not JWT/SQL/realtime enforcement |
-| BA-C05 AC5 | same named scoped-access assertion; revoked grant and completed/reassigned source mutations deny/suppress | Partial | No live queue, cache invalidation or race test |
-| BA-C05 AC6 | named count/digest/attachment denial cases expose no result on unauthorised source access | Modeled | No HTTP response/API concealment proof |
-| BA-C05 AC7 | `current scoped source access...`; read only records notice state and has no business transition fixture | Partial | No live business-action/task queue runtime |
-| BA-E08 AC1 | `on-time source creates no notice while overdue and breach retain exact Site facts` | Modeled | Source is the Site synthetic fixture, not a production clock |
-| BA-E08 AC3 | same assertion preserves actual IR, breach ref, original/adjusted due times and Consultant responsibility | Modeled | No canonical Owner role/channel is selected |
+| Criterion | Contract evidence | Status | Remaining proof |
+| --- | --- | --- | --- |
+| BA-C05 AC1 | Versioned supplied RE route with synthetic channels; Owner routes explicitly unresolved | Partial | Production recipient/channel matrix and templates |
+| BA-C05 AC2 | Exact overdue Site source, due facts, display action, source-linked open projection | Partial | Live task link and actor-visible UI |
+| BA-C05 AC3 | Current completion, reassignment, source window and permission suppress a stale prompt; valid current source/history access can retain the notice | Partial | Live queue behavior and final reassignment policy |
+| BA-C05 AC4 | Scoped private notice IDs, source refs, counts and digests; denied projections are empty | Partial | Actual content and HTTP/API concealment |
+| BA-C05 AC5 | Stable event/progress vocabulary | Uncovered | Transactional outbox, rollback silence and worker claim test |
+| BA-C05 AC6 | Stable logical notice and numbered channel attempts; failed, uncertain, accepted and evidenced states remain distinct | Partial | Provider, retry/backoff, leases and recovery runtime |
+| BA-C05 AC7 | Current access on modeled send/open and denied attachment projection | Partial | Live retrieval, attachments and race tests |
+| BA-E08 AC1 | Site on-time/overdue binding and one RE notice | Partial | Required Owner route and production delivery |
+| BA-E08 AC3 | Exact Site breach, IR, due facts and Consultant responsibility | Partial | Required Owner route and production delivery |
 
-The human-v2 compatibility example remains a normal accepted human event; it does
-not fabricate a system actor. The Owner routing record remains deliberately
-supplied/synthetic and creates no production recipient default. No duty denial is
-applied to ordinary read operations because the approved source does not define one.
+No Site command permission is granted by the `review-overdue-ir` display
+prompt. The fixture's current `site.ir.assign` permission is only a supplied
+eligibility signal for that synthetic RE prompt; Site assignment authority
+remains unresolved. No former participant access is inferred.
 
-## Commands executed
+## Executed gates
 
 | Command | Result |
 | --- | --- |
-| `/opt/homebrew/opt/node@22/bin/node --test contracts/scripts/validate-communications.test.mjs` | 8/8 passed |
+| `/opt/homebrew/opt/node@22/bin/node --test contracts/scripts/validate-communications.test.mjs` | 26/26 passed |
 | `/opt/homebrew/opt/node@22/bin/node contracts/scripts/validate-communications.mjs` | passed |
-| `/opt/homebrew/opt/node@22/bin/node --test contracts/scripts/validate-contracts.test.mjs` | 204/204 passed |
-| `/opt/homebrew/opt/node@22/bin/node contracts/scripts/validate-contracts.mjs` | passed; aggregate includes Communications |
-| `/opt/homebrew/opt/node@22/bin/node contracts/scripts/lint-openapi.mjs` | six documents valid; inherited root health 4XX warning only |
+| `/opt/homebrew/opt/node@22/bin/node --test contracts/scripts/validate-contracts.test.mjs` | 222/222 passed |
+| `/opt/homebrew/opt/node@22/bin/node contracts/scripts/validate-contracts.mjs` | passed; includes Communications |
+| `/opt/homebrew/opt/node@22/bin/node contracts/scripts/lint-openapi.mjs` | six documents valid; inherited root health 4XX warning |
 | `git diff --check` | passed |
 
-No hosted CI, runtime atomicity/concurrency/delivery, provider behavior, legal
-signature effect or full PL-01 completion is claimed.
+This is a synthetic contract proof. It does not prove atomicity, concurrency,
+delivery, JWT enforcement, legal signature effect or full PL-01 completion.

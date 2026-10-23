@@ -18,15 +18,25 @@ The synthetic cursor fixture uses an opaque digest of the current actor, phase, 
 
 `validate-workflow-common.mjs` is the independently consumable workflow checkpoint interface. It compiles every schema, validates `workflow-foundation.fixture.json`, and derives each transition from supplied synthetic facts rather than trusting its label. It compares complete file/object-version identity, checksum, exact owner revision and scope against pinned issue facts; checks current access before private historical retry disclosure; and checks rollback, stable redelivery identity, and per-consumer progress. It is not a transaction, retry store, worker, authorization engine, storage system, or legal/audit implementation. See `specs/004-workflow-contract-foundations/verification.md` for the interface and required verification.
 
-`system-event-envelope/v1` is a separate, closed envelope for non-human source
-evaluations. It carries the producer/evaluation identity, source business version,
-scope, source/recording times and causation, and intentionally has no human actor,
-organisation, role or grant. `communications.fixture.json` consumes the actual
-Site fixture and invokes its validator before deriving overdue/breach source facts,
-current recipients, notice identity, per-channel outcomes and independent Reporting
-and Communications progress. It accepts unchanged human event v2 and system event
-v1 explicitly; malformed or unsupported forms fail visibly. It is not an outbox,
-delivery provider, permission engine, timer or current runtime policy.
+`system-event-envelope/v1` is a separate, closed Site-produced envelope for
+non-human deadline and breach facts. It carries evaluation provenance, exact
+source business version/scope/times and causation, without fictional human role
+or grant attribution. `communications.fixture.json` consumes the validated Site
+fixture and copies its human-v2 example with the complete evidence pin. It holds
+recipient-free intents, a supplied synthetic Resident Engineer route and private
+named notice, plus unresolved Owner routes that cannot yield a recipient. Current
+Site facts and operation time control the modeled access projections; notice
+read state does not complete its source action. The persisted notice has a
+causal timestamp, and a current grant may retain historical read access after
+source completion while the pending prompt is suppressed. The prompt requires
+the supplied Resident Engineer's `site.ir.assign` capability for this example;
+it does not authorize or execute that Site command. Ambiguous active assignments
+fail validation. Stable notice/channel/attempt
+identities and separate Reporting/Communications checkpoints distinguish in-app
+persistence, provider acceptance, delivery evidence, failure and uncertainty.
+Malformed/unsupported examples are visible, recoverable and unacknowledged in the
+synthetic record. This is not an outbox, delivery provider, timer, permission
+engine, recovery store or runtime authorization policy.
 
 The Design, Tender, Contracts, Site, and Payments candidate documents live in
 `openapi/phases/` and are deliberately separate public DTO surfaces. Their
