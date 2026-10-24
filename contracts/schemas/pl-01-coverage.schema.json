@@ -71,7 +71,7 @@
     },
     "verificationArtifact": {
       "type": "object", "required": ["path", "sha256"],
-      "properties": { "path": { "type": "string", "pattern": "^specs/0(14|15|16)-[^/]+/verification\\.md$" }, "sha256": { "$ref": "#/$defs/sha" } },
+      "properties": { "path": { "type": "string", "pattern": "^specs/0(14|15|16|19)-[^/]+/verification\\.md$" }, "sha256": { "$ref": "#/$defs/sha" } },
       "additionalProperties": false
     },
     "unmappedAcceptedProof": {

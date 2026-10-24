@@ -6,14 +6,27 @@ import Ajv2020 from "ajv/dist/2020.js";
 
 const contractRoot = fileURLToPath(new URL("..", import.meta.url));
 const repoRoot = resolve(contractRoot, "..");
-const acceptedRevision = "ae7ca8b0d50caa19304743dfd807226c6bd4c5e7";
+const acceptedBaselineRevision = "ae7ca8b0d50caa19304743dfd807226c6bd4c5e7";
+const controlledEvidenceRevision = "085fb04733caabc55e8a9dd9b52336cb5c4a9d98";
+const controlledEvidenceId = "EV-CONTROLLED";
+const controlledEvidenceCriteria = new Set([
+  "BA-C04#2", "BA-C07#1", "BA-C07#2", "BA-C07#3", "BA-C07#4", "BA-C07#5", "BA-C07#6",
+  "BA-D19#1", "BA-D19#2", "BA-D19#3", "BA-D19#4", "BA-D19#5", "BA-M04#3",
+  "BA-M14#1", "BA-M14#2", "BA-M14#3", "BA-M14#4", "BA-M14#5",
+]);
+const reviewedResidualNextTasks = new Map([
+  ["BA-C07#2", "PL-05"], ["BA-C07#3", "PL-05"], ["BA-C07#4", "PL-04"], ["BA-C07#5", "PL-05"],
+  ["BA-D19#1", "PL-15"], ["BA-D19#2", "D-07"], ["BA-D19#3", "D-07"],
+  ["BA-M14#1", "PL-05"], ["BA-M14#2", "M-06"], ["BA-M14#4", "M-06"],
+]);
 const reviewed = {
   source: "dddadea350d11486b21e5bbcceca8e7de221f12258dc88cab26705fc7b1f03b4",
-  diagram: "578fae5076fddff4f421cbbbf6b63b30434b2c27b68db11d6cf65c6b35776259",
+  diagram: "0f7dfc764d0c1893590f5f18d844be7f6cc312d2b74e40f110b9e7cc65c199f9",
   evidence: "c6b7901555a45f34a17b5fce7e4d216e56b94151896055445366fe4920fd1878",
+  catalog: "22052ed3c85420e628331db13b7493243bad310d93e65f8242d9b9d87d4369c7",
   decisions: "8946d3a68ff812d99fd5a9d0673e83871c22390dbef15f4740716606626eb776",
-  coverage: "f2084ffc521af8a87c0463d897c3926c8017a65def944ce1e2bc27920a4b8a24",
-  gaps: "5873570d75bf6233e78c33fb2c6d4c7695adbc9fbeb12d0d7199f89d39328d15",
+  coverage: "bd6a686dfa966df7ed88a9fe2cffbac098bc538191fc2b6ae5c3208183a5f7a3",
+  gaps: "706f71373bed589d988e0f3b7b21b28fe82240ebb63ddb453364c5343b0a4b2f",
 };
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
@@ -82,7 +95,8 @@ function hasOperation(source, { route, method, operationId }) {
   return false;
 }
 function validateEvidence(item, errors, criterionIds) {
-  if (item.revision !== acceptedRevision || item.kind !== "accepted-contract") error(errors, `evidence ${item.id} does not pin the accepted contract revision`);
+  const expectedRevision = item.id === controlledEvidenceId ? controlledEvidenceRevision : acceptedBaselineRevision;
+  if (item.revision !== expectedRevision || item.kind !== "accepted-contract") error(errors, `evidence ${item.id} does not pin the accepted contract revision`);
   if (!item.boundary.includes("do not prove live API") || !item.boundary.includes("owner acceptance")) error(errors, `evidence ${item.id} overstates proof`);
   const schemaText = artifactText(item.schema.path, errors, `evidence ${item.id} schema`);
   const fixtureText = artifactText(item.fixture.path, errors, `evidence ${item.id} fixture`);
@@ -156,11 +170,15 @@ export function validatePl01Coverage({ sourceIndex, manifest } = {}) {
   for (const id of storyIds) if (!tasks.some((task) => task.storyIds?.includes(id))) error(errors, `source story ${id} has no source-assigned task`);
   for (const id of ["PL-00", "PL-10"]) if (tasks.find((task) => task.id === id)?.storyIds?.length) error(errors, `${id} is infrastructure, not a source-assigned story task`);
   if (manifest.sourceIndexFingerprint !== reviewed.source) error(errors, "manifest is not pinned to the reviewed source index");
-  if (manifest.evidenceRevision !== acceptedRevision) error(errors, "manifest evidence revision is not the accepted baseline");
+  if (manifest.evidenceRevision !== acceptedBaselineRevision) error(errors, "manifest evidence revision is not the accepted baseline");
   const mapText = artifactText(manifest.entityMapPath, errors, "entity map");
   if (mapText && (hash(mapText) !== reviewed.diagram || manifest.entityMapFingerprint !== reviewed.diagram)) error(errors, "entity diagram differs from its reviewed ownership map");
   if (!manifest.proofBoundary?.includes("does not infer runtime completion") || !manifest.proofBoundary.includes("owner acceptance")) error(errors, "proof boundary claims unsupported completion");
-  if (hash(JSON.stringify(manifest.evidence)) !== reviewed.evidence) error(errors, "accepted evidence catalog changed without independent review");
+  const legacyEvidence = manifest.evidence.filter((item) => item.id !== controlledEvidenceId);
+  const controlledEvidence = manifest.evidence.find((item) => item.id === controlledEvidenceId);
+  if (hash(JSON.stringify(legacyEvidence)) !== reviewed.evidence) error(errors, "accepted baseline evidence catalog changed without independent review");
+  if (!controlledEvidence || controlledEvidence.revision !== controlledEvidenceRevision ||
+    hash(JSON.stringify(manifest.evidence)) !== reviewed.catalog) error(errors, "accepted Controlled Evidence catalog changed without independent review");
   if (hash(JSON.stringify(manifest.decisionMappings)) !== reviewed.decisions) error(errors, "decision mapping authority or targets changed without independent review");
   if (hash(JSON.stringify(coverageState(manifest))) !== reviewed.coverage) error(errors, "criterion coverage, ownership or mapping authority changed without independent review");
   if (hash(JSON.stringify(manifest.gaps)) !== reviewed.gaps) error(errors, "ranked criterion gaps changed without independent review");
@@ -186,16 +204,20 @@ export function validatePl01Coverage({ sourceIndex, manifest } = {}) {
     if (!equalSet(entry.sourceTaskIds ?? [], assignedTasks)) error(errors, `coverage ${entry.criterionId} misstates source-assigned story tasks`);
     if (entry.mappingAuthority !== "proposed") error(errors, `coverage ${entry.criterionId} upgrades a criterion-level association without owner evidence`);
     if (entry.runtimeCompletion !== "not-assessed" || entry.ownerAcceptance !== "not-assessed") error(errors, `coverage ${entry.criterionId} claims runtime or owner acceptance`);
-    if (entry.evidenceRevision !== acceptedRevision) error(errors, `coverage ${entry.criterionId} has stale evidence revision`);
     if (!taskIds.includes(entry.next?.taskId) && !gateIds.includes(entry.next?.gateId)) error(errors, `coverage ${entry.criterionId} has no existing next task or gate`);
     if (entry.contractCoverage === "verified") error(errors, `coverage ${entry.criterionId} has no full-criterion accepted assertion in this snapshot`);
     if (["partial", "missing", "unresolved"].includes(entry.contractCoverage)) {
       const gap = gaps.get(entry.gapId);
       if (!gap) error(errors, `coverage ${entry.criterionId} has no specific remaining gap`);
       else if (gap.criterionId !== entry.criterionId || gap.storyId !== entry.storyId || gap.affectedModule !== entry.owningModule || !gap.uncoveredRequirement.includes(source.text) || gap.next?.taskId !== entry.next?.taskId || !gap.dependency.includes("PL-01") || (!taskIds.includes(gap.downstreamTaskId) && !gateIds.includes(gap.downstreamTaskId))) error(errors, `coverage ${entry.criterionId} has stale, generic or misassigned gap/dependency`);
-      if (entry.disposition !== "PL01-contract" || entry.next?.taskId !== "PL-01") error(errors, `coverage ${entry.criterionId} hides an unresolved shared contract behind runtime deferral`);
+      const expectedNextTask = reviewedResidualNextTasks.get(entry.criterionId) ?? "PL-01";
+      if (entry.disposition !== "PL01-contract" || entry.next?.taskId !== expectedNextTask) error(errors, `coverage ${entry.criterionId} hides an unresolved shared contract behind runtime deferral`);
     } else if (entry.contractCoverage === "not-required-for-PL01" && (entry.disposition !== "external-validation" || entry.gapId || !entry.reason.includes("PL-01"))) error(errors, `coverage ${entry.criterionId} has unsupported PL-01 exclusion`);
     const refs = entry.evidenceIds ?? [];
+    const referencedRevisions = new Set(refs.map((id) => evidenceById.get(id)?.revision));
+    const expectedEntryRevision = refs.length === 1 ? [...referencedRevisions][0] : acceptedBaselineRevision;
+    if (referencedRevisions.has(undefined) || entry.evidenceRevision !== expectedEntryRevision)
+      error(errors, "coverage " + entry.criterionId + " has stale evidence revision");
     if (entry.contractCoverage === "partial" && refs.length === 0) error(errors, `coverage ${entry.criterionId} lacks accepted assertion evidence`);
     if (["missing", "unresolved", "not-required-for-PL01"].includes(entry.contractCoverage) && refs.length) error(errors, `coverage ${entry.criterionId} claims evidence without a reviewed partial classification`);
     for (const id of refs) {
@@ -203,11 +225,19 @@ export function validatePl01Coverage({ sourceIndex, manifest } = {}) {
       if (!item) error(errors, `coverage ${entry.criterionId} refers to unknown evidence ${id}`);
       else if (!item.assertions.some((assertion) => assertion.criterionId === entry.criterionId)) error(errors, `coverage ${entry.criterionId} cites evidence without a criterion-specific assertion`);
     }
+    const expectsControlledEvidence = controlledEvidenceCriteria.has(entry.criterionId);
+    if (expectsControlledEvidence && (entry.contractCoverage !== "partial" || !refs.includes(controlledEvidenceId) ||
+      (refs.length === 1 && entry.evidenceRevision !== controlledEvidenceRevision)))
+      error(errors, `coverage ${entry.criterionId} loses its reviewed Controlled Evidence mapping`);
+    if (!expectsControlledEvidence && refs.includes(controlledEvidenceId)) error(errors, `coverage ${entry.criterionId} adds unreviewed Controlled Evidence mapping`);
     const chat = entry.storyId === "BA-C10";
     if ((chat && entry.conditionality !== "optional-after-award") || (!chat && entry.conditionality !== "unconditional")) error(errors, `coverage ${entry.criterionId} changes optional chat conditionality`);
   }
   for (const gap of manifest.gaps ?? []) if (!(manifest.requirements ?? []).some((entry) => entry.gapId === gap.id)) error(errors, `orphan gap ${gap.id}`);
   for (const item of manifest.evidence ?? []) for (const assertion of item.assertions) if (!(manifest.requirements ?? []).some((entry) => entry.criterionId === assertion.criterionId && entry.evidenceIds?.includes(item.id))) error(errors, `orphan evidence assertion ${item.id}/${assertion.criterionId}`);
+  if (!controlledEvidence || controlledEvidence.assertions.length !== controlledEvidenceCriteria.size ||
+    !equalSet(controlledEvidence.assertions.map((assertion) => assertion.criterionId), [...controlledEvidenceCriteria]))
+    error(errors, "accepted Controlled Evidence assertions do not match the reviewed criterion set");
   const mappingIds = (manifest.decisionMappings ?? []).map((item) => item.decisionId);
   for (const id of duplicates(mappingIds)) error(errors, `duplicate decision mapping ${id}`);
   for (const id of decisionIds) if (!mappingIds.includes(id)) error(errors, `missing decision mapping ${id}`);

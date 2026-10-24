@@ -100,3 +100,62 @@ test("PL-01 protects optional chat and the reviewed diagram pin", () => {
   rejects("nonchat made optional", ({ manifest }) => { manifest.requirements[0].conditionality = "optional-after-award"; }, /optional chat conditionality/);
   rejects("mutated map fingerprint", ({ manifest }) => { manifest.entityMapFingerprint = "0".repeat(64); }, /entity diagram differs from its reviewed ownership map/);
 });
+
+test("PL-01 admits only the reviewed accepted Controlled Evidence refresh", () => {
+  const manifest = json("coverage/pl-01-coverage.json");
+  const controlledEvidence = manifest.evidence.find((item) => item.id === "EV-CONTROLLED");
+  assert.ok(controlledEvidence, "accepted Controlled Evidence evidence is present");
+  assert.equal(controlledEvidence.revision, "085fb04733caabc55e8a9dd9b52336cb5c4a9d98");
+  assert.equal(controlledEvidence.verification.path, "specs/019-controlled-evidence-contracts/verification.md");
+  assert.equal(controlledEvidence.assertions.length, 18);
+  for (const criterionId of [
+    "BA-C04#2", "BA-C07#1", "BA-C07#2", "BA-C07#3", "BA-C07#4", "BA-C07#5", "BA-C07#6",
+    "BA-D19#1", "BA-D19#2", "BA-D19#3", "BA-D19#4", "BA-D19#5", "BA-M04#3",
+    "BA-M14#1", "BA-M14#2", "BA-M14#3", "BA-M14#4", "BA-M14#5",
+  ]) {
+    const requirement = manifest.requirements.find((item) => item.criterionId === criterionId);
+    assert.equal(requirement.contractCoverage, "partial", criterionId);
+    const legacyWorkflowEvidence = ["BA-C07#2", "BA-C07#3"].includes(criterionId);
+    assert.deepEqual(requirement.evidenceIds,
+      legacyWorkflowEvidence ? ["EV-WORKFLOW", "EV-CONTROLLED"] : ["EV-CONTROLLED"], criterionId);
+    assert.equal(requirement.evidenceRevision,
+      legacyWorkflowEvidence ? "ae7ca8b0d50caa19304743dfd807226c6bd4c5e7" : controlledEvidence.revision, criterionId);
+  }
+  assert.deepEqual(validatePl01Coverage(), []);
+});
+
+test("PL-01 permits only reviewed residual next-task exceptions", () => {
+  const manifest = json("coverage/pl-01-coverage.json");
+  const expected = new Map([
+    ["BA-C07#2", "PL-05"], ["BA-C07#3", "PL-05"], ["BA-C07#4", "PL-04"], ["BA-C07#5", "PL-05"],
+    ["BA-D19#1", "PL-15"], ["BA-D19#2", "D-07"], ["BA-D19#3", "D-07"],
+    ["BA-M14#1", "PL-05"], ["BA-M14#2", "M-06"], ["BA-M14#4", "M-06"],
+  ]);
+  for (const [criterionId, taskId] of expected)
+    assert.equal(manifest.requirements.find((item) => item.criterionId === criterionId).next.taskId, taskId, criterionId);
+  rejects("unreviewed runtime deferral", ({ manifest: changed }) => {
+    changed.requirements.find((item) => item.criterionId === "BA-D19#4").next.taskId = "D-07";
+    changed.gaps.find((item) => item.criterionId === "BA-D19#4").next.taskId = "D-07";
+  }, /hides an unresolved shared contract/);
+});
+
+test("PL-01 rejects tampering with the accepted Controlled Evidence and baseline catalogs", () => {
+  rejects("wrong Controlled Evidence revision", ({ manifest }) => {
+    manifest.evidence.find((item) => item.id === "EV-CONTROLLED").revision = "f".repeat(40);
+  }, /does not pin the accepted contract revision/);
+  rejects("fabricated Controlled Evidence fixture", ({ manifest }) => {
+    manifest.evidence.find((item) => item.id === "EV-CONTROLLED").fixture.identifier = "CE-FABRICATED";
+  }, /fabricated fixture identifier/);
+  rejects("fabricated Controlled Evidence assertion", ({ manifest }) => {
+    manifest.evidence.find((item) => item.id === "EV-CONTROLLED").assertions[0].testAssertionSha256 = "0".repeat(64);
+  }, /fabricated or stale exact test assertion/);
+  rejects("modified original evidence", ({ manifest }) => {
+    manifest.evidence.find((item) => item.id === "EV-RECOVERY").boundary += " altered";
+  }, /accepted baseline evidence catalog changed without independent review/);
+  rejects("unreviewed Controlled Evidence recipient", ({ manifest }) => {
+    const requirement = manifest.requirements.find((item) => item.criterionId === "BA-C08#1");
+    requirement.contractCoverage = "partial";
+    requirement.evidenceIds = ["EV-CONTROLLED"];
+    requirement.evidenceRevision = "085fb04733caabc55e8a9dd9b52336cb5c4a9d98";
+  }, /adds unreviewed Controlled Evidence mapping/);
+});

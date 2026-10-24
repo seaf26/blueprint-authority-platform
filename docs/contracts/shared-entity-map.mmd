@@ -12,8 +12,11 @@ flowchart LR
   Grant[Scoped Grant<br/>Identity-owned access contract · contract only]
   Appointment[Design/Execution Appointment<br/>foreign source reference · lifecycle unresolved]
 
-  FileVersion[FileVersion<br/>Controlled Evidence-owned target · PL-05 unresolved]
-  EvidenceRef[EvidenceRef<br/>shared immutable reference value · contract only]
+  FileVersion[FileVersion<br/>Controlled Evidence-owned · accepted contract; runtime storage pending]
+  EvidenceRef[EvidenceRef<br/>shared immutable reference value · accepted contract]
+  IssuedManifest[Issued file manifest / correction binding<br/>business module-owned · accepted contract]
+  ControlledAsset[Source / derivative / PDF association<br/>Controlled Evidence contract · provider and storage pending]
+  LinkedRecordPermission[Current linked-record permission<br/>supplied access input · runtime enforcement pending]
   SourceEffect[Committed business effect<br/>producer module-owned · contract only]
   Audit[Audit and receipt records<br/>source-module obligations · contract only]
   Outbox[Outbox message<br/>API table migrated; producer transaction unproved]
@@ -43,6 +46,10 @@ flowchart LR
   Grant -.->|contract scope reference| Contract
   Appointment -.->|prerequisite for applicable Consultant access| Grant
   CustomerUser -->|may have opaque session reference| Session
+  Session -.->|current authenticated actor and session state| LinkedRecordPermission
+  Grant -.->|current grant, role and scope facts| LinkedRecordPermission
+  Appointment -.->|current applicable appointment fact| LinkedRecordPermission
+  LinkedRecordPermission -.->|authorises exact source or derivative request| FileVersion
 
   Drawing -.->|project ID| Project
   Tender -.->|project ID| Project
@@ -58,7 +65,16 @@ flowchart LR
   Contract -->|signed or issued version pins| EvidenceRef
   Inspection -.->|file pins where required| EvidenceRef
   IPC -.->|supporting file pins where required| EvidenceRef
-  EvidenceRef -.->|exact version ID and checksum; catalogue pending| FileVersion
+  Drawing -->|owns issued manifest and correction binding| IssuedManifest
+  Tender -->|owns issued manifest and correction binding| IssuedManifest
+  Contract -->|owns issued manifest and correction binding| IssuedManifest
+  Inspection -->|owns issued manifest and correction binding| IssuedManifest
+  IPC -->|owns issued manifest and correction binding| IssuedManifest
+  IssuedManifest -->|exact immutable EvidenceRef bindings| EvidenceRef
+  EvidenceRef -->|exact version ID and checksum| FileVersion
+  Contract -->|shop revision pins exact referenced Design version| EvidenceRef
+  FileVersion -->|exact source, CAD derivative and PDF association| ControlledAsset
+  ControlledAsset -.->|provider conversion, private object storage and live links pending| FileVersion
 
   Tender -->|issues proposed rule version before bidding| PenaltyRule
   Contract -->|locks operative rule version| PenaltyRule
