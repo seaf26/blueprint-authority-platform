@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { validatePl01Coverage } from "./validate-pl-01-coverage.mjs";
+import { acceptedTestEquivalent, validatePl01Coverage } from "./validate-pl-01-coverage.mjs";
 
 const root = new URL("..", import.meta.url);
 const json = (path) => JSON.parse(readFileSync(new URL(path, root), "utf8"));
@@ -18,6 +18,15 @@ const rejects = (label, mutate, pattern) => assert.match(errorsFor(mutate), patt
 
 test("PL-01 validates the complete reviewed source, evidence, gap and entity snapshots", () => {
   assert.deepEqual(validatePl01Coverage(), []);
+});
+
+test("PL-01 allows only exact reviewed aggregate registrations after the accepted test pin", () => {
+  const accepted = "const reviewedMaster = true;\n";
+  const candidate = `${accepted}import "./validate-pl-01-coverage.test.mjs";\n    ["pl-01-coverage", "validatePl01Coverage()", "validate-pl-01-coverage.test.mjs"],\nimport "./validate-controlled-evidence.test.mjs";\n    ["controlled-evidence", "validateControlledEvidence()", "validate-controlled-evidence.test.mjs"],\n`;
+  assert.equal(hash(acceptedTestEquivalent("contracts/scripts/validate-contracts.test.mjs", candidate)), hash(accepted));
+  assert.notEqual(hash(acceptedTestEquivalent("contracts/scripts/validate-contracts.test.mjs", `${candidate}// arbitrary edit\n`)), hash(accepted));
+  assert.equal(acceptedTestEquivalent("contracts/scripts/validate-contracts.test.mjs", candidate.replace("validateControlledEvidence()", "alteredAssertion()")), null);
+  assert.equal(acceptedTestEquivalent("contracts/scripts/validate-contracts.test.mjs", candidate.replace('import "./validate-controlled-evidence.test.mjs";\n', "")), null);
 });
 
 test("PL-01 rejects missing, duplicate, unknown and orphan source or coverage IDs", () => {

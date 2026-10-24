@@ -1,0 +1,120 @@
+{
+  "synthetic": true,
+  "clock": { "now": "2026-10-24T09:00:00.000Z" },
+  "provenance": {
+    "sourceCriteria": ["BA-C07 AC1-6", "BA-D19 AC1-5", "BA-M14 AC1-5", "BA-M04 AC3"],
+    "decisions": ["DEC-25"]
+  },
+  "fileVersions": [
+    {
+      "id": "file-version:design-r1",
+      "filename": "A-101-r1.dwg",
+      "mediaType": "application/acad",
+      "uploaderActorId": "actor:design-controller",
+      "serverRecordedAt": "2026-10-20T09:00:00.000Z",
+      "lifecycle": "original",
+      "evidenceRef": {
+        "fileVersionId": "19000000-0000-4000-8000-000000000001",
+        "fileId": "19000000-0000-4000-8000-000000000101",
+        "objectVersionId": "object.design.r1",
+        "checksumSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" },
+        "owningBusinessVersion": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 }
+      }
+    },
+    {
+      "id": "file-version:design-r2",
+      "filename": "A-101-r2.dwg",
+      "mediaType": "application/acad",
+      "uploaderActorId": "actor:design-controller",
+      "serverRecordedAt": "2026-10-23T09:00:00.000Z",
+      "lifecycle": "replacement",
+      "replacesFileVersionId": "19000000-0000-4000-8000-000000000001",
+      "evidenceRef": {
+        "fileVersionId": "19000000-0000-4000-8000-000000000002",
+        "fileId": "19000000-0000-4000-8000-000000000101",
+        "objectVersionId": "object.design.r2",
+        "checksumSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" },
+        "owningBusinessVersion": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000202", "businessVersion": 2 }
+      }
+    },
+    {
+      "id": "file-version:shop-r1",
+      "filename": "S-101-r1.dwg",
+      "mediaType": "application/acad",
+      "uploaderActorId": "actor:contractor-engineer",
+      "serverRecordedAt": "2026-10-22T09:00:00.000Z",
+      "lifecycle": "original",
+      "evidenceRef": {
+        "fileVersionId": "19000000-0000-4000-8000-000000000003",
+        "fileId": "19000000-0000-4000-8000-000000000102",
+        "objectVersionId": "object.shop.r1",
+        "checksumSha256": "3333333333333333333333333333333333333333333333333333333333333333",
+        "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" },
+        "owningBusinessVersion": { "recordType": "shop-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000203", "businessVersion": 1 }
+      }
+    }
+  ],
+  "businessRecords": [
+    { "ref": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 }, "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "state": "approved", "fieldUseEligible": true, "sealed": false },
+    { "ref": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000202", "businessVersion": 2 }, "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "state": "unapproved", "fieldUseEligible": false, "sealed": false },
+    { "ref": { "recordType": "shop-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000203", "businessVersion": 1 }, "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "state": "revise-and-resubmit", "fieldUseEligible": false, "sealed": false },
+    { "ref": { "recordType": "transmittal", "recordId": "19000000-0000-4000-8000-000000000301", "businessVersion": 1 }, "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "state": "issued", "fieldUseEligible": false, "sealed": false },
+    { "ref": { "recordType": "tender-package", "recordId": "19000000-0000-4000-8000-000000000302", "businessVersion": 1 }, "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "state": "issued", "fieldUseEligible": false, "sealed": false },
+    { "ref": { "recordType": "bid", "recordId": "19000000-0000-4000-8000-000000000303", "businessVersion": 1 }, "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "state": "sealed", "fieldUseEligible": false, "sealed": true },
+    { "ref": { "recordType": "inspection-request", "recordId": "19000000-0000-4000-8000-000000000304", "businessVersion": 1 }, "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "state": "issued", "fieldUseEligible": false, "sealed": false },
+    { "ref": { "recordType": "ipc", "recordId": "19000000-0000-4000-8000-000000000305", "businessVersion": 1 }, "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "state": "issued", "fieldUseEligible": false, "sealed": false }
+  ],
+  "issuedManifests": [
+    { "id": "manifest:transmittal-r1", "kind": "transmittal", "recordRef": { "recordType": "transmittal", "recordId": "19000000-0000-4000-8000-000000000301", "businessVersion": 1 }, "issuedAt": "2026-10-20T10:00:00.000Z", "members": [{ "fileVersionId": "19000000-0000-4000-8000-000000000001", "fileId": "19000000-0000-4000-8000-000000000101", "objectVersionId": "object.design.r1", "checksumSha256": "1111111111111111111111111111111111111111111111111111111111111111", "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "owningBusinessVersion": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 } }] },
+    { "id": "manifest:tender-r1", "kind": "tender-package", "recordRef": { "recordType": "tender-package", "recordId": "19000000-0000-4000-8000-000000000302", "businessVersion": 1 }, "issuedAt": "2026-10-20T10:00:00.000Z", "members": [{ "fileVersionId": "19000000-0000-4000-8000-000000000001", "fileId": "19000000-0000-4000-8000-000000000101", "objectVersionId": "object.design.r1", "checksumSha256": "1111111111111111111111111111111111111111111111111111111111111111", "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "owningBusinessVersion": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 } }] },
+    { "id": "manifest:bid-r1", "kind": "bid", "recordRef": { "recordType": "bid", "recordId": "19000000-0000-4000-8000-000000000303", "businessVersion": 1 }, "issuedAt": "2026-10-20T10:00:00.000Z", "members": [{ "fileVersionId": "19000000-0000-4000-8000-000000000001", "fileId": "19000000-0000-4000-8000-000000000101", "objectVersionId": "object.design.r1", "checksumSha256": "1111111111111111111111111111111111111111111111111111111111111111", "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "owningBusinessVersion": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 } }] },
+    { "id": "manifest:ir-r1", "kind": "inspection-request", "recordRef": { "recordType": "inspection-request", "recordId": "19000000-0000-4000-8000-000000000304", "businessVersion": 1 }, "issuedAt": "2026-10-21T10:00:00.000Z", "members": [{ "fileVersionId": "19000000-0000-4000-8000-000000000001", "fileId": "19000000-0000-4000-8000-000000000101", "objectVersionId": "object.design.r1", "checksumSha256": "1111111111111111111111111111111111111111111111111111111111111111", "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "owningBusinessVersion": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 } }] },
+    { "id": "manifest:ipc-r1", "kind": "ipc", "recordRef": { "recordType": "ipc", "recordId": "19000000-0000-4000-8000-000000000305", "businessVersion": 1 }, "issuedAt": "2026-10-22T10:00:00.000Z", "members": [{ "fileVersionId": "19000000-0000-4000-8000-000000000001", "fileId": "19000000-0000-4000-8000-000000000101", "objectVersionId": "object.design.r1", "checksumSha256": "1111111111111111111111111111111111111111111111111111111111111111", "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "owningBusinessVersion": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 } }] }
+  ],
+  "assets": [
+    { "id": "asset:source-design-r1", "kind": "source", "sourceEvidenceRef": { "fileVersionId": "19000000-0000-4000-8000-000000000001", "fileId": "19000000-0000-4000-8000-000000000101", "objectVersionId": "object.design.r1", "checksumSha256": "1111111111111111111111111111111111111111111111111111111111111111", "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "owningBusinessVersion": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 } } },
+    { "id": "asset:derivative-design-r1", "kind": "derivative", "sourceEvidenceRef": { "fileVersionId": "19000000-0000-4000-8000-000000000001", "fileId": "19000000-0000-4000-8000-000000000101", "objectVersionId": "object.design.r1", "checksumSha256": "1111111111111111111111111111111111111111111111111111111111111111", "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "owningBusinessVersion": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 } } },
+    { "id": "asset:pdf-design-r1", "kind": "pdf-preview", "sourceEvidenceRef": { "fileVersionId": "19000000-0000-4000-8000-000000000001", "fileId": "19000000-0000-4000-8000-000000000101", "objectVersionId": "object.design.r1", "checksumSha256": "1111111111111111111111111111111111111111111111111111111111111111", "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "owningBusinessVersion": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 } } },
+    { "id": "asset:source-design-r2", "kind": "source", "sourceEvidenceRef": { "fileVersionId": "19000000-0000-4000-8000-000000000002", "fileId": "19000000-0000-4000-8000-000000000101", "objectVersionId": "object.design.r2", "checksumSha256": "2222222222222222222222222222222222222222222222222222222222222222", "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "owningBusinessVersion": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000202", "businessVersion": 2 } } },
+    { "id": "asset:source-shop-r1", "kind": "source", "sourceEvidenceRef": { "fileVersionId": "19000000-0000-4000-8000-000000000003", "fileId": "19000000-0000-4000-8000-000000000102", "objectVersionId": "object.shop.r1", "checksumSha256": "3333333333333333333333333333333333333333333333333333333333333333", "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "owningBusinessVersion": { "recordType": "shop-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000203", "businessVersion": 1 } } },
+    { "id": "asset:pdf-shop-r1", "kind": "pdf-preview", "sourceEvidenceRef": { "fileVersionId": "19000000-0000-4000-8000-000000000003", "fileId": "19000000-0000-4000-8000-000000000102", "objectVersionId": "object.shop.r1", "checksumSha256": "3333333333333333333333333333333333333333333333333333333333333333", "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "owningBusinessVersion": { "recordType": "shop-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000203", "businessVersion": 1 } } }
+  ],
+  "conversions": [
+    { "id": "conversion:design-r1-accepted", "sourceEvidenceRef": { "fileVersionId": "19000000-0000-4000-8000-000000000001", "fileId": "19000000-0000-4000-8000-000000000101", "objectVersionId": "object.design.r1", "checksumSha256": "1111111111111111111111111111111111111111111111111111111111111111", "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "owningBusinessVersion": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 } }, "requestedView": "viewer", "status": "accepted", "reportedAt": "2026-10-20T09:01:00.000Z" },
+    { "id": "conversion:design-r1-ready", "sourceEvidenceRef": { "fileVersionId": "19000000-0000-4000-8000-000000000001", "fileId": "19000000-0000-4000-8000-000000000101", "objectVersionId": "object.design.r1", "checksumSha256": "1111111111111111111111111111111111111111111111111111111111111111", "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "owningBusinessVersion": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 } }, "requestedView": "viewer", "status": "ready", "resultAssetId": "asset:derivative-design-r1", "reportedAt": "2026-10-20T09:03:00.000Z" },
+    { "id": "conversion:design-r2-pending", "sourceEvidenceRef": { "fileVersionId": "19000000-0000-4000-8000-000000000002", "fileId": "19000000-0000-4000-8000-000000000101", "objectVersionId": "object.design.r2", "checksumSha256": "2222222222222222222222222222222222222222222222222222222222222222", "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "owningBusinessVersion": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000202", "businessVersion": 2 } }, "requestedView": "viewer", "status": "pending", "reportedAt": "2026-10-23T09:02:00.000Z" },
+    { "id": "conversion:shop-r1-failed", "sourceEvidenceRef": { "fileVersionId": "19000000-0000-4000-8000-000000000003", "fileId": "19000000-0000-4000-8000-000000000102", "objectVersionId": "object.shop.r1", "checksumSha256": "3333333333333333333333333333333333333333333333333333333333333333", "scope": { "projectId": "19000000-0000-4000-8000-000000000901", "contractId": "19000000-0000-4000-8000-000000000902" }, "owningBusinessVersion": { "recordType": "shop-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000203", "businessVersion": 1 } }, "requestedView": "viewer", "status": "failed", "reportedAt": "2026-10-22T09:03:00.000Z" }
+  ],
+  "trustedFactSets": [
+    { "id": "facts:current", "session": { "id": "session:current", "status": "active", "version": 2 }, "grant": { "id": "grant:current", "status": "active", "version": 4, "tupleComplete": true }, "recordRef": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 }, "allowedFileVersionIds": ["19000000-0000-4000-8000-000000000001", "19000000-0000-4000-8000-000000000003"], "actions": ["view", "source-download"], "fresh": true },
+    { "id": "facts:shop-review", "session": { "id": "session:shop-review", "status": "active", "version": 1 }, "grant": { "id": "grant:shop-review", "status": "active", "version": 2, "tupleComplete": true }, "recordRef": { "recordType": "shop-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000203", "businessVersion": 1 }, "allowedFileVersionIds": ["19000000-0000-4000-8000-000000000003"], "actions": ["view"], "fresh": true },
+    { "id": "facts:historical", "session": { "id": "session:historical", "status": "active", "version": 1 }, "grant": { "id": "grant:historical", "status": "active", "version": 3, "tupleComplete": true }, "recordRef": { "recordType": "transmittal", "recordId": "19000000-0000-4000-8000-000000000301", "businessVersion": 1 }, "issuedManifestId": "manifest:transmittal-r1", "allowedFileVersionIds": ["19000000-0000-4000-8000-000000000001"], "actions": ["export"], "fresh": true },
+    { "id": "facts:rival", "session": { "id": "session:rival", "status": "active", "version": 1 }, "grant": { "id": "grant:rival", "status": "active", "version": 1, "tupleComplete": false }, "recordRef": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 }, "allowedFileVersionIds": ["19000000-0000-4000-8000-000000000001"], "actions": ["view"], "fresh": true },
+    { "id": "facts:revoked", "session": { "id": "session:revoked", "status": "active", "version": 1 }, "grant": { "id": "grant:revoked", "status": "revoked", "version": 2, "tupleComplete": true }, "recordRef": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 }, "allowedFileVersionIds": ["19000000-0000-4000-8000-000000000001"], "actions": ["view"], "fresh": true },
+    { "id": "facts:expired", "session": { "id": "session:expired", "status": "active", "version": 1 }, "grant": { "id": "grant:expired", "status": "expired", "version": 2, "tupleComplete": true }, "recordRef": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 }, "allowedFileVersionIds": ["19000000-0000-4000-8000-000000000001"], "actions": ["view"], "fresh": true },
+    { "id": "facts:platform", "session": { "id": "session:platform", "status": "active", "version": 1 }, "grant": { "id": "grant:platform", "status": "active", "version": 1, "tupleComplete": true, "platformOnly": true }, "recordRef": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 }, "allowedFileVersionIds": ["19000000-0000-4000-8000-000000000001"], "actions": ["view"], "fresh": true },
+    { "id": "facts:stale", "session": { "id": "session:stale", "status": "active", "version": 1 }, "grant": { "id": "grant:stale", "status": "active", "version": 1, "tupleComplete": true }, "recordRef": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 }, "allowedFileVersionIds": ["19000000-0000-4000-8000-000000000001"], "actions": ["view"], "fresh": false },
+    { "id": "facts:invalidated", "session": { "id": "session:invalidated", "status": "invalidated", "version": 2 }, "grant": { "id": "grant:invalidated", "status": "active", "version": 4, "tupleComplete": true }, "recordRef": { "recordType": "design-drawing-revision", "recordId": "19000000-0000-4000-8000-000000000201", "businessVersion": 1 }, "allowedFileVersionIds": ["19000000-0000-4000-8000-000000000001"], "actions": ["view"], "fresh": true },
+    { "id": "facts:sealed", "session": { "id": "session:sealed", "status": "active", "version": 1 }, "grant": { "id": "grant:sealed", "status": "active", "version": 1, "tupleComplete": true }, "recordRef": { "recordType": "bid", "recordId": "19000000-0000-4000-8000-000000000303", "businessVersion": 1 }, "issuedManifestId": "manifest:bid-r1", "allowedFileVersionIds": ["19000000-0000-4000-8000-000000000001"], "actions": ["export"], "fresh": true }
+  ],
+  "accessScenarios": [
+    { "id": "CE-CURRENT-EXACT-SOURCE-ALLOWED", "request": { "id": "request:current-source", "action": "source-download", "applicationFileId": "19000000-0000-4000-8000-000000000101", "assetId": "asset:source-design-r1" }, "trustedFactSetId": "facts:current", "expectedResponse": { "outcome": "allowed", "code": "available", "assetId": "asset:source-design-r1", "fileVersionId": "19000000-0000-4000-8000-000000000001", "requestedView": "source" } },
+    { "id": "CE-HISTORICAL-EXPORT-ALLOWED", "request": { "id": "request:historical-export", "action": "export", "applicationFileId": "19000000-0000-4000-8000-000000000101", "assetId": "asset:source-design-r1" }, "trustedFactSetId": "facts:historical", "expectedResponse": { "outcome": "allowed", "code": "available", "assetId": "asset:source-design-r1", "fileVersionId": "19000000-0000-4000-8000-000000000001", "requestedView": "source" } },
+    { "id": "CE-SHOP-PDF-FALLBACK-ALLOWED", "request": { "id": "request:shop-preview", "action": "view", "applicationFileId": "19000000-0000-4000-8000-000000000102", "assetId": "asset:source-shop-r1" }, "trustedFactSetId": "facts:shop-review", "expectedResponse": { "outcome": "allowed", "code": "pdf-fallback", "assetId": "asset:pdf-shop-r1", "fileVersionId": "19000000-0000-4000-8000-000000000003", "requestedView": "viewer" } },
+    { "id": "CE-RIVAL-CONTRACTOR-DENIED", "request": { "id": "request:rival", "action": "view", "applicationFileId": "19000000-0000-4000-8000-000000000101", "assetId": "asset:source-design-r1" }, "trustedFactSetId": "facts:rival", "expectedResponse": { "outcome": "denied", "code": "forbidden" } },
+    { "id": "CE-REVOKED-GRANT-DENIED", "request": { "id": "request:revoked", "action": "view", "applicationFileId": "19000000-0000-4000-8000-000000000101", "assetId": "asset:source-design-r1" }, "trustedFactSetId": "facts:revoked", "expectedResponse": { "outcome": "denied", "code": "forbidden" } },
+    { "id": "CE-EXPIRED-GRANT-DENIED", "request": { "id": "request:expired", "action": "view", "applicationFileId": "19000000-0000-4000-8000-000000000101", "assetId": "asset:source-design-r1" }, "trustedFactSetId": "facts:expired", "expectedResponse": { "outcome": "denied", "code": "forbidden" } },
+    { "id": "CE-PLATFORM-ONLY-DENIED", "request": { "id": "request:platform", "action": "view", "applicationFileId": "19000000-0000-4000-8000-000000000101", "assetId": "asset:source-design-r1" }, "trustedFactSetId": "facts:platform", "expectedResponse": { "outcome": "denied", "code": "forbidden" } },
+    { "id": "CE-CACHED-DECISION-DENIED", "request": { "id": "request:stale", "action": "view", "applicationFileId": "19000000-0000-4000-8000-000000000101", "assetId": "asset:source-design-r1" }, "trustedFactSetId": "facts:stale", "expectedResponse": { "outcome": "denied", "code": "forbidden" } },
+    { "id": "CE-INVALIDATED-SESSION-DENIED", "request": { "id": "request:invalidated", "action": "view", "applicationFileId": "19000000-0000-4000-8000-000000000101", "assetId": "asset:source-design-r1" }, "trustedFactSetId": "facts:invalidated", "expectedResponse": { "outcome": "denied", "code": "forbidden" } },
+    { "id": "CE-SEALED-BID-DENIED", "request": { "id": "request:sealed", "action": "export", "applicationFileId": "19000000-0000-4000-8000-000000000101", "assetId": "asset:source-design-r1" }, "trustedFactSetId": "facts:sealed", "expectedResponse": { "outcome": "denied", "code": "forbidden" } },
+    { "id": "CE-WRONG-ASSET-NOT-FOUND", "request": { "id": "request:wrong-asset", "action": "view", "applicationFileId": "19000000-0000-4000-8000-000000000101", "assetId": "asset:source-design-r2" }, "trustedFactSetId": "facts:current", "expectedResponse": { "outcome": "denied", "code": "forbidden" } }
+  ],
+  "shopSubmissionCases": [
+    { "id": "CE-UNAPPROVED-DESIGN-CONFIRMED", "designState": "unapproved", "confirmed": true, "outcome": "submitted-for-review", "warningLogged": true, "fieldUseEligible": false },
+    { "id": "CE-UNAPPROVED-DESIGN-UNCONFIRMED", "designState": "unapproved", "confirmed": false, "outcome": "denied", "warningLogged": false, "fieldUseEligible": false },
+    { "id": "CE-APPROVED-DESIGN", "designState": "approved", "confirmed": false, "outcome": "submitted-for-review", "warningLogged": false, "fieldUseEligible": false }
+  ]
+}

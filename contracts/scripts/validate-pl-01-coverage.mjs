@@ -38,13 +38,16 @@ function artifactText(path, errors, label) {
   if (!absolute || !existsSync(absolute)) { error(errors, `${label} has missing or unsafe path ${path}`); return null; }
   return readFileSync(absolute, "utf8");
 }
-function acceptedTestEquivalent(path, source) {
+export function acceptedTestEquivalent(path, source) {
   if (path !== "contracts/scripts/validate-contracts.test.mjs") return source;
-  // The master test changed after the accepted revision only to register PL-01.
-  // Removing these exact two lines must recover the reviewed accepted file hash.
+  // The master test changed after the accepted revision only to register PL-01
+  // and this reviewed spec019 suite. Removing these exact four lines must
+  // recover the reviewed accepted file hash; no other aggregate edit is allowed.
   const additions = [
     'import "./validate-pl-01-coverage.test.mjs";\n',
     '    ["pl-01-coverage", "validatePl01Coverage()", "validate-pl-01-coverage.test.mjs"],\n',
+    'import "./validate-controlled-evidence.test.mjs";\n',
+    '    ["controlled-evidence", "validateControlledEvidence()", "validate-controlled-evidence.test.mjs"],\n',
   ];
   let equivalent = source;
   for (const line of additions) {

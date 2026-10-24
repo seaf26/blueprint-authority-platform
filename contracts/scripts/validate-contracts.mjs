@@ -11,6 +11,7 @@ import { validateCompanyEventNotification } from "./validate-company-event-notif
 import { validateFirstAdministrator } from "./validate-first-administrator.mjs";
 import { validateCommunications } from "./validate-communications.mjs";
 import { validateContractsPhase } from "./validate-contracts-phase.mjs";
+import { validateControlledEvidence } from "./validate-controlled-evidence.mjs";
 import { validateDesign } from "./validate-design.mjs";
 import { validateGrantDiscipline } from "./validate-grant-discipline.mjs";
 import { validatePaymentsCloseoutContracts } from "./validate-payments-closeout.mjs";
@@ -424,6 +425,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     ["communications", validateCommunications()],
     ["phase-integration", validatePhaseIntegration()],
     ["pl-01-coverage", validatePl01Coverage()],
+    ["controlled-evidence", validateControlledEvidence()],
   ];
   const failures = suites.filter(([, errors]) => errors.length > 0);
   if (failures.length > 0) {

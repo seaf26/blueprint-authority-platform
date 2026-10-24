@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/controlled-evidence/v1",
+  "title": "Controlled Evidence private version and access vocabulary",
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9._:-]{2,127}$" },
+    "time": { "type": "string", "format": "date-time" },
+    "BusinessVersionRef": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+    "EvidenceRef": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef" },
+    "FileVersion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "filename", "mediaType", "uploaderActorId", "serverRecordedAt", "evidenceRef", "lifecycle"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "filename": { "type": "string", "minLength": 1 },
+        "mediaType": { "type": "string", "pattern": "^[^/]+/[^/]+$" },
+        "uploaderActorId": { "$ref": "#/$defs/id" },
+        "serverRecordedAt": { "$ref": "#/$defs/time" },
+        "evidenceRef": { "$ref": "#/$defs/EvidenceRef" },
+        "lifecycle": { "enum": ["original", "replacement"] },
+        "replacesFileVersionId": { "type": "string", "format": "uuid" }
+      },
+      "allOf": [
+        { "if": { "properties": { "lifecycle": { "const": "replacement" } }, "required": ["lifecycle"] }, "then": { "properties": { "replacesFileVersionId": { "type": "string", "format": "uuid" } }, "required": ["replacesFileVersionId"] } },
+        { "if": { "properties": { "lifecycle": { "const": "original" } }, "required": ["lifecycle"] }, "then": { "not": { "required": ["replacesFileVersionId"] } } }
+      ]
+    },
+    "IssuedManifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "recordRef", "issuedAt", "members"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["transmittal", "tender-package", "bid", "inspection-request", "ipc"] },
+        "recordRef": { "$ref": "#/$defs/BusinessVersionRef" },
+        "issuedAt": { "$ref": "#/$defs/time" },
+        "members": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/EvidenceRef" } }
+      }
+    },
+    "Asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "sourceEvidenceRef"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["source", "derivative", "pdf-preview"] },
+        "sourceEvidenceRef": { "$ref": "#/$defs/EvidenceRef" }
+      }
+    },
+    "Conversion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sourceEvidenceRef", "requestedView", "status", "reportedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "sourceEvidenceRef": { "$ref": "#/$defs/EvidenceRef" },
+        "requestedView": { "const": "viewer" },
+        "status": { "enum": ["accepted", "pending", "ready", "failed", "unsupported"] },
+        "reportedAt": { "$ref": "#/$defs/time" },
+        "resultAssetId": { "$ref": "#/$defs/id" }
+      },
+      "allOf": [
+        { "if": { "properties": { "status": { "const": "ready" } }, "required": ["status"] }, "then": { "properties": { "resultAssetId": { "$ref": "#/$defs/id" } }, "required": ["resultAssetId"] } },
+        { "if": { "properties": { "status": { "enum": ["accepted", "pending", "failed", "unsupported"] } }, "required": ["status"] }, "then": { "not": { "required": ["resultAssetId"] } } }
+      ]
+    },
+    "PublicRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "action", "applicationFileId", "assetId"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "action": { "enum": ["view", "source-download", "export"] },
+        "applicationFileId": { "type": "string", "format": "uuid" },
+        "assetId": { "$ref": "#/$defs/id" }
+      }
+    },
+    "SafeResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["outcome", "code", "assetId", "fileVersionId", "requestedView"],
+          "properties": {
+            "outcome": { "const": "allowed" },
+            "code": { "enum": ["available", "pdf-fallback", "unavailable"] },
+            "assetId": { "$ref": "#/$defs/id" },
+            "fileVersionId": { "type": "string", "format": "uuid" },
+            "requestedView": { "enum": ["source", "viewer"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["outcome", "code"],
+          "properties": {
+            "outcome": { "const": "denied" },
+            "code": { "enum": ["forbidden", "not-found"] }
+          }
+        }
+      ]
+    }
+  }
+}

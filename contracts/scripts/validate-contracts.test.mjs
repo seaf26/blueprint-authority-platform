@@ -19,6 +19,7 @@ import "./validate-grant-discipline.test.mjs";
 import "./validate-payments-closeout.test.mjs";
 import "./validate-phase-integration.test.mjs";
 import "./validate-pl-01-coverage.test.mjs";
+import "./validate-controlled-evidence.test.mjs";
 import "./validate-site.test.mjs";
 import "./validate-session-protected-admin.test.mjs";
 import "./validate-tender.test.mjs";
@@ -45,6 +46,7 @@ test("master entrypoints retain every independently executable contract suite", 
     ["communications", "validateCommunications()", "validate-communications.test.mjs"],
     ["phase-integration", "validatePhaseIntegration()", "validate-phase-integration.test.mjs"],
     ["pl-01-coverage", "validatePl01Coverage()", "validate-pl-01-coverage.test.mjs"],
+    ["controlled-evidence", "validateControlledEvidence()", "validate-controlled-evidence.test.mjs"],
   ]) {
     assert.ok(runner.includes(`["${name}", ${call}]`), `master validator omitted ${name}`);
     assert.ok(tests.includes(`import "./${testFile}";`), `master test omitted ${testFile}`);
