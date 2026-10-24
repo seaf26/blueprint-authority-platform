@@ -4,18 +4,422 @@
   "title": "Synthetic Controlled Evidence evaluator fixture",
   "type": "object",
   "additionalProperties": false,
-  "required": ["synthetic", "clock", "provenance", "fileVersions", "businessRecords", "issuedManifests", "assets", "conversions", "trustedFactSets", "accessScenarios", "shopSubmissionCases"],
+  "required": [
+    "synthetic",
+    "clock",
+    "provenance",
+    "fileVersions",
+    "businessRecords",
+    "issuedManifests",
+    "assets",
+    "conversions",
+    "trustedFactSets",
+    "accessScenarios",
+    "shopSubmissionCases",
+    "manifestCorrections",
+    "decisionBindings",
+    "authExtensions",
+    "fieldSelectionCases"
+  ],
   "properties": {
-    "synthetic": { "const": true },
-    "clock": { "type": "object", "additionalProperties": false, "required": ["now"], "properties": { "now": { "type": "string", "format": "date-time" } } },
-    "provenance": { "type": "object", "additionalProperties": false, "required": ["sourceCriteria", "decisions"], "properties": { "sourceCriteria": { "type": "array", "uniqueItems": true, "items": { "type": "string" } }, "decisions": { "type": "array", "uniqueItems": true, "items": { "type": "string" } } } },
-    "fileVersions": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/FileVersion" } },
-    "businessRecords": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["ref", "scope", "state", "fieldUseEligible", "sealed"], "properties": { "ref": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" }, "scope": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef" }, "state": { "type": "string" }, "fieldUseEligible": { "type": "boolean" }, "sealed": { "type": "boolean" } } } },
-    "issuedManifests": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/IssuedManifest" } },
-    "assets": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/Asset" } },
-    "conversions": { "type": "array", "minItems": 1, "items": { "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/Conversion" } },
-    "trustedFactSets": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["id", "session", "grant", "recordRef", "allowedFileVersionIds", "actions", "fresh"], "properties": { "id": { "type": "string" }, "session": { "type": "object", "additionalProperties": false, "required": ["id", "status", "version"], "properties": { "id": { "type": "string" }, "status": { "enum": ["active", "revoked", "invalidated"] }, "version": { "type": "integer", "minimum": 1 } } }, "grant": { "type": "object", "additionalProperties": false, "required": ["id", "status", "version", "tupleComplete"], "properties": { "id": { "type": "string" }, "status": { "enum": ["active", "expired", "revoked"] }, "version": { "type": "integer", "minimum": 1 }, "tupleComplete": { "type": "boolean" }, "platformOnly": { "type": "boolean" } } }, "recordRef": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" }, "issuedManifestId": { "type": "string" }, "allowedFileVersionIds": { "type": "array", "items": { "type": "string", "format": "uuid" }, "uniqueItems": true }, "actions": { "type": "array", "items": { "enum": ["view", "source-download", "export"] }, "uniqueItems": true }, "fresh": { "type": "boolean" } } } },
-    "accessScenarios": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["id", "request", "trustedFactSetId", "expectedResponse"], "properties": { "id": { "type": "string" }, "request": { "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/PublicRequest" }, "trustedFactSetId": { "type": "string" }, "expectedResponse": { "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/SafeResponse" } } } },
-    "shopSubmissionCases": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["id", "designState", "confirmed", "outcome", "warningLogged", "fieldUseEligible"], "properties": { "id": { "type": "string" }, "designState": { "enum": ["approved", "unapproved", "unresolved-major"] }, "confirmed": { "type": "boolean" }, "outcome": { "enum": ["submitted-for-review", "denied"] }, "warningLogged": { "type": "boolean" }, "fieldUseEligible": { "type": "boolean" } } } }
+    "synthetic": {
+      "const": true
+    },
+    "clock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "now"
+      ],
+      "properties": {
+        "now": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceCriteria",
+        "decisions"
+      ],
+      "properties": {
+        "sourceCriteria": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "decisions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "fileVersions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/FileVersion"
+      }
+    },
+    "businessRecords": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ref",
+          "scope",
+          "state",
+          "fieldUseEligible",
+          "sealed",
+          "phase",
+          "discipline",
+          "permissionVersion",
+          "requiredGrantPermission",
+          "majorCommentsOpen",
+          "superseded"
+        ],
+        "properties": {
+          "ref": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+          },
+          "scope": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef"
+          },
+          "state": {
+            "type": "string"
+          },
+          "fieldUseEligible": {
+            "type": "boolean"
+          },
+          "sealed": {
+            "type": "boolean"
+          },
+          "phase": {
+            "enum": [
+              "Design",
+              "Tender",
+              "Execution"
+            ]
+          },
+          "discipline": {
+            "type": "string",
+            "minLength": 1
+          },
+          "permissionVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "requiredGrantPermission": {
+            "enum": [
+              "project.read",
+              "design.workspace.read",
+              "contract.read"
+            ]
+          },
+          "majorCommentsOpen": {
+            "type": "boolean"
+          },
+          "superseded": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "issuedManifests": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/IssuedManifest"
+      }
+    },
+    "assets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/Asset"
+      }
+    },
+    "conversions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/Conversion"
+      }
+    },
+    "trustedFactSets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "authenticationEvidenceId",
+          "actorId",
+          "snapshotId",
+          "grantId",
+          "recordRef",
+          "recordPermission"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/id"
+          },
+          "authenticationEvidenceId": {
+            "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/id"
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "snapshotId": {
+            "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/id"
+          },
+          "grantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recordRef": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+          },
+          "issuedManifestId": {
+            "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/id"
+          },
+          "recordPermission": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "actorId",
+              "recordRef",
+              "scope",
+              "status",
+              "recordVersion",
+              "actions"
+            ],
+            "properties": {
+              "actorId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "recordRef": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "scope": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef"
+              },
+              "status": {
+                "enum": [
+                  "current",
+                  "stale",
+                  "revoked"
+                ]
+              },
+              "recordVersion": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "actions": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/action"
+                }
+              }
+            }
+          },
+          "readCaseId": {
+            "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/id"
+          },
+          "subscriptionState": {
+            "enum": [
+              "active",
+              "expired"
+            ]
+          }
+        }
+      }
+    },
+    "accessScenarios": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "request",
+          "trustedFactSetId",
+          "expectedResponse"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "request": {
+            "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/PublicRequest"
+          },
+          "trustedFactSetId": {
+            "type": "string"
+          },
+          "expectedResponse": {
+            "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/SafeResponse"
+          }
+        }
+      }
+    },
+    "shopSubmissionCases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "designState",
+          "confirmed",
+          "outcome",
+          "warningLogged",
+          "fieldUseEligible",
+          "shopRecordRef",
+          "designEvidenceRef"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "designState": {
+            "enum": [
+              "approved",
+              "unapproved",
+              "unresolved-major"
+            ]
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "enum": [
+              "submitted-for-review",
+              "denied"
+            ]
+          },
+          "warningLogged": {
+            "type": "boolean"
+          },
+          "fieldUseEligible": {
+            "type": "boolean"
+          },
+          "shopRecordRef": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+          },
+          "designEvidenceRef": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+          }
+        }
+      }
+    },
+    "manifestCorrections": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/ManifestCorrection"
+      }
+    },
+    "decisionBindings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/DecisionBinding"
+      }
+    },
+    "authExtensions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "actorId",
+          "companyId",
+          "accountId",
+          "humanId",
+          "authorityCompanyId",
+          "sessionId",
+          "evidenceId",
+          "snapshotId"
+        ],
+        "properties": {
+          "actorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountId": {
+            "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/id"
+          },
+          "humanId": {
+            "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/id"
+          },
+          "authorityCompanyId": {
+            "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/id"
+          },
+          "sessionId": {
+            "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/id"
+          },
+          "evidenceId": {
+            "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/id"
+          },
+          "snapshotId": {
+            "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/id"
+          },
+          "grantIds": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      }
+    },
+    "fieldSelectionCases": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "fileVersionId",
+          "expectedEligible"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "https://blueprint-authority.local/contracts/controlled-evidence/v1#/$defs/id"
+          },
+          "fileVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedEligible": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
   }
 }

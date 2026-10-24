@@ -40,21 +40,16 @@ function artifactText(path, errors, label) {
 }
 export function acceptedTestEquivalent(path, source) {
   if (path !== "contracts/scripts/validate-contracts.test.mjs") return source;
-  // The master test changed after the accepted revision only to register PL-01
-  // and this reviewed spec019 suite. Removing these exact four lines must
-  // recover the reviewed accepted file hash; no other aggregate edit is allowed.
-  const additions = [
-    'import "./validate-pl-01-coverage.test.mjs";\n',
-    '    ["pl-01-coverage", "validatePl01Coverage()", "validate-pl-01-coverage.test.mjs"],\n',
-    'import "./validate-controlled-evidence.test.mjs";\n',
-    '    ["controlled-evidence", "validateControlledEvidence()", "validate-controlled-evidence.test.mjs"],\n',
-  ];
-  let equivalent = source;
-  for (const line of additions) {
-    if (equivalent.split(line).length !== 2) return null;
-    equivalent = equivalent.replace(line, "");
-  }
-  return equivalent;
+  // Only the existing spec018 registration and the adjacent candidate spec019
+  // registration may differ from the accepted master test's exact file hash.
+  const imports = 'import "./validate-pl-01-coverage.test.mjs";\n' +
+    'import "./validate-controlled-evidence.test.mjs";\n';
+  const entries = '    ["pl-01-coverage", "validatePl01Coverage()", "validate-pl-01-coverage.test.mjs"],\n' +
+    '    ["controlled-evidence", "validateControlledEvidence()", "validate-controlled-evidence.test.mjs"],\n';
+  const exactLines = [...imports.matchAll(/[^\n]+\n/g), ...entries.matchAll(/[^\n]+\n/g)].map(([line]) => line);
+  if (source.split(imports).length !== 2 || source.split(entries).length !== 2 ||
+    exactLines.some((line) => source.split(line).length !== 2)) return null;
+  return source.replace(imports, "").replace(entries, "");
 }
 function hasObjectId(value, target) {
   if (Array.isArray(value)) return value.some((item) => hasObjectId(item, target));

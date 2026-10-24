@@ -7,3 +7,4 @@
 - [x] T005 Register aggregate and PL-01 hash-path integration without revising accepted coverage evidence.
 - [x] T006 Run Node 22 focused and aggregate checks, OpenAPI inventory/lint, coverage regressions, and whitespace verification.
 - [x] T007 Commit the reviewable local slice. Owner acceptance remains pending.
+- [x] T008 Independently reproduce candidate gaps, correct the scoped contracts/tests, run fresh Node 22 gates, and commit the local verification result. Owner acceptance and hosted CI remain pending.
