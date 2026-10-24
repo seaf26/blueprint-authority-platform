@@ -4,7 +4,7 @@
   "evidenceRevision": "ae7ca8b0d50caa19304743dfd807226c6bd4c5e7",
   "proofBoundary": "The manifest validates source-ID fidelity and references to accepted synthetic contract artifacts. It does not infer runtime completion, provider delivery, implementation acceptance, or owner acceptance.",
   "entityMapPath": "docs/contracts/shared-entity-map.mmd",
-  "entityMapFingerprint": "0f7dfc764d0c1893590f5f18d844be7f6cc312d2b74e40f110b9e7cc65c199f9",
+  "entityMapFingerprint": "5b53402f5e3242cb9541d7dd25f7beee9f2636a03a38963763b8570d0949178e",
   "decisionMappings": [
     {
       "decisionId": "DEC-01",
@@ -1039,6 +1039,13 @@
         "id": "https://blueprint-authority.local/contracts/controlled-evidence-fixture/v1",
         "sha256": "0cf18573fc8334b44c23df5cac34344dcc29a50c22178f928261dea327a030fa"
       },
+      "schemaDependencies": [
+        {
+          "path": "contracts/schemas/controlled-evidence.schema.json",
+          "id": "https://blueprint-authority.local/contracts/controlled-evidence/v1",
+          "sha256": "13d600bacd29b4088a59097f96859fee82598d0c729dc13963e31d59eb8d3159"
+        }
+      ],
       "fixture": {
         "path": "contracts/fixtures/controlled-evidence.fixture.json",
         "identifier": "file-version:design-r1",
@@ -1069,7 +1076,7 @@
         {"criterionId": "BA-M14#1", "testTitle": "immutable file identity, owner, scope, uploader and correction provenance reject mutations", "testAssertionSha256": "1b6af2e694ec79d7213d5bcfaed42febb404582baada93b28482be3aeb5aa2f7", "fixtureAnchor": "file-version:shop-r2", "proves": "a synthetic shop FileVersion keeps distinct immutable object, checksum, contract scope and exact source Design provenance"},
         {"criterionId": "BA-M14#2", "testTitle": "conversion uses the latest exact attempt, requested view and available same-source PDF", "testAssertionSha256": "4ec461eb26f54be66bb10ae7c453637ffbf53aa05edc285a32b219174509d747", "fixtureAnchor": "CE-SHOP-CAD-OPEN-ALLOWED", "proves": "a synthetic shop CAD response returns a derivative for the submitted exact version and its exact Design FileVersion link"},
         {"criterionId": "BA-M14#3", "testTitle": "review viewing, unapproved-design warning and field-use decisions remain separate", "testAssertionSha256": "c962afb257b286cebb812406aa58ace35582f4cee9518cc1664b9495c0b094c3", "fixtureAnchor": "field:shop-r1-denied", "proves": "a synthetic Revise and Resubmit shop, unapproved Design, Major-comment and superseded cases remain ineligible for field use; no separate Rejected-state proof is claimed"},
-        {"criterionId": "BA-M14#4", "testTitle": "conversion uses the latest exact attempt, requested view and available same-source PDF", "testAssertionSha256": "4ec461eb26f54be66bb10ae7c453637ffbf53aa05edc285a32b219174509d747", "fixtureAnchor": "CE-SHOP-PDF-FALLBACK-ALLOWED", "proves": "a synthetic failed or unsupported shop conversion uses only an available same-source PDF fallback while retaining the exact controlled source"},
+        {"criterionId": "BA-M14#4", "testTitle": "conversion uses the latest exact attempt, requested view and available same-source PDF", "testAssertionSha256": "4ec461eb26f54be66bb10ae7c453637ffbf53aa05edc285a32b219174509d747", "fixtureAnchor": "CE-SHOP-PDF-FALLBACK-ALLOWED", "proves": "a synthetic failed shop conversion uses an available same-source PDF fallback while retaining the exact controlled source"},
         {"criterionId": "BA-M14#5", "testTitle": "accepted current session and grant helpers join exact linked record authority", "testAssertionSha256": "9dbd814afc44a0b5b8524ebc62c36e7958a5930195c7bc9ce9ea8e80b94ffe36", "fixtureAnchor": "CE-RIVAL-CONTRACTOR-DENIED", "proves": "a synthetic rival Contractor is denied a direct private shop-source request under current linked-record authority"}
       ],
       "boundary": "Accepted supplied-fact Controlled Evidence assertions only; these do not prove live API behavior, private storage, browser or gateway revocation, Autodesk behavior, SQL transactions, provider delivery, persistent logging, or owner acceptance."
@@ -7781,7 +7788,7 @@
       "mappingAuthority": "proposed",
       "disposition": "PL01-contract",
       "contractCoverage": "partial",
-      "reason": "The accepted Controlled Evidence assertion proves only synthetic failed or unsupported same-version PDF fallback while retaining exact source; dashboard error, retry and provider behavior remain open.",
+      "reason": "The accepted Controlled Evidence assertion proves only synthetic failed-conversion same-source PDF fallback while retaining the exact source; pending/error dashboard presentation and provider behavior remain open.",
       "evidenceIds": ["EV-CONTROLLED"],
       "evidenceRevision": "085fb04733caabc55e8a9dd9b52336cb5c4a9d98",
       "gapId": "GAP-BA-M14-AC4",
@@ -12264,8 +12271,8 @@
       "criterionId": "BA-C04#2",
       "storyId": "BA-C04",
       "affectedModule": "foundation/company",
-      "uncoveredRequirement": "Given an approval or issued record needs correction, when an authorised user makes the correction, then a linked new business record or decision is created and the original event remains intact.",
-      "dependency": "PL-01 next completes the correction/audit contract beyond the accepted synthetic manifest-history pin; PL-05 later proves authorised persistent correction behavior.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: authorised linked correction or decision creation and preservation of the original immutable audit event in a persistent workflow.",
+      "dependency": "PL-01 next defines authorised correction and audit-effect mapping beyond the accepted manifest-history and decision pins; PL-05 later proves durable correction and unchanged history.",
       "downstreamTaskId": "PL-05",
       "next": {
         "taskId": "PL-01"
@@ -12432,8 +12439,8 @@
       "criterionId": "BA-C07#1",
       "storyId": "BA-C07",
       "affectedModule": "controlled evidence",
-      "uncoveredRequirement": "Given an authorised user uploads a file, when it is saved, then its filename, type, uploader, server time, project or contract scope, and supporting record and version are recorded.",
-      "dependency": "PL-01 next completes FileVersion metadata and ingestion contracts beyond the accepted synthetic field pin; PL-05/PL-15 and Q-07 later prove storage and viewer behavior.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: authorised upload and acceptance, actual server-time capture, finalisation and private storage of the recorded file metadata.",
+      "dependency": "PL-01 next defines the upload, acceptance and finalisation contract beyond the accepted FileVersion fields; PL-05 later proves private storage and actual server-time capture.",
       "downstreamTaskId": "PL-04",
       "next": {
         "taskId": "PL-01"
@@ -12446,8 +12453,8 @@
       "criterionId": "BA-C07#2",
       "storyId": "BA-C07",
       "affectedModule": "controlled evidence",
-      "uncoveredRequirement": "Synthetic issued manifests retain complete original FileVersion pins. Remaining source behavior: Given a transmittal, tender, inspection request, bid, or IPC is issued with files, when the package is reopened later, then it displays the same file-version IDs that were included at issue time.",
-      "dependency": "PL-01 next completes issue/reopen contract semantics beyond accepted synthetic pins; PL-05/PL-15 and Q-07 later prove persisted package and viewer behavior.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: persisted issue membership for all five package kinds and reopening that displays the identical file-version IDs.",
+      "dependency": "Accepted PL-01 manifests pin all five synthetic issue kinds; PL-05 next proves persisted issue membership and identical IDs on reopen, while PL-04 scopes access and PL-15/Q-07 cover later viewer paths.",
       "downstreamTaskId": "PL-04",
       "next": {
         "taskId": "PL-05"
@@ -12460,8 +12467,8 @@
       "criterionId": "BA-C07#3",
       "storyId": "BA-C07",
       "affectedModule": "controlled evidence",
-      "uncoveredRequirement": "Synthetic corrections preserve the original issued FileVersion pin. Remaining source behavior: Given a later revision is uploaded, when users inspect the prior issued package, then the new file does not replace the prior file or its reference.",
-      "dependency": "PL-01 next completes prior-package inspection semantics beyond the accepted synthetic correction pin; PL-05/PL-15 and Q-07 later prove persisted package and viewer behavior.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: inspection of a persisted prior issued package after a later upload, with its original file and reference unchanged.",
+      "dependency": "Accepted PL-01 correction and issue pins retain the original synthetic version; PL-05 next proves durable prior-package inspection after replacement, with PL-04 scoped access and PL-15/Q-07 viewer follow-on.",
       "downstreamTaskId": "PL-04",
       "next": {
         "taskId": "PL-05"
@@ -12474,8 +12481,8 @@
       "criterionId": "BA-C07#4",
       "storyId": "BA-C07",
       "affectedModule": "controlled evidence",
-      "uncoveredRequirement": "Given a user lacks access to the linked record, when they try to open or export its file through the interface or API, then the request is denied.",
-      "dependency": "PL-01 next completes interface/API denial contracts beyond the accepted synthetic rival-request case; PL-05/PL-15 and Q-07 later prove live enforcement.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: interface and API denial of file open or export when the current linked-record permission is absent.",
+      "dependency": "Accepted PL-01 current linked-record facts deny a rival synthetic source request; PL-04 next proves live scoped interface and API denial for open/export, with PL-05/PL-15/Q-07 covering private delivery and revocation.",
       "downstreamTaskId": "PL-04",
       "next": {
         "taskId": "PL-04"
@@ -12488,8 +12495,8 @@
       "criterionId": "BA-C07#5",
       "storyId": "BA-C07",
       "affectedModule": "controlled evidence",
-      "uncoveredRequirement": "Given a controlled source file is uploaded, when private S3-compatible object storage accepts it, then its immutable object version, checksum, project and record scope, and exact drawing or shop-drawing revision are stored; a replacement creates a new version.",
-      "dependency": "PL-01 next completes private object and checksum contract obligations beyond synthetic provenance pins; PL-05/PL-15 and Q-07 later prove storage behavior.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: private S3-compatible object-store acceptance, checksum verification and durable immutable source/replacement versions.",
+      "dependency": "Accepted PL-01 FileVersion provenance pins the source, scope and replacement shape; PL-05 next proves private object acceptance, checksum verification and durable versions, with PL-15/Q-07 viewer follow-on.",
       "downstreamTaskId": "PL-04",
       "next": {
         "taskId": "PL-05"
@@ -12502,8 +12509,8 @@
       "criterionId": "BA-C07#6",
       "storyId": "BA-C07",
       "affectedModule": "controlled evidence",
-      "uncoveredRequirement": "Given a user opens a file, viewer derivative, or export, when access is requested, then the API checks the current record permission and grants only short-lived scoped access; a public object URL, guessed ID, or cached prior link cannot bypass revocation.",
-      "dependency": "PL-01 next completes short-lived access and revocation contracts beyond synthetic current-grant denial; PL-05/PL-15 and Q-07 later prove gateway, cache and viewer behavior.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: a concrete short-lived scoped-access and refresh interface plus gateway, public-link and cache revocation behavior for file, derivative and export requests.",
+      "dependency": "PL-01 next specifies the scoped-access and refresh interface beyond accepted current-grant decisions; PL-04/PL-05/PL-15 and Q-07 later prove live gateway, cache and viewer revocation paths.",
       "downstreamTaskId": "PL-04",
       "next": {
         "taskId": "PL-01"
@@ -13930,8 +13937,8 @@
       "criterionId": "BA-D19#1",
       "storyId": "BA-D19",
       "affectedModule": "design",
-      "uncoveredRequirement": "Given a CAD revision is uploaded, when it is accepted as a controlled source file, then its private object version, checksum, drawing revision, and project scope are recorded and a conversion job sends a viewing copy to Autodesk Model Derivative without replacing the source.",
-      "dependency": "PL-01 next completes CAD conversion-request contract obligations beyond accepted Design metadata pins; PL-15/D-07/W-08 later prove viewer and storage behavior.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: actual controlled CAD acceptance, private source retention and Autodesk Model Derivative dispatch without replacing the source.",
+      "dependency": "Accepted PL-01 FileVersion metadata and conversion-attempt/status vocabulary pin the synthetic boundary; PL-15 next proves private source retention and provider dispatch, with D-07/W-08 later presenting the result.",
       "downstreamTaskId": "PL-15",
       "next": {
         "taskId": "PL-15"
@@ -13944,8 +13951,8 @@
       "criterionId": "BA-D19#2",
       "storyId": "BA-D19",
       "affectedModule": "design",
-      "uncoveredRequirement": "Given translation succeeds, when an authorised user opens the drawing or issued transmittal, then the embedded Autodesk viewer loads the derivative tied to that exact source-file version and displays its drawing/revision identity; a later upload cannot silently change the displayed issue.",
-      "dependency": "PL-01 next completes issued-view identity and presentation contracts beyond accepted exact derivative binding; PL-15/D-07/W-08 later prove embedded viewer behavior.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: an embedded authorised Design viewer and issued-transmittal presentation that display the exact drawing/revision identity after translation.",
+      "dependency": "Accepted PL-01 derivative binding pins an exact source and view; D-07 next proves Design and issued-transmittal viewer identity, after PL-15 provider execution and before W-08 browser presentation.",
       "downstreamTaskId": "PL-15",
       "next": {
         "taskId": "D-07"
@@ -13958,8 +13965,8 @@
       "criterionId": "BA-D19#3",
       "storyId": "BA-D19",
       "affectedModule": "design",
-      "uncoveredRequirement": "Given translation is pending, fails, or the CAD type is unsupported, when the user opens the record, then the conversion status and a PDF preview of the same revision, when one exists, are shown without suggesting that an unrelated revision is the approved one.",
-      "dependency": "PL-01 next completes pending, failed and unsupported status contracts beyond accepted pending no-PDF behavior; PL-15/D-07/W-08 later prove browser and provider behavior.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: Design viewer presentation of pending, failed or unsupported conversion status and only an available same-revision PDF, without implying approval of another revision.",
+      "dependency": "Accepted PL-01 conversion vocabulary and pending Design response establish the synthetic boundary; D-07 next proves Design status and same-revision fallback presentation, with PL-15 conversion and W-08 browser follow-on.",
       "downstreamTaskId": "PL-15",
       "next": {
         "taskId": "D-07"
@@ -13972,8 +13979,8 @@
       "criterionId": "BA-D19#4",
       "storyId": "BA-D19",
       "affectedModule": "design",
-      "uncoveredRequirement": "Given a grant expires or is revoked, or the user belongs to a rival contractor, when they request a viewer session, derivative, source CAD file, or exported preview directly, then the API denies access using the current source-record scope; an earlier viewer link does not remain an unrestricted public file.",
-      "dependency": "PL-01 next completes the Design actor/action authorization matrix beyond accepted expired-grant source denial; PL-15/D-07/W-08 later prove viewer-link and storage revocation.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: the Design-specific expired, revoked and rival actor/action matrix across viewer, derivative, source and export requests, plus earlier-link revocation.",
+      "dependency": "PL-01 next completes Design actor/action and source-scope assertions beyond expired-grant source denial; PL-15/D-07/W-08 later prove live viewer-link and storage revocation.",
       "downstreamTaskId": "PL-15",
       "next": {
         "taskId": "PL-01"
@@ -13986,8 +13993,8 @@
       "criterionId": "BA-D19#5",
       "storyId": "BA-D19",
       "affectedModule": "design",
-      "uncoveredRequirement": "Given a drawing is superseded or lacks approval, when it appears in the viewer or register, then it is visibly marked with its actual decision state and cannot be presented as the frozen tender revision or current site instruction.",
-      "dependency": "PL-01 next completes Design decision-state presentation contracts beyond the accepted closed synthetic outcome; PL-15/D-07/W-08 later prove viewer/register and frozen-tender behavior.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: superseded and unapproved Design decision-state labels in the viewer/register and exclusion from frozen tender or current site instruction presentation.",
+      "dependency": "PL-01 next defines Design decision-state, frozen-tender and site-instruction bindings beyond the unapproved synthetic response; D-07/W-08 later prove viewer/register presentation.",
       "downstreamTaskId": "PL-15",
       "next": {
         "taskId": "PL-01"
@@ -15148,8 +15155,8 @@
       "criterionId": "BA-M04#3",
       "storyId": "BA-M04",
       "affectedModule": "contracts",
-      "uncoveredRequirement": "**Given** the referenced design drawing is not yet Approved, **when** submission is attempted, **then** the contractor sees a specific warning and may submit for review after confirming; the warning and design reference state are logged, but submission alone does not permit field use.",
-      "dependency": "PL-01 next completes warning-record and submission contract obligations beyond accepted synthetic outcome facts; M-02 later proves persistent submission behavior.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: the specific pre-confirmation warning, authorised submission after confirmation and persistent warning plus Design-state audit effects.",
+      "dependency": "PL-01 next defines warning, confirmation, outcome and audit-effect mapping beyond accepted synthetic submission facts; M-02 later proves the live submission and durable warning record.",
       "downstreamTaskId": "M-02",
       "next": {
         "taskId": "PL-01"
@@ -15680,8 +15687,8 @@
       "criterionId": "BA-M14#1",
       "storyId": "BA-M14",
       "affectedModule": "contracts",
-      "uncoveredRequirement": "Given a shop drawing is submitted, when its source is registered, then the private original, checksum, shop revision, contract, and exact referenced approved design revision remain linked; a later design or shop upload creates a separate version.",
-      "dependency": "PL-01 next completes shop registration and storage contracts beyond accepted immutable shop/design pins; PL-15/M-06/W-08 later prove runtime behavior.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: private shop-source registration with checksum, contract scope and exact approved Design link retained across later Design or shop uploads.",
+      "dependency": "Accepted PL-01 shop and Design FileVersion pins establish synthetic provenance; PL-05 next proves private immutable registration, with M-02 shop workflow and PL-15 viewer follow-on.",
       "downstreamTaskId": "PL-15",
       "next": {
         "taskId": "PL-05"
@@ -15694,8 +15701,8 @@
       "criterionId": "BA-M14#2",
       "storyId": "BA-M14",
       "affectedModule": "contracts",
-      "uncoveredRequirement": "Given a supported CAD source is translated, when an authorised reviewer opens a submitted shop drawing, then the embedded Autodesk viewer opens the derivative for that submitted version and provides a link to its exact design-reference version, not the latest unrelated revision.",
-      "dependency": "PL-01 next completes shop viewer presentation contracts beyond accepted exact derivative/design binding; PL-15/M-06/W-08 later prove embedded viewer behavior.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: an embedded authorised shop viewer that opens the submitted derivative and links its exact Design-reference version.",
+      "dependency": "Accepted PL-01 shop derivative and Design pins establish the synthetic binding; M-06 next proves the shop viewer behavior after PL-15 conversion, with W-08 browser presentation.",
       "downstreamTaskId": "PL-15",
       "next": {
         "taskId": "M-06"
@@ -15708,8 +15715,8 @@
       "criterionId": "BA-M14#3",
       "storyId": "BA-M14",
       "affectedModule": "contracts",
-      "uncoveredRequirement": "Given the shop drawing is Rejected, Revise and Resubmit, superseded, or blocked by an unapproved design or unresolved Major comment, when the field dashboard displays it, then it is marked **Not for site use** and cannot be selected as the current field instruction; only an eligible Approved or Approved with Comments revision may be selected.",
-      "dependency": "PL-01 next completes Rejected-state and dashboard field-instruction contracts beyond accepted Revise and Resubmit, Design, Major-comment and supersession cases; PL-15/M-06/W-08 later prove runtime behavior.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: distinct Rejected and Approved-with-Comments field-selection assertions plus dashboard Not for site use marking and current-instruction exclusion.",
+      "dependency": "PL-01 next adds the distinct Rejected and Approved-with-Comments contract cases beyond Revise and Resubmit, Major-comment and supersession proof; M-06/W-08 later prove the field dashboard.",
       "downstreamTaskId": "PL-15",
       "next": {
         "taskId": "PL-01"
@@ -15722,8 +15729,8 @@
       "criterionId": "BA-M14#4",
       "storyId": "BA-M14",
       "affectedModule": "contracts",
-      "uncoveredRequirement": "Given conversion is pending or fails, when the user opens the record, then the dashboard shows the error and any PDF preview for the same version while retaining the original controlled CAD file; no approval or field-use status changes because of viewer availability.",
-      "dependency": "PL-01 next completes dashboard status and retry contracts beyond accepted same-version PDF fallback; PL-15/M-06/W-08 later prove provider and viewer behavior.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: pending or failed shop viewer status/error presentation, available same-version PDF preview, original CAD retention and unchanged approval/field-use state.",
+      "dependency": "Accepted PL-01 proof covers failed shop conversion with an available same-source PDF; M-06 next proves shop dashboard status and fallback behavior after PL-15 provider execution, with W-08 browser presentation.",
       "downstreamTaskId": "PL-15",
       "next": {
         "taskId": "M-06"
@@ -15736,8 +15743,8 @@
       "criterionId": "BA-M14#5",
       "storyId": "BA-M14",
       "affectedModule": "contracts",
-      "uncoveredRequirement": "Given another Contractor or a revoked participant requests the source file, derivative, viewer session, or preview, when the API authorises it, then access is denied and the exact version remains private and auditable.",
-      "dependency": "PL-01 next completes shop actor/action and audit contracts beyond accepted rival-source denial; PL-15/M-06/W-08 later prove private storage and API behavior.",
+      "uncoveredRequirement": "Remaining after accepted synthetic proof: revoked-participant and rival-shop denial across source, derivative, viewer and preview actions, with private access audit effects.",
+      "dependency": "PL-01 next adds shop actor/action, revoked-participant and audit-effect assertions beyond rival-source denial; PL-15/M-06/W-08 later prove live private storage and API behavior.",
       "downstreamTaskId": "PL-15",
       "next": {
         "taskId": "PL-01"

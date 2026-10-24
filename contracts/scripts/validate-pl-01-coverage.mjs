@@ -9,6 +9,11 @@ const repoRoot = resolve(contractRoot, "..");
 const acceptedBaselineRevision = "ae7ca8b0d50caa19304743dfd807226c6bd4c5e7";
 const controlledEvidenceRevision = "085fb04733caabc55e8a9dd9b52336cb5c4a9d98";
 const controlledEvidenceId = "EV-CONTROLLED";
+const controlledCoreSchema = {
+  path: "contracts/schemas/controlled-evidence.schema.json",
+  id: "https://blueprint-authority.local/contracts/controlled-evidence/v1",
+  sha256: "13d600bacd29b4088a59097f96859fee82598d0c729dc13963e31d59eb8d3159",
+};
 const controlledEvidenceCriteria = new Set([
   "BA-C04#2", "BA-C07#1", "BA-C07#2", "BA-C07#3", "BA-C07#4", "BA-C07#5", "BA-C07#6",
   "BA-D19#1", "BA-D19#2", "BA-D19#3", "BA-D19#4", "BA-D19#5", "BA-M04#3",
@@ -21,12 +26,12 @@ const reviewedResidualNextTasks = new Map([
 ]);
 const reviewed = {
   source: "dddadea350d11486b21e5bbcceca8e7de221f12258dc88cab26705fc7b1f03b4",
-  diagram: "0f7dfc764d0c1893590f5f18d844be7f6cc312d2b74e40f110b9e7cc65c199f9",
+  diagram: "5b53402f5e3242cb9541d7dd25f7beee9f2636a03a38963763b8570d0949178e",
   evidence: "c6b7901555a45f34a17b5fce7e4d216e56b94151896055445366fe4920fd1878",
-  catalog: "22052ed3c85420e628331db13b7493243bad310d93e65f8242d9b9d87d4369c7",
+  catalog: "71a6cb2588287974677f455fe9f896f1fd639162a451903eb69b58d2ffcc5366",
   decisions: "8946d3a68ff812d99fd5a9d0673e83871c22390dbef15f4740716606626eb776",
-  coverage: "bd6a686dfa966df7ed88a9fe2cffbac098bc538191fc2b6ae5c3208183a5f7a3",
-  gaps: "706f71373bed589d988e0f3b7b21b28fe82240ebb63ddb453364c5343b0a4b2f",
+  coverage: "a2d1b34324f7afe4fe51d16dce76d8e61852b799eb0779c171e44e74967bc2ec",
+  gaps: "7f5651ec8be87c729c1550ed7dae57fd10371d01eb4c451d0c79f03400f63fac",
 };
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
@@ -39,7 +44,10 @@ const error = (errors, message) => errors.push(`PL-01: ${message}`);
 const duplicates = (values) => values.filter((value, index) => values.indexOf(value) !== index);
 const equalSet = (left, right) => left.length === right.length && left.every((value) => right.includes(value));
 const exactSourceFingerprint = (index) => hash(JSON.stringify({ ...index, snapshotFingerprint: undefined }));
-const coverageState = (manifest) => (manifest.requirements ?? []).map(({ criterionId, owningModule, disposition, contractCoverage, evidenceIds, mappingAuthority, conditionality }) => ({ criterionId, owningModule, disposition, contractCoverage, evidenceIds, mappingAuthority, conditionality }));
+const coverageState = (manifest) => ({
+  proofBoundary: manifest.proofBoundary,
+  requirements: (manifest.requirements ?? []).map(({ criterionId, owningModule, disposition, contractCoverage, reason, evidenceIds, mappingAuthority, conditionality }) => ({ criterionId, owningModule, disposition, contractCoverage, reason, evidenceIds, mappingAuthority, conditionality })),
+});
 
 function safePath(path) {
   if (typeof path !== "string" || !path || path.startsWith("/") || path.includes("..")) return null;
@@ -101,6 +109,21 @@ function validateEvidence(item, errors, criterionIds) {
   const schemaText = artifactText(item.schema.path, errors, `evidence ${item.id} schema`);
   const fixtureText = artifactText(item.fixture.path, errors, `evidence ${item.id} fixture`);
   const testText = artifactText(item.test.path, errors, `evidence ${item.id} test`);
+  if (item.id === controlledEvidenceId) {
+    const [core] = item.schemaDependencies ?? [];
+    if (item.schemaDependencies?.length !== 1 || core.path !== controlledCoreSchema.path ||
+      core.id !== controlledCoreSchema.id || core.sha256 !== controlledCoreSchema.sha256)
+      error(errors, `evidence ${item.id} does not pin the accepted core schema`);
+  }
+  for (const dependency of item.schemaDependencies ?? []) {
+    const source = artifactText(dependency.path, errors, `evidence ${item.id} schema dependency`);
+    if (source && hash(source) !== dependency.sha256) error(errors, `evidence ${item.id} schema dependency differs from its accepted artifact pin`);
+    if (source) {
+      try {
+        if (JSON.parse(source).$id !== dependency.id) error(errors, `evidence ${item.id} has wrong schema dependency $id`);
+      } catch { error(errors, `evidence ${item.id} schema dependency is not JSON`); }
+    }
+  }
   if (item.verification) {
     const verificationText = artifactText(item.verification.path, errors, `evidence ${item.id} accepted verification`);
     if (verificationText && hash(verificationText) !== item.verification.sha256) error(errors, `evidence ${item.id} accepted verification differs from its reviewed pin`);
@@ -208,9 +231,21 @@ export function validatePl01Coverage({ sourceIndex, manifest } = {}) {
     if (entry.contractCoverage === "verified") error(errors, `coverage ${entry.criterionId} has no full-criterion accepted assertion in this snapshot`);
     if (["partial", "missing", "unresolved"].includes(entry.contractCoverage)) {
       const gap = gaps.get(entry.gapId);
-      if (!gap) error(errors, `coverage ${entry.criterionId} has no specific remaining gap`);
-      else if (gap.criterionId !== entry.criterionId || gap.storyId !== entry.storyId || gap.affectedModule !== entry.owningModule || !gap.uncoveredRequirement.includes(source.text) || gap.next?.taskId !== entry.next?.taskId || !gap.dependency.includes("PL-01") || (!taskIds.includes(gap.downstreamTaskId) && !gateIds.includes(gap.downstreamTaskId))) error(errors, `coverage ${entry.criterionId} has stale, generic or misassigned gap/dependency`);
       const expectedNextTask = reviewedResidualNextTasks.get(entry.criterionId) ?? "PL-01";
+      if (!gap) error(errors, `coverage ${entry.criterionId} has no specific remaining gap`);
+      else {
+        const specificResidual = controlledEvidenceCriteria.has(entry.criterionId);
+        const sourceAnchor = specificResidual
+          ? gap.uncoveredRequirement.startsWith("Remaining after accepted synthetic proof:")
+          : gap.uncoveredRequirement.includes(source.text);
+        if (gap.criterionId !== entry.criterionId || gap.storyId !== entry.storyId || gap.affectedModule !== entry.owningModule ||
+          !sourceAnchor || gap.next?.taskId !== entry.next?.taskId || !gap.dependency.includes("PL-01") ||
+          (!taskIds.includes(gap.downstreamTaskId) && !gateIds.includes(gap.downstreamTaskId)))
+          error(errors, `coverage ${entry.criterionId} has stale, generic or misassigned gap/dependency`);
+        if (specificResidual && (!gap.dependency.includes(`${expectedNextTask} next`) ||
+          (expectedNextTask !== "PL-01" && gap.dependency.includes("PL-01 next"))))
+          error(errors, `coverage ${entry.criterionId} misstates reviewed residual next work`);
+      }
       if (entry.disposition !== "PL01-contract" || entry.next?.taskId !== expectedNextTask) error(errors, `coverage ${entry.criterionId} hides an unresolved shared contract behind runtime deferral`);
     } else if (entry.contractCoverage === "not-required-for-PL01" && (entry.disposition !== "external-validation" || entry.gapId || !entry.reason.includes("PL-01"))) error(errors, `coverage ${entry.criterionId} has unsupported PL-01 exclusion`);
     const refs = entry.evidenceIds ?? [];

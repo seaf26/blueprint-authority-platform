@@ -79,6 +79,13 @@ test("PL-01 prevents unsupported coverage upgrades and completion claims", () =>
   rejects("runtime claim", ({ manifest }) => { manifest.requirements[0].runtimeCompletion = "verified"; }, /manifest schema|claims runtime or owner acceptance/);
   rejects("owner claim", ({ manifest }) => { manifest.requirements[0].ownerAcceptance = "accepted"; }, /manifest schema|claims runtime or owner acceptance/);
   rejects("owner authority", ({ manifest }) => { manifest.requirements[0].mappingAuthority = "owner-approved"; }, /upgrades a criterion-level association/);
+  rejects("contradictory criterion reason", ({ manifest }) => {
+    manifest.requirements.find((row) => row.criterionId === "BA-C07#1").reason =
+      "All live storage, uploads, runtime authorisation and owner acceptance are fully proven.";
+  }, /criterion coverage, ownership or mapping authority changed without independent review/);
+  rejects("contradictory proof boundary", ({ manifest }) => {
+    manifest.proofBoundary += " All runtime work is complete and owner acceptance is granted.";
+  }, /criterion coverage, ownership or mapping authority changed without independent review/);
 });
 
 test("PL-01 requires criterion-specific gaps and accountable next work", () => {
@@ -137,6 +144,10 @@ test("PL-01 permits only reviewed residual next-task exceptions", () => {
     changed.requirements.find((item) => item.criterionId === "BA-D19#4").next.taskId = "D-07";
     changed.gaps.find((item) => item.criterionId === "BA-D19#4").next.taskId = "D-07";
   }, /hides an unresolved shared contract/);
+  rejects("contradictory next-work prose", ({ manifest: changed }) => {
+    changed.gaps.find((item) => item.criterionId === "BA-D19#1").dependency =
+      "PL-01 next completes conversion-request contract work; PL-15 later proves provider dispatch.";
+  }, /misstates reviewed residual next work/);
 });
 
 test("PL-01 rejects tampering with the accepted Controlled Evidence and baseline catalogs", () => {
@@ -146,6 +157,13 @@ test("PL-01 rejects tampering with the accepted Controlled Evidence and baseline
   rejects("fabricated Controlled Evidence fixture", ({ manifest }) => {
     manifest.evidence.find((item) => item.id === "EV-CONTROLLED").fixture.identifier = "CE-FABRICATED";
   }, /fabricated fixture identifier/);
+  rejects("stale Controlled Evidence core schema", ({ manifest }) => {
+    manifest.evidence.find((item) => item.id === "EV-CONTROLLED").schemaDependencies[0].sha256 = "0".repeat(64);
+  }, /does not pin the accepted core schema/);
+  rejects("unreviewed spec019 verification path", ({ manifest }) => {
+    manifest.evidence.find((item) => item.id === "EV-CONTROLLED").verification.path =
+      "specs/019-unreviewed/verification.md";
+  }, /manifest schema/);
   rejects("fabricated Controlled Evidence assertion", ({ manifest }) => {
     manifest.evidence.find((item) => item.id === "EV-CONTROLLED").assertions[0].testAssertionSha256 = "0".repeat(64);
   }, /fabricated or stale exact test assertion/);

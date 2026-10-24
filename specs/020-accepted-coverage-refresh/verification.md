@@ -1,16 +1,18 @@
-# Accepted coverage refresh — implementation verification
+# Accepted coverage refresh — implementation and independent verification
 
 ## Status
 
-Implementation candidate on feature/pl-01-accepted-coverage-refresh, based on accepted revision 085fb04733caabc55e8a9dd9b52336cb5c4a9d98. This record will contain only fresh local command evidence from this implementation worker. Independent review, publication, hosted CI and Seaf's exact-result acceptance remain pending.
+Implementation candidate `0f98c5564192801b087039af42bc7240e06a7e52` on `feature/pl-01-accepted-coverage-refresh` is based on Seaf's accepted evidence revision `085fb04733caabc55e8a9dd9b52336cb5c4a9d98`. A fresh verifier corrected the findings recorded below and reran local checks. The final verifier commit SHA is reported by `git rev-parse HEAD` in the frozen handoff because a commit cannot contain its own hash. Publication, hosted CI and Seaf's exact-result acceptance remain pending.
 
 ## Scope
 
-The candidate changes only the ten assigned coverage, validation, documentation, diagram and spec files. It does not alter the source inventory, accepted semantic contracts/fixtures, application code, public OpenAPI, aggregate registration, dependencies or CI.
+The corrected result changes only the ten assigned coverage, validation, documentation, diagram and spec files. It does not alter the source inventory, accepted semantic contracts/fixtures, application code, public OpenAPI, aggregate registration, dependencies or CI.
+
+Exact changed files: `contracts/coverage/pl-01-coverage.json`, `contracts/schemas/pl-01-coverage.schema.json`, `contracts/scripts/validate-pl-01-coverage.mjs`, `contracts/scripts/validate-pl-01-coverage.test.mjs`, `contracts/README.md`, `docs/contracts/shared-entity-map.mmd`, and the four `specs/020-accepted-coverage-refresh/{spec,plan,tasks,verification}.md` records.
 
 ## Results
 
-All commands ran from the repository with Node 22.23.2 at /opt/homebrew/Cellar/node@22/22.23.2_1/bin/node.
+This implementation-worker table uses paths relative to `contracts/`; `node` denotes Node 22.23.2 at `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node`. Its no-Git command is shorthand: with `PATH=/nonexistent`, an absolute executable is required. The independent gate below records the exact reproducible command.
 
 | Command | Exit | Actual result |
 | --- | --- | --- |
@@ -27,10 +29,44 @@ The exact source-index diff against 085fb04733caabc55e8a9dd9b52336cb5c4a9d98 is 
 ## Measured pins and coverage
 
 - The original eleven evidence objects retain catalog digest c6b7901555a45f34a17b5fce7e4d216e56b94151896055445366fe4920fd1878 and their ae7ca8b0d50caa19304743dfd807226c6bd4c5e7 accepted revision.
-- EV-CONTROLLED is pinned to accepted revision 085fb04733caabc55e8a9dd9b52336cb5c4a9d98, its exact schema/fixture/test/spec019 verification hashes, and 18 one-criterion assertions.
+- The implementation candidate pinned EV-CONTROLLED to accepted revision 085fb04733caabc55e8a9dd9b52336cb5c4a9d98, its fixture-schema/fixture/test/spec019 verification hashes, and 18 one-criterion assertions. The independent correction adds the accepted core-schema pin below.
 - Derived counts are 66 partial, 364 missing, four unresolved, two outside PL-01 scope and zero verified criteria. The source inventory remains 105 stories, 436 criteria, 26 decisions, 75 tasks and 10 gates.
 - The only next-task exceptions are BA-C07#2/#3/#5 to PL-05, BA-C07#4 to PL-04, BA-D19#1 to PL-15, BA-D19#2/#3 to D-07, BA-M14#1 to PL-05, and BA-M14#2/#4 to M-06. The validator rejects any other exception.
 
 ## Remaining limits
 
-This result is still a proposed coverage refresh. It does not establish owner acceptance, full PL-01 acceptance, live storage/uploads, browser/private-gateway/cache revocation, Autodesk behavior, SQL transactions, signatures, G0/G7, provider delivery or runtime story completion. Fresh independent review, authorised publication and exact-commit hosted CI remain required before Seaf can accept the result.
+This result is still a proposed coverage refresh. It does not establish owner acceptance, full PL-01 acceptance, live storage/uploads, browser/private-gateway/cache revocation, Autodesk behavior, SQL transactions, signatures, G0/G7, provider delivery or runtime story completion. Authorised publication and exact-commit hosted CI remain required before Seaf can accept the result.
+
+## Fresh independent review and corrections
+
+1. The schema permitted unrelated `specs/019-*/verification.md` paths. It now permits only the exact spec019 Controlled Evidence verification path alongside the inherited specs014–016 pattern.
+2. `EV-CONTROLLED` pinned the fixture schema but omitted the core Controlled Evidence schema referenced by it. The record and validator now pin the accepted core path, ID and SHA-256, including without Git history.
+3. The coverage pin omitted criterion `reason` text and the manifest proof boundary, allowing contradictory runtime or owner-completion claims to pass. Both are now included in the reviewed digest, with mutation regressions.
+4. Ten downstream next-task exceptions still described PL-01 as the next task. All 18 affected gaps now state the actual residual after synthetic proof. The validator rejects contradictory next-work prose, while source-assigned links and proposed criterion authority remain intact.
+5. BA-M14#4 claimed available PDF fallback for an unsupported shop conversion. The accepted test establishes that fallback for a failed conversion and tests unsupported only with no PDF. Its claim, row reason and residual gap now reflect the tested case.
+6. The diagram now depicts linked-record action permission as a separate supplied input alongside session, grant, appointment, linked business record, exact FileVersion and registered asset inputs. Its shop-to-Design EvidenceRef starts at the shop FileVersion, as in the accepted schema.
+
+## Independent local gates
+
+Each command ran from `contracts/` with the absolute installed Node 22.23.2 path below. Each exit was observed separately; the master test used one retained session through completion.
+
+| Exact command | Exit | Observed result |
+| --- | ---: | --- |
+| `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node --test scripts/validate-pl-01-coverage.test.mjs` | 0 | TAP 12 passed, 0 failed. |
+| `env PATH=/nonexistent GIT_DIR=/nonexistent /opt/homebrew/Cellar/node@22/22.23.2_1/bin/node scripts/validate-pl-01-coverage.mjs` | 0 | Source-pinned coverage validated without Git availability. |
+| `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node --test scripts/validate-contracts.test.mjs` | 0 | TAP 359 passed, 0 failed, 0 skipped; 116638.291625 ms. |
+| `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node scripts/validate-contracts.mjs` | 0 | Aggregate contract validation passed. |
+| `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node scripts/validate-phase-integration.mjs` | 0 | Tender handoff, synthetic downstream links and public/internal boundary passed. |
+| `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node scripts/lint-openapi.mjs` | 0 | Nine public documents passed; inherited health GET missing-4XX warning remains. |
+
+The accepted fixture schema, core schema, fixture, test and spec019 verification hashes were compared with both the working files and `git show 085fb04733caabc55e8a9dd9b52336cb5c4a9d98:<path>`; all five matched (exit 0). A separate Node assertion compared the baseline and current evidence catalogs, decision mappings and source task links, confirmed exactly 18 changed criterion rows and 18 changed gaps, and retained all three `EV-RECOVERY` locators plus its BA-C04#2 gap reference (exit 0). The source-index and public-OpenAPI diffs against the accepted base are empty. `rg` counted nine OpenAPI YAML documents and 68 operation IDs.
+
+From the repository root, `git diff --check 085fb04733caabc55e8a9dd9b52336cb5c4a9d98` exited 0 after the final documentation edits. `git diff --name-only` against that base listed exactly the ten assigned files above.
+
+## Corrected pins, counts and limits
+
+- The original eleven evidence objects remain deep-equal to the accepted base, with unchanged digest `c6b7901555a45f34a17b5fce7e4d216e56b94151896055445366fe4920fd1878` and revision `ae7ca8b0d50caa19304743dfd807226c6bd4c5e7`. The added record is separately pinned to `085fb04733caabc55e8a9dd9b52336cb5c4a9d98` with 18 exact criterion assertions. For mixed BA-C07#2/#3 rows, the singular criterion-level revision remains the legacy baseline marker; each evidence object's revision is the operative pin.
+- The core schema SHA-256 is `13d600bacd29b4088a59097f96859fee82598d0c729dc13963e31d59eb8d3159`. Reviewed catalog, coverage, gap and diagram digests are respectively `71a6cb2588287974677f455fe9f896f1fd639162a451903eb69b58d2ffcc5366`, `a2d1b34324f7afe4fe51d16dce76d8e61852b799eb0779c171e44e74967bc2ec`, `7f5651ec8be87c729c1550ed7dae57fd10371d01eb4c451d0c79f03400f63fac` and `5b53402f5e3242cb9541d7dd25f7beee9f2636a03a38963763b8570d0949178e`.
+- Derived counts are **66 partial, 364 missing, four unresolved, two outside PL-01 scope and zero verified** across the unchanged 105 stories, 436 criteria, 26 decisions, 75 tasks and 10 gates. Sixteen previously missing rows gained bounded proof and two already partial rows gained another reference. All 18 mappings remain proposed; runtime and owner acceptance remain not assessed.
+- The only next-task exceptions remain BA-C07#2/#3/#5→PL-05, BA-C07#4→PL-04, BA-D19#1→PL-15, BA-D19#2/#3→D-07, BA-M14#1→PL-05 and BA-M14#2/#4→M-06. Other open PL-01 contract obligations stay with PL-01. DEC-25 remains a decision with source-assigned targets PL-15, D-07, M-06, W-08 and Q-07.
+- This proof is synthetic. Live storage, upload acceptance, private gateway/browser/cache revocation, Autodesk execution, SQL transactions, persistent audit or warning logs, signatures, provider delivery, G0/G7, full PL-01 and story completion remain open. Broader accepted recovery/hold proof still awaits criterion mapping. Root owns the authorised push, exact-commit GitHub CI and presentation to Seaf; there is no deployment or main merge.

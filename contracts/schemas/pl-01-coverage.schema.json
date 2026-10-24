@@ -71,7 +71,7 @@
     },
     "verificationArtifact": {
       "type": "object", "required": ["path", "sha256"],
-      "properties": { "path": { "type": "string", "pattern": "^specs/0(14|15|16|19)-[^/]+/verification\\.md$" }, "sha256": { "$ref": "#/$defs/sha" } },
+      "properties": { "path": { "type": "string", "pattern": "^specs/(?:0(?:14|15|16)-[^/]+|019-controlled-evidence-contracts)/verification\\.md$" }, "sha256": { "$ref": "#/$defs/sha" } },
       "additionalProperties": false
     },
     "unmappedAcceptedProof": {
@@ -95,6 +95,7 @@
         "revision": { "$ref": "#/$defs/revision" },
         "module": { "type": "string", "minLength": 3 },
         "schema": { "$ref": "#/$defs/artifact" },
+        "schemaDependencies": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/artifact" } },
         "fixture": { "$ref": "#/$defs/artifact" },
         "test": { "$ref": "#/$defs/testArtifact" },
         "verification": { "$ref": "#/$defs/verificationArtifact" },

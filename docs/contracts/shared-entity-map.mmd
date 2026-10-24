@@ -16,7 +16,9 @@ flowchart LR
   EvidenceRef[EvidenceRef<br/>shared immutable reference value · accepted contract]
   IssuedManifest[Issued file manifest / correction binding<br/>business module-owned · accepted contract]
   ControlledAsset[Source / derivative / PDF association<br/>Controlled Evidence contract · provider and storage pending]
-  LinkedRecordPermission[Current linked-record permission<br/>supplied access input · runtime enforcement pending]
+  LinkedBusinessRecord[Current linked business record, version and scope<br/>business module-owned supplied input]
+  LinkedRecordPermission[Current linked-record action permission<br/>business module-owned supplied input]
+  AccessDecision[Private file request decision<br/>Controlled Evidence contract · runtime enforcement pending]
   SourceEffect[Committed business effect<br/>producer module-owned · contract only]
   Audit[Audit and receipt records<br/>source-module obligations · contract only]
   Outbox[Outbox message<br/>API table migrated; producer transaction unproved]
@@ -46,10 +48,14 @@ flowchart LR
   Grant -.->|contract scope reference| Contract
   Appointment -.->|prerequisite for applicable Consultant access| Grant
   CustomerUser -->|may have opaque session reference| Session
-  Session -.->|current authenticated actor and session state| LinkedRecordPermission
-  Grant -.->|current grant, role and scope facts| LinkedRecordPermission
-  Appointment -.->|current applicable appointment fact| LinkedRecordPermission
-  LinkedRecordPermission -.->|authorises exact source or derivative request| FileVersion
+  Session -.->|current authenticated actor and session state| AccessDecision
+  Grant -.->|current grant, role and scope facts| AccessDecision
+  Appointment -.->|current applicable appointment fact| AccessDecision
+  LinkedBusinessRecord -.->|exact linked record, version and scope| AccessDecision
+  LinkedRecordPermission -.->|separate current actor/action permission| AccessDecision
+  FileVersion -.->|exact requested version and provenance| AccessDecision
+  ControlledAsset -.->|exact registered source or derivative| AccessDecision
+  AccessDecision -.->|permits or denies exact resource request| ControlledAsset
 
   Drawing -.->|project ID| Project
   Tender -.->|project ID| Project
@@ -72,7 +78,7 @@ flowchart LR
   IPC -->|owns issued manifest and correction binding| IssuedManifest
   IssuedManifest -->|exact immutable EvidenceRef bindings| EvidenceRef
   EvidenceRef -->|exact version ID and checksum| FileVersion
-  Contract -->|shop revision pins exact referenced Design version| EvidenceRef
+  FileVersion -->|shop sourceDesignEvidenceRef pins exact Design version| EvidenceRef
   FileVersion -->|exact source, CAD derivative and PDF association| ControlledAsset
   ControlledAsset -.->|provider conversion, private object storage and live links pending| FileVersion
 

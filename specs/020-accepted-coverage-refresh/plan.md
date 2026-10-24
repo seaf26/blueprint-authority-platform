@@ -5,3 +5,4 @@
 3. Add the accepted Controlled Evidence record and narrow residual coverage/gap/diagram updates.
 4. Run focused, standalone/no-Git, aggregate, compatibility/lint and whitespace checks with Node 22.23.2.
 5. Freeze the implementation commit for a fresh independent verifier. This plan does not authorise publication or acceptance.
+6. Correct independently confirmed findings within the same ten files and record fresh local evidence before root-owned publication and acceptance gates.
