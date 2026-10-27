@@ -1698,6 +1698,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $conflictDrawingId = '86000000-0000-0000-0000-000000000019';
         $this->seedContractorDrawingEvidence($conflictDrawingId, '88000000-0000-0000-0000-000000000029', 'site-drawing-file-meta-19');
         $drawing = $this->drawingCommandInput($conflictDrawingId, 'parallel-drawing-conflict', '88000000-0000-0000-0000-000000000029');
+        $drawing['drawing_number'] = 'SD-03';
         $changedDrawing = [...$drawing, 'title' => 'Changed concurrent drawing title'];
         $this->assertParallelCommandStatuses(
             SubmitSiteContractorDrawing::class,
@@ -1828,6 +1829,155 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->postJson('/api/v1/site/inspection-requests', $payload, $this->submissionHeaders('submit-approved-drawing-01'))
             ->assertCreated()
             ->assertJsonPath('data.record_ref.recordId', $inspectionId);
+    }
+
+    public function test_consultant_rejection_records_an_immutable_drawing_decision_without_field_or_financial_effects(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $drawingId = '86000000-0000-0000-0000-000000000201';
+        $this->seedContractorDrawingEvidence($drawingId, '88000000-0000-0000-0000-000000000201', 'site-drawing-file-meta-201');
+        $this->actAsContractorSubmitter();
+        $this->postJson('/api/v1/site/contractor-drawings', $this->contractorDrawingPayloadForEvidence($drawingId, '88000000-0000-0000-0000-000000000201'), $this->drawingHeaders('drawing-rejection-submit-01', 1))
+            ->assertCreated();
+
+        Passport::actingAs($this->consultantUser);
+        $this->postJson('/api/v1/site/contractor-drawings/'.$drawingId.'/commands:review', [
+            'target' => ['recordType' => 'shop-drawing', 'recordId' => $drawingId, 'businessVersion' => 1],
+            'decision' => 'rejected',
+            'reason' => 'The reinforcement note does not match the approved Design revision.',
+        ], $this->drawingHeaders('drawing-rejection-review-01', 1))
+            ->assertCreated()
+            ->assertJsonPath('data.outcome', 'committed')
+            ->assertJsonPath('data.record_ref.recordId', $drawingId)
+            ->assertJsonPath('data.record_ref.businessVersion', 2);
+
+        $this->assertDatabaseHas('site_contractor_drawings', [
+            'id' => $drawingId,
+            'status' => 'rejected',
+            'business_version' => 2,
+        ]);
+        $this->assertDatabaseHas('site_contractor_drawing_reviews', [
+            'drawing_id' => $drawingId,
+            'submitted_business_version' => 1,
+            'decision' => 'rejected',
+            'reason' => 'The reinforcement note does not match the approved Design revision.',
+            'reviewer_customer_account_id' => self::CONSULTANT_ACCOUNT_ID,
+        ]);
+        self::assertSame(1, DB::table('site_contractor_drawing_commands')->where('command_id', 'drawing-rejection-review-01')->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $drawingId)->where('action', 'site.drawing.review')->count());
+        self::assertSame(2, DB::table('outbox_messages')->where('aggregate_id', $drawingId)->count());
+        self::assertSame(0, DB::table('outbox_messages')->where('aggregate_id', $drawingId)->where('payload', 'like', '%penalt%')->count());
+
+        Passport::actingAs($this->contractorUser);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'permission_ids' => ['site.drawing.submit', 'site.ir.submit', 'site.rfi.submit'],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['draft', 'submitted']],
+        ]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-options')
+            ->assertOk()
+            ->assertJsonMissing(['id' => $drawingId]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/rfi-options')
+            ->assertOk()
+            ->assertJsonMissing(['id' => $drawingId]);
+    }
+
+    public function test_contractor_revision_requires_the_exact_negative_parent_and_cannot_fork_or_revise_an_approved_drawing(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $parentDrawingId = '86000000-0000-0000-0000-000000000202';
+        $this->seedContractorDrawingEvidence($parentDrawingId, '88000000-0000-0000-0000-000000000202', 'site-drawing-file-meta-202');
+        $this->actAsContractorSubmitter();
+        $parentPayload = $this->contractorDrawingPayloadForEvidence($parentDrawingId, '88000000-0000-0000-0000-000000000202');
+        $parentPayload['drawingNumber'] = 'SD-04';
+        $this->postJson('/api/v1/site/contractor-drawings', $parentPayload, $this->drawingHeaders('drawing-revision-parent-submit-01', 1))
+            ->assertCreated();
+
+        Passport::actingAs($this->consultantUser);
+        $this->postJson('/api/v1/site/contractor-drawings/'.$parentDrawingId.'/commands:review', [
+            'target' => ['recordType' => 'shop-drawing', 'recordId' => $parentDrawingId, 'businessVersion' => 1],
+            'decision' => 'revise-and-resubmit',
+            'reason' => 'Revise the reinforcement schedule before resubmission.',
+        ], $this->drawingHeaders('drawing-revision-parent-review-01', 1))->assertCreated();
+        $parentReviewId = (string) DB::table('site_contractor_drawing_reviews')->where('drawing_id', $parentDrawingId)->value('id');
+
+        Passport::actingAs($this->contractorUser);
+        $differentNumberDrawingId = '86000000-0000-0000-0000-000000000208';
+        $this->seedContractorDrawingEvidence($differentNumberDrawingId, '88000000-0000-0000-0000-000000000208', 'site-drawing-file-meta-208');
+        $differentNumberPayload = $this->contractorDrawingPayloadForEvidence($differentNumberDrawingId, '88000000-0000-0000-0000-000000000208');
+        $differentNumberPayload['drawingNumber'] = 'SD-02';
+        $this->postJson('/api/v1/site/contractor-drawings', $differentNumberPayload, $this->drawingHeaders('drawing-revision-identity-source-01', 1))
+            ->assertCreated();
+
+        $identitySwapChildId = '86000000-0000-0000-0000-000000000209';
+        $this->seedContractorDrawingEvidence($identitySwapChildId, '88000000-0000-0000-0000-000000000209', 'site-drawing-file-meta-209');
+        $identitySwapPayload = $this->contractorDrawingRevisionPayload($identitySwapChildId, '88000000-0000-0000-0000-000000000209', $parentReviewId);
+        $identitySwapPayload['drawingNumber'] = 'SD-02';
+        $this->postJson('/api/v1/site/contractor-drawings', $identitySwapPayload, $this->drawingHeaders('drawing-revision-identity-swap-01', 1))
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        self::assertSame(0, DB::table('site_contractor_drawings')->where('id', $identitySwapChildId)->count());
+
+        $revisionDrawingId = '86000000-0000-0000-0000-000000000203';
+        $this->seedContractorDrawingEvidence($revisionDrawingId, '88000000-0000-0000-0000-000000000203', 'site-drawing-file-meta-203');
+        $revisionPayload = $this->contractorDrawingRevisionPayload($revisionDrawingId, '88000000-0000-0000-0000-000000000203', $parentReviewId);
+        $revisionPayload['drawingNumber'] = 'SD-04';
+        $this->postJson('/api/v1/site/contractor-drawings', $revisionPayload, $this->drawingHeaders('drawing-revision-submit-01', 1))
+            ->assertCreated()
+            ->assertJsonPath('data.record_ref.recordId', $revisionDrawingId);
+
+        $parent = DB::table('site_contractor_drawings')->where('id', $parentDrawingId)->first();
+        $this->assertDatabaseHas('site_contractor_drawings', [
+            'id' => $revisionDrawingId,
+            'series_id' => $parent->series_id,
+            'series_revision' => 2,
+            'parent_review_id' => $parentReviewId,
+            'status' => 'submitted',
+        ]);
+
+        $duplicateChildId = '86000000-0000-0000-0000-000000000204';
+        $this->seedContractorDrawingEvidence($duplicateChildId, '88000000-0000-0000-0000-000000000204', 'site-drawing-file-meta-204');
+        $duplicateChildPayload = $this->contractorDrawingRevisionPayload($duplicateChildId, '88000000-0000-0000-0000-000000000204', $parentReviewId);
+        $duplicateChildPayload['drawingNumber'] = 'SD-04';
+        $this->postJson('/api/v1/site/contractor-drawings', $duplicateChildPayload, $this->drawingHeaders('drawing-revision-duplicate-child-01', 1))
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        self::assertSame(0, DB::table('site_contractor_drawings')->where('id', $duplicateChildId)->count());
+
+        $crossContractChildId = '86000000-0000-0000-0000-000000000207';
+        $this->seedContractorDrawingEvidence($crossContractChildId, '88000000-0000-0000-0000-000000000207', 'site-drawing-file-meta-207', self::FOREIGN_CONTRACT_ID);
+        $crossContractPayload = $this->contractorDrawingRevisionPayload($crossContractChildId, '88000000-0000-0000-0000-000000000207', $parentReviewId);
+        $crossContractPayload['contractId'] = self::FOREIGN_CONTRACT_ID;
+        $this->postJson('/api/v1/site/contractor-drawings', $crossContractPayload, $this->drawingHeaders('drawing-revision-cross-contract-01', 1))
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        self::assertSame(0, DB::table('site_contractor_drawings')->where('id', $crossContractChildId)->count());
+
+        $this->postJson('/api/v1/site/contractor-drawings/'.$parentDrawingId.'/commands:review', [
+            'target' => ['recordType' => 'shop-drawing', 'recordId' => $parentDrawingId, 'businessVersion' => 1],
+            'decision' => 'rejected',
+            'reason' => 'A stale review must not create a second decision.',
+        ], $this->drawingHeaders('drawing-revision-stale-review-01', 1))
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
+
+        $approvedDrawingId = '86000000-0000-0000-0000-000000000205';
+        $this->seedContractorDrawingEvidence($approvedDrawingId, '88000000-0000-0000-0000-000000000205', 'site-drawing-file-meta-205');
+        $approvedPayload = $this->contractorDrawingPayloadForEvidence($approvedDrawingId, '88000000-0000-0000-0000-000000000205');
+        $approvedPayload['drawingNumber'] = 'SD-03';
+        $this->postJson('/api/v1/site/contractor-drawings', $approvedPayload, $this->drawingHeaders('drawing-revision-approved-parent-submit-01', 1))->assertCreated();
+        Passport::actingAs($this->consultantUser);
+        $this->postJson('/api/v1/site/contractor-drawings/'.$approvedDrawingId.'/commands:review', $this->reviewPayload($approvedDrawingId), $this->drawingHeaders('drawing-revision-approved-parent-review-01', 1))->assertCreated();
+        $approvedReviewId = (string) DB::table('site_contractor_drawing_reviews')->where('drawing_id', $approvedDrawingId)->value('id');
+
+        Passport::actingAs($this->contractorUser);
+        $approvedChildId = '86000000-0000-0000-0000-000000000206';
+        $this->seedContractorDrawingEvidence($approvedChildId, '88000000-0000-0000-0000-000000000206', 'site-drawing-file-meta-206');
+        $approvedChildPayload = $this->contractorDrawingRevisionPayload($approvedChildId, '88000000-0000-0000-0000-000000000206', $approvedReviewId);
+        $approvedChildPayload['drawingNumber'] = 'SD-03';
+        $this->postJson('/api/v1/site/contractor-drawings', $approvedChildPayload, $this->drawingHeaders('drawing-revision-approved-parent-child-01', 1))
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        self::assertSame(0, DB::table('site_contractor_drawings')->where('id', $approvedChildId)->count());
     }
 
     public function test_contractor_drawing_review_requires_a_current_consultant_execution_appointment_and_grant(): void
@@ -2420,6 +2570,15 @@ final class ExecutionAppointmentLookupTest extends TestCase
     }
 
     /** @return array<string,mixed> */
+    private function contractorDrawingRevisionPayload(string $drawingId, string $fileVersionId, string $parentReviewId): array
+    {
+        return [
+            ...$this->contractorDrawingPayloadForEvidence($drawingId, $fileVersionId),
+            'parentReviewRef' => ['recordType' => 'site-contractor-drawing-review', 'recordId' => $parentReviewId, 'businessVersion' => 1],
+        ];
+    }
+
+    /** @return array<string,mixed> */
     private function reviewPayload(string $drawingId): array
     {
         return [
@@ -2507,13 +2666,13 @@ final class ExecutionAppointmentLookupTest extends TestCase
         ]);
     }
 
-    private function seedContractorDrawingEvidence(string $drawingId, string $fileVersionId = '88000000-0000-0000-0000-000000000006', string $metadataId = 'site-drawing-file-meta-2'): void
+    private function seedContractorDrawingEvidence(string $drawingId, string $fileVersionId = '88000000-0000-0000-0000-000000000006', string $metadataId = 'site-drawing-file-meta-2', string $contractId = self::CONTRACT_ID): void
     {
         DB::table('controlled_file_versions')->insert([
             'id' => $metadataId, 'file_version_id' => $fileVersionId, 'file_id' => '88000000-0000-0000-0000-000000000016',
             'filename' => 'column-reinforcement-shop-drawing.pdf', 'media_type' => 'application/pdf', 'uploader_actor_id' => '65000000-0000-0000-0000-000000000007', 'uploader_company_id' => self::CONTRACTOR_COMPANY_ID,
             'server_recorded_at' => '2026-10-26 10:29:00', 'object_version_id' => 'site-drawing-v1', 'checksum_sha256' => str_repeat('6', 64), 'project_id' => self::PROJECT_ID,
-            'scope_company_id' => self::CONTRACTOR_COMPANY_ID, 'scope_contract_id' => self::CONTRACT_ID, 'owning_record_type' => 'shop-drawing',
+            'scope_company_id' => self::CONTRACTOR_COMPANY_ID, 'scope_contract_id' => $contractId, 'owning_record_type' => 'shop-drawing',
             'owning_record_id' => $drawingId, 'owning_business_version' => 1, 'lifecycle' => 'original', 'created_at' => '2026-10-26 10:29:00',
         ]);
     }

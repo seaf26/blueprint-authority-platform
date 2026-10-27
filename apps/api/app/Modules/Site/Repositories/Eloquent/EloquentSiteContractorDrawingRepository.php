@@ -40,6 +40,9 @@ final readonly class EloquentSiteContractorDrawingRepository implements SiteCont
 
         return $drawing === null ? null : new SiteContractorDrawingSnapshot(
             $drawing->id,
+            $drawing->series_id,
+            (int) $drawing->series_revision,
+            $drawing->parent_review_id,
             $drawing->project_id,
             $drawing->contract_id,
             (int) $drawing->contract_business_version,
@@ -51,6 +54,7 @@ final readonly class EloquentSiteContractorDrawingRepository implements SiteCont
             $drawing->file_version_id,
             $drawing->evidence_ref,
             $drawing->discipline,
+            $drawing->drawing_number,
             $drawing->status,
             (int) $drawing->business_version,
             (int) $drawing->record_version,
@@ -60,6 +64,26 @@ final readonly class EloquentSiteContractorDrawingRepository implements SiteCont
     public function commandForUpdate(string $commandId): ?object
     {
         return DB::table('site_contractor_drawing_commands')->where('command_id', $commandId)->lockForUpdate()->first();
+    }
+
+    public function reviewForUpdate(string $reviewId): ?object
+    {
+        return DB::table('site_contractor_drawing_reviews')->where('id', $reviewId)->lockForUpdate()->first();
+    }
+
+    public function revisionForParentReviewForUpdate(string $reviewId): ?object
+    {
+        return DB::table('site_contractor_drawings')->where('parent_review_id', $reviewId)->lockForUpdate()->first();
+    }
+
+    public function seriesDrawingForUpdate(string $contractId, string $discipline, string $drawingNumber): ?object
+    {
+        return DB::table('site_contractor_drawings')
+            ->where('contract_id', $contractId)
+            ->where('discipline', $discipline)
+            ->where('drawing_number', $drawingNumber)
+            ->lockForUpdate()
+            ->first();
     }
 
     public function createDrawing(array $drawing): void
@@ -72,7 +96,7 @@ final readonly class EloquentSiteContractorDrawingRepository implements SiteCont
         DB::table('site_contractor_drawing_commands')->insert($receipt);
     }
 
-    public function approveForField(SiteContractorDrawingSnapshot $drawing, string $reviewerAccountId, string $reason, Carbon $at): bool
+    public function recordReview(SiteContractorDrawingSnapshot $drawing, string $decision, string $reviewerAccountId, string $reason, Carbon $at): bool
     {
         return DB::table('site_contractor_drawings')
             ->where('id', $drawing->id)
@@ -80,7 +104,7 @@ final readonly class EloquentSiteContractorDrawingRepository implements SiteCont
             ->where('business_version', $drawing->businessVersion)
             ->where('record_version', $drawing->recordVersion)
             ->update([
-                'status' => 'approved-for-field',
+                'status' => $decision,
                 'reviewed_by_customer_account_id' => $reviewerAccountId,
                 'review_reason' => $reason,
                 'reviewed_at' => $at->toDateTimeString(),
@@ -88,6 +112,11 @@ final readonly class EloquentSiteContractorDrawingRepository implements SiteCont
                 'record_version' => $drawing->recordVersion + 1,
                 'updated_at' => $at->toDateTimeString(),
             ]) === 1;
+    }
+
+    public function createReview(array $review): void
+    {
+        DB::table('site_contractor_drawing_reviews')->insert($review);
     }
 
     public function appendAudit(array $audit): void

@@ -17,7 +17,7 @@ use App\Modules\Site\Repositories\Contracts\SiteContractorDrawingRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/** Approves a submitted Contractor drawing for field use after live Consultant authority checks. */
+/** Records one Consultant decision for a submitted Contractor drawing after live authority checks. */
 final readonly class ApproveSiteContractorDrawing
 {
     /** @var list<string> */
@@ -65,19 +65,43 @@ final readonly class ApproveSiteContractorDrawing
                 return ['status' => 'source-changed'];
             }
 
+            if (! in_array($input['decision'], ['approved-for-field', 'rejected', 'revise-and-resubmit'], true)) {
+                return ['status' => 'source-changed'];
+            }
             $at = now();
-            if (! $this->drawings->approveForField($drawing, $account->id, $input['reason'], $at)) {
+            if (! $this->drawings->recordReview($drawing, $input['decision'], $account->id, $input['reason'], $at)) {
                 return ['status' => 'source-changed'];
             }
             $eventId = (string) Str::uuid();
+            $reviewId = (string) Str::uuid();
             $recordRef = $this->recordRef($drawing->id, $drawing->businessVersion + 1);
+            $reviewRef = ['recordType' => 'site-contractor-drawing-review', 'recordId' => $reviewId, 'businessVersion' => 1];
             $result = [
                 'result_id' => $drawing->id,
                 'event_id' => $eventId,
                 'outcome' => 'committed',
                 'warnings' => [],
                 'record_ref' => $recordRef,
+                'decision_ref' => $reviewRef,
             ];
+            $this->drawings->createReview([
+                'id' => $reviewId,
+                'drawing_id' => $drawing->id,
+                'project_id' => $contract->projectId,
+                'contract_id' => $contract->id,
+                'contract_business_version' => $contract->businessVersion,
+                'series_id' => $drawing->seriesId,
+                'series_revision' => $drawing->seriesRevision,
+                'submitted_business_version' => $drawing->businessVersion,
+                'decision' => $input['decision'],
+                'reason' => $input['reason'],
+                'reviewer_customer_account_id' => $account->id,
+                'consultant_company_id' => $account->company_id,
+                'execution_appointment_id' => $appointmentId,
+                'decided_at' => $at,
+                'business_version' => 1,
+                'created_at' => $at,
+            ]);
             $this->drawings->createCommand([
                 'command_id' => $input['command_id'],
                 'drawing_id' => $drawing->id,
@@ -96,6 +120,7 @@ final readonly class ApproveSiteContractorDrawing
                     'contractId' => $contract->id,
                     'reviewAppointmentId' => $appointmentId,
                     'decision' => $input['decision'],
+                    'decisionId' => $reviewId,
                     'designRevisionId' => $drawing->designRevisionId,
                     'fileVersionId' => $drawing->fileVersionId,
                 ], JSON_THROW_ON_ERROR),
@@ -117,7 +142,7 @@ final readonly class ApproveSiteContractorDrawing
                 'occurred_at' => $at, 'created_at' => $at, 'updated_at' => $at,
             ]);
 
-            return ['status' => 'approved', 'result' => $result];
+            return ['status' => $input['decision'] === 'approved-for-field' ? 'approved' : 'reviewed', 'result' => $result];
         }, 3);
     }
 

@@ -32,7 +32,10 @@
         "siteEngineerGrantId",
         "ncrEventId",
         "acceptedQuantityId",
-        "otherFileId"
+        "otherFileId",
+        "rejectedDrawingId",
+        "drawingReviewId",
+        "revisedDrawingId"
       ],
       "properties": {
         "otherContractId": {
@@ -48,6 +51,15 @@
           "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
         },
         "otherFileId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "rejectedDrawingId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "drawingReviewId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "revisedDrawingId": {
           "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
         }
       },

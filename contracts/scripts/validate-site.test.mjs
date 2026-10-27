@@ -327,9 +327,21 @@ test("Contractor drawing OpenAPI covers private proposal upload, scoped reads, s
     assert.equal(validate("SubmitContractorDrawingCommand", submit), true);
     for (const privateField of ["objectVersionId", "storageKey", "actorId", "companyId", "ownerVersion"])
       assert.equal(validate("SubmitContractorDrawingCommand", { ...submit, [privateField]: "forged" }), false);
+    const negativeTarget = { recordType: "shop-drawing", recordId: fixture.ids.rejectedDrawingId, businessVersion: 1 };
+    const parentReviewRef = { recordType: "site-contractor-drawing-review", recordId: fixture.ids.drawingReviewId, businessVersion: 1 };
+    const revision = {
+      ...submit,
+      target: { recordType: "shop-drawing", recordId: fixture.ids.revisedDrawingId, businessVersion: 1 },
+      parentReviewRef,
+    };
+    assert.equal(validate("SubmitContractorDrawingCommand", revision), true);
+    assert.equal(validate("SubmitContractorDrawingCommand", { ...revision, parentReviewRef: { ...parentReviewRef, businessVersion: 2 } }), false);
     const approval = { target, decision: "approved-for-field", reason: "Current source reviewed for field use." };
     assert.equal(validate("ApproveContractorDrawingCommand", approval), true);
-    assert.equal(validate("ApproveContractorDrawingCommand", { ...approval, decision: "rejected" }), false);
+    assert.equal(validate("ApproveContractorDrawingCommand", { ...approval, target: negativeTarget, decision: "rejected" }), true);
+    assert.equal(validate("ApproveContractorDrawingCommand", { ...approval, target: negativeTarget, decision: "revise-and-resubmit" }), true);
+    assert.equal(validate("ApproveContractorDrawingCommand", { ...approval, target: negativeTarget, decision: "penalty-pending" }), false);
+    assert.equal(validate("ApproveContractorDrawingCommand", { ...approval, penaltyAmount: 1 }), false);
     assert.equal(validate("ApproveContractorDrawingCommand", { ...approval, actorId: "forged" }), false);
   } finally {
     rmSync(directory, { recursive: true, force: true });

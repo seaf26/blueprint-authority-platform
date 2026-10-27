@@ -9,6 +9,12 @@ interface SiteContractorDrawingRepository
 {
     public function drawingForUpdate(string $drawingId): ?SiteContractorDrawingSnapshot;
 
+    public function reviewForUpdate(string $reviewId): ?object;
+
+    public function revisionForParentReviewForUpdate(string $reviewId): ?object;
+
+    public function seriesDrawingForUpdate(string $contractId, string $discipline, string $drawingNumber): ?object;
+
     /** @return list<object> Only current approved-for-field drawings for the exact contract revision. */
     public function approvedForFieldForContract(string $contractId, int $contractBusinessVersion): array;
 
@@ -23,7 +29,10 @@ interface SiteContractorDrawingRepository
     /** @param array<string,mixed> $receipt */
     public function createCommand(array $receipt): void;
 
-    public function approveForField(SiteContractorDrawingSnapshot $drawing, string $reviewerAccountId, string $reason, Carbon $at): bool;
+    public function recordReview(SiteContractorDrawingSnapshot $drawing, string $decision, string $reviewerAccountId, string $reason, Carbon $at): bool;
+
+    /** @param array<string,mixed> $review */
+    public function createReview(array $review): void;
 
     /** @param array<string,mixed> $audit */
     public function appendAudit(array $audit): void;

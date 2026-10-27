@@ -24,6 +24,9 @@ final class SubmitSiteContractorDrawingController extends Controller
         $provided = array_keys($input);
         sort($provided);
         $expected = self::KEYS;
+        if (array_key_exists('parentReviewRef', $input)) {
+            $expected[] = 'parentReviewRef';
+        }
         sort($expected);
         if ($provided !== $expected) {
             return $this->error('VALIDATION_FAILED', 'The request body contains unsupported or missing fields.', 400);
@@ -42,6 +45,10 @@ final class SubmitSiteContractorDrawingController extends Controller
             'discipline' => ['required', 'in:Architectural,Structural,Mechanical,Electrical,Plumbing'],
             'drawingNumber' => ['required', 'string', 'max:128'],
             'title' => ['required', 'string', 'max:255'],
+            'parentReviewRef' => ['sometimes', 'array:recordType,recordId,businessVersion'],
+            'parentReviewRef.recordType' => ['required_with:parentReviewRef', 'in:site-contractor-drawing-review'],
+            'parentReviewRef.recordId' => ['required_with:parentReviewRef', 'uuid'],
+            'parentReviewRef.businessVersion' => ['required_with:parentReviewRef', 'integer', 'in:1'],
         ]);
         if ($validator->fails()) {
             return $this->error('VALIDATION_FAILED', 'The request body is invalid.', 400);
@@ -64,6 +71,8 @@ final class SubmitSiteContractorDrawingController extends Controller
             'discipline' => $input['discipline'],
             'drawing_number' => $input['drawingNumber'],
             'title' => $input['title'],
+            'parent_review_id' => $input['parentReviewRef']['recordId'] ?? null,
+            'parent_review_business_version' => isset($input['parentReviewRef']) ? (int) $input['parentReviewRef']['businessVersion'] : null,
         ]);
 
         return match ($result['status']) {

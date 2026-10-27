@@ -33,7 +33,7 @@ final readonly class SubmitSiteContractorDrawing
     ) {}
 
     /**
-     * @param  array{command_id:string,target_id:string,target_business_version:int,contract_id:string,design_revision_id:string,design_revision_business_version:int,file_version_id:string,discipline:string,drawing_number:string,title:string}  $input
+     * @param  array{command_id:string,target_id:string,target_business_version:int,contract_id:string,design_revision_id:string,design_revision_business_version:int,file_version_id:string,discipline:string,drawing_number:string,title:string,parent_review_id:?string,parent_review_business_version:?int}  $input
      * @return array{status:string,result?:array<string,mixed>}
      */
     public function execute(User $user, array $input): array
@@ -75,6 +75,10 @@ final readonly class SubmitSiteContractorDrawing
             if ($design === null || $design->discipline !== $input['discipline'] || $evidence === null) {
                 return ['status' => 'source-changed'];
             }
+            $series = $this->seriesForSubmission($input, $contract);
+            if ($series === null) {
+                return ['status' => 'source-changed'];
+            }
 
             $at = now();
             $eventId = (string) Str::uuid();
@@ -88,6 +92,9 @@ final readonly class SubmitSiteContractorDrawing
             ];
             $this->drawings->createDrawing([
                 'id' => $input['target_id'],
+                'series_id' => $series['id'],
+                'series_revision' => $series['revision'],
+                'parent_review_id' => $series['parentReviewId'],
                 'project_id' => $contract->projectId,
                 'contract_id' => $contract->id,
                 'contract_business_version' => $contract->businessVersion,
@@ -150,6 +157,36 @@ final readonly class SubmitSiteContractorDrawing
             discipline: $discipline,
             recordState: 'draft',
         ));
+    }
+
+    /** @param array<string,mixed> $input
+     * @return array{id:string,revision:int,parentReviewId:?string}|null
+     */
+    private function seriesForSubmission(array $input, SiteContractSnapshot $contract): ?array
+    {
+        $parentReviewId = $input['parent_review_id'] ?? null;
+        if ($parentReviewId === null) {
+            return $this->drawings->seriesDrawingForUpdate($contract->id, $input['discipline'], $input['drawing_number']) === null
+                ? ['id' => (string) Str::uuid(), 'revision' => 1, 'parentReviewId' => null]
+                : null;
+        }
+
+        $review = $this->drawings->reviewForUpdate($parentReviewId);
+        if ($review === null || (int) $review->business_version !== ($input['parent_review_business_version'] ?? null)
+            || ! in_array($review->decision, ['rejected', 'revise-and-resubmit'], true)
+            || $review->project_id !== $contract->projectId || $review->contract_id !== $contract->id
+            || (int) $review->contract_business_version !== $contract->businessVersion
+            || $this->drawings->revisionForParentReviewForUpdate($parentReviewId) !== null) {
+            return null;
+        }
+        $parent = $this->drawings->drawingForUpdate($review->drawing_id);
+        if ($parent === null || $parent->status !== $review->decision || $parent->discipline !== $input['discipline']
+            || $parent->drawingNumber !== $input['drawing_number']
+            || $this->drawings->seriesDrawingForUpdate($contract->id, $input['discipline'], $input['drawing_number']) === null) {
+            return null;
+        }
+
+        return ['id' => $review->series_id, 'revision' => (int) $review->series_revision + 1, 'parentReviewId' => $parentReviewId];
     }
 
     /** @param array<string,mixed> $input */

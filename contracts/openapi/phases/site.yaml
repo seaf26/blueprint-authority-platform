@@ -34,8 +34,8 @@ paths:
         '409': { $ref: '#/components/responses/VersionConflict' }
   /site/contractor-drawings/{drawingId}/commands:review:
     post:
-      operationId: approveContractorDrawingForField
-      summary: Approve a submitted Contractor drawing for field use with current Consultant appointment and grant authority
+      operationId: reviewContractorDrawing
+      summary: Record one Consultant decision for an exact submitted Contractor drawing with current appointment and grant authority
       parameters:
         - $ref: '#/components/parameters/PathDrawingId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -1901,6 +1901,12 @@ components:
         discipline: { enum: [Architectural, Structural, Mechanical, Electrical, Plumbing] }
         drawingNumber: { type: string, minLength: 1, maxLength: 128 }
         title: { type: string, minLength: 1, maxLength: 255 }
+        parentReviewRef:
+          description: Required only for the next revision of a rejected or revise-and-resubmit drawing; the exact immutable parent review must belong to the same Contract and drawing series.
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: site-contractor-drawing-review }, businessVersion: { const: 1 } }
       additionalProperties: false
     ApproveContractorDrawingCommand:
       type: object
@@ -1911,7 +1917,7 @@ components:
             - $ref: '#/components/schemas/SiteRef'
             - type: object
               properties: { recordType: { const: shop-drawing } }
-        decision: { const: approved-for-field }
+        decision: { enum: [approved-for-field, rejected, revise-and-resubmit] }
         reason: { type: string, minLength: 1, maxLength: 10000 }
       additionalProperties: false
     GradeCInspectionCommand:

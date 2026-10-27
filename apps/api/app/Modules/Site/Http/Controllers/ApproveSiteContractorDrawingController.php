@@ -33,7 +33,7 @@ final class ApproveSiteContractorDrawingController extends Controller
             'target.recordType' => ['required', 'in:shop-drawing'],
             'target.recordId' => ['required', 'uuid', 'in:'.$drawingId],
             'target.businessVersion' => ['required', 'integer', 'min:1'],
-            'decision' => ['required', 'in:approved-for-field'],
+            'decision' => ['required', 'in:approved-for-field,rejected,revise-and-resubmit'],
             'reason' => ['required', 'string', 'min:1', 'max:10000'],
         ]);
         if ($validator->fails()) {
@@ -55,7 +55,7 @@ final class ApproveSiteContractorDrawingController extends Controller
         ]);
 
         return match ($result['status']) {
-            'approved' => response()->json(['data' => $result['result']], 201),
+            'approved', 'reviewed' => response()->json(['data' => $result['result']], 201),
             'replayed' => response()->json(['data' => $result['result']], 200),
             'denied' => $this->error('FORBIDDEN', 'A current appointed and contract-scoped Consultant Site Engineer grant is required.', 403),
             'source-changed', 'retry-conflict' => $this->error('VERSION_CONFLICT', 'The drawing source, target version, or idempotency key changed.', 409),
