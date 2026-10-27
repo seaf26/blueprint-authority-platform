@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const submitRoute = new URL("../src/app/api/contracts/[contractId]/daily-reports/submit/route.ts", import.meta.url);
+const photoRoute = new URL(
+  "../src/app/api/contracts/[contractId]/daily-reports/[reportId]/photos/route.ts",
+  import.meta.url,
+);
+const readRoute = new URL("../src/app/api/contracts/[contractId]/daily-reports/[reportId]/route.ts", import.meta.url);
+const reviseRoute = new URL(
+  "../src/app/api/contracts/[contractId]/daily-reports/[reportId]/revise/route.ts",
+  import.meta.url,
+);
+const form = new URL("../src/app/(main)/dashboard/site/daily-progress-report-form.tsx", import.meta.url);
+
+test("daily-report submission BFF requires CSRF, exact report facts, and no browser authority fields", async () => {
+  const source = await readFile(submitRoute, "utf8");
+  assert.match(source, /requestHasTrustedOrigin\(request\)\s*\|\|\s*!requestHasValidCsrf\(request\)/);
+  assert.match(source, /submitDailyProgressReport\(handle, \{/);
+  assert.match(source, /photoFileVersionIds/);
+  assert.doesNotMatch(source, /companyId|roleId|actorId|storageKey|ownerVersion|uploader/);
+});
+
+test("daily-report photo upload admits one file and a business version only with a session-bound contract and report ID", async () => {
+  const source = await readFile(photoRoute, "utf8");
+  assert.match(source, /businessVersion/);
+  assert.match(
+    source,
+    /uploadDailyProgressReportPhoto\(handle, \{\s+contractId,\s+reportId,\s+commandId,\s+businessVersion,\s+file,\s+\}\)/,
+  );
+  assert.match(source, /requestHasTrustedOrigin\(request\)\s*\|\|\s*!requestHasValidCsrf\(request\)/);
+});
+
+test("daily-report read conceals malformed or out-of-scope report requests and is private", async () => {
+  const source = await readFile(readRoute, "utf8");
+  assert.match(source, /\[contractId, reportId, projectId\]\.every\(\(value\) => UUID\.test\(value\)\)/);
+  assert.match(source, /status: "inaccessible" }, \{ status: 404 \}/);
+  assert.match(source, /Cache-Control.*private, no-store/);
+});
+
+test("daily-report dashboard form sends only report facts and keeps the issued result as local history", async () => {
+  const source = await readFile(form, "utf8");
+  assert.match(source, /Daily progress report/);
+  assert.match(source, /completedActivities/);
+  assert.match(source, /ongoingActivities/);
+  assert.match(source, /photoFileVersionIds/);
+  assert.match(source, /DAILY_REPORT_INCOMPLETE|missing/);
+  assert.doesNotMatch(source, /companyId|roleId|actorId|storageKey|ownerVersion|uploader/);
+});
+
+test("daily-report correction BFF is session and CSRF bound, with an exact reasoned opaque payload", async () => {
+  const source = await readFile(reviseRoute, "utf8");
+  assert.match(source, /requestHasTrustedOrigin\(request\)\s*\|\|\s*!requestHasValidCsrf\(request\)/);
+  assert.match(source, /reviseDailyProgressReport\(handle, \{/);
+  assert.match(source, /correctionReason/);
+  assert.match(source, /denied:\s*403,[\s\S]*inaccessible:\s*404,[\s\S]*conflict:\s*409,[\s\S]*invalid:\s*422/);
+  assert.doesNotMatch(source, /companyId|roleId|actorId|storageKey|ownerVersion|uploader/);
+});
+
+test("daily-report dashboard uploads correction images before a stable retryable revision command", async () => {
+  const source = await readFile(form, "utf8");
+  assert.match(source, /correctionReason/);
+  assert.match(source, /correctionPhoto/);
+  assert.match(source, /correctionReportId/);
+  assert.match(source, /correctionUploadCommandId/);
+  assert.match(source, /correctionCommandId/);
+  assert.match(source, /Revise issued report/);
+  assert.match(source, /daily-reports.*revise/);
+  assert.match(source, /!correctionReason\.trim\(\)/);
+});

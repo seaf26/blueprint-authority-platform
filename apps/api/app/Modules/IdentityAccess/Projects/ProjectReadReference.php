@@ -8,5 +8,7 @@ final readonly class ProjectReadReference
         public string $id,
         public string $label,
         public int $recordVersion,
+        public ?string $ownerCompanyId = null,
+        public ?string $recordState = null,
     ) {}
 }

@@ -219,6 +219,8 @@ final class CurrentActionExecutionGuardTest extends TestCase
             'company_id' => self::COMPANY_ID,
             'role_id' => 'synthetic-action-role',
             'permission_ids' => [$action],
+            'context' => [],
+            'restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
             'scope_kind' => 'contract',
             'scope_company_id' => null,
             'scope_project_id' => $overrides['project_id'] ?? self::PROJECT_ID,

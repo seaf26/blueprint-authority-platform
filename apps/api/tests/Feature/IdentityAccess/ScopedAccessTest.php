@@ -20,6 +20,7 @@ use App\Modules\IdentityAccess\Services\ScopedAccessGrantService;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class ScopedAccessTest extends TestCase
@@ -108,7 +109,198 @@ class ScopedAccessTest extends TestCase
             Carbon::parse('2026-10-01 00:00:00+03:00'),
             Carbon::parse('2026-12-31 23:59:00+03:00'),
             self::ACCOUNT_A,
+            [],
+            ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
         ));
+    }
+
+    public function test_issue_persists_explicit_design_context_and_restrictions(): void
+    {
+        $grant = $this->app->make(ScopedAccessGrantService::class)->issue(new IssueScopedAccessGrant(
+            '30000000-0000-0000-0000-000000000098',
+            self::ACCOUNT_A,
+            'design-discipline-engineer',
+            ['design.workspace.read'],
+            ScopedGrantScope::project(self::PROJECT_A),
+            Carbon::parse('2026-10-01 00:00:00+03:00'),
+            Carbon::parse('2026-12-31 23:59:00+03:00'),
+            self::ACCOUNT_A,
+            ['phase' => 'Design', 'designDisciplines' => ['mep']],
+            ['recordStates' => ['ALL_RECORD_STATES']],
+        ));
+
+        $this->assertSame(['phase' => 'Design', 'designDisciplines' => ['mep']], $grant->context);
+        $this->assertSame(['recordStates' => ['ALL_RECORD_STATES']], $grant->restrictions);
+        $persisted = ScopedAccessGrant::query()->findOrFail($grant->id);
+        $this->assertSame($grant->context, $persisted->context);
+        $this->assertSame($grant->restrictions, $persisted->restrictions);
+    }
+
+    public function test_scoped_action_requires_one_grant_to_match_context_and_restrictions(): void
+    {
+        $grants = $this->app->make(ScopedAccessGrantService::class);
+        $grants->issue(new IssueScopedAccessGrant(
+            '30000000-0000-0000-0000-000000000097',
+            self::ACCOUNT_A,
+            'design-discipline-engineer',
+            ['design.workspace.read'],
+            ScopedGrantScope::project(self::PROJECT_A),
+            Carbon::parse('2026-10-01 00:00:00+03:00'),
+            Carbon::parse('2026-12-31 23:59:00+03:00'),
+            self::ACCOUNT_A,
+            ['phase' => 'Design', 'designDisciplines' => ['mep']],
+            ['recordStates' => ['DRAFT']],
+        ));
+        $grants->issue(new IssueScopedAccessGrant(
+            '30000000-0000-0000-0000-000000000096',
+            self::ACCOUNT_A,
+            'design-discipline-engineer',
+            ['design.workspace.read'],
+            ScopedGrantScope::project(self::PROJECT_A),
+            Carbon::parse('2026-10-01 00:00:00+03:00'),
+            Carbon::parse('2026-12-31 23:59:00+03:00'),
+            self::ACCOUNT_A,
+            ['phase' => 'Design', 'designDisciplines' => ['architectural']],
+            ['recordStates' => ['ALL_RECORD_STATES']],
+        ));
+        $policy = $this->app->make(ScopedAccessPolicy::class);
+
+        $permitted = new ScopedAccessRequest(
+            customerAccountId: self::ACCOUNT_A,
+            permissionId: 'design.workspace.read',
+            scope: ScopedGrantScope::project(self::PROJECT_A),
+            appointmentRequirement: AppointmentRequirement::None,
+            at: Carbon::parse(self::NOW),
+            phase: 'Design',
+            designDisciplines: ['mep'],
+            recordState: 'DRAFT',
+        );
+        $this->assertTrue($policy->allows($permitted));
+        $this->assertFalse($policy->allows(new ScopedAccessRequest(
+            customerAccountId: self::ACCOUNT_A,
+            permissionId: 'design.workspace.read',
+            scope: ScopedGrantScope::project(self::PROJECT_A),
+            appointmentRequirement: AppointmentRequirement::None,
+            at: Carbon::parse(self::NOW),
+            phase: 'Design',
+            designDisciplines: ['mep'],
+            recordState: 'APPROVED',
+        )));
+        $this->assertFalse($policy->allows(new ScopedAccessRequest(
+            customerAccountId: self::ACCOUNT_A,
+            permissionId: 'design.workspace.read',
+            scope: ScopedGrantScope::project(self::PROJECT_A),
+            appointmentRequirement: AppointmentRequirement::None,
+            at: Carbon::parse(self::NOW),
+            phase: 'Design',
+            designDisciplines: ['mep', 'architectural'],
+            recordState: 'DRAFT',
+        )));
+    }
+
+    public function test_issue_accepts_v3_context_without_key_order_dependency_and_rejects_malformed_values(): void
+    {
+        $grant = $this->app->make(ScopedAccessGrantService::class)->issue(new IssueScopedAccessGrant(
+            '30000000-0000-0000-0000-000000000095',
+            self::ACCOUNT_A,
+            'design-discipline-engineer',
+            ['design.workspace.read'],
+            ScopedGrantScope::project(self::PROJECT_A),
+            Carbon::parse('2026-10-01 00:00:00+03:00'),
+            Carbon::parse('2026-12-31 23:59:00+03:00'),
+            self::ACCOUNT_A,
+            ['designDisciplines' => ['mep'], 'phase' => 'Design'],
+            ['recordStates' => ['ALL_RECORD_STATES']],
+        ));
+
+        $this->assertSame(['designDisciplines' => ['mep'], 'phase' => 'Design'], $grant->context);
+
+        foreach ([
+            [['phase' => 'Design', 'designDisciplines' => ['unknown']], ['recordStates' => ['ALL_RECORD_STATES']]],
+            [['phase' => 'Design', 'designDisciplines' => ['mep', ['architectural']]], ['recordStates' => ['ALL_RECORD_STATES']]],
+            [['phase' => 'Design', 'designDisciplines' => ['mep']], ['unexpected' => ['ALL_RECORD_STATES']]],
+            [[], ['phases' => ['Design'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['DRAFT', ['APPROVED']]]],
+        ] as [$context, $restrictions]) {
+            try {
+                $this->app->make(ScopedAccessGrantService::class)->issue(new IssueScopedAccessGrant(
+                    (string) Str::uuid(),
+                    self::ACCOUNT_A,
+                    'design-discipline-engineer',
+                    ['design.workspace.read'],
+                    ScopedGrantScope::project(self::PROJECT_A),
+                    Carbon::parse('2026-10-01 00:00:00+03:00'),
+                    Carbon::parse('2026-12-31 23:59:00+03:00'),
+                    self::ACCOUNT_A,
+                    $context,
+                    $restrictions,
+                ));
+                $this->fail('Malformed scope restrictions must be rejected.');
+            } catch (DomainException) {
+                $this->assertTrue(true);
+            }
+        }
+    }
+
+    public function test_policy_fails_closed_for_corrupted_stored_v3_grant_context(): void
+    {
+        $grant = $this->app->make(ScopedAccessGrantService::class)->issue(new IssueScopedAccessGrant(
+            '30000000-0000-0000-0000-000000000094',
+            self::ACCOUNT_A,
+            'design-discipline-engineer',
+            ['design.workspace.read'],
+            ScopedGrantScope::project(self::PROJECT_A),
+            Carbon::parse('2026-10-01 00:00:00+03:00'),
+            Carbon::parse('2026-12-31 23:59:00+03:00'),
+            self::ACCOUNT_A,
+            ['phase' => 'Design', 'designDisciplines' => ['mep']],
+            ['recordStates' => ['ALL_RECORD_STATES']],
+        ));
+        $grant->context = ['phase' => 'Design', 'designDisciplines' => ['unknown']];
+        $grant->save();
+
+        $this->assertFalse($this->app->make(ScopedAccessPolicy::class)->allows(new ScopedAccessRequest(
+            self::ACCOUNT_A,
+            'design.workspace.read',
+            ScopedGrantScope::project(self::PROJECT_A),
+            AppointmentRequirement::None,
+            Carbon::parse(self::NOW),
+            phase: 'Design',
+            designDisciplines: ['unknown'],
+            recordState: 'draft',
+        )));
+    }
+
+    public function test_policy_fails_closed_for_corrupted_stored_scope_and_permission_tuple(): void
+    {
+        $grant = $this->app->make(ScopedAccessGrantService::class)->issue(new IssueScopedAccessGrant(
+            '30000000-0000-0000-0000-000000000093',
+            self::ACCOUNT_A,
+            'project-reader',
+            ['project.read'],
+            ScopedGrantScope::project(self::PROJECT_A),
+            Carbon::parse('2026-10-01 00:00:00+03:00'),
+            Carbon::parse('2026-12-31 23:59:00+03:00'),
+            self::ACCOUNT_A,
+            [],
+            ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+        ));
+        $request = new ScopedAccessRequest(
+            self::ACCOUNT_A,
+            'project.read',
+            ScopedGrantScope::project(self::PROJECT_A),
+            AppointmentRequirement::None,
+            Carbon::parse(self::NOW),
+        );
+        $policy = $this->app->make(ScopedAccessPolicy::class);
+
+        $grant->permission_ids = 'corrupt';
+        $grant->save();
+        $this->assertFalse($policy->allows($request));
+
+        $grant->permission_ids = ['project.read'];
+        $grant->scope_kind = 'unsupported';
+        $grant->save();
+        $this->assertFalse($policy->allows($request));
     }
 
     public function test_company_scoped_grant_allows_only_its_customer_company(): void
@@ -126,6 +318,8 @@ class ScopedAccessTest extends TestCase
             Carbon::parse('2026-10-01 00:00:00+03:00'),
             Carbon::parse('2026-12-31 23:59:00+03:00'),
             self::ACCOUNT_A,
+            [],
+            ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
         ));
 
         $this->assertTrue($policy->allows(new ScopedAccessRequest(
@@ -158,6 +352,8 @@ class ScopedAccessTest extends TestCase
             Carbon::parse('2026-10-01 00:00:00+03:00'),
             Carbon::parse('2026-12-31 23:59:00+03:00'),
             self::ACCOUNT_A,
+            [],
+            ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
         ));
 
         $policy = $this->app->make(ScopedAccessPolicy::class);
@@ -193,6 +389,8 @@ class ScopedAccessTest extends TestCase
             Carbon::parse('2026-10-01 00:00:00+03:00'),
             Carbon::parse('2026-12-31 23:59:00+03:00'),
             self::ACCOUNT_A,
+            [],
+            ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
         ));
         $grants->issue(new IssueScopedAccessGrant(
             '30000000-0000-0000-0000-000000000005',
@@ -203,6 +401,8 @@ class ScopedAccessTest extends TestCase
             Carbon::parse('2026-10-01 00:00:00+03:00'),
             Carbon::parse('2026-12-31 23:59:00+03:00'),
             self::ACCOUNT_A,
+            [],
+            ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
         ));
 
         $this->assertTrue($this->app->make(ScopedAccessPolicy::class)->allows(new ScopedAccessRequest(
@@ -226,6 +426,8 @@ class ScopedAccessTest extends TestCase
             Carbon::parse('2026-10-01 00:00:00+03:00'),
             Carbon::parse('2026-12-31 23:59:00+03:00'),
             self::ACCOUNT_A,
+            [],
+            ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
         ));
 
         $this->assertDatabaseHas('scoped_access_grants', [
@@ -266,6 +468,8 @@ class ScopedAccessTest extends TestCase
             Carbon::parse('2026-10-01 00:00:00+03:00'),
             Carbon::parse('2026-12-31 23:59:00+03:00'),
             self::ACCOUNT_A,
+            [],
+            ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
         ));
 
         $policy = $this->app->make(ScopedAccessPolicy::class);

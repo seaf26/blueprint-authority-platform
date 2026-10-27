@@ -2,10 +2,16 @@
 
 namespace App\Modules\IdentityAccess\Providers;
 
+use App\Modules\IdentityAccess\Appointments\CompositeConsultantAppointmentAccess;
 use App\Modules\IdentityAccess\Appointments\ConsultantAppointmentAccess;
-use App\Modules\IdentityAccess\Appointments\DenyingConsultantAppointmentAccess;
+use App\Modules\IdentityAccess\Appointments\DenyingDesignAppointmentLookup;
+use App\Modules\IdentityAccess\Appointments\DenyingExecutionAppointmentLookup;
+use App\Modules\IdentityAccess\Appointments\DesignAppointmentLookup;
+use App\Modules\IdentityAccess\Appointments\ExecutionAppointmentLookup;
 use App\Modules\IdentityAccess\Authorisation\DenyingScopedGrantMutationAuthorizer;
 use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorizer;
+use App\Modules\IdentityAccess\Handover\ContractHandoverSignerDirectory;
+use App\Modules\IdentityAccess\Handover\EloquentContractHandoverSignerDirectory;
 use App\Modules\IdentityAccess\Projects\DenyingProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Repositories\Contracts\CompanyRepository;
@@ -32,7 +38,10 @@ final class IdentityAccessServiceProvider extends ServiceProvider
         $this->app->bind(ScopedAccessGrantRepository::class, EloquentScopedAccessGrantRepository::class);
         $this->app->bind(IdentityAccessAuditRepository::class, EloquentIdentityAccessAuditRepository::class);
         $this->app->bind(ProjectReadReferenceReader::class, DenyingProjectReadReferenceReader::class);
-        $this->app->bind(ConsultantAppointmentAccess::class, DenyingConsultantAppointmentAccess::class);
+        $this->app->bind(DesignAppointmentLookup::class, DenyingDesignAppointmentLookup::class);
+        $this->app->bind(ExecutionAppointmentLookup::class, DenyingExecutionAppointmentLookup::class);
+        $this->app->bind(ContractHandoverSignerDirectory::class, EloquentContractHandoverSignerDirectory::class);
+        $this->app->bind(ConsultantAppointmentAccess::class, CompositeConsultantAppointmentAccess::class);
         $this->app->bind(ScopedGrantMutationAuthorizer::class, DenyingScopedGrantMutationAuthorizer::class);
     }
 }

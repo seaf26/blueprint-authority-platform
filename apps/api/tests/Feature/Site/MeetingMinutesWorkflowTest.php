@@ -1,0 +1,542 @@
+<?php
+
+namespace Tests\Feature\Site;
+
+use App\Models\User;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
+use App\Modules\IdentityAccess\Models\Company;
+use App\Modules\IdentityAccess\Models\CustomerAccount;
+use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
+use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\Projects\Models\Project;
+use App\Modules\Site\Services\CompleteSiteMeetingAction;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Laravel\Passport\Passport;
+use Symfony\Component\HttpFoundation\Response;
+use Tests\TestCase;
+
+final class MeetingMinutesWorkflowTest extends TestCase
+{
+    use DatabaseMigrations;
+
+    private const OWNER_COMPANY = '55000000-0000-0000-0000-000000000011';
+
+    private const CONTRACTOR_COMPANY = '55000000-0000-0000-0000-000000000012';
+
+    private const CONSULTANT_COMPANY = '55000000-0000-0000-0000-000000000013';
+
+    private const PROJECT = '75000000-0000-0000-0000-000000000011';
+
+    private const CONTRACT = '76000000-0000-0000-0000-000000000011';
+
+    private const OWNER_ACCOUNT = '65000000-0000-0000-0000-000000000011';
+
+    private const CONTRACTOR_ACCOUNT = '65000000-0000-0000-0000-000000000012';
+
+    private const RE_ACCOUNT = '65000000-0000-0000-0000-000000000013';
+
+    private User $engineer;
+
+    private User $contractorUser;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2026-10-27 10:30:00');
+        foreach ([
+            [self::OWNER_COMPANY, 'Owner', ['Client']],
+            [self::CONTRACTOR_COMPANY, 'Contractor', ['Contractor']],
+            [self::CONSULTANT_COMPANY, 'Consultant', ['Consultant']],
+        ] as [$id, $label, $types]) {
+            Company::query()->create(['id' => $id, 'label' => $label, 'company_types' => $types, 'status' => 'active', 'record_version' => 1]);
+        }
+        $this->engineer = User::factory()->create();
+        foreach ([
+            [self::OWNER_ACCOUNT, self::OWNER_COMPANY, 'Owner Project Manager'],
+            [self::CONTRACTOR_ACCOUNT, self::CONTRACTOR_COMPANY, 'Contractor Site Manager'],
+            [self::RE_ACCOUNT, self::CONSULTANT_COMPANY, 'Resident Engineer'],
+        ] as [$id, $companyId, $label]) {
+            CustomerAccount::query()->create(['id' => $id, 'company_id' => $companyId, 'label' => $label, 'status' => 'active', 'record_version' => 1]);
+        }
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::RE_ACCOUNT, 'user_id' => $this->engineer->id]);
+        $this->contractorUser = User::factory()->create();
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::CONTRACTOR_ACCOUNT, 'user_id' => $this->contractorUser->id]);
+        Project::query()->create([
+            'id' => self::PROJECT, 'label' => 'Meeting minutes project', 'owner_company_id' => self::OWNER_COMPANY,
+            'creator_customer_user_id' => $this->engineer->id, 'status' => 'active', 'record_version' => 1,
+            'business_revision' => 1, 'settings_version' => 1, 'timezone' => 'Africa/Cairo', 'currency' => 'EGP',
+            'settings_source_refs' => ['fixture:site-meeting:v1'],
+        ]);
+        DB::table('contracts')->insert([
+            'id' => self::CONTRACT, 'project_id' => self::PROJECT, 'owner_company_id' => self::OWNER_COMPANY,
+            'awarded_company_id' => self::CONTRACTOR_COMPANY, 'tender_package_id' => '78000000-0000-0000-0000-000000000011',
+            'tender_business_version' => 1, 'accepted_loa_ref' => json_encode(['recordType' => 'tender.loa', 'recordId' => '78000000-0000-0000-0000-000000000012', 'businessVersion' => 1], JSON_THROW_ON_ERROR),
+            'terms_file_version_id' => '79000000-0000-0000-0000-000000000011', 'state' => 'Active',
+            'programme_status' => 'PendingApproval', 'site_activation' => 'Available',
+            'required_handover_ref' => json_encode(['recordType' => 'site-handover', 'recordId' => '83000000-0000-0000-0000-000000000011', 'businessVersion' => 1], JSON_THROW_ON_ERROR),
+            'business_version' => 1, 'record_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('execution_appointments')->insert([
+            'id' => '77000000-0000-0000-0000-000000000011', 'project_id' => self::PROJECT, 'contract_id' => self::CONTRACT,
+            'company_id' => self::CONSULTANT_COMPANY, 'effective_from' => '2026-10-27 10:00:00', 'effective_until' => '2026-10-27 11:00:00',
+            'status' => 'active', 'record_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $handoverRevision = '83000000-0000-0000-0000-000000000012';
+        DB::table('contract_site_handover_revisions')->insert([
+            'id' => $handoverRevision, 'handover_id' => '83000000-0000-0000-0000-000000000011', 'contract_id' => self::CONTRACT,
+            'project_id' => self::PROJECT, 'business_version' => 1, 'contract_business_version' => 1,
+            'inspection_date' => '2026-10-27', 'effective_date' => '2026-10-27', 'site_conditions' => 'Ready',
+            'constraints' => 'None', 'observations' => 'Three-party handover complete',
+            'designated_owner_project_manager_id' => self::OWNER_ACCOUNT, 'designated_contractor_site_manager_id' => self::CONTRACTOR_ACCOUNT,
+            'created_by_customer_account_id' => self::RE_ACCOUNT, 'command_id' => 'meeting-handover-issue',
+            'command_fingerprint' => str_repeat('a', 64), 'created_at' => now(),
+        ]);
+        foreach ([
+            ['owner-project-manager', self::OWNER_ACCOUNT, self::OWNER_COMPANY],
+            ['contractor-site-manager', self::CONTRACTOR_ACCOUNT, self::CONTRACTOR_COMPANY],
+            ['execution-resident-engineer', self::RE_ACCOUNT, self::CONSULTANT_COMPANY],
+        ] as $index => [$role, $accountId, $companyId]) {
+            DB::table('contract_site_handover_signatures')->insert([
+                'id' => sprintf('84000000-0000-0000-0000-%012d', $index + 11), 'handover_revision_id' => $handoverRevision,
+                'handover_business_version' => 1, 'actor_customer_account_id' => $accountId, 'company_id' => $companyId,
+                'role_id' => $role, 'recorded_at' => now(), 'command_id' => 'meeting-handover-sign-'.$index,
+                'command_fingerprint' => str_repeat('b', 64), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000011', 'customer_account_id' => self::RE_ACCOUNT,
+            'company_id' => self::CONSULTANT_COMPANY, 'role_id' => 'execution-resident-engineer',
+            'permission_ids' => ['site.meeting.issue', 'site.meeting.read'], 'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT,
+            'scope_tender_id' => null, 'scope_contract_id' => self::CONTRACT, 'effective_from' => '2026-10-27 10:00:00',
+            'effective_until' => '2026-10-27 11:00:00', 'grantor_customer_account_id' => self::RE_ACCOUNT,
+            'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000012', 'customer_account_id' => self::CONTRACTOR_ACCOUNT,
+            'company_id' => self::CONTRACTOR_COMPANY, 'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['site.meeting.read', 'site.meeting.action.complete'], 'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT,
+            'scope_tender_id' => null, 'scope_contract_id' => self::CONTRACT, 'effective_from' => '2026-10-27 10:00:00',
+            'effective_until' => '2026-10-27 11:00:00', 'grantor_customer_account_id' => self::RE_ACCOUNT,
+            'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+        Passport::actingAs($this->engineer);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    public function test_resident_engineer_issues_immutable_minutes_with_open_action_audit_and_outbox(): void
+    {
+        [$minutesId, $actionId, $response] = $this->issueMinutes();
+
+        $response
+            ->assertJsonPath('data.ref.recordId', $minutesId)
+            ->assertJsonPath('data.issuedByAccountId', self::RE_ACCOUNT)
+            ->assertJsonPath('data.actions.0.state', 'open')
+            ->assertJsonPath('data.actions.0.completedAt', null)
+            ->assertJsonPath('data.actions.0.completionEvidenceFileVersionIds', []);
+        $this->getJson('/api/v1/site/meeting-minutes/'.$minutesId)
+            ->assertOk()
+            ->assertJsonPath('data.item.actions.0.state', 'open')
+            ->assertJsonPath('data.item.actions.0.completedAt', null);
+
+        $this->assertDatabaseHas('site_meeting_minutes', ['id' => $minutesId, 'contract_id' => self::CONTRACT, 'business_version' => 1]);
+        $this->assertDatabaseHas('site_meeting_actions', ['id' => $actionId, 'meeting_minutes_id' => $minutesId]);
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $minutesId)->where('action', 'site.meeting.issue')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $minutesId)->where('aggregate_type', 'site.meeting-minutes')->count());
+        $this->expectException(QueryException::class);
+        DB::table('site_meeting_minutes')->where('id', $minutesId)->update(['agenda' => 'Changed after issue']);
+    }
+
+    public function test_current_contract_scoped_meeting_history_returns_only_safe_summaries_and_conceals_wrong_or_revoked_scope(): void
+    {
+        [$minutesId] = $this->issueMinutes();
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.ref.recordType', 'site-meeting-minutes')
+            ->assertJsonPath('data.items.0.ref.recordId', $minutesId)
+            ->assertJsonPath('data.items.0.contractId', self::CONTRACT)
+            ->assertJsonPath('data.items.0.meetingType', 'weekly-coordination')
+            ->assertJsonPath('data.items.0.meetingDate', '2026-10-27')
+            ->assertJsonMissingPath('data.items.0.attendeeAccountIds')
+            ->assertJsonMissingPath('data.items.0.actions')
+            ->assertJsonMissingPath('data.items.0.issuedFileVersionIds')
+            ->assertJsonMissingPath('data.items.0.requiredSignatureAccountIds')
+            ->assertJsonMissingPath('data.items.0.storageKey');
+
+        $this->getJson('/api/v1/contracts/76000000-0000-0000-0000-000000000099/site/meeting-minutes')->assertNotFound();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000011')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes')->assertNotFound();
+    }
+
+    public function test_assigned_action_owner_completes_once_with_owned_exact_evidence_and_server_time(): void
+    {
+        [$minutesId, $actionId] = $this->issueMinutes();
+        $this->fakePrivateEvidenceStore();
+        Passport::actingAs($this->contractorUser);
+        $upload = $this->post('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/evidence', [
+            'file' => UploadedFile::fake()->create('action-evidence.pdf', 1, 'application/pdf'),
+        ], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000021'])->assertCreated();
+        $fileVersionId = $upload->json('data.fileVersionId');
+        self::assertIsString($fileVersionId);
+        $this->assertDatabaseHas('controlled_file_versions', [
+            'file_version_id' => $fileVersionId, 'owning_record_type' => 'site-meeting-action', 'owning_record_id' => $actionId,
+            'owning_business_version' => 1, 'scope_contract_id' => self::CONTRACT, 'uploader_actor_id' => self::CONTRACTOR_ACCOUNT,
+        ]);
+        $commandId = '82000000-0000-0000-0000-000000000012';
+        $payload = [
+            'commandType' => 'site.meeting.action.complete', 'commandId' => $commandId,
+            'meetingMinutesRef' => ['recordType' => 'site-meeting-minutes', 'recordId' => $minutesId, 'businessVersion' => 1],
+            'actionRef' => ['recordType' => 'site-meeting-action', 'recordId' => $actionId, 'businessVersion' => 1],
+            'completionEvidenceFileVersionIds' => [$fileVersionId],
+        ];
+
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000011')
+            ->update(['permission_ids' => ['site.meeting.issue', 'site.meeting.read', 'site.meeting.action.complete']]);
+        Passport::actingAs($this->engineer);
+        $this->postJson('/api/v1/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/commands:complete', $payload, ['Idempotency-Key' => $commandId])
+            ->assertForbidden();
+        self::assertSame(0, DB::table('site_meeting_action_completions')->where('action_id', $actionId)->count());
+
+        Passport::actingAs($this->contractorUser);
+        $this->postJson('/api/v1/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/commands:complete', $payload, ['Idempotency-Key' => $commandId])
+            ->assertCreated()
+            ->assertJsonPath('data.state', 'completed')
+            ->assertJsonPath('data.completionEvidenceFileVersionIds.0', $fileVersionId);
+        $this->postJson('/api/v1/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/commands:complete', $payload, ['Idempotency-Key' => $commandId])
+            ->assertOk()
+            ->assertJsonPath('data.outcome', 'historical-result');
+        $this->getJson('/api/v1/site/meeting-minutes/'.$minutesId)
+            ->assertOk()
+            ->assertJsonPath('data.item.actions.0.state', 'completed')
+            ->assertJsonPath('data.item.actions.0.completionEvidenceFileVersionIds.0', $fileVersionId)
+            ->assertJsonMissingPath('data.item.actions.0.objectVersionId');
+        self::assertSame(1, DB::table('site_meeting_action_completions')->where('action_id', $actionId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.complete')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $actionId)->where('aggregate_type', 'site.meeting-action')->count());
+        $event = json_decode((string) DB::table('outbox_messages')->where('aggregate_id', $actionId)->value('payload'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('contractor-site-manager', $event['attribution']['roleReference']);
+        self::assertSame([$fileVersionId], array_column($event['payload']['evidenceRefs'], 'fileVersionId'));
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000012')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->getJson('/api/v1/site/meeting-minutes/'.$minutesId)->assertNotFound();
+    }
+
+    public function test_competing_mysql_action_completions_commit_once_without_duplicate_audit_or_outbox(): void
+    {
+        [$minutesId, $actionId] = $this->issueMinutes();
+        $this->fakePrivateEvidenceStore();
+        Passport::actingAs($this->contractorUser);
+        $upload = $this->post('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/evidence', [
+            'file' => UploadedFile::fake()->create('action-race-evidence.pdf', 1, 'application/pdf'),
+        ], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000031'])->assertCreated();
+        $fileVersionId = $upload->json('data.fileVersionId');
+        self::assertIsString($fileVersionId);
+
+        $inputs = [];
+        foreach (['82000000-0000-0000-0000-000000000032', '82000000-0000-0000-0000-000000000033'] as $commandId) {
+            $inputs[] = [
+                'command_id' => $commandId, 'minutes_id' => $minutesId, 'minutes_business_version' => 1,
+                'action_id' => $actionId, 'action_business_version' => 1, 'evidence_file_version_ids' => [$fileVersionId],
+            ];
+        }
+
+        $results = $this->runParallelActionCompletions($this->contractorUser->id, $inputs[0], $inputs[1], $actionId);
+        $statuses = array_column($results, 'status');
+        sort($statuses);
+        self::assertSame(['already-completed', 'completed'], $statuses);
+        self::assertNotSame($results[0]['pid'], $results[1]['pid'], 'The race must use independent worker processes.');
+        self::assertSame(1, DB::table('site_meeting_action_completions')->where('action_id', $actionId)->count());
+        self::assertSame(1, DB::table('site_meeting_commands')->whereIn('command_id', array_column($inputs, 'command_id'))->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.complete')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $actionId)->where('aggregate_type', 'site.meeting-action')->count());
+    }
+
+    public function test_completed_action_evidence_download_requires_current_scoped_meeting_read_and_exact_version_membership(): void
+    {
+        [$minutesId, $actionId] = $this->issueMinutes();
+        $this->fakePrivateEvidenceStore();
+        Passport::actingAs($this->contractorUser);
+        $bytes = 'private meeting action evidence';
+        $fileVersionId = $this->post('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/evidence', [
+            'file' => UploadedFile::fake()->createWithContent('action-evidence.pdf', $bytes),
+        ], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000022'])->assertCreated()->json('data.fileVersionId');
+        self::assertIsString($fileVersionId);
+        $this->postJson('/api/v1/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/commands:complete', [
+            'commandType' => 'site.meeting.action.complete', 'commandId' => '82000000-0000-0000-0000-000000000023',
+            'meetingMinutesRef' => ['recordType' => 'site-meeting-minutes', 'recordId' => $minutesId, 'businessVersion' => 1],
+            'actionRef' => ['recordType' => 'site-meeting-action', 'recordId' => $actionId, 'businessVersion' => 1],
+            'completionEvidenceFileVersionIds' => [$fileVersionId],
+        ], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000023'])->assertCreated();
+
+        $download = $this->get('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/evidence/'.$fileVersionId);
+        $download->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        self::assertStringContainsString('private', (string) $download->headers->get('Cache-Control'));
+        self::assertStringContainsString('no-store', (string) $download->headers->get('Cache-Control'));
+        self::assertSame($bytes, $download->streamedContent());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.evidence.download.started')->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.evidence.download.completed')->count());
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/evidence/79000000-0000-0000-0000-000000000099')->assertNotFound();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000012')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/evidence/'.$fileVersionId)->assertNotFound();
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.evidence.download.started')->count());
+    }
+
+    public function test_action_completion_rejects_an_otherwise_matching_evidence_version_without_the_current_contract_scope(): void
+    {
+        [$minutesId, $actionId] = $this->issueMinutes();
+        $unboundVersionId = '79000000-0000-0000-0000-000000000024';
+        DB::table('controlled_file_versions')->insert([
+            'id' => 'site-meeting-unbound-evidence', 'file_version_id' => $unboundVersionId,
+            'file_id' => '79000000-0000-0000-0000-000000000025', 'filename' => 'unbound-action-evidence.pdf',
+            'media_type' => 'application/pdf', 'uploader_actor_id' => self::CONTRACTOR_ACCOUNT,
+            'uploader_company_id' => self::CONTRACTOR_COMPANY, 'server_recorded_at' => now(),
+            'object_version_id' => 'unbound-action-evidence-v1', 'checksum_sha256' => str_repeat('a', 64),
+            'project_id' => self::PROJECT, 'scope_company_id' => self::CONTRACTOR_COMPANY,
+            'scope_contract_id' => null, 'scope_tender_id' => null, 'owning_record_type' => 'site-meeting-action',
+            'owning_record_id' => $actionId, 'owning_business_version' => 1, 'lifecycle' => 'original',
+            'replaces_file_version_id' => null, 'source_design_evidence_ref' => null, 'correction' => null, 'created_at' => now(),
+        ]);
+
+        Passport::actingAs($this->contractorUser);
+        $this->postJson('/api/v1/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/commands:complete', [
+            'commandType' => 'site.meeting.action.complete', 'commandId' => '82000000-0000-0000-0000-000000000024',
+            'meetingMinutesRef' => ['recordType' => 'site-meeting-minutes', 'recordId' => $minutesId, 'businessVersion' => 1],
+            'actionRef' => ['recordType' => 'site-meeting-action', 'recordId' => $actionId, 'businessVersion' => 1],
+            'completionEvidenceFileVersionIds' => [$unboundVersionId],
+        ], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000024'])
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
+
+        self::assertSame(0, DB::table('site_meeting_action_completions')->where('action_id', $actionId)->count());
+        self::assertSame(0, DB::table('outbox_messages')->where('aggregate_id', $actionId)->count());
+    }
+
+    public function test_issuing_minutes_rejects_an_otherwise_matching_issued_file_without_the_current_contract_scope(): void
+    {
+        $minutesId = '81000000-0000-0000-0000-000000000015';
+        $fileVersionId = '79000000-0000-0000-0000-000000000026';
+        DB::table('controlled_file_versions')->insert([
+            'id' => 'site-meeting-unbound-issued-file', 'file_version_id' => $fileVersionId,
+            'file_id' => '79000000-0000-0000-0000-000000000027', 'filename' => 'unbound-issued-minutes.pdf',
+            'media_type' => 'application/pdf', 'uploader_actor_id' => self::RE_ACCOUNT,
+            'uploader_company_id' => self::CONSULTANT_COMPANY, 'server_recorded_at' => now(),
+            'object_version_id' => 'unbound-issued-minutes-v1', 'checksum_sha256' => str_repeat('b', 64),
+            'project_id' => self::PROJECT, 'scope_company_id' => self::CONSULTANT_COMPANY,
+            'scope_contract_id' => null, 'scope_tender_id' => null, 'owning_record_type' => 'site-meeting-minutes',
+            'owning_record_id' => $minutesId, 'owning_business_version' => 1, 'lifecycle' => 'original',
+            'replaces_file_version_id' => null, 'source_design_evidence_ref' => null, 'correction' => null, 'created_at' => now(),
+        ]);
+
+        $this->postJson('/api/v1/site/meeting-minutes', [
+            'commandType' => 'site.meeting.issue', 'commandId' => '82000000-0000-0000-0000-000000000025',
+            'meetingMinutesRef' => ['recordType' => 'site-meeting-minutes', 'recordId' => $minutesId, 'businessVersion' => 1],
+            'contractId' => self::CONTRACT, 'meetingType' => 'weekly-coordination', 'meetingDate' => '2026-10-27',
+            'attendeeAccountIds' => [self::RE_ACCOUNT, self::CONTRACTOR_ACCOUNT], 'agenda' => 'Review the issued file boundary',
+            'decisions' => ['Record only Contract-scoped issued files'], 'actions' => [],
+            'issuedFileVersionIds' => [$fileVersionId], 'requiredSignatureAccountIds' => [],
+        ], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000025'])
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
+
+        self::assertSame(0, DB::table('site_meeting_minutes')->where('id', $minutesId)->count());
+        self::assertSame(0, DB::table('outbox_messages')->where('aggregate_id', $minutesId)->count());
+    }
+
+    public function test_changed_decision_creates_a_linked_follow_up_without_changing_the_original(): void
+    {
+        [$originalId] = $this->issueMinutes();
+        $newId = '81000000-0000-0000-0000-000000000013';
+        $newActionId = '81000000-0000-0000-0000-000000000014';
+        $commandId = '82000000-0000-0000-0000-000000000013';
+        $payload = [
+            'commandType' => 'site.meeting.followup.issue', 'commandId' => $commandId,
+            'meetingMinutesRef' => ['recordType' => 'site-meeting-minutes', 'recordId' => $newId, 'businessVersion' => 1],
+            'supersedesMinutesRef' => ['recordType' => 'site-meeting-minutes', 'recordId' => $originalId, 'businessVersion' => 1],
+            'contractId' => self::CONTRACT, 'meetingType' => 'weekly-coordination', 'meetingDate' => '2026-10-27',
+            'attendeeAccountIds' => [self::RE_ACCOUNT, self::CONTRACTOR_ACCOUNT], 'agenda' => 'Record the follow-up decision',
+            'decisions' => ['Use the revised work sequence'],
+            'actions' => [[
+                'ref' => ['recordType' => 'site-meeting-action', 'recordId' => $newActionId, 'businessVersion' => 1],
+                'title' => 'Submit the revised work schedule', 'ownerAccountId' => self::CONTRACTOR_ACCOUNT, 'dueDate' => '2026-10-30',
+            ]],
+            'issuedFileVersionIds' => [], 'requiredSignatureAccountIds' => [],
+        ];
+
+        $this->postJson('/api/v1/site/meeting-minutes/'.$originalId.'/follow-ups', $payload, ['Idempotency-Key' => $commandId])
+            ->assertCreated()
+            ->assertJsonPath('data.ref.recordId', $newId)
+            ->assertJsonPath('data.supersedesMinutesRef.recordId', $originalId);
+        $this->assertDatabaseHas('site_meeting_minutes', ['id' => $originalId, 'agenda' => 'Review this week’s work', 'supersedes_minutes_id' => null]);
+        $this->assertDatabaseHas('site_meeting_minutes', ['id' => $newId, 'supersedes_minutes_id' => $originalId, 'supersedes_business_version' => 1]);
+        $event = json_decode((string) DB::table('outbox_messages')->where('aggregate_id', $newId)->value('payload'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('site.meeting.followup.issue', $event['payload']['transition']);
+        self::assertSame($originalId, $event['source']['recordId']);
+        self::assertSame($newId, $event['payload']['result']['recordId']);
+    }
+
+    /** @return array{string,string,TestResponse<Response>} */
+    private function issueMinutes(): array
+    {
+        $minutesId = '81000000-0000-0000-0000-000000000011';
+        $actionId = '81000000-0000-0000-0000-000000000012';
+        $command = [
+            'commandType' => 'site.meeting.issue', 'commandId' => '82000000-0000-0000-0000-000000000011',
+            'meetingMinutesRef' => ['recordType' => 'site-meeting-minutes', 'recordId' => $minutesId, 'businessVersion' => 1],
+            'contractId' => self::CONTRACT, 'meetingType' => 'weekly-coordination', 'meetingDate' => '2026-10-27',
+            'attendeeAccountIds' => [self::RE_ACCOUNT, self::CONTRACTOR_ACCOUNT], 'agenda' => 'Review this week’s work',
+            'decisions' => ['Proceed with the approved sequence'],
+            'actions' => [[
+                'ref' => ['recordType' => 'site-meeting-action', 'recordId' => $actionId, 'businessVersion' => 1],
+                'title' => 'Submit the revised work schedule', 'ownerAccountId' => self::CONTRACTOR_ACCOUNT, 'dueDate' => '2026-10-29',
+            ]],
+            'issuedFileVersionIds' => [], 'requiredSignatureAccountIds' => [],
+        ];
+        $response = $this->postJson('/api/v1/site/meeting-minutes', $command, ['Idempotency-Key' => $command['commandId']])->assertCreated();
+
+        return [$minutesId, $actionId, $response];
+    }
+
+    /**
+     * @param  array{command_id:string,minutes_id:string,minutes_business_version:int,action_id:string,action_business_version:int,evidence_file_version_ids:list<string>}  $firstInput
+     * @param  array{command_id:string,minutes_id:string,minutes_business_version:int,action_id:string,action_business_version:int,evidence_file_version_ids:list<string>}  $secondInput
+     * @return list<array{pid:int,status:string}>
+     */
+    private function runParallelActionCompletions(int $userId, array $firstInput, array $secondInput, string $actionId): array
+    {
+        $connectionName = 'site_meeting_action_race_blocker';
+        config(['database.connections.'.$connectionName => DB::connection()->getConfig()]);
+        DB::purge($connectionName);
+        $blocker = DB::connection($connectionName);
+        $blocker->beginTransaction();
+        self::assertNotNull($blocker->table('site_meeting_actions')->where('id', $actionId)->lockForUpdate()->first());
+
+        $workers = [];
+        try {
+            foreach ([$firstInput, $secondInput] as $input) {
+                $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+                self::assertNotFalse($pair);
+                $pid = pcntl_fork();
+                self::assertNotSame(-1, $pid, 'pcntl_fork must start an independent meeting-action worker.');
+                if ($pid === 0) {
+                    fclose($pair[0]);
+                    DB::disconnect();
+                    DB::purge();
+                    DB::reconnect();
+                    fwrite($pair[1], "ready\n");
+                    if (fgets($pair[1]) === false) {
+                        exit(1);
+                    }
+                    try {
+                        $user = User::query()->findOrFail($userId);
+                        $result = app(CompleteSiteMeetingAction::class)->execute($user, $input);
+                        fwrite($pair[1], json_encode(['pid' => getmypid(), 'status' => $result['status']], JSON_THROW_ON_ERROR)."\n");
+                        fclose($pair[1]);
+                        exit(0);
+                    } catch (\Throwable) {
+                        fwrite($pair[1], json_encode(['pid' => getmypid(), 'status' => 'worker-error'], JSON_THROW_ON_ERROR)."\n");
+                        fclose($pair[1]);
+                        exit(1);
+                    }
+                }
+                fclose($pair[1]);
+                $workers[] = ['pid' => $pid, 'socket' => $pair[0]];
+            }
+
+            foreach ($workers as $worker) {
+                self::assertSame("ready\n", fgets($worker['socket']));
+            }
+            foreach ($workers as $worker) {
+                fwrite($worker['socket'], "go\n");
+            }
+            usleep(100000);
+            $blocker->commit();
+
+            $results = [];
+            foreach ($workers as $worker) {
+                $line = fgets($worker['socket']);
+                fclose($worker['socket']);
+                pcntl_waitpid($worker['pid'], $exitStatus);
+                self::assertSame(0, pcntl_wexitstatus($exitStatus));
+                $result = json_decode((string) $line, true, 512, JSON_THROW_ON_ERROR);
+                self::assertIsArray($result);
+                $results[] = $result;
+            }
+
+            return $results;
+        } finally {
+            foreach ($workers as $worker) {
+                if (is_resource($worker['socket'])) {
+                    fclose($worker['socket']);
+                }
+                $waitedPid = pcntl_waitpid($worker['pid'], $exitStatus, WNOHANG);
+                if ($waitedPid === 0) {
+                    posix_kill($worker['pid'], SIGTERM);
+                    pcntl_waitpid($worker['pid'], $exitStatus);
+                }
+            }
+            if ($blocker->transactionLevel() > 0) {
+                $blocker->rollBack();
+            }
+            DB::purge($connectionName);
+        }
+    }
+
+    private function fakePrivateEvidenceStore(): void
+    {
+        $this->app->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
+            /** @var array<string,string> */
+            private array $objects = [];
+
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                $path = $file->getRealPath();
+                $checksum = $path === false ? false : hash_file('sha256', $path);
+                if ($checksum === false) {
+                    throw new \RuntimeException('The synthetic upload could not be hashed.');
+                }
+
+                $contents = file_get_contents($path);
+                if ($contents === false) {
+                    throw new \RuntimeException('The synthetic upload could not be read.');
+                }
+                $this->objects[$objectVersionId] = $contents;
+
+                return new StoredEvidenceObjectVersion($objectVersionId, $checksum);
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                $contents = $this->objects[$objectVersionId] ?? null;
+                if (! is_string($contents) || ! hash_equals($expectedChecksumSha256, hash('sha256', $contents))) {
+                    return false;
+                }
+                $stream = fopen('php://temp', 'r+');
+                if ($stream === false) {
+                    return false;
+                }
+                fwrite($stream, $contents);
+                rewind($stream);
+
+                return $stream;
+            }
+
+            public function discardUncommitted(string $objectVersionId): void {}
+        });
+    }
+}

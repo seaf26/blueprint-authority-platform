@@ -1,10 +1,13 @@
-const { createHash, createHmac, randomBytes, timingSafeEqual } = require("node:crypto");
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 const SESSION_COOKIE = "__Host-blueprint-session";
 const CSRF_COOKIE = "blueprint-csrf";
 const AUTH_TRANSACTION_COOKIE = "__Host-blueprint-auth-transaction";
+/** @type {{ httpOnly: true, secure: true, sameSite: "lax", path: "/" }} */
 const sessionOptions = { httpOnly: true, secure: true, sameSite: "lax", path: "/" };
+/** @type {{ httpOnly: false, secure: true, sameSite: "strict", path: "/" }} */
 const csrfOptions = { httpOnly: false, secure: true, sameSite: "strict", path: "/" };
+/** @type {{ httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 600 }} */
 const authorizationTransactionOptions = { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 600 };
 
 function newOpaqueValue() { return randomBytes(32).toString("base64url"); }
@@ -21,23 +24,23 @@ function requestHasTrustedOrigin(request) { const origin = request.headers.get("
 function safeEqual(left, right) { return Buffer.byteLength(left) === Buffer.byteLength(right) && timingSafeEqual(Buffer.from(left), Buffer.from(right)); }
 function requestHasValidCsrf(request) { const cookie = readCookie(request.headers.get("cookie"), CSRF_COOKIE); const header = request.headers.get("x-csrf-token"); return Boolean(cookie && header && safeEqual(cookie, header)); }
 function pkceChallenge(verifier) { return createHash("sha256").update(verifier).digest("base64url"); }
-function sign(value, secret) { return createHmac("sha256", secret).update(value).digest("base64url"); }
-
-function newAuthorizationTransaction(secret, now = Date.now()) {
-  const state = newOpaqueValue(); const verifier = newOpaqueValue();
-  const payload = Buffer.from(JSON.stringify({ state, verifier, expiresAt: now + 600_000 })).toString("base64url");
-  return { state, verifier, challenge: pkceChallenge(verifier), cookieValue: `${payload}.${sign(payload, secret)}` };
+function authorizationCodePayload(clientId, redirectUri, code, verifier) {
+  return {
+    grant_type: "authorization_code",
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    code,
+    code_verifier: verifier,
+  };
 }
 
-function readAuthorizationTransaction(cookieValue, secret, now = Date.now()) {
-  if (!cookieValue) return null;
-  const [payload, signature, ...extra] = cookieValue.split(".");
-  if (!payload || !signature || extra.length > 0 || !safeEqual(signature, sign(payload, secret))) return null;
-  try {
-    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    if (typeof parsed.state !== "string" || typeof parsed.verifier !== "string" || parsed.state.length < 43 || parsed.verifier.length < 43 || !Number.isSafeInteger(parsed.expiresAt) || parsed.expiresAt <= now) return null;
-    return { state: parsed.state, verifier: parsed.verifier };
-  } catch { return null; }
+function newAuthorizationTransaction() {
+  const handle = newOpaqueValue(); const state = newOpaqueValue(); const verifier = newOpaqueValue();
+  return { handle, state, verifier, challenge: pkceChallenge(verifier) };
+}
+
+function readAuthorizationTransaction(cookieValue) {
+  return typeof cookieValue === "string" && /^[A-Za-z0-9_-]{43,128}$/.test(cookieValue) ? cookieValue : null;
 }
 
 function statesMatch(expected, actual) { return typeof expected === "string" && typeof actual === "string" && safeEqual(expected, actual); }
@@ -46,4 +49,23 @@ function clearedAuthorizationTransactionCookie() { return { name: AUTH_TRANSACTI
 function browserSessionPayload(authenticated) { return { authenticated }; }
 function internalBffPath(path) { return `/api/internal/bff/${path}`; }
 
-module.exports = { AUTH_TRANSACTION_COOKIE, CSRF_COOKIE, SESSION_COOKIE, authorizationTransactionCookie, browserSessionPayload, clearedAuthorizationTransactionCookie, clearedSessionCookies, internalBffPath, newAuthorizationTransaction, newOpaqueValue, pkceChallenge, readAuthorizationTransaction, readCookie, requestHasTrustedOrigin, requestHasValidCsrf, sessionCookies, statesMatch };
+export {
+  AUTH_TRANSACTION_COOKIE,
+  CSRF_COOKIE,
+  SESSION_COOKIE,
+  authorizationCodePayload,
+  authorizationTransactionCookie,
+  browserSessionPayload,
+  clearedAuthorizationTransactionCookie,
+  clearedSessionCookies,
+  internalBffPath,
+  newAuthorizationTransaction,
+  newOpaqueValue,
+  pkceChallenge,
+  readAuthorizationTransaction,
+  readCookie,
+  requestHasTrustedOrigin,
+  requestHasValidCsrf,
+  sessionCookies,
+  statesMatch,
+};

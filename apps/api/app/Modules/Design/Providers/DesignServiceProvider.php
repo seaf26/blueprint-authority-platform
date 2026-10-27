@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Modules\Design\Providers;
+
+use App\Modules\Design\Repositories\Contracts\ApprovedDesignRevisionReader;
+use App\Modules\Design\Repositories\Contracts\DesignAppointmentRepository;
+use App\Modules\Design\Repositories\Contracts\DesignCommentRepository;
+use App\Modules\Design\Repositories\Contracts\DesignDecisionRepository;
+use App\Modules\Design\Repositories\Contracts\DesignDependencyRepository;
+use App\Modules\Design\Repositories\Contracts\DesignDisciplineAssignmentRepository;
+use App\Modules\Design\Repositories\Contracts\DesignDisciplineFreezeRepository;
+use App\Modules\Design\Repositories\Contracts\DesignDrawingRepository;
+use App\Modules\Design\Repositories\Contracts\DesignDrawingRevisionRepository;
+use App\Modules\Design\Repositories\Contracts\DesignProjectDisciplineRepository;
+use App\Modules\Design\Repositories\Contracts\DesignTransmittalRepository;
+use App\Modules\Design\Repositories\Eloquent\EloquentApprovedDesignRevisionReader;
+use App\Modules\Design\Repositories\Eloquent\EloquentDesignAppointmentRepository;
+use App\Modules\Design\Repositories\Eloquent\EloquentDesignCommentRepository;
+use App\Modules\Design\Repositories\Eloquent\EloquentDesignDecisionRepository;
+use App\Modules\Design\Repositories\Eloquent\EloquentDesignDependencyRepository;
+use App\Modules\Design\Repositories\Eloquent\EloquentDesignDisciplineAssignmentRepository;
+use App\Modules\Design\Repositories\Eloquent\EloquentDesignDisciplineFreezeRepository;
+use App\Modules\Design\Repositories\Eloquent\EloquentDesignDrawingRepository;
+use App\Modules\Design\Repositories\Eloquent\EloquentDesignDrawingRevisionRepository;
+use App\Modules\Design\Repositories\Eloquent\EloquentDesignProjectDisciplineRepository;
+use App\Modules\Design\Repositories\Eloquent\EloquentDesignTransmittalRepository;
+use App\Modules\Design\Services\EloquentDesignAppointmentLookup;
+use App\Modules\IdentityAccess\Appointments\DesignAppointmentLookup;
+use Illuminate\Support\ServiceProvider;
+
+final class DesignServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->bind(DesignAppointmentRepository::class, EloquentDesignAppointmentRepository::class);
+        $this->app->bind(ApprovedDesignRevisionReader::class, EloquentApprovedDesignRevisionReader::class);
+        $this->app->bind(DesignTransmittalRepository::class, EloquentDesignTransmittalRepository::class);
+        $this->app->bind(DesignDisciplineAssignmentRepository::class, EloquentDesignDisciplineAssignmentRepository::class);
+        $this->app->bind(DesignDependencyRepository::class, EloquentDesignDependencyRepository::class);
+        $this->app->bind(DesignDecisionRepository::class, EloquentDesignDecisionRepository::class);
+        $this->app->bind(DesignDisciplineFreezeRepository::class, EloquentDesignDisciplineFreezeRepository::class);
+        $this->app->bind(DesignCommentRepository::class, EloquentDesignCommentRepository::class);
+        $this->app->bind(DesignDrawingRepository::class, EloquentDesignDrawingRepository::class);
+        $this->app->bind(DesignDrawingRevisionRepository::class, EloquentDesignDrawingRevisionRepository::class);
+        $this->app->bind(DesignProjectDisciplineRepository::class, EloquentDesignProjectDisciplineRepository::class);
+        $this->app->bind(DesignAppointmentLookup::class, EloquentDesignAppointmentLookup::class);
+    }
+}

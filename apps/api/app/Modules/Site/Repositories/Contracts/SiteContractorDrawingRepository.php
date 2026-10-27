@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Modules\Site\Repositories\Contracts;
+
+use App\Modules\Site\DTOs\SiteContractorDrawingSnapshot;
+use Illuminate\Support\Carbon;
+
+interface SiteContractorDrawingRepository
+{
+    public function drawingForUpdate(string $drawingId): ?SiteContractorDrawingSnapshot;
+
+    /** @return list<object> Only current approved-for-field drawings for the exact contract revision. */
+    public function approvedForFieldForContract(string $contractId, int $contractBusinessVersion): array;
+
+    /** @return list<object> Submitted drawings for the exact current Contract revision. */
+    public function submittedForReviewForContract(string $contractId, int $contractBusinessVersion): array;
+
+    public function commandForUpdate(string $commandId): ?object;
+
+    /** @param array<string,mixed> $drawing */
+    public function createDrawing(array $drawing): void;
+
+    /** @param array<string,mixed> $receipt */
+    public function createCommand(array $receipt): void;
+
+    public function approveForField(SiteContractorDrawingSnapshot $drawing, string $reviewerAccountId, string $reason, Carbon $at): bool;
+
+    /** @param array<string,mixed> $audit */
+    public function appendAudit(array $audit): void;
+
+    /** @param array<string,mixed> $message */
+    public function appendOutboxMessage(array $message): void;
+}

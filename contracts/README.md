@@ -1,6 +1,6 @@
 # Shared contracts
 
-These files define versioned shared vocabulary and labelled synthetic fixtures. The PL-01 inventory does not certify runtime behavior or owner acceptance, and the contracts do not authorise any phase workflow. The current public-contract index is nine OpenAPI documents with 68 operations; the older eight-document wording was stale.
+These files define versioned shared vocabulary and labelled synthetic fixtures. The PL-01 inventory does not certify runtime behavior or owner acceptance, and the contracts do not authorise any phase workflow. The current public-contract index is nine OpenAPI documents with 128 aggregate operations; the older eight-document wording was stale.
 
 `coverage/pl-01-source-index.json` is a committed source snapshot of the approved 105-story, 436-criterion, 26-decision, 75-task, 10-gate handoff inventory. `coverage/pl-01-coverage.json` is its conservative requirements-to-evidence map. Its 66 partial criteria cite exact accepted synthetic assertions; 364 are missing, four unresolved, and two outside PL-01 contract scope. Every partial, missing, or unresolved criterion retains a specific gap. Eleven baseline evidence records remain pinned to their original accepted revision; the added Controlled Evidence record separately pins the accepted `085fb04733caabc55e8a9dd9b52336cb5c4a9d98` revision, both semantic and fixture schemas, fixture, test and verification hashes. The two criteria citing both old workflow and new Controlled Evidence proof retain their legacy criterion-level `evidenceRevision` marker; each evidence record's own revision is authoritative. The 18 Controlled Evidence criterion mappings remain proposed pending Seaf's review of this exact refresh. Broader accepted recovery/hold proof is explicitly awaiting criterion mapping. The validator checks source IDs and text, exact per-evidence revision/artifact/assertion locators, decision-link authority, bounded residual next work, gap ownership, and map drift while explicitly refusing to infer provider/runtime behavior or owner acceptance. `docs/contracts/shared-entity-map.mmd` is a conceptual ownership and reference map with partial definitions, not an implemented database ERD.
 
@@ -139,13 +139,13 @@ non-human deadline and breach facts. It carries evaluation provenance, exact
 source business version/scope/times and causation, without fictional human role
 or grant attribution. `communications.fixture.json` consumes the validated Site
 fixture and copies its human-v2 example with the complete evidence pin. It holds
-recipient-free intents, a supplied synthetic Resident Engineer route and private
+recipient-free intents, a supplied synthetic Consultant Site Engineer route and private
 named notice, plus unresolved Owner routes that cannot yield a recipient. Current
 Site facts and operation time control the modeled access projections; notice
 read state does not complete its source action. The persisted notice has a
 causal timestamp, and a current grant may retain historical read access after
 source completion while the pending prompt is suppressed. The prompt requires
-the supplied Resident Engineer's `site.ir.assign` capability for this example;
+the currently assigned Consultant Site Engineer's `site.ir.claim` capability for this example;
 it does not authorize or execute that Site command. Ambiguous active assignments
 fail validation. Stable notice/channel/attempt
 identities and separate Reporting/Communications checkpoints distinguish in-app

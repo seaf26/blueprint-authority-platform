@@ -8,4 +8,13 @@ final class DenyingProjectReadReferenceReader implements ProjectReadReferenceRea
     {
         return null;
     }
+
+    /**
+     * @param  list<string>  $projectIds
+     * @return list<ProjectReadReference>
+     */
+    public function listAfter(array $projectIds, ?string $projectId, int $limit): array
+    {
+        return [];
+    }
 }

@@ -7,7 +7,11 @@ use Illuminate\Support\Carbon;
 
 final readonly class IssueScopedAccessGrant
 {
-    /** @param list<string> $permissionIds */
+    /**
+     * @param  list<string>  $permissionIds
+     * @param  array<string,mixed>  $context
+     * @param  array<string,list<string>>  $restrictions
+     */
     public function __construct(
         public string $id,
         public string $customerAccountId,
@@ -17,5 +21,7 @@ final readonly class IssueScopedAccessGrant
         public Carbon $effectiveFrom,
         public Carbon $effectiveUntil,
         public string $actorCustomerAccountId,
+        public array $context,
+        public array $restrictions,
     ) {}
 }

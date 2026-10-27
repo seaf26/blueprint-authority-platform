@@ -6,7 +6,11 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** @property list<string> $permission_ids */
+/**
+ * @property list<string> $permission_ids
+ * @property array<string, mixed>|null $context
+ * @property array<string, mixed>|null $restrictions
+ */
 final class ScopedAccessGrant extends Model
 {
     use HasUuids;
@@ -23,6 +27,8 @@ final class ScopedAccessGrant extends Model
     {
         return [
             'permission_ids' => 'array',
+            'context' => 'array',
+            'restrictions' => 'array',
             'effective_from' => 'immutable_datetime',
             'effective_until' => 'immutable_datetime',
             'revoked_at' => 'immutable_datetime',

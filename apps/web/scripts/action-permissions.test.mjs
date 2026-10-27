@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import permissions from "../src/lib/action-permissions.js";
-
-const { canUseAuthoritativeAction } = permissions;
+import { canUseAuthoritativeAction } from "../src/lib/action-permissions.js";
 
 const actions = [
   "shop.submit",

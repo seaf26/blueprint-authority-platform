@@ -1,0 +1,10 @@
+# Task 038 — Verification
+
+- **State:** Implemented locally; candidate API shape awaits Seaf's review. The parent Design/runtime tasks remain in progress.
+- **API:** Added `GET /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions`. Every request rechecks project access and active Design discipline visibility. The read merges open reservations with attached revisions, ordered by creation time. Inaccessible projects, drawings, and disciplines return the same 404. Responses include immutable FileVersion IDs only; no EvidenceRef, checksum, locator, or bytes.
+- **Dashboard:** Added a revision-history view linked from the drawing register. The Next.js server uses the opaque server-side session, validates project/drawing identity and each response row, and only passes allowlisted fields to the page.
+- **Red/green evidence:** The new API feature test first failed with 405 because the GET route did not exist, then passed after implementation. The frontend data test first failed because the server-session data loader was not exported, then passed after implementation.
+- **Checks passed:** `php artisan test` — 125 tests / 513 assertions; Pint; PHPStan (0 errors); web foundation tests (21); web typecheck; Next.js production build; contract validation; OpenAPI lint (9 documents); Design contract validator; changed-file Biome checks other than the known `server-only` dependency warning in `bff.ts`; and `git diff --check`.
+- **Known warnings:** OpenAPI lint still reports the existing health-operation missing-4XX warning. The installed Redocly CLI reports Node.js 20 deprecation/update notices. Biome continues to flag the pre-existing `server-only` package declaration in `bff.ts`; import sorting and formatting pass.
+- **Not verified:** Tests use SQLite, not MySQL. No authenticated browser/API run was available in this workcopy. The new route and response shape remain proposed; no upload, file access, Autodesk viewing, review, sign-off, or freeze behavior is implemented here.
+- **Release boundary:** No commit, push, merge, provider activation, or deployment was performed.

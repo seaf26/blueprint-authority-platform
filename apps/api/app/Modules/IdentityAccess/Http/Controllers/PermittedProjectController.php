@@ -7,6 +7,8 @@ use App\Models\User;
 use App\Modules\IdentityAccess\Projects\ProjectReadReference;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\IdentityAccess\Services\PermittedProjectAccess;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -17,15 +19,30 @@ final class PermittedProjectController extends Controller
         Request $request,
         string $projectId,
         CurrentCustomerAuthority $authority,
+        PermittedProjectAccess $projectAccess,
         ProjectReadReferenceReader $projects,
     ): JsonResponse {
         $user = $request->user();
-        $project = $user instanceof User && $authority->canReadProject($user, $projectId)
-            ? $projects->find($projectId)
-            : null;
+        if (! $user instanceof User) {
+            return $this->unsupportedPrincipal();
+        }
 
-        if ($project === null) {
-            return $this->notFound();
+        try {
+            $selectors = $projectAccess->selectors($request->query(), false);
+            if (isset($selectors['error'])) {
+                return $this->invalidRequest($selectors['error']);
+            }
+
+            if ($authority->customerAccountFor($user) === null) {
+                return $this->unsupportedPrincipal();
+            }
+
+            $project = $projects->find($projectId);
+            if ($project === null || ! $projectAccess->allows($user, $project, $selectors)) {
+                return $this->notFound();
+            }
+        } catch (QueryException) {
+            return $this->sourceUnavailable();
         }
 
         return response()->json([
@@ -36,6 +53,36 @@ final class PermittedProjectController extends Controller
                 'source_version' => $project->recordVersion,
             ],
         ]);
+    }
+
+    private function unsupportedPrincipal(): JsonResponse
+    {
+        return response()->json([
+            'error' => ['code' => 'UNSUPPORTED_PRINCIPAL', 'message' => 'This principal is not supported.', 'retryable' => false],
+            'meta' => ['correlation_id' => (string) Str::uuid(), 'data_as_of' => now()->toIso8601String(), 'source_version' => 1],
+        ], 403);
+    }
+
+    /** @param array{field:string,code:string} $fieldError */
+    private function invalidRequest(array $fieldError): JsonResponse
+    {
+        return response()->json([
+            'error' => [
+                'code' => 'INVALID_REQUEST',
+                'message' => 'Request is invalid.',
+                'retryable' => false,
+                'field_errors' => [$fieldError],
+            ],
+            'meta' => ['correlation_id' => (string) Str::uuid(), 'data_as_of' => now()->toIso8601String(), 'source_version' => 1],
+        ], 400);
+    }
+
+    private function sourceUnavailable(): JsonResponse
+    {
+        return response()->json([
+            'error' => ['code' => 'SOURCE_UNAVAILABLE', 'message' => 'Required source is unavailable.', 'retryable' => true],
+            'meta' => ['correlation_id' => (string) Str::uuid(), 'data_as_of' => now()->toIso8601String(), 'source_version' => 1],
+        ], 503);
     }
 
     private function notFound(): JsonResponse

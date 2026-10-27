@@ -1,9 +1,12 @@
-name: Proposed foundation checks
+name: PL-10 shared contract and integration gates
 
 on:
   pull_request:
   push:
     branches: ["feature/**", "bug/**"]
+
+permissions:
+  contents: read
 
 jobs:
   api:
@@ -54,6 +57,30 @@ jobs:
           QUEUE_CONNECTION: redis
           REDIS_HOST: 127.0.0.1
           REDIS_PORT: 6379
+      # These deterministic fixtures cover organization/project/grant scope,
+      # exact versions and record states, transactional outbox writes, and
+      # optimistic-concurrency paths. The MySQL service is required: SQLite is
+      # not evidence of MySQL transaction or locking behaviour.
+      - run: >-
+          php artisan test
+          tests/Feature/FoundationBootstrapTest.php
+          tests/Feature/Projects/ProjectReadRuntimeTest.php
+          tests/Feature/IdentityAccess/ScopedAccessTest.php
+          tests/Feature/ControlledEvidence/FileVersionMetadataRepositoryTest.php
+          tests/Feature/Design/DesignDrawingRegistrationTest.php
+          tests/Feature/Design/DesignTransmittalTest.php
+          tests/Feature/Tender/TenderPackagePublicationTest.php
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: blueprint_authority_test
+          DB_USERNAME: root
+          DB_PASSWORD: ""
+          CACHE_STORE: redis
+          QUEUE_CONNECTION: redis
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: 6379
 
   contracts:
     runs-on: ubuntu-latest
@@ -66,8 +93,9 @@ jobs:
           cache-dependency-path: contracts/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --prefix contracts
       - run: npm audit --audit-level=moderate --prefix contracts
-      - run: node --test contracts/scripts/validate-contracts.test.mjs
+      - run: node --test contracts/scripts/validate-contracts.test.mjs contracts/scripts/validate-ci-gates.test.mjs contracts/scripts/validate-phase-integration.test.mjs
       - run: node contracts/scripts/validate-contracts.mjs
+      - run: npm run lint:openapi --prefix contracts
 
   web:
     runs-on: ubuntu-latest

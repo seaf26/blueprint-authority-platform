@@ -24,7 +24,24 @@ test("site fixture derives approved A/B, correction C, one D NCR, and explicit N
   assert.deepEqual(validateSiteContracts(), []);
 });
 
-test("IR intake fails closed on missing handover party, wrong contract, ineligible drawing, revoked grant, and missing assignment", () => {
+test("manual NCR evidence OpenAPI uses one unambiguous path with method-specific evidence IDs", () => {
+  const openApi = readFileSync(new URL("../openapi/phases/site.yaml", import.meta.url), "utf8");
+  const evidencePath = "/contracts/{contractId}/site/ncrs/{ncrId}/evidence/{kind}/{evidenceId}";
+  const pathStart = openApi.indexOf(`  ${evidencePath}:`);
+  assert.notEqual(pathStart, -1);
+  const pathItem = openApi.slice(pathStart, openApi.indexOf("\n  /", pathStart + 1));
+  assert.match(pathItem, /\n    get:/);
+  assert.match(pathItem, /\n    post:/);
+  assert.match(pathItem, /name: evidenceId[\s\S]*exact contract-scoped FileVersion ID/);
+  assert.match(pathItem, /name: evidenceId[\s\S]*target NCR, Contractor response, or Consultant decision record/);
+  assert.doesNotMatch(pathItem, /name: (?:fileVersionId|recordId)/);
+  const aggregate = readFileSync(new URL("../openapi/v1.yaml", import.meta.url), "utf8");
+  assert.match(aggregate, /\/contracts\/\{contractId\}\/site\/ncrs\/\{ncrId\}\/evidence\/\{kind\}\/\{evidenceId\}:/);
+  assert.match(aggregate, /\$ref: '\.\/phases\/site\.yaml#\/paths\/~1contracts~1\{contractId\}~1site~1ncrs~1\{ncrId\}~1evidence~1\{kind\}~1\{evidenceId\}'/);
+  assert.doesNotMatch(aggregate, /site\/ncrs\/\{ncrId\}\/evidence\/\{kind\}\/\{fileVersionId\}/);
+});
+
+test("IR intake fails closed on missing handover party, wrong contract, ineligible drawing, or revoked grant", () => {
   for (const change of [
     (f) => { f.facts.handover.signers = f.facts.handover.signers.slice(0, 2); },
     (f) => { f.facts.handover.signers[1].handoverVersion = 2; },
@@ -33,9 +50,9 @@ test("IR intake fails closed on missing handover party, wrong contract, ineligib
     (f) => { f.facts.executionAppointment.status = "ended"; },
     (f) => { f.transitions.find((t) => t.id === "SITE-IR-SUBMIT").inputs.command.contractId = f.ids.otherContractId; },
     (f) => { f.facts.drawings[0].fieldEligible = false; },
-    (f) => { f.facts.grants.find((g) => g.id === f.ids.siteEngineerGrantId).status = "revoked"; },
-    (f) => { f.facts.assignments = []; }
+    (f) => { f.facts.grants.find((g) => g.id === f.ids.siteEngineerGrantId).status = "revoked"; }
   ]) assert.ok(errorsFor(change).some((error) => error.includes("derived outcome is denied")));
+  assert.ok(!errorsFor((f) => { f.facts.assignments = []; }).some((error) => error.includes("SITE-IR-SUBMIT: derived outcome is denied")));
 });
 
 test("grade decision requires a reason for B/C/D and warns when location presence is missing", () => {
@@ -64,6 +81,20 @@ test("unreleased predecessor prevents dependent assignment and grading without a
   for (const id of ["SITE-DEPENDENT-ASSIGN", "SITE-DEPENDENT-GRADE"]) {
     assert.ok(errorsFor((f) => { f.transitions.find((t) => t.id === id).expected.outcome = "committed"; }).some((e) => e.includes("derived outcome is denied")));
   }
+});
+
+test("available consultant Site Engineer can claim an open submitted IR; first active claim wins", () => {
+  const target = "30000000-0000-0000-0000-000000000007";
+  assert.ok(errorsFor((f) => { f.facts.records.find((r) => r.ref.recordId === target).predecessorIrId = undefined; }).some((e) => e.includes("derived outcome is committed")));
+  assert.ok(errorsFor((f) => {
+    f.facts.records.find((r) => r.ref.recordId === target).predecessorIrId = undefined;
+    f.facts.assignments.push({ irId: target, inspectorId: "50000000-0000-0000-0000-000000000002", projectId: f.facts.project.id, discipline: "Structural", status: "active", contractId: f.facts.contract.ref.recordId, inspectorCompanyId: f.facts.executionAppointment.consultantCompanyId });
+  }).length === 0);
+  assert.ok(errorsFor((f) => {
+    f.facts.records.find((r) => r.ref.recordId === target).predecessorIrId = undefined;
+    f.transitions.find((t) => t.id === "SITE-DEPENDENT-ASSIGN").expected.outcome = "committed";
+    f.facts.grants.find((g) => g.id === "60000000-0000-0000-0000-000000000006").roleId = "resident-engineer";
+  }).some((error) => error.includes("SITE-DEPENDENT-ASSIGN: derived outcome is denied")));
 });
 
 test("NCR closure is explicit and never emits accepted quantity", () => {
@@ -139,10 +170,6 @@ test("a new grade key after a completed decision cannot create a second NCR", ()
   assert.ok(errorsFor((f) => { f.completedCommands[0].target = structuredClone(f.transitions.find((t) => t.id === "SITE-GRADE-D").inputs.command.target); }).some((e) => e.includes("SITE-GRADE-D: derived outcome is denied")));
 });
 
-test("unresolved assignment authority never commits merely because no predecessor blocks it", () => {
-  assert.deepEqual(errorsFor((f) => { delete f.facts.records.find((r) => r.ref.recordId.endsWith("0007")).predecessorIrId; }), []);
-});
-
 test("grade decision is an immutable distinct ref with actor, time, source drawing and exact evidence", () => {
   for (const change of [
     (f) => { f.facts.gradeDecisions[0].actorId = f.facts.records[0].submittedByActorId; },
@@ -190,29 +217,120 @@ test("public OpenAPI selectors accept exact FileVersion IDs and reject internal 
     const output = join(directory, "site.json");
     execFileSync(process.execPath, ["./node_modules/@redocly/cli/bin/cli.js", "bundle", "openapi/phases/site.yaml", "--output", output], { cwd: new URL("..", import.meta.url), stdio: "pipe" });
     const document = JSON.parse(readFileSync(output, "utf8"));
+    assert.ok(document.paths["/site/inspection-requests/{inspectionRequestId}/grades"].post.responses["404"]);
+    assert.ok(document.paths["/site/daily-reports/{dailyReportId}/commands:revise"]?.post);
     const ajv = new Ajv2020({ strict: false, allErrors: true });
     addFormats(ajv);
     const validate = (name, value) => ajv.compile({ $schema: "https://json-schema.org/draft/2020-12/schema", components: { schemas: document.components.schemas }, $ref: `#/components/schemas/${name}` })(value);
+    assert.equal(validate("UploadDailyProgressReportPhoto", { file: "synthetic-image" }), false);
+    assert.equal(validate("UploadDailyProgressReportPhoto", { file: "synthetic-image", businessVersion: 2 }), true);
+    assert.equal(validate("UploadDailyProgressReportPhoto", { file: "synthetic-image", businessVersion: 0 }), false);
+    const dailyReportRevision = {
+      reportId: "81000000-0000-0000-0000-000000000001",
+      contractId: "82000000-0000-0000-0000-000000000001",
+      reportDate: "2026-10-27",
+      weather: "Clear and dry",
+      labourCount: 12,
+      equipment: [],
+      completedActivities: [],
+      ongoingActivities: [],
+      issues: [],
+      delays: [],
+      photoFileVersionIds: [],
+      issue: true,
+      correctionReason: "Corrected labour count after reconciliation.",
+    };
+    assert.equal(validate("ReviseDailyProgressReportCommand", dailyReportRevision), true);
+    assert.equal(validate("ReviseDailyProgressReportCommand", { ...dailyReportRevision, correctionReason: " \t " }), false);
     const fixture = readFixture();
     const command = fixture.transitions[0].inputs.command;
     const submit = { target: command.target, contractId: command.contractId, evidenceFileVersionIds: command.evidenceRefs.map((ref) => ref.fileVersionId), workItemRef: command.workItemRef, locationGrid: command.locationGrid, activity: command.activity, discipline: command.discipline, inspectionType: command.inspectionType, drawingRef: command.drawingRef };
     assert.equal(validate("SubmitInspectionRequestCommand", submit), true);
     for (const privateField of ["objectVersionId", "checksumSha256", "inputFingerprint", "actorId", "companyId", "grantId"]) assert.equal(validate("SubmitInspectionRequestCommand", { ...submit, [privateField]: "forged" }), false);
-    const gradeCommand = fixture.transitions.find((item) => item.id === "SITE-GRADE-B").inputs.command;
-    const grade = { target: gradeCommand.target, contractId: command.contractId, evidenceFileVersionIds: gradeCommand.evidenceRefs.map((ref) => ref.fileVersionId), grade: "B", reason: "Minor repair" };
-    assert.equal(validate("GradeInspectionCommand", grade), true);
-    assert.equal(validate("GradeInspectionCommand", { ...grade, reason: undefined }), false);
-    assert.equal(validate("GradeInspectionCommand", { ...grade, grade: "A", reason: undefined }), true);
+    const gradeCommand = fixture.transitions.find((item) => item.id === "SITE-GRADE-C").inputs.command;
+    const drawing = gradeCommand.evidenceRefs.find((ref) => ref.owningBusinessVersion.recordType === "shop-drawing");
+    const photo = gradeCommand.evidenceRefs.find((ref) => ref.owningBusinessVersion.recordType === "inspection-evidence");
+    const grade = { target: gradeCommand.target, contractId: command.contractId, drawingRef: drawing.owningBusinessVersion, inspectionPhotoFileVersionIds: [photo.fileVersionId], grade: "C", reason: "Correction required" };
+    assert.equal(validate("GradeCInspectionCommand", grade), true);
+    assert.equal(validate("GradeCInspectionCommand", { ...grade, reason: undefined }), false);
+    assert.equal(validate("GradeCInspectionCommand", { ...grade, grade: "A" }), false);
+    assert.equal(validate("GradeCInspectionCommand", { ...grade, actorId: "forged" }), false);
     assert.equal(validate("CloseNcrCommand", { target: fixture.transitions.at(-1).inputs.command.target, contractId: command.contractId, evidenceFileVersionIds: submit.evidenceFileVersionIds, reason: "Reviewed" }), true);
     const submitExample = document.paths["/site/inspection-requests"].post.requestBody.content["application/json"].examples.syntheticSubmit.value;
-    const gradeExample = document.paths["/site/inspection-requests/{inspectionRequestId}/grades"].post.requestBody.content["application/json"].examples.syntheticGradeB.value;
+    const gradeExample = document.paths["/site/inspection-requests/{inspectionRequestId}/grades"].post.requestBody.content["application/json"].examples.syntheticGradeC.value;
     const closeExample = document.paths["/site/ncrs/{ncrId}/closure"].post.requestBody.content["application/json"].examples.syntheticClose.value;
     const resultExample = document.components.responses.CommandAccepted.content["application/json"].examples.syntheticGradeB.value;
     assert.equal(validate("SubmitInspectionRequestCommand", submitExample), true);
-    assert.equal(validate("GradeInspectionCommand", gradeExample), true);
-    assert.deepEqual(gradeExample.evidenceFileVersionIds, grade.evidenceFileVersionIds);
+    assert.equal(validate("GradeCInspectionCommand", gradeExample), true);
+    assert.equal(validate("GradeDInspectionCommand", { ...gradeExample, grade: "D" }), true);
+    assert.equal(validate("GradeDInspectionCommand", { ...gradeExample, grade: "D", severity: "critical" }), false);
+    assert.equal(gradeExample.inspectionPhotoFileVersionIds.length, 1);
     assert.equal(validate("CloseNcrCommand", closeExample), true);
     assert.equal(validate("CommandResult", resultExample), true);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("Contractor drawing OpenAPI covers private proposal upload, scoped reads, submission, and approval", () => {
+  const directory = mkdtempSync(join(tmpdir(), "site-contractor-drawing-contract-"));
+  try {
+    const output = join(directory, "site.json");
+    execFileSync(process.execPath, ["./node_modules/@redocly/cli/bin/cli.js", "bundle", "openapi/phases/site.yaml", "--output", output], {
+      cwd: new URL("..", import.meta.url),
+      stdio: "pipe",
+    });
+    const document = JSON.parse(readFileSync(output, "utf8"));
+    const uploadPath = "/contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence";
+    assert.ok(document.paths[uploadPath]?.post, "proposal-bound PDF upload must be public contract coverage");
+    const aggregateOutput = join(directory, "aggregate.json");
+    execFileSync(process.execPath, ["./node_modules/@redocly/cli/bin/cli.js", "bundle", "openapi/v1.yaml", "--output", aggregateOutput], {
+      cwd: new URL("..", import.meta.url),
+      stdio: "pipe",
+    });
+    const aggregate = JSON.parse(readFileSync(aggregateOutput, "utf8"));
+    assert.ok(aggregate.paths[uploadPath]?.post, "proposal-bound PDF upload must be registered in the aggregate OpenAPI document");
+    for (const path of [
+      "/contracts/{contractId}/site/contractor-drawing-options",
+      "/contracts/{contractId}/site/contractor-drawings/review-queue",
+      "/contracts/{contractId}/site/contractor-drawings/{drawingId}",
+      "/site/contractor-drawings",
+      "/site/contractor-drawings/{drawingId}/commands:review",
+    ])
+      assert.ok(document.paths[path], `missing Contractor drawing contract path ${path}`);
+
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    addFormats(ajv);
+    const validate = (name, value) =>
+      ajv.compile({
+        $schema: "https://json-schema.org/draft/2020-12/schema",
+        components: { schemas: document.components.schemas },
+        $ref: `#/components/schemas/${name}`,
+      })(value);
+    const fixture = readFixture();
+    const drawing = fixture.facts.drawings[0];
+    const target = { recordType: "shop-drawing", recordId: "20000000-0000-0000-0000-000000000099", businessVersion: 1 };
+    const designRevisionRef = {
+      recordType: "design-drawing-revision",
+      recordId: "31000000-0000-0000-0000-000000000001",
+      businessVersion: 1,
+    };
+    const submit = {
+      target,
+      contractId: fixture.facts.contract.ref.recordId,
+      designRevisionRef,
+      fileVersionId: drawing.evidence.fileVersionId,
+      discipline: drawing.discipline,
+      drawingNumber: "S-101",
+      title: "Footing layout",
+    };
+    assert.equal(validate("SubmitContractorDrawingCommand", submit), true);
+    for (const privateField of ["objectVersionId", "storageKey", "actorId", "companyId", "ownerVersion"])
+      assert.equal(validate("SubmitContractorDrawingCommand", { ...submit, [privateField]: "forged" }), false);
+    const approval = { target, decision: "approved-for-field", reason: "Current source reviewed for field use." };
+    assert.equal(validate("ApproveContractorDrawingCommand", approval), true);
+    assert.equal(validate("ApproveContractorDrawingCommand", { ...approval, decision: "rejected" }), false);
+    assert.equal(validate("ApproveContractorDrawingCommand", { ...approval, actorId: "forged" }), false);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

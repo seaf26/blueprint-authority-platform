@@ -56,3 +56,16 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Tender financial-envelope key
+
+Financial bid uploads use a dedicated AES-256-GCM key and fail closed when it is
+missing or invalid. Set `TENDER_FINANCIAL_ENVELOPE_KEY` to the base64 encoding of
+exactly 32 random bytes through the local environment or deployment secret
+manager. Keep the value out of source control, logs, and screenshots; do not
+reuse `APP_KEY`. The repository's `.env.example` intentionally leaves it empty.
+
+The application does not generate or rotate this key. Define key backup,
+rotation, and authorized opening procedures before enabling official Tender
+opening; the opening and decryption path remains disabled until those controls
+are reviewed.

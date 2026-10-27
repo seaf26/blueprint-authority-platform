@@ -14,5 +14,12 @@ final readonly class ScopedAccessRequest
         public ScopedGrantScope $scope,
         public AppointmentRequirement $appointmentRequirement,
         public Carbon $at,
+        /** @var list<string>|null */
+        public ?array $allowedRoleIds = null,
+        public ?string $phase = null,
+        public ?string $discipline = null,
+        /** @var list<string>|null */
+        public ?array $designDisciplines = null,
+        public ?string $recordState = null,
     ) {}
 }

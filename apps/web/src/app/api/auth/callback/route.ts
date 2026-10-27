@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { authorizationCodeTokens, authorizationTransactionFrom, clearedAuthorizationTransactionCookie, createSession, newOpaqueValue, sessionCookies, statesMatch } from "@/server/auth/bff";
+import { authorizationCodeTokens, authorizationTransactionFrom, clearedAuthorizationTransactionCookie, consumeAuthorizationTransactionForCallback, createSession, newOpaqueValue, sessionCookies } from "@/server/auth/bff";
 
 function callbackFailure(error: string): NextResponse {
   const response = NextResponse.json({ error }, { status: 403 });
@@ -10,14 +10,17 @@ function callbackFailure(error: string): NextResponse {
 }
 
 export async function GET(request: Request) {
-  const transaction = authorizationTransactionFrom(request);
+  const transactionHandle = authorizationTransactionFrom(request);
   const url = new URL(request.url);
   const state = url.searchParams.get("state");
   const code = url.searchParams.get("code");
 
-  if (!transaction || !code || !statesMatch(transaction.state, state)) return callbackFailure("invalid_state");
+  if (!transactionHandle || !code || !state) return callbackFailure("invalid_state");
 
-  const tokens = await authorizationCodeTokens(code, transaction.verifier);
+  const verifier = await consumeAuthorizationTransactionForCallback(transactionHandle, state);
+  if (!verifier) return callbackFailure("invalid_state");
+
+  const tokens = await authorizationCodeTokens(code, verifier);
   if (!tokens) return callbackFailure("invalid_callback");
 
   const session = newOpaqueValue();

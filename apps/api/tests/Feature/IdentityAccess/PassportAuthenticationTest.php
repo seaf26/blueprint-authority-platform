@@ -100,7 +100,7 @@ class PassportAuthenticationTest extends TestCase
     public function test_project_path_requires_a_current_database_grant_and_hides_denials(): void
     {
         $this->app->instance(ProjectReadReferenceReader::class, new InMemoryProjectReadReferenceReader([
-            self::PROJECT_ID => new ProjectReadReference(self::PROJECT_ID, 'Synthetic Project', 3),
+            self::PROJECT_ID => new ProjectReadReference(self::PROJECT_ID, 'Synthetic Project', 3, self::COMPANY_ID, 'fixture-active'),
         ]));
 
         $user = $this->mappedUser();
@@ -114,6 +114,12 @@ class PassportAuthenticationTest extends TestCase
             'company_id' => self::COMPANY_ID,
             'role_id' => 'project-reader',
             'permission_ids' => ['project.read'],
+            'context' => [],
+            'restrictions' => [
+                'phases' => ['ALL_PHASES'],
+                'disciplines' => ['ALL_DISCIPLINES'],
+                'recordStates' => ['ALL_RECORD_STATES'],
+            ],
             'scope_kind' => 'project',
             'scope_company_id' => null,
             'scope_project_id' => self::PROJECT_ID,
@@ -133,14 +139,24 @@ class PassportAuthenticationTest extends TestCase
             ->assertJsonPath('data.label', 'Synthetic Project')
             ->assertJsonPath('data.record_version', 3);
 
+        $grant->forceFill(['restrictions' => [
+            'phases' => ['Design'],
+            'disciplines' => ['Architectural'],
+            'recordStates' => ['ALL_RECORD_STATES'],
+        ]])->save();
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID)->assertNotFound();
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'?phase=Design&discipline=Structural')->assertNotFound();
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'?phase=Design&discipline=Architectural')->assertOk();
+
         $customerAccount = CustomerAccount::query()->findOrFail(self::CUSTOMER_ACCOUNT_ID);
         $customerAccount->forceFill(['status' => 'inactive'])->save();
-        $this->getJson('/api/v1/projects/'.self::PROJECT_ID)->assertNotFound();
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID)->assertForbidden();
         $customerAccount->forceFill(['status' => 'active'])->save();
 
         $company = Company::query()->findOrFail(self::COMPANY_ID);
         $company->forceFill(['status' => 'inactive'])->save();
-        $this->getJson('/api/v1/projects/'.self::PROJECT_ID)->assertNotFound();
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID)->assertForbidden();
         $company->forceFill(['status' => 'active'])->save();
 
         $grant->forceFill(['status' => 'revoked', 'revoked_at' => now()])->save();
@@ -188,5 +204,14 @@ final class InMemoryProjectReadReferenceReader implements ProjectReadReferenceRe
     public function find(string $projectId): ?ProjectReadReference
     {
         return $this->projects[$projectId] ?? null;
+    }
+
+    /**
+     * @param  list<string>  $projectIds
+     * @return list<ProjectReadReference>
+     */
+    public function listAfter(array $projectIds, ?string $projectId, int $limit): array
+    {
+        return [];
     }
 }

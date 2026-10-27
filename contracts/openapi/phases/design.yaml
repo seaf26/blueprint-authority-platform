@@ -6,12 +6,358 @@ info:
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
-  description: Proposed Design wire contract for modeled issue, receipt, comment response/closure, sign-off, CEO approval/rejection,
-    concept-gated submission and freeze. The server derives actor, company appointment, grants, assignment, source FileVersion
-    pins and fingerprint. CEO rejection requires a reason and exact revision selector. HTTP/persistence are not implemented.
+  description: Candidate Design wire contract. Drawing registration has an implemented API/runtime; the remaining issue,
+    receipt, comment, sign-off, CEO approval/rejection, submission and freeze operations remain proposed. The server derives
+    actor, company appointment, grants, assignment, source FileVersion pins and command fingerprints.
 servers:
 - url: https://blueprint-authority.local
 paths:
+  /api/v1/projects/{projectId}/design/disciplines/{discipline}/lead:
+    put:
+      operationId: assignDesignDisciplineLead
+      summary: Assign an eligible Design Consultant lead to a project discipline.
+      description: Candidate action `design.discipline.configure` is limited to a current project-scoped Consultant Project Director grant and active Design appointment. The selected lead must already have a current project-scoped drawing-register grant and active appointment; selection creates a separate discipline assignment and never creates an Identity grant. Frozen packages cannot be edited.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - name: discipline
+        in: path
+        required: true
+        schema:
+          $ref: '../../schemas/design-discipline.schema.json#/$defs/DesignDiscipline'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignDesignDisciplineLeadWire'
+      responses:
+        '200':
+          description: Identical current command retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignDisciplineLeadEnvelope'
+        '201':
+          description: Lead assignment committed with Design audit and outbox event.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignDisciplineLeadEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/disciplines:
+    get:
+      operationId: getDesignDisciplineCatalog
+      summary: Read the canonical Design discipline catalog in project scope.
+      description: Requires a current project-scoped design.workspace.read grant. Owner company readers do not need a Design Consultant appointment; other companies require a matching active Design appointment. This endpoint returns vocabulary only and does not claim project-specific configuration.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Canonical discipline and MEP child vocabulary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignDisciplineCatalogEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+  /api/v1/projects/{projectId}/design/register:
+    get:
+      operationId: getProjectDesignDisciplineRegister
+      summary: Read the project-specific Design discipline register.
+      description: Requires a current project-scoped design.workspace.read grant. Owner company readers do not need a Design Consultant appointment; other companies require a matching active Design appointment. Unconfigured disciplines remain visible with null lead and state; the response never invents assignments.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Five project-scoped disciplines, their configuration state, and the approved MEP child vocabulary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignProjectDisciplineRegisterEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+  /api/v1/projects/{projectId}/design/dependencies:
+    get:
+      operationId: listDesignDependencies
+      summary: Read project-scoped Design coordination dependencies.
+      description: Requires a current project-scoped design.workspace.read grant. Owner company readers do not need a Design Consultant appointment; other companies require a matching active Design appointment.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Dependencies ordered by recorded time. Reading does not imply close authority.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignDependenciesEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+    post:
+      operationId: recordDesignDependency
+      summary: Record an open coordination dependency between two disciplines.
+      description: Candidate `design.dependency.record` is restricted to a current project-scoped Consultant Project Director grant and active Design appointment. The responsible account must already have current Design workspace read access. This operation does not grant access, close the dependency, apply graph-cycle rules, or make dependencies block freeze.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordDesignDependencyWire'
+      responses:
+        '200':
+          description: Existing result for an identical, currently authorised command retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignDependencyEnvelope'
+        '201':
+          description: Dependency, Design audit, command receipt and outbox event committed atomically.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignDependencyEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+  /api/v1/projects/{projectId}/design/drawings:
+    get:
+      operationId: listProjectDesignDrawings
+      summary: List registered Design drawing metadata for a currently permitted project participant.
+      description: Candidate read operation. Rechecks current project-scoped Design read authority for every request. This returns registration metadata only; it does not imply that a revision or file is available.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Registered drawing metadata ordered by normalized drawing number and ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignDrawingListEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+    post:
+      operationId: registerDesignDrawing
+      summary: Register a draft drawing for an assigned project discipline.
+      description: Requires a current action grant, role-matched Design appointment, and active account-to-discipline assignment.
+        Project drawing numbers are case-insensitively unique. Exact command retries return the original result. Prefix mismatch
+        warnings remain unavailable until project prefix settings are modeled.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDesignDrawingWire'
+      responses:
+        '200':
+          description: Existing result for an identical currently authorised retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignDrawingRegistrationEnvelope'
+        '201':
+          description: New draft drawing registered; audit and outbox records committed atomically.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignDrawingRegistrationEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions:
+    get:
+      operationId: listPermittedDesignDrawingRevisions
+      summary: Read the revision history and pending evidence reservations for one permitted Design drawing.
+      description: Candidate read operation. Rechecks project access and Design discipline visibility for each request. Returns revision identity and status only; it does not expose EvidenceRef contents, storage metadata, or file bytes.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      responses:
+        '200':
+          description: Revision identities ordered by creation time.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignRevisionListEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+    post:
+      operationId: reserveDesignDrawingRevision
+      summary: Reserve a revision identity before exact evidence is attached.
+      description: Candidate provider-neutral command. Requires the current design.revision.upload grant, matching active Design appointment, and active assignment for the drawing discipline. Revision codes are normalized case-insensitively. The reservation is resumable and contains no file bytes or storage locator.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReserveDesignDrawingRevisionWire'
+      responses:
+        '200':
+          description: Existing result for an identical currently authorised retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignRevisionEnvelope'
+        '201':
+          description: Revision identity reservation and audit/outbox event committed atomically.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignRevisionEnvelope'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/commands/attach-evidence:
+    post:
+      operationId: attachExactDesignRevisionEvidence
+      summary: Bind one exact immutable Evidence FileVersion to its reserved Design revision.
+      description: Requires current revision upload authority and an active reservation. Accepts only the exact FileVersion owned by this reservation ID and project, uploaded by the active consultant company. It does not upload or deliver file bytes.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      - name: revisionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachDesignRevisionEvidenceWire'
+      responses:
+        '200':
+          description: Existing result for an identical currently authorised retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignRevisionEnvelope'
+        '201':
+          description: Exact evidence reference, revision, audit and outbox event committed atomically.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignRevisionEnvelope'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/commands/upload-evidence:
+    post:
+      operationId: uploadPrivateDesignRevisionEvidence
+      summary: Upload private bytes as an immutable exact FileVersion for a reserved Design revision.
+      description: Candidate local-runtime operation. Requires the current design.revision.upload grant, active Design appointment, active discipline assignment, and a reservation in this project and drawing. The server derives uploader, company, project, reservation, business version, and recorded time. Identical command retries return the original FileVersion; a reused command ID with different content conflicts. Bytes are stored on the private local disk only. No file size or format policy is introduced, and no storage locator, checksum, URL, or file bytes are returned. Uploading creates a FileVersion; binding it to the revision remains a separate attach-evidence command.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      - name: revisionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [command_id, file]
+              properties:
+                command_id: { type: string, format: uuid }
+                file: { type: string, format: binary }
+              additionalProperties: false
+      responses:
+        '200':
+          description: Existing FileVersion returned after an identical currently authorised retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignFileUploadEnvelope'
+        '201':
+          description: Private FileVersion metadata and original bytes were recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignFileUploadEnvelope'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
   /api/v1/projects/{projectId}/design/drawings/{drawingId}:
     get:
       operationId: getPermittedDesignDrawing
@@ -134,6 +480,12 @@ paths:
                   expectedConcurrencyVersion: 1
                   fileVersionIds: []
       responses:
+        '200':
+          description: Idempotent replay of the previously committed freeze command.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
         '201':
           description: Frozen package result.
           content:
@@ -150,6 +502,106 @@ paths:
           $ref: '#/components/responses/VersionConflict'
         '422':
           $ref: '#/components/responses/GuardFailed'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/disciplines/{discipline}/commands/unfreeze:
+    post:
+      operationId: unfreezeDesignDiscipline
+      summary: Reopen a current frozen discipline package before a new Tender publication.
+      description: Only a current Owner CEO grant scoped to this exact project may unfreeze. The actor must provide a bounded nonblank reason and target the current frozen package version. The prior freeze snapshot is immutable; already issued Tender snapshots are never changed.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/Discipline'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/DesignCommandWire'
+              - type: object
+                required: [commandType, reason]
+                properties:
+                  commandType:
+                    const: design.discipline.unfreeze
+                  target:
+                    type: object
+                    required: [recordType, recordId, businessVersion]
+                    properties:
+                      recordType:
+                        const: design.discipline-package
+                      recordId:
+                        type: string
+                        format: uuid
+                      businessVersion:
+                        type: integer
+                        minimum: 1
+                    additionalProperties: false
+                  reason:
+                    type: string
+                    minLength: 1
+                    maxLength: 2000
+                    pattern: \S
+            examples:
+              design_discipline_unfreeze:
+                value:
+                  commandId: 80000000-0000-4000-8000-000000000012
+                  commandType: design.discipline.unfreeze
+                  target:
+                    recordType: design.discipline-package
+                    recordId: 00000201-0000-4000-8000-000000000001
+                    businessVersion: 2
+                  expectedConcurrencyVersion: 2
+                  fileVersionIds: []
+                  reason: Reopen after the formal Owner coordination review.
+      responses:
+        '200':
+          description: Idempotent replay of the previously committed unfreeze command.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '201':
+          description: Reopened package result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResultEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/GuardFailed'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/tender-readiness:
+    get:
+      operationId: getDesignTenderReadiness
+      summary: Read whether all five required Design discipline packages are frozen.
+      description: This is a read-only Design gate projection. Tender publication must independently recheck the current
+        five package snapshots at its own commit boundary.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Scoped readiness result derived from the current MySQL package and freeze records.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignTenderReadinessEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
         '503':
           $ref: '#/components/responses/SourceUnavailable'
   /api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/issue:
@@ -211,6 +663,89 @@ paths:
           $ref: '#/components/responses/VersionConflict'
         '422':
           $ref: '#/components/responses/GuardFailed'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/transmittals:
+    post:
+      operationId: createDesignTransmittalDraft
+      summary: Prepare a transmittal draft from exact current project revision IDs.
+      description: Requires a current project-scoped Consultant Document Controller grant and active Design appointment. The server resolves and pins each exact revision and derives the Owner recipient company from the project.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesignTransmittalDraftCreateWire'
+      responses:
+        '200':
+          description: Identical draft-creation retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignTransmittalDraftEnvelope'
+        '201':
+          description: Draft created with exact revision snapshots and transactional audit/outbox record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignTransmittalDraftEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/upload-cover-letter:
+    post:
+      operationId: uploadDesignTransmittalCoverLetter
+      summary: Store and attach one exact private cover-letter FileVersion to a transmittal draft.
+      description: Requires current Document Controller authority. The returned metadata contains no storage locator, URL, checksum, or object version. Retried command IDs return the same FileVersion when authorized.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/TransmittalId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DesignTransmittalCoverLetterUploadWire'
+      responses:
+        '200':
+          description: Identical upload and attachment retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignTransmittalCoverLetterEnvelope'
+        '201':
+          description: Private FileVersion attached to the draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignTransmittalCoverLetterEnvelope'
+        '202':
+          description: Upload committed but attachment needs retry using the same command ID and file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignTransmittalCoverLetterPendingEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
         '503':
           $ref: '#/components/responses/SourceUnavailable'
   /api/v1/projects/{projectId}/design/comments/{commentId}/commands/resolve:
@@ -277,7 +812,7 @@ paths:
     post:
       operationId: closeDesignComment
       summary: Close a resolved comment as its assigned Owner Reviewer.
-      description: A Consultant or unassigned actor cannot close the comment.
+      description: Only the assigned Owner Technical Reviewer may close a resolved comment. The decision records the exact drawing and correcting FileVersion context with its audit and outbox event.
       security:
       - BearerAuth: []
       parameters:
@@ -288,14 +823,21 @@ paths:
         content:
           application/json:
             schema:
-              allOf:
-              - $ref: '#/components/schemas/DesignCommandWire'
-              - type: object
-                required:
-                - commandType
-                properties:
-                  commandType:
-                    const: design.comment.close
+              type: object
+              required: [commandId, commandType, target, expectedConcurrencyVersion]
+              properties:
+                commandId: { type: string, format: uuid }
+                commandType: { const: design.comment.close }
+                target:
+                  type: object
+                  required: [recordType, recordId, businessVersion]
+                  properties:
+                    recordType: { const: design.comment }
+                    recordId: { type: string, format: uuid }
+                    businessVersion: { type: integer, minimum: 1 }
+                  additionalProperties: false
+                expectedConcurrencyVersion: { type: integer, minimum: 1 }
+              additionalProperties: false
             examples:
               design_comment_close:
                 value:
@@ -306,20 +848,19 @@ paths:
                     recordId: 00000403-0000-4000-8000-000000000001
                     businessVersion: 1
                   expectedConcurrencyVersion: 1
-                  fileVersionIds: []
       responses:
         '200':
           description: Same completed result on a currently authorised exact retry.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CommandResultEnvelope'
+                $ref: '#/components/schemas/DesignCommentEnvelope'
         '201':
           description: Committed exact-target result.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CommandResultEnvelope'
+                $ref: '#/components/schemas/DesignCommentEnvelope'
         '400':
           $ref: '#/components/responses/InvalidRequest'
         '401':
@@ -332,6 +873,93 @@ paths:
           $ref: '#/components/responses/GuardFailed'
         '503':
           $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/comments/{commentId}/commands/respond:
+    post:
+      operationId: respondToDesignComment
+      summary: Append an assigned Consultant Engineer response and optional exact correcting revision.
+      description: Each response is retained as a separate cycle. A correcting revision must belong to this project, drawing and discipline and its private FileVersion is validated server-side.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/CommentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [commandId, commandType, expectedConcurrencyVersion, text]
+              properties:
+                commandId: { type: string, format: uuid }
+                commandType: { const: design.comment.respond }
+                expectedConcurrencyVersion: { type: integer, minimum: 1 }
+                text: { type: string, minLength: 1, maxLength: 10000, pattern: '\\S' }
+                correctingRevisionId: { type: [string, 'null'], format: uuid }
+              additionalProperties: false
+      responses:
+        '200':
+          description: Identical currently authorised command retry.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignCommentEnvelope' }
+        '201':
+          description: Response and history, audit and outbox event committed atomically.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignCommentEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+  /api/v1/projects/{projectId}/design/comments/{commentId}/commands/dispute:
+    post:
+      operationId: disputeDesignComment
+      summary: Dispute an inadequate response as the assigned Owner Technical Reviewer.
+      description: Requires a non-empty explanation and a currently valid assigned Engineer correction. The comment returns to that Engineer's queue; response and review history remain append-only.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/CommentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [commandId, commandType, target, expectedConcurrencyVersion, explanation]
+              properties:
+                commandId: { type: string, format: uuid }
+                commandType: { const: design.comment.dispute }
+                target:
+                  type: object
+                  required: [recordType, recordId, businessVersion]
+                  properties:
+                    recordType: { const: design.comment }
+                    recordId: { type: string, format: uuid }
+                    businessVersion: { type: integer, minimum: 1 }
+                  additionalProperties: false
+                expectedConcurrencyVersion: { type: integer, minimum: 1 }
+                explanation: { type: string, minLength: 1, maxLength: 10000, pattern: '\\S' }
+              additionalProperties: false
+      responses:
+        '200':
+          description: Identical currently authorised command retry.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignCommentEnvelope' }
+        '201':
+          description: Dispute and history, audit and outbox events committed atomically.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignCommentEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/ceo-approve:
     post:
       operationId: approveDesignRevision
@@ -413,6 +1041,7 @@ paths:
               - type: object
                 required:
                 - commandType
+                - reviewerCustomerAccountIds
                 properties:
                   commandType:
                     const: design.transmittal.receive
@@ -427,6 +1056,8 @@ paths:
                     businessVersion: 2
                   expectedConcurrencyVersion: 2
                   fileVersionIds: []
+                  reviewerCustomerAccountIds:
+                  - 50000000-0000-4000-8000-000000000003
       responses:
         '200':
           description: Same completed result on a currently authorised exact retry.
@@ -452,6 +1083,72 @@ paths:
           $ref: '#/components/responses/GuardFailed'
         '503':
           $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/transmittals/receipt-inbox:
+    get:
+      operationId: getDesignTransmittalReceiptInbox
+      summary: List exact sent packages that still require Owner receipt.
+      description: Requires current Owner Document Controller authority for the project. Received packages are omitted. The response contains exact issue and FileVersion references only, with no storage metadata or SLA values.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Current sent transmittals awaiting receipt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignTransmittalReceiptInboxEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+  /api/v1/projects/{projectId}/design/reviewers:
+    get:
+      operationId: listEligibleDesignReviewers
+      summary: List active Owner Technical Reviewers eligible for receipt assignment.
+      description: Requires current Owner Document Controller authority. Only active Owner-company accounts with the current project-scoped design.workspace.read Owner Technical Reviewer grant are listed. The caller is excluded so combined grants cannot bypass separation of duties.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Eligible reviewer account identifiers and display labels.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EligibleDesignReviewersEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+  /api/v1/projects/{projectId}/design/review-queue:
+    get:
+      operationId: getDesignTransmittalReviewQueue
+      summary: Read exact issued packages currently assigned to the Owner Technical Reviewer.
+      description: Requires the current project-scoped Owner Technical Reviewer grant and active Owner-company membership. Each item contains exact business revision and FileVersion IDs. The response exposes no object version, checksum, URL, or storage locator. Review SLA values are omitted until a project SLA duration and calendar are configured.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Current reviewer queue for this project.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignTransmittalReviewQueueEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/submit:
     post:
       operationId: submitDesignDrawing
@@ -575,6 +1272,92 @@ paths:
           $ref: '#/components/responses/GuardFailed'
         '503':
           $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/revisions/{revisionId}/comments:
+    post:
+      operationId: raiseDesignComment
+      summary: Raise a Major or Minor comment against an exact revision in an assigned review package.
+      description: Requires the current assigned Owner Technical Reviewer grant. The target revision must appear in a received transmittal assigned to that reviewer. The server derives the currently configured Consultant Discipline Engineer; it records an internal notification request in the transaction without delivering it.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/RevisionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RaiseDesignCommentWire'
+      responses:
+        '200':
+          description: Identical currently authorised command retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignCommentEnvelope'
+        '201':
+          description: Comment, history, audit and outbox notification request committed atomically.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignCommentEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+  /api/v1/projects/{projectId}/design/comments:
+    get:
+      operationId: listProjectDesignComments
+      summary: List current Design comments visible to the account in project scope.
+      description: Results include the assigned Reviewer's and Engineer's comments only when their exact current action remains authorised, plus comments in disciplines the caller may read. Each page rechecks current permissions and uses a cursor bound to the account and project.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - name: page_size
+        in: query
+        required: false
+        schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      - name: cursor
+        in: query
+        required: false
+        schema: { type: string, maxLength: 512, pattern: '^dc1_[A-Za-z0-9_-]+\\.[a-f0-9]{64}$' }
+      responses:
+        '200':
+          description: Current comment page with no file storage locator.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignCommentInboxEnvelope' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+  /api/v1/projects/{projectId}/design/comments/{commentId}:
+    get:
+      operationId: showDesignComment
+      summary: Read one comment and its append-only response and state history.
+      description: Requires current Design discipline read access or direct assignment to the current Owner Reviewer or Consultant Engineer with the corresponding active action authority. Assigned Engineers may see only their own evidence-backed correcting revision candidates for this comment. A missing, foreign-project, or out-of-scope comment uses the same inaccessible response; no file locator is returned.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/CommentId'
+      responses:
+        '200':
+          description: Scoped comment state, response cycles, and history; no file storage metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignCommentEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
 components:
   securitySchemes:
     BearerAuth:
@@ -592,6 +1375,13 @@ components:
         format: uuid
     DrawingId:
       name: drawingId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RevisionId:
+      name: revisionId
       in: path
       required: true
       schema:
@@ -665,6 +1455,470 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
   schemas:
+    RaiseDesignCommentWire:
+      type: object
+      required: [commandId, classification, text]
+      properties:
+        commandId: { type: string, format: uuid }
+        classification: { type: string, enum: [major, minor] }
+        text: { type: string, minLength: 1, maxLength: 10000, pattern: '\\S' }
+      additionalProperties: false
+    DesignCommentEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [comment]
+          properties:
+            comment:
+              type: object
+              required: [id, projectId, drawingId, drawingNumber, revisionId, discipline, classification, text, state, authorCustomerAccountId, assignedReviewerCustomerAccountId, assignedEngineerCustomerAccountId, recordVersion, businessVersion, recordedAt, responses, history, viewerActions, eligibleCorrectionRevisions, latestCorrectingFileVersionId]
+              properties:
+                id: { type: string, format: uuid }
+                projectId: { type: string, format: uuid }
+                drawingId: { type: string, format: uuid }
+                drawingNumber: { type: string, minLength: 1 }
+                revisionId: { type: string, format: uuid }
+                discipline: { type: string, enum: [architectural, structural, mep, low-current, civil] }
+                classification: { type: string, enum: [major, minor] }
+                text: { type: string, minLength: 1 }
+                state: { type: string, enum: [open, in-progress, resolved, closed, disputed, on-hold] }
+                authorCustomerAccountId: { type: string, format: uuid }
+                assignedReviewerCustomerAccountId: { type: string, format: uuid }
+                assignedEngineerCustomerAccountId: { type: string, format: uuid }
+                recordVersion: { type: integer, minimum: 1 }
+                businessVersion: { type: integer, minimum: 1 }
+                recordedAt: { type: string, format: date-time }
+                viewerActions:
+                  type: array
+                  uniqueItems: true
+                  items: { type: string, enum: [design.comment.respond, design.comment.resolve, design.comment.close, design.comment.dispute] }
+                eligibleCorrectionRevisions:
+                  type: array
+                  items:
+                    type: object
+                    required: [revisionId, revisionCode, businessVersion]
+                    properties:
+                      revisionId: { type: string, format: uuid }
+                      revisionCode: { type: string, minLength: 1 }
+                      businessVersion: { type: integer, minimum: 1 }
+                    additionalProperties: false
+                latestCorrectingFileVersionId: { type: [string, 'null'], format: uuid }
+                responses:
+                  type: array
+                  items:
+                    type: object
+                    required: [cycleNumber, authorCustomerAccountId, text, correctingRevisionId, recordedAt]
+                    properties:
+                      cycleNumber: { type: integer, minimum: 1 }
+                      authorCustomerAccountId: { type: string, format: uuid }
+                      text: { type: string, minLength: 1 }
+                      correctingRevisionId: { type: [string, 'null'], format: uuid }
+                      recordedAt: { type: string, format: date-time }
+                    additionalProperties: false
+                history:
+                  type: array
+                  items:
+                    type: object
+                    required: [transition, fromState, toState, actorCustomerAccountId, explanation, occurredAt]
+                    properties:
+                      transition: { type: string, minLength: 1 }
+                      fromState: { type: [string, 'null'] }
+                      toState: { type: string, minLength: 1 }
+                      actorCustomerAccountId: { type: string, format: uuid }
+                      explanation: { type: [string, 'null'] }
+                      occurredAt: { type: string, format: date-time }
+                    additionalProperties: false
+              additionalProperties: false
+          additionalProperties: false
+        meta:
+          type: object
+          required: [correlation_id, data_as_of, source_version]
+          properties:
+            correlation_id: { type: string, format: uuid }
+            data_as_of: { type: string, format: date-time }
+            source_version: { type: integer, minimum: 1 }
+          additionalProperties: false
+      additionalProperties: false
+    DesignCommentInboxEnvelope:
+      $ref: '../../schemas/design-contracts.schema.json#/$defs/DesignCommentInboxEnvelope'
+    DesignProjectDisciplineRegisterEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [kind, project_id, configuration_state, disciplines]
+          properties:
+            kind:
+              const: project-register
+            project_id: *id001
+            configuration_state:
+              enum: [incomplete, configured]
+            disciplines:
+              type: array
+              minItems: 5
+              maxItems: 5
+              items:
+                type: object
+                required: [discipline, configuration_state, lead_customer_account_id, state, record_version, mep_children]
+                properties:
+                  discipline:
+                    $ref: '../../schemas/design-discipline.schema.json#/$defs/DesignDiscipline'
+                  configuration_state:
+                    enum: [not_configured, configured]
+                  lead_customer_account_id:
+                    anyOf:
+                    - *id001
+                    - type: 'null'
+                  state:
+                    anyOf:
+                    - enum: [draft, frozen]
+                    - type: 'null'
+                  record_version:
+                    anyOf:
+                    - type: integer
+                      minimum: 1
+                    - type: 'null'
+                  mep_children:
+                    type: array
+                    items:
+                      $ref: '../../schemas/design-discipline.schema.json#/$defs/MepChild'
+                additionalProperties: false
+          additionalProperties: false
+        meta:
+          type: object
+          required: [correlation_id, data_as_of, source_version]
+          properties:
+            correlation_id: *id001
+            data_as_of:
+              type: string
+              format: date-time
+            source_version:
+              type: integer
+              minimum: 1
+          additionalProperties: false
+      additionalProperties: false
+    AssignDesignDisciplineLeadWire:
+      type: object
+      required: [lead_customer_account_id, command_id, expected_record_version]
+      properties:
+        lead_customer_account_id: *id001
+        command_id: *id001
+        expected_record_version:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+    DesignDisciplineLeadEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [id, project_id, discipline, lead_customer_account_id, state, record_version, business_revision]
+          properties:
+            id: *id001
+            project_id: *id001
+            discipline:
+              $ref: '../../schemas/design-discipline.schema.json#/$defs/DesignDiscipline'
+            lead_customer_account_id: *id001
+            state:
+              enum: [draft, frozen]
+            record_version:
+              type: integer
+              minimum: 1
+            business_revision:
+              type: integer
+              minimum: 1
+          additionalProperties: false
+        meta:
+          type: object
+          required: [correlation_id, data_as_of, source_version]
+          properties:
+            correlation_id: *id001
+            data_as_of:
+              type: string
+              format: date-time
+            source_version:
+              type: integer
+              minimum: 1
+          additionalProperties: false
+      additionalProperties: false
+    DesignDisciplineCatalogEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [kind, project_id, disciplines]
+          properties:
+            kind:
+              const: catalog
+            project_id: *id001
+            disciplines:
+              type: array
+              minItems: 5
+              maxItems: 5
+              items:
+                type: object
+                required: [code]
+                properties:
+                  code:
+                    $ref: '../../schemas/design-discipline.schema.json#/$defs/DesignDiscipline'
+                  children:
+                    type: array
+                    items:
+                      $ref: '../../schemas/design-discipline.schema.json#/$defs/MepChild'
+                additionalProperties: false
+          additionalProperties: false
+        meta:
+          type: object
+          required: [correlation_id, data_as_of, source_version]
+          properties:
+            correlation_id:
+              type: string
+              format: uuid
+            data_as_of:
+              type: string
+              format: date-time
+            source_version:
+              type: integer
+              minimum: 1
+          additionalProperties: false
+      additionalProperties: false
+    RegisterDesignDrawingWire:
+      type: object
+      required: [command_id, discipline, drawing_number, title, drawing_type]
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        discipline:
+          type: string
+          enum: [architectural, structural, mep, low-current, civil]
+        drawing_number:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: \S
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: \S
+        drawing_type:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: \S
+        scale:
+          type: [string, 'null']
+          maxLength: 64
+      additionalProperties: false
+    ReserveDesignDrawingRevisionWire:
+      type: object
+      required: [command_id, revision_code]
+      properties:
+        command_id: { type: string, format: uuid }
+        revision_code: { type: string, minLength: 1, maxLength: 64, pattern: '\\S' }
+      additionalProperties: false
+    AttachDesignRevisionEvidenceWire:
+      type: object
+      required: [command_id, file_version_id]
+      properties:
+        command_id: { type: string, format: uuid }
+        file_version_id: { type: string, format: uuid }
+      additionalProperties: false
+    DesignRevisionEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [revision_id, drawing_id, revision_code, status, record_version, evidence_uploader_actor_id, evidence_uploaded_at]
+          properties:
+            revision_id: { type: string, format: uuid }
+            drawing_id: { type: string, format: uuid }
+            revision_code: { type: string, minLength: 1, maxLength: 64 }
+            status: { type: string, enum: [awaiting_evidence, draft, submitted, pending-ceo-approval, approved, rejected, frozen] }
+            record_version: { type: integer, minimum: 1 }
+            business_revision: { type: integer, minimum: 1 }
+            file_version_id: { type: string, format: uuid }
+            evidence_uploader_actor_id: { type: [string, 'null'], format: uuid }
+            evidence_uploaded_at: { type: [string, 'null'], format: date-time }
+          additionalProperties: false
+        meta:
+          type: object
+          required: [correlation_id, data_as_of, source_version]
+          properties:
+            correlation_id: { type: string, format: uuid }
+            data_as_of: { type: string, format: date-time }
+            source_version: { type: integer, minimum: 1 }
+          additionalProperties: false
+      additionalProperties: false
+    DesignFileUploadEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [file_version_id, filename, media_type, uploader_actor_id, project_id, server_recorded_at]
+          properties:
+            file_version_id: { type: string, format: uuid }
+            filename: { type: string, minLength: 1 }
+            media_type: { type: string, minLength: 1 }
+            uploader_actor_id: { type: string, format: uuid }
+            project_id: { type: string, format: uuid }
+            server_recorded_at: { type: string, format: date-time }
+          additionalProperties: false
+        meta:
+          type: object
+          required: [correlation_id, data_as_of, source_version]
+          properties:
+            correlation_id: { type: string, format: uuid }
+            data_as_of: { type: string, format: date-time }
+            source_version: { type: integer, minimum: 1 }
+          additionalProperties: false
+      additionalProperties: false
+    DesignRevisionListEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [project_id, drawing_id, revisions]
+          properties:
+            project_id: *id001
+            drawing_id: *id001
+            revisions:
+              type: array
+              items:
+                type: object
+                required: [revision_id, drawing_id, revision_code, status, file_version_id, evidence_uploader_actor_id, evidence_uploaded_at, record_version, business_version, created_at]
+                properties:
+                  revision_id: *id001
+                  drawing_id: *id001
+                  revision_code: { type: string, minLength: 1, maxLength: 64 }
+                  status: { type: string, enum: [awaiting_evidence, draft, submitted, pending-ceo-approval, approved, rejected, frozen] }
+                  file_version_id: { type: [string, 'null'], format: uuid }
+                  evidence_uploader_actor_id: { type: [string, 'null'], format: uuid }
+                  evidence_uploaded_at: { type: [string, 'null'], format: date-time }
+                  record_version: { type: integer, minimum: 1 }
+                  business_version: { type: integer, minimum: 1 }
+                  created_at: { type: string, format: date-time }
+                additionalProperties: false
+          additionalProperties: false
+        meta:
+          type: object
+          required: [correlation_id, data_as_of, source_version]
+          properties:
+            correlation_id: { type: string, format: uuid }
+            data_as_of: { type: string, format: date-time }
+            source_version: { type: integer, minimum: 1 }
+          additionalProperties: false
+      additionalProperties: false
+    DesignDrawingRegistrationEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [id, project_id, discipline, drawing_number, title, drawing_type, scale, status, record_version, business_revision]
+          properties:
+            id: *id001
+            project_id: *id001
+            discipline:
+              type: string
+              enum: [architectural, structural, mep, low-current, civil]
+            drawing_number:
+              type: string
+            title:
+              type: string
+            drawing_type:
+              type: string
+            scale:
+              type: [string, 'null']
+            status:
+              const: draft
+            record_version:
+              type: integer
+              minimum: 1
+            business_revision:
+              type: integer
+              minimum: 1
+          additionalProperties: false
+        meta:
+          type: object
+          required: [correlation_id, data_as_of, source_version]
+          properties:
+            correlation_id:
+              type: string
+              format: uuid
+            data_as_of:
+              type: string
+              format: date-time
+            source_version:
+              type: integer
+              minimum: 1
+          additionalProperties: false
+      additionalProperties: false
+    DesignDrawingListEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [project_id, drawings]
+          properties:
+            project_id: *id001
+            drawings:
+              type: array
+              items:
+                type: object
+                required: [id, project_id, discipline, drawing_number, title, drawing_type, scale, status, record_version, business_revision, registered_at]
+                properties:
+                  id: *id001
+                  project_id: *id001
+                  discipline:
+                    type: string
+                    enum: [architectural, structural, mep, low-current, civil]
+                  drawing_number:
+                    type: string
+                  title:
+                    type: string
+                  drawing_type:
+                    type: string
+                  scale:
+                    type: [string, 'null']
+                  status:
+                    const: draft
+                  record_version:
+                    type: integer
+                    minimum: 1
+                  business_revision:
+                    type: integer
+                    minimum: 1
+                  registered_at:
+                    type: string
+                    format: date-time
+                additionalProperties: false
+          additionalProperties: false
+        meta:
+          type: object
+          required: [correlation_id, data_as_of, source_version]
+          properties:
+            correlation_id:
+              type: string
+              format: uuid
+            data_as_of:
+              type: string
+              format: date-time
+            source_version:
+              type: integer
+              minimum: 1
+          additionalProperties: false
+      additionalProperties: false
     DesignReadEnvelope:
       type: object
       required:
@@ -718,6 +1972,7 @@ components:
           - design.signoff.record
           - design.ceo.approve
           - design.discipline.freeze
+          - design.discipline.unfreeze
           - design.transmittal.receive
           - design.drawing.submit
           - design.ceo.reject
@@ -728,6 +1983,11 @@ components:
           minimum: 1
         fileVersionIds:
           type: array
+          uniqueItems: true
+          items: *id001
+        reviewerCustomerAccountIds:
+          type: array
+          minItems: 1
           uniqueItems: true
           items: *id001
         retryKey:
@@ -766,7 +2026,7 @@ components:
       - if:
           properties:
             commandType:
-              const: design.ceo.reject
+              enum: [design.ceo.reject, design.discipline.unfreeze]
           required:
           - commandType
         then:
@@ -777,6 +2037,24 @@ components:
         else:
           properties:
             reason: false
+      - if:
+          properties:
+            commandType:
+              const: design.transmittal.receive
+          required:
+          - commandType
+        then:
+          required:
+          - reviewerCustomerAccountIds
+          properties:
+            reviewerCustomerAccountIds:
+              type: array
+              minItems: 1
+              uniqueItems: true
+              items: *id001
+        else:
+          properties:
+            reviewerCustomerAccountIds: false
     DesignReadWire:
       description: Mirrors the proposed DesignRead schema in design-contracts.schema.json.
       type: object
@@ -873,6 +2151,95 @@ components:
           - failed
           - unsupported
       additionalProperties: false
+    RecordDesignDependencyWire:
+      type: object
+      required: [command_id, upstream_discipline, blocked_discipline, reason, responsible_customer_account_id]
+      properties:
+        command_id: *id001
+        upstream_discipline:
+          $ref: '../../schemas/design-discipline.schema.json#/$defs/DesignDiscipline'
+        blocked_discipline:
+          $ref: '../../schemas/design-discipline.schema.json#/$defs/DesignDiscipline'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        responsible_customer_account_id: *id001
+      additionalProperties: false
+    DesignDependencyWire:
+      type: object
+      required: [id, project_id, upstream_discipline, blocked_discipline, reason, responsible_customer_account_id, status, record_version, business_revision, recorded_by_customer_account_id, recorded_at]
+      properties:
+        id: *id001
+        project_id: *id001
+        upstream_discipline:
+          $ref: '../../schemas/design-discipline.schema.json#/$defs/DesignDiscipline'
+        blocked_discipline:
+          $ref: '../../schemas/design-discipline.schema.json#/$defs/DesignDiscipline'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        responsible_customer_account_id: *id001
+        status:
+          const: open
+        record_version:
+          type: integer
+          const: 1
+        business_revision:
+          type: integer
+          const: 1
+        recorded_by_customer_account_id: *id001
+        recorded_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    DesignDependencyEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: '#/components/schemas/DesignDependencyWire'
+        meta:
+          type: object
+          required: [correlation_id, data_as_of, source_version]
+          properties:
+            correlation_id: *id001
+            data_as_of:
+              type: string
+              format: date-time
+            source_version:
+              type: integer
+              minimum: 1
+          additionalProperties: false
+      additionalProperties: false
+    DesignDependenciesEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [project_id, dependencies]
+          properties:
+            project_id: *id001
+            dependencies:
+              type: array
+              items:
+                $ref: '#/components/schemas/DesignDependencyWire'
+          additionalProperties: false
+        meta:
+          type: object
+          required: [correlation_id, data_as_of, source_version]
+          properties:
+            correlation_id: *id001
+            data_as_of:
+              type: string
+              format: date-time
+            source_version:
+              type: integer
+              minimum: 1
+          additionalProperties: false
+      additionalProperties: false
     DesignResultWire:
       description: Mirrors the proposed DesignResult schema in design-contracts.schema.json.
       type: object
@@ -907,6 +2274,364 @@ components:
         issuedTransmittalNumber:
           type: string
           minLength: 1
+        receipt:
+          type: object
+          required: [status, receivedAt, assignedReviewerCustomerAccountIds]
+          properties:
+            status:
+              const: under-review
+            receivedAt:
+              type: string
+              format: date-time
+            assignedReviewerCustomerAccountIds:
+              type: array
+              minItems: 1
+              uniqueItems: true
+              items: *id001
+          additionalProperties: false
+      additionalProperties: false
+    DesignTransmittalReviewQueueEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [projectId, items]
+          properties:
+            projectId: *id001
+            items:
+              type: array
+              items:
+                type: object
+                required: [transmittalId, projectId, issueNumber, status, sentAt, receivedAt, sourceBusinessVersion, coverLetterFileVersionId, includedRevisions]
+                properties:
+                  transmittalId: *id001
+                  projectId: *id001
+                  issueNumber:
+                    type: string
+                    minLength: 1
+                  status:
+                    const: under-review
+                  sentAt:
+                    type: string
+                    format: date-time
+                  receivedAt:
+                    type: string
+                    format: date-time
+                  sourceBusinessVersion:
+                    type: integer
+                    minimum: 1
+                  coverLetterFileVersionId: *id001
+                  includedRevisions:
+                    type: array
+                    minItems: 1
+                    items:
+                      type: object
+                      required: [revisionId, drawingId, discipline, revisionCode, businessVersion, fileVersionId]
+                      properties:
+                        revisionId: *id001
+                        drawingId: *id001
+                        discipline:
+                          $ref: '../../schemas/design-discipline.schema.json#/$defs/DesignDiscipline'
+                        revisionCode:
+                          type: string
+                          minLength: 1
+                        businessVersion:
+                          type: integer
+                          minimum: 1
+                        fileVersionId: *id001
+                      additionalProperties: false
+                additionalProperties: false
+          additionalProperties: false
+        meta:
+          type: object
+          required: [correlationId, dataAsOf, sourceVersion]
+          properties:
+            correlationId: *id001
+            dataAsOf:
+              type: string
+              format: date-time
+            sourceVersion:
+              type: integer
+              minimum: 1
+          additionalProperties: false
+      additionalProperties: false
+    DesignTransmittalReceiptInboxEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [projectId, items]
+          properties:
+            projectId: *id001
+            items:
+              type: array
+              items:
+                type: object
+                required: [transmittalId, projectId, issueNumber, sentAt, sourceBusinessVersion, expectedConcurrencyVersion, coverLetterFileVersionId, includedRevisions]
+                properties:
+                  transmittalId: *id001
+                  projectId: *id001
+                  issueNumber:
+                    type: string
+                    minLength: 1
+                  sentAt:
+                    type: string
+                    format: date-time
+                  sourceBusinessVersion:
+                    type: integer
+                    minimum: 1
+                  expectedConcurrencyVersion:
+                    type: integer
+                    minimum: 1
+                  coverLetterFileVersionId: *id001
+                  includedRevisions:
+                    type: array
+                    minItems: 1
+                    items:
+                      type: object
+                      required: [revisionId, drawingId, discipline, revisionCode, businessVersion, fileVersionId]
+                      properties:
+                        revisionId: *id001
+                        drawingId: *id001
+                        discipline:
+                          $ref: '../../schemas/design-discipline.schema.json#/$defs/DesignDiscipline'
+                        revisionCode:
+                          type: string
+                          minLength: 1
+                        businessVersion:
+                          type: integer
+                          minimum: 1
+                        fileVersionId: *id001
+                      additionalProperties: false
+                additionalProperties: false
+          additionalProperties: false
+        meta:
+          $ref: '#/components/schemas/DesignRuntimeMeta'
+      additionalProperties: false
+    EligibleDesignReviewersEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [projectId, reviewers]
+          properties:
+            projectId: *id001
+            reviewers:
+              type: array
+              items:
+                type: object
+                required: [customerAccountId, label]
+                properties:
+                  customerAccountId: *id001
+                  label:
+                    type: string
+                    minLength: 1
+                additionalProperties: false
+          additionalProperties: false
+        meta:
+          $ref: '#/components/schemas/DesignRuntimeMeta'
+      additionalProperties: false
+    DesignTransmittalDraftCreateWire:
+      type: object
+      required: [commandId, includedRevisionIds]
+      properties:
+        commandId: *id001
+        includedRevisionIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items: *id001
+      additionalProperties: false
+    DesignTransmittalCoverLetterUploadWire:
+      type: object
+      required: [commandId, file]
+      properties:
+        commandId: *id001
+        file:
+          type: string
+          format: binary
+      additionalProperties: false
+    DesignTransmittalDraftEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [id, project_id, status, recipient_company_id, included_revision_ids, cover_letter_file_version_id, record_version]
+          properties:
+            id: *id001
+            project_id: *id001
+            status:
+              const: draft
+            recipient_company_id: *id001
+            included_revision_ids:
+              type: array
+              minItems: 1
+              items: *id001
+            cover_letter_file_version_id:
+              type: [string, 'null']
+              format: uuid
+            record_version:
+              type: integer
+              minimum: 1
+          additionalProperties: false
+        meta:
+          $ref: '#/components/schemas/DesignRuntimeMeta'
+      additionalProperties: false
+    DesignTransmittalCoverLetterEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [id, status, cover_letter_file_version_id]
+          properties:
+            id: *id001
+            status:
+              const: draft
+            cover_letter_file_version_id: *id001
+          additionalProperties: false
+        meta:
+          $ref: '#/components/schemas/DesignRuntimeMeta'
+      additionalProperties: false
+    DesignTransmittalCoverLetterPendingEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [file_version_id]
+          properties:
+            file_version_id: *id001
+          additionalProperties: false
+        meta:
+          $ref: '#/components/schemas/DesignRuntimeMeta'
+      additionalProperties: false
+    DesignRuntimeMeta:
+      type: object
+      required: [correlation_id, data_as_of, source_version]
+      properties:
+        correlation_id: *id001
+        data_as_of:
+          type: string
+          format: date-time
+        source_version:
+          type: integer
+          minimum: 1
+      additionalProperties: false
+    DesignTenderReadinessEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [ready, missing, freezeRefs, packages, freezeAllowedDisciplines, unfreezeAllowedDisciplines]
+          properties:
+            ready:
+              type: boolean
+            missing:
+              type: array
+              items:
+                type: string
+                enum: [architectural, structural, mep, low-current, civil]
+            freezeRefs:
+              type: array
+              items:
+                type: object
+                required: [discipline, package, includedRevisions]
+                properties:
+                  discipline:
+                    type: string
+                    enum: [architectural, structural, mep, low-current, civil]
+                  package:
+                    type: object
+                    required: [recordType, recordId, businessVersion]
+                    properties:
+                      recordType:
+                        const: design.discipline-package
+                      recordId: *id001
+                      businessVersion:
+                        type: integer
+                        minimum: 1
+                    additionalProperties: false
+                  includedRevisions:
+                    type: array
+                    items:
+                      type: object
+                      required: [drawingId, revisionId, businessVersion, fileVersionId]
+                      properties:
+                        drawingId: *id001
+                        revisionId: *id001
+                        businessVersion:
+                          type: integer
+                          minimum: 1
+                        fileVersionId: *id001
+                      additionalProperties: false
+                additionalProperties: false
+            packages:
+              type: array
+              minItems: 5
+              maxItems: 5
+              items:
+                type: object
+                required: [discipline, recordId, state, businessVersion, concurrencyVersion]
+                properties:
+                  discipline:
+                    type: string
+                    enum: [architectural, structural, mep, low-current, civil]
+                  recordId:
+                    type: [string, 'null']
+                    format: uuid
+                  state:
+                    type: [string, 'null']
+                    enum: [draft, frozen, null]
+                  businessVersion:
+                    type: [integer, 'null']
+                    minimum: 1
+                  concurrencyVersion:
+                    type: [integer, 'null']
+                    minimum: 1
+                additionalProperties: false
+            freezeAllowedDisciplines:
+              type: array
+              uniqueItems: true
+              items:
+                type: string
+                enum: [architectural, structural, mep, low-current, civil]
+            unfreezeAllowedDisciplines:
+              type: array
+              uniqueItems: true
+              items:
+                type: string
+                enum: [architectural, structural, mep, low-current, civil]
+          additionalProperties: false
+        meta:
+          $ref: '#/components/schemas/DesignRuntimeMeta'
+      additionalProperties: false
+    DesignFreezeBlocker:
+      type: object
+      required: [type, drawingId, drawingNumber]
+      properties:
+        type:
+          type: string
+          enum: [drawing-not-approved, major-comment-not-closed]
+        drawingId: *id001
+        drawingNumber:
+          type: string
+        currentRevisionId:
+          type: [string, 'null']
+          format: uuid
+        currentRevisionStatus:
+          type: string
+          enum: [missing, draft, submitted, pending-ceo-approval, approved, rejected]
+        commentId: *id001
+        commentState:
+          type: string
+          enum: [open, in-progress, responded, resolved, disputed, closed]
       additionalProperties: false
     ErrorEnvelope:
       type: object
@@ -927,14 +2652,42 @@ components:
               - UNAUTHENTICATED
               - FORBIDDEN
               - NOT_FOUND
+              - PROJECT_NOT_FOUND
               - VERSION_CONFLICT
               - GUARD_FAILED
               - SOURCE_UNAVAILABLE
+              - DRAWING_NUMBER_ALREADY_EXISTS
+              - COMMAND_ID_REUSED
+              - DISCIPLINE_ASSIGNMENT_REQUIRED
+              - LEAD_NOT_ELIGIBLE
+              - DISCIPLINE_FROZEN
+              - DISCIPLINE_NOT_FROZEN
+              - SEPARATION_OF_DUTIES
+              - DEPENDENCY_OWNER_NOT_ELIGIBLE
+              - INVALID_DEPENDENCY
+              - REVISION_CODE_ALREADY_EXISTS
+              - EVIDENCE_VERSION_NOT_FOUND
+              - INVALID_TRANSMITTAL_PACKAGE
+              - TRANSMITTAL_PACKAGE_INVALID
+              - TRANSMITTAL_NOT_AVAILABLE
+              - TRANSMITTAL_ALREADY_RECEIVED
+              - REVIEWER_NOT_ELIGIBLE
+              - COVER_LETTER_NOT_ACCEPTED
             message:
               type: string
               maxLength: 160
             retryable:
               type: boolean
+            blockers:
+              type: array
+              items:
+                $ref: '#/components/schemas/DesignFreezeBlocker'
+            existing_drawing_id:
+              type: string
+              format: uuid
+            existing_revision_id:
+              type: string
+              format: uuid
           additionalProperties: false
       additionalProperties: false
     PublicVersionSetWire:

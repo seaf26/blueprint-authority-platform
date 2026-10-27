@@ -121,6 +121,18 @@ reported one inherited warning on
 `GET /api/v1/health` (no 4XX response); the phase documents produced no new
 warnings. No dependency or lockfile change was made.
 
+## 2026-10-27 aggregate Site API registration follow-up (local evidence; owner review open)
+
+- Added aggregate references for the already-defined Site RFI source/routing/history and attachment/answer operations, plus the manual NCR list, raise, response/review, and exact evidence endpoints. This fixes path/operation omissions without altering the accepted phase contracts or evidence pins.
+- `node --test scripts/validate-phase-integration.test.mjs`: `9/9` passed (Node 22.23.2). Includes the Paymob callback's explicit no-Bearer security rule and aggregate operation-count parity. `npm run lint:openapi`: all 9 public documents passed. `git diff --check` passed.
+- Contract suite still reports stale EV-TENDER and EV-SITE accepted artifact pins; do not refresh them without owner review. Runtime implementation, owner acceptance, merge, and deployment remain separate and open.
+
+## 2026-10-27 Paymob callback aggregate registration correction
+
+- The root OpenAPI document contains a public Paymob HMAC callback. The integration validator now requires this exact callback to declare `security: []`; all other protected operations still require `BearerAuth`. The aggregate expected-operation count includes the callback.
+- Contracts CI now executes `validate-phase-integration.test.mjs`, keeping these checks in the required gate.
+- `node --test contracts/scripts/validate-phase-integration.test.mjs`: `9/9` passed. Full `npm test`: `403` tests, `400` passed, `3` failed. `node scripts/validate-contracts.mjs` now reports only the 15 pre-existing PL-01 EV-TENDER/EV-CONTRACTS/EV-SITE accepted-pin and API-operation coverage mismatches. Those pins were not changed.
+
 ## Explicit non-claims
 
 This fixture validates contract structure and deterministic synthetic examples.
@@ -129,3 +141,8 @@ delivery, provider/bank verification, signatures/legal effect, lifecycle
 enforcement, subscriptions, consultant financial ledgers, or full user-story
 completion. No unresolved legal/commercial/lifecycle choice has been silently
 defaulted.
+
+## Current cumulative CI result — 2026-10-27
+
+- Contracts CI test command completed: `383` tests, `381` passed, `2` failed in PL-01 coverage inventory assertions. The authoritative coverage command reports 15 current EV-TENDER/EV-CONTRACTS/EV-SITE pin and locator mismatches; the accepted pins remain unchanged.
+- The Contracts phase and Payments/closeout validators are now registered and pass through `validate-phase-integration.mjs`. This does not clear the separate accepted-evidence review gate or prove runtime implementation.

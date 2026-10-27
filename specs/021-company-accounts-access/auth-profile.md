@@ -32,9 +32,10 @@ cookie, plus a separate `Secure`, `SameSite=Strict` CSRF cookie. Neither access
 nor refresh tokens are returned by the browser-facing login, callback, refresh,
 logout, or session-status routes.
 
-`GET /api/auth/authorize` creates a signed, short-lived HttpOnly authorization
-transaction cookie with a random state and S256 verifier, then redirects to
-Passport. `GET /api/auth/callback` verifies and clears that transaction before
+`GET /api/auth/authorize` creates a short-lived HttpOnly authorization
+transaction cookie containing only an opaque handle. Identity persists the
+random state hash and encrypted S256 verifier server-side. `GET /api/auth/callback`
+atomically verifies and consumes that transaction, then clears its cookie before
 exchanging the code server-side. `POST /api/auth/refresh` and
 `POST /api/auth/logout` require same-origin and double-submit CSRF checks;
 refresh rotates the server-held Passport credentials atomically and a failed

@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Modules\Site\Providers;
+
+use App\Modules\Site\Contracts\ApprovedContractFieldDocumentReader;
+use App\Modules\Site\Contracts\EloquentApprovedContractFieldDocumentReader;
+use App\Modules\Site\Contracts\EloquentSiteAcceptedQuantityForPaymentReader;
+use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
+use App\Modules\Site\Repositories\Contracts\SiteContractorDrawingRepository;
+use App\Modules\Site\Repositories\Contracts\SiteDailyReportRepository;
+use App\Modules\Site\Repositories\Contracts\SiteGradeDNcrRepository;
+use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
+use App\Modules\Site\Repositories\Contracts\SiteManualNcrRepository;
+use App\Modules\Site\Repositories\Contracts\SiteMeetingMinutesRepository;
+use App\Modules\Site\Repositories\Contracts\SiteRfiAttachmentAuditRepository;
+use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
+use App\Modules\Site\Repositories\Eloquent\EloquentSiteContractorDrawingRepository;
+use App\Modules\Site\Repositories\Eloquent\EloquentSiteDailyReportRepository;
+use App\Modules\Site\Repositories\Eloquent\EloquentSiteGradeDNcrRepository;
+use App\Modules\Site\Repositories\Eloquent\EloquentSiteInspectionRepository;
+use App\Modules\Site\Repositories\Eloquent\EloquentSiteManualNcrRepository;
+use App\Modules\Site\Repositories\Eloquent\EloquentSiteMeetingMinutesRepository;
+use App\Modules\Site\Repositories\Eloquent\EloquentSiteRfiAttachmentAuditRepository;
+use App\Modules\Site\Repositories\Eloquent\EloquentSiteRfiRepository;
+use Illuminate\Support\ServiceProvider;
+
+final class SiteServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->bind(ApprovedContractFieldDocumentReader::class, EloquentApprovedContractFieldDocumentReader::class);
+        $this->app->bind(SiteAcceptedQuantityForPaymentReader::class, EloquentSiteAcceptedQuantityForPaymentReader::class);
+        $this->app->bind(SiteContractorDrawingRepository::class, EloquentSiteContractorDrawingRepository::class);
+        $this->app->bind(SiteDailyReportRepository::class, EloquentSiteDailyReportRepository::class);
+        $this->app->bind(SiteInspectionRepository::class, EloquentSiteInspectionRepository::class);
+        $this->app->bind(SiteMeetingMinutesRepository::class, EloquentSiteMeetingMinutesRepository::class);
+        $this->app->bind(SiteGradeDNcrRepository::class, EloquentSiteGradeDNcrRepository::class);
+        $this->app->bind(SiteManualNcrRepository::class, EloquentSiteManualNcrRepository::class);
+        $this->app->bind(SiteRfiRepository::class, EloquentSiteRfiRepository::class);
+        $this->app->bind(SiteRfiAttachmentAuditRepository::class, EloquentSiteRfiAttachmentAuditRepository::class);
+    }
+}

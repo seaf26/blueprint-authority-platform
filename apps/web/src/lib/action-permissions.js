@@ -6,8 +6,6 @@
  * @param {ReadonlySet<string> | undefined} authoritativeActions
  * @returns {boolean}
  */
-function canUseAuthoritativeAction(action, authoritativeActions) {
+export function canUseAuthoritativeAction(action, authoritativeActions) {
   return authoritativeActions?.has(action) === true;
 }
-
-module.exports = { canUseAuthoritativeAction };

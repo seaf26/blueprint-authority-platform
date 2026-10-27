@@ -19,6 +19,11 @@ final class CustomerAccount extends Model
 
     protected $keyType = 'string';
 
+    protected function casts(): array
+    {
+        return ['company_capabilities' => 'array'];
+    }
+
     /** @return BelongsTo<Company, $this> */
     public function company(): BelongsTo
     {

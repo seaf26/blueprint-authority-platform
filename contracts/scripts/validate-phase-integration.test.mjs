@@ -70,12 +70,14 @@ test("integration rejects private event projection", () => {
 });
 
 test("aggregate comparison fails a deliberately missing phase operation or duplicate operation ID", () => {
-  const operation = (id) => ({ operationId: id, responses: { "200": { description: "ok" } } });
+  const operation = (id, security) => ({ operationId: id, responses: { "200": { description: "ok" } }, ...(security === undefined ? {} : { security }) });
   const root = { security: [{ BearerAuth: [] }], paths: {
     "/api/v1/health": { get: operation("getHealth") },
     "/api/v1/me": { get: operation("getCurrentUser") },
     "/api/v1/projects": { get: operation("listPermittedProjects") },
     "/api/v1/projects/{projectId}": { get: operation("getPermittedProject") },
+    "/api/v1/billing/subscription": { get: operation("readCompanySubscription") },
+    "/api/v1/billing/subscription/paymob/callback": { post: operation("receivePaymobCompanySubscriptionCallback", []) },
     "/site/inspection-requests": { post: operation("submitInspectionRequest") },
   } };
   const phase = { paths: { "/site/inspection-requests": { post: operation("submitInspectionRequest") } } };
@@ -85,6 +87,26 @@ test("aggregate comparison fails a deliberately missing phase operation or dupli
   assert.match(compareOpenApiDocuments(documents).join("\n"), /aggregate missing POST \/site\/inspection-requests/);
   root.paths["/site/inspection-requests"] = { post: operation("getCurrentUser") };
   assert.match(compareOpenApiDocuments(documents).join("\n"), /duplicate operationId getCurrentUser/);
+});
+
+test("aggregate registers the public Paymob HMAC callback without requiring a user Bearer token", () => {
+  const operation = (id, security) => ({ operationId: id, responses: { "200": { description: "ok" } }, ...(security === undefined ? {} : { security }) });
+  const root = { security: [{ BearerAuth: [] }], paths: {
+    "/api/v1/health": { get: operation("getHealth") },
+    "/api/v1/me": { get: operation("getCurrentUser") },
+    "/api/v1/projects": { get: operation("listPermittedProjects") },
+    "/api/v1/projects/{projectId}": { get: operation("getPermittedProject") },
+    "/api/v1/billing/subscription": { get: operation("readCompanySubscription") },
+    "/api/v1/billing/subscription/paymob/callback": { post: operation("receivePaymobCompanySubscriptionCallback", []) },
+    "/site/inspection-requests": { post: operation("submitInspectionRequest") },
+  } };
+  const phase = { paths: { "/site/inspection-requests": { post: operation("submitInspectionRequest") } } };
+  const documents = new Map([["openapi/v1.yaml", root], ["openapi/phases/site.yaml", phase]]);
+
+  assert.deepEqual(compareOpenApiDocuments(documents), []);
+
+  delete root.paths["/api/v1/billing/subscription/paymob/callback"].post.security;
+  assert.match(compareOpenApiDocuments(documents).join("\n"), /public HMAC callback must explicitly disable BearerAuth/);
 });
 
 test("integration binds actual Tender producer facts rather than a green handoff summary", () => {
@@ -114,4 +136,14 @@ test("Site outputs are consumed by exact Payments selectors, quantity state, con
     ["producer event", (f) => { f.site.sourceEvents[0].payload.result.businessVersion += 1; }],
     ["event pin", (f) => { f.internalEventV2.payload.evidenceRefs[1].checksumSha256 = "f".repeat(64); }],
   ]) assert.match(errorsFor(mutate).join("\n"), /integration\//, label);
+});
+
+test("aggregate integration gate runs the Payments and closeout contract validator", () => {
+  const errors = validatePhaseIntegration({ overridePaymentsSource: { fixtureId: null } });
+  assert.match(errors.join("\n"), /integration\/payments-closeout:.*fixtureId/);
+});
+
+test("aggregate integration gate runs the Contracts phase validator", () => {
+  const errors = validatePhaseIntegration({ overrideContractsSource: { fixtureId: null } });
+  assert.match(errors.join("\n"), /integration\/contracts-phase:.*fixtureId/);
 });

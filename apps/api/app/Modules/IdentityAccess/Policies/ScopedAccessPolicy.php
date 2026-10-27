@@ -9,6 +9,8 @@ use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountRepository;
 use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
+use DomainException;
+use Illuminate\Support\Carbon;
 
 final readonly class ScopedAccessPolicy
 {
@@ -20,13 +22,60 @@ final readonly class ScopedAccessPolicy
 
     public function allows(ScopedAccessRequest $request): bool
     {
+        return $this->authorizedRoleIds($request) !== [];
+    }
+
+    /** @param list<string> $roleIds
+     * @return list<string>
+     */
+    public function candidateCustomerAccountIdsForProjectAction(
+        string $companyId,
+        string $projectId,
+        string $permissionId,
+        array $roleIds,
+        Carbon $at,
+    ): array {
+        return $this->grants->activeCandidateCustomerAccountIdsForProjectAction(
+            $companyId,
+            $projectId,
+            $permissionId,
+            $roleIds,
+            $at,
+        );
+    }
+
+    /** @param list<string> $roleIds
+     * @return list<string>
+     */
+    public function candidateCustomerAccountIdsForTenderAction(
+        string $companyId,
+        string $projectId,
+        string $tenderId,
+        string $permissionId,
+        array $roleIds,
+        Carbon $at,
+    ): array {
+        return $this->grants->activeCandidateCustomerAccountIdsForTenderAction(
+            $companyId,
+            $projectId,
+            $tenderId,
+            $permissionId,
+            $roleIds,
+            $at,
+        );
+    }
+
+    /** @return list<string> Active role references whose grants satisfy this full scoped request. */
+    public function authorizedRoleIds(ScopedAccessRequest $request): array
+    {
         $account = $this->accounts->findWithCompany($request->customerAccountId);
         if ($account === null || $account->status !== 'active' || $account->company === null || $account->company->status !== 'active') {
-            return false;
+            return [];
         }
 
+        $roleIds = [];
         foreach ($this->grants->activeForCustomerAccountAt($account->id, $request->at) as $grant) {
-            if (! $this->matches($grant, $request)) {
+            if ($grant->company_id !== $account->company_id || ! $this->matches($grant, $request)) {
                 continue;
             }
 
@@ -39,25 +88,180 @@ final readonly class ScopedAccessPolicy
             };
 
             if ($appointmentSatisfied) {
-                return true;
+                $roleIds[] = $grant->role_id;
             }
         }
 
-        return false;
+        $roleIds = array_values(array_unique($roleIds));
+        sort($roleIds);
+
+        return $roleIds;
     }
 
     private function matches(ScopedAccessGrant $grant, ScopedAccessRequest $request): bool
     {
+        if ($grant->role_id === '' || ! $this->isListOfStrings($grant->permission_ids)) {
+            return false;
+        }
+
+        if ($request->allowedRoleIds !== null && (! $this->isListOfStrings($request->allowedRoleIds)
+            || ! in_array($grant->role_id, $request->allowedRoleIds, true))) {
+            return false;
+        }
+
         if (! in_array($request->permissionId, $grant->permission_ids, true)) {
             return false;
         }
 
-        return ScopedGrantScope::fromStored(
-            $grant->scope_kind,
-            $grant->scope_company_id,
-            $grant->scope_project_id,
-            $grant->scope_tender_id,
-            $grant->scope_contract_id,
-        )->matches($request->scope);
+        try {
+            $scopeMatches = ScopedGrantScope::fromStored(
+                $grant->scope_kind,
+                $grant->scope_company_id,
+                $grant->scope_project_id,
+                $grant->scope_tender_id,
+                $grant->scope_contract_id,
+            )->matches($request->scope);
+        } catch (DomainException) {
+            return false;
+        }
+        if (! $scopeMatches) {
+            return false;
+        }
+
+        return $this->matchesContextAndRestrictions($grant, $request);
+    }
+
+    private function matchesContextAndRestrictions(ScopedAccessGrant $grant, ScopedAccessRequest $request): bool
+    {
+        $context = $grant->context;
+        $restrictions = $grant->restrictions;
+        if (! is_array($context) || ! is_array($restrictions)) {
+            return false;
+        }
+
+        if (! $this->validStoredContextAndRestrictions($context, $restrictions)) {
+            return false;
+        }
+
+        $recordStates = $restrictions['recordStates'] ?? null;
+        if (! is_array($recordStates) || $recordStates === []) {
+            return false;
+        }
+        if ($request->recordState === null) {
+            if ($recordStates !== ['ALL_RECORD_STATES']) {
+                return false;
+            }
+        } elseif ($recordStates !== ['ALL_RECORD_STATES'] && ! in_array($request->recordState, $recordStates, true)) {
+            return false;
+        }
+
+        if ($context !== []) {
+            $designDisciplines = $context['designDisciplines'] ?? null;
+            if (($context['phase'] ?? null) !== 'Design' || ! is_array($designDisciplines)
+                || $request->phase !== 'Design' || ! $this->isListOfStrings($request->designDisciplines)
+                || $request->designDisciplines === []
+                || $request->discipline !== null
+                || array_diff($request->designDisciplines, $designDisciplines) !== []) {
+                return false;
+            }
+
+            return true;
+        }
+
+        if ($request->designDisciplines !== null) {
+            // V2's ALL_DISCIPLINES is broad enough to cover a Design discipline selector.
+            if (($restrictions['disciplines'] ?? null) !== ['ALL_DISCIPLINES'] || $request->phase !== 'Design' || $request->discipline !== null) {
+                return false;
+            }
+        } elseif (! $this->restrictionMatches($restrictions['disciplines'] ?? null, $request->discipline, 'ALL_DISCIPLINES')) {
+            return false;
+        }
+
+        return $this->restrictionMatches($restrictions['phases'] ?? null, $request->phase, 'ALL_PHASES');
+    }
+
+    /**
+     * @param  array<string,mixed>  $context
+     * @param  array<string,mixed>  $restrictions
+     */
+    private function validStoredContextAndRestrictions(array $context, array $restrictions): bool
+    {
+        if ($context === []) {
+            return $this->hasExactKeys($restrictions, ['phases', 'disciplines', 'recordStates'])
+                && $this->validRestriction($restrictions['phases'] ?? null, ['ALL_PHASES', 'Design', 'Tender', 'Contracts', 'Execution', 'Payments'], 'ALL_PHASES')
+                && $this->validRestriction($restrictions['disciplines'] ?? null, ['ALL_DISCIPLINES', 'Architectural', 'Structural', 'Mechanical', 'Electrical', 'Plumbing'], 'ALL_DISCIPLINES')
+                && $this->validRecordStates($restrictions['recordStates'] ?? null);
+        }
+
+        $designDisciplines = $context['designDisciplines'] ?? null;
+
+        return $this->hasExactKeys($context, ['phase', 'designDisciplines'])
+            && ($context['phase'] ?? null) === 'Design'
+            && $this->isListOfStrings($designDisciplines)
+            && $designDisciplines !== []
+            && array_diff($designDisciplines, ['architectural', 'structural', 'mep', 'low-current', 'civil']) === []
+            && count(array_unique($designDisciplines)) === count($designDisciplines)
+            && $this->hasExactKeys($restrictions, ['recordStates'])
+            && $this->validRecordStates($restrictions['recordStates'] ?? null);
+    }
+
+    /**
+     * @param  array<string,mixed>  $values
+     * @param  list<string>  $expected
+     */
+    private function hasExactKeys(array $values, array $expected): bool
+    {
+        $keys = array_keys($values);
+        sort($keys);
+        sort($expected);
+
+        return $keys === $expected;
+    }
+
+    private function isListOfStrings(mixed $values): bool
+    {
+        return is_array($values) && array_is_list($values)
+            && array_reduce($values, static fn (bool $valid, mixed $value): bool => $valid && is_string($value), true);
+    }
+
+    /** @param list<string> $allowedValues */
+    private function validRestriction(mixed $values, array $allowedValues, string $allValue): bool
+    {
+        if (! $this->isListOfStrings($values) || $values === [] || count(array_unique($values)) !== count($values)
+            || array_diff($values, $allowedValues) !== []) {
+            return false;
+        }
+
+        return ! in_array($allValue, $values, true) || $values === [$allValue];
+    }
+
+    private function validRecordStates(mixed $values): bool
+    {
+        if (! $this->isListOfStrings($values) || $values === [] || count(array_unique($values)) !== count($values)) {
+            return false;
+        }
+        if (in_array('ALL_RECORD_STATES', $values, true)) {
+            return $values === ['ALL_RECORD_STATES'];
+        }
+
+        foreach ($values as $value) {
+            if (preg_match('/^(?!ALL_RECORD_STATES$)[A-Za-z0-9._-]+$/', $value) !== 1) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function restrictionMatches(mixed $values, ?string $selector, string $allValue): bool
+    {
+        if (! $this->isListOfStrings($values) || $values === []) {
+            return false;
+        }
+        if ($selector === null) {
+            return $values === [$allValue];
+        }
+
+        return $values === [$allValue] || in_array($selector, $values, true);
     }
 }

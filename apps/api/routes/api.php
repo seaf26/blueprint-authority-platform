@@ -1,26 +1,551 @@
 <?php
 
+use App\Modules\CompanySubscriptions\Http\Controllers\PaymobSubscriptionCallbackController;
+use App\Modules\CompanySubscriptions\Http\Controllers\ReadCompanySubscriptionController;
+use App\Modules\Contracts\Http\Controllers\CreateContractSiteHandoverController;
+use App\Modules\Contracts\Http\Controllers\ListEligibleContractSiteHandoverSignersController;
+use App\Modules\Contracts\Http\Controllers\ListScopedContractsController;
+use App\Modules\Contracts\Http\Controllers\ListScopedFieldDocumentsController;
+use App\Modules\Contracts\Http\Controllers\ReadContractSiteHandoverController;
+use App\Modules\Contracts\Http\Controllers\ReadScopedContractController;
+use App\Modules\Contracts\Http\Controllers\ReviseContractSiteHandoverController;
+use App\Modules\Contracts\Http\Controllers\SignContractSiteHandoverController;
+use App\Modules\Contracts\Http\Controllers\UploadContractSiteHandoverAttachmentController;
+use App\Modules\Design\Http\Controllers\AssignDesignDisciplineLeadController;
+use App\Modules\Design\Http\Controllers\AttachDesignRevisionEvidenceController;
+use App\Modules\Design\Http\Controllers\CloseDesignCommentController;
+use App\Modules\Design\Http\Controllers\CreateDesignTransmittalController;
+use App\Modules\Design\Http\Controllers\DecideDesignRevisionAsCeoController;
+use App\Modules\Design\Http\Controllers\DesignDisciplineCatalogController;
+use App\Modules\Design\Http\Controllers\DesignProjectDisciplineRegisterController;
+use App\Modules\Design\Http\Controllers\DesignTenderReadinessController;
+use App\Modules\Design\Http\Controllers\DesignTransmittalReceiptInboxController;
+use App\Modules\Design\Http\Controllers\DesignTransmittalReviewQueueController;
+use App\Modules\Design\Http\Controllers\DisputeDesignCommentController;
+use App\Modules\Design\Http\Controllers\FreezeDesignDisciplineController;
+use App\Modules\Design\Http\Controllers\IssueDesignTransmittalController;
+use App\Modules\Design\Http\Controllers\ListDesignDependenciesController;
+use App\Modules\Design\Http\Controllers\ListDesignDrawingRevisionsController;
+use App\Modules\Design\Http\Controllers\ListEligibleDesignReviewersController;
+use App\Modules\Design\Http\Controllers\ListProjectDesignCommentsController;
+use App\Modules\Design\Http\Controllers\ListProjectDesignDrawingsController;
+use App\Modules\Design\Http\Controllers\RaiseDesignCommentController;
+use App\Modules\Design\Http\Controllers\ReceiveDesignTransmittalController;
+use App\Modules\Design\Http\Controllers\RecordDesignDependencyController;
+use App\Modules\Design\Http\Controllers\RecordDesignTechnicalSignoffController;
+use App\Modules\Design\Http\Controllers\RegisterDesignDrawingController;
+use App\Modules\Design\Http\Controllers\ReserveDesignDrawingRevisionController;
+use App\Modules\Design\Http\Controllers\ResolveDesignCommentController;
+use App\Modules\Design\Http\Controllers\RespondToDesignCommentController;
+use App\Modules\Design\Http\Controllers\ShowDesignCommentController;
+use App\Modules\Design\Http\Controllers\UnfreezeDesignDisciplineController;
+use App\Modules\Design\Http\Controllers\UploadDesignRevisionEvidenceController;
+use App\Modules\Design\Http\Controllers\UploadDesignTransmittalCoverLetterController;
 use App\Modules\Foundation\Http\Controllers\HealthController;
+use App\Modules\IdentityAccess\Http\Controllers\BffAuthorizationTransactionController;
 use App\Modules\IdentityAccess\Http\Controllers\BffSessionController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentCustomerController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentPassportSessionController;
 use App\Modules\IdentityAccess\Http\Controllers\PermittedProjectController;
+use App\Modules\IdentityAccess\Http\Controllers\PermittedProjectListController;
 use App\Modules\IdentityAccess\Http\Middleware\RequireBffSharedSecret;
+use App\Modules\Payments\Http\Controllers\CertifyIpcQuantityController;
+use App\Modules\Payments\Http\Controllers\ListPendingQsIpcClaimsController;
+use App\Modules\Payments\Http\Controllers\ReadIpcClaimOptionsController;
+use App\Modules\Payments\Http\Controllers\SubmitIpcClaimController;
+use App\Modules\Projects\Http\Controllers\ProjectDocumentRegisterController;
+use App\Modules\Site\Http\Controllers\AnswerSiteRfiController;
+use App\Modules\Site\Http\Controllers\ApproveSiteContractorDrawingController;
+use App\Modules\Site\Http\Controllers\AssignSiteRfiController;
+use App\Modules\Site\Http\Controllers\ClaimSiteInspectionController;
+use App\Modules\Site\Http\Controllers\CompleteSiteMeetingActionController;
+use App\Modules\Site\Http\Controllers\DownloadGradeCCorrectionEvidenceController;
+use App\Modules\Site\Http\Controllers\DownloadGradeDSiteNcrResponseEvidenceController;
+use App\Modules\Site\Http\Controllers\DownloadManualSiteNcrEvidenceController;
+use App\Modules\Site\Http\Controllers\DownloadSiteInspectionEvidenceController;
+use App\Modules\Site\Http\Controllers\DownloadSiteMeetingActionEvidenceController;
+use App\Modules\Site\Http\Controllers\DownloadSiteRfiAttachmentController;
+use App\Modules\Site\Http\Controllers\IssueSiteMeetingFollowUpController;
+use App\Modules\Site\Http\Controllers\IssueSiteMeetingMinutesController;
+use App\Modules\Site\Http\Controllers\ListMySiteInspectionRequestsController;
+use App\Modules\Site\Http\Controllers\ListScopedSiteMeetingMinutesController;
+use App\Modules\Site\Http\Controllers\ListScopedSiteNcrsController;
+use App\Modules\Site\Http\Controllers\ListSiteContractorDrawingOptionsController;
+use App\Modules\Site\Http\Controllers\ListSiteContractorDrawingReviewQueueController;
+use App\Modules\Site\Http\Controllers\ListSiteInspectionQueueController;
+use App\Modules\Site\Http\Controllers\ListSiteInspectionSubmissionOptionsController;
+use App\Modules\Site\Http\Controllers\ListSiteRfiHistoryController;
+use App\Modules\Site\Http\Controllers\ListSiteRfiResponseOptionsController;
+use App\Modules\Site\Http\Controllers\ListSiteRfiRoutingOptionsController;
+use App\Modules\Site\Http\Controllers\ListSiteRfiSubmissionOptionsController;
+use App\Modules\Site\Http\Controllers\RaiseManualSiteNcrController;
+use App\Modules\Site\Http\Controllers\ReadScopedDailyProgressReportController;
+use App\Modules\Site\Http\Controllers\ReadScopedSiteContractorDrawingController;
+use App\Modules\Site\Http\Controllers\ReadScopedSiteInspectionController;
+use App\Modules\Site\Http\Controllers\ReadScopedSiteMeetingMinutesController;
+use App\Modules\Site\Http\Controllers\ReadScopedSiteRfiController;
+use App\Modules\Site\Http\Controllers\RecordGradeCCorrectionController;
+use App\Modules\Site\Http\Controllers\RespondToGradeDSiteNcrController;
+use App\Modules\Site\Http\Controllers\RespondToManualSiteNcrController;
+use App\Modules\Site\Http\Controllers\ResubmitGradeCCorrectionController;
+use App\Modules\Site\Http\Controllers\ReviewGradeDSiteNcrController;
+use App\Modules\Site\Http\Controllers\ReviewManualSiteNcrController;
+use App\Modules\Site\Http\Controllers\ReviseDailyProgressReportController;
+use App\Modules\Site\Http\Controllers\SubmitDailyProgressReportController;
+use App\Modules\Site\Http\Controllers\SubmitSiteContractorDrawingController;
+use App\Modules\Site\Http\Controllers\SubmitSiteInspectionController;
+use App\Modules\Site\Http\Controllers\SubmitSiteRfiController;
+use App\Modules\Site\Http\Controllers\UploadClaimedInspectionPhotoController;
+use App\Modules\Site\Http\Controllers\UploadDailyProgressReportPhotoController;
+use App\Modules\Site\Http\Controllers\UploadGradeCCorrectionEvidenceController;
+use App\Modules\Site\Http\Controllers\UploadGradeDSiteNcrResponseEvidenceController;
+use App\Modules\Site\Http\Controllers\UploadSiteContractorDrawingEvidenceController;
+use App\Modules\Site\Http\Controllers\UploadSiteInspectionEvidenceController;
+use App\Modules\Site\Http\Controllers\UploadSiteMeetingActionEvidenceController;
+use App\Modules\Site\Http\Controllers\UploadSiteNcrEvidenceController;
+use App\Modules\Site\Http\Controllers\UploadSiteRfiAnswerAttachmentController;
+use App\Modules\Site\Http\Controllers\UploadSiteRfiQuestionAttachmentController;
+use App\Modules\Tender\Http\Controllers\AcknowledgeTenderAddendumController;
+use App\Modules\Tender\Http\Controllers\ActivateTenderCriteriaVersionController;
+use App\Modules\Tender\Http\Controllers\AnswerTenderClarificationController;
+use App\Modules\Tender\Http\Controllers\CheckInTenderOpeningController;
+use App\Modules\Tender\Http\Controllers\ConfigureTenderOpeningController;
+use App\Modules\Tender\Http\Controllers\CreateTenderCriteriaVersionController;
+use App\Modules\Tender\Http\Controllers\CreateTenderWorkFieldController;
+use App\Modules\Tender\Http\Controllers\DownloadIssuedTenderDocumentController;
+use App\Modules\Tender\Http\Controllers\DownloadTenderPrequalificationEvidenceController;
+use App\Modules\Tender\Http\Controllers\EvaluateTenderPrequalificationController;
+use App\Modules\Tender\Http\Controllers\ListActiveTenderWorkFieldsController;
+use App\Modules\Tender\Http\Controllers\ListMyTenderEvaluationsController;
+use App\Modules\Tender\Http\Controllers\ListMyTenderOpeningsController;
+use App\Modules\Tender\Http\Controllers\ListMyTenderRegistrationsController;
+use App\Modules\Tender\Http\Controllers\ListTenderClarificationsController;
+use App\Modules\Tender\Http\Controllers\ListTenderSetupWorkFieldsController;
+use App\Modules\Tender\Http\Controllers\PublishTenderAddendumController;
+use App\Modules\Tender\Http\Controllers\PublishTenderPackageController;
+use App\Modules\Tender\Http\Controllers\ReadIssuedTenderDocumentsController;
+use App\Modules\Tender\Http\Controllers\ReadMySealedTenderBidController;
+use App\Modules\Tender\Http\Controllers\ReadTenderAddendumWorkspaceController;
+use App\Modules\Tender\Http\Controllers\ReadTenderClarificationController;
+use App\Modules\Tender\Http\Controllers\ReadTenderEvaluationQueueController;
+use App\Modules\Tender\Http\Controllers\ReadTenderOpeningWorkspaceController;
+use App\Modules\Tender\Http\Controllers\ReadTenderPrequalificationController;
+use App\Modules\Tender\Http\Controllers\ReadTenderSetupCriteriaVersionsController;
+use App\Modules\Tender\Http\Controllers\RegisterTenderInterestController;
+use App\Modules\Tender\Http\Controllers\SubmitSealedTenderBidController;
+use App\Modules\Tender\Http\Controllers\SubmitTenderClarificationController;
+use App\Modules\Tender\Http\Controllers\SubmitTenderPrequalificationController;
+use App\Modules\Tender\Http\Controllers\UpdateTenderWorkFieldController;
+use App\Modules\Tender\Http\Controllers\UploadSealedTenderBidEvidenceController;
+use App\Modules\Tender\Http\Controllers\UploadTenderPrequalificationEvidenceController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
     Route::get('health', HealthController::class)->name('foundation.health');
+    Route::post('billing/subscription/paymob/callback', PaymobSubscriptionCallbackController::class)
+        ->name('company-subscriptions.paymob.callback');
 
     Route::middleware('auth:api')->group(function (): void {
+        Route::get('contracts/{contractId}/payment-ipc-claim-options', ReadIpcClaimOptionsController::class)
+            ->whereUuid('contractId')
+            ->name('payments.ipc-claims.options');
+        Route::post('contracts/{contractId}/payment-ipc-claims', SubmitIpcClaimController::class)
+            ->whereUuid('contractId')
+            ->name('payments.ipc-claims.submit');
+        Route::post('contracts/{contractId}/payment-ipc-claims/{claimId}/commands:qs-certify', CertifyIpcQuantityController::class)
+            ->whereUuid('contractId')
+            ->whereUuid('claimId')
+            ->name('payments.ipc-claims.qs-certify');
+        Route::get('contracts/{contractId}/payment-ipc-claims/qs-queue', ListPendingQsIpcClaimsController::class)
+            ->whereUuid('contractId')
+            ->name('payments.ipc-claims.qs-queue');
         Route::get('me', CurrentCustomerController::class)->name('identity-access.me');
+        Route::get('tenders/my-registrations', ListMyTenderRegistrationsController::class)->name('tender.prequalification.my-registrations');
+        Route::get('tenders/my-openings', ListMyTenderOpeningsController::class)->name('tender.opening.my-openings');
+        Route::get('tender-work-fields', ListActiveTenderWorkFieldsController::class)->name('tender.work-fields.index');
+        Route::get('tender-setup/work-fields', ListTenderSetupWorkFieldsController::class)->name('tender.setup.work-fields.index');
+        Route::post('tender-work-fields', CreateTenderWorkFieldController::class)->name('tender.work-fields.create');
+        Route::patch('tender-work-fields/{workFieldId}', UpdateTenderWorkFieldController::class)
+            ->whereUuid('workFieldId')->name('tender.work-fields.update');
+        Route::post('projects/{projectId}/tender-work-fields/{workFieldId}/criteria-versions', CreateTenderCriteriaVersionController::class)
+            ->whereUuid('projectId')->whereUuid('workFieldId')->name('tender.criteria-versions.create');
+        Route::get('projects/{projectId}/tender-work-fields/{workFieldId}/criteria-versions', ReadTenderSetupCriteriaVersionsController::class)
+            ->whereUuid('projectId')->whereUuid('workFieldId')->name('tender.criteria-versions.index');
+        Route::put('projects/{projectId}/tender-work-fields/{workFieldId}/criteria-active-version', ActivateTenderCriteriaVersionController::class)
+            ->whereUuid('projectId')->whereUuid('workFieldId')->name('tender.criteria-versions.activate');
+        Route::get('tenders/my-evaluation-tenders', ListMyTenderEvaluationsController::class)->name('tender.prequalification.my-evaluations');
+        Route::get('tenders/{tenderId}/prequalification/evaluation', ReadTenderEvaluationQueueController::class)
+            ->whereUuid('tenderId')
+            ->name('tender.prequalification.evaluation-queue');
+        Route::post('tenders/{tenderId}/opening/configurations', ConfigureTenderOpeningController::class)
+            ->whereUuid('tenderId')
+            ->name('tender.opening.configure');
+        Route::post('tenders/{tenderId}/opening/attendance', CheckInTenderOpeningController::class)
+            ->whereUuid('tenderId')
+            ->name('tender.opening.attendance');
+        Route::get('tenders/{tenderId}/opening', ReadTenderOpeningWorkspaceController::class)
+            ->whereUuid('tenderId')
+            ->name('tender.opening.workspace');
+        Route::post('tenders/{tenderId}/prequalification/commands:evaluate', EvaluateTenderPrequalificationController::class)
+            ->whereUuid('tenderId')
+            ->name('tender.prequalification.evaluate');
         Route::post('session/logout', CurrentPassportSessionController::class)->name('identity-access.session.logout');
+        Route::get('billing/subscription', ReadCompanySubscriptionController::class)->name('company-subscriptions.current');
+        Route::get('projects', PermittedProjectListController::class)->name('identity-access.projects.index');
         Route::get('projects/{projectId}', PermittedProjectController::class)
             ->whereUuid('projectId')
             ->name('identity-access.projects.show');
+        Route::get('projects/{projectId}/documents', [ProjectDocumentRegisterController::class, 'index'])
+            ->whereUuid('projectId')->name('projects.documents.index');
+        Route::post('projects/{projectId}/documents', [ProjectDocumentRegisterController::class, 'store'])
+            ->whereUuid('projectId')->name('projects.documents.store');
+        Route::get('contracts/{contractId}', ReadScopedContractController::class)
+            ->whereUuid('contractId')
+            ->name('contracts.show');
+        Route::get('projects/{projectId}/contracts', ListScopedContractsController::class)
+            ->whereUuid('projectId')
+            ->name('contracts.index');
+        Route::get('contracts/{contractId}/site-handover', ReadContractSiteHandoverController::class)
+            ->whereUuid('contractId')
+            ->name('contracts.site-handover.show');
+        Route::get('contracts/{contractId}/field-documents', ListScopedFieldDocumentsController::class)
+            ->whereUuid('contractId')
+            ->name('contracts.field-documents.index');
+        Route::get('contracts/{contractId}/site/inspections/queue', ListSiteInspectionQueueController::class)
+            ->whereUuid('contractId')
+            ->name('site.inspections.queue');
+        Route::get('contracts/{contractId}/site/my-inspection-requests', ListMySiteInspectionRequestsController::class)
+            ->whereUuid('contractId')
+            ->name('site.inspections.mine');
+        Route::get('contracts/{contractId}/site/meeting-minutes', ListScopedSiteMeetingMinutesController::class)
+            ->whereUuid('contractId')
+            ->name('site.meeting-minutes.history');
+        Route::get('contracts/{contractId}/site/inspections/{inspectionId}/evidence/{fileVersionId}', DownloadSiteInspectionEvidenceController::class)
+            ->whereUuid('contractId')->whereUuid('inspectionId')->whereUuid('fileVersionId')
+            ->name('site.inspections.evidence.download');
+        Route::get('contracts/{contractId}/site/meeting-minutes/{meetingMinutesId}/actions/{actionId}/evidence/{fileVersionId}', DownloadSiteMeetingActionEvidenceController::class)
+            ->whereUuid('contractId')->whereUuid('meetingMinutesId')->whereUuid('actionId')->whereUuid('fileVersionId')
+            ->name('site.meeting-minutes.actions.evidence.download');
+        Route::get('contracts/{contractId}/site/inspections/{inspectionId}/correction-follow-ups/{correctionId}/evidence/{fileVersionId}', DownloadGradeCCorrectionEvidenceController::class)
+            ->whereUuid('contractId')->whereUuid('inspectionId')->whereUuid('correctionId')->whereUuid('fileVersionId')
+            ->name('site.inspections.correction-evidence.download');
+        Route::get('contracts/{contractId}/site/inspection-options', ListSiteInspectionSubmissionOptionsController::class)
+            ->whereUuid('contractId')
+            ->name('site.inspections.submission-options');
+        Route::get('contracts/{contractId}/site/contractor-drawing-options', ListSiteContractorDrawingOptionsController::class)
+            ->whereUuid('contractId')
+            ->name('site.contractor-drawings.submission-options');
+        Route::post('contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence', UploadSiteContractorDrawingEvidenceController::class)
+            ->whereUuid('contractId')->whereUuid('drawingId')
+            ->name('site.contractor-drawings.evidence.upload');
+        Route::get('contracts/{contractId}/site/contractor-drawings/review-queue', ListSiteContractorDrawingReviewQueueController::class)
+            ->whereUuid('contractId')
+            ->name('site.contractor-drawings.review-queue');
+        Route::get('contracts/{contractId}/site/contractor-drawings/{drawingId}', ReadScopedSiteContractorDrawingController::class)
+            ->whereUuid('contractId')->whereUuid('drawingId')
+            ->name('site.contractor-drawings.show');
+        Route::get('contracts/{contractId}/site/rfi-options', ListSiteRfiSubmissionOptionsController::class)
+            ->whereUuid('contractId')
+            ->name('site.rfis.submission-options');
+        Route::get('contracts/{contractId}/site/rfi-routing-options', ListSiteRfiRoutingOptionsController::class)
+            ->whereUuid('contractId')
+            ->name('site.rfis.routing-options');
+        Route::get('contracts/{contractId}/site/rfi-response-options', ListSiteRfiResponseOptionsController::class)
+            ->whereUuid('contractId')
+            ->name('site.rfis.response-options');
+        Route::get('contracts/{contractId}/site/rfi-history', ListSiteRfiHistoryController::class)
+            ->whereUuid('contractId')
+            ->name('site.rfis.history');
+        Route::get('contracts/{contractId}/site/rfis/{rfiId}/attachments/{kind}/{fileVersionId}', DownloadSiteRfiAttachmentController::class)
+            ->whereUuid('contractId')->whereUuid('rfiId')->whereIn('kind', ['question', 'answer'])->whereUuid('fileVersionId')
+            ->name('site.rfis.attachments.download');
+        Route::post('site/inspection-requests', SubmitSiteInspectionController::class)
+            ->name('site.inspections.submit');
+        Route::post('site/daily-reports', SubmitDailyProgressReportController::class)
+            ->name('site.daily-reports.submit');
+        Route::post('site/meeting-minutes', IssueSiteMeetingMinutesController::class)
+            ->name('site.meeting-minutes.issue');
+        Route::post('site/meeting-minutes/{meetingMinutesId}/follow-ups', IssueSiteMeetingFollowUpController::class)
+            ->whereUuid('meetingMinutesId')
+            ->name('site.meeting-minutes.follow-ups.issue');
+        Route::get('site/meeting-minutes/{meetingMinutesId}', ReadScopedSiteMeetingMinutesController::class)
+            ->whereUuid('meetingMinutesId')
+            ->name('site.meeting-minutes.show');
+        Route::post('site/meeting-minutes/{meetingMinutesId}/actions/{actionId}/commands:complete', CompleteSiteMeetingActionController::class)
+            ->whereUuid('meetingMinutesId')->whereUuid('actionId')
+            ->name('site.meeting-minutes.actions.complete');
+        Route::post('contracts/{contractId}/site/meeting-minutes/{meetingMinutesId}/actions/{actionId}/evidence', UploadSiteMeetingActionEvidenceController::class)
+            ->whereUuid('contractId')->whereUuid('meetingMinutesId')->whereUuid('actionId')
+            ->name('site.meeting-minutes.actions.evidence.upload');
+        Route::post('site/rfis', SubmitSiteRfiController::class)
+            ->name('site.rfis.submit');
+        Route::post('contracts/{contractId}/site/rfis/{rfiId}/question-attachments', UploadSiteRfiQuestionAttachmentController::class)
+            ->whereUuid('contractId')->whereUuid('rfiId')
+            ->name('site.rfis.question-attachments.upload');
+        Route::post('contracts/{contractId}/site/rfis/{rfiId}/answers/{answerId}/attachments', UploadSiteRfiAnswerAttachmentController::class)
+            ->whereUuid('contractId')->whereUuid('rfiId')->whereUuid('answerId')
+            ->name('site.rfis.answer-attachments.upload');
+        Route::post('site/rfis/{rfiId}/commands:assign', AssignSiteRfiController::class)
+            ->whereUuid('rfiId')
+            ->name('site.rfis.assign');
+        Route::post('site/rfis/{rfiId}/commands:answer', AnswerSiteRfiController::class)
+            ->whereUuid('rfiId')
+            ->name('site.rfis.answer');
+        Route::get('site/rfis/{rfiId}', ReadScopedSiteRfiController::class)->whereUuid('rfiId')->name('site.rfis.show');
+        Route::post('contracts/{contractId}/site/daily-reports/{dailyReportId}/photos', UploadDailyProgressReportPhotoController::class)
+            ->whereUuid('contractId')
+            ->whereUuid('dailyReportId')
+            ->name('site.daily-reports.photos.upload');
+        Route::post('site/daily-reports/{dailyReportId}/commands:revise', ReviseDailyProgressReportController::class)
+            ->whereUuid('dailyReportId')
+            ->name('site.daily-reports.revise');
+        Route::get('site/daily-reports/{dailyReportId}', ReadScopedDailyProgressReportController::class)
+            ->whereUuid('dailyReportId')
+            ->name('site.daily-reports.show');
+        Route::post('contracts/{contractId}/site/inspection-requests/{inspectionRequestId}/evidence', UploadSiteInspectionEvidenceController::class)
+            ->whereUuid('contractId')
+            ->whereUuid('inspectionRequestId')
+            ->name('site.inspections.evidence.upload');
+        Route::get('site/inspection-requests/{inspectionRequestId}', ReadScopedSiteInspectionController::class)
+            ->whereUuid('inspectionRequestId')
+            ->name('site.inspections.show');
+        Route::post('site/inspection-requests/{inspectionRequestId}/grades', RecordGradeCCorrectionController::class)
+            ->whereUuid('inspectionRequestId')
+            ->name('site.inspections.grade-c');
+        Route::post('site/inspection-requests/{inspectionRequestId}/inspection-photos', UploadClaimedInspectionPhotoController::class)
+            ->whereUuid('inspectionRequestId')
+            ->name('site.inspections.photos.upload');
+        Route::post('site/inspection-requests/{inspectionRequestId}/correction-evidence', UploadGradeCCorrectionEvidenceController::class)
+            ->whereUuid('inspectionRequestId')
+            ->name('site.inspections.correction-evidence.upload');
+        Route::post('site/inspection-requests/{inspectionRequestId}/commands:resubmit-correction', ResubmitGradeCCorrectionController::class)
+            ->whereUuid('inspectionRequestId')
+            ->name('site.inspections.correction-resubmit');
+        Route::post('site/ncrs', RaiseManualSiteNcrController::class)
+            ->name('site.ncrs.raise');
+        Route::get('contracts/{contractId}/site/ncrs', ListScopedSiteNcrsController::class)
+            ->whereUuid('contractId')
+            ->name('site.ncrs.index');
+        Route::get('contracts/{contractId}/site/ncrs/{ncrId}/evidence/{kind}/{fileVersionId}', DownloadManualSiteNcrEvidenceController::class)
+            ->whereUuid('contractId')->whereUuid('ncrId')->whereIn('kind', ['ncr', 'response', 'decision'])->whereUuid('fileVersionId')
+            ->name('site.ncrs.evidence.download');
+        Route::get('contracts/{contractId}/site/grade-d-ncrs/{ncrId}/responses/{responseId}/evidence/{fileVersionId}', DownloadGradeDSiteNcrResponseEvidenceController::class)
+            ->whereUuid('contractId')->whereUuid('ncrId')->whereUuid('responseId')->whereUuid('fileVersionId')
+            ->name('site.grade-d-ncrs.response-evidence.download');
+        Route::post('site/ncrs/{ncrId}/commands:respond', RespondToManualSiteNcrController::class)
+            ->whereUuid('ncrId')
+            ->name('site.ncrs.respond');
+        Route::post('site/grade-d-ncrs/{ncrId}/commands:respond', RespondToGradeDSiteNcrController::class)
+            ->whereUuid('ncrId')
+            ->name('site.grade-d-ncrs.respond');
+        Route::post('site/grade-d-ncrs/{ncrId}/commands:review', ReviewGradeDSiteNcrController::class)
+            ->whereUuid('ncrId')
+            ->name('site.grade-d-ncrs.review');
+        Route::post('site/ncrs/{ncrId}/commands:review', ReviewManualSiteNcrController::class)
+            ->whereUuid('ncrId')
+            ->name('site.ncrs.review');
+        Route::post('contracts/{contractId}/site/ncrs/{ncrId}/evidence/{kind}/{recordId}', UploadSiteNcrEvidenceController::class)
+            ->whereUuid('contractId')->whereUuid('ncrId')->whereIn('kind', ['ncr', 'response', 'decision'])->whereUuid('recordId')
+            ->name('site.ncrs.evidence.upload');
+        Route::post('contracts/{contractId}/site/grade-d-ncrs/{ncrId}/evidence/response/{responseId}', UploadGradeDSiteNcrResponseEvidenceController::class)
+            ->whereUuid('contractId')->whereUuid('ncrId')->whereUuid('responseId')
+            ->name('site.grade-d-ncrs.response-evidence.upload');
+        Route::post('site/contractor-drawings', SubmitSiteContractorDrawingController::class)
+            ->name('site.contractor-drawings.submit');
+        Route::post('site/contractor-drawings/{drawingId}/commands:review', ApproveSiteContractorDrawingController::class)
+            ->whereUuid('drawingId')
+            ->name('site.contractor-drawings.review');
+        Route::post('contracts/{contractId}/site/inspections/{inspectionId}/commands:claim', ClaimSiteInspectionController::class)
+            ->whereUuid('contractId')
+            ->whereUuid('inspectionId')
+            ->name('site.inspections.claim');
+        Route::get('contracts/{contractId}/site-handover/eligible-signers', ListEligibleContractSiteHandoverSignersController::class)
+            ->whereUuid('contractId')
+            ->name('contracts.site-handover.eligible-signers');
+        Route::post('contracts/{contractId}/site-handovers', CreateContractSiteHandoverController::class)
+            ->whereUuid('contractId')
+            ->name('contracts.site-handovers.store');
+        Route::post('contracts/{contractId}/site-handovers/{handoverId}/commands:sign', SignContractSiteHandoverController::class)
+            ->whereUuid('contractId')
+            ->whereUuid('handoverId')
+            ->name('contracts.site-handovers.sign');
+        Route::post('contracts/{contractId}/site-handovers/{handoverId}/commands:revise', ReviseContractSiteHandoverController::class)
+            ->whereUuid('contractId')
+            ->whereUuid('handoverId')
+            ->name('contracts.site-handovers.revise');
+        Route::post('contracts/{contractId}/site-handovers/{handoverId}/attachments', UploadContractSiteHandoverAttachmentController::class)
+            ->whereUuid('contractId')
+            ->whereUuid('handoverId')
+            ->name('contracts.site-handovers.attachments.upload');
+        Route::get('projects/{projectId}/design/disciplines', DesignDisciplineCatalogController::class)
+            ->whereUuid('projectId')
+            ->name('design.disciplines.catalog');
+        Route::get('projects/{projectId}/design/register', DesignProjectDisciplineRegisterController::class)
+            ->whereUuid('projectId')
+            ->name('design.register.show');
+        Route::put('projects/{projectId}/design/disciplines/{discipline}/lead', AssignDesignDisciplineLeadController::class)
+            ->whereUuid('projectId')
+            ->whereIn('discipline', ['architectural', 'structural', 'mep', 'low-current', 'civil'])
+            ->name('design.disciplines.assign-lead');
+        Route::get('projects/{projectId}/design/dependencies', ListDesignDependenciesController::class)
+            ->whereUuid('projectId')
+            ->name('design.dependencies.index');
+        Route::post('projects/{projectId}/design/dependencies', RecordDesignDependencyController::class)
+            ->whereUuid('projectId')
+            ->name('design.dependencies.store');
+        Route::post('projects/{projectId}/design/drawings', RegisterDesignDrawingController::class)
+            ->whereUuid('projectId')
+            ->name('design.drawings.register');
+        Route::get('projects/{projectId}/design/drawings', ListProjectDesignDrawingsController::class)
+            ->whereUuid('projectId')
+            ->name('design.drawings.index');
+        Route::get('projects/{projectId}/design/drawings/{drawingId}/revisions', ListDesignDrawingRevisionsController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->name('design.drawing-revisions.index');
+        Route::post('projects/{projectId}/design/drawings/{drawingId}/revisions', ReserveDesignDrawingRevisionController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->name('design.drawing-revisions.reserve');
+        Route::post('projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/commands/attach-evidence', AttachDesignRevisionEvidenceController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->whereUuid('revisionId')
+            ->name('design.drawing-revisions.attach-evidence');
+        Route::post('projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/commands/upload-evidence', UploadDesignRevisionEvidenceController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->whereUuid('revisionId')
+            ->name('design.drawing-revisions.upload-evidence');
+        Route::post('projects/{projectId}/design/transmittals', CreateDesignTransmittalController::class)
+            ->whereUuid('projectId')
+            ->name('design.transmittals.store');
+        Route::post('projects/{projectId}/design/transmittals/{transmittalId}/commands/receive', ReceiveDesignTransmittalController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('transmittalId')
+            ->name('design.transmittals.receive');
+        Route::post('projects/{projectId}/design/revisions/{revisionId}/comments', RaiseDesignCommentController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('revisionId')
+            ->name('design.comments.raise');
+        Route::get('projects/{projectId}/design/comments', ListProjectDesignCommentsController::class)
+            ->whereUuid('projectId')
+            ->name('design.comments.index');
+        Route::get('projects/{projectId}/design/comments/{commentId}', ShowDesignCommentController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('commentId')
+            ->name('design.comments.show');
+        Route::post('projects/{projectId}/design/comments/{commentId}/commands/respond', RespondToDesignCommentController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('commentId')
+            ->name('design.comments.respond');
+        Route::post('projects/{projectId}/design/comments/{commentId}/commands/resolve', ResolveDesignCommentController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('commentId')
+            ->name('design.comments.resolve');
+        Route::post('projects/{projectId}/design/comments/{commentId}/commands/close', CloseDesignCommentController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('commentId')
+            ->name('design.comments.close');
+        Route::post('projects/{projectId}/design/comments/{commentId}/commands/dispute', DisputeDesignCommentController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('commentId')
+            ->name('design.comments.dispute');
+        Route::get('projects/{projectId}/design/transmittals/receipt-inbox', DesignTransmittalReceiptInboxController::class)
+            ->whereUuid('projectId')
+            ->name('design.transmittals.receipt-inbox');
+        Route::get('projects/{projectId}/design/reviewers', ListEligibleDesignReviewersController::class)
+            ->whereUuid('projectId')
+            ->name('design.reviewers.index');
+        Route::get('projects/{projectId}/design/review-queue', DesignTransmittalReviewQueueController::class)
+            ->whereUuid('projectId')
+            ->name('design.review-queue.index');
+        Route::post('projects/{projectId}/design/transmittals/{transmittalId}/commands/upload-cover-letter', UploadDesignTransmittalCoverLetterController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('transmittalId')
+            ->name('design.transmittals.upload-cover-letter');
+        Route::post('projects/{projectId}/design/transmittals/{transmittalId}/commands/issue', IssueDesignTransmittalController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('transmittalId')
+            ->name('design.transmittals.issue');
+        Route::post('projects/{projectId}/design/drawings/{drawingId}/commands/signoff', RecordDesignTechnicalSignoffController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->name('design.revisions.signoff');
+        Route::post('projects/{projectId}/design/drawings/{drawingId}/commands/ceo-{decision}', DecideDesignRevisionAsCeoController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->whereIn('decision', ['approve', 'reject'])
+            ->name('design.revisions.ceo-decision');
+        Route::post('projects/{projectId}/design/disciplines/{discipline}/commands/freeze', FreezeDesignDisciplineController::class)
+            ->whereUuid('projectId')
+            ->whereIn('discipline', ['architectural', 'structural', 'mep', 'low-current', 'civil'])
+            ->name('design.disciplines.freeze');
+        Route::post('projects/{projectId}/design/disciplines/{discipline}/commands/unfreeze', UnfreezeDesignDisciplineController::class)
+            ->whereUuid('projectId')
+            ->whereIn('discipline', ['architectural', 'structural', 'mep', 'low-current', 'civil'])
+            ->name('design.disciplines.unfreeze');
+        Route::get('projects/{projectId}/design/tender-readiness', DesignTenderReadinessController::class)
+            ->whereUuid('projectId')
+            ->name('design.tender-readiness');
+        Route::post('projects/{projectId}/tenders/commands/publish', PublishTenderPackageController::class)
+            ->whereUuid('projectId')
+            ->name('tender.packages.publish');
+        Route::post('tenders/{tenderId}/commands:register', RegisterTenderInterestController::class)
+            ->whereUuid('tenderId')
+            ->name('tender.registration.store');
+        Route::post('tenders/{tenderId}/registrations/{registrationId}/commands:upload-prequalification-evidence', UploadTenderPrequalificationEvidenceController::class)
+            ->whereUuid('tenderId')
+            ->whereUuid('registrationId')
+            ->name('tender.prequalification-evidence.upload');
+        Route::post('tenders/{tenderId}/prequalification/commands:submit', SubmitTenderPrequalificationController::class)
+            ->whereUuid('tenderId')
+            ->name('tender.prequalification.submit');
+        Route::get('tenders/{tenderId}/prequalification', ReadTenderPrequalificationController::class)
+            ->whereUuid('tenderId')
+            ->name('tender.prequalification.show');
+        Route::get('tenders/{tenderId}/prequalification/evidence/{fileVersionId}/download', DownloadTenderPrequalificationEvidenceController::class)
+            ->whereUuid('tenderId')
+            ->whereUuid('fileVersionId')
+            ->name('tender.prequalification-evidence.download');
+        Route::get('tenders/{tenderId}/documents', ReadIssuedTenderDocumentsController::class)
+            ->whereUuid('tenderId')
+            ->name('tender.documents.show');
+        Route::get('tenders/{tenderId}/documents/{fileVersionId}/download', DownloadIssuedTenderDocumentController::class)
+            ->whereUuid('tenderId')
+            ->whereUuid('fileVersionId')
+            ->name('tender.documents.download');
+        Route::post('tenders/{tenderId}/clarifications', SubmitTenderClarificationController::class)
+            ->whereUuid('tenderId')
+            ->name('tender.clarifications.submit');
+        Route::get('tenders/{tenderId}/clarifications', ListTenderClarificationsController::class)
+            ->whereUuid('tenderId')
+            ->name('tender.clarifications.index');
+        Route::get('tenders/{tenderId}/clarifications/{clarificationId}', ReadTenderClarificationController::class)
+            ->whereUuid('tenderId')->whereUuid('clarificationId')
+            ->name('tender.clarifications.show');
+        Route::post('tenders/{tenderId}/clarifications/{clarificationId}/commands:answer', AnswerTenderClarificationController::class)
+            ->whereUuid('tenderId')->whereUuid('clarificationId')
+            ->name('tender.clarifications.answer');
+        Route::post('tenders/{tenderId}/addenda/commands:publish', PublishTenderAddendumController::class)
+            ->whereUuid('tenderId')->name('tender.addenda.publish');
+        Route::get('tenders/{tenderId}/addenda/workspace', ReadTenderAddendumWorkspaceController::class)
+            ->whereUuid('tenderId')->name('tender.addenda.workspace');
+        Route::post('tenders/{tenderId}/addenda/{addendumNumber}/commands:acknowledge', AcknowledgeTenderAddendumController::class)
+            ->whereUuid('tenderId')->whereNumber('addendumNumber')->name('tender.addenda.acknowledge');
+        Route::post('tenders/{tenderId}/commands:submit-sealed-bid', SubmitSealedTenderBidController::class)
+            ->whereUuid('tenderId')->name('tender.bids.submit');
+        Route::post('tenders/{tenderId}/bids/draft/evidence', UploadSealedTenderBidEvidenceController::class)
+            ->whereUuid('tenderId')->name('tender.bids.evidence.upload');
+        Route::get('tenders/{tenderId}/bids/my', ReadMySealedTenderBidController::class)
+            ->whereUuid('tenderId')->name('tender.bids.mine');
     });
 });
 
 Route::prefix('internal/bff')->middleware(RequireBffSharedSecret::class)->group(function (): void {
+    Route::post('authorization-transactions', [BffAuthorizationTransactionController::class, 'create']);
+    Route::post('authorization-transactions/{opaqueHandle}/consume', [BffAuthorizationTransactionController::class, 'consume'])
+        ->where('opaqueHandle', '[A-Za-z0-9_-]+');
     Route::post('sessions', [BffSessionController::class, 'create'])->middleware('auth:api');
     Route::get('sessions/{opaqueHandle}/credentials', [BffSessionController::class, 'credentials']);
     Route::get('sessions/{opaqueHandle}', [BffSessionController::class, 'show']);

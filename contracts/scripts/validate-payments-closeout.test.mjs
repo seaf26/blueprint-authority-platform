@@ -302,6 +302,40 @@ if (!existsSync(validatorUrl)) {
     assert.ok(document.includes("additionalProperties: false"));
   });
 
+  test("Contractor IPC claim creation is closed, source-only, idempotency-keyed, and has no monetary fields", () => {
+    const spec = readFileSync(new URL("../openapi/phases/payments-closeout.yaml", import.meta.url), "utf8");
+    assert.match(spec, /\/api\/v1\/contracts\/\{contractId\}\/payment-ipc-claims:/);
+    assert.match(spec, /\/api\/v1\/contracts\/\{contractId\}\/payment-ipc-claim-options:/);
+    assert.match(spec, /IpcClaimOptionsEnvelope/);
+    assert.match(spec, /workItemRef: \{ type: string, format: uuid/);
+    assert.match(spec, /IpcClaimCreationEnvelope/);
+    assert.match(spec, /IdempotencyKey/);
+    assert.match(spec, /siteGradeConditions/);
+    assert.match(spec, /evidenceFileVersionIds/);
+    const claimPath = spec.split("/api/v1/contracts/{contractId}/payment-ipc-claims:")[1].split("  /api/v1/ipc-versions/")[0];
+    assert.doesNotMatch(claimPath, /(?:^|\s)(?:amount|paymentStatus|approvedPayable):/i);
+  });
+
+  test("QS quantity certification is an exact-version, decimal-string, non-monetary command", () => {
+    const spec = readFileSync(new URL("../openapi/phases/payments-closeout.yaml", import.meta.url), "utf8");
+    assert.match(spec, /\/api\/v1\/contracts\/\{contractId\}\/payment-ipc-claims\/\{claimId\}\/commands:qs-certify:/);
+    assert.match(spec, /IpcClaimQsCertificationEnvelope/);
+    assert.match(spec, /expectedBusinessVersion/);
+    assert.match(spec, /expectedConcurrencyVersion/);
+    assert.match(spec, /qsQuantity: \{ \$ref: '#\/components\/schemas\/DecimalQuantity'/);
+    assert.match(spec, /reductionReason/);
+    const qsPath = spec.split("/api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:qs-certify:")[1].split("  /api/v1/contracts/{contractId}/payment-ipc-claim-options:")[0];
+    assert.doesNotMatch(qsPath, /(?:^|\s)(?:amount|paymentStatus|approvedPayable):/i);
+  });
+
+  test("every public IPC quantity command uses canonical decimal strings", () => {
+    const spec = readFileSync(new URL("../openapi/phases/payments-closeout.yaml", import.meta.url), "utf8");
+    assert.match(spec, /claimedQuantity: \{ \$ref: '#\/components\/schemas\/DecimalQuantity' \}/);
+    assert.match(spec, /qsQuantity: \{ \$ref: '#\/components\/schemas\/DecimalQuantity' \}/);
+    assert.match(spec, /claimedQuantity: '1\.000000000'/);
+    assert.match(spec, /qsQuantity: '8\.000000000'/);
+  });
+
   test("each modeled mandatory payment action has one closed public command and route", () => {
     const outputDir = mkdtempSync(join(tmpdir(), "pl01-openapi-parity-"));
     try {
@@ -345,8 +379,8 @@ if (!existsSync(validatorUrl)) {
         if (input.acceptedQuantityRef) command.acceptedQuantityRef = input.acceptedQuantityRef;
         if (input.workItemRef) command.workItemRef = input.workItemRef;
         if (input.unit) command.unit = input.unit;
-        if (input.claimedQuantity !== undefined) command.claimedQuantity = input.claimedQuantity;
-        if (input.qsQuantity !== undefined) command.qsQuantity = input.qsQuantity;
+        if (input.claimedQuantity !== undefined) command.claimedQuantity = input.claimedQuantity.toFixed(9);
+        if (input.qsQuantity !== undefined) command.qsQuantity = input.qsQuantity.toFixed(9);
         if (input.reductionReason !== undefined) command.reductionReason = input.reductionReason;
         if (input.transferId) command.verifiedTransferId = input.transferId;
         if (input.paymentEventId) command.verifiedPaymentEventId = input.paymentEventId;

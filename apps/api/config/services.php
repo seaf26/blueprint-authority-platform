@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'paymob' => [
+        'hmac_secret' => env('PAYMOB_HMAC_SECRET'),
+    ],
+
 ];

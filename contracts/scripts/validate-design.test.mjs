@@ -2,12 +2,19 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { deriveApprovedRevisionHandoff, deriveDesignOutcome, deriveIssueNumber, deriveIssuedContents, deriveTenderReadiness, projectDesignCommand, projectDesignEvent, validateDesign, validatePublicDesignCommand, validatePublicDesignEvent } from "./validate-design.mjs";
+import { deriveApprovedRevisionHandoff, deriveDesignOutcome, deriveIssueNumber, deriveIssuedContents, deriveTenderReadiness, projectDesignCommand, projectDesignEvent, validateDesign, validateDesignCommentInbox, validatePublicDesignCommand, validatePublicDesignEvent } from "./validate-design.mjs";
 
 function fixture() { return JSON.parse(readFileSync(new URL("../fixtures/design.fixture.json", import.meta.url), "utf8")); }
 function caseById(f, id) { return f.transitions.find((item) => item.id === id); }
 
 test("accepted Design contract fixture validates", () => assert.deepEqual(validateDesign(), []));
+test("Design comment inbox contract accepts scoped synthetic rows and rejects storage metadata", () => {
+  const inbox = JSON.parse(readFileSync(new URL("../fixtures/design-comment-inbox.fixture.json", import.meta.url), "utf8"));
+  assert.deepEqual(validateDesignCommentInbox(inbox), []);
+  const leaked = structuredClone(inbox);
+  leaked.data.comments[0].storageKey = "private/object-key";
+  assert.notDeepEqual(validateDesignCommentInbox(leaked), []);
+});
 test("asserted outcomes cannot turn a denied fact into a commit", () => {
   const f = fixture();
   caseById(f, "DES-REVOKED-GRANT-DENIED").expected.outcome = "committed";
@@ -92,6 +99,9 @@ test("public CEO rejection wire and every core action have exact closed request 
   }
   const wrong = fixture(); caseById(wrong, "DES-CEO-REJECTION-WITH-REASON").publicRequest.target.businessVersion = 7;
   assert.match(validateDesign({ overrideFixture: wrong }).join(" "), /public request does not match normalized command/);
+  const changedReviewers = fixture();
+  caseById(changedReviewers, "DES-OWNER-RECEIPT").publicRequest.reviewerCustomerAccountIds = ["50000000-0000-4000-8000-000000000012"];
+  assert.match(validateDesign({ overrideFixture: changedReviewers }).join(" "), /public request does not match normalized command/);
 });
 test("record versions and revision membership cannot silently diverge", () => {
   for (const mutate of [
@@ -122,6 +132,41 @@ test("all five distinct frozen and approved discipline facts are needed for tend
   assert.deepEqual(deriveTenderReadiness(f.facts), { ready: false, missing: ["civil"], freezeRefs: [] });
   f.facts.disciplinePackages[4] = { ...f.facts.disciplinePackages[0] };
   assert.deepEqual(deriveTenderReadiness(f.facts), { ready: false, missing: ["architectural", "civil"], freezeRefs: [] });
+});
+test("formal unfreeze retains the prior immutable freeze and requires a reason", () => {
+  const f = fixture();
+  assert.deepEqual(validateDesign({ overrideFixture: f }), []);
+  const staleReference = fixture();
+  staleReference.facts.unfreezeDecisions[0].priorFreezeRef.businessVersion = 1;
+  assert.match(validateDesign({ overrideFixture: staleReference }).join(" "), /unfreezeDecisions/);
+  const missingReason = fixture();
+  missingReason.facts.unfreezeDecisions[0].reason = "   ";
+  assert.match(validateDesign({ overrideFixture: missingReason }).join(" "), /unfreezeDecisions/);
+});
+test("public unfreeze wire requires a bounded nonblank reason and exact package versions", () => {
+  const command = {
+    commandId: "80000000-0000-4000-8000-000000000012",
+    commandType: "design.discipline.unfreeze",
+    target: {
+      recordType: "design.discipline-package",
+      recordId: "00000201-0000-4000-8000-000000000001",
+      businessVersion: 2,
+    },
+    expectedConcurrencyVersion: 2,
+    fileVersionIds: [],
+    reason: "Reopen after the formal Owner coordination review.",
+  };
+  assert.deepEqual(validatePublicDesignCommand(command), []);
+  for (const mutate of [
+    (value) => { delete value.reason; },
+    (value) => { value.reason = "   "; },
+    (value) => { value.reason = "x".repeat(2001); },
+    (value) => { value.target.recordType = "design.drawing-revision"; },
+  ]) {
+    const invalid = structuredClone(command);
+    mutate(invalid);
+    assert.notDeepEqual(validatePublicDesignCommand(invalid), []);
+  }
 });
 test("issue needs nonempty exact revisions, correct recipient, controller assignment and immutable source evidence", () => {
   const original = fixture(); const id = "DES-NONEMPTY-ISSUE";

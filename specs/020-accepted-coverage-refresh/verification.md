@@ -70,3 +70,21 @@ From the repository root, `git diff --check 085fb04733caabc55e8a9dd9b52336cb5c4a
 - Derived counts are **66 partial, 364 missing, four unresolved, two outside PL-01 scope and zero verified** across the unchanged 105 stories, 436 criteria, 26 decisions, 75 tasks and 10 gates. Sixteen previously missing rows gained bounded proof and two already partial rows gained another reference. All 18 mappings remain proposed; runtime and owner acceptance remain not assessed.
 - The only next-task exceptions remain BA-C07#2/#3/#5→PL-05, BA-C07#4→PL-04, BA-D19#1→PL-15, BA-D19#2/#3→D-07, BA-M14#1→PL-05 and BA-M14#2/#4→M-06. Other open PL-01 contract obligations stay with PL-01. DEC-25 remains a decision with source-assigned targets PL-15, D-07, M-06, W-08 and Q-07.
 - This proof is synthetic. Live storage, upload acceptance, private gateway/browser/cache revocation, Autodesk execution, SQL transactions, persistent audit or warning logs, signatures, provider delivery, G0/G7, full PL-01 and story completion remain open. Broader accepted recovery/hold proof still awaits criterion mapping. Root owns the authorised push, exact-commit GitHub CI and presentation to Seaf; there is no deployment or main merge.
+
+## Current full-tree regression follow-up — 2026-10-27
+
+The current local review tree was tested after subsequent Site, Tender, Payments and API work. This is a separate result from the accepted 8c8733a snapshot above.
+
+| Exact command | Exit | Observed result |
+| --- | ---: | --- |
+| `PATH="/opt/homebrew/opt/node@22/bin:$PATH" npm test` (from `contracts/`) | 1 | 405 tests; 403 passed, 2 failed. Both failures are PL-01 accepted-evidence checks; they report 15 stale or mismatched exact pins/assertion/operation locators spanning EV-TENDER, EV-CONTRACTS and EV-SITE. |
+| `PATH="/opt/homebrew/opt/node@22/bin:$PATH" node --test scripts/validate-phase-integration.test.mjs` | 0 | 11/11 integration tests passed. |
+| `PATH="/opt/homebrew/opt/node@22/bin:$PATH" node --test scripts/validate-pl-01-coverage.test.mjs scripts/validate-controlled-evidence.test.mjs` | 1 | 20 tests; 18 passed, 2 failed. Both failures reproduce the same 15 findings above. |
+
+The stale-pin failures were not “fixed” by editing accepted baseline evidence. A refreshed evidence map requires a reviewed exact baseline and new reproducible assertions. The other 403 contract tests passed in the aggregate run; this does not mean the full product or all requirement criteria are complete. `git diff --check` passed after recording this follow-up.
+
+## Current local rerun — 2026-10-28
+
+- `PATH=/opt/homebrew/opt/node@22/bin:$PATH npm test` ran **409 tests: 407 passed, 2 failed**. The only failures were the two PL-01 accepted-evidence tests. `validate-pl-01-coverage.test.mjs` plus `validate-controlled-evidence.test.mjs` ran 20 tests, **18 passed / 2 failed**, and enumerated 20 stale or mismatched assertions, file/schema/fixture pins, or operation locators across EV-TENDER, EV-CONTRACTS, EV-SITE, and EV-PAYMENTS.
+- Tender and Payments aggregate OpenAPI path-registration gaps found during local integration work were corrected in the API document, and `validate-phase-integration.mjs` now passes. This did not alter any accepted evidence pins.
+- Do not refresh the pins until the owner reviews and establishes the exact new acceptance baseline.

@@ -40,6 +40,8 @@ final readonly class ScopedAccessGrantService
                 throw new DomainException('A grant needs permissions and a valid effective interval.');
             }
 
+            $this->validateContextAndRestrictions($command->context, $command->restrictions);
+
             if ($command->scope->kind === 'company' && $command->scope->companyId !== $account->company_id) {
                 throw new DomainException('A company-scoped grant must target the customer account company.');
             }
@@ -50,6 +52,8 @@ final readonly class ScopedAccessGrantService
                 'company_id' => $account->company_id,
                 'role_id' => $command->roleId,
                 'permission_ids' => $command->permissionIds,
+                'context' => $command->context,
+                'restrictions' => $command->restrictions,
                 'scope_kind' => $command->scope->kind,
                 'scope_company_id' => $command->scope->companyId,
                 'scope_project_id' => $command->scope->projectId,
@@ -67,6 +71,82 @@ final readonly class ScopedAccessGrantService
 
             return $grant;
         });
+    }
+
+    /**
+     * @param  array<string,mixed>  $context
+     * @param  array<string,mixed>  $restrictions
+     */
+    private function validateContextAndRestrictions(array $context, array $restrictions): void
+    {
+        if ($context === []) {
+            if (! $this->hasExactKeys($restrictions, ['phases', 'disciplines', 'recordStates'])
+                || ! $this->validRestriction($restrictions['phases'] ?? null, ['ALL_PHASES', 'Design', 'Tender', 'Contracts', 'Execution', 'Payments'], 'ALL_PHASES')
+                || ! $this->validRestriction($restrictions['disciplines'] ?? null, ['ALL_DISCIPLINES', 'Architectural', 'Structural', 'Mechanical', 'Electrical', 'Plumbing'], 'ALL_DISCIPLINES')
+                || ! $this->validRecordStates($restrictions['recordStates'] ?? null)) {
+                throw new DomainException('A v2 grant needs valid phase, discipline, and record-state restrictions.');
+            }
+
+            return;
+        }
+
+        $designDisciplines = $context['designDisciplines'] ?? null;
+        if (! $this->hasExactKeys($context, ['phase', 'designDisciplines']) || ($context['phase'] ?? null) !== 'Design'
+            || ! $this->isListOfStrings($designDisciplines) || $designDisciplines === []
+            || array_diff($designDisciplines, ['architectural', 'structural', 'mep', 'low-current', 'civil']) !== []
+            || count(array_unique($designDisciplines)) !== count($designDisciplines)
+            || ! $this->hasExactKeys($restrictions, ['recordStates'])
+            || ! $this->validRecordStates($restrictions['recordStates'] ?? null)) {
+            throw new DomainException('A Design v3 grant needs the exact Design context and valid record-state restrictions.');
+        }
+    }
+
+    /**
+     * @param  array<string,mixed>  $values
+     * @param  list<string>  $expected
+     */
+    private function hasExactKeys(array $values, array $expected): bool
+    {
+        $keys = array_keys($values);
+        sort($keys);
+        sort($expected);
+
+        return $keys === $expected;
+    }
+
+    private function isListOfStrings(mixed $values): bool
+    {
+        return is_array($values) && array_is_list($values)
+            && array_reduce($values, static fn (bool $valid, mixed $value): bool => $valid && is_string($value), true);
+    }
+
+    /** @param list<string> $allowedValues */
+    private function validRestriction(mixed $values, array $allowedValues, string $allValue): bool
+    {
+        if (! $this->isListOfStrings($values) || $values === [] || count(array_unique($values)) !== count($values)
+            || array_diff($values, $allowedValues) !== []) {
+            return false;
+        }
+
+        return ! in_array($allValue, $values, true) || $values === [$allValue];
+    }
+
+    private function validRecordStates(mixed $values): bool
+    {
+        if (! $this->isListOfStrings($values) || $values === [] || count(array_unique($values)) !== count($values)) {
+            return false;
+        }
+        if (in_array('ALL_RECORD_STATES', $values, true)) {
+            return $values === ['ALL_RECORD_STATES'];
+        }
+
+        foreach ($values as $value) {
+            if (! is_string($value) || preg_match('/^(?!ALL_RECORD_STATES$)[A-Za-z0-9._-]+$/', $value) !== 1) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function revoke(RevokeScopedAccessGrant $command): ScopedAccessGrant

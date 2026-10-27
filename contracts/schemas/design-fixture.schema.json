@@ -12,6 +12,7 @@
     "events",
     "completedCommands",
     "transitions",
+    "readExamples",
     "unresolvedDependencies"
   ],
   "properties": {
@@ -79,6 +80,7 @@
         "conceptApproval",
         "approvals",
         "freezeResults",
+        "unfreezeDecisions",
         "rejections"
       ],
       "properties": {
@@ -383,6 +385,26 @@
             "additionalProperties": false
           }
         },
+        "unfreezeDecisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["priorFreezeRef", "reopenedPackageRef", "actorId", "reason"],
+            "properties": {
+              "priorFreezeRef": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "reopenedPackageRef": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+              },
+              "actorId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "reason": { "type": "string", "minLength": 1, "maxLength": 2000, "pattern": "\\S" }
+            },
+            "additionalProperties": false
+          }
+        },
         "rejections": {
           "type": "array",
           "items": {
@@ -528,6 +550,37 @@
         },
         "additionalProperties": false
       }
+    },
+    "readExamples": {
+      "type": "object",
+      "required": ["receiptInbox", "eligibleReviewers"],
+      "properties": {
+        "receiptInbox": {
+          "type": "object",
+          "required": ["projectId", "items"],
+          "properties": {
+            "projectId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+            "items": {
+              "type": "array",
+              "items": { "$ref": "https://blueprint-authority.local/contracts/design/v1#/$defs/DesignReceiptInboxItem" }
+            }
+          },
+          "additionalProperties": false
+        },
+        "eligibleReviewers": {
+          "type": "object",
+          "required": ["projectId", "reviewers"],
+          "properties": {
+            "projectId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+            "reviewers": {
+              "type": "array",
+              "items": { "$ref": "https://blueprint-authority.local/contracts/design/v1#/$defs/EligibleDesignReviewer" }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     },
     "unresolvedDependencies": {
       "type": "array",

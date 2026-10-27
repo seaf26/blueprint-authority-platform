@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
-import bffCore from "../src/server/auth/bff-core.js";
+import * as bffCore from "../src/server/auth/bff-core.js";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (path) => readFileSync(resolve(root, path), "utf8");
@@ -23,22 +23,34 @@ test("the browser session uses only secure opaque cookies", () => {
   assert.equal(cookies.csrf.options.sameSite, "strict");
 });
 
-test("authorization state is signed, tied to its verifier, and uses S256", () => {
-  const transaction = bffCore.newAuthorizationTransaction("synthetic-bff-secret");
-  const restored = bffCore.readAuthorizationTransaction(transaction.cookieValue, "synthetic-bff-secret");
+test("authorization cookie contains only an opaque transaction handle while PKCE stays server-side", () => {
+  const transaction = bffCore.newAuthorizationTransaction();
+  const cookie = bffCore.authorizationTransactionCookie(transaction.handle);
+  const restored = bffCore.readAuthorizationTransaction(cookie.value);
 
-  assert.deepEqual(restored, { state: transaction.state, verifier: transaction.verifier });
-  assert.equal(bffCore.pkceChallenge(restored.verifier), transaction.challenge);
-  assert.equal(bffCore.readAuthorizationTransaction(transaction.cookieValue, "wrong-secret"), null);
-  assert.equal(bffCore.statesMatch(restored.state, "wrong-state"), false);
+  assert.equal(restored, transaction.handle);
+  assert.equal(bffCore.pkceChallenge(transaction.verifier), transaction.challenge);
+  assert.doesNotMatch(cookie.value, new RegExp(transaction.state));
+  assert.doesNotMatch(cookie.value, new RegExp(transaction.verifier));
+  assert.equal(bffCore.readAuthorizationTransaction("not-a-valid-opaque-handle"), null);
 });
 
-test("authorization transactions expire after their signed ten-minute window", () => {
-  const now = 1_800_000_000_000;
-  const transaction = bffCore.newAuthorizationTransaction("synthetic-bff-secret", now);
+test("public authorization-code exchange payload uses PKCE without a client secret", () => {
+  const payload = bffCore.authorizationCodePayload(
+    "public-client-id",
+    "https://app.example.test/api/auth/callback",
+    "authorization-code",
+    "pkce-verifier",
+  );
 
-  assert.notEqual(bffCore.readAuthorizationTransaction(transaction.cookieValue, "synthetic-bff-secret", now + 599_999), null);
-  assert.equal(bffCore.readAuthorizationTransaction(transaction.cookieValue, "synthetic-bff-secret", now + 600_000), null);
+  assert.deepEqual(payload, {
+    grant_type: "authorization_code",
+    client_id: "public-client-id",
+    redirect_uri: "https://app.example.test/api/auth/callback",
+    code: "authorization-code",
+    code_verifier: "pkce-verifier",
+  });
+  assert.equal(Object.hasOwn(payload, "client_secret"), false);
 });
 
 test("browser-facing auth payloads never contain Passport credentials", () => {
