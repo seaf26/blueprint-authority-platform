@@ -24,4 +24,11 @@
 - **Implemented:** Site now records one immutable Consultant decision per submitted drawing, assigns a stable drawing-series ID/revision, and accepts a next drawing only through the exact negative parent review. A parent review can have only one child; stale, cross-Contract, duplicate-child and approved-parent paths return conflicts without writes.
 - **Green evidence so far:** the final serial disposable-MySQL regression command passed `3` tests / `54` assertions for the prior approved flow plus the rejection and exact-parent revision flows. Pint and PHPStan have run; contract validation is recorded in `verification.md`.
 - **Ruling:** a migration trigger assigns a unique initial series ID/revision to legacy/raw inserted Site drawing rows, while the command service always supplies its own exact series values. This preserves historical rows during migration and avoids weakening the new command boundary. Cost if wrong: an out-of-band raw insert can create a new series instead of being rejected; application commands remain protected.
-- **Open:** no Penalties calculation, rule lookup, charge, financial status, payment change, or accepted evidence pin exists. Owner story/gate acceptance and independent review remain open.
+- **Open:** no Penalties calculation, rule lookup, charge, financial status, payment change, or accepted evidence pin exists. Owner story/gate acceptance remains open.
+
+## Delivery checkpoint — 2026-10-28
+
+- **Independent verification:** complete. It fixed a duplicate-number migration failure and a cross-number revision-lineage bypass; focused MySQL, migration, static, contract, and OpenAPI checks passed. Exact evidence is in `verification.md`.
+- **Commit and push:** `7d3b5ed81ca6ab5efedf2280a487d14621aa604d` pushed to `feature/site-drawing-decisions-01` in the private GitHub repository.
+- **Hosted CI:** run `40599309959` was in progress when checked.
+- **Owner review:** remains open. No merge or deployment.

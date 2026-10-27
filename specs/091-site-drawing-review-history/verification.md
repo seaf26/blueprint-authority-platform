@@ -33,4 +33,11 @@
 - The initial series migration was unsafe for permitted legacy data: two existing rows with one Contract, discipline, and drawing number caused MySQL `ERROR 1062` when both were backfilled to revision `1`. The migration now groups that identity into one stable series and assigns ordered revisions by `submitted_at`, then `id`; it also restores the Contract foreign-key index before dropping the new unique key during rollback.
 - The revision command accepted a negative parent from one drawing number when a different number already existed in the same Contract and discipline. It now requires the parent drawing number to equal the child drawing number, preserving the exact series identity.
 - Fresh MySQL evidence: `DB_DATABASE=blueprint_authority_verify_final_<pid>_<random> php artisan test tests/Feature/Contracts/ExecutionAppointmentLookupTest.php --filter='contractor_submits_and_an_appointed_consultant_approves|consultant_rejection_records|contractor_revision_requires|parallel_site_commands_replay_identical_keys' --no-coverage` passed `4` tests / `147` assertions. `DB_DATABASE=blueprint_authority_verify_final_<pid>_<random> php artisan test tests/Feature/Site/ContractorDrawingSeriesMigrationTest.php --no-coverage` passed `1` test / `2` assertions. Each synthetic schema was dropped after the checks.
-- No Penalties or Payments mutation, charge, provider action, commit, push, merge, or deployment was performed. Owner acceptance remains open.
+- At the independent-verification checkpoint, no Penalties or Payments mutation, charge, provider action, commit, push, merge, or deployment had occurred. Owner acceptance remains open.
+
+## Delivery checkpoint — 2026-10-28
+
+- **Commit:** `7d3b5ed81ca6ab5efedf2280a487d14621aa604d` (`feat(site): record contractor drawing decisions and revisions`).
+- **Push:** published to `https://github.com/seaf26/blueprint-authority-platform` on `feature/site-drawing-decisions-01`; `git ls-remote` confirmed the branch points to this commit.
+- **Hosted CI:** GitHub Actions run `40599309959` was `in_progress` at the time of recording. Local focused checks and independent review are recorded above.
+- **Safety:** original checkout unchanged; branch not merged; no deployment or provider activation. Owner acceptance remains open.
