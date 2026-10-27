@@ -23,4 +23,4 @@
 
 - The protected Platform administration flow that grants `tender.setup.manage` has not been implemented; no test/admin grant was seeded. Until that flow exists, normal accounts may receive the expected access-required state.
 - No authenticated browser session with the exact permission was available for a live mutation walkthrough.
-- Owner acceptance, Tender story/gate acceptance, commit, push, merge, and deployment remain open/not performed.
+- Owner acceptance and Tender story/gate acceptance remain open. The implementation checkpoint was committed as `acc53f6` and pushed to `feature/dashboard-login-action-gates`; hosted CI is running. No merge or deployment occurred.
