@@ -143,12 +143,12 @@ paths:
   /contracts/{contractId}/site/contractor-drawing-options:
     get:
       operationId: listSiteContractorDrawingOptions
-      summary: List current approved Design revisions available for a proposed Contractor field drawing
+      summary: List current approved Design revisions and eligible exact negative review parents available to a Contractor drawing submission
       parameters:
         - $ref: '#/components/parameters/PathContractId'
       responses:
         '200':
-          description: Current, Contract-scoped Design revision selectors without evidence storage metadata.
+          description: Current, Contract-scoped Design revision selectors and unconsumed rejected/revise review parents without evidence storage metadata.
           content: { application/json: { schema: { $ref: '#/components/schemas/SiteContractorDrawingOptions' } } }
         '404': { $ref: '#/components/responses/SafeNotFound' }
   /contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence:
@@ -1088,7 +1088,7 @@ components:
       properties:
         data:
           type: object
-          required: [items]
+          required: [items, resubmissionOptions]
           properties:
             items:
               type: array
@@ -1099,7 +1099,26 @@ components:
                   discipline: { type: string }
                   designRevisionRef: { $ref: '#/components/schemas/SiteRef' }
                 additionalProperties: false
+            resubmissionOptions:
+              type: array
+              items: { $ref: '#/components/schemas/SiteContractorDrawingResubmissionOption' }
           additionalProperties: false
+      additionalProperties: false
+    SiteContractorDrawingResubmissionOption:
+      type: object
+      required: [parentReviewRef, decision, reason, discipline, drawingNumber, title, seriesRevision]
+      properties:
+        parentReviewRef:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: site-contractor-drawing-review }, businessVersion: { const: 1 } }
+        decision: { enum: [rejected, revise-and-resubmit] }
+        reason: { type: string, minLength: 1, maxLength: 10000 }
+        discipline: { enum: [Architectural, Structural, Mechanical, Electrical, Plumbing] }
+        drawingNumber: { type: string, minLength: 1, maxLength: 128 }
+        title: { type: string, minLength: 1, maxLength: 255 }
+        seriesRevision: { type: integer, minimum: 1 }
       additionalProperties: false
     SiteContractorDrawingRead:
       type: object

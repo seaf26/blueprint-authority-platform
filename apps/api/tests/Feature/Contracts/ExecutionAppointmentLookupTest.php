@@ -1869,10 +1869,24 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame(0, DB::table('outbox_messages')->where('aggregate_id', $drawingId)->where('payload', 'like', '%penalt%')->count());
 
         Passport::actingAs($this->contractorUser);
+        $reviewId = (string) DB::table('site_contractor_drawing_reviews')->where('drawing_id', $drawingId)->value('id');
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-options')
+            ->assertOk()
+            ->assertJsonPath('data.resubmissionOptions.0.parentReviewRef', [
+                'recordType' => 'site-contractor-drawing-review',
+                'recordId' => $reviewId,
+                'businessVersion' => 1,
+            ])
+            ->assertJsonPath('data.resubmissionOptions.0.decision', 'rejected')
+            ->assertJsonPath('data.resubmissionOptions.0.drawingNumber', 'SD-02')
+            ->assertJsonPath('data.resubmissionOptions.0.reason', 'The reinforcement note does not match the approved Design revision.');
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
-            'permission_ids' => ['site.drawing.submit', 'site.ir.submit', 'site.rfi.submit'],
+            'permission_ids' => ['site.ir.submit', 'site.rfi.submit'],
             'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['draft', 'submitted']],
         ]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-options')
+            ->assertOk()
+            ->assertJsonPath('data.resubmissionOptions', []);
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-options')
             ->assertOk()
             ->assertJsonMissing(['id' => $drawingId]);

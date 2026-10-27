@@ -19,7 +19,7 @@ final class ListSiteContractorDrawingOptionsController extends Controller
         $result = $options->list($user, $contractId);
 
         return $result['status'] === 'ready'
-            ? response()->json(['data' => ['items' => $result['items']]])
+            ? response()->json(['data' => ['items' => $result['items'], 'resubmissionOptions' => $result['resubmissionOptions']]])
             : $this->notFound();
     }
 

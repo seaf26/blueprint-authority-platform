@@ -11,7 +11,21 @@ import {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DISCIPLINES = ["Architectural", "Structural", "Mechanical", "Electrical", "Plumbing"] as const;
 type Discipline = (typeof DISCIPLINES)[number];
+type ParentReviewRef = { recordType: "site-contractor-drawing-review"; recordId: string; businessVersion: 1 };
 type Context = { params: Promise<{ contractId: string }> };
+
+function isParentReviewRef(value: unknown): value is ParentReviewRef {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const ref = value as Record<string, unknown>;
+  return (
+    Object.keys(ref).sort().join(",") === "businessVersion,recordId,recordType" &&
+    ref.recordType === "site-contractor-drawing-review" &&
+    typeof ref.recordId === "string" &&
+    UUID.test(ref.recordId) &&
+    Number.isSafeInteger(ref.businessVersion) &&
+    ref.businessVersion === 1
+  );
+}
 
 export async function POST(request: Request, { params }: Context) {
   if (!requestHasTrustedOrigin(request) || !requestHasValidCsrf(request))
@@ -38,6 +52,8 @@ export async function POST(request: Request, { params }: Context) {
     "fileVersionId",
     "title",
   ];
+  if (value.parentReviewRef !== undefined) expected.push("parentReviewRef");
+  expected.sort();
   if (
     !UUID.test(contractId) ||
     Object.keys(value).sort().join(",") !== expected.join(",") ||
@@ -58,7 +74,8 @@ export async function POST(request: Request, { params }: Context) {
     value.drawingNumber.length > 128 ||
     typeof value.title !== "string" ||
     value.title.trim().length === 0 ||
-    value.title.length > 255
+    value.title.length > 255 ||
+    (value.parentReviewRef !== undefined && !isParentReviewRef(value.parentReviewRef))
   )
     return NextResponse.json({ status: "invalid" }, { status: 422 });
   const result = await submitSiteContractorDrawing(handle, {
@@ -71,6 +88,7 @@ export async function POST(request: Request, { params }: Context) {
     discipline: value.discipline as Discipline,
     drawingNumber: value.drawingNumber,
     title: value.title,
+    ...(value.parentReviewRef ? { parentReviewRef: value.parentReviewRef } : {}),
   });
   const status =
     (

@@ -1,7 +1,9 @@
 import {
+  approveSiteContractorDrawing,
   loadSiteContractorDrawing,
   loadSiteContractorDrawingOptions,
   loadSiteContractorDrawingReviewQueue,
+  submitSiteContractorDrawing,
 } from "../src/server/auth/dashboard-data.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -39,6 +41,7 @@ function dependencies(overrides = {}) {
               ownerCompanyId: "must-not-reach-browser",
             },
           ],
+          resubmissionOptions: [],
         },
       }),
     requestSiteContractorDrawingReviewQueue: async () =>
@@ -92,6 +95,7 @@ test("Site Contractor drawing adapters project only safe current selectors and r
         designRevisionRef: { recordType: "design-drawing-revision", recordId: revisionId, businessVersion: 2 },
       },
     ],
+    resubmissionOptions: [],
   });
   assert.deepEqual(queue, {
     status: "ready",
@@ -127,7 +131,83 @@ test("Site Contractor drawing adapters fail closed for malformed or revoked resp
   assert.deepEqual(revoked, { status: "inaccessible" });
 });
 
-test("Site Contractor drawing BFF routes require CSRF, exact multipart or JSON payloads, and hide inaccessible reads", async () => {
+test("Site Contractor drawing commands accept only documented review decisions and an exact optional parent review", async () => {
+  const reviewInputs = [];
+  const approvalDependencies = dependencies({
+    requestSiteContractorDrawingApproval: async (_token, input) => {
+      reviewInputs.push(input);
+      return response({ data: {} }, 201);
+    },
+  });
+  const commonReview = {
+    drawingId,
+    commandId: "40000000-0000-0000-0000-000000000001",
+    businessVersion: 2,
+    reason: "Reviewed against the current Contract drawing source.",
+  };
+
+  for (const decision of ["approved-for-field", "rejected", "revise-and-resubmit"]) {
+    assert.deepEqual(
+      await approveSiteContractorDrawing("session", approvalDependencies, { ...commonReview, decision }),
+      {
+        status: decision === "approved-for-field" ? "approved" : "reviewed",
+      },
+    );
+  }
+  assert.deepEqual(
+    await approveSiteContractorDrawing("session", approvalDependencies, { ...commonReview, decision: "approved" }),
+    { status: "invalid" },
+  );
+  assert.deepEqual(
+    reviewInputs.map((input) => input.decision),
+    ["approved-for-field", "rejected", "revise-and-resubmit"],
+  );
+
+  const submitInputs = [];
+  const submitDependencies = dependencies({
+    requestSiteContractorDrawingSubmit: async (_token, input) => {
+      submitInputs.push(input);
+      return response({ data: {} }, 201);
+    },
+  });
+  const commonSubmission = {
+    contractId,
+    drawingId,
+    commandId: "40000000-0000-0000-0000-000000000002",
+    designRevisionId: revisionId,
+    designRevisionBusinessVersion: 2,
+    fileVersionId: "50000000-0000-0000-0000-000000000001",
+    discipline: "Structural",
+    drawingNumber: "S-101",
+    title: "Footing layout revision 2",
+  };
+  const parentReviewRef = {
+    recordType: "site-contractor-drawing-review",
+    recordId: "60000000-0000-0000-0000-000000000001",
+    businessVersion: 1,
+  };
+  assert.deepEqual(
+    await submitSiteContractorDrawing("session", submitDependencies, { ...commonSubmission, parentReviewRef }),
+    { status: "submitted" },
+  );
+  assert.deepEqual(submitInputs[0].parentReviewRef, parentReviewRef);
+  assert.deepEqual(
+    await submitSiteContractorDrawing("session", submitDependencies, {
+      ...commonSubmission,
+      parentReviewRef: { ...parentReviewRef, businessVersion: 2 },
+    }),
+    { status: "invalid" },
+  );
+  assert.deepEqual(
+    await submitSiteContractorDrawing("session", submitDependencies, {
+      ...commonSubmission,
+      parentReviewRef: { ...parentReviewRef, recordType: "shop-drawing" },
+    }),
+    { status: "invalid" },
+  );
+});
+
+test("Site Contractor drawing BFF routes require CSRF, exact command payloads, and hide inaccessible reads", async () => {
   const routes = [
     new URL("../src/app/api/contracts/[contractId]/site-contractor-drawing-options/route.ts", import.meta.url),
     new URL("../src/app/api/contracts/[contractId]/site-contractor-drawings/review-queue/route.ts", import.meta.url),
@@ -156,11 +236,18 @@ test("Site Contractor drawing BFF routes require CSRF, exact multipart or JSON p
   assert.match(upload, /\["designRevisionBusinessVersion", "designRevisionId", "discipline", "file"\]/);
   assert.match(upload, /headers\.get\("idempotency-key"\)/);
   assert.match(submit, /Object\.keys\(value\)\.sort\(\)\.join\(","\)/);
+  assert.match(submit, /parentReviewRef/);
+  assert.match(submit, /site-contractor-drawing-review/);
+  assert.match(submit, /ref\.businessVersion === 1/);
+  assert.match(submit, /expected\.sort\(\)/);
   assert.match(submit, /submitSiteContractorDrawing\(handle/);
+  assert.match(approve, /approved-for-field.*rejected.*revise-and-resubmit/);
+  assert.match(approve, /decision: value\.decision/);
+  assert.match(approve, /reviewed: 201/);
   assert.match(approve, /approveSiteContractorDrawing\(handle/);
 });
 
-test("Site Contractor dashboard preserves upload, submit, and approval retry IDs", async () => {
+test("Site Contractor dashboard exposes all review outcomes, exact-parent submission, and retry-safe visible states", async () => {
   const form = await readFile(
     new URL("../src/app/(main)/dashboard/site/site-contractor-drawing-form.tsx", import.meta.url),
     "utf8",
@@ -173,6 +260,17 @@ test("Site Contractor dashboard preserves upload, submit, and approval retry IDs
   assert.match(form, /submitCommandId \|\| crypto\.randomUUID\(\)/);
   assert.match(form, /accept="application\/pdf"/);
   assert.match(form, /blueprint-csrf/);
-  assert.match(queue, /approvalCommands\[item\.ref\.recordId\] \|\| crypto\.randomUUID\(\)/);
+  assert.match(form, /parentReviewRef/);
+  assert.match(form, /Submission type/);
+  assert.match(form, /Resubmission is linked to the exact/);
+  assert.match(form, /selectedParent \? \{ parentReviewRef: selectedParent\.parentReviewRef \} : \{\}/);
+  assert.match(queue, /approved-for-field/);
+  assert.match(queue, /rejected/);
+  assert.match(queue, /revise-and-resubmit/);
+  assert.match(queue, /reviewCommands\[item\.ref\.recordId\]/);
+  assert.match(queue, /htmlFor={`contractor-drawing-decision-\$\{item\.ref\.recordId\}`}/);
+  assert.match(queue, /Drawing rejected\./);
+  assert.match(queue, /Drawing returned for revision and resubmission\./);
+  assert.match(queue, /current appointment or access no longer permits this decision/);
   assert.match(queue, /role="status" aria-live="polite"/);
 });

@@ -34,6 +34,34 @@ final readonly class EloquentSiteContractorDrawingRepository implements SiteCont
             ->all();
     }
 
+    public function resubmissionOptionsForContract(string $contractId, int $contractBusinessVersion, string $contractorCompanyId): array
+    {
+        return DB::table('site_contractor_drawing_reviews as review')
+            ->join('site_contractor_drawings as drawing', 'drawing.id', '=', 'review.drawing_id')
+            ->leftJoin('site_contractor_drawings as revision', 'revision.parent_review_id', '=', 'review.id')
+            ->where('review.contract_id', $contractId)
+            ->where('review.contract_business_version', $contractBusinessVersion)
+            ->whereIn('review.decision', ['rejected', 'revise-and-resubmit'])
+            ->where('drawing.contract_id', $contractId)
+            ->where('drawing.contract_business_version', $contractBusinessVersion)
+            ->where('drawing.contractor_company_id', $contractorCompanyId)
+            ->whereColumn('drawing.status', 'review.decision')
+            ->whereNull('revision.id')
+            ->orderBy('review.decided_at')
+            ->orderBy('review.id')
+            ->get([
+                'review.id as review_id',
+                'review.business_version as review_business_version',
+                'review.decision',
+                'review.reason',
+                'review.series_revision',
+                'drawing.discipline',
+                'drawing.drawing_number',
+                'drawing.title',
+            ])
+            ->all();
+    }
+
     public function drawingForUpdate(string $drawingId): ?SiteContractorDrawingSnapshot
     {
         $drawing = DB::table('site_contractor_drawings')->where('id', $drawingId)->lockForUpdate()->first();

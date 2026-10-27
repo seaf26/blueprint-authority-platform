@@ -336,6 +336,30 @@ test("Contractor drawing OpenAPI covers private proposal upload, scoped reads, s
     };
     assert.equal(validate("SubmitContractorDrawingCommand", revision), true);
     assert.equal(validate("SubmitContractorDrawingCommand", { ...revision, parentReviewRef: { ...parentReviewRef, businessVersion: 2 } }), false);
+    const drawingOptions = {
+      data: {
+        items: [{ discipline: "Structural", designRevisionRef }],
+        resubmissionOptions: [
+          {
+            parentReviewRef,
+            decision: "revise-and-resubmit",
+            reason: "Update the reinforcement schedule.",
+            discipline: "Structural",
+            drawingNumber: "S-101",
+            title: "Footing layout",
+            seriesRevision: 1,
+          },
+        ],
+      },
+    };
+    assert.equal(validate("SiteContractorDrawingOptions", drawingOptions), true);
+    assert.equal(
+      validate("SiteContractorDrawingOptions", {
+        ...drawingOptions,
+        data: { ...drawingOptions.data, resubmissionOptions: [{ ...drawingOptions.data.resubmissionOptions[0], decision: "approved-for-field" }] },
+      }),
+      false,
+    );
     const approval = { target, decision: "approved-for-field", reason: "Current source reviewed for field use." };
     assert.equal(validate("ApproveContractorDrawingCommand", approval), true);
     assert.equal(validate("ApproveContractorDrawingCommand", { ...approval, target: negativeTarget, decision: "rejected" }), true);

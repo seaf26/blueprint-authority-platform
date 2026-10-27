@@ -2084,6 +2084,7 @@ export async function submitSiteContractorDrawing(
     discipline: "Architectural" | "Structural" | "Mechanical" | "Electrical" | "Plumbing";
     drawingNumber: string;
     title: string;
+    parentReviewRef?: { recordType: "site-contractor-drawing-review"; recordId: string; businessVersion: 1 };
   },
 ) {
   return submitSiteContractorDrawingCommand(
@@ -2116,6 +2117,15 @@ export async function submitSiteContractorDrawing(
             discipline: value.discipline,
             drawingNumber: value.drawingNumber,
             title: value.title,
+            ...(value.parentReviewRef
+              ? {
+                  parentReviewRef: {
+                    recordType: value.parentReviewRef.recordType,
+                    recordId: value.parentReviewRef.recordId,
+                    businessVersion: value.parentReviewRef.businessVersion,
+                  },
+                }
+              : {}),
           }),
         }),
     },
@@ -2125,7 +2135,13 @@ export async function submitSiteContractorDrawing(
 
 export async function approveSiteContractorDrawing(
   handle: string,
-  input: { drawingId: string; commandId: string; businessVersion: number; reason: string },
+  input: {
+    drawingId: string;
+    commandId: string;
+    businessVersion: number;
+    decision: "approved-for-field" | "rejected" | "revise-and-resubmit";
+    reason: string;
+  },
 ) {
   return approveSiteContractorDrawingCommand(
     handle,
@@ -2152,7 +2168,7 @@ export async function approveSiteContractorDrawing(
             },
             body: JSON.stringify({
               target: { recordType: "shop-drawing", recordId: value.drawingId, businessVersion: value.businessVersion },
-              decision: "approved-for-field",
+              decision: value.decision,
               reason: value.reason,
             }),
           },

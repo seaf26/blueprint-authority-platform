@@ -16,7 +16,16 @@ type Source = {
   discipline: Discipline;
   designRevisionRef: { recordType: "design-drawing-revision"; recordId: string; businessVersion: number };
 };
-type OptionsResponse = { status: string; items?: Source[] };
+type ResubmissionOption = {
+  parentReviewRef: { recordType: "site-contractor-drawing-review"; recordId: string; businessVersion: 1 };
+  decision: "rejected" | "revise-and-resubmit";
+  reason: string;
+  discipline: Discipline;
+  drawingNumber: string;
+  title: string;
+  seriesRevision: number;
+};
+type OptionsResponse = { status: string; items?: Source[]; resubmissionOptions?: ResubmissionOption[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function csrfToken(): string {
@@ -48,7 +57,9 @@ export function SiteContractorDrawingForm() {
   const contractId = search.get("contractId");
   const [state, setState] = useState<"loading" | "ready" | "inaccessible" | "unavailable">("loading");
   const [sources, setSources] = useState<Source[]>([]);
+  const [resubmissionOptions, setResubmissionOptions] = useState<ResubmissionOption[]>([]);
   const [selectedKey, setSelectedKey] = useState("");
+  const [selectedParentReviewId, setSelectedParentReviewId] = useState("");
   const [drawingNumber, setDrawingNumber] = useState("");
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -60,6 +71,9 @@ export function SiteContractorDrawingForm() {
   const [submitted, setSubmitted] = useState(false);
   const [message, setMessage] = useState("");
   const selected = sources.find((source) => sourceKey(source) === selectedKey) ?? null;
+  const availableParents = resubmissionOptions.filter((option) => option.discipline === selected?.discipline);
+  const selectedParent =
+    availableParents.find((option) => option.parentReviewRef.recordId === selectedParentReviewId) ?? null;
   const submitLabel = submitButtonLabel(busy, submitted, Boolean(drawingId));
 
   useEffect(() => {
@@ -82,11 +96,12 @@ export function SiteContractorDrawingForm() {
           setState("inaccessible");
           return;
         }
-        if (!response.ok || !Array.isArray(body?.items)) {
+        if (!response.ok || !Array.isArray(body?.items) || !Array.isArray(body?.resubmissionOptions)) {
           setState("unavailable");
           return;
         }
         setSources(body.items);
+        setResubmissionOptions(body.resubmissionOptions);
         setSelectedKey(body.items[0] ? sourceKey(body.items[0]) : "");
         setState("ready");
       })
@@ -98,11 +113,23 @@ export function SiteContractorDrawingForm() {
 
   function resetStagedUpload(nextKey: string) {
     setSelectedKey(nextKey);
+    setSelectedParentReviewId("");
     setDrawingId("");
     setUploadCommandId("");
     setSubmitCommandId("");
     setFileVersionId("");
     setSubmitted(false);
+    setMessage("");
+  }
+
+  function selectParentReview(nextId: string) {
+    setSelectedParentReviewId(nextId);
+    const parent = availableParents.find((option) => option.parentReviewRef.recordId === nextId);
+    if (parent) {
+      setDrawingNumber(parent.drawingNumber);
+      setTitle(parent.title);
+    }
+    setSubmitCommandId("");
     setMessage("");
   }
 
@@ -160,6 +187,7 @@ export function SiteContractorDrawingForm() {
           discipline: selected.discipline,
           drawingNumber: drawingNumber.trim(),
           title: title.trim(),
+          ...(selectedParent ? { parentReviewRef: selectedParent.parentReviewRef } : {}),
         }),
       });
       if (response.ok) {
@@ -232,13 +260,37 @@ export function SiteContractorDrawingForm() {
           <Label>
             Drawing number
             <Input
-              disabled={busy || submitted}
+              disabled={busy || submitted || Boolean(selectedParent)}
               value={drawingNumber}
               maxLength={128}
               onChange={(event) => setDrawingNumber(event.target.value)}
               required
             />
           </Label>
+          {availableParents.length > 0 ? (
+            <Label>
+              Submission type
+              <NativeSelect
+                disabled={busy || submitted || Boolean(drawingId)}
+                value={selectedParentReviewId}
+                onChange={(event) => selectParentReview(event.target.value)}
+              >
+                <option value="">New drawing</option>
+                {availableParents.map((option) => (
+                  <option key={option.parentReviewRef.recordId} value={option.parentReviewRef.recordId}>
+                    Revise {option.drawingNumber} ·{" "}
+                    {option.decision === "rejected" ? "Rejected" : "Revise and resubmit"}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Label>
+          ) : null}
+          {selectedParent ? (
+            <p className="text-muted-foreground text-sm">
+              Resubmission is linked to the exact {selectedParent.decision} review for series revision{" "}
+              {selectedParent.seriesRevision}.
+            </p>
+          ) : null}
           <Label>
             Drawing title
             <Input

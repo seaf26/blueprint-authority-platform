@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 
 type ReviewItem = {
@@ -16,6 +17,8 @@ type ReviewItem = {
   designRevisionRef: { recordType: "design-drawing-revision"; recordId: string; businessVersion: number };
 };
 type QueueResponse = { status: string; items?: ReviewItem[] };
+type Decision = "approved-for-field" | "rejected" | "revise-and-resubmit";
+type ReviewCommand = { commandId: string; decision: Decision };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function csrfToken(): string {
@@ -31,10 +34,22 @@ function csrfToken(): string {
   }
 }
 
-function approvalLabel(isBusy: boolean, hasPendingApproval: boolean): string {
-  if (isBusy) return "Approving…";
-  if (hasPendingApproval) return "Retry approval";
+function decisionLabel(decision: Decision): string {
+  if (decision === "rejected") return "Reject drawing";
+  if (decision === "revise-and-resubmit") return "Revise and resubmit";
   return "Approve for field use";
+}
+
+function reviewButtonLabel(isBusy: boolean, hasPendingReview: boolean, decision: Decision): string {
+  if (isBusy) return "Recording decision…";
+  if (hasPendingReview) return `Retry ${decisionLabel(decision).toLowerCase()}`;
+  return decisionLabel(decision);
+}
+
+function committedMessage(decision: Decision): string {
+  if (decision === "rejected") return "Drawing rejected.";
+  if (decision === "revise-and-resubmit") return "Drawing returned for revision and resubmission.";
+  return "Drawing approved for field use.";
 }
 
 export function SiteContractorDrawingReviewQueue() {
@@ -43,7 +58,8 @@ export function SiteContractorDrawingReviewQueue() {
   const [state, setState] = useState<"loading" | "ready" | "inaccessible" | "unavailable">("loading");
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [reasons, setReasons] = useState<Record<string, string>>({});
-  const [approvalCommands, setApprovalCommands] = useState<Record<string, string>>({});
+  const [decisions, setDecisions] = useState<Record<string, Decision>>({});
+  const [reviewCommands, setReviewCommands] = useState<Record<string, ReviewCommand>>({});
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
 
@@ -81,11 +97,12 @@ export function SiteContractorDrawingReviewQueue() {
     };
   }, [contractId, refresh]);
 
-  async function approve(item: ReviewItem) {
+  async function review(item: ReviewItem) {
     if (!contractId) return;
     const reason = reasons[item.ref.recordId] ?? "";
+    const decision = decisions[item.ref.recordId] ?? "approved-for-field";
     if (!reason.trim()) {
-      setMessage("Record an approval reason before approving this drawing.");
+      setMessage("Record a decision reason before reviewing this drawing.");
       return;
     }
     const csrf = csrfToken();
@@ -93,8 +110,9 @@ export function SiteContractorDrawingReviewQueue() {
       setMessage("Refresh the page to restore the secure session.");
       return;
     }
-    const commandId = approvalCommands[item.ref.recordId] || crypto.randomUUID();
-    setApprovalCommands((previous) => ({ ...previous, [item.ref.recordId]: commandId }));
+    const previous = reviewCommands[item.ref.recordId];
+    const commandId = previous?.decision === decision ? previous.commandId : crypto.randomUUID();
+    setReviewCommands((current) => ({ ...current, [item.ref.recordId]: { commandId, decision } }));
     setBusy(item.ref.recordId);
     setMessage("");
     try {
@@ -104,20 +122,25 @@ export function SiteContractorDrawingReviewQueue() {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-          body: JSON.stringify({ commandId, businessVersion: item.ref.businessVersion, reason: reason.trim() }),
+          body: JSON.stringify({
+            commandId,
+            businessVersion: item.ref.businessVersion,
+            decision,
+            reason: reason.trim(),
+          }),
         },
       );
       if (response.ok) {
-        setMessage("Drawing approved for field use.");
+        setMessage(committedMessage(decision));
         await refresh(contractId);
       } else if (response.status === 409) {
         setMessage("This drawing or its Design source changed. Refresh the review queue before retrying.");
         await refresh(contractId);
       } else if (response.status === 403 || response.status === 404) {
-        setMessage("Your current appointment or access no longer permits this approval. Refresh the review queue.");
+        setMessage("Your current appointment or access no longer permits this decision. Refresh the review queue.");
         await refresh(contractId);
       } else {
-        setMessage("The approval was not confirmed. Retry with the same reason to keep it safe.");
+        setMessage("The decision was not confirmed. Retry with the same reason to keep it safe.");
       }
     } catch {
       setMessage("The connection was interrupted. Retry with the same reason to keep it safe.");
@@ -131,7 +154,7 @@ export function SiteContractorDrawingReviewQueue() {
       <CardHeader>
         <CardTitle>Contractor drawing review</CardTitle>
         <CardDescription>
-          Approve only current submitted drawings within your appointed Contract and discipline scope.
+          Record one decision only for current submitted drawings within your appointed Contract and discipline scope.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -154,10 +177,28 @@ export function SiteContractorDrawingReviewQueue() {
               {item.discipline} · Design revision {item.designRevisionRef.businessVersion}
             </p>
             <label
+              htmlFor={`contractor-drawing-decision-${item.ref.recordId}`}
+              className="mt-3 block text-sm font-medium"
+            >
+              Review decision
+            </label>
+            <NativeSelect
+              id={`contractor-drawing-decision-${item.ref.recordId}`}
+              disabled={busy === item.ref.recordId}
+              value={decisions[item.ref.recordId] ?? "approved-for-field"}
+              onChange={(event) =>
+                setDecisions((previous) => ({ ...previous, [item.ref.recordId]: event.target.value as Decision }))
+              }
+            >
+              <option value="approved-for-field">Approve for field use</option>
+              <option value="rejected">Reject drawing</option>
+              <option value="revise-and-resubmit">Revise and resubmit</option>
+            </NativeSelect>
+            <label
               htmlFor={`contractor-drawing-reason-${item.ref.recordId}`}
               className="mt-3 block text-sm font-medium"
             >
-              Approval reason
+              Decision reason
             </label>
             <Textarea
               id={`contractor-drawing-reason-${item.ref.recordId}`}
@@ -171,12 +212,16 @@ export function SiteContractorDrawingReviewQueue() {
               <Button
                 type="button"
                 disabled={busy === item.ref.recordId || !(reasons[item.ref.recordId] ?? "").trim()}
-                onClick={() => void approve(item)}
+                onClick={() => void review(item)}
               >
-                {approvalLabel(busy === item.ref.recordId, Boolean(approvalCommands[item.ref.recordId]))}
+                {reviewButtonLabel(
+                  busy === item.ref.recordId,
+                  Boolean(reviewCommands[item.ref.recordId]),
+                  decisions[item.ref.recordId] ?? "approved-for-field",
+                )}
               </Button>
-              {approvalCommands[item.ref.recordId] ? (
-                <span className="text-muted-foreground text-xs">Retry preserves the same approval request.</span>
+              {reviewCommands[item.ref.recordId] ? (
+                <span className="text-muted-foreground text-xs">Retry preserves the same decision request.</span>
               ) : null}
             </div>
           </article>

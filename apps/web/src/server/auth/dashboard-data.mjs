@@ -3866,6 +3866,8 @@ export async function loadSiteInspectionSubmissionOptions(sessionHandle, depende
 }
 
 const SITE_DRAWING_DISCIPLINES = ["Architectural", "Structural", "Mechanical", "Electrical", "Plumbing"];
+const SITE_DRAWING_DECISIONS = ["approved-for-field", "rejected", "revise-and-resubmit"];
+const SITE_DRAWING_RESUBMISSION_DECISIONS = ["rejected", "revise-and-resubmit"];
 
 function parseSiteContractorDrawingRef(value, recordType) {
   if (
@@ -3877,6 +3879,11 @@ function parseSiteContractorDrawingRef(value, recordType) {
   )
     return null;
   return { recordType, recordId: value.recordId, businessVersion: value.businessVersion };
+}
+
+function parseSiteContractorDrawingParentReviewRef(value) {
+  const parentReviewRef = parseSiteContractorDrawingRef(value, "site-contractor-drawing-review");
+  return parentReviewRef?.businessVersion === 1 ? parentReviewRef : null;
 }
 
 function parseSiteContractorDrawing(value) {
@@ -3904,6 +3911,37 @@ function parseSiteContractorDrawing(value) {
   };
 }
 
+function parseSiteContractorDrawingResubmissionOption(value) {
+  if (!isRecord(value)) return null;
+  const parentReviewRef = parseSiteContractorDrawingParentReviewRef(value.parentReviewRef);
+  if (
+    !parentReviewRef ||
+    !SITE_DRAWING_RESUBMISSION_DECISIONS.includes(value.decision) ||
+    typeof value.reason !== "string" ||
+    value.reason.trim().length === 0 ||
+    value.reason.length > 10000 ||
+    !SITE_DRAWING_DISCIPLINES.includes(value.discipline) ||
+    typeof value.drawingNumber !== "string" ||
+    value.drawingNumber.trim().length === 0 ||
+    value.drawingNumber.length > 128 ||
+    typeof value.title !== "string" ||
+    value.title.trim().length === 0 ||
+    value.title.length > 255 ||
+    !Number.isSafeInteger(value.seriesRevision) ||
+    value.seriesRevision < 1
+  )
+    return null;
+  return {
+    parentReviewRef,
+    decision: value.decision,
+    reason: value.reason.trim(),
+    discipline: value.discipline,
+    drawingNumber: value.drawingNumber.trim(),
+    title: value.title.trim(),
+    seriesRevision: value.seriesRevision,
+  };
+}
+
 export async function loadSiteContractorDrawingOptions(sessionHandle, dependencies, contractId) {
   if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
@@ -3914,8 +3952,10 @@ export async function loadSiteContractorDrawingOptions(sessionHandle, dependenci
   if (result.response.status === 403 || result.response.status === 404) return { status: "inaccessible" };
   if (!result.response.ok) return { status: "unavailable" };
   try {
-    const items = (await result.response.json())?.data?.items;
-    if (!Array.isArray(items)) return { status: "unavailable" };
+    const data = (await result.response.json())?.data;
+    const items = data?.items;
+    const resubmissionOptions = data?.resubmissionOptions;
+    if (!Array.isArray(items) || !Array.isArray(resubmissionOptions)) return { status: "unavailable" };
     const safeItems = [];
     for (const item of items) {
       const designRevisionRef = isRecord(item)
@@ -3925,7 +3965,10 @@ export async function loadSiteContractorDrawingOptions(sessionHandle, dependenci
         return { status: "unavailable" };
       safeItems.push({ discipline: item.discipline, designRevisionRef });
     }
-    return { status: "ready", items: safeItems };
+    const safeResubmissionOptions = resubmissionOptions.map(parseSiteContractorDrawingResubmissionOption);
+    return safeResubmissionOptions.some((item) => item === null)
+      ? { status: "unavailable" }
+      : { status: "ready", items: safeItems, resubmissionOptions: safeResubmissionOptions };
   } catch {
     return { status: "unavailable" };
   }
@@ -4018,7 +4061,8 @@ export async function submitSiteContractorDrawing(sessionHandle, dependencies, i
     input.drawingNumber.length > 128 ||
     typeof input.title !== "string" ||
     input.title.trim().length === 0 ||
-    input.title.length > 255
+    input.title.length > 255 ||
+    (input.parentReviewRef !== undefined && parseSiteContractorDrawingParentReviewRef(input.parentReviewRef) === null)
   )
     return { status: "invalid" };
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
@@ -4040,6 +4084,7 @@ export async function approveSiteContractorDrawing(sessionHandle, dependencies, 
     !UUID_PATTERN.test(input.commandId ?? "") ||
     !Number.isSafeInteger(input.businessVersion) ||
     input.businessVersion < 1 ||
+    !SITE_DRAWING_DECISIONS.includes(input.decision) ||
     typeof input.reason !== "string" ||
     input.reason.trim().length === 0 ||
     input.reason.length > 10000
@@ -4054,7 +4099,9 @@ export async function approveSiteContractorDrawing(sessionHandle, dependencies, 
   if (result.response.status === 404) return { status: "inaccessible" };
   if (result.response.status === 409) return { status: "conflict" };
   if (result.response.status === 400 || result.response.status === 422) return { status: "invalid" };
-  return result.response.ok ? { status: "approved" } : { status: "unavailable" };
+  return result.response.ok
+    ? { status: input.decision === "approved-for-field" ? "approved" : "reviewed" }
+    : { status: "unavailable" };
 }
 
 export async function loadSiteRfiSubmissionOptions(sessionHandle, dependencies, contractId) {

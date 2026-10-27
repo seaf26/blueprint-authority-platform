@@ -586,14 +586,8 @@ export function loadMyTenderEvaluations(
   sessionHandle: string | null | undefined,
   dependencies: {
     getSessionCredentials: (handle: string) => Promise<object | null>;
-    refreshTokens: (
-      token: string,
-    ) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
-    rotateSession: (
-      handle: string,
-      expectedRefreshToken: string,
-      tokens: { access_token: string; refresh_token: string; expires_in: number },
-    ) => Promise<boolean>;
+    refreshTokens: (token: string) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (handle: string, expectedRefreshToken: string, tokens: { access_token: string; refresh_token: string; expires_in: number }) => Promise<boolean>;
     requestMyTenderEvaluations: (accessToken: string) => Promise<Response>;
     now?: () => number;
   },
@@ -746,8 +740,14 @@ export function loadTenderSetupWorkFields(
   sessionHandle: string | null | undefined,
   dependencies: {
     getSessionCredentials: (handle: string) => Promise<object | null>;
-    refreshTokens: (token: string) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
-    rotateSession: (handle: string, expectedRefreshToken: string, tokens: { access_token: string; refresh_token: string; expires_in: number }) => Promise<boolean>;
+    refreshTokens: (
+      token: string,
+    ) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (
+      handle: string,
+      expectedRefreshToken: string,
+      tokens: { access_token: string; refresh_token: string; expires_in: number },
+    ) => Promise<boolean>;
     requestTenderSetupWorkFields: (accessToken: string) => Promise<Response>;
     now?: () => number;
   },
@@ -1925,6 +1925,7 @@ export function loadSiteContractorDrawingOptions(
         discipline: SiteContractorDrawingDiscipline;
         designRevisionRef: SiteContractorDrawingRef & { recordType: "design-drawing-revision" };
       }>;
+      resubmissionOptions: SiteContractorDrawingResubmissionOption[];
     }
   | { status: "unauthenticated" | "inaccessible" | "unavailable" }
 >;
@@ -1958,6 +1959,21 @@ export function loadSiteContractorDrawing(
 export type SiteContractorDrawingUploadResult =
   | { status: "uploaded"; fileVersionId: string }
   | { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "invalid" | "unavailable" };
+export type SiteContractorDrawingDecision = "approved-for-field" | "rejected" | "revise-and-resubmit";
+export type SiteContractorDrawingParentReviewRef = {
+  recordType: "site-contractor-drawing-review";
+  recordId: string;
+  businessVersion: 1;
+};
+export type SiteContractorDrawingResubmissionOption = {
+  parentReviewRef: SiteContractorDrawingParentReviewRef;
+  decision: Exclude<SiteContractorDrawingDecision, "approved-for-field">;
+  reason: string;
+  discipline: SiteContractorDrawingDiscipline;
+  drawingNumber: string;
+  title: string;
+  seriesRevision: number;
+};
 export function uploadSiteContractorDrawingEvidence(
   sessionHandle: string | null | undefined,
   dependencies: {
@@ -2005,6 +2021,7 @@ export function submitSiteContractorDrawing(
         discipline: SiteContractorDrawingDiscipline;
         drawingNumber: string;
         title: string;
+        parentReviewRef?: SiteContractorDrawingParentReviewRef;
       },
     ) => Promise<Response>;
   },
@@ -2018,6 +2035,7 @@ export function submitSiteContractorDrawing(
     discipline: SiteContractorDrawingDiscipline;
     drawingNumber: string;
     title: string;
+    parentReviewRef?: SiteContractorDrawingParentReviewRef;
   },
 ): Promise<
   | { status: "submitted" }
@@ -2031,12 +2049,25 @@ export function approveSiteContractorDrawing(
     rotateSession: (handle: string, expected: string, tokens: PassportTokens) => Promise<boolean>;
     requestSiteContractorDrawingApproval: (
       accessToken: string,
-      input: { drawingId: string; commandId: string; businessVersion: number; reason: string },
+      input: {
+        drawingId: string;
+        commandId: string;
+        businessVersion: number;
+        decision: SiteContractorDrawingDecision;
+        reason: string;
+      },
     ) => Promise<Response>;
   },
-  input: { drawingId: string; commandId: string; businessVersion: number; reason: string },
+  input: {
+    drawingId: string;
+    commandId: string;
+    businessVersion: number;
+    decision: SiteContractorDrawingDecision;
+    reason: string;
+  },
 ): Promise<
   | { status: "approved" }
+  | { status: "reviewed" }
   | { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "invalid" | "unavailable" }
 >;
 export type SiteRfiSubmissionDrawing = {
