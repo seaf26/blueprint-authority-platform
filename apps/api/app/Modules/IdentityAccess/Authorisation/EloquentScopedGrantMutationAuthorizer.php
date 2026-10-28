@@ -178,6 +178,7 @@ final readonly class EloquentScopedGrantMutationAuthorizer implements ScopedGran
             $delegation->id,
             $delegation->record_version,
             $delegation->owner_company_id,
+            'owner-administrator',
             $delegation->effective_from,
             $delegation->effective_until,
         );

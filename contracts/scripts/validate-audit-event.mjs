@@ -16,13 +16,14 @@ export function validateAuditEvent(event) {
 
   const { eventType } = event;
   const { beforeVersion, afterVersion } = event.record;
-  const expectedDecision = eventType === "identity.access-grant.issued" ? "issued" : "revoked";
+  const expectedDecision = eventType.slice("identity.access-grant.".length);
   if (event.decision !== expectedDecision) return false;
   if (beforeVersion === null) {
     return eventType === "identity.access-grant.issued" && afterVersion === 1;
   }
 
-  return eventType === "identity.access-grant.revoked" && afterVersion === beforeVersion + 1;
+  return ["identity.access-grant.narrowed", "identity.access-grant.revoked"].includes(eventType)
+    && afterVersion === beforeVersion + 1;
 }
 
 export function validateAuditEventFixture(fixture = JSON.parse(readFileSync(fixturePath, "utf8"))) {
@@ -57,6 +58,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error(errors.join("\n"));
     process.exitCode = 1;
   } else {
-    console.log("Audit-event schema and synthetic issue/revocation fixture passed.");
+    console.log("Audit-event schema and synthetic grant-change fixture passed.");
   }
 }

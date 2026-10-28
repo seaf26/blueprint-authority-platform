@@ -26,27 +26,27 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const OWNER_COMPANY_ID = '51000000-0000-0000-0000-000000000001';
+    private const OWNER_COMPANY_ID = '51000000-0000-4000-8000-000000000001';
 
-    private const CONSULTANT_COMPANY_ID = '51000000-0000-0000-0000-000000000002';
+    private const CONSULTANT_COMPANY_ID = '51000000-0000-4000-8000-000000000002';
 
-    private const CONTRACTOR_COMPANY_ID = '51000000-0000-0000-0000-000000000003';
+    private const CONTRACTOR_COMPANY_ID = '51000000-0000-4000-8000-000000000003';
 
-    private const ACTOR_ACCOUNT_ID = '52000000-0000-0000-0000-000000000001';
+    private const ACTOR_ACCOUNT_ID = '52000000-0000-4000-8000-000000000001';
 
-    private const DESIGN_ACCOUNT_ID = '52000000-0000-0000-0000-000000000002';
+    private const DESIGN_ACCOUNT_ID = '52000000-0000-4000-8000-000000000002';
 
-    private const EXECUTION_ACCOUNT_ID = '52000000-0000-0000-0000-000000000003';
+    private const EXECUTION_ACCOUNT_ID = '52000000-0000-4000-8000-000000000003';
 
-    private const CONTRACTOR_ACCOUNT_ID = '52000000-0000-0000-0000-000000000004';
+    private const CONTRACTOR_ACCOUNT_ID = '52000000-0000-4000-8000-000000000004';
 
-    private const NOMINATOR_ACCOUNT_ID = '52000000-0000-0000-0000-000000000005';
+    private const NOMINATOR_ACCOUNT_ID = '52000000-0000-4000-8000-000000000005';
 
-    private const PROJECT_ID = '53000000-0000-0000-0000-000000000001';
+    private const PROJECT_ID = '53000000-0000-4000-8000-000000000001';
 
-    private const TENDER_ID = '54000000-0000-0000-0000-000000000001';
+    private const TENDER_ID = '54000000-0000-4000-8000-000000000001';
 
-    private const CONTRACT_ID = '55000000-0000-0000-0000-000000000001';
+    private const CONTRACT_ID = '55000000-0000-4000-8000-000000000001';
 
     protected function setUp(): void
     {
@@ -135,12 +135,26 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         $this->seedDesignAppointment('design-discipline-engineer');
 
         $grant = $this->service()->issue($this->issueCommand(
-            grantId: '56000000-0000-0000-0000-000000000001',
+            grantId: '56000000-0000-4000-8000-000000000001',
             targetAccountId: self::DESIGN_ACCOUNT_ID,
             roleId: 'design-discipline-engineer',
             permissions: ['design.workspace.read'],
             scope: ScopedGrantScope::project(self::PROJECT_ID),
         ));
+
+        self::assertDatabaseCount('shared_audit_events', 1);
+        $issuedEvent = DB::table('shared_audit_events')->first();
+        self::assertNotNull($issuedEvent);
+        self::assertSame('identity.access-grant.issued', $issuedEvent->event_type);
+        self::assertSame(self::ACTOR_ACCOUNT_ID, $issuedEvent->actor_id);
+        self::assertSame(self::OWNER_COMPANY_ID, $issuedEvent->actor_organisation_id);
+        self::assertSame('owner-administrator', $issuedEvent->actor_role_reference);
+        self::assertSame('192.0.2.44', $issuedEvent->actor_ip_address);
+        self::assertSame('project', $issuedEvent->scope_kind);
+        self::assertSame(self::OWNER_COMPANY_ID, $issuedEvent->scope_company_id);
+        self::assertSame(self::PROJECT_ID, $issuedEvent->scope_project_id);
+        self::assertNull($issuedEvent->before_version);
+        self::assertSame(1, (int) $issuedEvent->after_version);
 
         self::assertSame(1, $grant->record_version);
         self::assertDatabaseHas('scoped_access_grant_histories', [
@@ -170,7 +184,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         $this->seedForgedOwnerAdministratorGrant();
 
         $this->assertMutationDenied(fn (): ScopedAccessGrant => $this->service()->issue($this->issueCommand(
-            grantId: '56000000-0000-0000-0000-000000000002',
+            grantId: '56000000-0000-4000-8000-000000000002',
             targetAccountId: self::DESIGN_ACCOUNT_ID,
             roleId: 'design-discipline-engineer',
             permissions: ['design.workspace.read'],
@@ -181,7 +195,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         DB::table('external_staff_nominations')->where('id', 'nomination-design')->update(['status' => 'withdrawn']);
 
         $this->assertMutationDenied(fn (): ScopedAccessGrant => $this->service()->issue($this->issueCommand(
-            grantId: '56000000-0000-0000-0000-000000000003',
+            grantId: '56000000-0000-4000-8000-000000000003',
             targetAccountId: self::DESIGN_ACCOUNT_ID,
             roleId: 'design-discipline-engineer',
             permissions: ['design.workspace.read'],
@@ -202,7 +216,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         $this->seedDesignAppointment('design-discipline-engineer');
 
         $this->assertMutationDenied(fn (): ScopedAccessGrant => $this->service()->issue($this->issueCommand(
-            grantId: '56000000-0000-0000-0000-000000000011',
+            grantId: '56000000-0000-4000-8000-000000000011',
             targetAccountId: self::DESIGN_ACCOUNT_ID,
             roleId: 'design-discipline-engineer',
             permissions: ['design.workspace.read'],
@@ -223,7 +237,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         $this->seedDesignAppointment('design-discipline-engineer');
 
         $this->service()->issue($this->issueCommand(
-            grantId: '56000000-0000-0000-0000-000000000014',
+            grantId: '56000000-0000-4000-8000-000000000014',
             targetAccountId: self::DESIGN_ACCOUNT_ID,
             roleId: 'design-discipline-engineer',
             permissions: ['design.workspace.read'],
@@ -238,7 +252,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
 
     public function test_scoped_grant_history_rows_reject_database_updates(): void
     {
-        $historyId = $this->issueDesignGrantAndHistoryId('56000000-0000-0000-0000-000000000012');
+        $historyId = $this->issueDesignGrantAndHistoryId('56000000-0000-4000-8000-000000000012');
 
         $this->assertHistoryMutationRejected(fn (): int => DB::table('scoped_access_grant_histories')
             ->where('id', $historyId)
@@ -247,7 +261,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
 
     public function test_scoped_grant_history_rows_reject_database_deletes(): void
     {
-        $historyId = $this->issueDesignGrantAndHistoryId('56000000-0000-0000-0000-000000000013');
+        $historyId = $this->issueDesignGrantAndHistoryId('56000000-0000-4000-8000-000000000013');
 
         $this->assertHistoryMutationRejected(fn (): int => DB::table('scoped_access_grant_histories')
             ->where('id', $historyId)
@@ -270,7 +284,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         ]);
 
         $this->assertMutationDenied(fn (): ScopedAccessGrant => $this->service()->issue($this->issueCommand(
-            grantId: '56000000-0000-0000-0000-000000000009',
+            grantId: '56000000-0000-4000-8000-000000000009',
             targetAccountId: self::ACTOR_ACCOUNT_ID,
             roleId: 'owner-ceo',
             permissions: ['project.create'],
@@ -281,7 +295,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         $this->seedNomination('nomination-platform', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID);
 
         $this->assertMutationDenied(fn (): ScopedAccessGrant => $this->service()->issue($this->issueCommand(
-            grantId: '56000000-0000-0000-0000-000000000010',
+            grantId: '56000000-0000-4000-8000-000000000010',
             targetAccountId: self::DESIGN_ACCOUNT_ID,
             roleId: 'platform-operator',
             permissions: ['identity.grant.issue'],
@@ -302,14 +316,14 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         $this->seedDelegation('delegation-contractor-contract', self::CONTRACTOR_COMPANY_ID, 'contractor-director', ScopedGrantScope::contract(self::PROJECT_ID, self::CONTRACT_ID));
 
         $tenderGrant = $this->service()->issue($this->issueCommand(
-            grantId: '56000000-0000-0000-0000-000000000004',
+            grantId: '56000000-0000-4000-8000-000000000004',
             targetAccountId: self::CONTRACTOR_ACCOUNT_ID,
             roleId: 'contractor-estimator',
             permissions: ['tender.bid.prepare'],
             scope: ScopedGrantScope::tender(self::PROJECT_ID, self::TENDER_ID),
         ));
         $contractGrant = $this->service()->issue($this->issueCommand(
-            grantId: '56000000-0000-0000-0000-000000000005',
+            grantId: '56000000-0000-4000-8000-000000000005',
             targetAccountId: self::CONTRACTOR_ACCOUNT_ID,
             roleId: 'contractor-director',
             permissions: ['contract.sign'],
@@ -328,7 +342,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         $this->seedDesignAppointment('design-discipline-engineer');
 
         $this->assertMutationDenied(fn (): ScopedAccessGrant => $this->service()->issue($this->issueCommand(
-            grantId: '56000000-0000-0000-0000-000000000006',
+            grantId: '56000000-0000-4000-8000-000000000006',
             targetAccountId: self::EXECUTION_ACCOUNT_ID,
             roleId: 'execution-resident-engineer',
             permissions: ['contract.read'],
@@ -337,7 +351,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
 
         DB::table('contracts')->where('id', self::CONTRACT_ID)->update(['state' => 'Active']);
         DB::table('execution_appointments')->insert([
-            'id' => '57000000-0000-0000-0000-000000000001',
+            'id' => '57000000-0000-4000-8000-000000000001',
             'project_id' => self::PROJECT_ID,
             'contract_id' => self::CONTRACT_ID,
             'company_id' => self::CONSULTANT_COMPANY_ID,
@@ -350,12 +364,13 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         ]);
 
         self::assertSame('active', $this->service()->issue($this->issueCommand(
-            grantId: '56000000-0000-0000-0000-000000000007',
+            grantId: '56000000-0000-4000-8000-000000000007',
             targetAccountId: self::EXECUTION_ACCOUNT_ID,
             roleId: 'execution-resident-engineer',
             permissions: ['contract.read'],
             scope: ScopedGrantScope::contract(self::PROJECT_ID, self::CONTRACT_ID),
         ))->status);
+        self::assertDatabaseCount('shared_audit_events', 1);
     }
 
     public function test_narrow_and_revoke_are_authorized_by_the_current_tuple_and_keep_an_atomic_history(): void
@@ -365,7 +380,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         $this->seedNomination('nomination-design', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID);
         $this->seedDesignAppointment('design-discipline-engineer');
         $grant = $this->service()->issue($this->issueCommand(
-            grantId: '56000000-0000-0000-0000-000000000008',
+            grantId: '56000000-0000-4000-8000-000000000008',
             targetAccountId: self::DESIGN_ACCOUNT_ID,
             roleId: 'design-discipline-engineer',
             permissions: ['design.workspace.read', 'project.read'],
@@ -380,8 +395,17 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
             $grant->effective_from->addMinute(),
             $grant->effective_until->subMinute(),
             'reduce to the remaining Design duty',
+            '192.0.2.44',
         ));
         self::assertSame(['design.workspace.read'], $narrowed->permission_ids);
+        self::assertDatabaseCount('shared_audit_events', 2);
+        self::assertDatabaseHas('shared_audit_events', [
+            'event_type' => 'identity.access-grant.narrowed',
+            'actor_ip_address' => '192.0.2.44',
+            'record_id' => $grant->id,
+            'before_version' => 1,
+            'after_version' => 2,
+        ]);
 
         $this->assertMutationDenied(fn (): ScopedAccessGrant => $this->service()->narrow(new NarrowScopedAccessGrant(
             $narrowed->id,
@@ -391,6 +415,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
             $narrowed->effective_from,
             $narrowed->effective_until,
             'attempt to re-expand a current grant',
+            '192.0.2.44',
         )));
         self::assertDatabaseCount('identity_access_audits', 2);
         self::assertDatabaseCount('outbox_messages', 2);
@@ -401,11 +426,46 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
             self::ACTOR_ACCOUNT_ID,
             $narrowed->record_version,
             'remove the no-longer-needed grant',
+            '192.0.2.44',
         ));
         self::assertSame('revoked', $revoked->status);
         self::assertDatabaseCount('scoped_access_grant_histories', 3);
         self::assertDatabaseCount('identity_access_audits', 3);
         self::assertDatabaseCount('outbox_messages', 3);
+        self::assertDatabaseCount('shared_audit_events', 3);
+        self::assertDatabaseHas('shared_audit_events', [
+            'event_type' => 'identity.access-grant.revoked',
+            'actor_ip_address' => '192.0.2.44',
+            'record_id' => $grant->id,
+            'before_version' => 2,
+            'after_version' => 3,
+        ]);
+    }
+
+    public function test_invalid_audit_actor_ip_rolls_back_the_grant_and_all_committed_effects(): void
+    {
+        $this->seedOwnerAdministrator();
+        $this->seedDelegation('delegation-design', self::CONSULTANT_COMPANY_ID, 'design-discipline-engineer', ScopedGrantScope::project(self::PROJECT_ID));
+        $this->seedNomination('nomination-design', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID);
+        $this->seedDesignAppointment('design-discipline-engineer');
+
+        try {
+            $this->service()->issue($this->issueCommand(
+                grantId: '56000000-0000-4000-8000-000000000009',
+                targetAccountId: self::DESIGN_ACCOUNT_ID,
+                roleId: 'design-discipline-engineer',
+                permissions: ['design.workspace.read'],
+                scope: ScopedGrantScope::project(self::PROJECT_ID),
+                actorIpAddress: 'not-an-ip-address',
+            ));
+            self::fail('An invalid audit actor IP must reject the grant mutation.');
+        } catch (\InvalidArgumentException) {
+            self::assertDatabaseCount('scoped_access_grants', 0);
+            self::assertDatabaseCount('scoped_access_grant_histories', 0);
+            self::assertDatabaseCount('identity_access_audits', 0);
+            self::assertDatabaseCount('outbox_messages', 0);
+            self::assertDatabaseCount('shared_audit_events', 0);
+        }
     }
 
     private function service(): ScopedAccessGrantService
@@ -419,6 +479,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         string $roleId,
         array $permissions,
         ScopedGrantScope $scope,
+        string $actorIpAddress = '192.0.2.44',
     ): IssueScopedAccessGrant {
         return new IssueScopedAccessGrant(
             $grantId,
@@ -432,13 +493,14 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
             'design staffing for the assigned project',
+            $actorIpAddress,
         );
     }
 
     private function seedOwnerAdministrator(): void
     {
         DB::table('owner_administrator_appointments')->insert([
-            'id' => '58000000-0000-0000-0000-000000000001',
+            'id' => '58000000-0000-4000-8000-000000000001',
             'customer_account_id' => self::ACTOR_ACCOUNT_ID,
             'owner_company_id' => self::OWNER_COMPANY_ID,
             'status' => 'active',
@@ -540,7 +602,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
     private function seedDesignAppointment(string $roleId): void
     {
         DesignAppointment::query()->create([
-            'id' => '59000000-0000-0000-0000-000000000001',
+            'id' => '59000000-0000-4000-8000-000000000001',
             'project_id' => self::PROJECT_ID,
             'consultant_company_id' => self::CONSULTANT_COMPANY_ID,
             'source_agreement_ref' => 'fixture:design-appointment',
@@ -556,7 +618,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
     private function seedForgedOwnerAdministratorGrant(): void
     {
         ScopedAccessGrant::query()->create([
-            'id' => '56000000-0000-0000-0000-000000000099',
+            'id' => '56000000-0000-4000-8000-000000000099',
             'customer_account_id' => self::ACTOR_ACCOUNT_ID,
             'company_id' => self::OWNER_COMPANY_ID,
             'role_id' => 'owner-administrator',
@@ -599,7 +661,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
             'updated_at' => now(),
         ]);
         DB::table('tender_registrations')->insert([
-            'id' => '5a000000-0000-0000-0000-000000000001',
+            'id' => '5a000000-0000-4000-8000-000000000001',
             'tender_package_id' => self::TENDER_ID,
             'project_id' => self::PROJECT_ID,
             'company_id' => self::CONTRACTOR_COMPANY_ID,
@@ -620,7 +682,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
             'tender_package_id' => self::TENDER_ID,
             'tender_business_version' => 1,
             'accepted_loa_ref' => json_encode(['fixture:loa'], JSON_THROW_ON_ERROR),
-            'terms_file_version_id' => '5b000000-0000-0000-0000-000000000001',
+            'terms_file_version_id' => '5b000000-0000-4000-8000-000000000001',
             'state' => 'Draft',
             'programme_status' => 'PendingApproval',
             'site_activation' => 'Locked',

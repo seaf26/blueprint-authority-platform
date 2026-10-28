@@ -31,10 +31,10 @@
     },
     {
       "eventId": "51000000-0000-4000-8000-000000000002",
-      "eventType": "identity.access-grant.revoked",
+      "eventType": "identity.access-grant.narrowed",
       "schemaVersion": 1,
-      "occurredAt": "2026-10-28T10:00:00Z",
-      "recordedAt": "2026-10-28T10:00:00Z",
+      "occurredAt": "2026-10-28T09:45:00Z",
+      "recordedAt": "2026-10-28T09:45:00Z",
       "actor": {
         "actorId": "51000000-0000-4000-8000-000000000012",
         "organisationId": "51000000-0000-4000-8000-000000000021",
@@ -53,6 +53,33 @@
         "recordId": "51000000-0000-4000-8000-000000000041",
         "beforeVersion": 1,
         "afterVersion": 2
+      },
+      "decision": "narrowed"
+    },
+    {
+      "eventId": "51000000-0000-4000-8000-000000000003",
+      "eventType": "identity.access-grant.revoked",
+      "schemaVersion": 1,
+      "occurredAt": "2026-10-28T10:00:00Z",
+      "recordedAt": "2026-10-28T10:00:00Z",
+      "actor": {
+        "actorId": "51000000-0000-4000-8000-000000000011",
+        "organisationId": "51000000-0000-4000-8000-000000000021",
+        "roleReference": "owner-administrator",
+        "ipAddress": "192.0.2.11"
+      },
+      "scope": {
+        "kind": "project",
+        "companyId": "51000000-0000-4000-8000-000000000021",
+        "projectId": "51000000-0000-4000-8000-000000000031",
+        "tenderId": null,
+        "contractId": null
+      },
+      "record": {
+        "recordType": "scoped-access-grant",
+        "recordId": "51000000-0000-4000-8000-000000000041",
+        "beforeVersion": 2,
+        "afterVersion": 3
       },
       "decision": "revoked"
     }

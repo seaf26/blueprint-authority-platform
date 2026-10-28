@@ -11,6 +11,7 @@ final readonly class ScopedGrantMutationAuthorization
         public string $delegationAuthorityId,
         public int $delegationAuthorityVersion,
         public string $ownerCompanyId,
+        public string $actorRoleReference,
         public CarbonInterface $effectiveFrom,
         public CarbonInterface $effectiveUntil,
     ) {}

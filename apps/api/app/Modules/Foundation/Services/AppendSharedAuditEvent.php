@@ -38,7 +38,7 @@ final readonly class AppendSharedAuditEvent
 
         $validator = Validator::make($event, [
             'eventId' => ['required', 'uuid'],
-            'eventType' => ['required', 'in:identity.access-grant.issued,identity.access-grant.revoked'],
+            'eventType' => ['required', 'in:identity.access-grant.issued,identity.access-grant.narrowed,identity.access-grant.revoked'],
             'schemaVersion' => ['required', 'integer', 'in:1'],
             'occurredAt' => ['required', 'string'],
             'recordedAt' => ['required', 'date'],
@@ -58,7 +58,7 @@ final readonly class AppendSharedAuditEvent
             'record.recordId' => ['required', 'uuid'],
             'record.beforeVersion' => ['present', 'nullable', 'integer', 'min:1'],
             'record.afterVersion' => ['required', 'integer', 'min:1'],
-            'decision' => ['required', 'in:issued,revoked'],
+            'decision' => ['required', 'in:issued,narrowed,revoked'],
         ]);
 
         if ($validator->fails()) {
@@ -75,9 +75,11 @@ final readonly class AppendSharedAuditEvent
         };
         $before = $event['record']['beforeVersion'];
         $after = $event['record']['afterVersion'];
-        $issued = $event['eventType'] === 'identity.access-grant.issued';
-        $transitionMatches = $event['decision'] === ($issued ? 'issued' : 'revoked')
-            && ($issued ? $before === null && $after === 1 : is_int($before) && $after === $before + 1);
+        $change = str_replace('identity.access-grant.', '', $event['eventType']);
+        $transitionMatches = $event['decision'] === $change
+            && ($change === 'issued'
+                ? $before === null && $after === 1
+                : in_array($change, ['narrowed', 'revoked'], true) && is_int($before) && $after === $before + 1);
 
         if (! $scopeMatches || ! $transitionMatches || $recordedAt->lt(CarbonImmutable::parse($event['occurredAt']))) {
             throw new InvalidArgumentException('The shared audit event has an invalid scope or version transition.');

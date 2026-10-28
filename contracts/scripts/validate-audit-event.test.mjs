@@ -13,13 +13,14 @@ function fixture() {
   return JSON.parse(readFileSync(fixturePath, "utf8"));
 }
 
-test("committed grant issue and revocation carry complete actor, scope, record and version evidence", () => {
+test("committed grant issue, narrowing, and revocation carry complete actor, scope, record and version evidence", () => {
   const data = fixture();
   assert.deepEqual(validateAuditEventFixture(data), []);
   assert.ok(data.events.every(validateAuditEvent));
   assert.deepEqual(data.events.map((event) => [event.eventType, event.record.beforeVersion, event.record.afterVersion]), [
     ["identity.access-grant.issued", null, 1],
-    ["identity.access-grant.revoked", 1, 2],
+    ["identity.access-grant.narrowed", 1, 2],
+    ["identity.access-grant.revoked", 2, 3],
   ]);
 });
 

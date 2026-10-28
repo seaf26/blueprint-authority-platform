@@ -15,5 +15,6 @@ final readonly class NarrowScopedAccessGrant
         public CarbonInterface $effectiveFrom,
         public CarbonInterface $effectiveUntil,
         public string $reason,
+        public string $actorIpAddress,
     ) {}
 }

@@ -24,5 +24,6 @@ final readonly class IssueScopedAccessGrant
         public array $context,
         public array $restrictions,
         public string $reason,
+        public string $actorIpAddress,
     ) {}
 }

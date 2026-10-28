@@ -2,6 +2,7 @@
 
 namespace App\Modules\IdentityAccess\Services;
 
+use App\Modules\Foundation\Services\AppendSharedAuditEvent;
 use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorization;
 use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorizer;
 use App\Modules\IdentityAccess\DTOs\IssueScopedAccessGrant;
@@ -26,6 +27,7 @@ final readonly class ScopedAccessGrantService
         private IdentityAccessAuditRepository $audits,
         private ScopedGrantMutationAuthorizer $authorizer,
         private PermittedProjectListProjectionCache $projectProjections,
+        private AppendSharedAuditEvent $sharedAuditEvents,
     ) {}
 
     public function issue(IssueScopedAccessGrant $command): ScopedAccessGrant
@@ -73,7 +75,7 @@ final readonly class ScopedAccessGrantService
                 'status' => 'active',
             ]));
 
-            $this->recordChange('issued', $grant, $command->actorCustomerAccountId, $command->reason, null, $authorization);
+            $this->recordChange('issued', $grant, $command->actorCustomerAccountId, $command->actorIpAddress, $command->reason, null, $authorization);
 
             return $grant;
         });
@@ -184,7 +186,7 @@ final readonly class ScopedAccessGrantService
             $grant->grant_version++;
             $grant = $this->grants->save($grant);
 
-            $this->recordChange('revoked', $grant, $command->actorCustomerAccountId, $command->reason, $previous, $authorization);
+            $this->recordChange('revoked', $grant, $command->actorCustomerAccountId, $command->actorIpAddress, $command->reason, $previous, $authorization);
 
             return $grant;
         });
@@ -228,7 +230,7 @@ final readonly class ScopedAccessGrantService
             $grant->grant_version++;
             $grant = $this->grants->save($grant);
 
-            $this->recordChange('narrowed', $grant, $command->actorCustomerAccountId, $command->reason, $previous, $authorization);
+            $this->recordChange('narrowed', $grant, $command->actorCustomerAccountId, $command->actorIpAddress, $command->reason, $previous, $authorization);
 
             return $grant;
         });
@@ -282,6 +284,7 @@ final readonly class ScopedAccessGrantService
         string $change,
         ScopedAccessGrant $grant,
         string $actorCustomerAccountId,
+        string $actorIpAddress,
         string $reason,
         ?array $previous,
         ScopedGrantMutationAuthorization $authorization,
@@ -336,6 +339,34 @@ final readonly class ScopedAccessGrantService
             'metadata' => $metadata,
             'occurred_at' => $occurredAt,
         ]));
+
+        $this->sharedAuditEvents->append([
+            'eventId' => $eventId,
+            'eventType' => $eventType,
+            'schemaVersion' => 1,
+            'occurredAt' => $occurredAt->toIso8601String(),
+            'recordedAt' => $occurredAt->toIso8601String(),
+            'actor' => [
+                'actorId' => $actorCustomerAccountId,
+                'organisationId' => $authorization->ownerCompanyId,
+                'roleReference' => $authorization->actorRoleReference,
+                'ipAddress' => $actorIpAddress,
+            ],
+            'scope' => [
+                'kind' => $grant->scope_kind,
+                'companyId' => $authorization->ownerCompanyId,
+                'projectId' => $grant->scope_project_id,
+                'tenderId' => $grant->scope_tender_id,
+                'contractId' => $grant->scope_contract_id,
+            ],
+            'record' => [
+                'recordType' => 'scoped-access-grant',
+                'recordId' => $grant->id,
+                'beforeVersion' => $previous['record_version'] ?? null,
+                'afterVersion' => $grant->record_version,
+            ],
+            'decision' => $change,
+        ]);
 
         $this->database->table('outbox_messages')->insert([
             'id' => (string) Str::uuid(),

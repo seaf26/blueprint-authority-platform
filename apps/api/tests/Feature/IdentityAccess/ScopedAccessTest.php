@@ -29,25 +29,25 @@ class ScopedAccessTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const COMPANY_A = '00000000-0000-0000-0000-000000000001';
+    private const COMPANY_A = '00000000-0000-4000-8000-000000000001';
 
-    private const COMPANY_B = '00000000-0000-0000-0000-000000000002';
+    private const COMPANY_B = '00000000-0000-4000-8000-000000000002';
 
-    private const ACCOUNT_A = '10000000-0000-0000-0000-000000000001';
+    private const ACCOUNT_A = '10000000-0000-4000-8000-000000000001';
 
-    private const ACCOUNT_B = '10000000-0000-0000-0000-000000000002';
+    private const ACCOUNT_B = '10000000-0000-4000-8000-000000000002';
 
-    private const PROJECT_A = '20000000-0000-0000-0000-000000000001';
+    private const PROJECT_A = '20000000-0000-4000-8000-000000000001';
 
-    private const PROJECT_B = '20000000-0000-0000-0000-000000000002';
+    private const PROJECT_B = '20000000-0000-4000-8000-000000000002';
 
-    private const CONTRACT_A = '22000000-0000-0000-0000-000000000001';
+    private const CONTRACT_A = '22000000-0000-4000-8000-000000000001';
 
-    private const CONTRACT_B = '22000000-0000-0000-0000-000000000002';
+    private const CONTRACT_B = '22000000-0000-4000-8000-000000000002';
 
-    private const TENDER_A = '21000000-0000-0000-0000-000000000001';
+    private const TENDER_A = '21000000-0000-4000-8000-000000000001';
 
-    private const TENDER_B = '21000000-0000-0000-0000-000000000002';
+    private const TENDER_B = '21000000-0000-4000-8000-000000000002';
 
     private const NOW = '2026-10-25 10:00:00+03:00';
 
@@ -103,7 +103,7 @@ class ScopedAccessTest extends TestCase
         $this->expectException(DomainException::class);
 
         $this->app->make(ScopedAccessGrantService::class)->issue(new IssueScopedAccessGrant(
-            '30000000-0000-0000-0000-000000000099',
+            '30000000-0000-4000-8000-000000000099',
             self::ACCOUNT_A,
             'company-account-administrator',
             ['company.account.read'],
@@ -114,13 +114,14 @@ class ScopedAccessTest extends TestCase
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
             'Synthetic test grant reason',
+            '192.0.2.10',
         ));
     }
 
     public function test_issue_persists_explicit_design_context_and_restrictions(): void
     {
         $grant = $this->app->make(ScopedAccessGrantService::class)->issue(new IssueScopedAccessGrant(
-            '30000000-0000-0000-0000-000000000098',
+            '30000000-0000-4000-8000-000000000098',
             self::ACCOUNT_A,
             'design-discipline-engineer',
             ['design.workspace.read'],
@@ -131,6 +132,7 @@ class ScopedAccessTest extends TestCase
             ['phase' => 'Design', 'designDisciplines' => ['mep']],
             ['recordStates' => ['ALL_RECORD_STATES']],
             'Synthetic test grant reason',
+            '192.0.2.10',
         ));
 
         $this->assertSame(['phase' => 'Design', 'designDisciplines' => ['mep']], $grant->context);
@@ -144,7 +146,7 @@ class ScopedAccessTest extends TestCase
     {
         $grants = $this->app->make(ScopedAccessGrantService::class);
         $grants->issue(new IssueScopedAccessGrant(
-            '30000000-0000-0000-0000-000000000097',
+            '30000000-0000-4000-8000-000000000097',
             self::ACCOUNT_A,
             'design-discipline-engineer',
             ['design.workspace.read'],
@@ -155,9 +157,10 @@ class ScopedAccessTest extends TestCase
             ['phase' => 'Design', 'designDisciplines' => ['mep']],
             ['recordStates' => ['DRAFT']],
             'Synthetic test grant reason',
+            '192.0.2.10',
         ));
         $grants->issue(new IssueScopedAccessGrant(
-            '30000000-0000-0000-0000-000000000096',
+            '30000000-0000-4000-8000-000000000096',
             self::ACCOUNT_A,
             'design-discipline-engineer',
             ['design.workspace.read'],
@@ -168,6 +171,7 @@ class ScopedAccessTest extends TestCase
             ['phase' => 'Design', 'designDisciplines' => ['architectural']],
             ['recordStates' => ['ALL_RECORD_STATES']],
             'Synthetic test grant reason',
+            '192.0.2.10',
         ));
         $policy = $this->app->make(ScopedAccessPolicy::class);
 
@@ -207,7 +211,7 @@ class ScopedAccessTest extends TestCase
     public function test_issue_accepts_v3_context_without_key_order_dependency_and_rejects_malformed_values(): void
     {
         $grant = $this->app->make(ScopedAccessGrantService::class)->issue(new IssueScopedAccessGrant(
-            '30000000-0000-0000-0000-000000000095',
+            '30000000-0000-4000-8000-000000000095',
             self::ACCOUNT_A,
             'design-discipline-engineer',
             ['design.workspace.read'],
@@ -218,6 +222,7 @@ class ScopedAccessTest extends TestCase
             ['designDisciplines' => ['mep'], 'phase' => 'Design'],
             ['recordStates' => ['ALL_RECORD_STATES']],
             'Synthetic test grant reason',
+            '192.0.2.10',
         ));
 
         $this->assertSame(['designDisciplines' => ['mep'], 'phase' => 'Design'], $grant->context);
@@ -241,6 +246,7 @@ class ScopedAccessTest extends TestCase
                     $context,
                     $restrictions,
                     'Synthetic test grant reason',
+                    '192.0.2.10',
                 ));
                 $this->fail('Malformed scope restrictions must be rejected.');
             } catch (DomainException) {
@@ -252,7 +258,7 @@ class ScopedAccessTest extends TestCase
     public function test_policy_fails_closed_for_corrupted_stored_v3_grant_context(): void
     {
         $grant = $this->app->make(ScopedAccessGrantService::class)->issue(new IssueScopedAccessGrant(
-            '30000000-0000-0000-0000-000000000094',
+            '30000000-0000-4000-8000-000000000094',
             self::ACCOUNT_A,
             'design-discipline-engineer',
             ['design.workspace.read'],
@@ -263,6 +269,7 @@ class ScopedAccessTest extends TestCase
             ['phase' => 'Design', 'designDisciplines' => ['mep']],
             ['recordStates' => ['ALL_RECORD_STATES']],
             'Synthetic test grant reason',
+            '192.0.2.10',
         ));
         $grant->context = ['phase' => 'Design', 'designDisciplines' => ['unknown']];
         $grant->save();
@@ -282,7 +289,7 @@ class ScopedAccessTest extends TestCase
     public function test_policy_fails_closed_for_corrupted_stored_scope_and_permission_tuple(): void
     {
         $grant = $this->app->make(ScopedAccessGrantService::class)->issue(new IssueScopedAccessGrant(
-            '30000000-0000-0000-0000-000000000093',
+            '30000000-0000-4000-8000-000000000093',
             self::ACCOUNT_A,
             'project-reader',
             ['project.read'],
@@ -293,6 +300,7 @@ class ScopedAccessTest extends TestCase
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
             'Synthetic test grant reason',
+            '192.0.2.10',
         ));
         $request = new ScopedAccessRequest(
             self::ACCOUNT_A,
@@ -320,7 +328,7 @@ class ScopedAccessTest extends TestCase
         $policy = $this->app->make(ScopedAccessPolicy::class);
 
         $grants->issue(new IssueScopedAccessGrant(
-            '30000000-0000-0000-0000-000000000001',
+            '30000000-0000-4000-8000-000000000001',
             self::ACCOUNT_A,
             'company-account-administrator',
             ['company.account.read'],
@@ -331,6 +339,7 @@ class ScopedAccessTest extends TestCase
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
             'Synthetic test grant reason',
+            '192.0.2.10',
         ));
 
         $this->assertTrue($policy->allows(new ScopedAccessRequest(
@@ -355,7 +364,7 @@ class ScopedAccessTest extends TestCase
         $this->appointments->allowDesign(self::COMPANY_A, self::PROJECT_A, 'design-discipline-engineer');
 
         $this->app->make(ScopedAccessGrantService::class)->issue(new IssueScopedAccessGrant(
-            '30000000-0000-0000-0000-000000000002',
+            '30000000-0000-4000-8000-000000000002',
             self::ACCOUNT_A,
             'design-discipline-engineer',
             ['design.workspace.read'],
@@ -366,6 +375,7 @@ class ScopedAccessTest extends TestCase
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
             'Synthetic test grant reason',
+            '192.0.2.10',
         ));
 
         $policy = $this->app->make(ScopedAccessPolicy::class);
@@ -393,7 +403,7 @@ class ScopedAccessTest extends TestCase
         $grants = $this->app->make(ScopedAccessGrantService::class);
 
         $grants->issue(new IssueScopedAccessGrant(
-            '30000000-0000-0000-0000-000000000004',
+            '30000000-0000-4000-8000-000000000004',
             self::ACCOUNT_A,
             'design-discipline-engineer',
             ['design.workspace.read'],
@@ -404,9 +414,10 @@ class ScopedAccessTest extends TestCase
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
             'Synthetic test grant reason',
+            '192.0.2.10',
         ));
         $grants->issue(new IssueScopedAccessGrant(
-            '30000000-0000-0000-0000-000000000005',
+            '30000000-0000-4000-8000-000000000005',
             self::ACCOUNT_A,
             'design-project-director',
             ['design.workspace.read'],
@@ -417,6 +428,7 @@ class ScopedAccessTest extends TestCase
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
             'Synthetic test grant reason',
+            '192.0.2.10',
         ));
 
         $this->assertTrue($this->app->make(ScopedAccessPolicy::class)->allows(new ScopedAccessRequest(
@@ -432,7 +444,7 @@ class ScopedAccessTest extends TestCase
     {
         // An omitted tender ID or a cross-tender match must fail this test.
         $this->app->make(ScopedAccessGrantService::class)->issue(new IssueScopedAccessGrant(
-            '30000000-0000-0000-0000-000000000006',
+            '30000000-0000-4000-8000-000000000006',
             self::ACCOUNT_A,
             'tender-committee-member',
             ['tender.read'],
@@ -443,6 +455,7 @@ class ScopedAccessTest extends TestCase
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
             'Synthetic test grant reason',
+            '192.0.2.10',
         ));
 
         $this->assertDatabaseHas('scoped_access_grants', [
@@ -475,7 +488,7 @@ class ScopedAccessTest extends TestCase
         $this->appointments->allowExecution(self::COMPANY_A, self::PROJECT_A, self::CONTRACT_A);
         $grants = $this->app->make(ScopedAccessGrantService::class);
         $grant = $grants->issue(new IssueScopedAccessGrant(
-            '30000000-0000-0000-0000-000000000003',
+            '30000000-0000-4000-8000-000000000003',
             self::ACCOUNT_A,
             'execution-resident-engineer',
             ['contract.read'],
@@ -486,6 +499,7 @@ class ScopedAccessTest extends TestCase
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
             'Synthetic test grant reason',
+            '192.0.2.10',
         ));
 
         $policy = $this->app->make(ScopedAccessPolicy::class);
@@ -506,7 +520,7 @@ class ScopedAccessTest extends TestCase
             Carbon::parse(self::NOW),
         )));
 
-        $grants->revoke(new RevokeScopedAccessGrant($grant->id, self::ACCOUNT_A, $grant->record_version, 'Synthetic test revocation reason'));
+        $grants->revoke(new RevokeScopedAccessGrant($grant->id, self::ACCOUNT_A, $grant->record_version, 'Synthetic test revocation reason', '192.0.2.10'));
 
         $this->assertFalse($policy->allows($permitted));
         $this->assertDatabaseHas('scoped_access_grants', ['id' => $grant->id, 'status' => 'revoked']);
@@ -570,7 +584,8 @@ final class AllowingScopedGrantMutationAuthorizer implements ScopedGrantMutation
         return new ScopedGrantMutationAuthorization(
             'synthetic-test-delegation',
             1,
-            'synthetic-owner-company',
+            '40000000-0000-4000-8000-000000000001',
+            'owner-administrator',
             self::now()->subYear(),
             self::now()->addYear(),
         );

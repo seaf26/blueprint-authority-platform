@@ -9,5 +9,6 @@ final readonly class RevokeScopedAccessGrant
         public string $actorCustomerAccountId,
         public int $expectedRecordVersion,
         public string $reason,
+        public string $actorIpAddress,
     ) {}
 }
