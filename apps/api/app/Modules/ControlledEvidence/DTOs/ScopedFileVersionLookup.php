@@ -30,4 +30,18 @@ final readonly class ScopedFileVersionLookup
             scopeContractId: $upload->scopeContractId,
         );
     }
+
+    public static function forReplacement(ScopedFileReplacement $replacement): self
+    {
+        return new self(
+            projectId: $replacement->projectId,
+            uploaderActorId: $replacement->uploaderActorId,
+            uploaderCompanyId: $replacement->uploaderCompanyId,
+            scopeCompanyId: $replacement->uploaderCompanyId,
+            owningRecordType: $replacement->owningRecordType,
+            owningRecordId: $replacement->owningRecordId,
+            businessVersion: $replacement->businessVersion,
+            scopeContractId: $replacement->contractId,
+        );
+    }
 }

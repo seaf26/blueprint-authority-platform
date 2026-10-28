@@ -11,6 +11,7 @@ final readonly class ScopedFileReplacement
     /** @param Closure(): bool $stillAuthorized */
     public function __construct(
         public UploadedFile $file,
+        public string $commandId,
         public string $originalFileVersionId,
         public string $uploaderActorId,
         public string $uploaderCompanyId,
