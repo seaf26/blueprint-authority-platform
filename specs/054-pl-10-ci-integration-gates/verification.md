@@ -1,5 +1,14 @@
 # PL-10 shared contract and CI integration gates — local verification
 
+## Passport CI key setup correction — 2026-10-28
+
+- The hosted API run `40620570486` failed 195 tests with `LogicException: Invalid key supplied` at Passport `actingAs()` calls. The API job generated Laravel's application encryption key but did not generate the Passport RSA signing pair.
+- Added `php artisan passport:keys --force --no-interaction` before the API feature suite, plus a workflow contract regression test requiring key generation before the first `php artisan test` step.
+- **RED:** `/opt/homebrew/opt/node@22/bin/node --test contracts/scripts/validate-ci-gates.test.mjs` failed the new regression because the workflow had no Passport key step.
+- **GREEN:** after the workflow update, the same Node 22 test passed **5/5**. YAML parsing and `git diff --check` passed.
+- With ephemeral Passport keys generated locally, isolated DBngin MySQL 8.0.33 database `blueprint_ci_passport_20261028` ran `ReadCompanySubscriptionTest.php` and `ContractSiteHandoverTest.php`: **12 tests / 136 assertions passed**. The disposable schema was dropped afterward. No Docker or SQLite was used.
+- This change fixes the Passport setup failure only. The same hosted run also has an independent `contracts` job failure in PL-01 accepted evidence pins; those pins were preserved and remain an owner-review item. The workflow change still needs a fresh GitHub run before its hosted result is known.
+
 **Status:** Local CI workflow proposal and configuration test verified on `feature/dashboard-login-action-gates` at baseline `eacc924a9a18b895b1e87480dfb3854ac8e0a690`; **not Done and not accepted**. No commit, push, merge, deployment, provider activation, notification, payment, external browser use, or evidence-hash refresh occurred.
 
 ## Implemented gates

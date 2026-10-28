@@ -45,6 +45,7 @@ jobs:
       - run: composer run format:check
       - run: composer run analyse
       - run: php artisan key:generate --force --no-interaction
+      - run: php artisan passport:keys --force --no-interaction
       - run: php artisan test
         env:
           DB_CONNECTION: mysql

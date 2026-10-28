@@ -83,6 +83,16 @@ test("PL-10 workflow runs the exact MySQL-focused API paths with the service env
   assert.match(api, /composer run analyse/);
 });
 
+test("PL-10 workflow creates Passport signing keys before authenticated API tests", () => {
+  const source = workflow();
+  const api = job(source, "api", "contracts");
+  const keyGeneration = api.indexOf("php artisan passport:keys --force --no-interaction");
+  const fullSuite = api.indexOf("- run: php artisan test");
+
+  assert.ok(keyGeneration >= 0, "API job must create ephemeral Passport signing keys");
+  assert.ok(fullSuite > keyGeneration, "Passport keys must exist before authenticated API tests run");
+});
+
 test("PL-10 workflow keeps aggregate validation, nine-document OpenAPI lint, and web gates mandatory", () => {
   const source = workflow();
   const contracts = job(source, "contracts", "web");
