@@ -12,6 +12,11 @@ final class EloquentCustomerAccountRepository implements CustomerAccountReposito
         return CustomerAccount::query()->find($id);
     }
 
+    public function findForUpdate(string $id): ?CustomerAccount
+    {
+        return CustomerAccount::query()->lockForUpdate()->find($id);
+    }
+
     public function findWithCompany(string $id): ?CustomerAccount
     {
         return CustomerAccount::query()->with('company')->find($id);

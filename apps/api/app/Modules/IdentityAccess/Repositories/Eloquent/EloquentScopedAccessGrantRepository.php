@@ -14,6 +14,19 @@ final class EloquentScopedAccessGrantRepository implements ScopedAccessGrantRepo
         return ScopedAccessGrant::query()->lockForUpdate()->find($id);
     }
 
+    public function hasTenderSetupAuthorityForBootstrapForUpdate(string $customerAccountId, string $companyId, string $roleId, string $permissionId): bool
+    {
+        return ScopedAccessGrant::query()
+            ->where('customer_account_id', $customerAccountId)
+            ->where('company_id', $companyId)
+            ->where('role_id', $roleId)
+            ->where('scope_kind', 'company')
+            ->where('scope_company_id', $companyId)
+            ->whereJsonContains('permission_ids', $permissionId)
+            ->lockForUpdate()
+            ->exists();
+    }
+
     /** @return Collection<int, ScopedAccessGrant> */
     public function activeForCustomerAccountAt(string $customerAccountId, Carbon $at): Collection
     {

@@ -10,6 +10,7 @@ use App\Modules\IdentityAccess\Appointments\DesignAppointmentLookup;
 use App\Modules\IdentityAccess\Appointments\ExecutionAppointmentLookup;
 use App\Modules\IdentityAccess\Authorisation\DenyingScopedGrantMutationAuthorizer;
 use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorizer;
+use App\Modules\IdentityAccess\Console\BootstrapTenderSetupAuthorityCommand;
 use App\Modules\IdentityAccess\Handover\ContractHandoverSignerDirectory;
 use App\Modules\IdentityAccess\Handover\EloquentContractHandoverSignerDirectory;
 use App\Modules\IdentityAccess\Projects\DenyingProjectReadReferenceReader;
@@ -43,5 +44,10 @@ final class IdentityAccessServiceProvider extends ServiceProvider
         $this->app->bind(ContractHandoverSignerDirectory::class, EloquentContractHandoverSignerDirectory::class);
         $this->app->bind(ConsultantAppointmentAccess::class, CompositeConsultantAppointmentAccess::class);
         $this->app->bind(ScopedGrantMutationAuthorizer::class, DenyingScopedGrantMutationAuthorizer::class);
+    }
+
+    public function boot(): void
+    {
+        $this->commands([BootstrapTenderSetupAuthorityCommand::class]);
     }
 }

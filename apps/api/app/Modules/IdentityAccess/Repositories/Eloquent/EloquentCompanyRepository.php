@@ -12,6 +12,11 @@ final class EloquentCompanyRepository implements CompanyRepository
         return Company::query()->find($id);
     }
 
+    public function findForUpdate(string $id): ?Company
+    {
+        return Company::query()->lockForUpdate()->find($id);
+    }
+
     public function save(Company $company): Company
     {
         $company->save();
