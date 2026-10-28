@@ -17,11 +17,11 @@ interface IpcClaimRepository
     public function reCertificationForClaimForUpdate(string $claimId): ?object;
 
     /**
-     * @return list<object{claim_id:string,business_version:int,submitted_at:string,submitted_quantity:string,lines:list<object{work_item_id:string,unit:string,submitted_quantity:string}>}>
+     * @return list<object{claim_id:string,business_version:int,submitted_at:string,submitted_quantity:string,lines:list<object{work_item_id:string,unit:string,submitted_quantity:string,conditions:list<array{description:string,responsibleCompanyId:string,status:'open'}>}>}>
      */
     public function pendingQsClaimsForContract(string $contractId, string $projectId, int $contractBusinessVersion, string $excludedSubmitterAccountId): array;
 
-    /** @return list<object{claim_id:string,business_version:int,submitted_at:string,submitted_quantity:string,certified_quantity:string,certified_at:string,lines:list<object{work_item_id:string,unit:string,submitted_quantity:string}>}> */
+    /** @return list<object{claim_id:string,business_version:int,submitted_at:string,submitted_quantity:string,certified_quantity:string,certified_at:string,lines:list<object{work_item_id:string,unit:string,submitted_quantity:string,conditions:list<array{description:string,responsibleCompanyId:string,status:'open'}>}>}> */
     public function pendingReClaimsForContract(string $contractId, string $projectId, int $contractBusinessVersion, string $actorAccountId): array;
 
     /** Return the exact decimal quantity submitted across immutable claim lines. */

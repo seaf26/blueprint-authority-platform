@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { TriangleAlert } from "lucide-react";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -141,7 +143,18 @@ export function QsIpcCertificationQueue({ contractId }: { contractId: string }) 
               </CardHeader>
               <CardContent className="space-y-4">
                 <ul className="space-y-1 text-sm" aria-label="Submitted work items">
-                  {item.lines.map((line) => <li key={line.workItemId}>Work item {line.workItemId.slice(0, 8)} · submitted {line.submittedQuantity} {line.unit}</li>)}
+                  {item.lines.map((line) => (
+                    <li key={line.workItemId} className="space-y-2">
+                      <p>Work item {line.workItemId.slice(0, 8)} · submitted {line.submittedQuantity} {line.unit}</p>
+                      {line.conditions.map((condition) => (
+                        <Alert key={`${condition.responsibleCompanyId}-${condition.description}`} className="border-primary/50 bg-primary/5">
+                          <TriangleAlert className="size-4" />
+                          <AlertTitle>Open Grade B condition</AlertTitle>
+                          <AlertDescription>{condition.description} This condition remains open for review and does not block certification.</AlertDescription>
+                        </Alert>
+                      ))}
+                    </li>
+                  ))}
                 </ul>
                 <div className="max-w-sm space-y-2">
                   <Label htmlFor={`qs-quantity-${item.claimId}`}>Certified quantity</Label>

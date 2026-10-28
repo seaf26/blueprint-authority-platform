@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { TriangleAlert } from "lucide-react";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { PendingReIpcClaim } from "@/server/auth/dashboard-data.mjs";
@@ -146,8 +148,15 @@ export function ReIpcCertificationQueue({ contractId }: { contractId: string }) 
           <CardContent className="space-y-4">
             <ul className="space-y-1 text-sm" aria-label="QS-certified work items">
               {item.lines.map((line) => (
-                <li key={line.workItemId}>
-                  Work item {line.workItemId.slice(0, 8)} · claimed {line.submittedQuantity} {line.unit}
+                <li key={line.workItemId} className="space-y-2">
+                  <p>Work item {line.workItemId.slice(0, 8)} · claimed {line.submittedQuantity} {line.unit}</p>
+                  {line.conditions.map((condition) => (
+                    <Alert key={`${condition.responsibleCompanyId}-${condition.description}`} className="border-primary/50 bg-primary/5">
+                      <TriangleAlert className="size-4" />
+                      <AlertTitle>Open Grade B condition</AlertTitle>
+                      <AlertDescription>{condition.description} This condition remains open for review and does not block certification.</AlertDescription>
+                    </Alert>
+                  ))}
                 </li>
               ))}
             </ul>

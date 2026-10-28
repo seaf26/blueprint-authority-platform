@@ -45,4 +45,6 @@ test("QS dashboard retains the idempotency key across ambiguous outcomes and onl
   assert.match(source, /expectedConcurrencyVersion: item\.concurrencyVersion/);
   assert.match(source, /Retry the same quantity and reason safely/);
   assert.match(source, /A reduced quantity requires a reason/);
+  assert.match(source, /Open Grade B condition/);
+  assert.match(source, /does not block certification/i);
 });

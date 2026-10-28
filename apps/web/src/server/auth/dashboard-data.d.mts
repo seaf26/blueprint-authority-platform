@@ -2164,7 +2164,7 @@ export type PendingQsIpcClaim = {
   concurrencyVersion: number;
   submittedAt: string;
   submittedQuantity: string;
-  lines: { workItemId: string; unit: string; submittedQuantity: string }[];
+  lines: { workItemId: string; unit: string; submittedQuantity: string; conditions: { description: string; responsibleCompanyId: string; status: "open" }[] }[];
 };
 export function loadPendingQsIpcClaims(
   sessionHandle: string | null | undefined,
@@ -2184,7 +2184,7 @@ export type PendingReIpcClaim = {
   submittedQuantity: string;
   certifiedQuantity: string;
   qsCertifiedAt: string;
-  lines: { workItemId: string; unit: string; submittedQuantity: string }[];
+  lines: { workItemId: string; unit: string; submittedQuantity: string; conditions: { description: string; responsibleCompanyId: string; status: "open" }[] }[];
 };
 export function loadPendingReIpcClaims(
   sessionHandle: string | null | undefined,

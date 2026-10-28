@@ -66,15 +66,16 @@ final readonly class EloquentIpcClaimRepository implements IpcClaimRepository
             ->whereIn('claim_id', $claims->pluck('claim_id')->all())
             ->orderBy('claim_id')
             ->orderBy('id')
-            ->get(['claim_id', 'contract_work_item_id as work_item_id', 'unit', 'claimed_quantity as submitted_quantity']);
+            ->get(['claim_id', 'contract_work_item_id as work_item_id', 'unit', 'claimed_quantity as submitted_quantity', 'condition_snapshot']);
 
-        /** @var array<string,list<object{work_item_id:string,unit:string,submitted_quantity:string}>> $linesByClaim */
+        /** @var array<string,list<object{work_item_id:string,unit:string,submitted_quantity:string,conditions:list<array{description:string,responsibleCompanyId:string,status:'open'}>}>> $linesByClaim */
         $linesByClaim = [];
         foreach ($lineRows as $line) {
             $linesByClaim[(string) $line->claim_id][] = (object) [
                 'work_item_id' => $line->work_item_id,
                 'unit' => $line->unit,
                 'submitted_quantity' => (string) $line->submitted_quantity,
+                'conditions' => $this->conditionsForSnapshot($line->condition_snapshot),
             ];
         }
 
@@ -131,15 +132,16 @@ final readonly class EloquentIpcClaimRepository implements IpcClaimRepository
             ->whereNull('re.id')
             ->orderBy('line.claim_id')
             ->orderBy('line.id')
-            ->get(['line.claim_id', 'line.contract_work_item_id as work_item_id', 'line.unit', 'line.claimed_quantity as submitted_quantity']);
+            ->get(['line.claim_id', 'line.contract_work_item_id as work_item_id', 'line.unit', 'line.claimed_quantity as submitted_quantity', 'line.condition_snapshot']);
 
-        /** @var array<string,list<object{work_item_id:string,unit:string,submitted_quantity:string}>> $linesByClaim */
+        /** @var array<string,list<object{work_item_id:string,unit:string,submitted_quantity:string,conditions:list<array{description:string,responsibleCompanyId:string,status:'open'}>}>> $linesByClaim */
         $linesByClaim = [];
         foreach ($lineRows as $line) {
             $linesByClaim[(string) $line->claim_id][] = (object) [
                 'work_item_id' => $line->work_item_id,
                 'unit' => $line->unit,
                 'submitted_quantity' => (string) $line->submitted_quantity,
+                'conditions' => $this->conditionsForSnapshot($line->condition_snapshot),
             ];
         }
 
@@ -248,5 +250,32 @@ final readonly class EloquentIpcClaimRepository implements IpcClaimRepository
     public function appendOutboxMessage(array $message): void
     {
         DB::table('outbox_messages')->insert($message);
+    }
+
+    /** @return list<array{description:string,responsibleCompanyId:string,status:'open'}> */
+    private function conditionsForSnapshot(mixed $snapshot): array
+    {
+        if ($snapshot === null) {
+            return [];
+        }
+
+        $condition = is_string($snapshot)
+            ? json_decode($snapshot, true, 512, JSON_THROW_ON_ERROR)
+            : $snapshot;
+
+        if (! is_array($condition)
+            || ! is_string($condition['description'] ?? null)
+            || trim($condition['description']) === ''
+            || ! is_string($condition['responsibleCompanyId'] ?? null)
+            || ! preg_match('/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i', $condition['responsibleCompanyId'])
+            || ($condition['status'] ?? null) !== 'open') {
+            throw new \UnexpectedValueException('An IPC claim condition snapshot is invalid.');
+        }
+
+        return [[
+            'description' => $condition['description'],
+            'responsibleCompanyId' => $condition['responsibleCompanyId'],
+            'status' => 'open',
+        ]];
     }
 }

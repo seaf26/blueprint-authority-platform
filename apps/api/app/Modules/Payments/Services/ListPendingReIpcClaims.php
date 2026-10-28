@@ -55,6 +55,7 @@ final readonly class ListPendingReIpcClaims
                 'workItemId' => $line->work_item_id,
                 'unit' => $line->unit,
                 'submittedQuantity' => $line->submitted_quantity,
+                'conditions' => $line->conditions,
             ], $claim->lines),
         ], $this->claims->pendingReClaimsForContract(
             $contract->id,

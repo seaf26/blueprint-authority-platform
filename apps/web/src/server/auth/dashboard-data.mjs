@@ -4474,6 +4474,27 @@ export async function downloadGradeCCorrectionEvidence(
 const PAYMENT_DECIMAL_PATTERN = /^(?:0|[1-9][0-9]{0,20})(?:\.[0-9]{1,9})?$/;
 const CANONICAL_PAYMENT_DECIMAL_PATTERN = /^(?:0|[1-9][0-9]{0,20})\.[0-9]{9}$/;
 
+function parseOpenGradeBConditions(value) {
+  if (!Array.isArray(value) || value.length > 1) return null;
+  const conditions = [];
+  for (const condition of value) {
+    if (
+      !isRecord(condition) ||
+      typeof condition.description !== "string" ||
+      !condition.description.trim() ||
+      !UUID_PATTERN.test(condition.responsibleCompanyId ?? "") ||
+      condition.status !== "open"
+    )
+      return null;
+    conditions.push({
+      description: condition.description,
+      responsibleCompanyId: condition.responsibleCompanyId,
+      status: "open",
+    });
+  }
+  return conditions;
+}
+
 export async function loadPendingQsIpcClaims(sessionHandle, dependencies, contractId) {
   if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
@@ -4499,9 +4520,10 @@ export async function loadPendingQsIpcClaims(sessionHandle, dependencies, contra
         || !Array.isArray(item.lines) || item.lines.length < 1 || item.lines.length > 100) return { status: "unavailable" };
       const lines = [];
       for (const line of item.lines) {
+        const conditions = parseOpenGradeBConditions(line?.conditions);
         if (!isRecord(line) || !UUID_PATTERN.test(line.workItemId ?? "") || typeof line.unit !== "string" || !line.unit.trim() || line.unit.length > 32
-          || typeof line.submittedQuantity !== "string" || !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.submittedQuantity)) return { status: "unavailable" };
-        lines.push({ workItemId: line.workItemId, unit: line.unit, submittedQuantity: line.submittedQuantity });
+          || typeof line.submittedQuantity !== "string" || !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.submittedQuantity) || conditions === null) return { status: "unavailable" };
+        lines.push({ workItemId: line.workItemId, unit: line.unit, submittedQuantity: line.submittedQuantity, conditions });
       }
       claimIds.add(item.claimId);
       items.push({
@@ -4559,6 +4581,7 @@ export async function loadPendingReIpcClaims(sessionHandle, dependencies, contra
         return { status: "unavailable" };
       const lines = [];
       for (const line of item.lines) {
+        const conditions = parseOpenGradeBConditions(line?.conditions);
         if (
           !isRecord(line) ||
           !UUID_PATTERN.test(line.workItemId ?? "") ||
@@ -4566,10 +4589,11 @@ export async function loadPendingReIpcClaims(sessionHandle, dependencies, contra
           !line.unit.trim() ||
           line.unit.length > 32 ||
           typeof line.submittedQuantity !== "string" ||
-          !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.submittedQuantity)
+          !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.submittedQuantity) ||
+          conditions === null
         )
           return { status: "unavailable" };
-        lines.push({ workItemId: line.workItemId, unit: line.unit, submittedQuantity: line.submittedQuantity });
+        lines.push({ workItemId: line.workItemId, unit: line.unit, submittedQuantity: line.submittedQuantity, conditions });
       }
       claimIds.add(item.claimId);
       items.push({

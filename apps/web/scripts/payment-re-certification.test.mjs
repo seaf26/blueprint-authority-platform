@@ -51,6 +51,8 @@ test("RE dashboard retains retry identity and describes only the certified amoun
   assert.match(source, /"Idempotency-Key": commandId/);
   assert.match(source, /Retry the same action safely/);
   assert.match(source, /payment clock starts/i);
+  assert.match(source, /Open Grade B condition/);
+  assert.match(source, /does not block certification/i);
   assert.doesNotMatch(source, /amount due|Partially Paid|Paid/);
 });
 
@@ -83,6 +85,12 @@ test("RE queue projection validates quantities and strips unneeded source identi
                   workItemId: "22222222-2222-4222-8222-222222222222",
                   unit: "m3",
                   submittedQuantity: "9.000000000",
+                  conditions: [{
+                    description: "Repair the exposed starter bars before the next pour.",
+                    responsibleCompanyId: "44444444-4444-4444-8444-444444444444",
+                    status: "open",
+                    storageLocator: "must not be projected",
+                  }],
                   storageLocator: "must not be projected",
                 },
               ],
@@ -104,7 +112,16 @@ test("RE queue projection validates quantities and strips unneeded source identi
     submittedQuantity: "9.000000000",
     certifiedQuantity: "8.000000000",
     qsCertifiedAt: "2026-10-28T10:30:00Z",
-    lines: [{ workItemId: "22222222-2222-4222-8222-222222222222", unit: "m3", submittedQuantity: "9.000000000" }],
+    lines: [{
+      workItemId: "22222222-2222-4222-8222-222222222222",
+      unit: "m3",
+      submittedQuantity: "9.000000000",
+      conditions: [{
+        description: "Repair the exposed starter bars before the next pour.",
+        responsibleCompanyId: "44444444-4444-4444-8444-444444444444",
+        status: "open",
+      }],
+    }],
   });
 });
 

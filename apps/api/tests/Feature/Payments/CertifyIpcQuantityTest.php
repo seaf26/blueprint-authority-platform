@@ -155,6 +155,43 @@ final class CertifyIpcQuantityTest extends TestCase
         $this->getJson('/api/v1/contracts/a3000000-0000-0000-0000-000000000099/payment-ipc-claims/re-queue')->assertNotFound();
     }
 
+    public function test_qs_and_re_queues_preserve_an_open_grade_b_condition_without_blocking_certification(): void
+    {
+        $condition = [
+            'description' => 'Repair the exposed starter bars before the next pour.',
+            'responsibleCompanyId' => 'a1000000-0000-0000-0000-000000000001',
+            'status' => 'open',
+        ];
+        $context = $this->seedSubmittedClaim($condition);
+
+        Passport::actingAs($context['qsUser']);
+        $this->getJson($this->queuePath($context))
+            ->assertOk()
+            ->assertJsonPath('data.0.lines.0.conditions.0', $condition)
+            ->assertJsonMissingPath('data.0.lines.0.storageLocator');
+
+        $this->postJson($this->commandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '9.000000000',
+        ], ['Idempotency-Key' => 'qs-grade-b-condition-visible-001'])
+            ->assertCreated()
+            ->assertJsonPath('data.state', 'qs-certified');
+
+        Passport::actingAs($context['reUser']);
+        $this->getJson($this->reQueuePath($context))
+            ->assertOk()
+            ->assertJsonPath('data.0.lines.0.conditions.0', $condition)
+            ->assertJsonMissingPath('data.0.lines.0.storageLocator');
+
+        $this->postJson($this->reCommandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+        ], ['Idempotency-Key' => 're-grade-b-condition-visible-001'])
+            ->assertCreated()
+            ->assertJsonPath('data.state', 're-certified');
+    }
+
     public function test_qs_command_rejects_wrong_actor_scope_appointment_target_quantity_and_unexplained_reduction_without_writes(): void
     {
         $context = $this->seedSubmittedClaim();
@@ -295,8 +332,11 @@ final class CertifyIpcQuantityTest extends TestCase
         $this->getJson($this->queuePath($context))->assertOk()->assertExactJson(['data' => []]);
     }
 
-    /** @return array{contractId:string,claimId:string,contractorUser:User,qsUser:User,grantId:string} */
-    private function seedSubmittedClaim(): array
+    /**
+     * @param  null|array{description:string,responsibleCompanyId:string,status:'open'}  $conditionSnapshot
+     * @return array{contractId:string,claimId:string,contractorUser:User,qsUser:User,reUser:User,grantId:string}
+     */
+    private function seedSubmittedClaim(?array $conditionSnapshot = null): array
     {
         $contractorCompanyId = 'a1000000-0000-0000-0000-000000000001';
         $ownerCompanyId = 'a1000000-0000-0000-0000-000000000002';
@@ -340,7 +380,7 @@ final class CertifyIpcQuantityTest extends TestCase
         ScopedAccessGrant::query()->create(['id' => $grantId, 'customer_account_id' => $qsAccountId, 'company_id' => $consultantCompanyId, 'role_id' => 'execution-quantity-surveyor', 'permission_ids' => ['payments.ipc.qs-certify'], 'context' => [], 'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['submitted']], 'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => $projectId, 'scope_tender_id' => null, 'scope_contract_id' => $contractId, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(), 'grantor_customer_account_id' => $qsAccountId, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null]);
         ScopedAccessGrant::query()->create(['id' => 'a9000000-0000-0000-0000-000000000004', 'customer_account_id' => $reAccountId, 'company_id' => $consultantCompanyId, 'role_id' => 'execution-resident-engineer', 'permission_ids' => ['payments.ipc.re-certify'], 'context' => [], 'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['qs-certified']], 'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => $projectId, 'scope_tender_id' => null, 'scope_contract_id' => $contractId, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(), 'grantor_customer_account_id' => $ownerPmAccountId, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null]);
         DB::table('payment_ipc_claims')->insert(['id' => $claimId, 'project_id' => $projectId, 'contract_id' => $contractId, 'contract_business_version' => 1, 'contractor_company_id' => $contractorCompanyId, 'submitted_by_customer_account_id' => $contractorAccountId, 'state' => 'submitted', 'business_version' => 1, 'submitted_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
-        DB::table('payment_ipc_claim_lines')->insert(['id' => 'aa000000-0000-0000-0000-000000000001', 'claim_id' => $claimId, 'site_accepted_quantity_id' => 'ab000000-0000-0000-0000-000000000001', 'site_quantity_business_version' => 1, 'site_grade_decision_id' => 'ac000000-0000-0000-0000-000000000001', 'site_grade' => 'A', 'site_inspection_request_id' => 'ad000000-0000-0000-0000-000000000001', 'contract_work_item_id' => 'ae000000-0000-0000-0000-000000000001', 'contract_business_version' => 1, 'accepted_quantity' => '9.000000000', 'claimed_quantity' => '9.000000000', 'unit' => 'm3', 'condition_snapshot' => null, 'evidence_refs' => json_encode([], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('payment_ipc_claim_lines')->insert(['id' => 'aa000000-0000-0000-0000-000000000001', 'claim_id' => $claimId, 'site_accepted_quantity_id' => 'ab000000-0000-0000-0000-000000000001', 'site_quantity_business_version' => 1, 'site_grade_decision_id' => 'ac000000-0000-0000-0000-000000000001', 'site_grade' => $conditionSnapshot === null ? 'A' : 'B', 'site_inspection_request_id' => 'ad000000-0000-0000-0000-000000000001', 'contract_work_item_id' => 'ae000000-0000-0000-0000-000000000001', 'contract_business_version' => 1, 'accepted_quantity' => '9.000000000', 'claimed_quantity' => '9.000000000', 'unit' => 'm3', 'condition_snapshot' => $conditionSnapshot === null ? null : json_encode($conditionSnapshot, JSON_THROW_ON_ERROR), 'evidence_refs' => json_encode([], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
 
         return compact('contractId', 'claimId', 'contractorUser', 'qsUser', 'reUser', 'grantId');
     }

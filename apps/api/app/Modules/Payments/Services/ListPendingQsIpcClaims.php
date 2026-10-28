@@ -53,6 +53,7 @@ final readonly class ListPendingQsIpcClaims
                 'workItemId' => $line->work_item_id,
                 'unit' => $line->unit,
                 'submittedQuantity' => $line->submitted_quantity,
+                'conditions' => $line->conditions,
             ], $claim->lines),
         ], $this->claims->pendingQsClaimsForContract($contract->id, $contract->projectId, $contract->businessVersion, $account->id));
 

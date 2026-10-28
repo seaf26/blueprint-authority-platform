@@ -4768,7 +4768,17 @@ test("QS queue and certification keep the server session, exact queue versions, 
             submittedAt: "2026-10-28T09:30:00.000Z",
             submittedQuantity: "9.000000000",
             lines: [
-              { workItemId: "00000000-0000-4000-8000-000000000194", unit: "m3", submittedQuantity: "9.000000000" },
+              {
+                workItemId: "00000000-0000-4000-8000-000000000194",
+                unit: "m3",
+                submittedQuantity: "9.000000000",
+                conditions: [{
+                  description: "Repair the exposed starter bars before the next pour.",
+                  responsibleCompanyId: "00000000-0000-4000-8000-000000000195",
+                  status: "open",
+                  storageLocator: "must-not-escape",
+                }],
+              },
             ],
             contractorCompanyId: "must-not-escape",
             storageLocator: "must-not-escape",
@@ -4807,7 +4817,16 @@ test("QS queue and certification keep the server session, exact queue versions, 
         concurrencyVersion: 3,
         submittedAt: "2026-10-28T09:30:00.000Z",
         submittedQuantity: "9.000000000",
-        lines: [{ workItemId: "00000000-0000-4000-8000-000000000194", unit: "m3", submittedQuantity: "9.000000000" }],
+        lines: [{
+          workItemId: "00000000-0000-4000-8000-000000000194",
+          unit: "m3",
+          submittedQuantity: "9.000000000",
+          conditions: [{
+            description: "Repair the exposed starter bars before the next pour.",
+            responsibleCompanyId: "00000000-0000-4000-8000-000000000195",
+            status: "open",
+          }],
+        }],
       },
     ],
   });
@@ -4839,6 +4858,39 @@ test("QS queue and certification keep the server session, exact queue versions, 
     }),
     { status: "invalid" },
   );
+});
+
+test("QS queue fails closed when an open Grade B condition snapshot is malformed", async () => {
+  const result = await loadPendingQsIpcClaims(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestPendingQsIpcClaims: async () => projectsResponse(200, {
+        data: [{
+          claimId: "00000000-0000-4000-8000-000000000196",
+          businessVersion: 1,
+          concurrencyVersion: 1,
+          submittedAt: "2026-10-28T09:30:00.000Z",
+          submittedQuantity: "9.000000000",
+          lines: [{
+            workItemId: "00000000-0000-4000-8000-000000000197",
+            unit: "m3",
+            submittedQuantity: "9.000000000",
+            conditions: [{
+              description: "Repair the exposed starter bars before the next pour.",
+              responsibleCompanyId: "00000000-0000-4000-8000-000000000198",
+              status: "closed",
+            }],
+          }],
+        }],
+      }),
+    },
+    "00000000-0000-4000-8000-000000000199",
+  );
+
+  assert.deepEqual(result, { status: "unavailable" });
 });
 
 test("Tender setup catalog accepts active and inactive records and rejects malformed entries", async () => {

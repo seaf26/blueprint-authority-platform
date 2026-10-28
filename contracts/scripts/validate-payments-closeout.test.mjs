@@ -328,6 +328,17 @@ if (!existsSync(validatorUrl)) {
     assert.doesNotMatch(qsPath, /(?:^|\s)(?:amount|paymentStatus|approvedPayable):/i);
   });
 
+  test("QS and RE queues carry one closed open Grade B condition snapshot per line", () => {
+    const spec = readFileSync(new URL("../openapi/phases/payments-closeout.yaml", import.meta.url), "utf8");
+    assert.match(spec, /payment-ipc-claims\/qs-queue:/);
+    assert.match(spec, /payment-ipc-claims\/re-queue:/);
+    const lineSchema = spec.split("    PendingQsIpcClaimLine:")[1].split("    PendingReIpcClaimQueueEnvelope:")[0];
+    assert.match(lineSchema, /required: \[workItemId, unit, submittedQuantity, conditions\]/);
+    assert.match(lineSchema, /conditions: \{ type: array, maxItems: 1, items: \{ \$ref: '#\/components\/schemas\/SiteGradeCondition' \} \}/);
+    assert.match(lineSchema, /additionalProperties: false/);
+    assert.doesNotMatch(lineSchema, /storageLocator|objectVersionId|checksumSha256/);
+  });
+
   test("RE certification starts one immutable IPC clock origin without calculating money or a due date", () => {
     const spec = readFileSync(new URL("../openapi/phases/payments-closeout.yaml", import.meta.url), "utf8");
     assert.match(spec, /payment-ipc-claims\/re-queue:/);

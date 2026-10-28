@@ -80,7 +80,7 @@ paths:
     get:
       operationId: listPendingSubmittedIpcClaimsForQs
       summary: List exact submitted quantity-only IPC claims pending QS certification for one Contract.
-      description: Requires the same current contract-scoped execution-quantity-surveyor grant and effective Consultant Execution appointment as QS certification, plus an active Contract and its completed current three-party handover. Returns only submitted claims without a QS decision. The response omits Contractor identity and storage locators, and creates no money, due date, RE, Owner, or payment state.
+      description: Requires the same current contract-scoped execution-quantity-surveyor grant and effective Consultant Execution appointment as QS certification, plus an active Contract and its completed current three-party handover. Returns only submitted claims without a QS decision. Each line carries its immutable open Grade B condition snapshot where present. The response omits Contractor identity and storage locators, and creates no money, due date, RE, Owner, or payment state.
       security: [{ BearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/ContractId' }]
       responses:
@@ -94,7 +94,7 @@ paths:
     get:
       operationId: listPendingQsCertifiedIpcClaimsForResidentEngineer
       summary: List exact Contract claims pending Resident Engineer certification.
-      description: Requires the current contract-scoped payments.ipc.re-certify grant and effective Consultant Execution appointment, plus an active Contract and completed current three-party handover. Returns only submitted claims with a QS decision and no RE certification, excluding the Contractor submitter and QS actor. Does not calculate a due date or amount.
+      description: Requires the current contract-scoped payments.ipc.re-certify grant and effective Consultant Execution appointment, plus an active Contract and completed current three-party handover. Returns only submitted claims with a QS decision and no RE certification, excluding the Contractor submitter and QS actor. Each line carries its immutable open Grade B condition snapshot where present. Does not calculate a due date or amount.
       security: [{ BearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/ContractId' }]
       responses:
@@ -311,11 +311,12 @@ components:
       additionalProperties: false
     PendingQsIpcClaimLine:
       type: object
-      required: [workItemId, unit, submittedQuantity]
+      required: [workItemId, unit, submittedQuantity, conditions]
       properties:
         workItemId: { type: string, format: uuid }
         unit: { type: string, minLength: 1, maxLength: 32 }
         submittedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        conditions: { type: array, maxItems: 1, items: { $ref: '#/components/schemas/SiteGradeCondition' } }
       additionalProperties: false
     PendingReIpcClaimQueueEnvelope:
       type: object
