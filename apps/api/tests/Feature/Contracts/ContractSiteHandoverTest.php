@@ -13,11 +13,13 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
+use Tests\Support\SeedsCompanyOperationalSubscription;
 use Tests\TestCase;
 
 final class ContractSiteHandoverTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsCompanyOperationalSubscription;
 
     private const OWNER_COMPANY = '55000000-0000-0000-0000-000000000011';
 
@@ -135,6 +137,9 @@ final class ContractSiteHandoverTest extends TestCase
         ]);
         $this->createAuthority(self::CONTRACTOR_SM, self::CONTRACTOR_COMPANY, 'contractor-site-manager', ['contract.handover.sign']);
         $this->createAuthority(self::RESIDENT_ENGINEER, self::CONSULTANT_COMPANY, 'execution-resident-engineer', ['contract.handover.create', 'contract.handover.sign']);
+        $this->seedCompanyOperationalSubscription(self::OWNER_COMPANY, self::OWNER_PM);
+        $this->seedCompanyOperationalSubscription(self::CONTRACTOR_COMPANY, self::CONTRACTOR_SM);
+        $this->seedCompanyOperationalSubscription(self::CONSULTANT_COMPANY, self::RESIDENT_ENGINEER);
     }
 
     public function test_three_current_party_signoffs_unlock_only_the_contract_while_programme_is_pending(): void

@@ -1415,9 +1415,10 @@ components:
           type: object
           required: [code, message, retryable]
           properties:
-            code: { type: string, enum: [VALIDATION_FAILED, FORBIDDEN, NOT_FOUND, VERSION_CONFLICT, RFI_NOT_FOUND, INVALID_REQUEST, IDEMPOTENCY_CONFLICT, RFI_SOURCES_NOT_FOUND] }
+            code: { type: string, enum: [VALIDATION_FAILED, FORBIDDEN, NOT_FOUND, VERSION_CONFLICT, RFI_NOT_FOUND, INVALID_REQUEST, IDEMPOTENCY_CONFLICT, RFI_SOURCES_NOT_FOUND, COMPANY_SUBSCRIPTION_REQUIRED] }
             message: { type: string }
             retryable: { type: boolean }
+            recovery_path: { type: string, const: /dashboard/billing }
           additionalProperties: false
       additionalProperties: false
     AssignSiteRfiCommand:
@@ -2624,9 +2625,10 @@ components:
           type: object
           required: [code, message, retryable]
           properties:
-            code: { type: string, enum: [VALIDATION_FAILED, FORBIDDEN, NOT_FOUND, VERSION_CONFLICT, QUANTITY_LIMIT_EXCEEDED] }
+            code: { type: string, enum: [VALIDATION_FAILED, FORBIDDEN, NOT_FOUND, VERSION_CONFLICT, QUANTITY_LIMIT_EXCEEDED, COMPANY_SUBSCRIPTION_REQUIRED] }
             message: { type: string }
             retryable: { type: boolean }
+            recovery_path: { type: string, const: /dashboard/billing }
             field_errors:
               type: array
               items:

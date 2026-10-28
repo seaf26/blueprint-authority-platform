@@ -19,11 +19,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Passport;
 use Symfony\Component\HttpFoundation\Response;
+use Tests\Support\SeedsCompanyOperationalSubscription;
 use Tests\TestCase;
 
 final class MeetingMinutesWorkflowTest extends TestCase
 {
     use DatabaseMigrations;
+    use SeedsCompanyOperationalSubscription;
 
     private const OWNER_COMPANY = '55000000-0000-0000-0000-000000000011';
 
@@ -64,6 +66,9 @@ final class MeetingMinutesWorkflowTest extends TestCase
         ] as [$id, $companyId, $label]) {
             CustomerAccount::query()->create(['id' => $id, 'company_id' => $companyId, 'label' => $label, 'status' => 'active', 'record_version' => 1]);
         }
+        $this->seedCompanyOperationalSubscription(self::OWNER_COMPANY, self::OWNER_ACCOUNT);
+        $this->seedCompanyOperationalSubscription(self::CONTRACTOR_COMPANY, self::CONTRACTOR_ACCOUNT);
+        $this->seedCompanyOperationalSubscription(self::CONSULTANT_COMPANY, self::RE_ACCOUNT);
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::RE_ACCOUNT, 'user_id' => $this->engineer->id]);
         $this->contractorUser = User::factory()->create();
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::CONTRACTOR_ACCOUNT, 'user_id' => $this->contractorUser->id]);

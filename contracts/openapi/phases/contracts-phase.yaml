@@ -624,9 +624,10 @@ components:
           type: object
           required: [code, message, retryable]
           properties:
-            code: { type: string, enum: [INVALID_REQUEST, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VERSION_CONFLICT, GUARD_DENIED, SOURCE_UNAVAILABLE] }
+            code: { type: string, enum: [INVALID_REQUEST, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VERSION_CONFLICT, GUARD_DENIED, SOURCE_UNAVAILABLE, COMPANY_SUBSCRIPTION_REQUIRED] }
             message: { type: string }
             retryable: { type: boolean }
+            recovery_path: { type: string, const: /dashboard/billing }
           additionalProperties: false
       additionalProperties: false
   examples:

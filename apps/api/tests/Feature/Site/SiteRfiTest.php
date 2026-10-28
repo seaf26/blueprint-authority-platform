@@ -16,11 +16,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
+use Tests\Support\SeedsCompanyOperationalSubscription;
 use Tests\TestCase;
 
 final class SiteRfiTest extends TestCase
 {
     use DatabaseMigrations;
+    use SeedsCompanyOperationalSubscription;
 
     private const PROJECT_ID = '71000000-0000-0000-0000-000000000001';
 
@@ -68,6 +70,9 @@ final class SiteRfiTest extends TestCase
             'terms_file_version_id' => '76000000-0000-0000-0000-000000000001', 'state' => 'Active', 'programme_status' => 'PendingApproval', 'site_activation' => 'Available', 'business_version' => 1, 'record_version' => 1, 'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->seedCompletedSiteHandover();
+        $this->seedCompanyOperationalSubscription(self::CONTRACTOR_COMPANY_ID, self::CONTRACTOR_ACCOUNT_ID);
+        $this->seedCompanyOperationalSubscription(self::OWNER_COMPANY_ID, '74000000-0000-0000-0000-000000000005');
+        $this->seedCompanyOperationalSubscription(self::CONSULTANT_COMPANY_ID, self::DOCUMENT_CONTROLLER_ACCOUNT_ID);
         DB::table('site_contractor_drawings')->insert([
             'id' => '77000000-0000-0000-0000-000000000001', 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1, 'contractor_company_id' => self::CONTRACTOR_COMPANY_ID,
             'design_drawing_id' => '84000000-0000-0000-0000-000000000001', 'design_revision_id' => '84000000-0000-0000-0000-000000000003', 'design_revision_business_version' => 1, 'design_file_version_id' => '85000000-0000-0000-0000-000000000001', 'file_version_id' => '79000000-0000-0000-0000-000000000002',

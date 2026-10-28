@@ -2,6 +2,7 @@
 
 use App\Modules\CompanySubscriptions\Http\Controllers\PaymobSubscriptionCallbackController;
 use App\Modules\CompanySubscriptions\Http\Controllers\ReadCompanySubscriptionController;
+use App\Modules\CompanySubscriptions\Http\Middleware\RequireCompanyMutationEntitlement;
 use App\Modules\Contracts\Http\Controllers\CreateContractSiteHandoverController;
 use App\Modules\Contracts\Http\Controllers\ListEligibleContractSiteHandoverSignersController;
 use App\Modules\Contracts\Http\Controllers\ListScopedContractsController;
@@ -247,7 +248,7 @@ Route::prefix('v1')->group(function (): void {
             ->name('site.contractor-drawings.submission-options');
         Route::post('contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence', UploadSiteContractorDrawingEvidenceController::class)
             ->whereUuid('contractId')->whereUuid('drawingId')
-            ->name('site.contractor-drawings.evidence.upload');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.contractor-drawings.evidence.upload');
         Route::get('contracts/{contractId}/site/contractor-drawings/review-queue', ListSiteContractorDrawingReviewQueueController::class)
             ->whereUuid('contractId')
             ->name('site.contractor-drawings.review-queue');
@@ -270,72 +271,72 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')->whereUuid('rfiId')->whereIn('kind', ['question', 'answer'])->whereUuid('fileVersionId')
             ->name('site.rfis.attachments.download');
         Route::post('site/inspection-requests', SubmitSiteInspectionController::class)
-            ->name('site.inspections.submit');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.submit');
         Route::post('site/daily-reports', SubmitDailyProgressReportController::class)
-            ->name('site.daily-reports.submit');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.daily-reports.submit');
         Route::post('site/meeting-minutes', IssueSiteMeetingMinutesController::class)
-            ->name('site.meeting-minutes.issue');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.meeting-minutes.issue');
         Route::post('site/meeting-minutes/{meetingMinutesId}/follow-ups', IssueSiteMeetingFollowUpController::class)
             ->whereUuid('meetingMinutesId')
-            ->name('site.meeting-minutes.follow-ups.issue');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.meeting-minutes.follow-ups.issue');
         Route::get('site/meeting-minutes/{meetingMinutesId}', ReadScopedSiteMeetingMinutesController::class)
             ->whereUuid('meetingMinutesId')
             ->name('site.meeting-minutes.show');
         Route::post('site/meeting-minutes/{meetingMinutesId}/actions/{actionId}/commands:complete', CompleteSiteMeetingActionController::class)
             ->whereUuid('meetingMinutesId')->whereUuid('actionId')
-            ->name('site.meeting-minutes.actions.complete');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.meeting-minutes.actions.complete');
         Route::post('contracts/{contractId}/site/meeting-minutes/{meetingMinutesId}/actions/{actionId}/evidence', UploadSiteMeetingActionEvidenceController::class)
             ->whereUuid('contractId')->whereUuid('meetingMinutesId')->whereUuid('actionId')
-            ->name('site.meeting-minutes.actions.evidence.upload');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.meeting-minutes.actions.evidence.upload');
         Route::post('site/rfis', SubmitSiteRfiController::class)
-            ->name('site.rfis.submit');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.rfis.submit');
         Route::post('contracts/{contractId}/site/rfis/{rfiId}/question-attachments', UploadSiteRfiQuestionAttachmentController::class)
             ->whereUuid('contractId')->whereUuid('rfiId')
-            ->name('site.rfis.question-attachments.upload');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.rfis.question-attachments.upload');
         Route::post('contracts/{contractId}/site/rfis/{rfiId}/answers/{answerId}/attachments', UploadSiteRfiAnswerAttachmentController::class)
             ->whereUuid('contractId')->whereUuid('rfiId')->whereUuid('answerId')
-            ->name('site.rfis.answer-attachments.upload');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.rfis.answer-attachments.upload');
         Route::post('site/rfis/{rfiId}/commands:assign', AssignSiteRfiController::class)
             ->whereUuid('rfiId')
-            ->name('site.rfis.assign');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.rfis.assign');
         Route::post('site/rfis/{rfiId}/commands:answer', AnswerSiteRfiController::class)
             ->whereUuid('rfiId')
-            ->name('site.rfis.answer');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.rfis.answer');
         Route::get('site/rfis/{rfiId}', ReadScopedSiteRfiController::class)->whereUuid('rfiId')->name('site.rfis.show');
         Route::post('contracts/{contractId}/site/daily-reports/{dailyReportId}/photos', UploadDailyProgressReportPhotoController::class)
             ->whereUuid('contractId')
             ->whereUuid('dailyReportId')
-            ->name('site.daily-reports.photos.upload');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.daily-reports.photos.upload');
         Route::post('site/daily-reports/{dailyReportId}/commands:revise', ReviseDailyProgressReportController::class)
             ->whereUuid('dailyReportId')
-            ->name('site.daily-reports.revise');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.daily-reports.revise');
         Route::get('site/daily-reports/{dailyReportId}', ReadScopedDailyProgressReportController::class)
             ->whereUuid('dailyReportId')
             ->name('site.daily-reports.show');
         Route::post('contracts/{contractId}/site/inspection-requests/{inspectionRequestId}/evidence', UploadSiteInspectionEvidenceController::class)
             ->whereUuid('contractId')
             ->whereUuid('inspectionRequestId')
-            ->name('site.inspections.evidence.upload');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.evidence.upload');
         Route::get('site/inspection-requests/{inspectionRequestId}', ReadScopedSiteInspectionController::class)
             ->whereUuid('inspectionRequestId')
             ->name('site.inspections.show');
         Route::post('site/inspection-requests/{inspectionRequestId}/grades', RecordGradeCCorrectionController::class)
             ->whereUuid('inspectionRequestId')
-            ->name('site.inspections.grade-c');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.grade-c');
         Route::post('site/inspection-requests/{inspectionRequestId}/inspection-photos', UploadClaimedInspectionPhotoController::class)
             ->whereUuid('inspectionRequestId')
-            ->name('site.inspections.photos.upload');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.photos.upload');
         Route::post('site/inspection-requests/{inspectionRequestId}/correction-evidence', UploadGradeCCorrectionEvidenceController::class)
             ->whereUuid('inspectionRequestId')
-            ->name('site.inspections.correction-evidence.upload');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.correction-evidence.upload');
         Route::post('site/inspection-requests/{inspectionRequestId}/commands:resubmit-correction', ResubmitGradeCCorrectionController::class)
             ->whereUuid('inspectionRequestId')
-            ->name('site.inspections.correction-resubmit');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.correction-resubmit');
         Route::post('site/inspection-requests/{inspectionRequestId}/commands:dispute-grade', SubmitSiteGradeDisputeController::class)
             ->whereUuid('inspectionRequestId')
-            ->name('site.inspections.grade-dispute');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.grade-dispute');
         Route::post('site/ncrs', RaiseManualSiteNcrController::class)
-            ->name('site.ncrs.raise');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.ncrs.raise');
         Route::get('contracts/{contractId}/site/ncrs', ListScopedSiteNcrsController::class)
             ->whereUuid('contractId')
             ->name('site.ncrs.index');
@@ -347,49 +348,49 @@ Route::prefix('v1')->group(function (): void {
             ->name('site.grade-d-ncrs.response-evidence.download');
         Route::post('site/ncrs/{ncrId}/commands:respond', RespondToManualSiteNcrController::class)
             ->whereUuid('ncrId')
-            ->name('site.ncrs.respond');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.ncrs.respond');
         Route::post('site/grade-d-ncrs/{ncrId}/commands:respond', RespondToGradeDSiteNcrController::class)
             ->whereUuid('ncrId')
-            ->name('site.grade-d-ncrs.respond');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.grade-d-ncrs.respond');
         Route::post('site/grade-d-ncrs/{ncrId}/commands:review', ReviewGradeDSiteNcrController::class)
             ->whereUuid('ncrId')
-            ->name('site.grade-d-ncrs.review');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.grade-d-ncrs.review');
         Route::post('site/ncrs/{ncrId}/commands:review', ReviewManualSiteNcrController::class)
             ->whereUuid('ncrId')
-            ->name('site.ncrs.review');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.ncrs.review');
         Route::post('contracts/{contractId}/site/ncrs/{ncrId}/evidence/{kind}/{recordId}', UploadSiteNcrEvidenceController::class)
             ->whereUuid('contractId')->whereUuid('ncrId')->whereIn('kind', ['ncr', 'response', 'decision'])->whereUuid('recordId')
-            ->name('site.ncrs.evidence.upload');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.ncrs.evidence.upload');
         Route::post('contracts/{contractId}/site/grade-d-ncrs/{ncrId}/evidence/response/{responseId}', UploadGradeDSiteNcrResponseEvidenceController::class)
             ->whereUuid('contractId')->whereUuid('ncrId')->whereUuid('responseId')
-            ->name('site.grade-d-ncrs.response-evidence.upload');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.grade-d-ncrs.response-evidence.upload');
         Route::post('site/contractor-drawings', SubmitSiteContractorDrawingController::class)
-            ->name('site.contractor-drawings.submit');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.contractor-drawings.submit');
         Route::post('site/contractor-drawings/{drawingId}/commands:review', ApproveSiteContractorDrawingController::class)
             ->whereUuid('drawingId')
-            ->name('site.contractor-drawings.review');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.contractor-drawings.review');
         Route::post('contracts/{contractId}/site/inspections/{inspectionId}/commands:claim', ClaimSiteInspectionController::class)
             ->whereUuid('contractId')
             ->whereUuid('inspectionId')
-            ->name('site.inspections.claim');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.claim');
         Route::get('contracts/{contractId}/site-handover/eligible-signers', ListEligibleContractSiteHandoverSignersController::class)
             ->whereUuid('contractId')
             ->name('contracts.site-handover.eligible-signers');
         Route::post('contracts/{contractId}/site-handovers', CreateContractSiteHandoverController::class)
             ->whereUuid('contractId')
-            ->name('contracts.site-handovers.store');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.site-handovers.store');
         Route::post('contracts/{contractId}/site-handovers/{handoverId}/commands:sign', SignContractSiteHandoverController::class)
             ->whereUuid('contractId')
             ->whereUuid('handoverId')
-            ->name('contracts.site-handovers.sign');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.site-handovers.sign');
         Route::post('contracts/{contractId}/site-handovers/{handoverId}/commands:revise', ReviseContractSiteHandoverController::class)
             ->whereUuid('contractId')
             ->whereUuid('handoverId')
-            ->name('contracts.site-handovers.revise');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.site-handovers.revise');
         Route::post('contracts/{contractId}/site-handovers/{handoverId}/attachments', UploadContractSiteHandoverAttachmentController::class)
             ->whereUuid('contractId')
             ->whereUuid('handoverId')
-            ->name('contracts.site-handovers.attachments.upload');
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.site-handovers.attachments.upload');
         Route::get('projects/{projectId}/design/disciplines', DesignDisciplineCatalogController::class)
             ->whereUuid('projectId')
             ->name('design.disciplines.catalog');
