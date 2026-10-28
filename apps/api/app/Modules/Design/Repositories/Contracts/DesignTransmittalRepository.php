@@ -35,7 +35,11 @@ interface DesignTransmittalRepository
     public function receiptInbox(string $projectId): array;
 
     /** @return list<array<string,mixed>> */
-    public function reviewQueue(string $projectId, string $reviewerAccountId): array;
+    /**
+     * @param  list<string>|null  $candidateTransmittalIds
+     * @return list<array<string,mixed>>
+     */
+    public function reviewQueue(string $projectId, string $reviewerAccountId, ?array $candidateTransmittalIds = null): array;
 
     /** @param array<string, mixed> $result */
     public function saveCommand(string $commandId, string $transmittalId, string $fingerprint, array $result): void;

@@ -14,6 +14,7 @@ use App\Modules\Foundation\Authorization\ActionScope;
 use App\Modules\Foundation\Authorization\CurrentActionExecutionGuard;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
+use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
@@ -35,8 +36,10 @@ final readonly class DesignTransmittalService
         private CurrentCustomerAuthority $authority,
         private CurrentActionExecutionGuard $actionGuard,
         private ProjectReadReferenceReader $projects,
+        private ScopedAccessGrantRepository $grants,
         private DesignDrawingRevisionRepository $revisions,
         private DesignTransmittalRepository $transmittals,
+        private DesignTransmittalReviewQueueProjectionCache $reviewQueueProjections,
         private FileVersionRepository $fileVersions,
         private UploadScopedEvidenceFileVersion $fileUploads,
     ) {}
@@ -446,6 +449,7 @@ final readonly class DesignTransmittalService
                             ],
                         ];
                         $this->transmittals->saveCommand($input['command_id'], $transmittalId, $fingerprint, $record);
+                        DB::afterCommit(fn () => $this->reviewQueueProjections->invalidateProject($projectId));
 
                         return ['status' => 'received', 'record' => $record];
                     });
@@ -487,7 +491,40 @@ final readonly class DesignTransmittalService
             return ['status' => 'denied', 'items' => []];
         }
 
-        $items = $this->transmittals->reviewQueue($projectId, $account->id);
+        $activeGrants = $this->grants->activeForCustomerAccountAt($account->id, now());
+        $grantFacts = $activeGrants->map(static fn ($grant): array => [
+            'id' => $grant->id,
+            'grantVersion' => (int) $grant->grant_version,
+            'recordVersion' => (int) $grant->record_version,
+            'companyId' => $grant->company_id,
+            'scope' => [$grant->scope_kind, $grant->scope_company_id, $grant->scope_project_id, $grant->scope_tender_id, $grant->scope_contract_id],
+            'roleId' => $grant->role_id,
+            'permissionIds' => $grant->permission_ids,
+            'context' => $grant->context,
+            'restrictions' => $grant->restrictions,
+            'effectiveFrom' => $grant->effective_from,
+            'effectiveUntil' => $grant->effective_until,
+        ])->sortBy('id')->values()->all();
+        $grantFingerprint = hash('sha256', json_encode($grantFacts, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        $candidateIds = $this->reviewQueueProjections->get(
+            $account->id,
+            $account->company_id,
+            $projectId,
+            $project->recordVersion,
+            $grantFingerprint,
+        );
+        $items = $this->transmittals->reviewQueue($projectId, $account->id, $candidateIds);
+        if ($candidateIds === null) {
+            $candidateIds = array_values(array_unique(array_map(static fn (array $item): string => (string) $item['transmittalId'], $items)));
+            $this->reviewQueueProjections->put(
+                $account->id,
+                $account->company_id,
+                $projectId,
+                $project->recordVersion,
+                $grantFingerprint,
+                $candidateIds,
+            );
+        }
         foreach ($items as &$item) {
             $item['sentAt'] = Carbon::parse($item['sentAt'])->toISOString();
             $item['receivedAt'] = Carbon::parse($item['receivedAt'])->toISOString();

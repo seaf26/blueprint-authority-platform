@@ -1050,6 +1050,11 @@ final class DesignTransmittalTest extends TestCase
         ])->assertCreated()->assertJsonPath('data.record.businessVersion', 2);
         $sentAt = DB::table('design_transmittals')->where('id', $transmittalId)->value('sent_at');
 
+        Passport::actingAs($this->ownerReviewer);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/review-queue')
+            ->assertOk()
+            ->assertJsonCount(0, 'data.items');
+
         Passport::actingAs($this->ownerDocumentController);
         $receiveUrl = '/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/commands/receive';
         $receivePayload = [

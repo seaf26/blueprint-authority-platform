@@ -177,14 +177,27 @@ final readonly class EloquentDesignTransmittalRepository implements DesignTransm
             ->all();
     }
 
-    public function reviewQueue(string $projectId, string $reviewerAccountId): array
+    /**
+     * @param  list<string>|null  $candidateTransmittalIds
+     * @return list<array<string,mixed>>
+     */
+    public function reviewQueue(string $projectId, string $reviewerAccountId, ?array $candidateTransmittalIds = null): array
     {
-        return DB::table('design_transmittal_review_assignments as assignments')
+        if ($candidateTransmittalIds === []) {
+            return [];
+        }
+
+        $query = DB::table('design_transmittal_review_assignments as assignments')
             ->join('design_transmittal_receipts as receipts', 'receipts.transmittal_id', '=', 'assignments.transmittal_id')
             ->join('design_transmittals as transmittals', 'transmittals.id', '=', 'assignments.transmittal_id')
             ->where('transmittals.project_id', $projectId)
-            ->where('assignments.reviewer_customer_account_id', $reviewerAccountId)
-            ->orderBy('receipts.received_at')
+            ->where('assignments.reviewer_customer_account_id', $reviewerAccountId);
+
+        if ($candidateTransmittalIds !== null) {
+            $query->whereIn('transmittals.id', $candidateTransmittalIds);
+        }
+
+        return $query->orderBy('receipts.received_at')
             ->get([
                 'transmittals.id as transmittal_id',
                 'transmittals.project_id',
