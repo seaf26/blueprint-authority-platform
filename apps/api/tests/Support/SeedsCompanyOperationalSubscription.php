@@ -7,8 +7,12 @@ use Illuminate\Support\Str;
 
 trait SeedsCompanyOperationalSubscription
 {
-    private function seedCompanyOperationalSubscription(string $companyId, string $acceptedByCustomerAccountId): void
-    {
+    private function seedCompanyOperationalSubscription(
+        string $companyId,
+        string $acceptedByCustomerAccountId,
+        int $periodEndOffsetDays = 30,
+        string $subscriptionState = 'active',
+    ): void {
         $planId = (string) Str::uuid();
         $planVersionId = (string) Str::uuid();
         $subscriptionId = (string) Str::uuid();
@@ -36,7 +40,7 @@ trait SeedsCompanyOperationalSubscription
             'id' => $subscriptionId,
             'company_id' => $companyId,
             'current_plan_version_id' => $planVersionId,
-            'state' => 'active',
+            'state' => $subscriptionState,
             'business_version' => 1,
             'record_version' => 1,
             'created_at' => now(),
@@ -70,8 +74,8 @@ trait SeedsCompanyOperationalSubscription
             'company_subscription_id' => $subscriptionId,
             'platform_plan_version_id' => $planVersionId,
             'checkout_request_id' => $checkoutRequestId,
-            'starts_at' => now()->subDay(),
-            'ends_at' => now()->addMonth(),
+            'starts_at' => now()->subMonth(),
+            'ends_at' => now()->addDays($periodEndOffsetDays),
             'state' => 'verified',
             'record_version' => 1,
             'created_at' => now(),

@@ -15,7 +15,9 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Passport;
 use Symfony\Component\HttpFoundation\Response;
@@ -43,13 +45,21 @@ final class MeetingMinutesWorkflowTest extends TestCase
 
     private const RE_ACCOUNT = '65000000-0000-0000-0000-000000000013';
 
+    private const EXPIRED_READ_TEST = 'test_expired_subscription_keeps_scoped_reads_but_blocks_site_mutations';
+
     private User $engineer;
 
     private User $contractorUser;
 
+    private string $passportTestKeyPath;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->passportTestKeyPath = sys_get_temp_dir().'/passport-site-meeting-'.bin2hex(random_bytes(16));
+        mkdir($this->passportTestKeyPath, 0700, true);
+        Passport::loadKeysFrom($this->passportTestKeyPath);
+        Artisan::call('passport:keys');
         Carbon::setTestNow('2026-10-27 10:30:00');
         foreach ([
             [self::OWNER_COMPANY, 'Owner', ['Client']],
@@ -68,7 +78,13 @@ final class MeetingMinutesWorkflowTest extends TestCase
         }
         $this->seedCompanyOperationalSubscription(self::OWNER_COMPANY, self::OWNER_ACCOUNT);
         $this->seedCompanyOperationalSubscription(self::CONTRACTOR_COMPANY, self::CONTRACTOR_ACCOUNT);
-        $this->seedCompanyOperationalSubscription(self::CONSULTANT_COMPANY, self::RE_ACCOUNT);
+        $expiredReadScenario = $this->name() === self::EXPIRED_READ_TEST;
+        $this->seedCompanyOperationalSubscription(
+            self::CONSULTANT_COMPANY,
+            self::RE_ACCOUNT,
+            $expiredReadScenario ? -8 : 30,
+            $expiredReadScenario ? 'expired' : 'active',
+        );
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::RE_ACCOUNT, 'user_id' => $this->engineer->id]);
         $this->contractorUser = User::factory()->create();
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::CONTRACTOR_ACCOUNT, 'user_id' => $this->contractorUser->id]);
@@ -140,6 +156,8 @@ final class MeetingMinutesWorkflowTest extends TestCase
     protected function tearDown(): void
     {
         Carbon::setTestNow();
+        Passport::loadKeysFrom(storage_path());
+        File::deleteDirectory($this->passportTestKeyPath);
         parent::tearDown();
     }
 
@@ -164,6 +182,45 @@ final class MeetingMinutesWorkflowTest extends TestCase
         self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $minutesId)->where('aggregate_type', 'site.meeting-minutes')->count());
         $this->expectException(QueryException::class);
         DB::table('site_meeting_minutes')->where('id', $minutesId)->update(['agenda' => 'Changed after issue']);
+    }
+
+    public function test_expired_subscription_keeps_scoped_reads_but_blocks_site_mutations(): void
+    {
+        $minutesId = '81000000-0000-0000-0000-000000000021';
+        DB::table('site_meeting_minutes')->insert([
+            'id' => $minutesId,
+            'project_id' => self::PROJECT,
+            'contract_id' => self::CONTRACT,
+            'contract_business_version' => 1,
+            'meeting_type' => 'weekly-coordination',
+            'meeting_date' => now()->subDays(10)->toDateString(),
+            'attendee_account_ids' => json_encode([self::RE_ACCOUNT, self::CONTRACTOR_ACCOUNT], JSON_THROW_ON_ERROR),
+            'agenda' => 'Review work completed before expiry',
+            'decisions' => json_encode(['Continue under the active contract record'], JSON_THROW_ON_ERROR),
+            'issued_file_version_ids' => json_encode([], JSON_THROW_ON_ERROR),
+            'required_signature_account_ids' => json_encode([], JSON_THROW_ON_ERROR),
+            'issued_by_customer_account_id' => self::RE_ACCOUNT,
+            'issued_by_company_id' => self::CONSULTANT_COMPANY,
+            'issued_at' => now()->subDays(10),
+            'supersedes_minutes_id' => null,
+            'supersedes_business_version' => null,
+            'business_version' => 1,
+            'record_version' => 1,
+            'created_at' => now()->subDays(10),
+        ]);
+
+        $this->getJson('/api/v1/site/meeting-minutes/'.$minutesId)
+            ->assertOk()
+            ->assertJsonPath('data.item.ref.recordId', $minutesId);
+
+        $this->postJson('/api/v1/site/meeting-minutes', [])
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'COMPANY_SUBSCRIPTION_REQUIRED');
+        self::assertSame(1, DB::table('site_meeting_minutes')->where('id', $minutesId)->count());
+
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000011')
+            ->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->getJson('/api/v1/site/meeting-minutes/'.$minutesId)->assertNotFound();
     }
 
     public function test_current_contract_scoped_meeting_history_returns_only_safe_summaries_and_conceals_wrong_or_revoked_scope(): void
