@@ -289,7 +289,8 @@ test("Contractor drawing OpenAPI covers private proposal upload, scoped reads, s
       stdio: "pipe",
     });
     const aggregate = JSON.parse(readFileSync(aggregateOutput, "utf8"));
-    assert.ok(aggregate.paths[uploadPath]?.post, "proposal-bound PDF upload must be registered in the aggregate OpenAPI document");
+    const aggregateUploadPath = `/api/v1${uploadPath}`;
+    assert.ok(aggregate.paths[aggregateUploadPath]?.post, "proposal-bound PDF upload must be registered with the aggregate /api/v1 prefix");
     for (const path of [
       "/contracts/{contractId}/site/contractor-drawing-options",
       "/contracts/{contractId}/site/contractor-drawings/review-queue",

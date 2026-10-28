@@ -51,3 +51,9 @@ Local-only, uncommitted checkpoint. No owner acceptance, push, merge, deployment
 - `git diff --check` — passed. No files under `contracts/coverage/`, the PL-01 schema, or the accepted evidence reconciliation task were changed.
 - Parent task-state evidence was read, not rerun: `specs/064-tender-publication-dashboard/tasks.md` records the completed disposable DBngin MySQL run as 427/427 tests and 3,529 assertions. This review did not create, mutate, or reuse a database.
 - The parent-captured aggregate `node scripts/validate-contracts.mjs` result remains exit 1 only for the inherited PL-01 accepted-evidence pin findings (Identity, Tender, Contracts, Site, and Payments); it contains no API route/OpenAPI coverage error. Accepted PL-01 pins remain untouched and owner-gated.
+
+
+## 2026-10-28 aggregate-prefix regression correction
+
+- The current Site contract test initially queried the aggregate document using the standalone phase path, omitting `/api/v1`; the actual aggregate registration already included the prefix. Updated the assertion to validate `/api/v1/contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence`.
+- `node --test scripts/validate-site.test.mjs scripts/validate-site-meeting-minutes.test.mjs scripts/validate-site-rfi-openapi.test.mjs` — passed **37/37**; `node scripts/validate-site.mjs` passed; all-nine OpenAPI lint passed with the existing health `4XX` warning. No API path or operation changed.
