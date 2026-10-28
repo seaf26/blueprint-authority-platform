@@ -218,9 +218,18 @@ final class MeetingMinutesWorkflowTest extends TestCase
             ->assertJsonPath('error.code', 'COMPANY_SUBSCRIPTION_REQUIRED');
         self::assertSame(1, DB::table('site_meeting_minutes')->where('id', $minutesId)->count());
 
+        Passport::actingAs($this->contractorUser);
+        $this->getJson('/api/v1/site/meeting-minutes/'.$minutesId)
+            ->assertOk()
+            ->assertJsonPath('data.item.ref.recordId', $minutesId);
+
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000011')
             ->update(['status' => 'revoked', 'revoked_at' => now()]);
+        Passport::actingAs($this->engineer);
         $this->getJson('/api/v1/site/meeting-minutes/'.$minutesId)->assertNotFound();
+
+        Passport::actingAs($this->contractorUser);
+        $this->getJson('/api/v1/site/meeting-minutes/'.$minutesId)->assertOk();
     }
 
     public function test_current_contract_scoped_meeting_history_returns_only_safe_summaries_and_conceals_wrong_or_revoked_scope(): void
