@@ -27,8 +27,8 @@
 
 - **Confirmed by owner:** a protected Platform operational authority may manage the platform work-field catalog and create immutable qualification-criteria versions assigned to an exact Project + Work Field.
 - **Boundary:** this authority grants catalog/criteria management only. It grants no Tender creation/publication, bidder evaluation, award, or bid-opening permission.
-- **Implementation status:** not implemented. The catalog and criteria setup gap is now authorized for implementation; criteria content, field-specific values, and pass thresholds remain owner-supplied per Project + Work Field and must not be invented or seeded.
-- **Next Tender task:** expose scoped catalog/criteria management using existing tables if they fully support immutable versions; prove allow/deny by exact operational role and prove this authority cannot perform Tender/evaluation/award/opening actions. Update the API contract only if required by actual existing schema and approved stories.
+- **Implementation status:** catalog and immutable criteria-version APIs are implemented in `specs/087-tender-setup-administration/`; the protected setup dashboard is implemented in `specs/090-tender-setup-dashboard/`. Criteria content, field-specific values, and pass thresholds remain owner-supplied per Project + Work Field and must not be invented or seeded.
+- **Remaining Tender dependencies:** a protected Platform grant-provisioning flow (including the unresolved first Platform administrator authority), owner-supplied work-field and criteria content, official opening controls, award/LOA work, and owner review. Do not repeat catalog/criteria API or dashboard implementation.
 
 ## 2026-10-27 checkpoint — evaluator queue and criteria-gated decision UI
 
@@ -36,12 +36,12 @@
 - **Owned files:** Tender evaluation queue service/repository and MySQL feature tests; web evaluator queue parsing, BFF, same-origin route, and evaluator page/client form; this task and verification record.
 - **Required behavior:** return only the exact active Project + Work Field criteria ID/version/document and current registration record version; render the criteria supplied by the API; allow Pass/Fail submission only when criteria are active; do not infer a pass threshold or score maximum. Keep bearer credentials server-side and protect mutation with trusted-origin, CSRF, strict fields, and idempotency.
 - **Checks:** focused MySQL Tender tests, focused web data/BFF tests, web typecheck and Biome, Pint/PHPStan for touched API, and diff check. Aggregate evidence pins remain unchanged.
-- **Next dependency:** approved criteria content and an authoritative management path are still required before any real evaluator sees an enabled form.
+- **Next dependency at that checkpoint:** approved criteria content and management provisioning were still required before an evaluator form could be used with real records. The protected setup API and dashboard were added in later checkpoints; initial Platform grant authority and real criteria content remain open.
 - **Checkpoint result:** API feature file 15/15 (130 assertions); web foundation 75/75; typecheck, targeted Biome, production build, Pint, PHPStan and OpenAPI lint passed. The evaluator flow is conditional and pending owner review. The full contract suite's remaining two failures are the known accepted-evidence pin mismatches; the separate stale Contracts example and its focused test are corrected.
 
-Latest local evidence (2026-10-26): full MySQL API suite passes (241 tests, 1,503 assertions); focused Tender publication/evaluator checks pass (17 tests, 146 assertions); Pint passes; PHPStan passes with 512M memory (0 errors); OpenAPI lint passes all 9 documents with existing warnings. The full contract suite runs 365 tests: 363 pass and 2 fail because accepted EV-TENDER/BA-T09 and EV-CONTRACTS/BA-M12 snapshots/pins do not match changed public operations. Those accepted pins were not edited. A platform work-field catalog and exact project+field criteria assignment now gate publication and evaluation; no work-field values or criteria content are seeded. Remaining: authoritative catalog population/management, approved project+field rubric content and threshold, publication/evaluator UI, restricted file access, and sealed-bid enforcement.
+Historical status at the 2026-10-26 checkpoint: full MySQL API suite passed (241 tests, 1,503 assertions); focused Tender publication/evaluator checks passed (17 tests, 146 assertions); Pint, PHPStan, and OpenAPI lint passed. At that point catalog management, publication/evaluator UI, restricted package-file access, and sealed-bid enforcement remained open. Later checkpoints below record those implementations.
 
-The user confirmed that Tender criteria are centrally managed but vary from project to project and field to field (2026-10-26), and selected a platform-managed work-field list. The approved story still requires each evaluation to record its criteria version and score. The field catalog values, criteria content, and any passing threshold are not present in the approved requirements; do not assume the five Design disciplines are the work-field taxonomy, seed placeholder fields or rubric content, or infer a pass threshold. Runtime publication requires an active catalog field; evaluation requires an active criteria assignment for the exact project and field. The catalog is currently read-only, with no management authority or UI; resolve that before adding writes.
+The user confirmed that Tender criteria are centrally managed but vary by project and work field (2026-10-26), and selected a platform-managed work-field list. Evaluation must retain the criteria version and score. The field catalog values, criteria content, and any passing threshold remain owner-supplied; do not assume the five Design disciplines are the work-field taxonomy, seed placeholder fields or rubric content, or infer a pass threshold. Runtime publication requires an active catalog field; evaluation requires an active criteria assignment for the exact Project + Work Field. Catalog management APIs and the setup dashboard are implemented in later checkpoints; authorized use still depends on protected Platform grant provisioning.
 
 ## 2026-10-27 — catalog and criteria management API implemented locally
 
@@ -49,7 +49,7 @@ The user confirmed that Tender criteria are centrally managed but vary from proj
 - The Tender setup API now requires an existing active Platform-company grant for exact `platform-tender-operations` and `tender.setup.manage`. It grants no publish/evaluate/award/opening authority and does not provision the grant.
 - Catalog and immutable criteria-version APIs are implemented and independently verified. Criteria versions are durably bound to their originating Project + Work Field; activation cannot move them across pairs.
 - Exact tests and checks are in `specs/087-tender-setup-administration/verification.md`. Story/gate acceptance remains open.
-- Still unresolved: protected grant provisioning flow, actual work-field values, operator-supplied project/field criteria content and any threshold, administration dashboard, and owner acceptance. Do not invent or seed these values.
+- Still unresolved at this checkpoint: protected grant provisioning flow, actual work-field values, operator-supplied Project/Work Field criteria content and any threshold, and owner acceptance. Do not invent or seed these values. The setup dashboard was added in the following checkpoint.
 
 ## 2026-10-28 — Tender setup dashboard added locally
 
@@ -57,3 +57,10 @@ The user confirmed that Tender criteria are centrally managed but vary from proj
 - No catalog values or criteria content were seeded. Project selection remains explicit UUID entry because no Platform project-directory contract exists.
 - See `specs/090-tender-setup-dashboard/verification.md` for the 127-test, Node 24 typecheck, isolated production build, Biome, and diff evidence.
 - Still blocked for an authorized operator walkthrough: the protected Platform admin grant flow is absent. The existing approved first-administrator contract does not define the initial Platform principal or its entitlement profile; no Platform admin grant was seeded.
+
+
+## 2026-10-28 — consolidated status
+
+- Registration, prequalification submission/review, private exact-version evidence, evaluator queue, qualification dashboard, work-field/criteria management APIs, and setup dashboard have local implementation evidence in this task and linked slices. This does not complete Tender stories or gates.
+- Sealed financial envelope and immutable submission receipt implementation are recorded in `specs/078-tender-pre-opening-financial-containment/` and `specs/081-tender-bid-dashboard-envelope-contract/`.
+- Still open: protected Platform grant provisioning and first Platform administrator authority; owner-supplied catalog/rubric values and any pass threshold; official opening/key lifecycle controls; award/LOA and Contract-signature dependencies; aggregate evidence-pin reconciliation; and Seaf's end review. No placeholder values, thresholds, or administrator grants were seeded.
