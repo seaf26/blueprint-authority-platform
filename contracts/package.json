@@ -5,7 +5,7 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node --test scripts/validate-contracts.test.mjs scripts/validate-tender-evidence-schema.test.mjs scripts/validate-site.test.mjs scripts/lint-openapi.test.mjs",
+    "test": "node --test scripts/validate-contracts.test.mjs scripts/validate-tender-evidence-schema.test.mjs scripts/validate-site.test.mjs scripts/lint-openapi.test.mjs scripts/validate-audit-event.test.mjs",
     "validate": "node scripts/validate-contracts.mjs",
     "lint:openapi": "node scripts/lint-openapi.mjs"
   },

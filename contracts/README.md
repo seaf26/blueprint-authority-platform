@@ -120,6 +120,14 @@ select recipient matrices, templates, destination-verification workflow,
 providers, retry/lease/retention/replay policy, transactions or runtime
 authorisation. See `specs/017-company-event-notification-contracts/`.
 
+`audit-event/v1` is an additive PL-06 candidate shape for committed scoped-access
+grant issue and revocation events. It requires actor, organisation, role, IP,
+server-recorded time, scope, record versions and the recorded decision. Its
+synthetic fixture checks the issue-to-revocation version chain. This does not
+implement runtime persistence, a public audit-export permission or route,
+retention rules, or legal signature behavior; Seaf review remains open. See
+`specs/101-shared-audit-event-contracts/`.
+
 The canonical slice models Company, one-company CustomerUser, distinct PlatformPrincipal, Role, Permission, opaque Session reference, Project Owner/creator/version data, and foreign appointment/tender/contract references. A grant always declares an explicit Company, Project, Tender or Contract scope and complete discipline/phase/record-state restrictions. Missing scope is never represented as broad access. Exact record-state codes, lifecycle policy, and settings defaults remain for later contracts; the fixture's Egypt values are examples.
 
 `validate-contracts.mjs` compiles every declared schema and validates both suites. It checks references and derives the fixture's limited read outcomes and visible IDs/counts/source references from complete grants and foreign facts. The two mutation examples are labelled contract-only. It is not a JWT, SQL or production authorization engine, and fixture checks are not proof of runtime enforcement. Fixtures use no real people, company data, credentials, commercial values, or provider data.

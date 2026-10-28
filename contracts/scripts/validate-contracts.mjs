@@ -6,6 +6,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { validateApiContracts } from "./validate-api-contracts.mjs";
 import { validateAccessDelegation } from "./validate-access-delegation.mjs";
+import { validateAuditEventFixture } from "./validate-audit-event.mjs";
 import { validateCompanyVerificationRecovery } from "./validate-company-verification-recovery.mjs";
 import { validateCompanyEventNotification } from "./validate-company-event-notification.mjs";
 import { validateFirstAdministrator } from "./validate-first-administrator.mjs";
@@ -408,6 +409,7 @@ export function validateIdentityProjectContracts({ overrideFixture = {} } = {}) 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const suites = [
     ["foundation", validateContracts()],
+    ["audit-event", validateAuditEventFixture()],
     ["access-delegation", validateAccessDelegation()],
     ["company-verification-recovery", validateCompanyVerificationRecovery()],
     ["company-event-notification", validateCompanyEventNotification()],
