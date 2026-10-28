@@ -3,6 +3,8 @@
 namespace App\Modules\IdentityAccess\Authorisation;
 
 use App\Modules\IdentityAccess\DTOs\IssueScopedAccessGrant;
+use App\Modules\IdentityAccess\DTOs\NarrowScopedAccessGrant;
+use App\Modules\IdentityAccess\DTOs\RevokeScopedAccessGrant;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 
 /**
@@ -14,7 +16,9 @@ use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
  */
 interface ScopedGrantMutationAuthorizer
 {
-    public function canIssue(IssueScopedAccessGrant $command): bool;
+    public function authorizeIssue(IssueScopedAccessGrant $command): ?ScopedGrantMutationAuthorization;
 
-    public function canRevoke(string $actorCustomerAccountId, ScopedAccessGrant $grant): bool;
+    public function authorizeNarrow(NarrowScopedAccessGrant $command, ScopedAccessGrant $grant): ?ScopedGrantMutationAuthorization;
+
+    public function authorizeRevoke(RevokeScopedAccessGrant $command, ScopedAccessGrant $grant): ?ScopedGrantMutationAuthorization;
 }

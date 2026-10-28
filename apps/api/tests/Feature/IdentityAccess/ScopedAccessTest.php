@@ -5,10 +5,12 @@ namespace Tests\Feature\IdentityAccess;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Appointments\ConsultantAppointmentAccess;
 use App\Modules\IdentityAccess\Authorisation\DenyingScopedGrantMutationAuthorizer;
+use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorization;
 use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorizer;
 use App\Modules\IdentityAccess\DTOs\CreateCompany;
 use App\Modules\IdentityAccess\DTOs\CreateCustomerAccount;
 use App\Modules\IdentityAccess\DTOs\IssueScopedAccessGrant;
+use App\Modules\IdentityAccess\DTOs\NarrowScopedAccessGrant;
 use App\Modules\IdentityAccess\DTOs\RevokeScopedAccessGrant;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
@@ -111,6 +113,7 @@ class ScopedAccessTest extends TestCase
             self::ACCOUNT_A,
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'Synthetic test grant reason',
         ));
     }
 
@@ -127,6 +130,7 @@ class ScopedAccessTest extends TestCase
             self::ACCOUNT_A,
             ['phase' => 'Design', 'designDisciplines' => ['mep']],
             ['recordStates' => ['ALL_RECORD_STATES']],
+            'Synthetic test grant reason',
         ));
 
         $this->assertSame(['phase' => 'Design', 'designDisciplines' => ['mep']], $grant->context);
@@ -150,6 +154,7 @@ class ScopedAccessTest extends TestCase
             self::ACCOUNT_A,
             ['phase' => 'Design', 'designDisciplines' => ['mep']],
             ['recordStates' => ['DRAFT']],
+            'Synthetic test grant reason',
         ));
         $grants->issue(new IssueScopedAccessGrant(
             '30000000-0000-0000-0000-000000000096',
@@ -162,6 +167,7 @@ class ScopedAccessTest extends TestCase
             self::ACCOUNT_A,
             ['phase' => 'Design', 'designDisciplines' => ['architectural']],
             ['recordStates' => ['ALL_RECORD_STATES']],
+            'Synthetic test grant reason',
         ));
         $policy = $this->app->make(ScopedAccessPolicy::class);
 
@@ -211,6 +217,7 @@ class ScopedAccessTest extends TestCase
             self::ACCOUNT_A,
             ['designDisciplines' => ['mep'], 'phase' => 'Design'],
             ['recordStates' => ['ALL_RECORD_STATES']],
+            'Synthetic test grant reason',
         ));
 
         $this->assertSame(['designDisciplines' => ['mep'], 'phase' => 'Design'], $grant->context);
@@ -233,6 +240,7 @@ class ScopedAccessTest extends TestCase
                     self::ACCOUNT_A,
                     $context,
                     $restrictions,
+                    'Synthetic test grant reason',
                 ));
                 $this->fail('Malformed scope restrictions must be rejected.');
             } catch (DomainException) {
@@ -254,6 +262,7 @@ class ScopedAccessTest extends TestCase
             self::ACCOUNT_A,
             ['phase' => 'Design', 'designDisciplines' => ['mep']],
             ['recordStates' => ['ALL_RECORD_STATES']],
+            'Synthetic test grant reason',
         ));
         $grant->context = ['phase' => 'Design', 'designDisciplines' => ['unknown']];
         $grant->save();
@@ -283,6 +292,7 @@ class ScopedAccessTest extends TestCase
             self::ACCOUNT_A,
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'Synthetic test grant reason',
         ));
         $request = new ScopedAccessRequest(
             self::ACCOUNT_A,
@@ -320,6 +330,7 @@ class ScopedAccessTest extends TestCase
             self::ACCOUNT_A,
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'Synthetic test grant reason',
         ));
 
         $this->assertTrue($policy->allows(new ScopedAccessRequest(
@@ -354,6 +365,7 @@ class ScopedAccessTest extends TestCase
             self::ACCOUNT_A,
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'Synthetic test grant reason',
         ));
 
         $policy = $this->app->make(ScopedAccessPolicy::class);
@@ -391,6 +403,7 @@ class ScopedAccessTest extends TestCase
             self::ACCOUNT_A,
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'Synthetic test grant reason',
         ));
         $grants->issue(new IssueScopedAccessGrant(
             '30000000-0000-0000-0000-000000000005',
@@ -403,6 +416,7 @@ class ScopedAccessTest extends TestCase
             self::ACCOUNT_A,
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'Synthetic test grant reason',
         ));
 
         $this->assertTrue($this->app->make(ScopedAccessPolicy::class)->allows(new ScopedAccessRequest(
@@ -428,6 +442,7 @@ class ScopedAccessTest extends TestCase
             self::ACCOUNT_A,
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'Synthetic test grant reason',
         ));
 
         $this->assertDatabaseHas('scoped_access_grants', [
@@ -470,6 +485,7 @@ class ScopedAccessTest extends TestCase
             self::ACCOUNT_A,
             [],
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'Synthetic test grant reason',
         ));
 
         $policy = $this->app->make(ScopedAccessPolicy::class);
@@ -490,7 +506,7 @@ class ScopedAccessTest extends TestCase
             Carbon::parse(self::NOW),
         )));
 
-        $grants->revoke(new RevokeScopedAccessGrant($grant->id, self::ACCOUNT_A, $grant->record_version));
+        $grants->revoke(new RevokeScopedAccessGrant($grant->id, self::ACCOUNT_A, $grant->record_version, 'Synthetic test revocation reason'));
 
         $this->assertFalse($policy->allows($permitted));
         $this->assertDatabaseHas('scoped_access_grants', ['id' => $grant->id, 'status' => 'revoked']);
@@ -534,13 +550,34 @@ final class FakeConsultantAppointmentAccess implements ConsultantAppointmentAcce
 
 final class AllowingScopedGrantMutationAuthorizer implements ScopedGrantMutationAuthorizer
 {
-    public function canIssue(IssueScopedAccessGrant $command): bool
+    public function authorizeIssue(IssueScopedAccessGrant $command): ?ScopedGrantMutationAuthorization
     {
-        return true;
+        return $this->authorization();
     }
 
-    public function canRevoke(string $actorCustomerAccountId, ScopedAccessGrant $grant): bool
+    public function authorizeNarrow(NarrowScopedAccessGrant $command, ScopedAccessGrant $grant): ?ScopedGrantMutationAuthorization
     {
-        return true;
+        return $this->authorization();
+    }
+
+    public function authorizeRevoke(RevokeScopedAccessGrant $command, ScopedAccessGrant $grant): ?ScopedGrantMutationAuthorization
+    {
+        return $this->authorization();
+    }
+
+    private function authorization(): ScopedGrantMutationAuthorization
+    {
+        return new ScopedGrantMutationAuthorization(
+            'synthetic-test-delegation',
+            1,
+            'synthetic-owner-company',
+            self::now()->subYear(),
+            self::now()->addYear(),
+        );
+    }
+
+    private static function now(): Carbon
+    {
+        return Carbon::now();
     }
 }

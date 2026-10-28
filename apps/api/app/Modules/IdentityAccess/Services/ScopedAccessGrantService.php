@@ -2,11 +2,14 @@
 
 namespace App\Modules\IdentityAccess\Services;
 
+use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorization;
 use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorizer;
 use App\Modules\IdentityAccess\DTOs\IssueScopedAccessGrant;
+use App\Modules\IdentityAccess\DTOs\NarrowScopedAccessGrant;
 use App\Modules\IdentityAccess\DTOs\RevokeScopedAccessGrant;
 use App\Modules\IdentityAccess\Models\IdentityAccessAudit;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\IdentityAccess\Models\ScopedAccessGrantHistory;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountRepository;
 use App\Modules\IdentityAccess\Repositories\Contracts\IdentityAccessAuditRepository;
 use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
@@ -28,23 +31,25 @@ final readonly class ScopedAccessGrantService
     public function issue(IssueScopedAccessGrant $command): ScopedAccessGrant
     {
         $grant = $this->database->transaction(function () use ($command): ScopedAccessGrant {
-            if (! $this->authorizer->canIssue($command)) {
-                throw new DomainException('Current authority does not permit issuing this scoped grant.');
-            }
-
             $account = $this->accounts->find($command->customerAccountId);
             if ($account === null || $account->status !== 'active') {
                 throw new DomainException('An active customer account is required for a grant.');
             }
 
-            if ($command->permissionIds === [] || $command->effectiveUntil->lessThanOrEqualTo($command->effectiveFrom)) {
-                throw new DomainException('A grant needs permissions and a valid effective interval.');
+            if (trim($command->reason) === '' || ! $this->validPermissionIds($command->permissionIds)
+                || $command->effectiveUntil->lessThanOrEqualTo($command->effectiveFrom)) {
+                throw new DomainException('A grant needs a reason, unique permissions, and a valid effective interval.');
             }
 
             $this->validateContextAndRestrictions($command->context, $command->restrictions);
 
             if ($command->scope->kind === 'company' && $command->scope->companyId !== $account->company_id) {
                 throw new DomainException('A company-scoped grant must target the customer account company.');
+            }
+
+            $authorization = $this->authorizer->authorizeIssue($command);
+            if ($authorization === null) {
+                throw new DomainException('Current authority does not permit issuing this scoped grant.');
             }
 
             $grant = $this->grants->save(new ScopedAccessGrant([
@@ -68,7 +73,7 @@ final readonly class ScopedAccessGrantService
                 'status' => 'active',
             ]));
 
-            $this->recordChange('issued', $grant, $command->actorCustomerAccountId);
+            $this->recordChange('issued', $grant, $command->actorCustomerAccountId, $command->reason, null, $authorization);
 
             return $grant;
         });
@@ -162,13 +167,16 @@ final readonly class ScopedAccessGrantService
                 throw new DomainException('An active scoped grant is required for revocation.');
             }
 
-            if (! $this->authorizer->canRevoke($command->actorCustomerAccountId, $grant)) {
+            if (trim($command->reason) === '' || $grant->record_version !== $command->expectedRecordVersion) {
+                throw new DomainException('The scoped grant version is stale.');
+            }
+
+            $authorization = $this->authorizer->authorizeRevoke($command, $grant);
+            if ($authorization === null) {
                 throw new DomainException('Current authority does not permit revoking this scoped grant.');
             }
 
-            if ($grant->record_version !== $command->expectedRecordVersion) {
-                throw new DomainException('The scoped grant version is stale.');
-            }
+            $previous = $this->snapshot($grant);
 
             $grant->status = 'revoked';
             $grant->revoked_at = now();
@@ -176,7 +184,7 @@ final readonly class ScopedAccessGrantService
             $grant->grant_version++;
             $grant = $this->grants->save($grant);
 
-            $this->recordChange('revoked', $grant, $command->actorCustomerAccountId);
+            $this->recordChange('revoked', $grant, $command->actorCustomerAccountId, $command->reason, $previous, $authorization);
 
             return $grant;
         });
@@ -186,11 +194,135 @@ final readonly class ScopedAccessGrantService
         return $grant;
     }
 
-    private function recordChange(string $change, ScopedAccessGrant $grant, string $actorCustomerAccountId): void
+    public function narrow(NarrowScopedAccessGrant $command): ScopedAccessGrant
     {
+        $grant = $this->database->transaction(function () use ($command): ScopedAccessGrant {
+            $grant = $this->grants->findForUpdate($command->grantId);
+            if ($grant === null || $grant->status !== 'active') {
+                throw new DomainException('An active scoped grant is required for narrowing.');
+            }
+            if (trim($command->reason) === '' || $grant->record_version !== $command->expectedRecordVersion) {
+                throw new DomainException('The scoped grant version is stale.');
+            }
+            if (! $this->validPermissionIds($command->permissionIds)
+                || array_diff($command->permissionIds, $grant->permission_ids) !== []
+                || $command->effectiveFrom->lessThan($grant->effective_from)
+                || $command->effectiveUntil->greaterThan($grant->effective_until)
+                || $command->effectiveUntil->lessThanOrEqualTo($command->effectiveFrom)
+                || ($command->permissionIds === $grant->permission_ids
+                    && $command->effectiveFrom->equalTo($grant->effective_from)
+                    && $command->effectiveUntil->equalTo($grant->effective_until))) {
+                throw new DomainException('A narrowed grant can only reduce permissions or its effective interval.');
+            }
+
+            $authorization = $this->authorizer->authorizeNarrow($command, $grant);
+            if ($authorization === null) {
+                throw new DomainException('Current authority does not permit narrowing this scoped grant.');
+            }
+
+            $previous = $this->snapshot($grant);
+            $grant->permission_ids = $command->permissionIds;
+            $grant->effective_from = $command->effectiveFrom;
+            $grant->effective_until = $command->effectiveUntil;
+            $grant->record_version++;
+            $grant->grant_version++;
+            $grant = $this->grants->save($grant);
+
+            $this->recordChange('narrowed', $grant, $command->actorCustomerAccountId, $command->reason, $previous, $authorization);
+
+            return $grant;
+        });
+
+        $this->projectProjections->invalidateCustomerAccount($grant->customer_account_id);
+
+        return $grant;
+    }
+
+    /** @param array<int|string,mixed> $permissionIds */
+    private function validPermissionIds(array $permissionIds): bool
+    {
+        return $permissionIds !== []
+            && array_is_list($permissionIds)
+            && count(array_unique($permissionIds)) === count($permissionIds)
+            && array_reduce($permissionIds, static fn (bool $valid, mixed $permissionId): bool => $valid && is_string($permissionId) && trim($permissionId) !== '', true);
+    }
+
+    /** @return array<string,mixed> */
+    private function snapshot(ScopedAccessGrant $grant): array
+    {
+        return [
+            'id' => $grant->id,
+            'customer_account_id' => $grant->customer_account_id,
+            'company_id' => $grant->company_id,
+            'role_id' => $grant->role_id,
+            'permission_ids' => $grant->permission_ids,
+            'scope' => $this->scope($grant),
+            'effective_from' => $grant->effective_from->toISOString(),
+            'effective_until' => $grant->effective_until->toISOString(),
+            'status' => $grant->status,
+            'grant_version' => $grant->grant_version,
+            'record_version' => $grant->record_version,
+        ];
+    }
+
+    /** @return array<string,string> */
+    private function scope(ScopedAccessGrant $grant): array
+    {
+        return match ($grant->scope_kind) {
+            'company' => ['kind' => 'company', 'company_id' => (string) $grant->scope_company_id],
+            'project' => ['kind' => 'project', 'project_id' => (string) $grant->scope_project_id],
+            'tender' => ['kind' => 'tender', 'project_id' => (string) $grant->scope_project_id, 'tender_id' => (string) $grant->scope_tender_id],
+            'contract' => ['kind' => 'contract', 'project_id' => (string) $grant->scope_project_id, 'contract_id' => (string) $grant->scope_contract_id],
+            default => throw new DomainException('Unsupported grant scope.'),
+        };
+    }
+
+    /** @param array<string,mixed>|null $previous */
+    private function recordChange(
+        string $change,
+        ScopedAccessGrant $grant,
+        string $actorCustomerAccountId,
+        string $reason,
+        ?array $previous,
+        ScopedGrantMutationAuthorization $authorization,
+    ): void {
         $occurredAt = now();
         $eventType = "identity.access-grant.{$change}";
         $eventId = (string) Str::uuid();
+        $next = $this->snapshot($grant);
+        $beforeVersion = $previous['record_version'] ?? 0;
+        $metadata = [
+            'change' => $change,
+            'actor_customer_account_id' => $actorCustomerAccountId,
+            'target_customer_account_id' => $grant->customer_account_id,
+            'reason' => $reason,
+            'previous_scope' => $previous['scope'] ?? null,
+            'next_scope' => $change === 'revoked' ? null : $next['scope'],
+            'effective_at' => $occurredAt->toISOString(),
+            'source' => [
+                'kind' => 'scoped-access-grant',
+                'id' => $grant->id,
+                'before_version' => $beforeVersion,
+                'after_version' => $grant->record_version,
+            ],
+            'delegation_authority' => [
+                'id' => $authorization->delegationAuthorityId,
+                'version' => $authorization->delegationAuthorityVersion,
+            ],
+        ];
+
+        ScopedAccessGrantHistory::query()->create([
+            'id' => (string) Str::uuid(),
+            'scoped_access_grant_id' => $grant->id,
+            'change' => $change,
+            'source_version_before' => $beforeVersion,
+            'source_version_after' => $grant->record_version,
+            'delegation_authority_id' => $authorization->delegationAuthorityId,
+            'delegation_authority_version' => $authorization->delegationAuthorityVersion,
+            'previous_snapshot' => $previous,
+            'next_snapshot' => $next,
+            'effective_at' => $occurredAt,
+        ]);
 
         $this->audits->save(new IdentityAccessAudit([
             'id' => (string) Str::uuid(),
@@ -201,7 +333,7 @@ final readonly class ScopedAccessGrantService
             'project_id' => $grant->scope_project_id,
             'tender_id' => $grant->scope_tender_id,
             'contract_id' => $grant->scope_contract_id,
-            'metadata' => ['record_version' => $grant->record_version],
+            'metadata' => $metadata,
             'occurred_at' => $occurredAt,
         ]));
 
@@ -223,6 +355,7 @@ final readonly class ScopedAccessGrantService
                     'tender_id' => $grant->scope_tender_id,
                     'contract_id' => $grant->scope_contract_id,
                 ],
+                'mutation' => $metadata,
             ], JSON_THROW_ON_ERROR),
             'occurred_at' => $occurredAt,
             'created_at' => $occurredAt,

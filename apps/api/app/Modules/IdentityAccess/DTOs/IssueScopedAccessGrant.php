@@ -8,7 +8,7 @@ use Illuminate\Support\Carbon;
 final readonly class IssueScopedAccessGrant
 {
     /**
-     * @param  list<string>  $permissionIds
+     * @param  array<mixed>  $permissionIds
      * @param  array<string,mixed>  $context
      * @param  array<string,list<string>>  $restrictions
      */
@@ -23,5 +23,6 @@ final readonly class IssueScopedAccessGrant
         public string $actorCustomerAccountId,
         public array $context,
         public array $restrictions,
+        public string $reason,
     ) {}
 }

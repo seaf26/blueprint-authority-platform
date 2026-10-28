@@ -2,6 +2,7 @@
 
 namespace App\Modules\IdentityAccess\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property list<string> $permission_ids
  * @property array<string, mixed>|null $context
  * @property array<string, mixed>|null $restrictions
+ * @property CarbonInterface $effective_from
+ * @property CarbonInterface $effective_until
  */
 final class ScopedAccessGrant extends Model
 {

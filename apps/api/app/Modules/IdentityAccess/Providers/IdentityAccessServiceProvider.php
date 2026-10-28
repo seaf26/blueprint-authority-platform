@@ -8,7 +8,7 @@ use App\Modules\IdentityAccess\Appointments\DenyingDesignAppointmentLookup;
 use App\Modules\IdentityAccess\Appointments\DenyingExecutionAppointmentLookup;
 use App\Modules\IdentityAccess\Appointments\DesignAppointmentLookup;
 use App\Modules\IdentityAccess\Appointments\ExecutionAppointmentLookup;
-use App\Modules\IdentityAccess\Authorisation\DenyingScopedGrantMutationAuthorizer;
+use App\Modules\IdentityAccess\Authorisation\EloquentScopedGrantMutationAuthorizer;
 use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorizer;
 use App\Modules\IdentityAccess\Console\BootstrapTenderSetupAuthorityCommand;
 use App\Modules\IdentityAccess\Handover\ContractHandoverSignerDirectory;
@@ -20,11 +20,13 @@ use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdenti
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountRepository;
 use App\Modules\IdentityAccess\Repositories\Contracts\IdentityAccessAuditRepository;
 use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
+use App\Modules\IdentityAccess\Repositories\Contracts\ScopedGrantMutationFactRepository;
 use App\Modules\IdentityAccess\Repositories\Eloquent\EloquentCompanyRepository;
 use App\Modules\IdentityAccess\Repositories\Eloquent\EloquentCustomerAccountLoginIdentityRepository;
 use App\Modules\IdentityAccess\Repositories\Eloquent\EloquentCustomerAccountRepository;
 use App\Modules\IdentityAccess\Repositories\Eloquent\EloquentIdentityAccessAuditRepository;
 use App\Modules\IdentityAccess\Repositories\Eloquent\EloquentScopedAccessGrantRepository;
+use App\Modules\IdentityAccess\Repositories\Eloquent\EloquentScopedGrantMutationFactRepository;
 use App\Modules\IdentityAccess\Services\BffSessionStore;
 use Illuminate\Support\ServiceProvider;
 
@@ -37,13 +39,14 @@ final class IdentityAccessServiceProvider extends ServiceProvider
         $this->app->bind(CustomerAccountRepository::class, EloquentCustomerAccountRepository::class);
         $this->app->bind(CustomerAccountLoginIdentityRepository::class, EloquentCustomerAccountLoginIdentityRepository::class);
         $this->app->bind(ScopedAccessGrantRepository::class, EloquentScopedAccessGrantRepository::class);
+        $this->app->bind(ScopedGrantMutationFactRepository::class, EloquentScopedGrantMutationFactRepository::class);
         $this->app->bind(IdentityAccessAuditRepository::class, EloquentIdentityAccessAuditRepository::class);
         $this->app->bind(ProjectReadReferenceReader::class, DenyingProjectReadReferenceReader::class);
         $this->app->bind(DesignAppointmentLookup::class, DenyingDesignAppointmentLookup::class);
         $this->app->bind(ExecutionAppointmentLookup::class, DenyingExecutionAppointmentLookup::class);
         $this->app->bind(ContractHandoverSignerDirectory::class, EloquentContractHandoverSignerDirectory::class);
         $this->app->bind(ConsultantAppointmentAccess::class, CompositeConsultantAppointmentAccess::class);
-        $this->app->bind(ScopedGrantMutationAuthorizer::class, DenyingScopedGrantMutationAuthorizer::class);
+        $this->app->bind(ScopedGrantMutationAuthorizer::class, EloquentScopedGrantMutationAuthorizer::class);
     }
 
     public function boot(): void
