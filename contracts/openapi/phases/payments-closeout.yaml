@@ -31,6 +31,115 @@ paths:
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims:
+    post:
+      operationId: submitContractorIpcQuantityClaim
+      summary: Submit a quantity-only claim against exact accepted Site Grade A/B quantities.
+      description: The server binds each claim line to the current active Contract, completed handover, exact accepted Site quantity, its Grade A/B decision, work item and original evidence pins. Grade B conditions remain visible. This command creates no monetary amount, certification, due date, payment status, or transfer.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ContractId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimCreationEnvelope' } } }
+      responses:
+        '201': { description: 'Submitted quantity claim with exact Site source references and no monetary effect.', content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimCreationResultEnvelope' } } } }
+        '200': { description: 'Historical result for an identical command retry.', content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimCreationResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/TransitionBlocked' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:qs-certify:
+    post:
+      operationId: certifySubmittedIpcClaimQuantityAsQs
+      summary: Certify or reduce the exact submitted quantity-only IPC claim as the appointed QS.
+      description: Requires the current contract-scoped execution-quantity-surveyor grant and effective Consultant Execution appointment. The QS is distinct from the Contractor submitter. The server locks the exact submitted claim and its current business/concurrency versions, derives the submitted quantity from immutable claim lines, and requires a written reason for any reduction. This command creates no money, due date, Owner approval, or payment state.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ContractId'
+        - $ref: '#/components/parameters/IpcClaimId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimQsCertificationEnvelope' } } }
+      responses:
+        '201': { description: 'Immutable QS quantity decision, receipt, audit and outbox event committed together.', content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimQsCertificationResultEnvelope' } } } }
+        '200': { description: Historical result for an identical current-authority retry., content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimQsCertificationResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/TransitionBlocked' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims/qs-queue:
+    get:
+      operationId: listPendingSubmittedIpcClaimsForQs
+      summary: List exact submitted quantity-only IPC claims pending QS certification for one Contract.
+      description: Requires the same current contract-scoped execution-quantity-surveyor grant and effective Consultant Execution appointment as QS certification, plus an active Contract and its completed current three-party handover. Returns only submitted claims without a QS decision. Each line carries its immutable open Grade B condition snapshot where present. The response omits Contractor identity and storage locators, and creates no money, due date, RE, Owner, or payment state.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      responses:
+        '200': { description: Pending submitted claims scoped to this exact current Contract., content: { application/json: { schema: { $ref: '#/components/schemas/PendingQsIpcClaimQueueEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims/re-queue:
+    get:
+      operationId: listPendingQsCertifiedIpcClaimsForResidentEngineer
+      summary: List exact Contract claims pending Resident Engineer certification.
+      description: Requires the current contract-scoped payments.ipc.re-certify grant and effective Consultant Execution appointment, plus an active Contract and completed current three-party handover. Returns only submitted claims with a QS decision and no RE certification, excluding the Contractor submitter and QS actor. Each line carries its immutable open Grade B condition snapshot where present. Does not calculate a due date or amount.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      responses:
+        '200': { description: Pending QS-certified claims scoped to this exact current Contract., content: { application/json: { schema: { $ref: '#/components/schemas/PendingReIpcClaimQueueEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:re-certify:
+    post:
+      operationId: certifyQsApprovedIpcClaimAsResidentEngineer
+      summary: Certify the exact QS-certified quantity and start the IPC payment clock.
+      description: Requires the current contract-scoped payments.ipc.re-certify grant and effective Consultant Execution appointment. The Resident Engineer must be distinct from the Contractor submitter and QS. The first committed server timestamp is the immutable clock origin; no due date, amount, payment position, Owner instruction, or transfer is calculated.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ContractId'
+        - $ref: '#/components/parameters/IpcClaimId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimReCertificationEnvelope' } } }
+      responses:
+        '201': { description: 'Immutable RE certification, clock origin, receipt, audit and outbox event committed together.', content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimReCertificationResultEnvelope' } } } }
+        '200': { description: Historical result for an identical current-authority retry., content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimReCertificationResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claim-options:
+    get:
+      operationId: listContractorIpcClaimOptions
+      summary: List current accepted Site quantities still available for a Contractor claim.
+      description: Requires the same current Contract-scoped Contractor Site Engineer submit grant as claim creation. Values are exact accepted Site quantities minus submitted claims; the response includes exact Site references and Grade B conditions, never storage pins or money.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      responses:
+        '200': { description: Current accepted Site quantity sources available to claim., content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimOptionsEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/ipc-versions/{ipcVersionId}/commands/submit:
     post:
       operationId: submitIrBackedIpcVersion
@@ -162,6 +271,8 @@ components:
     BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
   parameters:
     ContractId: { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+    IpcClaimId: { name: claimId, in: path, required: true, schema: { type: string, format: uuid } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 3, maxLength: 128 } }
     IpcVersionId: { name: ipcVersionId, in: path, required: true, schema: { type: string, format: uuid } }
     FinalAccountVersionId: { name: finalAccountVersionId, in: path, required: true, schema: { type: string, format: uuid } }
   responses:
@@ -172,6 +283,190 @@ components:
     TransitionBlocked: { description: Current authoritative gates or supplied evidence block the explicit command., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
     SourceUnavailable: { description: Required authoritative source cannot be evaluated., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
   schemas:
+    DecimalQuantity:
+      type: string
+      pattern: '^(?:0|[1-9][0-9]{0,20})\.[0-9]{9}$'
+      description: Canonical non-negative DECIMAL(30,9) representation; clients must not send a JSON number.
+    PendingQsIpcClaimQueueEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/PendingQsIpcClaim' }
+      additionalProperties: false
+    PendingQsIpcClaim:
+      type: object
+      required: [claimId, businessVersion, concurrencyVersion, submittedAt, submittedQuantity, lines]
+      properties:
+        claimId: { type: string, format: uuid }
+        businessVersion: { type: integer, minimum: 1 }
+        concurrencyVersion: { type: integer, minimum: 1 }
+        submittedAt: { type: string, format: date-time }
+        submittedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        lines:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/PendingQsIpcClaimLine' }
+      additionalProperties: false
+    PendingQsIpcClaimLine:
+      type: object
+      required: [workItemId, unit, submittedQuantity, conditions]
+      properties:
+        workItemId: { type: string, format: uuid }
+        unit: { type: string, minLength: 1, maxLength: 32 }
+        submittedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        conditions: { type: array, maxItems: 1, items: { $ref: '#/components/schemas/SiteGradeCondition' } }
+      additionalProperties: false
+    PendingReIpcClaimQueueEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/PendingReIpcClaim' }
+      additionalProperties: false
+    PendingReIpcClaim:
+      type: object
+      required: [claimId, businessVersion, concurrencyVersion, submittedAt, submittedQuantity, certifiedQuantity, qsCertifiedAt, lines]
+      properties:
+        claimId: { type: string, format: uuid }
+        businessVersion: { type: integer, minimum: 1 }
+        concurrencyVersion: { type: integer, minimum: 1 }
+        submittedAt: { type: string, format: date-time }
+        submittedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        certifiedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        qsCertifiedAt: { type: string, format: date-time }
+        lines:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/PendingQsIpcClaimLine' }
+      additionalProperties: false
+    IpcClaimReCertificationEnvelope:
+      type: object
+      required: [expectedBusinessVersion, expectedConcurrencyVersion]
+      properties:
+        expectedBusinessVersion: { type: integer, minimum: 1 }
+        expectedConcurrencyVersion: { type: integer, minimum: 1 }
+      additionalProperties: false
+    IpcClaimReCertificationResultEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/IpcClaimReCertificationResult' }
+      additionalProperties: false
+    IpcClaimReCertificationResult:
+      type: object
+      required: [reference, target, eventId, outcome, state, certifiedQuantity, clockStartedAt]
+      properties:
+        reference: { $ref: '#/components/schemas/BusinessVersion' }
+        target: { $ref: '#/components/schemas/BusinessVersion' }
+        eventId: { type: string, format: uuid }
+        outcome: { type: string, enum: [committed, historical-result] }
+        state: { type: string, const: re-certified }
+        certifiedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        clockStartedAt: { type: string, format: date-time }
+      additionalProperties: false
+    IpcClaimOptionsEnvelope:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/IpcClaimOption' } }
+      additionalProperties: false
+    IpcClaimOption:
+      type: object
+      required: [acceptedQuantityRef, gradeDecisionRef, inspectionRef, workItemRef, workItemCode, grade, acceptedQuantity, alreadyClaimedQuantity, remainingClaimableQuantity, unit, conditions, evidenceFileVersionIds]
+      properties:
+        acceptedQuantityRef: { $ref: '#/components/schemas/AcceptedQuantitySelector' }
+        gradeDecisionRef: { $ref: '#/components/schemas/InspectionGradeSelector' }
+        inspectionRef: { $ref: '#/components/schemas/IrVersionSelector' }
+        workItemRef: { type: string, format: uuid, description: Exact current signed Contract work item for this accepted Site quantity. }
+        workItemCode: { type: string }
+        grade: { type: string, enum: [A, B] }
+        acceptedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        alreadyClaimedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        remainingClaimableQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        unit: { type: string }
+        conditions: { type: array, items: { $ref: '#/components/schemas/SiteGradeCondition' } }
+        evidenceFileVersionIds: { type: array, items: { type: string, format: uuid } }
+      additionalProperties: false
+    IpcClaimCreationEnvelope:
+      type: object
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/IpcClaimCreationLine' }
+      additionalProperties: false
+    IpcClaimCreationLine:
+      type: object
+      required: [acceptedQuantityId, acceptedQuantityBusinessVersion, claimedQuantity]
+      properties:
+        acceptedQuantityId: { type: string, format: uuid }
+        acceptedQuantityBusinessVersion: { type: integer, minimum: 1 }
+        claimedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+      additionalProperties: false
+    IpcClaimCreationResultEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/IpcClaimCreationResult' }
+      additionalProperties: false
+    IpcClaimCreationResult:
+      type: object
+      required: [reference, eventId, outcome, state, lines, siteGradeConditions, siteWarnings]
+      properties:
+        reference: { $ref: '#/components/schemas/BusinessVersion' }
+        eventId: { type: string, format: uuid }
+        outcome: { type: string, enum: [committed, historical-result] }
+        state: { type: string, const: submitted }
+        lines: { type: array, minItems: 1, items: { $ref: '#/components/schemas/IpcClaimCreationResultLine' } }
+        siteGradeConditions: { type: array, items: { $ref: '#/components/schemas/SiteGradeCondition' } }
+        siteWarnings: { type: array, items: { type: string } }
+      additionalProperties: false
+    IpcClaimCreationResultLine:
+      type: object
+      required: [acceptedQuantityRef, gradeDecisionRef, inspectionRef, grade, acceptedQuantity, claimedQuantity, unit, conditions, evidenceFileVersionIds]
+      properties:
+        acceptedQuantityRef: { $ref: '#/components/schemas/AcceptedQuantitySelector' }
+        gradeDecisionRef: { $ref: '#/components/schemas/InspectionGradeSelector' }
+        inspectionRef: { $ref: '#/components/schemas/IrVersionSelector' }
+        grade: { type: string, enum: [A, B] }
+        acceptedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        claimedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        unit: { type: string }
+        conditions: { type: array, items: { $ref: '#/components/schemas/SiteGradeCondition' } }
+        evidenceFileVersionIds: { type: array, minItems: 1, items: { type: string, format: uuid } }
+      additionalProperties: false
+    IpcClaimQsCertificationEnvelope:
+      type: object
+      required: [expectedBusinessVersion, expectedConcurrencyVersion, qsQuantity]
+      properties:
+        expectedBusinessVersion: { type: integer, minimum: 1 }
+        expectedConcurrencyVersion: { type: integer, minimum: 1 }
+        qsQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        reductionReason: { type: string, minLength: 1, maxLength: 4000 }
+      additionalProperties: false
+    IpcClaimQsCertificationResultEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/IpcClaimQsCertificationResult' }
+      additionalProperties: false
+    IpcClaimQsCertificationResult:
+      type: object
+      required: [reference, target, eventId, outcome, state, certifiedQuantity, reductionReason]
+      properties:
+        reference: { $ref: '#/components/schemas/BusinessVersion' }
+        target: { $ref: '#/components/schemas/BusinessVersion' }
+        eventId: { type: string, format: uuid }
+        outcome: { type: string, enum: [committed, historical-result] }
+        state: { type: string, const: qs-certified }
+        certifiedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        reductionReason: { type: [string, 'null'] }
+      additionalProperties: false
     IpcSubmissionEnvelope:
       type: object
       required: [command]
@@ -278,8 +573,8 @@ components:
         acceptedQuantityRef: { $ref: '#/components/schemas/BusinessVersion' }
         workItemRef: { type: string, minLength: 1 }
         unit: { type: string, minLength: 1 }
-        claimedQuantity: { type: number, exclusiveMinimum: 0 }
-        qsQuantity: { type: number, minimum: 0 }
+        claimedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        qsQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
         reductionReason: { type: string, minLength: 1 }
         verifiedTransferId: { type: string, format: uuid }
         verifiedPaymentEventId: { type: string, format: uuid }
@@ -299,7 +594,7 @@ components:
             acceptedQuantityRef: { $ref: '#/components/schemas/AcceptedQuantitySelector' }
             workItemRef: { type: string, minLength: 1 }
             unit: { type: string, minLength: 1 }
-            claimedQuantity: { type: number, exclusiveMinimum: 0 }
+            claimedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
             evidenceFileVersionIds: { type: array, minItems: 2, uniqueItems: true, items: { type: string, format: uuid } }
             qsQuantity: false
             reductionReason: false
@@ -321,7 +616,7 @@ components:
             workItemRef: false
             unit: false
             claimedQuantity: false
-            qsQuantity: { type: number, minimum: 0 }
+            qsQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
             reductionReason: { type: string, minLength: 1 }
             verifiedTransferId: false
             verifiedPaymentEventId: false
@@ -478,9 +773,9 @@ components:
     ConditionalSubmissionResult:
       value: { data: { reference: { resultId: '29000000-0000-0000-0000-000000000012', eventId: '26000000-0000-0000-0000-000000000003' }, outcome: committed, status: Submitted, operativeDecisionRef: { recordType: inspection-grade, recordId: '38000000-0000-0000-0000-000000000002', businessVersion: 1 }, acceptedQuantityRef: { recordType: accepted-quantity, recordId: '37000000-0000-0000-0000-000000000002', businessVersion: 1 }, siteGradeConditions: [{ description: 'Visible unresolved Grade B condition', responsibleCompanyId: '30000000-0000-0000-0000-000000000001', status: open }], siteWarnings: ['Visible unresolved Grade B condition'] } }
     IpcSubmissionCommand:
-      value: { command: { commandId: '28000000-0000-0000-0000-000000000080', commandType: ipc.submit, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: ['24000000-0000-0000-0000-000000000002', '24000000-0000-0000-0000-000000000007'], irVersion: { recordType: inspection-request, recordId: '31000000-0000-0000-0000-000000000001', businessVersion: 1 }, operativeDecisionRef: { recordType: inspection-grade, recordId: '38000000-0000-0000-0000-000000000001', businessVersion: 1 }, acceptedQuantityRef: { recordType: accepted-quantity, recordId: '37000000-0000-0000-0000-000000000001', businessVersion: 1 }, workItemRef: 'boq-item-a', unit: m3, claimedQuantity: 1, retryKey: 'submit.a.001' } }
+      value: { command: { commandId: '28000000-0000-0000-0000-000000000080', commandType: ipc.submit, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: ['24000000-0000-0000-0000-000000000002', '24000000-0000-0000-0000-000000000007'], irVersion: { recordType: inspection-request, recordId: '31000000-0000-0000-0000-000000000001', businessVersion: 1 }, operativeDecisionRef: { recordType: inspection-grade, recordId: '38000000-0000-0000-0000-000000000001', businessVersion: 1 }, acceptedQuantityRef: { recordType: accepted-quantity, recordId: '37000000-0000-0000-0000-000000000001', businessVersion: 1 }, workItemRef: 'boq-item-a', unit: m3, claimedQuantity: '1.000000000', retryKey: 'submit.a.001' } }
     QsReductionCommand:
-      value: { command: { commandId: '28000000-0000-0000-0000-000000000090', commandType: ipc.qs-certify, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: [], qsQuantity: 8, reductionReason: 'Site measurement supports eight units.', retryKey: 'qs.reduced.001' } }
+      value: { command: { commandId: '28000000-0000-0000-0000-000000000090', commandType: ipc.qs-certify, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: [], qsQuantity: '8.000000000', reductionReason: 'Site measurement supports eight units.', retryKey: 'qs.reduced.001' } }
     ReCertificationCommand:
       value: { command: { commandId: '28000000-0000-0000-0000-000000000001', commandType: ipc.re-certify, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: [], retryKey: 'retry.re.certify.001' } }
     OwnerApprovalCommand:

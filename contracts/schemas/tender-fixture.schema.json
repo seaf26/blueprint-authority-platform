@@ -76,6 +76,7 @@
         "evidence",
         "resultRecords",
         "bidFiles",
+        "financialEnvelopes",
         "addenda",
         "bidReceipt",
         "openingRecord",
@@ -845,18 +846,31 @@
         "bidFiles": {
           "type": "object",
           "required": [
-            "technical",
-            "financial"
+            "technical"
           ],
           "properties": {
             "technical": {
               "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
-            },
-            "financial": {
-              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
             }
           },
           "additionalProperties": false
+        },
+        "financialEnvelopes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "tenderId", "projectId", "companyId", "sealedBidId", "protection"],
+            "properties": {
+              "id": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+              "tenderId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+              "projectId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+              "companyId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+              "sealedBidId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+              "protection": { "const": "aes-256-gcm" }
+            },
+            "additionalProperties": false
+          }
         },
         "addenda": {
           "type": "array",
@@ -930,7 +944,7 @@
             "packageRef",
             "receivedAt",
             "technicalFileVersionId",
-            "financialFileVersionId",
+            "financialEnvelopeId",
             "state"
           ],
           "properties": {
@@ -954,7 +968,7 @@
             "technicalFileVersionId": {
               "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
             },
-            "financialFileVersionId": {
+            "financialEnvelopeId": {
               "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
             },
             "state": {
@@ -1442,7 +1456,7 @@
               "packageRef",
               "receivedAt",
               "technicalFileVersionId",
-              "financialFileVersionId",
+              "financialEnvelopeId",
               "state"
             ],
             "properties": {
@@ -1466,7 +1480,7 @@
               "technicalFileVersionId": {
                 "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
               },
-              "financialFileVersionId": {
+              "financialEnvelopeId": {
                 "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
               },
               "state": {

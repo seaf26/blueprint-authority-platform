@@ -14,6 +14,30 @@ servers:
 security:
   - BearerAuth: []
 paths:
+  /api/v1/tender-setup/work-fields:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tender-setup~1work-fields'
+  /api/v1/tender-work-fields:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tender-work-fields'
+  /api/v1/tender-work-fields/{workFieldId}:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tender-work-fields~1{workFieldId}'
+  /api/v1/projects/{projectId}/tender-work-fields/{workFieldId}/criteria-versions:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1projects~1{projectId}~1tender-work-fields~1{workFieldId}~1criteria-versions'
+  /api/v1/projects/{projectId}/tender-work-fields/{workFieldId}/criteria-active-version:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1projects~1{projectId}~1tender-work-fields~1{workFieldId}~1criteria-active-version'
+  /api/v1/projects/{projectId}/documents:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1projects~1{projectId}~1documents'
+  /api/v1/tenders/my-evaluation-tenders:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1my-evaluation-tenders'
+  /api/v1/tenders/my-registrations:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1my-registrations'
+  /api/v1/tenders/my-openings:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1my-openings'
+  /api/v1/tenders/{tenderId}/opening/configurations:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening~1configurations'
+  /api/v1/tenders/{tenderId}/opening:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening'
+  /api/v1/tenders/{tenderId}/opening/attendance:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1opening~1attendance'
   /api/v1/health:
     get:
       operationId: getHealth
@@ -50,6 +74,89 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/UnsupportedPrincipal' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/billing/subscription:
+    get:
+      operationId: getCurrentCompanySubscription
+      summary: Read the current company's accepted platform plan and subscription period.
+      description: >-
+        Requires the active customer account's COMPANY_BILLING_ADMINISTRATOR company
+        capability. Company identity is derived from the account; no company selector is
+        accepted. An unavailable or unauthorized subscription is safely concealed as 404.
+        This capability grants no project or contract access. Payment provider behavior and
+        entitlement enforcement are separate operations.
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200':
+          description: Current company subscription and its exact accepted plan version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompanySubscriptionEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { description: No accessible current company subscription. }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/billing/subscription/paymob/callback:
+    post:
+      operationId: receivePaymobCompanySubscriptionCallback
+      summary: Verify and record a Paymob transaction callback.
+      description: >-
+        Public provider callback endpoint. HMAC-SHA512 is checked using the documented
+        Paymob transaction field order and the server-only PAYMOB_HMAC_SECRET. A missing
+        secret or invalid signature causes no state change. Only an exact pending checkout
+        binding, amount, currency, accepted plan version, and successful non-pending event
+        can create a verified period. Browser redirects are not accepted here. Duplicate
+        exact transaction callback retries are idempotent while later provider events for
+        the same transaction are retained. This endpoint does not create checkout sessions.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, obj, hmac]
+              properties:
+                type: { const: TRANSACTION }
+                hmac: { type: string, pattern: '^[A-Fa-f0-9]{128}$' }
+                obj:
+                  type: object
+                  required: [id, amount_cents, created_at, currency, error_occured, has_parent_transaction, integration_id, is_3d_secure, is_auth, is_capture, is_refunded, is_standalone_payment, is_voided, order, owner, pending, source_data, success]
+                  properties:
+                    id: { oneOf: [{ type: integer }, { type: string }] }
+                    amount_cents: { type: integer, minimum: 0 }
+                    created_at: { type: string, format: date-time }
+                    currency: { type: string, minLength: 3, maxLength: 3 }
+                    error_occured: { type: boolean }
+                    has_parent_transaction: { type: boolean }
+                    integration_id: { type: integer }
+                    is_3d_secure: { type: boolean }
+                    is_auth: { type: boolean }
+                    is_capture: { type: boolean }
+                    success: { type: boolean }
+                    pending: { type: boolean }
+                    is_refunded: { type: boolean }
+                    is_standalone_payment: { type: boolean }
+                    is_voided: { type: boolean }
+                    owner: { type: integer }
+                    order:
+                      type: object
+                      required: [id]
+                      properties:
+                        id: { oneOf: [{ type: integer }, { type: string }] }
+                      additionalProperties: true
+                    source_data:
+                      type: object
+                      properties:
+                        pan: { type: string }
+                        sub_type: { type: string }
+                        type: { type: string }
+                      additionalProperties: true
+                  additionalProperties: true
+              additionalProperties: true
+      responses:
+        '200': { description: Callback activated access or was an exact duplicate. }
+        '202': { description: Callback verified and safely recorded without activation. }
+        '400': { description: Invalid callback payload. }
+        '401': { description: Missing configuration or invalid provider signature. }
   /api/v1/projects:
     get:
       operationId: listPermittedProjects
@@ -112,6 +219,34 @@ paths:
     $ref: './access-delegation.yaml#/paths/~1api~1v1~1companies~1{companyId}~1nominations'
   /api/v1/access-grants/commands:
     $ref: './access-delegation.yaml#/paths/~1api~1v1~1access-grants~1commands'
+  /api/v1/company-verification-cases:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases'
+  /api/v1/company-verification-cases/{caseId}:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}'
+  /api/v1/company-verification-cases/{caseId}/evidence:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1evidence'
+  /api/v1/company-verification-cases/{caseId}/acceptance:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1acceptance'
+  /api/v1/company-verification-cases/{caseId}/review:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1review'
+  /api/v1/company-verification-cases/{caseId}/decision:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1decision'
+  /api/v1/company-verification-cases/{caseId}/commands/apply:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1commands~1apply'
+  /api/v1/company-verification-cases/{caseId}/containment:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1containment'
+  /api/v1/company-verification-cases/{caseId}/holds/{holdId}/release:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1holds~1{holdId}~1release'
+  /api/v1/company-verification-cases/{caseId}/outcome:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1outcome'
+  /api/v1/company-verification-cases/{caseId}/close:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases~1{caseId}~1close'
+  /api/v1/company-security-reports:
+    $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-security-reports'
+  /api/v1/first-administrator-cases/{caseId}/commands/activate:
+    $ref: './first-administrator.yaml#/paths/~1api~1v1~1first-administrator-cases~1{caseId}~1commands~1activate'
+  /api/v1/first-administrator-cases/{caseId}/outcome:
+    $ref: './first-administrator.yaml#/paths/~1api~1v1~1first-administrator-cases~1{caseId}~1outcome'
   /api/v1/contracts/{contractId}:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}'
   /api/v1/contracts/{contractId}/field-documents:
@@ -134,22 +269,76 @@ paths:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings~1{drawingId}~1commands~1signoff'
   /api/v1/projects/{projectId}/design/disciplines/{discipline}/commands/freeze:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1disciplines~1{discipline}~1commands~1freeze'
+  /api/v1/projects/{projectId}/design/disciplines/{discipline}/commands/unfreeze:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1disciplines~1{discipline}~1commands~1unfreeze'
+  /api/v1/projects/{projectId}/design/tender-readiness:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1tender-readiness'
+  /api/v1/projects/{projectId}/tenders/commands/publish:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1projects~1{projectId}~1tenders~1commands~1publish'
   /api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/issue:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1transmittals~1{transmittalId}~1commands~1issue'
+  /api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/receive:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1transmittals~1{transmittalId}~1commands~1receive'
+  /api/v1/projects/{projectId}/design/transmittals/receipt-inbox:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1transmittals~1receipt-inbox'
+  /api/v1/projects/{projectId}/design/reviewers:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1reviewers'
+  /api/v1/projects/{projectId}/design/review-queue:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1review-queue'
+  /api/v1/projects/{projectId}/design/transmittals:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1transmittals'
+  /api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/upload-cover-letter:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1transmittals~1{transmittalId}~1commands~1upload-cover-letter'
   /api/v1/projects/{projectId}/design/comments/{commentId}/commands/resolve:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1comments~1{commentId}~1commands~1resolve'
   /api/v1/projects/{projectId}/design/comments/{commentId}/commands/close:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1comments~1{commentId}~1commands~1close'
+  /api/v1/projects/{projectId}/design/comments/{commentId}/commands/respond:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1comments~1{commentId}~1commands~1respond'
+  /api/v1/projects/{projectId}/design/comments/{commentId}/commands/dispute:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1comments~1{commentId}~1commands~1dispute'
+  /api/v1/projects/{projectId}/design/revisions/{revisionId}/comments:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1revisions~1{revisionId}~1comments'
+  /api/v1/projects/{projectId}/design/comments/{commentId}:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1comments~1{commentId}'
+  /api/v1/projects/{projectId}/design/comments:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1comments'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/ceo-approve:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings~1{drawingId}~1commands~1ceo-approve'
-  /api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/receive:
-    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1transmittals~1{transmittalId}~1commands~1receive'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/submit:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings~1{drawingId}~1commands~1submit'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/ceo-reject:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings~1{drawingId}~1commands~1ceo-reject'
+  /api/v1/projects/{projectId}/design/disciplines/{discipline}/lead:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1disciplines~1{discipline}~1lead'
+  /api/v1/projects/{projectId}/design/disciplines:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1disciplines'
+  /api/v1/projects/{projectId}/design/register:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1register'
+  /api/v1/projects/{projectId}/design/dependencies:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1dependencies'
+  /api/v1/projects/{projectId}/design/drawings:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings'
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings~1{drawingId}~1revisions'
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/commands/attach-evidence:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings~1{drawingId}~1revisions~1{revisionId}~1commands~1attach-evidence'
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/commands/upload-evidence:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings~1{drawingId}~1revisions~1{revisionId}~1commands~1upload-evidence'
   /api/v1/contracts/{contractId}/payment-position:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-position'
+  /api/v1/contracts/{contractId}/payment-ipc-claim-options:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claim-options'
+  /api/v1/contracts/{contractId}/payment-ipc-claims:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims'
+  /api/v1/contracts/{contractId}/payment-ipc-claims/qs-queue:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1qs-queue'
+  /api/v1/contracts/{contractId}/payment-ipc-claims/re-queue:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1re-queue'
+  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:qs-certify:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1{claimId}~1commands:qs-certify'
+  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:re-certify:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1{claimId}~1commands:re-certify'
   /api/v1/ipc-versions/{ipcVersionId}/commands/submit:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1ipc-versions~1{ipcVersionId}~1commands~1submit'
   /api/v1/ipc-versions/{ipcVersionId}/commands/qs-certify:
@@ -164,36 +353,164 @@ paths:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1ipc-versions~1{ipcVersionId}~1commands~1confirm-receipt'
   /api/v1/final-account-versions/{finalAccountVersionId}/commands/agree:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1final-account-versions~1{finalAccountVersionId}~1commands~1agree'
-  /site/inspection-requests/{inspectionRequestId}:
+  /api/v1/projects/{projectId}/contracts:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1projects~1{projectId}~1contracts'
+  /api/v1/contracts/{contractId}/site-handover:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site-handover'
+  /api/v1/contracts/{contractId}/site-handover/eligible-signers:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site-handover~1eligible-signers'
+  /api/v1/contracts/{contractId}/site-handovers:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site-handovers'
+  /api/v1/contracts/{contractId}/site-handovers/{handoverId}/attachments:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site-handovers~1{handoverId}~1attachments'
+  /api/v1/contracts/{contractId}/site-handovers/{handoverId}/commands:revise:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site-handovers~1{handoverId}~1commands:revise'
+  /api/v1/site/inspection-requests/{inspectionRequestId}:
     $ref: './phases/site.yaml#/paths/~1site~1inspection-requests~1{inspectionRequestId}'
-  /site/inspection-requests:
+  /api/v1/site/inspection-requests:
     $ref: './phases/site.yaml#/paths/~1site~1inspection-requests'
-  /site/inspection-requests/{inspectionRequestId}/grades:
+  /api/v1/site/inspection-requests/{inspectionRequestId}/grades:
     $ref: './phases/site.yaml#/paths/~1site~1inspection-requests~1{inspectionRequestId}~1grades'
-  /site/ncrs/{ncrId}/closure:
+  /api/v1/site/inspection-requests/{inspectionRequestId}/commands:resubmit-correction:
+    $ref: './phases/site.yaml#/paths/~1site~1inspection-requests~1{inspectionRequestId}~1commands:resubmit-correction'
+  /api/v1/site/inspection-requests/{inspectionRequestId}/commands:dispute-grade:
+    $ref: './phases/site.yaml#/paths/~1site~1inspection-requests~1{inspectionRequestId}~1commands:dispute-grade'
+  /api/v1/site/contractor-drawings:
+    $ref: './phases/site.yaml#/paths/~1site~1contractor-drawings'
+  /api/v1/site/contractor-drawings/{drawingId}/commands:review:
+    $ref: './phases/site.yaml#/paths/~1site~1contractor-drawings~1{drawingId}~1commands:review'
+  /api/v1/contracts/{contractId}/site/inspections/queue:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1inspections~1queue'
+  /api/v1/contracts/{contractId}/site/contractor-drawing-options:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawing-options'
+  /api/v1/contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawings~1{drawingId}~1evidence'
+  /api/v1/contracts/{contractId}/site/contractor-drawings/review-queue:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawings~1review-queue'
+  /api/v1/contracts/{contractId}/site/contractor-drawings/{drawingId}:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawings~1{drawingId}'
+  /api/v1/contracts/{contractId}/site/my-inspection-requests:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1my-inspection-requests'
+  /api/v1/contracts/{contractId}/site/inspections/{inspectionId}/evidence/{fileVersionId}:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1inspections~1{inspectionId}~1evidence~1{fileVersionId}'
+  /api/v1/contracts/{contractId}/site/inspections/{inspectionId}/correction-follow-ups/{correctionId}/evidence/{fileVersionId}:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1inspections~1{inspectionId}~1correction-follow-ups~1{correctionId}~1evidence~1{fileVersionId}'
+  /api/v1/contracts/{contractId}/site/inspection-options:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1inspection-options'
+  /api/v1/contracts/{contractId}/site/rfi-options:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1rfi-options'
+  /api/v1/contracts/{contractId}/site/rfi-routing-options:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1rfi-routing-options'
+  /api/v1/contracts/{contractId}/site/rfi-history:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1rfi-history'
+  /api/v1/contracts/{contractId}/site/rfis/{rfiId}/attachments/{kind}/{fileVersionId}:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1rfis~1{rfiId}~1attachments~1{kind}~1{fileVersionId}'
+  /api/v1/contracts/{contractId}/site/rfi-response-options:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1rfi-response-options'
+  /api/v1/site/rfis:
+    $ref: './phases/site.yaml#/paths/~1site~1rfis'
+  /api/v1/site/rfis/{rfiId}:
+    $ref: './phases/site.yaml#/paths/~1site~1rfis~1{rfiId}'
+  /api/v1/site/rfis/{rfiId}/commands:assign:
+    $ref: './phases/site.yaml#/paths/~1site~1rfis~1{rfiId}~1commands:assign'
+  /api/v1/site/rfis/{rfiId}/commands:answer:
+    $ref: './phases/site.yaml#/paths/~1site~1rfis~1{rfiId}~1commands:answer'
+  /api/v1/contracts/{contractId}/site/rfis/{rfiId}/answers/{answerId}/attachments:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1rfis~1{rfiId}~1answers~1{answerId}~1attachments'
+  /api/v1/contracts/{contractId}/site/rfis/{rfiId}/question-attachments:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1rfis~1{rfiId}~1question-attachments'
+  /api/v1/contracts/{contractId}/site/inspections/{inspectionId}/commands:claim:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1inspections~1{inspectionId}~1commands:claim'
+  /api/v1/contracts/{contractId}/site/inspection-requests/{inspectionRequestId}/evidence:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1inspection-requests~1{inspectionRequestId}~1evidence'
+  /api/v1/site/inspection-requests/{inspectionRequestId}/inspection-photos:
+    $ref: './phases/site.yaml#/paths/~1site~1inspection-requests~1{inspectionRequestId}~1inspection-photos'
+  /api/v1/site/inspection-requests/{inspectionRequestId}/correction-evidence:
+    $ref: './phases/site.yaml#/paths/~1site~1inspection-requests~1{inspectionRequestId}~1correction-evidence'
+  /api/v1/site/ncrs/{ncrId}/closure:
     $ref: './phases/site.yaml#/paths/~1site~1ncrs~1{ncrId}~1closure'
+  /api/v1/contracts/{contractId}/site/ncrs:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1ncrs'
+  /api/v1/site/ncrs:
+    $ref: './phases/site.yaml#/paths/~1site~1ncrs'
+  /api/v1/site/ncrs/{ncrId}/commands:respond:
+    $ref: './phases/site.yaml#/paths/~1site~1ncrs~1{ncrId}~1commands:respond'
+  /api/v1/site/ncrs/{ncrId}/commands:review:
+    $ref: './phases/site.yaml#/paths/~1site~1ncrs~1{ncrId}~1commands:review'
+  /api/v1/contracts/{contractId}/site/ncrs/{ncrId}/evidence/{kind}/{evidenceId}:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1ncrs~1{ncrId}~1evidence~1{kind}~1{evidenceId}'
+  /api/v1/site/grade-d-ncrs/{ncrId}/commands:respond:
+    $ref: './phases/site.yaml#/paths/~1site~1grade-d-ncrs~1{ncrId}~1commands:respond'
+  /api/v1/site/grade-d-ncrs/{ncrId}/commands:review:
+    $ref: './phases/site.yaml#/paths/~1site~1grade-d-ncrs~1{ncrId}~1commands:review'
+  /api/v1/contracts/{contractId}/site/grade-d-ncrs/{ncrId}/evidence/response/{responseId}:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1grade-d-ncrs~1{ncrId}~1evidence~1response~1{responseId}'
+  /api/v1/contracts/{contractId}/site/grade-d-ncrs/{ncrId}/responses/{responseId}/evidence/{fileVersionId}:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1grade-d-ncrs~1{ncrId}~1responses~1{responseId}~1evidence~1{fileVersionId}'
+  /api/v1/site/meeting-minutes:
+    $ref: './phases/site.yaml#/paths/~1site~1meeting-minutes'
+  /api/v1/contracts/{contractId}/site/meeting-minutes:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1meeting-minutes'
+  /api/v1/site/meeting-minutes/{meetingMinutesId}:
+    $ref: './phases/site.yaml#/paths/~1site~1meeting-minutes~1{meetingMinutesId}'
+  /api/v1/site/meeting-minutes/{meetingMinutesId}/follow-ups:
+    $ref: './phases/site.yaml#/paths/~1site~1meeting-minutes~1{meetingMinutesId}~1follow-ups'
+  /api/v1/site/meeting-minutes/{meetingMinutesId}/actions/{actionId}/commands:complete:
+    $ref: './phases/site.yaml#/paths/~1site~1meeting-minutes~1{meetingMinutesId}~1actions~1{actionId}~1commands:complete'
+  /api/v1/contracts/{contractId}/site/meeting-minutes/{meetingMinutesId}/actions/{actionId}/evidence:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1meeting-minutes~1{meetingMinutesId}~1actions~1{actionId}~1evidence'
+  /api/v1/contracts/{contractId}/site/meeting-minutes/{meetingMinutesId}/actions/{actionId}/evidence/{fileVersionId}:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1meeting-minutes~1{meetingMinutesId}~1actions~1{actionId}~1evidence~1{fileVersionId}'
+  /api/v1/site/daily-reports:
+    $ref: './phases/site.yaml#/paths/~1site~1daily-reports'
+  /api/v1/site/daily-reports/{dailyReportId}:
+    $ref: './phases/site.yaml#/paths/~1site~1daily-reports~1{dailyReportId}'
+  /api/v1/site/daily-reports/{dailyReportId}/commands:revise:
+    $ref: './phases/site.yaml#/paths/~1site~1daily-reports~1{dailyReportId}~1commands:revise'
+  /api/v1/contracts/{contractId}/site/daily-reports/{dailyReportId}/photos:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1daily-reports~1{dailyReportId}~1photos'
   /api/v1/tenders/{tenderId}:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}'
   /api/v1/tenders/{tenderId}/documents:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1documents'
+  /api/v1/tenders/{tenderId}/documents/{fileVersionId}/download:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1documents~1{fileVersionId}~1download'
   /api/v1/tenders/{tenderId}/status:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1status'
   /api/v1/tenders/{tenderId}/commands:publish:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1commands:publish'
   /api/v1/tenders/{tenderId}/commands:register:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1commands:register'
+  /api/v1/tenders/{tenderId}/registrations/{registrationId}/commands:upload-prequalification-evidence:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1registrations~1{registrationId}~1commands:upload-prequalification-evidence'
   /api/v1/tenders/{tenderId}/prequalification/commands:submit:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1prequalification~1commands:submit'
+  /api/v1/tenders/{tenderId}/prequalification:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1prequalification'
+  /api/v1/tenders/{tenderId}/prequalification/evaluation:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1prequalification~1evaluation'
+  /api/v1/tenders/{tenderId}/prequalification/evidence/{fileVersionId}/download:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1prequalification~1evidence~1{fileVersionId}~1download'
   /api/v1/tenders/{tenderId}/prequalification/commands:evaluate:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1prequalification~1commands:evaluate'
   /api/v1/tenders/{tenderId}/clarifications/{clarificationId}/commands:answer:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1clarifications~1{clarificationId}~1commands:answer'
+  /api/v1/tenders/{tenderId}/clarifications:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1clarifications'
+  /api/v1/tenders/{tenderId}/clarifications/{clarificationId}:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1clarifications~1{clarificationId}'
+  /api/v1/tenders/{tenderId}/addenda/workspace:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1addenda~1workspace'
   /api/v1/tenders/{tenderId}/addenda/commands:publish:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1addenda~1commands:publish'
   /api/v1/tenders/{tenderId}/addenda/{addendumNumber}/commands:acknowledge:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1addenda~1{addendumNumber}~1commands:acknowledge'
   /api/v1/tenders/{tenderId}/commands:submit-sealed-bid:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1commands:submit-sealed-bid'
+  /api/v1/tenders/{tenderId}/bids/draft/evidence:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1draft~1evidence'
+  /api/v1/tenders/{tenderId}/bids/my:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1my'
   /api/v1/tenders/{tenderId}/commands:open:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1commands:open'
   /api/v1/tenders/{tenderId}/commands:recommend-award:
@@ -319,6 +636,45 @@ components:
       required: [data, meta]
       properties:
         data: { $ref: '#/components/schemas/CurrentCustomerUser' }
+        meta: { $ref: '#/components/schemas/RequestMetadata' }
+      additionalProperties: false
+    CompanySubscriptionPlan:
+      type: object
+      required: [id, code, version, amount_minor, currency, interval_count, interval_unit, entitlements, accepted_at]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, minLength: 1 }
+        version: { type: integer, minimum: 1 }
+        amount_minor: { type: integer, minimum: 0 }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        interval_count: { type: integer, minimum: 1 }
+        interval_unit: { type: string, minLength: 1, maxLength: 16 }
+        entitlements: { type: object }
+        accepted_at: { type: string, format: date-time }
+      additionalProperties: false
+    CompanySubscriptionPeriod:
+      type: object
+      required: [id, state, starts_at, ends_at]
+      properties:
+        id: { type: string, format: uuid }
+        state: { enum: [pending, verified, expired, cancelled] }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+      additionalProperties: false
+    CompanySubscriptionRead:
+      type: object
+      required: [subscription_id, state, accepted_plan, current_period]
+      properties:
+        subscription_id: { type: string, format: uuid }
+        state: { enum: [draft, pending, active, expired, cancelled] }
+        accepted_plan: { $ref: '#/components/schemas/CompanySubscriptionPlan' }
+        current_period: { oneOf: [{ $ref: '#/components/schemas/CompanySubscriptionPeriod' }, { type: 'null' }] }
+      additionalProperties: false
+    CompanySubscriptionEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/CompanySubscriptionRead' }
         meta: { $ref: '#/components/schemas/RequestMetadata' }
       additionalProperties: false
     PermittedProjectEnvelope:

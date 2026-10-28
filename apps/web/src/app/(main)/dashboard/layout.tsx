@@ -1,23 +1,33 @@
 import type { ReactNode } from "react";
 
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 
 import { cn } from "cn";
 
 import { AppSidebar } from "@/app/(main)/dashboard/_components/sidebar/app-sidebar";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { users } from "@/data/users";
+import { currentCustomer, hasSession, SESSION_COOKIE } from "@/server/auth/bff";
+import { hasActiveDashboardSession } from "@/server/auth/dashboard-access.mjs";
 import { getPreference } from "@/server/server-actions";
 
-import { AccountSwitcher } from "./_components/header/account-switcher";
-import { GitHubRepositoriesMenu } from "./_components/header/github-repositories-menu";
 import { LayoutControls } from "./_components/header/layout-controls";
 import { SearchDialog } from "./_components/header/search-dialog";
 import { ThemeSwitcher } from "./_components/header/theme-switcher";
 
 export default async function Layout({ children }: Readonly<{ children: ReactNode }>) {
   const cookieStore = await cookies();
+  const sessionHandle = cookieStore.get(SESSION_COOKIE)?.value;
+  if (!sessionHandle || !(await hasActiveDashboardSession(sessionHandle, hasSession))) {
+    redirect("/auth/v2/login");
+  }
+
+  const account = await currentCustomer(sessionHandle);
+  if (account.status === "unauthenticated") redirect("/auth/v2/login");
+  if (account.status === "unsupported") redirect("/unauthorized");
+  if (account.status === "unavailable") return <CurrentAccountUnavailable />;
+
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
   const [variant, collapsible] = await Promise.all([
     getPreference("sidebar_variant"),
@@ -33,7 +43,11 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         } as React.CSSProperties
       }
     >
-      <AppSidebar variant={variant} collapsible={collapsible} />
+      <AppSidebar
+        variant={variant}
+        collapsible={collapsible}
+        user={{ name: account.customer.label, detail: "Current company account" }}
+      />
       <SidebarInset
         className={cn(
           "[html[data-content-layout=centered]_&>*]:mx-auto",
@@ -48,7 +62,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
           className={cn(
             "flex h-12 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12",
             // Handle sticky navbar style with conditional classes so blur, background, z-index, and rounded corners remain consistent across all SidebarVariant layouts.
-            "[html[data-navbar-style=sticky]_&]:sticky [html[data-navbar-style=sticky]_&]:top-0 [html[data-navbar-style=sticky]_&]:z-50 [html[data-navbar-style=sticky]_&]:overflow-hidden [html[data-navbar-style=sticky]_&]:rounded-t-[inherit] [html[data-navbar-style=sticky]_&]:bg-background/50 [html[data-navbar-style=sticky]_&]:backdrop-blur-md",
+            "[html[data-navbar-style=sticky]_&]:bg-background/50 [html[data-navbar-style=sticky]_&]:sticky [html[data-navbar-style=sticky]_&]:top-0 [html[data-navbar-style=sticky]_&]:z-50 [html[data-navbar-style=sticky]_&]:overflow-hidden [html[data-navbar-style=sticky]_&]:rounded-t-[inherit] [html[data-navbar-style=sticky]_&]:backdrop-blur-md",
           )}
         >
           <div className="flex w-full items-center justify-between px-4 lg:px-6">
@@ -63,8 +77,6 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
             <div className="flex items-center gap-2">
               <LayoutControls />
               <ThemeSwitcher />
-              <GitHubRepositoriesMenu />
-              <AccountSwitcher users={users} />
             </div>
           </div>
         </header>
@@ -74,5 +86,18 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         </div>
       </SidebarInset>
     </SidebarProvider>
+  );
+}
+
+function CurrentAccountUnavailable() {
+  return (
+    <main className="flex min-h-screen items-center justify-center p-6">
+      <section className="bg-card text-card-foreground w-full max-w-lg rounded-lg border p-6">
+        <h1 className="text-lg font-semibold">Account details unavailable</h1>
+        <p className="text-muted-foreground mt-2 text-sm">
+          The dashboard could not verify the current company account. Refresh this page to try again.
+        </p>
+      </section>
+    </main>
   );
 }

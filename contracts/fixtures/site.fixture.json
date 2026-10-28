@@ -7,7 +7,10 @@
     "siteEngineerGrantId": "60000000-0000-0000-0000-000000000001",
     "ncrEventId": "70000000-0000-0000-0000-000000000005",
     "acceptedQuantityId": "80000000-0000-0000-0000-000000000001",
-    "otherFileId": "90000000-0000-0000-0000-000000000099"
+    "otherFileId": "90000000-0000-0000-0000-000000000099",
+    "rejectedDrawingId": "20000000-0000-0000-0000-000000000098",
+    "drawingReviewId": "21000000-0000-0000-0000-000000000001",
+    "revisedDrawingId": "20000000-0000-0000-0000-000000000099"
   },
   "provenance": {
     "tasks": [
@@ -200,7 +203,7 @@
         "companyId": "03000000-0000-0000-0000-000000000001",
         "roleId": "resident-engineer",
         "permissionIds": [
-          "site.ir.assign"
+          "site.ir.claim"
         ],
         "scope": {
           "kind": "contract",
@@ -221,6 +224,21 @@
             "closeable"
           ]
         },
+        "effectiveFrom": "2026-01-01T00:00:00+02:00",
+        "effectiveUntil": "2027-01-01T00:00:00+02:00",
+        "grantorCustomerUserId": "50000000-0000-0000-0000-000000000004",
+        "grantVersion": 1,
+        "recordVersion": 1,
+        "status": "revoked"
+      },
+      {
+        "id": "60000000-0000-0000-0000-000000000006",
+        "customerUserId": "50000000-0000-0000-0000-000000000002",
+        "companyId": "03000000-0000-0000-0000-000000000001",
+        "roleId": "execution-site-engineer",
+        "permissionIds": ["site.ir.claim"],
+        "scope": { "kind": "contract", "projectId": "01000000-0000-0000-0000-000000000001", "contractId": "10000000-0000-0000-0000-000000000001" },
+        "restrictions": { "disciplines": ["Structural"], "phases": ["Execution"], "recordStates": ["draft", "assigned", "submitted", "closeable"] },
         "effectiveFrom": "2026-01-01T00:00:00+02:00",
         "effectiveUntil": "2027-01-01T00:00:00+02:00",
         "grantorCustomerUserId": "50000000-0000-0000-0000-000000000004",
@@ -3202,11 +3220,11 @@
         "BA-E15 AC4 (denied)"
       ],
       "inputs": {
-        "actorId": "50000000-0000-0000-0000-000000000003",
-        "grantId": "60000000-0000-0000-0000-000000000003",
+        "actorId": "50000000-0000-0000-0000-000000000002",
+        "grantId": "60000000-0000-0000-0000-000000000006",
         "command": {
           "commandId": "72000000-0000-0000-0000-000000000006",
-          "commandType": "site.ir.assign",
+          "commandType": "site.ir.claim",
           "target": {
             "recordType": "inspection-request",
             "recordId": "30000000-0000-0000-0000-000000000007",

@@ -1,6 +1,10 @@
 # Shared contracts
 
-These files define versioned shared vocabulary and labelled synthetic fixtures. They do not complete PL-01 or authorise any phase workflow.
+These files define versioned shared vocabulary and labelled synthetic fixtures. The PL-01 inventory does not certify runtime behavior or owner acceptance, and the contracts do not authorise any phase workflow. The current public-contract index is nine OpenAPI documents with 128 aggregate operations; the older eight-document wording was stale.
+
+`coverage/pl-01-source-index.json` is a committed source snapshot of the approved 105-story, 436-criterion, 26-decision, 75-task, 10-gate handoff inventory. `coverage/pl-01-coverage.json` is its conservative requirements-to-evidence map. Its 66 partial criteria cite exact accepted synthetic assertions; 364 are missing, four unresolved, and two outside PL-01 contract scope. Every partial, missing, or unresolved criterion retains a specific gap. Eleven baseline evidence records remain pinned to their original accepted revision; the added Controlled Evidence record separately pins the accepted `085fb04733caabc55e8a9dd9b52336cb5c4a9d98` revision, both semantic and fixture schemas, fixture, test and verification hashes. The two criteria citing both old workflow and new Controlled Evidence proof retain their legacy criterion-level `evidenceRevision` marker; each evidence record's own revision is authoritative. The 18 Controlled Evidence criterion mappings remain proposed pending Seaf's review of this exact refresh. Broader accepted recovery/hold proof is explicitly awaiting criterion mapping. The validator checks source IDs and text, exact per-evidence revision/artifact/assertion locators, decision-link authority, bounded residual next work, gap ownership, and map drift while explicitly refusing to infer provider/runtime behavior or owner acceptance. `docs/contracts/shared-entity-map.mmd` is a conceptual ownership and reference map with partial definitions, not an implemented database ERD.
+
+`controlled-evidence/v1` is an additive internal contract for immutable project/contract FileVersion metadata, issue-time manifests and exact source/derivative/PDF associations. It composes `workflow-common/v1` `EvidenceRef` and `ScopeRef`; business modules retain lifecycle, issue, approval, signature and field-use ownership. Closed public selectors carry an application file ID, exact file-version ID, action, request kind, registered asset ID and CAD view ID when needed. Synthetic trusted facts use the accepted session/read and actor/grant/appointment contracts with current linked-record action permission; the evaluator returns a closed safe DTO without storage keys, URLs, provider identifiers or internal authorization evidence. This contract does not select storage, Autodesk, access-link, event-recipient or provider protocols. `specs/019-controlled-evidence-contracts/coverage-proposal.md` is explicitly proposed and awaiting owner review; it does not alter the frozen accepted PL-01 evidence catalog.
 
 Foundation compatibility is explicit: `foundation-scope-grant-v1.schema.json` preserves the accepted project-only grant contract at `scope-grant/v1`; `fixture-manifest.schema.json` and `foundation-access.fixture.json` remain on that legacy fixture-only contract. `scope-grant.schema.json` is the single canonical v2 grant contract, used only by `identity-project-fixture.schema.json` and `identity-project-access.fixture.json`.
 
@@ -24,6 +28,106 @@ grant decision; both emit no new effects in this fixture. It does not implement
 JWT/SQL transactions, token delivery, protected-administrator approval,
 Communications adaptation or runtime concurrency.
 
+`session-protected-admin/v1` is additive and internal. Trusted synthetic adapter
+facts bind a public UUID principal through explicit one-to-one person/company
+mappings to one versioned session, a purpose-specific validation classification,
+an explicitly accepted policy version, and a supplied clock. A policy revision
+can keep an older evidence version accepted without silently logging out every
+session. The bridge derives the accepted `/me` response from the mapped current
+identity at its existing fixture/schema seam, calls the accepted project-read
+predicate on current grant/appointment snapshots, and calls the accepted
+`deriveCapabilityDecision` with current account, delegation, approver-authority,
+fresh-proof, exact-intent and duty-lineage facts. A caller's `fresh`, `approved`,
+or duty hint cannot supply these facts. Protected commits re-evaluate current
+source versions; completed retries use a separately supplied current disclosure
+session and return the stored result without repeating effects or first-execution
+proof checks. Supplied trusted logout, reset and containment sources invalidate
+only their exact authorised sessions and produce matching audit/outbox/receipt
+records. Reset/containment source issuance is not implemented. No public
+operation, JWT cryptography, credential login, refresh, cookie/CSRF,
+logout-family, approval-issuance, database-race, or production timing policy is
+selected. `specs/016-session-protected-admin-contracts/spec.md` contains the
+source-linked acceptance matrix and fixture-to-guard mapping.
+
+`company-verification-recovery/v1` is separately additive and company-scoped.
+It records distinct company/person/mandate evidence claims with exact protected
+source/version/checksum pins, a separately verified destination, case and
+evidence fingerprints, and trusted-human verifier/approver independence. A
+review records the verifier's authority at review time; decision and first
+execution recheck current, exact company/purpose approver and executor authority.
+The synthetic evaluator distinguishes creating a uniquely verified
+Owner/Consultant/Contractor record from matching a verified existing company,
+then proves first-admin activation, same-person recovery, named
+replacement, targeted emergency containment and independently approved hold
+release. Case, evidence and committed-outcome disclosure require current scoped
+permissions. Safe reason codes and closed public schemas keep evidence contents,
+credentials and private free text out of audit, events and HTTP responses.
+An applied effect, not an invented grant, is projected into the accepted
+ordinary-invitation predicate. Completed replay returns a stored outcome only
+after disclosure checks; it emits no second mutation. The synthetic CAS helper
+checks stale/forged effects but is not SQL locking or runtime concurrency proof.
+The fixture's exact initial administration set contains only
+`invite-company-user`; this is a bounded capability proof, not a complete
+first-administrator entitlement catalogue or a business grant.
+Hold facts remain independent of case closure, expiry or overdue review. The
+contract states invalidation obligations for Next.js sessions, API refresh and
+reset/recovery paths and unsafe pending activations; it implements none of them.
+No production staffing, proof source, retention, expiry, response target,
+JWT/session or provider values are selected, and company-event Communications
+consumption/delivery remains separate.
+
+`first-administrator/v1` is a separate additive profile/case flow. It binds a
+closed, versioned profile's company, named recipient, capabilities, delegable
+administrative capabilities and exact company/project/tender/contract scopes
+through mandate, reviewed material evidence, approval and acceptance,
+activation effect, audit/outbox and stored replay. It proves supplied-fact
+decisions for company account administration, staff nomination, Owner
+organisation registration, Owner project-role delegation, protected
+administrative delegation and billing delegation. Scoped role changes use the
+accepted access-delegation eligibility decision. No default package or
+universal “Company Administrator” role exists. Project content and construction
+decisions remain denied unless separately authorised by their own contracts;
+record-specific separation of duties still wins. This synthetic slice leaves
+live JWT/session, subscription-expiry and detailed protected-change,
+appointment/departure/reassignment behaviour unresolved.
+
+`company-event-notification/v1` is an additive internal adapter, not a generic
+recipient engine or public transport. It consumes exact committed source effects
+from Access Delegation, Company Recovery, First Administrator and
+Session/Protected Administration, preserving source type/version/body and
+producer-qualified identity while projecting only an allowlisted event type and
+notice kind. The committed access-grant and company-access examples enter distinct unresolved
+routes because their company notice purpose, recipients and channels are not yet
+approved; they create no notice or successful checkpoint. Supplied, versioned
+route/recipient/destination facts are
+checked independently from historical provenance. A checkpoint identifies the
+`company-notification/v1` consumer, producer-qualified event and event version,
+source fingerprint, and route ID/version; `processed` means its logical notice
+was materialized, not that an external channel delivered. Missing/conflicting
+route facts stay recoverable and unacknowledged; a known route can persist while
+another required route remains unresolved. Current revocation leaves historical
+notices intact while list/count/digest/open and channel retry recheck exact
+recipient and purpose facts. Attachments are denied because this slice carries
+no file access proof. A held person may receive a minimal
+security warning at a supplied verified safe destination without private-case
+disclosure or restored authority. Logical notices, route/version checkpoints and
+channel attempts are separate; in-app persistence, provider acceptance,
+evidenced delivery and uncertainty are not interchangeable. Accepted/delivered
+states require separate synthetic evidence bound to the exact attempt. An
+uncertain email attempt needs a supplied, exact reconciliation before any retry.
+This does not
+select recipient matrices, templates, destination-verification workflow,
+providers, retry/lease/retention/replay policy, transactions or runtime
+authorisation. See `specs/017-company-event-notification-contracts/`.
+
+`audit-event/v1` is an additive PL-06 candidate shape for committed scoped-access
+grant issue and revocation events. It requires actor, organisation, role, IP,
+server-recorded time, scope, record versions and the recorded decision. Its
+synthetic fixture checks the issue-to-revocation version chain. This does not
+implement runtime persistence, a public audit-export permission or route,
+retention rules, or legal signature behavior; Seaf review remains open. See
+`specs/101-shared-audit-event-contracts/`.
+
 The canonical slice models Company, one-company CustomerUser, distinct PlatformPrincipal, Role, Permission, opaque Session reference, Project Owner/creator/version data, and foreign appointment/tender/contract references. A grant always declares an explicit Company, Project, Tender or Contract scope and complete discipline/phase/record-state restrictions. Missing scope is never represented as broad access. Exact record-state codes, lifecycle policy, and settings defaults remain for later contracts; the fixture's Egypt values are examples.
 
 `validate-contracts.mjs` compiles every declared schema and validates both suites. It checks references and derives the fixture's limited read outcomes and visible IDs/counts/source references from complete grants and foreign facts. The two mutation examples are labelled contract-only. It is not a JWT, SQL or production authorization engine, and fixture checks are not proof of runtime enforcement. Fixtures use no real people, company data, credentials, commercial values, or provider data.
@@ -43,13 +147,13 @@ non-human deadline and breach facts. It carries evaluation provenance, exact
 source business version/scope/times and causation, without fictional human role
 or grant attribution. `communications.fixture.json` consumes the validated Site
 fixture and copies its human-v2 example with the complete evidence pin. It holds
-recipient-free intents, a supplied synthetic Resident Engineer route and private
+recipient-free intents, a supplied synthetic Consultant Site Engineer route and private
 named notice, plus unresolved Owner routes that cannot yield a recipient. Current
 Site facts and operation time control the modeled access projections; notice
 read state does not complete its source action. The persisted notice has a
 causal timestamp, and a current grant may retain historical read access after
 source completion while the pending prompt is suppressed. The prompt requires
-the supplied Resident Engineer's `site.ir.assign` capability for this example;
+the currently assigned Consultant Site Engineer's `site.ir.claim` capability for this example;
 it does not authorize or execute that Site command. Ambiguous active assignments
 fail validation. Stable notice/channel/attempt
 identities and separate Reporting/Communications checkpoints distinguish in-app
@@ -90,10 +194,11 @@ and remaining source/runtime gaps.
 
 `openapi/v1.yaml` is the aggregate public description: it retains health,
 `/me`, and project reads and references every phase and access-delegation
-operation. The integration validator bundles all seven public documents,
+operation. The integration validator bundles all eight public documents,
 checks each standalone path, operation, request and response against the
 aggregate, and rejects duplicate operation IDs or public storage pins. The
-aggregate contains 53 operations: the accepted 49 plus four access-delegation
-operations. Standalone documents remain separately linted.
+aggregate contains the accepted prior operations plus four access-delegation and
+13 company-verification/recovery operations. Standalone documents remain
+separately linted.
 
-Use Node 22 or later, run `npm ci --ignore-scripts --prefix contracts`, then run `npm run lint:openapi --prefix contracts`, `node contracts/scripts/validate-access-delegation.mjs`, `node contracts/scripts/validate-workflow-common.mjs`, `node contracts/scripts/validate-contracts.mjs`, `node contracts/scripts/validate-phase-integration.mjs`, and `node --test contracts/scripts/validate-contracts.test.mjs`. The master entrypoints register the shared suite, access delegation, all five phase suites, and the all-five integration suite; schema discovery is flat and duplicate `$id` values fail. `@redocly/cli` is pinned at `2.69.0` after verifying its Node `>=22.12.0 || >=20.19.0 <21.0.0` metadata against this repository's Node 22 runtime.
+Use Node 22 or later, run `npm ci --ignore-scripts --prefix contracts`, then run `npm run lint:openapi --prefix contracts`, `node contracts/scripts/validate-access-delegation.mjs`, `node contracts/scripts/validate-session-protected-admin.mjs`, `node contracts/scripts/validate-workflow-common.mjs`, `node contracts/scripts/validate-contracts.mjs`, `node contracts/scripts/validate-phase-integration.mjs`, and `node --test contracts/scripts/validate-contracts.test.mjs`. The master entrypoints register the shared suite, access delegation, session/protected administration, all five phase suites, and the all-five integration suite; schema discovery is flat and duplicate `$id` values fail. `@redocly/cli` is pinned at `2.69.0` after verifying its Node `>=22.12.0 || >=20.19.0 <21.0.0` metadata against this repository's Node 22 runtime.

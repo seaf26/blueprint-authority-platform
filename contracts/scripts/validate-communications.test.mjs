@@ -51,9 +51,9 @@ test("actual Site producer mutations of ID, version and timing remain Site-valid
   ]) assert.ok(errorsFor(null, mutateSource).some((error) => error.includes("source/site")));
 });
 
-test("supplied routes produce an overdue Resident Engineer intent and leave Owner delivery unresolved", () => {
+test("supplied routes notify the assigned Consultant Site Engineer and leave Owner delivery unresolved", () => {
   const f = fixture();
-  assert.deepEqual(f.notices.map((notice) => notice.recipientId), ["50000000-0000-0000-0000-000000000003"]);
+  assert.deepEqual(f.notices.map((notice) => notice.recipientId), ["50000000-0000-0000-0000-000000000002"]);
   assert.equal(f.intents.length, 3);
   assert.equal(f.intents[0].requiredAction, "review-overdue-ir");
   assert.equal(f.intents[0].dueAt, site().facts.inspectionClocks.find((clock) => clock.status === "overdue").escalationDueAt);
@@ -75,9 +75,9 @@ test("a logical notice cannot precede its recorded source event", () => {
   assert.ok(errorsFor((f) => { f.notices[0].persistedAt = "2026-10-23T09:59:59+03:00"; }).some((error) => error.includes("persistedAt")));
 });
 
-test("a revoked earlier grant does not mask an independent current Resident Engineer grant", () => {
+test("a revoked earlier grant does not mask an independent current Consultant Site Engineer grant", () => {
   const errors = errorsFor(null, (source) => {
-    const revoked = structuredClone(source.facts.grants.find((item) => item.roleId === "resident-engineer"));
+    const revoked = structuredClone(source.facts.grants.find((item) => item.status === "active" && item.permissionIds.includes("site.ir.claim")));
     revoked.id = "60000000-0000-0000-0000-000000000099";
     revoked.status = "revoked";
     source.facts.grants.unshift(revoked);
@@ -136,7 +136,7 @@ test("reading a persisted notice cannot complete or suppress its separate source
 test("later completion suppresses the old action and current access conceals its notice", () => {
   const errors = errorsFor((f) => {
     f.notices[0].actionState = "suppressed";
-    for (const item of f.accessCases.filter((entry) => entry.actorId.endsWith("000003"))) {
+    for (const item of f.accessCases.filter((entry) => entry.actorId.endsWith("000002"))) {
       item.expected = "denied";
       if (item.operation === "send") item.declaredResult = { noticeIds: [] };
       if (item.operation === "open") item.declaredResult = { sourceRefs: [], requiredActions: [], dueAts: [] };
@@ -158,7 +158,7 @@ test("completed source remains historical when a current grant includes its acce
     open.declaredResult.dueAts = [];
   }, null, (current) => {
     current.facts.records.find((record) => record.ref.recordId.endsWith("000010")).state = "accepted";
-    const accepted = structuredClone(current.facts.grants.find((item) => item.roleId === "resident-engineer"));
+    const accepted = structuredClone(current.facts.grants.find((item) => item.status === "active" && item.permissionIds.includes("site.ir.claim")));
     accepted.id = "60000000-0000-0000-0000-000000000099";
     accepted.restrictions.recordStates = ["accepted"];
     current.facts.grants.push(accepted);
@@ -175,7 +175,7 @@ test("irrelevant permission suppresses a current review prompt without concealin
     const open = f.accessCases.find((item) => item.operation === "open");
     open.declaredResult.requiredActions = [];
     open.declaredResult.dueAts = [];
-  }, null, (current) => { current.facts.grants.find((item) => item.roleId === "resident-engineer").permissionIds = ["site.ncr.close"]; });
+  }, null, (current) => { current.facts.grants.find((item) => item.status === "active" && item.permissionIds.includes("site.ir.claim")).permissionIds = ["site.ncr.close"]; });
   assert.deepEqual(errors, []);
 });
 
@@ -202,7 +202,7 @@ test("later reassignment suppresses the previous pending request while a readabl
   assert.deepEqual(errors, []);
 });
 
-test("Resident Engineer source read survives removal of an inspector assignment while action is suppressed", () => {
+test("Consultant Site Engineer source read survives removal of an inspector assignment while action is suppressed", () => {
   const errors = errorsFor((f) => {
     f.notices[0].actionState = "suppressed";
     const send = f.accessCases.find((item) => item.operation === "send");
@@ -248,7 +248,7 @@ test("Reporting progress is independent of Communications progress", () => {
 
 test("current revocation and wrong contract scope remove notice visibility without an invented read duty", () => {
   for (const mutateCurrent of [
-    (source) => { source.facts.grants.find((item) => item.roleId === "resident-engineer").status = "revoked"; },
-    (source) => { source.facts.grants.find((item) => item.roleId === "resident-engineer").scope.contractId = "10000000-0000-0000-0000-000000000099"; },
+    (source) => { source.facts.grants.find((item) => item.status === "active" && item.permissionIds.includes("site.ir.claim")).status = "revoked"; },
+    (source) => { source.facts.grants.find((item) => item.status === "active" && item.permissionIds.includes("site.ir.claim")).scope.contractId = "10000000-0000-0000-0000-000000000099"; },
   ]) assert.ok(errorsFor(null, null, mutateCurrent).some((error) => error.includes("accessCases")));
 });

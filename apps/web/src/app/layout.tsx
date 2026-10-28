@@ -43,10 +43,11 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <body className={`${fontVars} min-h-screen antialiased`}>
         <TooltipProvider>
           <PreferencesStoreProvider initialValues={PREFERENCE_DEFAULTS}>
-            <div className="border-b bg-muted px-4 py-2 text-center text-muted-foreground text-sm" role="status">
-              Foundation preview: dashboard people, projects, metrics, and messages are synthetic template samples.
-              Sign-in and live data are unavailable.
-            </div>
+            {process.env.NODE_ENV === "development" ? (
+              <div className="border-b bg-muted px-4 py-2 text-center text-muted-foreground text-sm" role="status">
+                Local preview: sign-in is connected to the local API. Some dashboard sample content is synthetic.
+              </div>
+            ) : null}
             {children}
             <Toaster />
           </PreferencesStoreProvider>

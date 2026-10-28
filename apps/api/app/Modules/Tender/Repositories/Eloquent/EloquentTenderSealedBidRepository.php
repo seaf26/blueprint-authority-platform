@@ -1,0 +1,264 @@
+<?php
+
+namespace App\Modules\Tender\Repositories\Eloquent;
+
+use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
+use App\Modules\Tender\Repositories\Contracts\TenderSealedBidRepository;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+final class EloquentTenderSealedBidRepository implements TenderSealedBidRepository
+{
+    /** @return array<string,mixed>|null */
+    public function packageForUpdate(string $tenderId): ?array
+    {
+        $row = DB::table('tender_packages')->where('id', $tenderId)->lockForUpdate()->first();
+
+        return $row === null ? null : (array) $row;
+    }
+
+    /** @return array<string,mixed>|null */
+    public function packageById(string $tenderId): ?array
+    {
+        $row = DB::table('tender_packages')->where('id', $tenderId)->first();
+
+        return $row === null ? null : (array) $row;
+    }
+
+    /** @return array<string,mixed>|null */
+    public function commandForUpdate(string $commandId): ?array
+    {
+        $row = DB::table('tender_sealed_bids')->where('command_id', $commandId)->lockForUpdate()->first();
+
+        return $row === null ? null : (array) $row;
+    }
+
+    /** @return array<string,mixed>|null */
+    public function bidForCompanyForUpdate(string $tenderId, string $companyId): ?array
+    {
+        $row = DB::table('tender_sealed_bids')->where('tender_package_id', $tenderId)->where('company_id', $companyId)->lockForUpdate()->first();
+
+        return $row === null ? null : (array) $row;
+    }
+
+    /** @return array<string,mixed>|null */
+    public function draftForCompanyForUpdate(string $tenderId, string $companyId): ?array
+    {
+        $row = DB::table('tender_bid_drafts')->where('tender_package_id', $tenderId)->where('company_id', $companyId)->lockForUpdate()->first();
+
+        return $row === null ? null : (array) $row;
+    }
+
+    /** @return array<string,mixed>|null */
+    public function draftForCompany(string $tenderId, string $companyId): ?array
+    {
+        $row = DB::table('tender_bid_drafts')->where('tender_package_id', $tenderId)->where('company_id', $companyId)->first();
+
+        return $row === null ? null : (array) $row;
+    }
+
+    /** @return array<string,mixed>|null */
+    public function bidForCompany(string $tenderId, string $companyId): ?array
+    {
+        $row = DB::table('tender_sealed_bids')->where('tender_package_id', $tenderId)->where('company_id', $companyId)->first();
+
+        return $row === null ? null : (array) $row;
+    }
+
+    /** @return array<string,array<string,mixed>> keyed by envelope */
+    public function draftEvidence(string $draftId): array
+    {
+        return DB::table('tender_bid_draft_evidence')->where('draft_id', $draftId)->get()
+            ->mapWithKeys(static fn (object $row): array => [$row->envelope => (array) $row])->all();
+    }
+
+    /** @param array<string,mixed> $facts
+     * @return array<string,mixed>
+     */
+    public function createDraft(array $facts): array
+    {
+        $at = now();
+        $draft = [
+            'id' => (string) Str::uuid(), 'tender_package_id' => $facts['tender_id'], 'project_id' => $facts['project_id'],
+            'company_id' => $facts['company_id'], 'registration_id' => $facts['registration_id'],
+            'created_by_customer_account_id' => $facts['actor_id'], 'package_business_version' => $facts['package_business_version'],
+            'status' => 'open', 'submitted_at' => null, 'created_at' => $at, 'updated_at' => $at,
+        ];
+        DB::table('tender_bid_drafts')->insert($draft);
+
+        return $draft;
+    }
+
+    /** @return array<string,array<string,mixed>> keyed by envelope */
+    public function draftEvidenceForUpdate(string $draftId): array
+    {
+        return DB::table('tender_bid_draft_evidence')->where('draft_id', $draftId)->lockForUpdate()->get()
+            ->mapWithKeys(static fn (object $row): array => [$row->envelope => (array) $row])->all();
+    }
+
+    public function financialEnvelopeForDraft(string $draftId): ?array
+    {
+        $row = DB::table('tender_bid_draft_financial_envelopes')->where('draft_id', $draftId)->first();
+
+        return $row === null ? null : (array) $row;
+    }
+
+    public function financialEnvelopeForDraftForUpdate(string $draftId): ?array
+    {
+        $row = DB::table('tender_bid_draft_financial_envelopes')->where('draft_id', $draftId)->lockForUpdate()->first();
+
+        return $row === null ? null : (array) $row;
+    }
+
+    public function recordFinancialDraftEnvelope(array $facts): array
+    {
+        $at = now();
+        $row = [
+            'id' => (string) Str::uuid(), 'draft_id' => $facts['draft_id'], 'tender_package_id' => $facts['tender_id'],
+            'project_id' => $facts['project_id'], 'company_id' => $facts['company_id'], 'registration_id' => $facts['registration_id'],
+            'created_by_customer_account_id' => $facts['actor_id'], 'command_id' => $facts['command_id'],
+            'content_sha256' => $facts['content_sha256'], 'ciphertext' => $facts['ciphertext'], 'nonce' => $facts['nonce'], 'authentication_tag' => $facts['authentication_tag'], 'created_at' => $at,
+        ];
+        DB::table('tender_bid_draft_financial_envelopes')->insert($row);
+        DB::table('tender_package_audits')->insert([
+            'id' => (string) Str::uuid(), 'action' => 'tender.bid.financial-envelope-upload', 'actor_customer_account_id' => $facts['actor_id'],
+            'company_id' => $facts['company_id'], 'project_id' => $facts['project_id'], 'tender_package_id' => $facts['tender_id'],
+            'metadata' => json_encode(['draftId' => $facts['draft_id'], 'financialEnvelopeId' => $row['id']], JSON_THROW_ON_ERROR),
+            'occurred_at' => $at, 'created_at' => $at,
+        ]);
+        $eventId = (string) Str::uuid();
+        DB::table('outbox_messages')->insert([
+            'id' => (string) Str::uuid(), 'event_id' => $eventId, 'event_type' => 'workflow.transition.committed', 'schema_version' => 2,
+            'aggregate_type' => 'tender.bid-draft', 'aggregate_id' => $facts['draft_id'],
+            'payload' => json_encode([
+                'eventId' => $eventId, 'eventType' => 'workflow.transition.committed', 'schemaVersion' => 2,
+                'producer' => ['name' => 'tender', 'version' => '1.0.0'],
+                'source' => ['recordType' => 'tender.bid-draft', 'recordId' => $facts['draft_id'], 'businessVersion' => 1],
+                'scope' => ['projectId' => $facts['project_id'], 'companyId' => $facts['company_id'], 'tenderId' => $facts['tender_id']],
+                'occurredAt' => $at->toISOString(), 'recordedAt' => $at->toISOString(),
+                'attribution' => ['actorId' => $facts['actor_id'], 'organisationId' => $facts['company_id'], 'roleReference' => 'contractor-estimator'],
+                'correlationId' => (string) Str::uuid(), 'causationId' => $facts['command_id'],
+                'payload' => ['kind' => 'workflow-transition', 'transition' => 'tender.bid.financial-envelope-upload', 'result' => ['recordType' => 'tender.bid-draft', 'recordId' => $facts['draft_id'], 'businessVersion' => 1]],
+            ], JSON_THROW_ON_ERROR),
+            'occurred_at' => $at, 'created_at' => $at,
+        ]);
+
+        return $row;
+    }
+
+    public function recordDraftEvidence(
+        string $draftId,
+        string $envelope,
+        string $actorId,
+        string $companyId,
+        string $projectId,
+        string $tenderId,
+        string $commandId,
+        FileVersionMetadata $metadata,
+    ): void {
+        $at = now();
+        DB::table('tender_bid_draft_evidence')->insert([
+            'id' => (string) Str::uuid(), 'draft_id' => $draftId, 'file_version_id' => $metadata->id,
+            'envelope' => $envelope, 'command_id' => $commandId,
+            'evidence_ref' => json_encode($metadata->evidenceRef, JSON_THROW_ON_ERROR), 'created_at' => $at,
+        ]);
+        DB::table('tender_package_audits')->insert([
+            'id' => (string) Str::uuid(), 'action' => 'tender.bid.evidence-upload', 'actor_customer_account_id' => $actorId,
+            'company_id' => $companyId, 'project_id' => $projectId, 'tender_package_id' => $tenderId,
+            'metadata' => json_encode(['draftId' => $draftId, 'envelope' => $envelope, 'evidenceRef' => $metadata->evidenceRef], JSON_THROW_ON_ERROR),
+            'occurred_at' => $at, 'created_at' => $at,
+        ]);
+        $eventId = (string) Str::uuid();
+        DB::table('outbox_messages')->insert([
+            'id' => (string) Str::uuid(), 'event_id' => $eventId, 'event_type' => 'workflow.transition.committed', 'schema_version' => 2,
+            'aggregate_type' => 'tender.bid-draft', 'aggregate_id' => $draftId,
+            'payload' => json_encode([
+                'eventId' => $eventId, 'eventType' => 'workflow.transition.committed', 'schemaVersion' => 2,
+                'producer' => ['name' => 'tender', 'version' => '1.0.0'],
+                'source' => ['recordType' => 'tender.bid-draft', 'recordId' => $draftId, 'businessVersion' => 1],
+                'scope' => ['projectId' => $projectId, 'companyId' => $companyId, 'tenderId' => $tenderId],
+                'occurredAt' => $at->toISOString(), 'recordedAt' => $at->toISOString(),
+                'attribution' => ['actorId' => $actorId, 'organisationId' => $companyId, 'roleReference' => 'contractor-estimator'],
+                'correlationId' => (string) Str::uuid(), 'causationId' => $commandId,
+                'payload' => ['kind' => 'workflow-transition', 'transition' => 'tender.bid.evidence-upload', 'result' => ['recordType' => 'tender.bid-draft', 'recordId' => $draftId, 'businessVersion' => 1], 'evidenceRefs' => [$metadata->evidenceRef], 'envelope' => $envelope],
+            ], JSON_THROW_ON_ERROR),
+            'occurred_at' => $at, 'created_at' => $at,
+        ]);
+    }
+
+    public function bidEvidenceForCompany(string $tenderId, string $projectId, string $companyId, array $fileVersionIds): array
+    {
+        $rows = DB::table('controlled_file_versions')
+            ->whereIn('file_version_id', $fileVersionIds)
+            ->where('project_id', $projectId)
+            ->where('scope_company_id', $companyId)
+            ->where('scope_tender_id', $tenderId)
+            ->where('lifecycle', 'original')
+            ->whereNull('replaces_file_version_id')
+            ->get(['file_version_id', 'file_id', 'object_version_id', 'checksum_sha256', 'project_id', 'scope_company_id', 'scope_tender_id', 'owning_record_type', 'owning_record_id', 'owning_business_version']);
+        $pins = [];
+        foreach ($rows as $row) {
+            $pin = (array) $row;
+            $id = (string) $row->file_version_id;
+            $pin['evidence_ref'] = [
+                'fileVersionId' => $id,
+                'fileId' => $pin['file_id'],
+                'objectVersionId' => $pin['object_version_id'],
+                'checksumSha256' => $pin['checksum_sha256'],
+                'scope' => ['projectId' => $pin['project_id'], 'tenderId' => $pin['scope_tender_id'], 'companyId' => $pin['scope_company_id']],
+                'owningBusinessVersion' => ['recordType' => $pin['owning_record_type'], 'recordId' => $pin['owning_record_id'], 'businessVersion' => (int) $pin['owning_business_version']],
+            ];
+
+            $pins[$id] = $pin;
+        }
+
+        return $pins;
+    }
+
+    public function record(array $facts, array $evidence): array
+    {
+        $at = now()->startOfSecond();
+        $bidId = $evidence['draft_id'];
+        $result = ['record_type' => 'tender.bid', 'record_id' => $bidId, 'business_version' => 1, 'server_received_at' => $at->toISOString()];
+        DB::table('tender_sealed_bids')->insert([
+            'id' => $bidId, 'tender_package_id' => $facts['tender_id'], 'project_id' => $facts['project_id'],
+            'company_id' => $facts['company_id'], 'registration_id' => $facts['registration_id'], 'financial_envelope_id' => $evidence['financial_envelope_id'],
+            'submitted_by_customer_account_id' => $facts['actor_id'], 'package_business_version' => $facts['package_business_version'],
+            'business_version' => 1, 'record_version' => 1, 'server_received_at' => $at,
+            'command_id' => $facts['command_id'], 'command_fingerprint' => $facts['fingerprint'], 'created_at' => $at, 'updated_at' => $at,
+        ]);
+        foreach (['technical' => $evidence['technical_file_version_id']] as $envelope => $fileVersionId) {
+            $pin = $evidence['pins'][$fileVersionId];
+            DB::table('tender_sealed_bid_evidence')->insert([
+                'id' => (string) Str::uuid(), 'sealed_bid_id' => $bidId, 'file_version_id' => $fileVersionId,
+                'envelope' => $envelope, 'evidence_ref' => json_encode($pin['evidence_ref'], JSON_THROW_ON_ERROR), 'created_at' => $at,
+            ]);
+        }
+        DB::table('tender_bid_drafts')->where('id', $bidId)->update(['status' => 'submitted', 'submitted_at' => $at, 'updated_at' => $at]);
+        DB::table('tender_package_audits')->insert([
+            'id' => (string) Str::uuid(), 'action' => 'tender.bid.submit', 'actor_customer_account_id' => $facts['actor_id'],
+            'company_id' => $facts['company_id'], 'project_id' => $facts['project_id'], 'tender_package_id' => $facts['tender_id'],
+            'metadata' => json_encode(['sealedBidRef' => $result, 'packageBusinessVersion' => $facts['package_business_version'], 'serverReceivedAt' => $at->toISOString()], JSON_THROW_ON_ERROR),
+            'occurred_at' => $at, 'created_at' => $at,
+        ]);
+        $eventId = (string) Str::uuid();
+        DB::table('outbox_messages')->insert([
+            'id' => (string) Str::uuid(), 'event_id' => $eventId, 'event_type' => 'workflow.transition.committed', 'schema_version' => 2,
+            'aggregate_type' => 'tender.bid', 'aggregate_id' => $bidId,
+            'payload' => json_encode([
+                'eventId' => $eventId, 'eventType' => 'workflow.transition.committed', 'schemaVersion' => 2,
+                'producer' => ['name' => 'tender', 'version' => '1.0.0'],
+                'source' => ['recordType' => 'tender.bid', 'recordId' => $bidId, 'businessVersion' => 1],
+                'scope' => ['projectId' => $facts['project_id'], 'companyId' => $facts['company_id'], 'tenderId' => $facts['tender_id']],
+                'occurredAt' => $at->toISOString(), 'recordedAt' => $at->toISOString(),
+                'attribution' => ['actorId' => $facts['actor_id'], 'organisationId' => $facts['company_id'], 'roleReference' => $facts['role_reference']],
+                'correlationId' => (string) Str::uuid(), 'causationId' => $facts['command_id'],
+                'payload' => ['kind' => 'workflow-transition', 'transition' => 'tender.bid.submit', 'result' => $result,
+                    'evidenceRefs' => [$evidence['pins'][$evidence['technical_file_version_id']]['evidence_ref']]],
+            ], JSON_THROW_ON_ERROR),
+            'occurred_at' => $at, 'created_at' => $at,
+        ]);
+
+        return $result;
+    }
+}

@@ -142,36 +142,73 @@
       "additionalProperties": false
     },
     "DesignCommand": {
-      "allOf": [
-        {
-          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Command"
+      "type": "object",
+      "required": ["commandId", "commandType", "target", "expectedConcurrencyVersion", "businessVersion", "evidenceRefs"],
+      "properties": {
+        "commandId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "commandType": {
+          "enum": [
+            "design.drawing.register",
+            "design.revision.upload",
+            "design.transmittal.issue",
+            "design.transmittal.receive",
+            "design.comment.raise",
+            "design.comment.respond",
+            "design.comment.resolve",
+            "design.comment.close",
+            "design.comment.dispute",
+            "design.signoff.record",
+            "design.ceo.approve",
+            "design.ceo.reject",
+            "design.discipline.freeze",
+            "design.discipline.configure",
+            "design.dependency.record",
+            "design.discipline.unfreeze",
+            "design.concept.submit",
+            "design.concept.approve",
+            "design.evidence.export",
+            "design.drawing.submit"
+          ]
         },
+        "target": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+        "expectedConcurrencyVersion": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion" },
+        "businessVersion": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+        "evidenceRefs": { "type": "array", "items": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef" } },
+        "retryKey": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/OpaqueReference" },
+        "inputFingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "reviewerCustomerAccountIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" }
+        },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 2000, "pattern": "\\S" }
+      },
+      "allOf": [
+        { "if": { "properties": { "retryKey": {} }, "required": ["retryKey"] }, "then": { "properties": { "inputFingerprint": {} }, "required": ["inputFingerprint"] } },
+        { "if": { "properties": { "inputFingerprint": {} }, "required": ["inputFingerprint"] }, "then": { "properties": { "retryKey": {} }, "required": ["retryKey"] } },
+        { "if": { "properties": { "commandType": { "const": "design.transmittal.receive" } }, "required": ["commandType"] }, "then": { "required": ["reviewerCustomerAccountIds"], "properties": { "reviewerCustomerAccountIds": { "type": "array", "minItems": 1 } } }, "else": { "properties": { "reviewerCustomerAccountIds": false } } },
         {
-          "type": "object",
-          "properties": {
-            "commandType": {
-              "enum": [
-                "design.drawing.register",
-                "design.revision.upload",
-                "design.transmittal.issue",
-                "design.transmittal.receive",
-                "design.comment.raise",
-                "design.comment.resolve",
-                "design.comment.close",
-                "design.signoff.record",
-                "design.ceo.approve",
-                "design.ceo.reject",
-                "design.discipline.freeze",
-                "design.discipline.unfreeze",
-                "design.concept.submit",
-                "design.concept.approve",
-                "design.evidence.export",
-                "design.drawing.submit"
-              ]
+          "if": {
+            "properties": { "commandType": { "const": "design.discipline.unfreeze" } },
+            "required": ["commandType"]
+          },
+          "then": {
+            "required": ["reason"],
+            "properties": {
+              "reason": { "type": "string", "minLength": 1, "maxLength": 2000, "pattern": "\\S" },
+              "target": {
+                "type": "object",
+                "properties": {
+                  "recordType": { "const": "design.discipline-package" }
+                }
+              }
             }
-          }
+          },
+          "else": { "properties": { "reason": false } }
         }
-      ]
+      ],
+      "additionalProperties": false
     },
     "DesignResult": {
       "type": "object",
@@ -216,8 +253,10 @@
           "enum": [
             "design.transmittal.issued",
             "design.comment.raised",
+            "design.comment.responded",
             "design.comment.resolved",
             "design.comment.closed",
+            "design.comment.disputed",
             "design.signoff.recorded",
             "design.ceo.approved",
             "design.ceo.rejected",
@@ -272,6 +311,7 @@
                     "design.transmittal",
                     "design.comment",
                     "design.discipline-package",
+                    "design.dependency",
                     "design.concept"
                   ]
                 }
@@ -290,16 +330,20 @@
                   "enum": [
                     "design.transmittal.issue",
                     "design.comment.raise",
+                    "design.comment.respond",
                     "design.comment.resolve",
                     "design.comment.close",
+                    "design.comment.dispute",
                     "design.signoff.record",
                     "design.ceo.approve",
                     "design.ceo.reject",
                     "design.discipline.freeze",
+                    "design.discipline.configure",
                     "design.discipline.unfreeze",
                     "design.concept.approve",
                     "design.transmittal.receive",
-                    "design.drawing.submit"
+                    "design.drawing.submit",
+                    "design.dependency.record"
                   ]
                 }
               },
@@ -366,7 +410,8 @@
                     "design.review-transmittal",
                     "design.respond-comment",
                     "design.ceo-decision",
-                    "design.revise-rejected-drawing"
+                    "design.revise-rejected-drawing",
+                    "design.verify-comment"
                   ]
                 }
               },
@@ -710,11 +755,15 @@
         "commandType": {
           "enum": [
             "design.transmittal.issue",
+            "design.comment.raise",
+            "design.comment.respond",
             "design.comment.resolve",
             "design.comment.close",
+            "design.comment.dispute",
             "design.signoff.record",
             "design.ceo.approve",
             "design.discipline.freeze",
+            "design.discipline.unfreeze",
             "design.transmittal.receive",
             "design.drawing.submit",
             "design.ceo.reject"
@@ -728,6 +777,14 @@
         },
         "fileVersionIds": {
           "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+          }
+        },
+        "reviewerCustomerAccountIds": {
+          "type": "array",
+          "minItems": 1,
           "uniqueItems": true,
           "items": {
             "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
@@ -784,7 +841,31 @@
           "if": {
             "properties": {
               "commandType": {
-                "const": "design.ceo.reject"
+                "const": "design.discipline.unfreeze"
+              }
+            },
+            "required": [
+              "commandType"
+            ]
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "type": "object",
+                "properties": {
+                  "recordType": {
+                    "const": "design.discipline-package"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "commandType": {
+                "enum": ["design.ceo.reject", "design.discipline.unfreeze"]
               }
             },
             "required": [
@@ -807,6 +888,38 @@
           "else": {
             "properties": {
               "reason": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "commandType": {
+                "const": "design.transmittal.receive"
+              }
+            },
+            "required": [
+              "commandType"
+            ]
+          },
+          "then": {
+            "required": [
+              "reviewerCustomerAccountIds"
+            ],
+            "properties": {
+              "reviewerCustomerAccountIds": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "reviewerCustomerAccountIds": false
             }
           }
         }
@@ -839,6 +952,32 @@
         "issuedTransmittalNumber": {
           "type": "string",
           "minLength": 1
+        },
+        "receipt": {
+          "type": "object",
+          "required": [
+            "status",
+            "receivedAt",
+            "assignedReviewerCustomerAccountIds"
+          ],
+          "properties": {
+            "status": {
+              "const": "under-review"
+            },
+            "receivedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "assignedReviewerCustomerAccountIds": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              }
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
@@ -944,6 +1083,56 @@
             "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
           }
         }
+      },
+      "additionalProperties": false
+    },
+    "DesignReceiptInboxItem": {
+      "type": "object",
+      "required": [
+        "transmittalId",
+        "projectId",
+        "issueNumber",
+        "sentAt",
+        "sourceBusinessVersion",
+        "expectedConcurrencyVersion",
+        "coverLetterFileVersionId",
+        "includedRevisions"
+      ],
+      "properties": {
+        "transmittalId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "projectId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "issueNumber": { "type": "string", "minLength": 1 },
+        "sentAt": { "type": "string", "format": "date-time" },
+        "sourceBusinessVersion": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion" },
+        "expectedConcurrencyVersion": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion" },
+        "coverLetterFileVersionId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "includedRevisions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/DesignReceiptRevisionReference" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignReceiptRevisionReference": {
+      "type": "object",
+      "required": ["revisionId", "drawingId", "discipline", "revisionCode", "businessVersion", "fileVersionId"],
+      "properties": {
+        "revisionId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "drawingId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "discipline": { "$ref": "#/$defs/Discipline" },
+        "revisionCode": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "businessVersion": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion" },
+        "fileVersionId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" }
+      },
+      "additionalProperties": false
+    },
+    "EligibleDesignReviewer": {
+      "type": "object",
+      "required": ["customerAccountId", "label"],
+      "properties": {
+        "customerAccountId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "label": { "type": "string", "minLength": 1 }
       },
       "additionalProperties": false
     },
@@ -1109,6 +1298,71 @@
             },
             "additionalProperties": false
           }
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignCommentInboxEnvelope": {
+      "type": "object",
+      "required": ["data", "page", "meta"],
+      "properties": {
+        "data": {
+          "type": "object",
+          "required": ["projectId", "comments"],
+          "properties": {
+            "projectId": { "type": "string", "format": "uuid" },
+            "comments": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "projectId", "drawingId", "drawingNumber", "discipline", "revisionId", "latestCorrectingRevisionId", "classification", "text", "state", "assignedReviewerCustomerAccountId", "assignedEngineerCustomerAccountId", "viewerSide", "viewerActions", "recordVersion", "businessVersion", "recordedAt"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "projectId": { "type": "string", "format": "uuid" },
+                  "drawingId": { "type": "string", "format": "uuid" },
+                  "drawingNumber": { "type": "string", "minLength": 1 },
+                  "discipline": { "$ref": "#/$defs/Discipline" },
+                  "revisionId": { "type": "string", "format": "uuid" },
+                  "latestCorrectingRevisionId": { "type": ["string", "null"], "format": "uuid" },
+                  "classification": { "enum": ["major", "minor"] },
+                  "text": { "type": "string", "minLength": 1 },
+                  "state": { "enum": ["open", "in-progress", "resolved", "closed", "disputed", "on-hold"] },
+                  "assignedReviewerCustomerAccountId": { "type": "string", "format": "uuid" },
+                  "assignedEngineerCustomerAccountId": { "type": "string", "format": "uuid" },
+                  "viewerSide": { "enum": ["reviewer", "engineer", "workspace"] },
+                  "viewerActions": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": { "enum": ["design.comment.respond", "design.comment.resolve", "design.comment.close", "design.comment.dispute"] }
+                  },
+                  "recordVersion": { "type": "integer", "minimum": 1 },
+                  "businessVersion": { "type": "integer", "minimum": 1 },
+                  "recordedAt": { "type": "string", "format": "date-time" }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "page": {
+          "type": "object",
+          "required": ["itemCount", "nextCursor"],
+          "properties": {
+            "itemCount": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "nextCursor": { "type": ["string", "null"], "maxLength": 512 }
+          },
+          "additionalProperties": false
+        },
+        "meta": {
+          "type": "object",
+          "required": ["correlation_id", "data_as_of", "source_version"],
+          "properties": {
+            "correlation_id": { "type": "string", "format": "uuid" },
+            "data_as_of": { "type": "string", "format": "date-time" },
+            "source_version": { "type": "integer", "minimum": 1 }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

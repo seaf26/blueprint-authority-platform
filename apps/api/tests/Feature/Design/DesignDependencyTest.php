@@ -1,0 +1,325 @@
+<?php
+
+namespace Tests\Feature\Design;
+
+use App\Models\User;
+use App\Modules\Design\Models\DesignAppointment;
+use App\Modules\IdentityAccess\Models\Company;
+use App\Modules\IdentityAccess\Models\CustomerAccount;
+use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
+use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\Projects\Models\Project;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Laravel\Passport\Passport;
+use Tests\TestCase;
+
+final class DesignDependencyTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private string $passportTestKeyPath;
+
+    /** @var array<string, User> */
+    private array $usersByAccount = [];
+
+    private const OWNER_COMPANY_ID = '54000000-0000-0000-0000-000000000001';
+
+    private const CONSULTANT_COMPANY_ID = '54000000-0000-0000-0000-000000000002';
+
+    private const PROJECT_ID = '74000000-0000-0000-0000-000000000001';
+
+    private const DIRECTOR_ACCOUNT_ID = '64000000-0000-0000-0000-000000000001';
+
+    private const RESPONSIBLE_ACCOUNT_ID = '64000000-0000-0000-0000-000000000002';
+
+    private const OWNER_READER_ACCOUNT_ID = '64000000-0000-0000-0000-000000000003';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->passportTestKeyPath = sys_get_temp_dir().'/passport-design-dependency-'.bin2hex(random_bytes(12));
+        mkdir($this->passportTestKeyPath, 0700, true);
+        Passport::loadKeysFrom($this->passportTestKeyPath);
+        Artisan::call('passport:keys');
+        $this->createProjectAndAccounts();
+    }
+
+    protected function tearDown(): void
+    {
+        Passport::loadKeysFrom(storage_path());
+        File::deleteDirectory($this->passportTestKeyPath);
+
+        parent::tearDown();
+    }
+
+    public function test_project_director_can_record_open_dependency_with_authorized_responsible_owner_and_atomic_event(): void
+    {
+        $director = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.dependency.record', 'design.workspace.read']);
+        $this->grant(self::RESPONSIBLE_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.workspace.read']);
+        $this->createConsultantAppointment();
+        Passport::actingAs($director);
+
+        $payload = $this->payload();
+        $created = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $payload);
+        $created->assertCreated()
+            ->assertJsonPath('data.upstream_discipline', 'architectural')
+            ->assertJsonPath('data.blocked_discipline', 'mep')
+            ->assertJsonPath('data.responsible_customer_account_id', self::RESPONSIBLE_ACCOUNT_ID)
+            ->assertJsonPath('data.status', 'open')
+            ->assertJsonPath('data.record_version', 1);
+
+        $dependencyId = $created->json('data.id');
+        $this->assertDatabaseHas('design_dependencies', [
+            'id' => $dependencyId,
+            'project_id' => self::PROJECT_ID,
+            'status' => 'open',
+            'responsible_customer_account_id' => self::RESPONSIBLE_ACCOUNT_ID,
+        ]);
+        $this->assertDatabaseHas('design_audits', ['action' => 'design.dependency.record', 'record_id' => $dependencyId]);
+        $this->assertDatabaseHas('outbox_messages', ['event_type' => 'workflow.transition.committed', 'aggregate_id' => $dependencyId]);
+        $event = json_decode((string) DB::table('outbox_messages')->where('aggregate_id', $dependencyId)->value('payload'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('design.dependency.record', $event['payload']['transition']);
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies')
+            ->assertOk()
+            ->assertJsonPath('data.dependencies.0.id', $dependencyId)
+            ->assertJsonPath('data.dependencies.0.status', 'open');
+    }
+
+    public function test_identical_dependency_command_replays_and_changed_reuse_is_rejected(): void
+    {
+        $director = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.dependency.record']);
+        $this->grant(self::RESPONSIBLE_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.workspace.read']);
+        $this->createConsultantAppointment();
+        Passport::actingAs($director);
+        $payload = $this->payload();
+
+        $created = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $payload)->assertCreated();
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $payload)
+            ->assertOk()
+            ->assertJsonPath('data.id', $created->json('data.id'));
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', array_merge($payload, ['reason' => 'Changed reason']))
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'COMMAND_ID_REUSED');
+
+        $this->assertDatabaseCount('design_dependencies', 1);
+        $this->assertDatabaseCount('design_audits', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+    }
+
+    public function test_grant_revoked_after_design_precheck_is_rejected_by_current_action_guard_before_writes(): void
+    {
+        $director = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.dependency.record']);
+        $this->grant(self::RESPONSIBLE_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.workspace.read']);
+        $this->createConsultantAppointment();
+        Passport::actingAs($director);
+
+        $grantId = ScopedAccessGrant::query()
+            ->where('customer_account_id', self::DIRECTOR_ACCOUNT_ID)
+            ->value('id');
+        $revokedBetweenChecks = false;
+        ScopedAccessGrant::retrieved(function (ScopedAccessGrant $grant) use ($grantId, &$revokedBetweenChecks): void {
+            if ($grant->id === $grantId && ! $revokedBetweenChecks) {
+                $revokedBetweenChecks = true;
+                DB::table('scoped_access_grants')->where('id', $grant->id)->update([
+                    'status' => 'revoked',
+                    'revoked_at' => now(),
+                ]);
+            }
+        });
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $this->payload())
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'PROJECT_NOT_FOUND');
+
+        self::assertTrue($revokedBetweenChecks, 'The test must revoke authority after the initial Design precheck.');
+        $this->assertDatabaseCount('design_dependencies', 0);
+        $this->assertDatabaseCount('design_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_only_project_director_with_candidate_action_may_record_dependency(): void
+    {
+        $engineer = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.dependency.record']);
+        $this->grant(self::RESPONSIBLE_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.workspace.read']);
+        $this->createConsultantAppointment();
+        Passport::actingAs($engineer);
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $this->payload())
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'PROJECT_NOT_FOUND');
+        $this->assertDatabaseCount('design_dependencies', 0);
+    }
+
+    public function test_dependency_owner_needs_current_project_design_read_access(): void
+    {
+        $director = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.dependency.record']);
+        $this->createConsultantAppointment();
+        Passport::actingAs($director);
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $this->payload())
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'DEPENDENCY_OWNER_NOT_ELIGIBLE');
+        $this->assertDatabaseCount('design_dependencies', 0);
+    }
+
+    public function test_owner_company_account_can_be_responsible_with_read_grant_without_design_consultant_appointment(): void
+    {
+        $director = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.dependency.record']);
+        $this->grant(self::OWNER_READER_ACCOUNT_ID, 'owner-technical-reviewer', ['design.workspace.read']);
+        $this->createConsultantAppointment();
+        Passport::actingAs($director);
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $this->payload([
+            'responsible_customer_account_id' => self::OWNER_READER_ACCOUNT_ID,
+        ]))
+            ->assertCreated()
+            ->assertJsonPath('data.responsible_customer_account_id', self::OWNER_READER_ACCOUNT_ID);
+    }
+
+    public function test_self_dependency_is_rejected(): void
+    {
+        $director = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.dependency.record']);
+        $this->grant(self::RESPONSIBLE_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.workspace.read']);
+        $this->createConsultantAppointment();
+        Passport::actingAs($director);
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $this->payload([
+            'blocked_discipline' => 'architectural',
+        ]))->assertUnprocessable();
+        $this->assertDatabaseCount('design_dependencies', 0);
+    }
+
+    public function test_owner_company_reader_can_list_dependencies_without_a_design_consultant_appointment(): void
+    {
+        $this->grant(self::OWNER_READER_ACCOUNT_ID, 'owner-technical-reviewer', ['design.workspace.read']);
+        Passport::actingAs($this->usersByAccount[self::OWNER_READER_ACCOUNT_ID]);
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/disciplines')->assertOk();
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/register')->assertOk();
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies')
+            ->assertOk()
+            ->assertJsonPath('data.project_id', self::PROJECT_ID)
+            ->assertJsonPath('data.dependencies', []);
+    }
+
+    public function test_consultant_without_active_design_appointment_cannot_list_dependencies(): void
+    {
+        $consultant = $this->grant(self::RESPONSIBLE_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.workspace.read']);
+        Passport::actingAs($consultant);
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'PROJECT_NOT_FOUND');
+    }
+
+    /** @return array<string, mixed> */
+    private function payload(array $overrides = []): array
+    {
+        return array_merge([
+            'command_id' => 'a4000000-0000-0000-0000-000000000001',
+            'upstream_discipline' => 'architectural',
+            'blocked_discipline' => 'mep',
+            'reason' => 'Coordinate reflected ceiling design before MEP coordination.',
+            'responsible_customer_account_id' => self::RESPONSIBLE_ACCOUNT_ID,
+        ], $overrides);
+    }
+
+    private function createProjectAndAccounts(): void
+    {
+        Company::query()->create([
+            'id' => self::OWNER_COMPANY_ID,
+            'label' => 'Synthetic Owner Company',
+            'company_types' => ['Client'],
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        Company::query()->create([
+            'id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic Design Consultant',
+            'company_types' => ['Consultant'],
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+
+        foreach ([
+            self::DIRECTOR_ACCOUNT_ID => [self::CONSULTANT_COMPANY_ID, 'Project Director'],
+            self::RESPONSIBLE_ACCOUNT_ID => [self::CONSULTANT_COMPANY_ID, 'Responsible Engineer'],
+            self::OWNER_READER_ACCOUNT_ID => [self::OWNER_COMPANY_ID, 'Owner Technical Reviewer'],
+        ] as $accountId => [$companyId, $label]) {
+            CustomerAccount::query()->create([
+                'id' => $accountId,
+                'company_id' => $companyId,
+                'label' => $label,
+                'status' => 'active',
+                'record_version' => 1,
+            ]);
+            $user = User::factory()->create();
+            CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $accountId, 'user_id' => $user->id]);
+            $this->usersByAccount[$accountId] = $user;
+        }
+
+        Project::query()->create([
+            'id' => self::PROJECT_ID,
+            'label' => 'Synthetic Design Project',
+            'owner_company_id' => self::OWNER_COMPANY_ID,
+            'creator_customer_user_id' => $this->usersByAccount[self::DIRECTOR_ACCOUNT_ID]->id,
+            'status' => 'active',
+            'record_version' => 1,
+            'business_revision' => 1,
+            'settings_version' => 1,
+            'timezone' => 'Africa/Cairo',
+            'currency' => 'EGP',
+            'settings_source_refs' => ['fixture:project-settings:v1'],
+        ]);
+    }
+
+    /** @param list<string> $permissions */
+    private function grant(string $accountId, string $roleId, array $permissions): User
+    {
+        $companyId = $accountId === self::OWNER_READER_ACCOUNT_ID ? self::OWNER_COMPANY_ID : self::CONSULTANT_COMPANY_ID;
+        ScopedAccessGrant::query()->create([
+            'id' => sprintf('84000000-0000-0000-0000-%012d', ScopedAccessGrant::query()->count() + 1),
+            'customer_account_id' => $accountId,
+            'company_id' => $companyId,
+            'role_id' => $roleId,
+            'permission_ids' => $permissions,
+            'context' => [],
+            'restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'project',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => null,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::DIRECTOR_ACCOUNT_ID,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+
+        return $this->usersByAccount[$accountId];
+    }
+
+    private function createConsultantAppointment(): void
+    {
+        DesignAppointment::query()->create([
+            'id' => '94000000-0000-0000-0000-000000000001',
+            'project_id' => self::PROJECT_ID,
+            'consultant_company_id' => self::CONSULTANT_COMPANY_ID,
+            'source_agreement_ref' => 'agreement:synthetic-design',
+            'source_ref' => 'fixture:design-appointment:v1',
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'status' => 'active',
+            'authorised_role_ids' => ['consultant-project-director', 'consultant-discipline-engineer'],
+            'record_version' => 1,
+        ]);
+    }
+}

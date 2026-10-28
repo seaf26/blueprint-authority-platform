@@ -1,0 +1,32 @@
+{
+  "data": {
+    "projectId": "75000000-0000-4000-8000-000000000001",
+    "comments": [
+      {
+        "id": "a5000000-0000-4000-8000-000000000071",
+        "projectId": "75000000-0000-4000-8000-000000000001",
+        "drawingId": "85000000-0000-4000-8000-000000000001",
+        "drawingNumber": "ARC-101",
+        "discipline": "architectural",
+        "revisionId": "85000000-0000-4000-8000-000000000002",
+        "latestCorrectingRevisionId": "85000000-0000-4000-8000-000000000003",
+        "classification": "major",
+        "text": "Confirm the north elevation opening dimension.",
+        "state": "resolved",
+        "assignedReviewerCustomerAccountId": "65000000-0000-4000-8000-000000000003",
+        "assignedEngineerCustomerAccountId": "65000000-0000-4000-8000-000000000030",
+        "viewerSide": "reviewer",
+        "viewerActions": ["design.comment.close", "design.comment.dispute"],
+        "recordVersion": 3,
+        "businessVersion": 3,
+        "recordedAt": "2026-10-26T10:00:00Z"
+      }
+    ]
+  },
+  "page": { "itemCount": 1, "nextCursor": null },
+  "meta": {
+    "correlation_id": "a5000000-0000-4000-8000-000000000072",
+    "data_as_of": "2026-10-26T10:00:00Z",
+    "source_version": 1
+  }
+}

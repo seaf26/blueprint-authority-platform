@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Modules\Projects\Services;
+
+use App\Modules\IdentityAccess\Projects\ProjectReadReference;
+use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
+use App\Modules\Projects\Repositories\Contracts\ProjectRepository;
+
+/** Publishes only the reference fields Identity Access needs after its own grant check. */
+final readonly class EloquentProjectReadReferenceReader implements ProjectReadReferenceReader
+{
+    public function __construct(private ProjectRepository $projects) {}
+
+    public function find(string $projectId): ?ProjectReadReference
+    {
+        $project = $this->projects->find($projectId);
+
+        if ($project === null) {
+            return null;
+        }
+
+        return new ProjectReadReference(
+            $project->id,
+            $project->label,
+            $project->record_version,
+            $project->owner_company_id,
+            $project->status,
+        );
+    }
+
+    /**
+     * @param  list<string>  $projectIds
+     * @return list<ProjectReadReference>
+     */
+    public function listAfter(array $projectIds, ?string $projectId, int $limit): array
+    {
+        return array_map(static fn ($project): ProjectReadReference => new ProjectReadReference(
+            $project->id,
+            $project->label,
+            $project->record_version,
+            $project->owner_company_id,
+            $project->status,
+        ), $this->projects->listAfter($projectIds, $projectId, $limit));
+    }
+}

@@ -25,6 +25,37 @@ test("accepted tender fixture validates", () => {
   assert.deepEqual(validateTenderContracts(), []);
 });
 
+test("Tender setup read operations are protected and return exact administrative projections", () => {
+  const directory = mkdtempSync(join(tmpdir(), "tender-setup-read-contract-"));
+  try {
+    const output = join(directory, "tender.json");
+    const cli = fileURLToPath(new URL("../node_modules/@redocly/cli/bin/cli.js", import.meta.url));
+    const spec = fileURLToPath(new URL("../openapi/phases/tender.yaml", import.meta.url));
+    const bundle = spawnSync(process.execPath, [cli, "bundle", spec, "--ext", "json", "--output", output], { encoding: "utf8" });
+    assert.equal(bundle.status, 0, bundle.stderr || bundle.stdout);
+    const api = JSON.parse(readFileSync(output, "utf8"));
+    const catalog = api.paths["/api/v1/tender-setup/work-fields"]?.get;
+    const history = api.paths["/api/v1/projects/{projectId}/tender-work-fields/{workFieldId}/criteria-versions"]?.get;
+    assert.equal(catalog?.operationId, "listTenderSetupWorkFields");
+    assert.equal(history?.operationId, "listTenderQualificationCriteriaVersions");
+    assert.deepEqual(catalog.security, [{ BearerAuth: [] }]);
+    assert.deepEqual(history.security, [{ BearerAuth: [] }]);
+    assert.equal(catalog.responses["403"].content["application/json"].schema.$ref, "#/components/schemas/TenderSetupErrorEnvelope");
+    assert.equal(history.responses["403"].content["application/json"].schema.$ref, "#/components/schemas/TenderSetupErrorEnvelope");
+    assert.equal(catalog.responses["200"].content["application/json"].schema.$ref, "#/components/schemas/TenderSetupWorkFieldsEnvelope");
+    assert.equal(history.responses["200"].content["application/json"].schema.$ref, "#/components/schemas/TenderCriteriaVersionListEnvelope");
+    assert.equal(api.components.schemas.TenderSetupWorkFieldsEnvelope.additionalProperties, false);
+    assert.equal(api.components.schemas.TenderCriteriaVersionListEnvelope.additionalProperties, false);
+
+    const aggregateOutput = join(directory, "aggregate.json");
+    const aggregateSpec = fileURLToPath(new URL("../openapi/v1.yaml", import.meta.url));
+    const aggregateBundle = spawnSync(process.execPath, [cli, "bundle", aggregateSpec, "--ext", "json", "--output", aggregateOutput], { encoding: "utf8" });
+    assert.equal(aggregateBundle.status, 0, aggregateBundle.stderr || aggregateBundle.stdout);
+    const aggregate = JSON.parse(readFileSync(aggregateOutput, "utf8"));
+    assert.equal(aggregate.paths["/api/v1/tender-setup/work-fields"]?.get?.operationId, "listTenderSetupWorkFields");
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
 test("package dates, technical criteria, and completed registration bind authoritative source facts", () => {
   for (const [mutate, expected] of [
     [(data) => { data.facts.package.openingScheduledAt = "2026-10-23T10:16:00+03:00"; }, "package and opening schedule sources disagree"],
@@ -194,16 +225,24 @@ test("BA-T08/T09: every current required numbered addendum needs its own acknowl
   });
 });
 
-test("BA-T09/T10: exact technical and financial versions, receipt and server deadline are bound", () => {
+test("BA-T09/T10: exact technical version, encrypted financial envelope, receipt and server deadline are bound", () => {
   for (const mutate of [
     (d) => { d.transitions.find((t) => t.id === "TN-BID-ALLOWED").command.evidenceRefs.pop(); },
-    (d) => { d.facts.bidFiles.financial.fileVersionId = "50000000-0000-0000-0000-000000000099"; },
+    (d) => { d.transitions.find((t) => t.id === "TN-BID-ALLOWED").command.financialEnvelopeId = "52000000-0000-0000-0000-000000000099"; },
     (d) => { d.facts.qualifications[0].status = "Fail"; }
   ]) denial("TN-BID-ALLOWED", mutate);
-  const receipt = fixture(); receipt.facts.bidReceipt.financialFileVersionId = "50000000-0000-0000-0000-000000000099";
+  const receipt = fixture(); receipt.facts.bidReceipt.financialEnvelopeId = "52000000-0000-0000-0000-000000000099";
   assert.ok(validateTenderContracts({ overrideFixture: receipt }).some((e) => e.includes("TN-BID-ALLOWED") && e.includes("sealed receipt")));
   const untrusted = fixture(); untrusted.transitions[0].command.companyId = untrusted.facts.package.ownerCompanyId;
   assert.ok(validateTenderContracts({ overrideFixture: untrusted }).some((e) => e.includes("must NOT have additional properties")));
+});
+
+test("T-04: the sealed receipt binds the Tender-owned encrypted financial-envelope selector", () => {
+  const data = fixture();
+  assert.equal(data.facts.bidReceipt.financialEnvelopeId, "52000000-0000-0000-0000-000000000004");
+  const tampered = fixture();
+  tampered.facts.bidReceipt.financialEnvelopeId = "52000000-0000-0000-0000-000000000099";
+  assert.ok(validateTenderContracts({ overrideFixture: tampered }).some((error) => error.includes("TN-BID-ALLOWED") && error.includes("sealed receipt")));
 });
 
 test("BA-T09/T10: late and unqualified denials carry source-derived reasons and separate attempted audits", () => {
@@ -393,9 +432,37 @@ test("standalone OpenAPI examples and public projections validate; privileged fi
     const validateStatus = validator("TenderStatus");
     assert.equal(validateStatus(projectTenderStatus({ facts: fixture().facts, actorId: "10000000-0000-0000-0000-000000000001" })), true);
     assert.equal(validateStatus(projectTenderStatus({ facts: fixture().facts, actorId: "10000000-0000-0000-0000-000000000002" })), true);
+    const validateOpeningWorkspace = validator("TenderOpeningWorkspaceEnvelope");
+    const openingWorkspace = {
+      data: {
+        tender_id: "40000000-0000-0000-0000-000000000001",
+        viewer_account_id: "30000000-0000-4000-8000-000000000002",
+        viewer_role: "owner-procurement-manager",
+        eligible_members: [
+          { account_id: "30000000-0000-4000-8000-000000000003", label: "Chair", role_reference: "owner-tender-committee-chair" },
+          { account_id: "30000000-0000-4000-8000-000000000004", label: "Member", role_reference: "owner-tender-committee-member" },
+        ],
+        configuration: null,
+        attendance: { present_count: 0, required_count: null },
+        readiness: { can_open: false, time_reached: false, quorum_met: false, blockers: ["committee-configuration-missing", "scheduled-time-not-reached", "financial-envelope-protection-unvalidated"] },
+        financial_envelope_protection: "unvalidated",
+      },
+    };
+    assert.equal(validateOpeningWorkspace(openingWorkspace), true, JSON.stringify(validateOpeningWorkspace.errors));
+    assert.equal(validateOpeningWorkspace({ data: { ...openingWorkspace.data, financial_file_versions: ["private"] } }), false);
+    const validateMyOpening = validator("MyTenderOpening");
+    const myOpening = {
+      tender_id: "40000000-0000-0000-0000-000000000001",
+      package_number: "TND-2026-001",
+      opening_at: "2026-10-30T06:00:00Z",
+      viewer_role: "owner-procurement-manager",
+    };
+    assert.equal(validateMyOpening(myOpening), true, JSON.stringify(validateMyOpening.errors));
+    assert.equal(validateMyOpening({ ...myOpening, sealed_bid_prices: ["private"] }), false);
     const validateBid = validator("SealedBidCommand");
-    const bid = { expected_concurrency_version: 1, business_version: 2, technical_file_version_id: fixture().facts.bidFiles.technical.fileVersionId, financial_file_version_id: fixture().facts.bidFiles.financial.fileVersionId };
+    const bid = { expected_concurrency_version: 1, business_version: 2, technical_file_version_id: fixture().facts.bidFiles.technical.fileVersionId, financial_envelope_id: fixture().facts.financialEnvelopes[0].id };
     assert.equal(validateBid(bid), true, JSON.stringify(validateBid.errors));
+    assert.equal(validateBid({ ...bid, financial_file_version_id: bid.financial_envelope_id }), false);
     for (const field of ["company_id", "server_time", "object_version_id", "price", "amount", "approval"]) assert.equal(validateBid({ ...bid, [field]: "forged" }), false, field);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

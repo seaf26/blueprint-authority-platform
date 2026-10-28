@@ -102,6 +102,7 @@
       "kind": "section",
       "state": "closed",
       "packageNumber": "TN-2026-001-S1",
+      "workFieldId": "30000000-0000-4000-8000-000000000099",
       "ownerCompanyId": "30000000-0000-4000-8000-000000000002",
       "concurrencyVersion": 1,
       "issuedAt": "2026-10-23T08:00:00+03:00",
@@ -1952,24 +1953,26 @@
           "recordId": "42000000-0000-0000-0000-000000000002",
           "businessVersion": 1
         }
-      },
-      "financial": {
-        "fileVersionId": "50000000-0000-0000-0000-000000000004",
-        "fileId": "50000000-0000-0000-0000-000000000014",
-        "objectVersionId": "obj:bid-financial-v1",
-        "checksumSha256": "a43fd775614752324107a174e4190fa7491cabbef1141f287ca4cff2f4d8575d",
-        "scope": {
-          "projectId": "20000000-0000-4000-8000-000000000001",
-          "tenderId": "40000000-0000-0000-0000-000000000001",
-          "companyId": "30000000-0000-0000-0000-000000000002"
-        },
-        "owningBusinessVersion": {
-          "recordType": "tender.bid",
-          "recordId": "42000000-0000-0000-0000-000000000002",
-          "businessVersion": 1
-        }
       }
     },
+    "financialEnvelopes": [
+      {
+        "id": "52000000-0000-0000-0000-000000000004",
+        "tenderId": "40000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "companyId": "30000000-0000-0000-0000-000000000002",
+        "sealedBidId": "42000000-0000-0000-0000-000000000002",
+        "protection": "aes-256-gcm"
+      },
+      {
+        "id": "52000000-0000-0000-0000-000000000231",
+        "tenderId": "40000000-0000-0000-0000-000000000001",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "companyId": "30000000-0000-0000-0000-000000000004",
+        "sealedBidId": "42000000-0000-0000-0000-000000000183",
+        "protection": "aes-256-gcm"
+      }
+    ],
     "addenda": [
       {
         "number": 1,
@@ -2023,7 +2026,7 @@
       },
       "receivedAt": "2026-10-23T09:15:00+03:00",
       "technicalFileVersionId": "50000000-0000-0000-0000-000000000003",
-      "financialFileVersionId": "50000000-0000-0000-0000-000000000004",
+      "financialEnvelopeId": "52000000-0000-0000-0000-000000000004",
       "state": "sealed"
     },
     "openingRecord": {
@@ -2744,7 +2747,7 @@
         },
         "receivedAt": "2026-10-23T09:12:00+03:00",
         "technicalFileVersionId": "50000000-0000-0000-0000-000000000230",
-        "financialFileVersionId": "50000000-0000-0000-0000-000000000231",
+        "financialEnvelopeId": "52000000-0000-0000-0000-000000000231",
         "state": "sealed"
       }
     ],
@@ -3462,22 +3465,6 @@
             "fileId": "50000000-0000-0000-0000-000000000013",
             "objectVersionId": "obj:bid-technical-v1",
             "checksumSha256": "0f0f01017262a28e40497f65870286521f6bab2a42305bdbcea19c07f5948bf5",
-            "scope": {
-              "projectId": "20000000-0000-4000-8000-000000000001",
-              "tenderId": "40000000-0000-0000-0000-000000000001",
-              "companyId": "30000000-0000-0000-0000-000000000002"
-            },
-            "owningBusinessVersion": {
-              "recordType": "tender.bid",
-              "recordId": "42000000-0000-0000-0000-000000000002",
-              "businessVersion": 1
-            }
-          },
-          {
-            "fileVersionId": "50000000-0000-0000-0000-000000000004",
-            "fileId": "50000000-0000-0000-0000-000000000014",
-            "objectVersionId": "obj:bid-financial-v1",
-            "checksumSha256": "a43fd775614752324107a174e4190fa7491cabbef1141f287ca4cff2f4d8575d",
             "scope": {
               "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
@@ -4875,28 +4862,13 @@
           "businessVersion": 2
         },
         "expectedConcurrencyVersion": 1,
+        "financialEnvelopeId": "52000000-0000-0000-0000-000000000004",
         "evidenceRefs": [
           {
             "fileVersionId": "50000000-0000-0000-0000-000000000003",
             "fileId": "50000000-0000-0000-0000-000000000013",
             "objectVersionId": "obj:bid-technical-v1",
             "checksumSha256": "0f0f01017262a28e40497f65870286521f6bab2a42305bdbcea19c07f5948bf5",
-            "scope": {
-              "projectId": "20000000-0000-4000-8000-000000000001",
-              "tenderId": "40000000-0000-0000-0000-000000000001",
-              "companyId": "30000000-0000-0000-0000-000000000002"
-            },
-            "owningBusinessVersion": {
-              "recordType": "tender.bid",
-              "recordId": "42000000-0000-0000-0000-000000000002",
-              "businessVersion": 1
-            }
-          },
-          {
-            "fileVersionId": "50000000-0000-0000-0000-000000000004",
-            "fileId": "50000000-0000-0000-0000-000000000014",
-            "objectVersionId": "obj:bid-financial-v1",
-            "checksumSha256": "a43fd775614752324107a174e4190fa7491cabbef1141f287ca4cff2f4d8575d",
             "scope": {
               "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",
@@ -4936,28 +4908,13 @@
           "businessVersion": 2
         },
         "expectedConcurrencyVersion": 1,
+        "financialEnvelopeId": "52000000-0000-0000-0000-000000000004",
         "evidenceRefs": [
           {
             "fileVersionId": "50000000-0000-0000-0000-000000000003",
             "fileId": "50000000-0000-0000-0000-000000000013",
             "objectVersionId": "obj:bid-technical-v1",
             "checksumSha256": "0f0f01017262a28e40497f65870286521f6bab2a42305bdbcea19c07f5948bf5",
-            "scope": {
-              "projectId": "20000000-0000-4000-8000-000000000001",
-              "tenderId": "40000000-0000-0000-0000-000000000001",
-              "companyId": "30000000-0000-0000-0000-000000000002"
-            },
-            "owningBusinessVersion": {
-              "recordType": "tender.bid",
-              "recordId": "42000000-0000-0000-0000-000000000002",
-              "businessVersion": 1
-            }
-          },
-          {
-            "fileVersionId": "50000000-0000-0000-0000-000000000004",
-            "fileId": "50000000-0000-0000-0000-000000000014",
-            "objectVersionId": "obj:bid-financial-v1",
-            "checksumSha256": "a43fd775614752324107a174e4190fa7491cabbef1141f287ca4cff2f4d8575d",
             "scope": {
               "projectId": "20000000-0000-4000-8000-000000000001",
               "tenderId": "40000000-0000-0000-0000-000000000001",

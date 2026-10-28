@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/pl-01-coverage/v1",
+  "title": "PL-01 source-pinned criterion coverage inventory",
+  "type": "object",
+  "required": ["schemaVersion", "sourceIndexFingerprint", "evidenceRevision", "proofBoundary", "entityMapPath", "entityMapFingerprint", "decisionMappings", "evidence", "requirements", "gaps"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "sourceIndexFingerprint": { "$ref": "#/$defs/sha" },
+    "evidenceRevision": { "$ref": "#/$defs/revision" },
+    "proofBoundary": { "type": "string", "minLength": 40 },
+    "entityMapPath": { "const": "docs/contracts/shared-entity-map.mmd" },
+    "entityMapFingerprint": { "$ref": "#/$defs/sha" },
+    "decisionMappings": { "type": "array", "minItems": 26, "maxItems": 26, "items": { "$ref": "#/$defs/decisionMapping" } },
+    "evidence": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/evidence" } },
+    "requirements": { "type": "array", "minItems": 436, "maxItems": 436, "items": { "$ref": "#/$defs/requirement" } },
+    "gaps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/gap" } }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "sha": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "revision": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+    "criterionId": { "type": "string", "pattern": "^BA-(?:C|SUB|D|T|M|E|F|PEN)[0-9]{2}#[0-9]+$" },
+    "taskId": { "type": "string", "pattern": "^(?:PL|D|T|M|E|F|P|W|Q)-[0-9]{2}$" },
+    "next": {
+      "oneOf": [
+        { "type": "object", "required": ["taskId"], "properties": { "taskId": { "$ref": "#/$defs/taskId" } }, "additionalProperties": false },
+        { "type": "object", "required": ["gateId"], "properties": { "gateId": { "type": "string", "pattern": "^G[0-7](?:B|C)?$" } }, "additionalProperties": false }
+      ]
+    },
+    "apiOperation": {
+      "type": "object", "required": ["path", "route", "method", "operationId", "sha256"],
+      "properties": {
+        "path": { "type": "string", "pattern": "^contracts/openapi/.*\\.ya?ml$" },
+        "route": { "type": "string", "pattern": "^/" },
+        "method": { "enum": ["get", "post", "put", "patch", "delete"] },
+        "operationId": { "type": "string", "minLength": 2 },
+        "sha256": { "$ref": "#/$defs/sha" }
+      }, "additionalProperties": false
+    },
+    "eventIdentifier": {
+      "type": "object", "required": ["field", "value"],
+      "properties": { "field": { "enum": ["eventType", "transition"] }, "value": { "type": "string", "minLength": 2 } },
+      "additionalProperties": false
+    },
+    "assertion": {
+      "type": "object", "required": ["criterionId", "testTitle", "testAssertionSha256", "fixtureAnchor", "proves"],
+      "properties": {
+        "criterionId": { "$ref": "#/$defs/criterionId" },
+        "testTitle": { "type": "string", "minLength": 5 },
+        "testAssertionSha256": { "$ref": "#/$defs/sha" },
+        "fixtureAnchor": { "type": "string", "minLength": 3 },
+        "proves": { "type": "string", "minLength": 15 },
+        "apiOperation": { "$ref": "#/$defs/apiOperation" },
+        "eventIdentifier": { "$ref": "#/$defs/eventIdentifier" }
+      }, "additionalProperties": false
+    },
+    "artifact": {
+      "type": "object", "required": ["path", "sha256"],
+      "properties": {
+        "path": { "type": "string", "pattern": "^contracts/" },
+        "sha256": { "$ref": "#/$defs/sha" },
+        "id": { "type": "string", "minLength": 5 },
+        "identifier": { "type": "string", "minLength": 3 }
+      }, "additionalProperties": false
+    },
+    "testArtifact": {
+      "type": "object", "required": ["path", "acceptedFileSha256"],
+      "properties": { "path": { "type": "string", "pattern": "^contracts/scripts/.*\\.test\\.mjs$" }, "acceptedFileSha256": { "$ref": "#/$defs/sha" } },
+      "additionalProperties": false
+    },
+    "verificationArtifact": {
+      "type": "object", "required": ["path", "sha256"],
+      "properties": { "path": { "type": "string", "pattern": "^specs/(?:0(?:14|15|16)-[^/]+|019-controlled-evidence-contracts)/verification\\.md$" }, "sha256": { "$ref": "#/$defs/sha" } },
+      "additionalProperties": false
+    },
+    "unmappedAcceptedProof": {
+      "type": "object", "required": ["status", "summary", "gapIds", "proofLocators"],
+      "properties": {
+        "status": { "const": "awaiting-criterion-mapping" },
+        "summary": { "type": "string", "minLength": 50 },
+        "gapIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^GAP-BA-" } },
+        "proofLocators": { "type": "array", "minItems": 1, "items": {
+          "type": "object", "required": ["testTitle", "testAssertionSha256"],
+          "properties": { "testTitle": { "type": "string", "minLength": 5 }, "testAssertionSha256": { "$ref": "#/$defs/sha" } },
+          "additionalProperties": false
+        } }
+      }, "additionalProperties": false
+    },
+    "evidence": {
+      "type": "object", "required": ["id", "kind", "revision", "module", "schema", "fixture", "test", "assertions", "boundary"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^EV-[A-Z]+$" },
+        "kind": { "const": "accepted-contract" },
+        "revision": { "$ref": "#/$defs/revision" },
+        "module": { "type": "string", "minLength": 3 },
+        "schema": { "$ref": "#/$defs/artifact" },
+        "schemaDependencies": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/artifact" } },
+        "fixture": { "$ref": "#/$defs/artifact" },
+        "test": { "$ref": "#/$defs/testArtifact" },
+        "verification": { "$ref": "#/$defs/verificationArtifact" },
+        "unmappedAcceptedProof": { "$ref": "#/$defs/unmappedAcceptedProof" },
+        "assertions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/assertion" } },
+        "boundary": { "type": "string", "minLength": 50 }
+      }, "additionalProperties": false
+    },
+    "decisionMapping": {
+      "type": "object", "required": ["decisionId", "authority", "targets", "reviewNote"],
+      "properties": { "decisionId": { "type": "string", "pattern": "^DEC-[0-9]{2}$" }, "authority": { "enum": ["source-assigned", "owner-approved", "proposed"] }, "targets": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 2 } }, "reviewNote": { "type": "string", "minLength": 40 } },
+      "additionalProperties": false
+    },
+    "requirement": {
+      "type": "object", "required": ["criterionId", "storyId", "sourceRef", "sourceFingerprint", "owningModule", "sourceTaskIds", "mappingAuthority", "disposition", "contractCoverage", "reason", "evidenceIds", "evidenceRevision", "next", "conditionality", "runtimeCompletion", "ownerAcceptance"],
+      "properties": {
+        "criterionId": { "$ref": "#/$defs/criterionId" },
+        "storyId": { "type": "string", "pattern": "^BA-" },
+        "sourceRef": { "type": "string", "minLength": 15 },
+        "sourceFingerprint": { "$ref": "#/$defs/sha" },
+        "owningModule": { "type": "string", "minLength": 3 },
+        "sourceTaskIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/taskId" } },
+        "mappingAuthority": { "enum": ["source-assigned", "owner-approved", "proposed"] },
+        "disposition": { "enum": ["PL01-contract", "later-runtime", "external-validation"] },
+        "contractCoverage": { "enum": ["verified", "partial", "missing", "unresolved", "not-required-for-PL01"] },
+        "reason": { "type": "string", "minLength": 30 },
+        "evidenceIds": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^EV-" } },
+        "evidenceRevision": { "$ref": "#/$defs/revision" },
+        "gapId": { "type": "string", "pattern": "^GAP-BA-" },
+        "next": { "$ref": "#/$defs/next" },
+        "conditionality": { "enum": ["unconditional", "optional-after-award"] },
+        "runtimeCompletion": { "const": "not-assessed" },
+        "ownerAcceptance": { "const": "not-assessed" }
+      }, "additionalProperties": false
+    },
+    "gap": {
+      "type": "object", "required": ["id", "rank", "criterionId", "storyId", "affectedModule", "uncoveredRequirement", "dependency", "downstreamTaskId", "next", "status"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^GAP-BA-" },
+        "rank": { "type": "integer", "minimum": 1, "maximum": 105 },
+        "criterionId": { "$ref": "#/$defs/criterionId" },
+        "storyId": { "type": "string", "pattern": "^BA-" },
+        "affectedModule": { "type": "string", "minLength": 3 },
+        "uncoveredRequirement": { "type": "string", "minLength": 40 },
+        "dependency": { "type": "string", "minLength": 40 },
+        "downstreamTaskId": { "type": "string", "minLength": 2 },
+        "next": { "$ref": "#/$defs/next" },
+        "status": { "const": "open" }
+      }, "additionalProperties": false
+    }
+  }
+}

@@ -5,13 +5,21 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { validateApiContracts } from "./validate-api-contracts.mjs";
+import { readAcceptedRouteOpenApiGaps, validateApiRouteOpenApiCoverage } from "./validate-api-route-openapi-coverage.mjs";
 import { validateAccessDelegation } from "./validate-access-delegation.mjs";
+import { validateAuditEventFixture } from "./validate-audit-event.mjs";
+import { validateCompanyVerificationRecovery } from "./validate-company-verification-recovery.mjs";
+import { validateCompanyEventNotification } from "./validate-company-event-notification.mjs";
+import { validateFirstAdministrator } from "./validate-first-administrator.mjs";
 import { validateCommunications } from "./validate-communications.mjs";
 import { validateContractsPhase } from "./validate-contracts-phase.mjs";
+import { validateControlledEvidence } from "./validate-controlled-evidence.mjs";
 import { validateDesign } from "./validate-design.mjs";
 import { validateGrantDiscipline } from "./validate-grant-discipline.mjs";
 import { validatePaymentsCloseoutContracts } from "./validate-payments-closeout.mjs";
 import { validatePhaseIntegration } from "./validate-phase-integration.mjs";
+import { validatePl01CoverageForCi } from "./validate-pl-01-coverage.mjs";
+import { validateSessionProtectedAdministration } from "./validate-session-protected-admin.mjs";
 import { validateSiteContracts } from "./validate-site.mjs";
 import { validateTenderContracts } from "./validate-tender.mjs";
 import { validateWorkflowCommon } from "./validate-workflow-common.mjs";
@@ -400,11 +408,21 @@ export function validateIdentityProjectContracts({ overrideFixture = {} } = {}) 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const pl01Coverage = validatePl01CoverageForCi();
+  if (pl01Coverage.ownerReviewRequired.length) {
+    console.warn(`PL-01 owner-review-required evidence drift (not accepted or resolved):\n${pl01Coverage.ownerReviewRequired.map((diagnostic) => `- ${diagnostic}`).join("\n")}`);
+  }
   const suites = [
     ["foundation", validateContracts()],
+    ["audit-event", validateAuditEventFixture()],
     ["access-delegation", validateAccessDelegation()],
+    ["company-verification-recovery", validateCompanyVerificationRecovery()],
+    ["company-event-notification", validateCompanyEventNotification()],
+    ["first-administrator", validateFirstAdministrator()],
+    ["session-protected-administration", validateSessionProtectedAdministration()],
     ["identity-project", validateIdentityProjectContracts()],
     ["identity-project-api", validateApiContracts()],
+    ["api-route-openapi-coverage", validateApiRouteOpenApiCoverage({ acceptedGaps: readAcceptedRouteOpenApiGaps() })],
     ["grant-discipline", validateGrantDiscipline()],
     ["workflow-foundation", validateWorkflowCommon()],
     ["design", validateDesign()],
@@ -414,12 +432,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     ["payments-closeout", validatePaymentsCloseoutContracts()],
     ["communications", validateCommunications()],
     ["phase-integration", validatePhaseIntegration()],
+    ["pl-01-coverage", pl01Coverage.errors],
+    ["controlled-evidence", validateControlledEvidence()],
   ];
   const failures = suites.filter(([, errors]) => errors.length > 0);
   if (failures.length > 0) {
     console.error(`Contract validation failed:\n${failures.map(([name, errors]) => `- ${name}: ${errors.join(`\n- ${name}: `)}`).join("\n")}`);
     process.exitCode = 1;
   } else {
-    console.log("Contract validation passed: foundation, access delegation, identity-project, v3 grant discipline, API, workflow, every phase, Communications, and the all-five integration fixture are coherent.");
+    console.log("Contract validation passed: foundation, access delegation, company verification/recovery, company-event notification, first-administrator, session/protected administration, identity-project, v3 grant discipline, API, workflow, every phase, Communications, and the all-five integration fixture are coherent.");
   }
 }

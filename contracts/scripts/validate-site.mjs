@@ -46,7 +46,7 @@ function effectiveAt(record, at) { const time = Date.parse(at); return Number.is
 function grantAllows(fixture, transition) {
   const grant = fixture.facts.grants.find((candidate) => candidate.id === transition.inputs.grantId);
   const command = transition.inputs.command;
-  const role = command.commandType === "site.ir.submit" ? "contractor-site-engineer" : command.commandType === "site.ncr.close" || command.commandType.startsWith("site.ir.grade-") ? "execution-site-engineer" : "resident-engineer";
+  const role = command.commandType === "site.ir.submit" ? "contractor-site-engineer" : command.commandType === "site.ir.claim" || command.commandType === "site.ncr.close" || command.commandType.startsWith("site.ir.grade-") ? "execution-site-engineer" : "resident-engineer";
   const appointment = fixture.facts.executionAppointment;
   const user = fixture.facts.users.find((candidate) => candidate.id === transition.inputs.actorId);
   const companyId = role === "contractor-site-engineer" ? fixture.facts.contract.contractorCompanyId : appointment.consultantCompanyId;
@@ -85,11 +85,18 @@ function deriveOutcome(fixture, transition) {
   if (fixture.completedCommands.some((entry) => sameRef(entry.target, command.target) && entry.commandType.startsWith("site.ir.grade-"))) return "denied";
   if (command.commandType === "site.ir.submit") {
     const drawing = knownDrawing(fixture, command.drawingRef, command.contractId);
-    const assignment = fixture.facts.assignments.find((entry) => entry.irId === command.target.recordId && entry.contractId === command.contractId && entry.projectId === target.scope.projectId && entry.discipline === target.discipline && entry.inspectorCompanyId === fixture.facts.executionAppointment.consultantCompanyId && entry.status === "active");
-    return target.state === "draft" && target.submittedByActorId === transition.inputs.actorId && ["workItemRef", "locationGrid", "activity", "discipline", "inspectionType"].every((key) => command[key] === target[key]) && handoverActive(fixture, command.contractId, transition.inputs.requestedAt) && drawing?.fieldEligible && drawing.status === "approved-for-field" && drawing.projectId === target.scope.projectId && drawing.discipline === target.discipline && sameRef(drawing.ref, target.drawingRef) && sameEvidence(drawing.evidence, command.evidenceRefs[0]) && assignment ? "committed" : "denied";
+    return target.state === "draft" && target.submittedByActorId === transition.inputs.actorId && ["workItemRef", "locationGrid", "activity", "discipline", "inspectionType"].every((key) => command[key] === target[key]) && handoverActive(fixture, command.contractId, transition.inputs.requestedAt) && drawing?.fieldEligible && drawing.status === "approved-for-field" && drawing.projectId === target.scope.projectId && drawing.discipline === target.discipline && sameRef(drawing.ref, target.drawingRef) && sameEvidence(drawing.evidence, command.evidenceRefs[0]) ? "committed" : "denied";
   }
-  // Assignment/release authority is unresolved. A proposed command cannot commit it.
-  if (command.commandType === "site.ir.assign") return "denied";
+  if (command.commandType === "site.ir.claim") {
+    const alreadyClaimed = fixture.facts.assignments.some((entry) => entry.irId === command.target.recordId && entry.contractId === command.contractId && entry.status === "active");
+    if (target.state !== "submitted" || alreadyClaimed) return "denied";
+    if (target.predecessorIrId) {
+      const release = fixture.facts.predecessorReleases.find((entry) => sameRef(entry.dependentIrRef, target.ref) && entry.predecessorIrRef.recordId === target.predecessorIrId && sameScope(entry.scope, target.scope) && entry.kind === "required-accepted-grade");
+      const decision = fixture.facts.gradeDecisions.find((entry) => sameRef(entry.ref, release?.operativeDecisionRef) && sameRef(entry.irRef, release?.predecessorIrRef) && ["A", "B"].includes(entry.grade));
+      if (!release || !decision || Date.parse(decision.inspectedAt) > Date.parse(release.releasedAt) || Date.parse(release.releasedAt) > Date.parse(transition.inputs.requestedAt)) return "denied";
+    }
+    return "committed";
+  }
   if (command.commandType === "site.ncr.close") {
     const response = fixture.facts.ncrResponses.find((item) => sameRef(item.ref, target.responseRef) && sameRef(item.ncrRef, target.ref));
     const responder = fixture.facts.users.find((user) => user.id === response?.actorId);

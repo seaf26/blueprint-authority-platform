@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Modules\Site\Repositories\Eloquent;
+
+use App\Modules\Site\Repositories\Contracts\SiteManualNcrRepository;
+use Illuminate\Support\Facades\DB;
+
+final readonly class EloquentSiteManualNcrRepository implements SiteManualNcrRepository
+{
+    public function commandForUpdate(string $commandId): ?object
+    {
+        return DB::table('site_manual_ncr_commands')->where('command_id', $commandId)->lockForUpdate()->first();
+    }
+
+    public function ncrForUpdate(string $ncrId): ?object
+    {
+        return DB::table('site_manual_ncrs')->where('id', $ncrId)->lockForUpdate()->first();
+    }
+
+    public function ncr(string $ncrId): ?object
+    {
+        return DB::table('site_manual_ncrs')->where('id', $ncrId)->first();
+    }
+
+    public function latestResponse(string $ncrId): ?object
+    {
+        return DB::table('site_manual_ncr_responses')->where('ncr_id', $ncrId)->orderByDesc('business_version')->first();
+    }
+
+    /** @return list<object> */
+    public function responsesForNcr(string $ncrId): array
+    {
+        return DB::table('site_manual_ncr_responses')->where('ncr_id', $ncrId)->orderBy('business_version')->get()->all();
+    }
+
+    public function responseForNcr(string $responseId, string $ncrId): ?object
+    {
+        return DB::table('site_manual_ncr_responses')->where('id', $responseId)->where('ncr_id', $ncrId)->first();
+    }
+
+    /** @return list<object> */
+    public function decisionsForNcr(string $ncrId): array
+    {
+        return DB::table('site_manual_ncr_decisions')->where('ncr_id', $ncrId)->orderBy('business_version')->get()->all();
+    }
+
+    public function responseExists(string $responseId): bool
+    {
+        return DB::table('site_manual_ncr_responses')->where('id', $responseId)->exists();
+    }
+
+    public function decisionExists(string $decisionId): bool
+    {
+        return DB::table('site_manual_ncr_decisions')->where('id', $decisionId)->exists();
+    }
+
+    public function forContract(string $contractId): array
+    {
+        return DB::table('site_manual_ncrs')->where('contract_id', $contractId)->orderByDesc('issued_at')->orderBy('id')->limit(100)->get()->all();
+    }
+
+    public function createNcr(array $ncr): void
+    {
+        DB::table('site_manual_ncrs')->insert($ncr);
+    }
+
+    public function createResponse(array $response): void
+    {
+        DB::table('site_manual_ncr_responses')->insert($response);
+    }
+
+    public function createDecision(array $decision): void
+    {
+        DB::table('site_manual_ncr_decisions')->insert($decision);
+    }
+
+    public function advance(string $ncrId, int $expectedVersion, string $expectedState, string $state, string $at): bool
+    {
+        return DB::table('site_manual_ncrs')->where('id', $ncrId)->where('business_version', $expectedVersion)->where('state', $expectedState)->update([
+            'state' => $state,
+            'business_version' => $expectedVersion + 1,
+            'updated_at' => $at,
+        ]) === 1;
+    }
+
+    public function createCommand(array $command): void
+    {
+        DB::table('site_manual_ncr_commands')->insert($command);
+    }
+
+    public function appendAudit(array $audit): void
+    {
+        DB::table('site_audits')->insert($audit);
+    }
+
+    public function appendOutboxMessage(array $message): void
+    {
+        DB::table('outbox_messages')->insert($message);
+    }
+}

@@ -1,0 +1,144 @@
+<?php
+
+namespace App\Modules\Site\Services;
+
+use App\Models\User;
+use App\Modules\Contracts\DTOs\SiteContractSnapshot;
+use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
+use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
+use App\Modules\ControlledEvidence\Repositories\Contracts\PrivateEvidenceDeliveryRepository;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
+use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
+use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
+use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
+use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Site\Repositories\Contracts\SiteGradeDNcrRepository;
+use Illuminate\Support\Str;
+
+/** Resolves a Grade D response's exact private FileVersion after current contract authority is checked. */
+final readonly class DownloadGradeDSiteNcrResponseEvidence
+{
+    public function __construct(
+        private CurrentCustomerAuthority $authority,
+        private ScopedAccessPolicy $access,
+        private SiteContractSourceReader $contracts,
+        private SiteGradeDNcrRepository $ncrs,
+        private FileVersionRepository $versions,
+        private PrivateEvidenceDeliveryRepository $privateFiles,
+        private PrivateEvidenceObjectStore $objects,
+    ) {}
+
+    /** @return array{status:string,delivery?:GradeDSiteNcrEvidenceDelivery} */
+    public function execute(User $user, string $contractId, string $ncrId, string $responseId, string $fileVersionId): array
+    {
+        $actor = $this->authority->customerAccountFor($user);
+        $contract = $this->contracts->contractForSite($contractId);
+        $ncr = $this->ncrs->ncr($ncrId);
+        $response = $this->ncrs->responseForNcr($responseId, $ncrId);
+        if ($actor === null || ! $this->active($contract) || $ncr === null || $response === null
+            || $ncr->contract_id !== $contract->id || $ncr->project_id !== $contract->projectId
+            || (int) $ncr->contract_business_version !== $contract->businessVersion) {
+            return ['status' => 'inaccessible'];
+        }
+        if (! $this->canRead($actor->id, $actor->company_id, $contract, $ncr->discipline)) {
+            return ['status' => 'inaccessible'];
+        }
+        if (! $this->isExactResponseEvidence($response, $fileVersionId)
+            || $this->versions->findOriginalVersionForOwner(
+                $fileVersionId,
+                $contract->projectId,
+                $response->submitted_by_company_id,
+                'site-grade-d-ncr-response',
+                $response->id,
+                (int) $response->business_version,
+                $contract->id,
+            ) === null) {
+            return ['status' => 'inaccessible'];
+        }
+        $metadata = $this->privateFiles->findOriginal($fileVersionId, $contract->projectId);
+        $stream = $metadata === null ? false : $this->objects->open($metadata['object_version_id'], $metadata['checksum_sha256']);
+        if (! is_resource($stream)) {
+            return ['status' => 'unavailable'];
+        }
+
+        $deliveryId = (string) Str::uuid();
+        $context = [
+            'ncrId' => $ncr->id,
+            'projectId' => $contract->projectId,
+            'contractId' => $contract->id,
+            'ownerRecordId' => $response->id,
+            'businessVersion' => (int) $response->business_version,
+            'actorId' => $actor->id,
+            'companyId' => $actor->company_id,
+            'userId' => $user->id,
+        ];
+        $this->audit($context, $fileVersionId, $deliveryId, 'site.grade-d-ncr.evidence.download.started');
+
+        return ['status' => 'ready', 'delivery' => new GradeDSiteNcrEvidenceDelivery($deliveryId, $fileVersionId, $metadata['filename'], $stream, $context)];
+    }
+
+    public function recordCompleted(GradeDSiteNcrEvidenceDelivery $delivery, mixed $bytesSent): void
+    {
+        if (is_int($bytesSent) && $bytesSent >= 0) {
+            $this->audit($delivery->auditContext, $delivery->fileVersionId, $delivery->deliveryId, 'site.grade-d-ncr.evidence.download.completed', $bytesSent);
+        }
+    }
+
+    private function canRead(string $actorId, string $companyId, SiteContractSnapshot $contract, string $discipline): bool
+    {
+        $scope = ScopedGrantScope::contract($contract->projectId, $contract->id);
+        $now = now();
+        if ($companyId === $contract->awardedCompanyId
+            && $this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.respond', $scope, AppointmentRequirement::None, $now, ['contractor-site-manager'], phase: 'Execution', discipline: $discipline, recordState: 'open'))) {
+            return true;
+        }
+        if ($this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.read', $scope, AppointmentRequirement::None, $now, ['owner-project-manager'], phase: 'Execution', discipline: $discipline, recordState: 'open'))) {
+            return true;
+        }
+
+        return $this->contracts->activeExecutionAppointmentId($companyId, $contract->projectId, $contract->id, $now) !== null
+            && $this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.close', $scope, AppointmentRequirement::Execution, $now, ['execution-resident-engineer', 'execution-site-engineer'], phase: 'Execution', discipline: $discipline, recordState: 'open'));
+    }
+
+    private function active(?SiteContractSnapshot $contract): bool
+    {
+        return $contract !== null && $contract->state === 'Active' && $contract->siteActivation === 'Available'
+            && $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) !== null;
+    }
+
+    private function isExactResponseEvidence(object $response, string $fileVersionId): bool
+    {
+        $refs = json_decode((string) $response->evidence_refs, true);
+        if (! is_array($refs)) {
+            return false;
+        }
+        foreach ($refs as $ref) {
+            $owner = is_array($ref) ? ($ref['owningBusinessVersion'] ?? null) : null;
+            if (is_array($owner) && ($ref['fileVersionId'] ?? null) === $fileVersionId
+                && ($owner['recordType'] ?? null) === 'site-grade-d-ncr-response'
+                && ($owner['recordId'] ?? null) === $response->id
+                && (int) ($owner['businessVersion'] ?? 0) === (int) $response->business_version) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @param array{ncrId:string,projectId:string,contractId:string,ownerRecordId:string,businessVersion:int,actorId:string,companyId:string,userId:int} $context */
+    private function audit(array $context, string $fileVersionId, string $deliveryId, string $action, ?int $bytesSent = null): void
+    {
+        $this->ncrs->appendAudit([
+            'id' => (string) Str::uuid(),
+            'action' => $action,
+            'actor_customer_account_id' => $context['actorId'],
+            'company_id' => $context['companyId'],
+            'project_id' => $context['projectId'],
+            'record_id' => $context['ncrId'],
+            'metadata' => json_encode(['fileVersionId' => $fileVersionId, 'deliveryId' => $deliveryId, 'ownerRecordType' => 'site-grade-d-ncr-response', 'ownerRecordId' => $context['ownerRecordId'], 'businessVersion' => $context['businessVersion'], 'userId' => $context['userId'], 'bytesSent' => $bytesSent], JSON_THROW_ON_ERROR),
+            'occurred_at' => now(),
+            'created_at' => now(),
+        ]);
+    }
+}

@@ -39,24 +39,24 @@ function isCurrentRecipient(site, irRef, actorId, at, requiredPermission) {
   const user = site.facts.users.find((candidate) => candidate.id === actorId);
   const appointment = site.facts.executionAppointment;
   if (!record || !user || user.status !== "active" || !sameScope(record.scope, site.facts.scope) || !current(appointment, at) || appointment.projectId !== site.facts.scope.projectId || appointment.contractId !== site.facts.scope.contractId || user.companyId !== appointment.consultantCompanyId) return false;
-  const grant = site.facts.grants.some((candidate) => candidate.customerUserId === actorId && candidate.companyId === user.companyId && candidate.roleId === "resident-engineer" && current(candidate, at) && candidate.scope.kind === "contract" && candidate.scope.projectId === site.facts.scope.projectId && candidate.scope.contractId === site.facts.scope.contractId && candidate.restrictions.phases.some((phase) => phase === "Execution" || phase === "ALL_PHASES") && candidate.restrictions.disciplines.some((discipline) => discipline === record.discipline || discipline === "ALL_DISCIPLINES") && candidate.restrictions.recordStates.some((state) => state === record.state || state === "ALL_RECORD_STATES") && (!requiredPermission || candidate.permissionIds.includes(requiredPermission)));
+  const grant = site.facts.grants.some((candidate) => candidate.customerUserId === actorId && candidate.companyId === user.companyId && candidate.roleId === "execution-site-engineer" && current(candidate, at) && candidate.scope.kind === "contract" && candidate.scope.projectId === site.facts.scope.projectId && candidate.scope.contractId === site.facts.scope.contractId && candidate.restrictions.phases.some((phase) => phase === "Execution" || phase === "ALL_PHASES") && candidate.restrictions.disciplines.some((discipline) => discipline === record.discipline || discipline === "ALL_DISCIPLINES") && candidate.restrictions.recordStates.some((state) => state === record.state || state === "ALL_RECORD_STATES") && (!requiredPermission || candidate.permissionIds.includes(requiredPermission)));
   return grant;
 }
 
 function actionPendingAt(site, notice, event, intent, at) {
   const record = sourceRecord(site, event.payload.irRef);
   const assignments = activeAssignments(site, event.payload.irRef);
-  return record?.state === "submitted" && Date.parse(at) >= Date.parse(notice.persistedAt) && Date.parse(at) < Date.parse(intent.dueAt) && assignments.length === 1 && assignments[0].inspectorId === intent.sourceAssignmentInspectorId && isCurrentRecipient(site, event.payload.irRef, notice.recipientId, at, "site.ir.assign");
+  return record?.state === "submitted" && Date.parse(at) >= Date.parse(notice.persistedAt) && Date.parse(at) < Date.parse(intent.dueAt) && assignments.length === 1 && assignments[0].inspectorId === intent.sourceAssignmentInspectorId && assignments[0].inspectorId === notice.recipientId && isCurrentRecipient(site, event.payload.irRef, notice.recipientId, at, "site.ir.claim");
 }
 
 function validateRoutingAndIntents(fixture, site) {
   const errors = [];
   const expected = [
-    { eventType: "site.inspection.overdue.detected", purpose: "inspection-overdue", role: "resident-engineer", state: "ready" },
+    { eventType: "site.inspection.overdue.detected", purpose: "inspection-overdue", role: "execution-site-engineer", state: "ready" },
     { eventType: "site.inspection.overdue.detected", purpose: "inspection-overdue", role: "owner-unresolved", state: "routing-unresolved" },
     { eventType: "site.inspection.consultant-breach.recorded", purpose: "inspection-breach", role: "owner-unresolved", state: "routing-unresolved" },
   ];
-  if (fixture.routing.length !== expected.length || fixture.intents.length !== expected.length) errors.push("routing: exactly the supplied Resident Engineer and unresolved Owner routes/intents are required");
+  if (fixture.routing.length !== expected.length || fixture.intents.length !== expected.length) errors.push("routing: exactly the supplied consultant Site Engineer and unresolved Owner routes/intents are required");
   for (const { eventType, purpose, role, state } of expected) {
     const routes = fixture.routing.filter((rule) => rule.eventType === eventType && rule.purpose === purpose && rule.recipientRole === role);
     if (routes.length !== 1) { errors.push(`routing: ${eventType}/${role} requires one unambiguous supplied rule`); continue; }
@@ -70,13 +70,15 @@ function validateRoutingAndIntents(fixture, site) {
     const breach = eventType.includes("breach") && site.facts.breaches.find((candidate) => sameRef(candidate.ref, event?.source));
     const dueAt = eventType.includes("overdue") ? clock?.escalationDueAt : null;
     const ageFromAt = eventType.includes("breach") ? breach?.recordedAt : null;
-    const action = role === "resident-engineer" ? "review-overdue-ir" : null;
+    const action = role === "execution-site-engineer" ? "review-overdue-ir" : null;
     const assignments = event ? activeAssignments(site, event.payload.irRef) : [];
     if (assignments.length > 1) errors.push(`routing/${route.ruleId}: ambiguous active source assignment`);
     const assignment = assignments.length === 1 ? assignments[0] : null;
     if (!event || !clock || !assignment || intent.purpose !== purpose || !sameRef(intent.sourceRef, event.source) || !sameRef(intent.irRef, event.payload.irRef) || intent.sourceAssignmentInspectorId !== assignment.inspectorId || intent.requiredAction !== action || intent.dueAt !== dueAt || intent.ageFromAt !== ageFromAt || intent.state !== state) errors.push(`routing/${route.ruleId}: intent must retain exact source, assignment, action, due/age and resolution state`);
     const named = fixture.notices.filter((notice) => notice.intentId === intent.intentId).map((notice) => notice.recipientId).sort();
-    const eligible = state === "ready" && event && sourceRecord(site, event.payload.irRef)?.state === "submitted" ? site.facts.users.filter((user) => isCurrentRecipient(site, event.payload.irRef, user.id, event.recordedAt, "site.ir.assign")).map((user) => user.id).sort() : [];
+    const eligible = state === "ready" && event && sourceRecord(site, event.payload.irRef)?.state === "submitted" && assignments.length === 1
+      ? site.facts.users.filter((user) => user.id === assignment.inspectorId && isCurrentRecipient(site, event.payload.irRef, user.id, event.recordedAt, "site.ir.claim")).map((user) => user.id).sort()
+      : [];
     if (!isDeepStrictEqual(named, eligible)) errors.push(`routing/${route.ruleId}: named recipients must equal currently eligible scoped users; unresolved Owner has none`);
   }
   if (new Set(fixture.routing.map((route) => `${route.ruleId}:${route.version}`)).size !== fixture.routing.length || new Set(fixture.intents.map((intent) => intent.intentId)).size !== fixture.intents.length) errors.push("routing: duplicate rule or intent identity");
@@ -144,7 +146,7 @@ function semanticErrors(fixture, site, currentSite) {
       if (notice.purpose !== expectedPurpose) errors.push(`notices/${notice.noticeId}: purpose does not match the source event`);
       if (notice.noticeId !== `notice:${notice.eventId}:${notice.purpose}:${notice.recipientId}`) errors.push(`notices/${notice.noticeId}: logical identity must be stable event-purpose-recipient tuple`);
       if (Date.parse(notice.persistedAt) < Date.parse(event.recordedAt)) errors.push(`notices/${notice.noticeId}: persistedAt cannot precede its recorded source event`);
-      if (!isCurrentRecipient(site, event.payload.irRef, notice.recipientId, event.recordedAt, "site.ir.assign")) errors.push(`notices/${notice.noticeId}: recipient lacks supplied Site Resident Engineer review capability, appointment or source access`);
+      if (!isCurrentRecipient(site, event.payload.irRef, notice.recipientId, event.recordedAt, "site.ir.claim")) errors.push(`notices/${notice.noticeId}: recipient lacks current Consultant Site Engineer scope, appointment or claim capability`);
       if (activeAssignments(currentSite, event.payload.irRef).length > 1) errors.push(`notices/${notice.noticeId}: ambiguous current source assignment`);
       const actionPending = actionPendingAt(currentSite, notice, event, intent, fixture.noticeEvaluatedAt);
       if (notice.actionState !== (actionPending ? "pending" : "suppressed")) errors.push(`notices/${notice.noticeId}: actionState must follow current source completion, reassignment and access independently of read state`);

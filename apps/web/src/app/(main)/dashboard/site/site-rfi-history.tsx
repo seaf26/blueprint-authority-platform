@@ -1,0 +1,141 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+import { useSearchParams } from "next/navigation";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+type Answer = {
+  text: string;
+  issuedAt: string;
+  designRevisionRef: { recordId: string; businessVersion: number };
+  attachments: { fileVersionId: string; filename: string }[];
+} | null;
+type HistoryItem = {
+  id: string;
+  businessVersion: number;
+  state: "submitted" | "routed" | "answered";
+  subject: string;
+  question: string;
+  submittedAt: string;
+  attachments: { fileVersionId: string; filename: string }[];
+  answer: Answer;
+};
+type HistoryResponse = { status: string; items?: HistoryItem[] };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const stateLabel = { submitted: "Waiting to be routed", routed: "Routed for review", answered: "Answered" } as const;
+
+export function SiteRfiHistory() {
+  const search = useSearchParams();
+  const contractId = search.get("contractId");
+  const [state, setState] = useState<"loading" | "ready" | "unavailable" | "hidden">("loading");
+  const [items, setItems] = useState<HistoryItem[]>([]);
+
+  const refresh = useCallback(async (id: string, alive?: () => boolean) => {
+    try {
+      const response = await fetch(`/api/contracts/${encodeURIComponent(id)}/site-rfi-history`, { cache: "no-store" });
+      const body = (await response.json().catch(() => null)) as HistoryResponse | null;
+      if (alive && !alive()) return;
+      if (response.status === 401 || response.status === 403 || response.status === 404) return setState("hidden");
+      if (!response.ok || !Array.isArray(body?.items)) return setState("unavailable");
+      setItems(body.items);
+      setState("ready");
+    } catch {
+      if (!alive || alive()) setState("unavailable");
+    }
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    if (!contractId || !UUID.test(contractId)) {
+      setState("hidden");
+      return;
+    }
+    void refresh(contractId, () => alive);
+    return () => {
+      alive = false;
+    };
+  }, [contractId, refresh]);
+
+  if (state === "hidden") return null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>My Site questions</CardTitle>
+        <CardDescription>
+          Questions submitted from this Contractor account and their formal response status.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {state === "loading" ? <p role="status">Loading your submitted questions…</p> : null}
+        {state === "unavailable" ? (
+          <p role="status">Your question history is temporarily unavailable. Try refreshing.</p>
+        ) : null}
+        {state === "ready" && items.length === 0 ? (
+          <p role="status">You have not submitted a Site question on this Contract.</p>
+        ) : null}
+        {items.map((item) => (
+          <details key={item.id} className="rounded-md border p-4">
+            <summary className="cursor-pointer font-medium">
+              {item.subject} · {stateLabel[item.state]}
+            </summary>
+            <p className="mt-3 text-sm whitespace-pre-wrap">{item.question}</p>
+            {item.attachments.length > 0 ? (
+              <div className="mt-3 flex flex-col gap-1 text-sm">
+                <span className="font-medium">Question files</span>
+                {item.attachments.map((file) => (
+                  <a
+                    key={file.fileVersionId}
+                    className="text-primary underline underline-offset-4"
+                    href={`/api/contracts/${encodeURIComponent(contractId ?? "")}/site-rfis/${encodeURIComponent(item.id)}/attachments/question/${encodeURIComponent(file.fileVersionId)}`}
+                  >
+                    {file.filename}
+                  </a>
+                ))}
+              </div>
+            ) : null}
+            <p className="text-muted-foreground mt-2 text-xs">
+              Submitted {new Date(item.submittedAt).toLocaleString()}
+            </p>
+            {item.answer ? (
+              <div className="bg-muted mt-4 rounded-md p-3">
+                <h3 className="text-sm font-medium">Formal Design answer</h3>
+                <p className="mt-2 text-sm whitespace-pre-wrap">{item.answer.text}</p>
+                <p className="text-muted-foreground mt-2 text-xs">
+                  Issued {new Date(item.answer.issuedAt).toLocaleString()} · linked to Design revision v
+                  {item.answer.designRevisionRef.businessVersion}
+                </p>
+                {item.answer.attachments.length > 0 ? (
+                  <div className="mt-3 flex flex-col gap-1 text-sm">
+                    <span className="font-medium">Answer files</span>
+                    {item.answer.attachments.map((file) => (
+                      <a
+                        key={file.fileVersionId}
+                        className="text-primary underline underline-offset-4"
+                        href={`/api/contracts/${encodeURIComponent(contractId ?? "")}/site-rfis/${encodeURIComponent(item.id)}/attachments/answer/${encodeURIComponent(file.fileVersionId)}`}
+                      >
+                        {file.filename}
+                      </a>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </details>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          className="self-start"
+          disabled={state === "loading" || !contractId}
+          onClick={() => contractId && void refresh(contractId)}
+        >
+          Refresh history
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}

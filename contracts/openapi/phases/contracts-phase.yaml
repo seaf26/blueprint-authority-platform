@@ -12,6 +12,37 @@ info:
 servers:
   - url: https://blueprint-authority.local
 paths:
+  /api/v1/projects/{projectId}/contracts:
+    get:
+      operationId: listScopedProjectContracts
+      tags: [Contracts phase]
+      summary: List only contracts individually readable within a project the caller may read.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+      responses:
+        '200':
+          description: Current readable contract projections.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [contract_id, business_version, state, programme_status, site_activation]
+                      properties:
+                        contract_id: { type: string, format: uuid }
+                        business_version: { type: integer, minimum: 1 }
+                        state: { type: string }
+                        programme_status: { type: string }
+                        site_activation: { type: string, enum: [Locked, Available] }
+                  meta: { $ref: '#/components/schemas/ResponseMeta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/contracts/{contractId}:
     get:
       operationId: getScopedContract
@@ -25,6 +56,200 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/site-handover:
+    get:
+      operationId: getScopedContractSiteHandover
+      tags: [Contracts phase]
+      summary: Read current exact-version handover content and recorded signatures.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      responses:
+        '200':
+          description: Current handover projection, or null when none has been created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [contract_id, contract_state, contract_record_version, programme_status, site_activation, handover]
+                    properties:
+                      contract_id: { type: string, format: uuid }
+                      contract_state: { type: string }
+                      contract_record_version: { type: integer, minimum: 1 }
+                      programme_status: { type: string }
+                      site_activation: { type: string, enum: [Locked, Available] }
+                      handover:
+                        oneOf:
+                          - type: 'null'
+                          - type: object
+                            required: [id, business_version, contract_business_version, inspection_date, effective_date, site_conditions, constraints, observations, designated_owner_project_manager_id, designated_contractor_site_manager_id, designated_resident_engineer_id, signatures, attachments]
+                            properties:
+                              id: { type: string, format: uuid }
+                              business_version: { type: integer, minimum: 1 }
+                              contract_business_version: { type: integer, minimum: 1 }
+                              inspection_date: { type: string, format: date }
+                              effective_date: { type: string, format: date }
+                              site_conditions: { type: string }
+                              constraints: { type: string }
+                              observations: { type: string }
+                              designated_owner_project_manager_id: { type: string, format: uuid }
+                              designated_contractor_site_manager_id: { type: string, format: uuid }
+                              designated_resident_engineer_id: { type: string, format: uuid, description: Customer account that created this exact handover revision and is designated as its Resident Engineer signer. }
+                              signatures:
+                                type: array
+                                items:
+                                  type: object
+                                  required: [role_id, actor_customer_account_id, recorded_at]
+                                  properties:
+                                    role_id: { type: string }
+                                    actor_customer_account_id: { type: string, format: uuid }
+                                    recorded_at: { type: string, format: date-time }
+                              attachments:
+                                type: array
+                                items:
+                                  type: object
+                                  required: [file_version_id, filename, media_type, uploader_customer_account_id, recorded_at]
+                                  properties:
+                                    file_version_id: { type: string, format: uuid }
+                                    filename: { type: string }
+                                    media_type: { type: string }
+                                    uploader_customer_account_id: { type: string, format: uuid }
+                                    recorded_at: { type: string, format: date-time }
+                  meta: { $ref: '#/components/schemas/ResponseMeta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/contracts/{contractId}/site-handover/eligible-signers:
+    get:
+      operationId: listEligibleContractSiteHandoverSigners
+      tags: [Contracts phase]
+      summary: List current exact-contract handover signers for the appointed Resident Engineer.
+      description: >-
+        Returns only account IDs and display labels for current Owner Project Manager
+        and Contractor Site Manager grants on this exact active contract. The caller
+        must hold the current appointed Resident Engineer handover-create grant; no
+        company, role, grant, or private account metadata is returned.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      responses:
+        '200': { description: "Current eligible signer choices, which may be empty.", content: { application/json: { schema: { $ref: '#/components/schemas/EligibleContractHandoverSignersEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/site-handovers:
+    post:
+      operationId: createContractSiteHandover
+      tags: [Contracts phase]
+      summary: Record one active-contract site handover with exact current signer references.
+      description: >-
+        Requires the current appointed Resident Engineer, exact contract record and
+        business versions, two distinct current designated signer accounts, and an
+        Idempotency-Key. This records handover facts only; it does not sign or
+        activate the contract. Private evidence is appended separately before the
+        first signature.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 3, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateContractSiteHandoverRequest' }
+      responses:
+        '200': { description: Identical create retry returned its original result., content: { application/json: { schema: { $ref: '#/components/schemas/ContractResultEnvelope' } } } }
+        '201': { description: Handover facts were recorded pending three party signatures., content: { application/json: { schema: { $ref: '#/components/schemas/ContractResultEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/site-handovers/{handoverId}/attachments:
+    post:
+      operationId: uploadContractSiteHandoverAttachment
+      tags: [Contracts phase]
+      summary: Append one private exact-version attachment before handover signatures begin.
+      description: >-
+        Requires a current appointed Resident Engineer grant for this exact
+        contract. The uploaded FileVersion is scoped to the contract and exact
+        handover version. Attachments are locked after the first party signs.
+        Storage locators and checksums are never returned. An identical
+        Idempotency-Key and file replay returns the original FileVersion.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - name: handoverId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 3, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+              additionalProperties: false
+      responses:
+        '200': { description: Identical retry returned its original FileVersion reference., content: { application/json: { schema: { $ref: '#/components/schemas/HandoverAttachmentEnvelope' } } } }
+        '201': { description: Attachment evidence was recorded., content: { application/json: { schema: { $ref: '#/components/schemas/HandoverAttachmentEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/site-handovers/{handoverId}/commands:revise:
+    post:
+      operationId: reviseContractSiteHandover
+      tags: [Contracts phase]
+      summary: Issue a new immutable handover version and reset its three-party signatures.
+      description: >-
+        Requires the current appointed Resident Engineer grant for this exact
+        active contract. The command pins the exact contract and handover
+        versions, preserves prior signatures and attachments, and starts the
+        new version with no signatures. Site access is locked until all three
+        designated parties sign the new version. The same idempotency key and
+        command body return the original result.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - name: handoverId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 3, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviseHandoverRequest' }
+      responses:
+        '200': { description: Identical revision retry returned its original result., content: { application/json: { schema: { $ref: '#/components/schemas/ContractResultEnvelope' } } } }
+        '201': { description: New handover version was committed., content: { application/json: { schema: { $ref: '#/components/schemas/ContractResultEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/contracts/{contractId}/field-documents:
     get:
@@ -177,6 +402,11 @@ components:
       bearerFormat: JWT
       description: Authentication mechanics are outside this proposed contract.
   parameters:
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     ContractId:
       name: contractId
       in: path
@@ -191,6 +421,79 @@ components:
     GuardDenied: { description: Current supplied facts do not satisfy a confirmed lifecycle guard., content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } } }
     SourceUnavailable: { description: Required authoritative source is unavailable; never infer approval., content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } } }
   schemas:
+    EligibleContractHandoverSignersEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [owner_project_managers, contractor_site_managers]
+          properties:
+            owner_project_managers:
+              type: array
+              items: { $ref: '#/components/schemas/ContractHandoverSigner' }
+            contractor_site_managers:
+              type: array
+              items: { $ref: '#/components/schemas/ContractHandoverSigner' }
+          additionalProperties: false
+        meta: { $ref: '#/components/schemas/ResponseMeta' }
+      additionalProperties: false
+    ContractHandoverSigner:
+      type: object
+      required: [account_id, label]
+      properties:
+        account_id: { type: string, format: uuid }
+        label: { type: string, minLength: 1 }
+      additionalProperties: false
+    CreateContractSiteHandoverRequest:
+      type: object
+      required: [expected_contract_record_version, contract_business_version, inspection_date, effective_date, site_conditions, constraints, observations, designated_owner_project_manager_id, designated_contractor_site_manager_id]
+      properties:
+        expected_contract_record_version: { type: integer, minimum: 1 }
+        contract_business_version: { type: integer, minimum: 1 }
+        inspection_date: { type: string, format: date }
+        effective_date: { type: string, format: date }
+        site_conditions: { type: string, minLength: 1, maxLength: 10000 }
+        constraints: { type: string, minLength: 1, maxLength: 10000 }
+        observations: { type: string, minLength: 1, maxLength: 10000 }
+        designated_owner_project_manager_id: { type: string, format: uuid }
+        designated_contractor_site_manager_id: { type: string, format: uuid }
+      additionalProperties: false
+    ReviseHandoverRequest:
+      type: object
+      required: [expected_contract_record_version, contract_business_version, expected_handover_version, inspection_date, effective_date, site_conditions, constraints, observations]
+      properties:
+        expected_contract_record_version: { type: integer, minimum: 1 }
+        contract_business_version: { type: integer, minimum: 1 }
+        expected_handover_version: { type: integer, minimum: 1 }
+        inspection_date: { type: string, format: date }
+        effective_date: { type: string, format: date }
+        site_conditions: { type: string, minLength: 1, maxLength: 10000 }
+        constraints: { type: string, minLength: 1, maxLength: 10000 }
+        observations: { type: string, minLength: 1, maxLength: 10000 }
+      additionalProperties: false
+    HandoverAttachmentEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [file_version_id, filename, media_type, uploader_actor_id, project_id, server_recorded_at]
+          properties:
+            file_version_id: { type: string, format: uuid }
+            filename: { type: string }
+            media_type: { type: string }
+            uploader_actor_id: { type: string, format: uuid }
+            project_id: { type: string, format: uuid }
+            server_recorded_at: { type: string, format: date-time }
+          additionalProperties: false
+        meta: { $ref: '#/components/schemas/ResponseMeta' }
+    ResponseMeta:
+      type: object
+      required: [data_as_of]
+      properties:
+        data_as_of: { type: string, format: date-time }
+      additionalProperties: true
     ContractReadEnvelope:
       type: object
       required: [data]
@@ -198,10 +501,11 @@ components:
       additionalProperties: false
     ContractReadWire:
       type: object
-      required: [contract_id, business_version, state, programme_status, site_activation]
+      required: [contract_id, business_version, record_version, state, programme_status, site_activation]
       properties:
         contract_id: { type: string, format: uuid }
         business_version: { type: integer, minimum: 1 }
+        record_version: { type: integer, minimum: 1 }
         state: { enum: [Draft, Active] }
         programme_status: { enum: [PendingApproval, BaselineLocked] }
         site_activation: { enum: [Locked, Available] }
@@ -320,9 +624,10 @@ components:
           type: object
           required: [code, message, retryable]
           properties:
-            code: { type: string, enum: [INVALID_REQUEST, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VERSION_CONFLICT, GUARD_DENIED, SOURCE_UNAVAILABLE] }
+            code: { type: string, enum: [INVALID_REQUEST, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, VERSION_CONFLICT, GUARD_DENIED, SOURCE_UNAVAILABLE, COMPANY_SUBSCRIPTION_REQUIRED] }
             message: { type: string }
             retryable: { type: boolean }
+            recovery_path: { type: string, const: /dashboard/billing }
           additionalProperties: false
       additionalProperties: false
   examples:
@@ -336,7 +641,7 @@ components:
       value: { command_id: c0000000-0000-0000-0000-000000000005, expected_concurrency_version: 2, business_version: 2, programme_revision: { record_type: programme, record_id: 75000000-0000-0000-0000-000000000001, business_version: 1 } }
     ActiveContractRead:
       value:
-        data: { contract_id: 50000000-0000-0000-0000-000000000001, business_version: 2, state: Active, programme_status: PendingApproval, site_activation: Available }
+        data: { contract_id: 50000000-0000-0000-0000-000000000001, record_version: 2, business_version: 2, state: Active, programme_status: PendingApproval, site_activation: Available }
     PendingProgrammeFieldDocuments:
       value:
         data:

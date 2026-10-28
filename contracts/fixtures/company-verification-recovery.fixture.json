@@ -1,0 +1,1433 @@
+{
+  "synthetic": true,
+  "clock": {
+    "now": "2026-10-23T10:00:00Z"
+  },
+  "companies": [
+    {
+      "id": "company-owner-new",
+      "kind": "owner",
+      "legalIdentityKey": "synthetic-registry:company-owner-new",
+      "status": "verified",
+      "revision": 1,
+      "adminAccountIds": [],
+      "recordOrigin": "new-verified-candidate"
+    },
+    {
+      "id": "company-consultant-new",
+      "kind": "consultant",
+      "legalIdentityKey": "synthetic-registry:company-consultant-new",
+      "status": "verified",
+      "revision": 1,
+      "adminAccountIds": [],
+      "recordOrigin": "new-verified-candidate"
+    },
+    {
+      "id": "company-contractor-new",
+      "kind": "contractor",
+      "legalIdentityKey": "synthetic-registry:company-contractor-new",
+      "status": "verified",
+      "revision": 1,
+      "adminAccountIds": [],
+      "recordOrigin": "new-verified-candidate"
+    },
+    {
+      "id": "company-owner-reuse",
+      "kind": "owner",
+      "legalIdentityKey": "synthetic-registry:company-owner-reuse",
+      "status": "verified",
+      "revision": 1,
+      "adminAccountIds": [],
+      "recordOrigin": "verified-existing"
+    },
+    {
+      "id": "company-existing",
+      "kind": "owner",
+      "legalIdentityKey": "synthetic-registry:company-existing",
+      "status": "verified",
+      "revision": 1,
+      "adminAccountIds": [
+        "established-admin"
+      ],
+      "recordOrigin": "verified-existing"
+    },
+    {
+      "id": "company-containment",
+      "kind": "contractor",
+      "legalIdentityKey": "synthetic-registry:company-containment",
+      "status": "verified",
+      "revision": 1,
+      "adminAccountIds": [
+        "compromised-admin"
+      ],
+      "recordOrigin": "verified-existing"
+    },
+    {
+      "id": "company-conflict",
+      "kind": "consultant",
+      "legalIdentityKey": "synthetic-registry:company-conflict",
+      "status": "conflict",
+      "revision": 1,
+      "adminAccountIds": [],
+      "recordOrigin": "verified-existing"
+    }
+  ],
+  "accounts": [
+    {
+      "id": "requester",
+      "humanId": "human:requester",
+      "status": "active",
+      "revision": 1,
+      "companyIds": [],
+      "capabilities": [],
+      "grants": [],
+      "restrictions": [],
+      "historyRefs": []
+    },
+    {
+      "id": "beneficiary-owner",
+      "humanId": "human:beneficiary-owner",
+      "status": "active",
+      "revision": 1,
+      "companyIds": [],
+      "capabilities": [],
+      "grants": [],
+      "restrictions": [],
+      "historyRefs": []
+    },
+    {
+      "id": "beneficiary-consultant",
+      "humanId": "human:beneficiary-consultant",
+      "status": "active",
+      "revision": 1,
+      "companyIds": [],
+      "capabilities": [],
+      "grants": [],
+      "restrictions": [],
+      "historyRefs": []
+    },
+    {
+      "id": "beneficiary-contractor",
+      "humanId": "human:beneficiary-contractor",
+      "status": "active",
+      "revision": 1,
+      "companyIds": [],
+      "capabilities": [],
+      "grants": [],
+      "restrictions": [],
+      "historyRefs": []
+    },
+    {
+      "id": "beneficiary-reuse",
+      "humanId": "human:beneficiary-reuse",
+      "status": "active",
+      "revision": 1,
+      "companyIds": [],
+      "capabilities": [],
+      "grants": [],
+      "restrictions": [],
+      "historyRefs": []
+    },
+    {
+      "id": "verifier",
+      "humanId": "human:verifier",
+      "status": "active",
+      "revision": 1,
+      "companyIds": [],
+      "capabilities": [],
+      "grants": [],
+      "restrictions": [],
+      "historyRefs": []
+    },
+    {
+      "id": "approver",
+      "humanId": "human:approver",
+      "status": "active",
+      "revision": 1,
+      "companyIds": [],
+      "capabilities": [],
+      "grants": [],
+      "restrictions": [],
+      "historyRefs": []
+    },
+    {
+      "id": "executor",
+      "humanId": "human:executor",
+      "status": "active",
+      "revision": 1,
+      "companyIds": [],
+      "capabilities": [],
+      "grants": [],
+      "restrictions": [],
+      "historyRefs": []
+    },
+    {
+      "id": "responder",
+      "humanId": "human:responder",
+      "status": "active",
+      "revision": 1,
+      "companyIds": [],
+      "capabilities": [],
+      "grants": [],
+      "restrictions": [],
+      "historyRefs": []
+    },
+    {
+      "id": "beneficiary-alias",
+      "humanId": "human:beneficiary-owner",
+      "status": "active",
+      "revision": 1,
+      "companyIds": [],
+      "capabilities": [],
+      "grants": [],
+      "restrictions": [],
+      "historyRefs": []
+    },
+    {
+      "id": "established-admin",
+      "humanId": "human:established-admin",
+      "status": "active",
+      "revision": 1,
+      "companyIds": [
+        "company-existing"
+      ],
+      "capabilities": [
+        "invite-company-user"
+      ],
+      "grants": [],
+      "restrictions": [
+        "unrelated-suspension"
+      ],
+      "historyRefs": [
+        "signature:historic",
+        "grant:revoked"
+      ]
+    },
+    {
+      "id": "replacement",
+      "humanId": "human:replacement",
+      "status": "active",
+      "revision": 1,
+      "companyIds": [],
+      "capabilities": [],
+      "grants": [],
+      "restrictions": [],
+      "historyRefs": []
+    },
+    {
+      "id": "compromised-admin",
+      "humanId": "human:compromised-admin",
+      "status": "active",
+      "revision": 1,
+      "companyIds": [
+        "company-containment"
+      ],
+      "capabilities": [
+        "invite-company-user"
+      ],
+      "grants": [],
+      "restrictions": [],
+      "historyRefs": [
+        "signature:older"
+      ]
+    }
+  ],
+  "destinations": [
+    {
+      "ref": "destination:case-owner-new",
+      "companyId": "company-owner-new",
+      "accountId": "beneficiary-owner",
+      "revision": 1,
+      "verified": true,
+      "independentlyVerified": true,
+      "source": "synthetic-independent-channel",
+      "objectVersion": "channel-v1:case-owner-new",
+      "status": "active"
+    },
+    {
+      "ref": "destination:case-consultant-new",
+      "companyId": "company-consultant-new",
+      "accountId": "beneficiary-consultant",
+      "revision": 1,
+      "verified": true,
+      "independentlyVerified": true,
+      "source": "synthetic-independent-channel",
+      "objectVersion": "channel-v1:case-consultant-new",
+      "status": "active"
+    },
+    {
+      "ref": "destination:case-contractor-new",
+      "companyId": "company-contractor-new",
+      "accountId": "beneficiary-contractor",
+      "revision": 1,
+      "verified": true,
+      "independentlyVerified": true,
+      "source": "synthetic-independent-channel",
+      "objectVersion": "channel-v1:case-contractor-new",
+      "status": "active"
+    },
+    {
+      "ref": "destination:case-owner-reuse",
+      "companyId": "company-owner-reuse",
+      "accountId": "beneficiary-reuse",
+      "revision": 1,
+      "verified": true,
+      "independentlyVerified": true,
+      "source": "synthetic-independent-channel",
+      "objectVersion": "channel-v1:case-owner-reuse",
+      "status": "active"
+    },
+    {
+      "ref": "destination:case-same-person",
+      "companyId": "company-existing",
+      "accountId": "established-admin",
+      "revision": 1,
+      "verified": true,
+      "independentlyVerified": true,
+      "source": "synthetic-independent-channel",
+      "objectVersion": "channel-v1:case-same-person",
+      "status": "active"
+    },
+    {
+      "ref": "destination:case-replacement",
+      "companyId": "company-existing",
+      "accountId": "replacement",
+      "revision": 1,
+      "verified": true,
+      "independentlyVerified": true,
+      "source": "synthetic-independent-channel",
+      "objectVersion": "channel-v1:case-replacement",
+      "status": "active"
+    },
+    {
+      "ref": "destination:case-hold-restore",
+      "companyId": "company-existing",
+      "accountId": "established-admin",
+      "revision": 1,
+      "verified": true,
+      "independentlyVerified": true,
+      "source": "synthetic-independent-channel",
+      "objectVersion": "channel-v1:case-hold-restore",
+      "status": "active"
+    },
+    {
+      "ref": "destination:case-containment",
+      "companyId": "company-containment",
+      "accountId": "compromised-admin",
+      "revision": 1,
+      "verified": true,
+      "independentlyVerified": true,
+      "source": "synthetic-independent-channel",
+      "objectVersion": "channel-v1:case-containment",
+      "status": "active"
+    }
+  ],
+  "platformAuthorities": [
+    {
+      "accountId": "verifier",
+      "companyId": "company-owner-new",
+      "purpose": "bootstrap",
+      "permissions": [
+        "case-verify",
+        "case-evidence-read"
+      ],
+      "status": "active",
+      "until": "2026-11-01T00:00:00Z",
+      "id": "authority:company-owner-new:bootstrap:verifier",
+      "effectiveFrom": "2026-10-01T00:00:00Z",
+      "sourceVersion": 1
+    },
+    {
+      "accountId": "approver",
+      "companyId": "company-owner-new",
+      "purpose": "bootstrap",
+      "permissions": [
+        "case-approve",
+        "case-evidence-read",
+        "case-disclose"
+      ],
+      "status": "active",
+      "until": "2026-11-01T00:00:00Z",
+      "id": "authority:company-owner-new:bootstrap:approver",
+      "effectiveFrom": "2026-10-01T00:00:00Z",
+      "sourceVersion": 1
+    },
+    {
+      "accountId": "executor",
+      "companyId": "company-owner-new",
+      "purpose": "bootstrap",
+      "permissions": [
+        "case-execute",
+        "case-disclose"
+      ],
+      "status": "active",
+      "until": "2026-11-01T00:00:00Z",
+      "id": "authority:company-owner-new:bootstrap:executor",
+      "effectiveFrom": "2026-10-01T00:00:00Z",
+      "sourceVersion": 1
+    },
+    {
+      "accountId": "verifier",
+      "companyId": "company-consultant-new",
+      "purpose": "bootstrap",
+      "permissions": [
+        "case-verify",
+        "case-evidence-read"
+      ],
+      "status": "active",
+      "until": "2026-11-01T00:00:00Z",
+      "id": "authority:company-consultant-new:bootstrap:verifier",
+      "effectiveFrom": "2026-10-01T00:00:00Z",
+      "sourceVersion": 1
+    },
+    {
+      "accountId": "approver",
+      "companyId": "company-consultant-new",
+      "purpose": "bootstrap",
+      "permissions": [
+        "case-approve",
+        "case-evidence-read",
+        "case-disclose"
+      ],
+      "status": "active",
+      "until": "2026-11-01T00:00:00Z",
+      "id": "authority:company-consultant-new:bootstrap:approver",
+      "effectiveFrom": "2026-10-01T00:00:00Z",
+      "sourceVersion": 1
+    },
+    {
+      "accountId": "executor",
+      "companyId": "company-consultant-new",
+      "purpose": "bootstrap",
+      "permissions": [
+        "case-execute",
+        "case-disclose"
+      ],
+      "status": "active",
+      "until": "2026-11-01T00:00:00Z",
+      "id": "authority:company-consultant-new:bootstrap:executor",
+      "effectiveFrom": "2026-10-01T00:00:00Z",
+      "sourceVersion": 1
+    },
+    {
+      "accountId": "verifier",
+      "companyId": "company-contractor-new",
+      "purpose": "bootstrap",
+      "permissions": [
+        "case-verify",
+        "case-evidence-read"
+      ],
+      "status": "active",
+      "until": "2026-11-01T00:00:00Z",
+      "id": "authority:company-contractor-new:bootstrap:verifier",
+      "effectiveFrom": "2026-10-01T00:00:00Z",
+      "sourceVersion": 1
+    },
+    {
+      "accountId": "approver",
+      "companyId": "company-contractor-new",
+      "purpose": "bootstrap",
+      "permissions": [
+        "case-approve",
+        "case-evidence-read",
+        "case-disclose"
+      ],
+      "status": "active",
+      "until": "2026-11-01T00:00:00Z",
+      "id": "authority:company-contractor-new:bootstrap:approver",
+      "effectiveFrom": "2026-10-01T00:00:00Z",
+      "sourceVersion": 1
+    },
+    {
+      "accountId": "executor",
+      "companyId": "company-contractor-new",
+      "purpose": "bootstrap",
+      "permissions": [
+        "case-execute",
+        "case-disclose"
+      ],
+      "status": "active",
+      "until": "2026-11-01T00:00:00Z",
+      "id": "authority:company-contractor-new:bootstrap:executor",
+      "effectiveFrom": "2026-10-01T00:00:00Z",
+      "sourceVersion": 1
+    },
+    {
+      "accountId": "verifier",
+      "companyId": "company-owner-reuse",
+      "purpose": "bootstrap",
+      "permissions": [
+        "case-verify",
+        "case-evidence-read"
+      ],
+      "status": "active",
+      "until": "2026-11-01T00:00:00Z",
+      "id": "authority:company-owner-reuse:bootstrap:verifier",
+      "effectiveFrom": "2026-10-01T00:00:00Z",
+      "sourceVersion": 1
+    },
+    {
+      "accountId": "approver",
+      "companyId": "company-owner-reuse",
+      "purpose": "bootstrap",
+      "permissions": [
+        "case-approve",
+        "case-evidence-read",
+        "case-disclose"
+      ],
+      "status": "active",
+      "until": "2026-11-01T00:00:00Z",
+      "id": "authority:company-owner-reuse:bootstrap:approver",
+      "effectiveFrom": "2026-10-01T00:00:00Z",
+      "sourceVersion": 1
+    },
+    {
+      "accountId": "executor",
+      "companyId": "company-owner-reuse",
+      "purpose": "bootstrap",
+      "permissions": [
+        "case-execute",
+        "case-disclose"
+      ],
+      "status": "active",
+      "until": "2026-11-01T00:00:00Z",
+      "id": "authority:company-owner-reuse:bootstrap:executor",
+      "effectiveFrom": "2026-10-01T00:00:00Z",
+      "sourceVersion": 1
+    },
+    {
+      "accountId": "verifier",
+      "companyId": "company-existing",
+      "purpose": "recovery",
+      "permissions": [
+        "case-verify",
+        "case-evidence-read"
+      ],
+      "status": "active",
+      "until": "2026-11-01T00:00:00Z",
+      "id": "authority:company-existing:recovery:verifier",
+      "effectiveFrom": "2026-10-01T00:00:00Z",
+      "sourceVersion": 1
+    },
+    {
+      "accountId": "approver",
+      "companyId": "company-existing",
+      "purpose": "recovery",
+      "permissions": [
+        "case-approve",
+        "case-evidence-read",
+        "case-disclose"
+      ],
+      "status": "active",
+      "until": "2026-11-01T00:00:00Z",
+      "id": "authority:company-existing:recovery:approver",
+      "effectiveFrom": "2026-10-01T00:00:00Z",
+      "sourceVersion": 1
+    },
+    {
+      "accountId": "executor",
+      "companyId": "company-existing",
+      "purpose": "recovery",
+      "permissions": [
+        "case-execute",
+        "case-disclose"
+      ],
+      "status": "active",
+      "until": "2026-11-01T00:00:00Z",
+      "id": "authority:company-existing:recovery:executor",
+      "effectiveFrom": "2026-10-01T00:00:00Z",
+      "sourceVersion": 1
+    },
+    {
+      "accountId": "responder",
+      "companyId": "company-containment",
+      "purpose": "containment",
+      "permissions": [
+        "containment-execute",
+        "case-disclose"
+      ],
+      "status": "active",
+      "until": "2026-11-01T00:00:00Z",
+      "id": "authority:company-containment:containment:responder",
+      "effectiveFrom": "2026-10-01T00:00:00Z",
+      "sourceVersion": 1
+    }
+  ],
+  "cases": [
+    {
+      "id": "case-owner-new",
+      "type": "first-admin",
+      "companyId": "company-owner-new",
+      "requesterAccountId": "requester",
+      "recipientAccountId": "beneficiary-owner",
+      "destinationRef": "destination:case-owner-new",
+      "requestedCapabilities": [
+        "invite-company-user"
+      ],
+      "reason": "first-admin-request",
+      "status": "approved",
+      "revision": 2,
+      "evidenceRevision": 1,
+      "evidence": [
+        {
+          "id": "evidence:case-owner-new:company",
+          "claim": "company",
+          "companyId": "company-owner-new",
+          "source": "synthetic-independent-company",
+          "objectVersion": "case-owner-new:company:v1",
+          "checksum": "synthetic-checksum:case-owner-new:company",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "companyIdentityKey": "synthetic-registry:company-owner-new"
+        },
+        {
+          "id": "evidence:case-owner-new:person",
+          "claim": "person",
+          "companyId": "company-owner-new",
+          "source": "synthetic-independent-person",
+          "objectVersion": "case-owner-new:person:v1",
+          "checksum": "synthetic-checksum:case-owner-new:person",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "subjectAccountId": "beneficiary-owner"
+        },
+        {
+          "id": "evidence:case-owner-new:mandate",
+          "claim": "mandate",
+          "companyId": "company-owner-new",
+          "source": "synthetic-independent-mandate",
+          "objectVersion": "case-owner-new:mandate:v1",
+          "checksum": "synthetic-checksum:case-owner-new:mandate",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "mandate": {
+            "recipientAccountId": "beneficiary-owner",
+            "action": "first-admin-activate",
+            "capabilities": [
+              "invite-company-user"
+            ],
+            "nominatorRef": "synthetic-nominator:company-owner-new",
+            "authorityChainSource": "synthetic-independent-company-contact:company-owner-new",
+            "authorityChainVersion": "contact-v1",
+            "authorityChainVerified": true
+          }
+        }
+      ],
+      "review": {
+        "verifierAccountId": "verifier",
+        "caseRevision": 2,
+        "evidenceRevision": 1,
+        "recommendation": "verified",
+        "authorityId": "authority:company-owner-new:bootstrap:verifier",
+        "authoritySourceVersion": 1,
+        "verifiedAt": "2026-10-22T10:00:00Z",
+        "evidenceFingerprint": "729744b11cb425a1790b803291f217d04a5a6167a0c077ec5da22ffc7f82e573",
+        "caseFingerprint": "88e22b60affb242f680978c6d1c98368d10da73b06efea7dab9bd758360e94cc",
+        "destinationFingerprint": "62c2627633328dd7c2bdeaf97c962ff00102082683fe31e9007ed10907a254ae"
+      },
+      "approval": {
+        "caseId": "case-owner-new",
+        "companyId": "company-owner-new",
+        "recipientAccountId": "beneficiary-owner",
+        "action": "first-admin-activate",
+        "capabilities": [
+          "invite-company-user"
+        ],
+        "destinationRef": "destination:case-owner-new",
+        "destinationRevision": 1,
+        "caseRevision": 2,
+        "evidenceRevision": 1,
+        "verifierAccountId": "verifier",
+        "approverAccountId": "approver",
+        "expiresAt": "2026-10-30T00:00:00Z",
+        "preconditions": {
+          "companyRevision": 1,
+          "recipientRevision": 1,
+          "activeAdminAccountIds": [],
+          "recipientCompanyIds": [],
+          "activeHoldIds": [],
+          "companyIdentityKey": "synthetic-registry:company-owner-new",
+          "recipientHumanId": "human:beneficiary-owner",
+          "companyRecordOrigin": "new-verified-candidate"
+        },
+        "evidenceFingerprint": "729744b11cb425a1790b803291f217d04a5a6167a0c077ec5da22ffc7f82e573",
+        "caseFingerprint": "88e22b60affb242f680978c6d1c98368d10da73b06efea7dab9bd758360e94cc",
+        "destinationFingerprint": "62c2627633328dd7c2bdeaf97c962ff00102082683fe31e9007ed10907a254ae"
+      }
+    },
+    {
+      "id": "case-consultant-new",
+      "type": "first-admin",
+      "companyId": "company-consultant-new",
+      "requesterAccountId": "requester",
+      "recipientAccountId": "beneficiary-consultant",
+      "destinationRef": "destination:case-consultant-new",
+      "requestedCapabilities": [
+        "invite-company-user"
+      ],
+      "reason": "first-admin-request",
+      "status": "approved",
+      "revision": 2,
+      "evidenceRevision": 1,
+      "evidence": [
+        {
+          "id": "evidence:case-consultant-new:company",
+          "claim": "company",
+          "companyId": "company-consultant-new",
+          "source": "synthetic-independent-company",
+          "objectVersion": "case-consultant-new:company:v1",
+          "checksum": "synthetic-checksum:case-consultant-new:company",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "companyIdentityKey": "synthetic-registry:company-consultant-new"
+        },
+        {
+          "id": "evidence:case-consultant-new:person",
+          "claim": "person",
+          "companyId": "company-consultant-new",
+          "source": "synthetic-independent-person",
+          "objectVersion": "case-consultant-new:person:v1",
+          "checksum": "synthetic-checksum:case-consultant-new:person",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "subjectAccountId": "beneficiary-consultant"
+        },
+        {
+          "id": "evidence:case-consultant-new:mandate",
+          "claim": "mandate",
+          "companyId": "company-consultant-new",
+          "source": "synthetic-independent-mandate",
+          "objectVersion": "case-consultant-new:mandate:v1",
+          "checksum": "synthetic-checksum:case-consultant-new:mandate",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "mandate": {
+            "recipientAccountId": "beneficiary-consultant",
+            "action": "first-admin-activate",
+            "capabilities": [
+              "invite-company-user"
+            ],
+            "nominatorRef": "synthetic-nominator:company-consultant-new",
+            "authorityChainSource": "synthetic-independent-company-contact:company-consultant-new",
+            "authorityChainVersion": "contact-v1",
+            "authorityChainVerified": true
+          }
+        }
+      ],
+      "review": {
+        "verifierAccountId": "verifier",
+        "caseRevision": 2,
+        "evidenceRevision": 1,
+        "recommendation": "verified",
+        "authorityId": "authority:company-consultant-new:bootstrap:verifier",
+        "authoritySourceVersion": 1,
+        "verifiedAt": "2026-10-22T10:00:00Z",
+        "evidenceFingerprint": "e81753b5fe0cd153f32119efebd53335dbfda134f77d6f407f1245909ecdb5c8",
+        "caseFingerprint": "6ee7d2cd0480df9cb4e5091ac3ac34af0d9c3542c9836961fef4763ba273ac3a",
+        "destinationFingerprint": "352df4e2ae3e67b9a40d0af6667cf96d0f679ab9608441d2adead99eea3c85ba"
+      },
+      "approval": {
+        "caseId": "case-consultant-new",
+        "companyId": "company-consultant-new",
+        "recipientAccountId": "beneficiary-consultant",
+        "action": "first-admin-activate",
+        "capabilities": [
+          "invite-company-user"
+        ],
+        "destinationRef": "destination:case-consultant-new",
+        "destinationRevision": 1,
+        "caseRevision": 2,
+        "evidenceRevision": 1,
+        "verifierAccountId": "verifier",
+        "approverAccountId": "approver",
+        "expiresAt": "2026-10-30T00:00:00Z",
+        "preconditions": {
+          "companyRevision": 1,
+          "recipientRevision": 1,
+          "activeAdminAccountIds": [],
+          "recipientCompanyIds": [],
+          "activeHoldIds": [],
+          "companyIdentityKey": "synthetic-registry:company-consultant-new",
+          "recipientHumanId": "human:beneficiary-consultant",
+          "companyRecordOrigin": "new-verified-candidate"
+        },
+        "evidenceFingerprint": "e81753b5fe0cd153f32119efebd53335dbfda134f77d6f407f1245909ecdb5c8",
+        "caseFingerprint": "6ee7d2cd0480df9cb4e5091ac3ac34af0d9c3542c9836961fef4763ba273ac3a",
+        "destinationFingerprint": "352df4e2ae3e67b9a40d0af6667cf96d0f679ab9608441d2adead99eea3c85ba"
+      }
+    },
+    {
+      "id": "case-contractor-new",
+      "type": "first-admin",
+      "companyId": "company-contractor-new",
+      "requesterAccountId": "requester",
+      "recipientAccountId": "beneficiary-contractor",
+      "destinationRef": "destination:case-contractor-new",
+      "requestedCapabilities": [
+        "invite-company-user"
+      ],
+      "reason": "first-admin-request",
+      "status": "approved",
+      "revision": 2,
+      "evidenceRevision": 1,
+      "evidence": [
+        {
+          "id": "evidence:case-contractor-new:company",
+          "claim": "company",
+          "companyId": "company-contractor-new",
+          "source": "synthetic-independent-company",
+          "objectVersion": "case-contractor-new:company:v1",
+          "checksum": "synthetic-checksum:case-contractor-new:company",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "companyIdentityKey": "synthetic-registry:company-contractor-new"
+        },
+        {
+          "id": "evidence:case-contractor-new:person",
+          "claim": "person",
+          "companyId": "company-contractor-new",
+          "source": "synthetic-independent-person",
+          "objectVersion": "case-contractor-new:person:v1",
+          "checksum": "synthetic-checksum:case-contractor-new:person",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "subjectAccountId": "beneficiary-contractor"
+        },
+        {
+          "id": "evidence:case-contractor-new:mandate",
+          "claim": "mandate",
+          "companyId": "company-contractor-new",
+          "source": "synthetic-independent-mandate",
+          "objectVersion": "case-contractor-new:mandate:v1",
+          "checksum": "synthetic-checksum:case-contractor-new:mandate",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "mandate": {
+            "recipientAccountId": "beneficiary-contractor",
+            "action": "first-admin-activate",
+            "capabilities": [
+              "invite-company-user"
+            ],
+            "nominatorRef": "synthetic-nominator:company-contractor-new",
+            "authorityChainSource": "synthetic-independent-company-contact:company-contractor-new",
+            "authorityChainVersion": "contact-v1",
+            "authorityChainVerified": true
+          }
+        }
+      ],
+      "review": {
+        "verifierAccountId": "verifier",
+        "caseRevision": 2,
+        "evidenceRevision": 1,
+        "recommendation": "verified",
+        "authorityId": "authority:company-contractor-new:bootstrap:verifier",
+        "authoritySourceVersion": 1,
+        "verifiedAt": "2026-10-22T10:00:00Z",
+        "evidenceFingerprint": "30b1a9b24d86647ae8207cfa42be66df7c500177e70d1873012a9bb577d0c5f2",
+        "caseFingerprint": "3c084312ce5b8af416baf1122419d4932eb432ab812ddb73ac911a453bfa2b7d",
+        "destinationFingerprint": "705d6dff7eea81655ad17036ef31ff3ee6c0a4e602b82a3a4a838d56a9264a18"
+      },
+      "approval": {
+        "caseId": "case-contractor-new",
+        "companyId": "company-contractor-new",
+        "recipientAccountId": "beneficiary-contractor",
+        "action": "first-admin-activate",
+        "capabilities": [
+          "invite-company-user"
+        ],
+        "destinationRef": "destination:case-contractor-new",
+        "destinationRevision": 1,
+        "caseRevision": 2,
+        "evidenceRevision": 1,
+        "verifierAccountId": "verifier",
+        "approverAccountId": "approver",
+        "expiresAt": "2026-10-30T00:00:00Z",
+        "preconditions": {
+          "companyRevision": 1,
+          "recipientRevision": 1,
+          "activeAdminAccountIds": [],
+          "recipientCompanyIds": [],
+          "activeHoldIds": [],
+          "companyIdentityKey": "synthetic-registry:company-contractor-new",
+          "recipientHumanId": "human:beneficiary-contractor",
+          "companyRecordOrigin": "new-verified-candidate"
+        },
+        "evidenceFingerprint": "30b1a9b24d86647ae8207cfa42be66df7c500177e70d1873012a9bb577d0c5f2",
+        "caseFingerprint": "3c084312ce5b8af416baf1122419d4932eb432ab812ddb73ac911a453bfa2b7d",
+        "destinationFingerprint": "705d6dff7eea81655ad17036ef31ff3ee6c0a4e602b82a3a4a838d56a9264a18"
+      }
+    },
+    {
+      "id": "case-owner-reuse",
+      "type": "first-admin",
+      "companyId": "company-owner-reuse",
+      "requesterAccountId": "requester",
+      "recipientAccountId": "beneficiary-reuse",
+      "destinationRef": "destination:case-owner-reuse",
+      "requestedCapabilities": [
+        "invite-company-user"
+      ],
+      "reason": "first-admin-request",
+      "status": "approved",
+      "revision": 2,
+      "evidenceRevision": 1,
+      "evidence": [
+        {
+          "id": "evidence:case-owner-reuse:company",
+          "claim": "company",
+          "companyId": "company-owner-reuse",
+          "source": "synthetic-independent-company",
+          "objectVersion": "case-owner-reuse:company:v1",
+          "checksum": "synthetic-checksum:case-owner-reuse:company",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "companyIdentityKey": "synthetic-registry:company-owner-reuse"
+        },
+        {
+          "id": "evidence:case-owner-reuse:person",
+          "claim": "person",
+          "companyId": "company-owner-reuse",
+          "source": "synthetic-independent-person",
+          "objectVersion": "case-owner-reuse:person:v1",
+          "checksum": "synthetic-checksum:case-owner-reuse:person",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "subjectAccountId": "beneficiary-reuse"
+        },
+        {
+          "id": "evidence:case-owner-reuse:mandate",
+          "claim": "mandate",
+          "companyId": "company-owner-reuse",
+          "source": "synthetic-independent-mandate",
+          "objectVersion": "case-owner-reuse:mandate:v1",
+          "checksum": "synthetic-checksum:case-owner-reuse:mandate",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "mandate": {
+            "recipientAccountId": "beneficiary-reuse",
+            "action": "first-admin-activate",
+            "capabilities": [
+              "invite-company-user"
+            ],
+            "nominatorRef": "synthetic-nominator:company-owner-reuse",
+            "authorityChainSource": "synthetic-independent-company-contact:company-owner-reuse",
+            "authorityChainVersion": "contact-v1",
+            "authorityChainVerified": true
+          }
+        }
+      ],
+      "review": {
+        "verifierAccountId": "verifier",
+        "caseRevision": 2,
+        "evidenceRevision": 1,
+        "recommendation": "verified",
+        "authorityId": "authority:company-owner-reuse:bootstrap:verifier",
+        "authoritySourceVersion": 1,
+        "verifiedAt": "2026-10-22T10:00:00Z",
+        "evidenceFingerprint": "ea79d5db9cb7e13f6c042399a6cdb46d2a54670dbb681f941a188adbe420ada8",
+        "caseFingerprint": "5854e4ab61b5b746b6d0aaa542e253768cec10cde2a1cedf07d93a489376f2d0",
+        "destinationFingerprint": "790e13bc90affd385a835ca89b3fd5982d85759953c8adeba063cdedbfd30cd1"
+      },
+      "approval": {
+        "caseId": "case-owner-reuse",
+        "companyId": "company-owner-reuse",
+        "recipientAccountId": "beneficiary-reuse",
+        "action": "first-admin-activate",
+        "capabilities": [
+          "invite-company-user"
+        ],
+        "destinationRef": "destination:case-owner-reuse",
+        "destinationRevision": 1,
+        "caseRevision": 2,
+        "evidenceRevision": 1,
+        "verifierAccountId": "verifier",
+        "approverAccountId": "approver",
+        "expiresAt": "2026-10-30T00:00:00Z",
+        "preconditions": {
+          "companyRevision": 1,
+          "recipientRevision": 1,
+          "activeAdminAccountIds": [],
+          "recipientCompanyIds": [],
+          "activeHoldIds": [],
+          "companyIdentityKey": "synthetic-registry:company-owner-reuse",
+          "recipientHumanId": "human:beneficiary-reuse",
+          "companyRecordOrigin": "verified-existing"
+        },
+        "evidenceFingerprint": "ea79d5db9cb7e13f6c042399a6cdb46d2a54670dbb681f941a188adbe420ada8",
+        "caseFingerprint": "5854e4ab61b5b746b6d0aaa542e253768cec10cde2a1cedf07d93a489376f2d0",
+        "destinationFingerprint": "790e13bc90affd385a835ca89b3fd5982d85759953c8adeba063cdedbfd30cd1"
+      }
+    },
+    {
+      "id": "case-same-person",
+      "type": "same-person-recovery",
+      "companyId": "company-existing",
+      "requesterAccountId": "established-admin",
+      "recipientAccountId": "established-admin",
+      "destinationRef": "destination:case-same-person",
+      "requestedCapabilities": [],
+      "reason": "channel-loss",
+      "status": "approved",
+      "revision": 2,
+      "evidenceRevision": 1,
+      "evidence": [
+        {
+          "id": "evidence:case-same-person:person",
+          "claim": "person",
+          "companyId": "company-existing",
+          "source": "synthetic-independent-person",
+          "objectVersion": "case-same-person:person:v1",
+          "checksum": "synthetic-checksum:case-same-person:person",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "subjectAccountId": "established-admin"
+        }
+      ],
+      "review": {
+        "verifierAccountId": "verifier",
+        "caseRevision": 2,
+        "evidenceRevision": 1,
+        "recommendation": "verified",
+        "authorityId": "authority:company-existing:recovery:verifier",
+        "authoritySourceVersion": 1,
+        "verifiedAt": "2026-10-22T10:00:00Z",
+        "evidenceFingerprint": "e21285c3cca07bcb47479c719ca533800a10b338f77e10eef3d5f603d89f6416",
+        "caseFingerprint": "44116f2d1b638b0edb7509037272a6758f999caf73d42eb912b12ac7187c0556",
+        "destinationFingerprint": "aa77bc519d0f0d5f48f4edfc0530b501016951cf81376544c7f35332f9092da7"
+      },
+      "approval": {
+        "caseId": "case-same-person",
+        "companyId": "company-existing",
+        "recipientAccountId": "established-admin",
+        "action": "same-person-recover",
+        "capabilities": [],
+        "destinationRef": "destination:case-same-person",
+        "destinationRevision": 1,
+        "caseRevision": 2,
+        "evidenceRevision": 1,
+        "verifierAccountId": "verifier",
+        "approverAccountId": "approver",
+        "expiresAt": "2026-10-30T00:00:00Z",
+        "preconditions": {
+          "companyRevision": 1,
+          "recipientRevision": 1,
+          "activeAdminAccountIds": [
+            "established-admin"
+          ],
+          "recipientCompanyIds": [
+            "company-existing"
+          ],
+          "activeHoldIds": [
+            "hold-established"
+          ],
+          "companyIdentityKey": "synthetic-registry:company-existing",
+          "recipientHumanId": "human:established-admin",
+          "companyRecordOrigin": "verified-existing"
+        },
+        "evidenceFingerprint": "e21285c3cca07bcb47479c719ca533800a10b338f77e10eef3d5f603d89f6416",
+        "caseFingerprint": "44116f2d1b638b0edb7509037272a6758f999caf73d42eb912b12ac7187c0556",
+        "destinationFingerprint": "aa77bc519d0f0d5f48f4edfc0530b501016951cf81376544c7f35332f9092da7"
+      }
+    },
+    {
+      "id": "case-replacement",
+      "type": "replacement-recovery",
+      "companyId": "company-existing",
+      "requesterAccountId": "requester",
+      "recipientAccountId": "replacement",
+      "destinationRef": "destination:case-replacement",
+      "requestedCapabilities": [
+        "invite-company-user"
+      ],
+      "reason": "administrator-replacement",
+      "status": "approved",
+      "revision": 2,
+      "evidenceRevision": 1,
+      "evidence": [
+        {
+          "id": "evidence:case-replacement:company",
+          "claim": "company",
+          "companyId": "company-existing",
+          "source": "synthetic-independent-company",
+          "objectVersion": "case-replacement:company:v1",
+          "checksum": "synthetic-checksum:case-replacement:company",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "companyIdentityKey": "synthetic-registry:company-existing"
+        },
+        {
+          "id": "evidence:case-replacement:person",
+          "claim": "person",
+          "companyId": "company-existing",
+          "source": "synthetic-independent-person",
+          "objectVersion": "case-replacement:person:v1",
+          "checksum": "synthetic-checksum:case-replacement:person",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "subjectAccountId": "replacement"
+        },
+        {
+          "id": "evidence:case-replacement:mandate",
+          "claim": "mandate",
+          "companyId": "company-existing",
+          "source": "synthetic-independent-mandate",
+          "objectVersion": "case-replacement:mandate:v1",
+          "checksum": "synthetic-checksum:case-replacement:mandate",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "mandate": {
+            "recipientAccountId": "replacement",
+            "action": "replacement-activate",
+            "capabilities": [
+              "invite-company-user"
+            ],
+            "nominatorRef": "synthetic-nominator:company-existing",
+            "authorityChainSource": "synthetic-independent-company-contact:company-existing",
+            "authorityChainVersion": "contact-v1",
+            "authorityChainVerified": true
+          }
+        }
+      ],
+      "replacedAccountId": "established-admin",
+      "review": {
+        "verifierAccountId": "verifier",
+        "caseRevision": 2,
+        "evidenceRevision": 1,
+        "recommendation": "verified",
+        "authorityId": "authority:company-existing:recovery:verifier",
+        "authoritySourceVersion": 1,
+        "verifiedAt": "2026-10-22T10:00:00Z",
+        "evidenceFingerprint": "c0485ffd858498b1bc0e19a89675f5848bd8443bbab424060d5c6c26b2aba178",
+        "caseFingerprint": "c1780821953d51085171e0f0257cf12ca0a98c4b40faec36ca67cca57a3e91c8",
+        "destinationFingerprint": "d4ba52f8ac62b13101240cf1c8ef63ee15e3aa1b5ba42fb242d18b7f63391669"
+      },
+      "approval": {
+        "caseId": "case-replacement",
+        "companyId": "company-existing",
+        "recipientAccountId": "replacement",
+        "action": "replacement-activate",
+        "capabilities": [
+          "invite-company-user"
+        ],
+        "destinationRef": "destination:case-replacement",
+        "destinationRevision": 1,
+        "caseRevision": 2,
+        "evidenceRevision": 1,
+        "verifierAccountId": "verifier",
+        "approverAccountId": "approver",
+        "expiresAt": "2026-10-30T00:00:00Z",
+        "preconditions": {
+          "companyRevision": 1,
+          "recipientRevision": 1,
+          "activeAdminAccountIds": [
+            "established-admin"
+          ],
+          "recipientCompanyIds": [],
+          "activeHoldIds": [],
+          "companyIdentityKey": "synthetic-registry:company-existing",
+          "recipientHumanId": "human:replacement",
+          "companyRecordOrigin": "verified-existing"
+        },
+        "evidenceFingerprint": "c0485ffd858498b1bc0e19a89675f5848bd8443bbab424060d5c6c26b2aba178",
+        "caseFingerprint": "c1780821953d51085171e0f0257cf12ca0a98c4b40faec36ca67cca57a3e91c8",
+        "destinationFingerprint": "d4ba52f8ac62b13101240cf1c8ef63ee15e3aa1b5ba42fb242d18b7f63391669"
+      }
+    },
+    {
+      "id": "case-hold-restore",
+      "type": "hold-restore",
+      "companyId": "company-existing",
+      "requesterAccountId": "established-admin",
+      "recipientAccountId": "established-admin",
+      "destinationRef": "destination:case-hold-restore",
+      "requestedCapabilities": [],
+      "reason": "remediation-complete",
+      "status": "approved",
+      "revision": 2,
+      "evidenceRevision": 1,
+      "evidence": [
+        {
+          "id": "evidence:case-hold-restore:person",
+          "claim": "person",
+          "companyId": "company-existing",
+          "source": "synthetic-independent-person",
+          "objectVersion": "case-hold-restore:person:v1",
+          "checksum": "synthetic-checksum:case-hold-restore:person",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "subjectAccountId": "established-admin"
+        },
+        {
+          "id": "evidence:case-hold-restore:remediation",
+          "claim": "remediation",
+          "companyId": "company-existing",
+          "source": "synthetic-independent-remediation",
+          "objectVersion": "case-hold-restore:remediation:v1",
+          "checksum": "synthetic-checksum:case-hold-restore:remediation",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "subjectAccountId": "established-admin"
+        }
+      ],
+      "holdId": "hold-established",
+      "review": {
+        "verifierAccountId": "verifier",
+        "caseRevision": 2,
+        "evidenceRevision": 1,
+        "recommendation": "verified",
+        "authorityId": "authority:company-existing:recovery:verifier",
+        "authoritySourceVersion": 1,
+        "verifiedAt": "2026-10-22T10:00:00Z",
+        "evidenceFingerprint": "c27748f4f3bae1af20f6adc6708dfbfdff03602af212f30d6d4cd14bcb9b3a7e",
+        "caseFingerprint": "ebb0a301a8d3b93641e818194c7d652bc16c9523f2c9adf2097e39ae959f7895",
+        "destinationFingerprint": "c2d4250fcf3844a4d743fc19aecf605c759ac096e260d1c78e655d8858731ac6"
+      },
+      "approval": {
+        "caseId": "case-hold-restore",
+        "companyId": "company-existing",
+        "recipientAccountId": "established-admin",
+        "action": "hold-restore",
+        "capabilities": [],
+        "destinationRef": "destination:case-hold-restore",
+        "destinationRevision": 1,
+        "caseRevision": 2,
+        "evidenceRevision": 1,
+        "verifierAccountId": "verifier",
+        "approverAccountId": "approver",
+        "expiresAt": "2026-10-30T00:00:00Z",
+        "preconditions": {
+          "companyRevision": 1,
+          "recipientRevision": 1,
+          "activeAdminAccountIds": [
+            "established-admin"
+          ],
+          "recipientCompanyIds": [
+            "company-existing"
+          ],
+          "activeHoldIds": [
+            "hold-established"
+          ],
+          "companyIdentityKey": "synthetic-registry:company-existing",
+          "recipientHumanId": "human:established-admin",
+          "companyRecordOrigin": "verified-existing"
+        },
+        "evidenceFingerprint": "c27748f4f3bae1af20f6adc6708dfbfdff03602af212f30d6d4cd14bcb9b3a7e",
+        "caseFingerprint": "ebb0a301a8d3b93641e818194c7d652bc16c9523f2c9adf2097e39ae959f7895",
+        "destinationFingerprint": "c2d4250fcf3844a4d743fc19aecf605c759ac096e260d1c78e655d8858731ac6"
+      }
+    },
+    {
+      "id": "case-prior-containment",
+      "type": "containment",
+      "companyId": "company-existing",
+      "requesterAccountId": "requester",
+      "recipientAccountId": "established-admin",
+      "destinationRef": "destination:case-same-person",
+      "requestedCapabilities": [],
+      "reason": "suspected-compromise",
+      "status": "closed",
+      "revision": 1,
+      "evidenceRevision": 1,
+      "evidence": [
+        {
+          "id": "evidence:case-prior-containment:compromise",
+          "claim": "compromise",
+          "companyId": "company-existing",
+          "source": "synthetic-independent-compromise",
+          "objectVersion": "case-prior-containment:compromise:v1",
+          "checksum": "synthetic-checksum:case-prior-containment:compromise",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "subjectAccountId": "established-admin"
+        }
+      ]
+    },
+    {
+      "id": "case-containment",
+      "type": "containment",
+      "companyId": "company-containment",
+      "requesterAccountId": "requester",
+      "recipientAccountId": "compromised-admin",
+      "destinationRef": "destination:case-containment",
+      "requestedCapabilities": [],
+      "reason": "suspected-compromise",
+      "status": "triaged",
+      "revision": 1,
+      "evidenceRevision": 1,
+      "evidence": [
+        {
+          "id": "evidence:case-containment:compromise",
+          "claim": "compromise",
+          "companyId": "company-containment",
+          "source": "synthetic-independent-compromise",
+          "objectVersion": "case-containment:compromise:v1",
+          "checksum": "synthetic-checksum:case-containment:compromise",
+          "revision": 1,
+          "status": "verified",
+          "independentlyCorroborated": true,
+          "subjectAccountId": "compromised-admin"
+        }
+      ],
+      "reviewDueAt": "2026-10-24T00:00:00Z"
+    }
+  ],
+  "acceptances": [
+    {
+      "ref": "acceptance:case-owner-new",
+      "caseId": "case-owner-new",
+      "accountId": "beneficiary-owner",
+      "destinationRef": "destination:case-owner-new",
+      "caseRevision": 2,
+      "status": "accepted"
+    },
+    {
+      "ref": "acceptance:case-consultant-new",
+      "caseId": "case-consultant-new",
+      "accountId": "beneficiary-consultant",
+      "destinationRef": "destination:case-consultant-new",
+      "caseRevision": 2,
+      "status": "accepted"
+    },
+    {
+      "ref": "acceptance:case-contractor-new",
+      "caseId": "case-contractor-new",
+      "accountId": "beneficiary-contractor",
+      "destinationRef": "destination:case-contractor-new",
+      "caseRevision": 2,
+      "status": "accepted"
+    },
+    {
+      "ref": "acceptance:case-owner-reuse",
+      "caseId": "case-owner-reuse",
+      "accountId": "beneficiary-reuse",
+      "destinationRef": "destination:case-owner-reuse",
+      "caseRevision": 2,
+      "status": "accepted"
+    },
+    {
+      "ref": "acceptance:case-same-person",
+      "caseId": "case-same-person",
+      "accountId": "established-admin",
+      "destinationRef": "destination:case-same-person",
+      "caseRevision": 2,
+      "status": "accepted"
+    },
+    {
+      "ref": "acceptance:case-replacement",
+      "caseId": "case-replacement",
+      "accountId": "replacement",
+      "destinationRef": "destination:case-replacement",
+      "caseRevision": 2,
+      "status": "accepted"
+    },
+    {
+      "ref": "acceptance:case-hold-restore",
+      "caseId": "case-hold-restore",
+      "accountId": "established-admin",
+      "destinationRef": "destination:case-hold-restore",
+      "caseRevision": 2,
+      "status": "accepted"
+    }
+  ],
+  "holds": [
+    {
+      "id": "hold-established",
+      "caseId": "case-prior-containment",
+      "companyId": "company-existing",
+      "accountId": "established-admin",
+      "status": "active",
+      "reason": "suspected-compromise",
+      "evidenceRevision": 1,
+      "affectedPaths": [
+        "nextjs-session",
+        "api-refresh",
+        "reset-recovery"
+      ],
+      "pendingActivationReview": true,
+      "reviewDueAt": "2026-10-24T00:00:00Z"
+    }
+  ],
+  "commands": [
+    {
+      "id": "command:case-owner-new",
+      "idempotencyKey": "idempotency:case-owner-new",
+      "type": "apply",
+      "caseId": "case-owner-new",
+      "actorAccountId": "executor"
+    },
+    {
+      "id": "command:case-consultant-new",
+      "idempotencyKey": "idempotency:case-consultant-new",
+      "type": "apply",
+      "caseId": "case-consultant-new",
+      "actorAccountId": "executor"
+    },
+    {
+      "id": "command:case-contractor-new",
+      "idempotencyKey": "idempotency:case-contractor-new",
+      "type": "apply",
+      "caseId": "case-contractor-new",
+      "actorAccountId": "executor"
+    },
+    {
+      "id": "command:case-owner-reuse",
+      "idempotencyKey": "idempotency:case-owner-reuse",
+      "type": "apply",
+      "caseId": "case-owner-reuse",
+      "actorAccountId": "executor"
+    },
+    {
+      "id": "command:case-same-person",
+      "idempotencyKey": "idempotency:case-same-person",
+      "type": "apply",
+      "caseId": "case-same-person",
+      "actorAccountId": "executor"
+    },
+    {
+      "id": "command:case-replacement",
+      "idempotencyKey": "idempotency:case-replacement",
+      "type": "apply",
+      "caseId": "case-replacement",
+      "actorAccountId": "executor"
+    },
+    {
+      "id": "command:case-hold-restore",
+      "idempotencyKey": "idempotency:case-hold-restore",
+      "type": "release",
+      "caseId": "case-hold-restore",
+      "actorAccountId": "executor"
+    },
+    {
+      "id": "command:case-containment",
+      "idempotencyKey": "idempotency:case-containment",
+      "type": "contain",
+      "caseId": "case-containment",
+      "actorAccountId": "responder"
+    }
+  ],
+  "committedReceipts": [],
+  "unresolvedDependencies": [
+    "Synthetic facts do not select production evidence sources, retention, staffing, token or session settings.",
+    "This contract defines revocation obligations but does not claim live Next.js, API refresh, reset-link or JWT invalidation.",
+    "Company-event Communications consumption and delivery remain separate work."
+  ]
+}

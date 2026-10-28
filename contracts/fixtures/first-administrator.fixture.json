@@ -1,0 +1,383 @@
+{
+  "synthetic": true,
+  "clock": {
+    "now": "2026-10-23T10:00:00Z"
+  },
+  "companies": [
+    {
+      "id": "company:owner-a",
+      "kind": "owner",
+      "adminAccountIds": [],
+      "revision": 4,
+      "legalIdentityKey": "owner-a-identity",
+      "status": "verified"
+    },
+    {
+      "id": "company:owner-b",
+      "kind": "owner",
+      "adminAccountIds": [],
+      "revision": 2,
+      "legalIdentityKey": "owner-b-identity",
+      "status": "verified"
+    }
+  ],
+  "accounts": [
+    {
+      "id": "account:ada",
+      "humanId": "human:ada",
+      "status": "active",
+      "companyIds": [],
+      "revision": 3
+    },
+    {
+      "id": "account:requester",
+      "humanId": "human:requester",
+      "status": "active",
+      "companyIds": [
+        "company:owner-a"
+      ],
+      "revision": 1
+    },
+    {
+      "id": "account:verifier",
+      "humanId": "human:verifier",
+      "status": "active",
+      "companyIds": [],
+      "revision": 1
+    },
+    {
+      "id": "account:approver",
+      "humanId": "human:approver",
+      "status": "active",
+      "companyIds": [],
+      "revision": 1
+    },
+    {
+      "id": "account:executor",
+      "humanId": "human:executor",
+      "status": "active",
+      "companyIds": [],
+      "revision": 1
+    },
+    {
+      "id": "account:nominated",
+      "humanId": "human:nominated",
+      "status": "active",
+      "companyIds": [
+        "company:owner-a"
+      ],
+      "revision": 1
+    },
+    {
+      "id": "account:billing",
+      "humanId": "human:billing",
+      "status": "active",
+      "companyIds": [
+        "company:owner-a"
+      ],
+      "revision": 1
+    }
+  ],
+  "profiles": [
+    {
+      "id": "profile:owner-a:first-admin",
+      "version": 1,
+      "companyId": "company:owner-a",
+      "recipientAccountId": "account:ada",
+      "capabilities": [
+        "company-account-administration",
+        "company-staff-nomination",
+        "owner-organisation-registration",
+        "owner-project-role-delegation",
+        "administrative-delegation",
+        "billing-delegation"
+      ],
+      "delegationScopes": [
+        {
+          "companyId": "company:owner-a",
+          "projectId": "project:a",
+          "roles": [
+            "owner-project-manager"
+          ],
+          "effectiveFrom": "2026-10-01T00:00:00Z",
+          "effectiveUntil": "2026-11-01T00:00:00Z",
+          "kind": "project"
+        }
+      ],
+      "delegableCapabilities": [
+        "company-account-administration"
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "case:first-admin:owner-a",
+      "companyId": "company:owner-a",
+      "recipientAccountId": "account:ada",
+      "profileId": "profile:owner-a:first-admin",
+      "profileVersion": 1,
+      "status": "approved",
+      "mandate": {
+        "companyId": "company:owner-a",
+        "recipientAccountId": "account:ada",
+        "evidenceRef": "evidence:mandate:1",
+        "profile": {
+          "id": "profile:owner-a:first-admin",
+          "version": 1,
+          "companyId": "company:owner-a",
+          "recipientAccountId": "account:ada",
+          "capabilities": [
+            "company-account-administration",
+            "company-staff-nomination",
+            "owner-organisation-registration",
+            "owner-project-role-delegation",
+            "administrative-delegation",
+            "billing-delegation"
+          ],
+          "delegationScopes": [
+            {
+              "companyId": "company:owner-a",
+              "projectId": "project:a",
+              "roles": [
+                "owner-project-manager"
+              ],
+              "effectiveFrom": "2026-10-01T00:00:00Z",
+              "effectiveUntil": "2026-11-01T00:00:00Z",
+              "kind": "project"
+            }
+          ],
+          "delegableCapabilities": [
+            "company-account-administration"
+          ]
+        },
+        "caseId": "case:first-admin:owner-a",
+        "evidenceVersion": 2,
+        "evidenceChecksum": "synthetic-checksum-1"
+      },
+      "review": {
+        "actorAccountId": "account:verifier",
+        "evidenceRef": "evidence:mandate:1",
+        "profile": {
+          "id": "profile:owner-a:first-admin",
+          "version": 1,
+          "companyId": "company:owner-a",
+          "recipientAccountId": "account:ada",
+          "capabilities": [
+            "company-account-administration",
+            "company-staff-nomination",
+            "owner-organisation-registration",
+            "owner-project-role-delegation",
+            "administrative-delegation",
+            "billing-delegation"
+          ],
+          "delegationScopes": [
+            {
+              "companyId": "company:owner-a",
+              "projectId": "project:a",
+              "roles": [
+                "owner-project-manager"
+              ],
+              "effectiveFrom": "2026-10-01T00:00:00Z",
+              "effectiveUntil": "2026-11-01T00:00:00Z",
+              "kind": "project"
+            }
+          ],
+          "delegableCapabilities": [
+            "company-account-administration"
+          ]
+        },
+        "caseId": "case:first-admin:owner-a",
+        "evidenceVersion": 2,
+        "evidenceChecksum": "synthetic-checksum-1"
+      },
+      "approval": {
+        "actorAccountId": "account:approver",
+        "evidenceRef": "evidence:mandate:1",
+        "expiresAt": "2026-10-24T10:00:00Z",
+        "companyRevision": 4,
+        "recipientRevision": 3,
+        "profile": {
+          "id": "profile:owner-a:first-admin",
+          "version": 1,
+          "companyId": "company:owner-a",
+          "recipientAccountId": "account:ada",
+          "capabilities": [
+            "company-account-administration",
+            "company-staff-nomination",
+            "owner-organisation-registration",
+            "owner-project-role-delegation",
+            "administrative-delegation",
+            "billing-delegation"
+          ],
+          "delegationScopes": [
+            {
+              "companyId": "company:owner-a",
+              "projectId": "project:a",
+              "roles": [
+                "owner-project-manager"
+              ],
+              "effectiveFrom": "2026-10-01T00:00:00Z",
+              "effectiveUntil": "2026-11-01T00:00:00Z",
+              "kind": "project"
+            }
+          ],
+          "delegableCapabilities": [
+            "company-account-administration"
+          ]
+        },
+        "caseId": "case:first-admin:owner-a",
+        "evidenceVersion": 2,
+        "evidenceChecksum": "synthetic-checksum-1"
+      },
+      "acceptance": {
+        "accountId": "account:ada",
+        "evidenceRef": "evidence:mandate:1",
+        "status": "accepted",
+        "profile": {
+          "id": "profile:owner-a:first-admin",
+          "version": 1,
+          "companyId": "company:owner-a",
+          "recipientAccountId": "account:ada",
+          "capabilities": [
+            "company-account-administration",
+            "company-staff-nomination",
+            "owner-organisation-registration",
+            "owner-project-role-delegation",
+            "administrative-delegation",
+            "billing-delegation"
+          ],
+          "delegationScopes": [
+            {
+              "companyId": "company:owner-a",
+              "projectId": "project:a",
+              "roles": [
+                "owner-project-manager"
+              ],
+              "effectiveFrom": "2026-10-01T00:00:00Z",
+              "effectiveUntil": "2026-11-01T00:00:00Z",
+              "kind": "project"
+            }
+          ],
+          "delegableCapabilities": [
+            "company-account-administration"
+          ]
+        },
+        "caseId": "case:first-admin:owner-a",
+        "evidenceVersion": 2,
+        "evidenceChecksum": "synthetic-checksum-1"
+      },
+      "requesterAccountId": "account:requester"
+    }
+  ],
+  "authorities": [
+    {
+      "id": "authority:verifier",
+      "accountId": "account:verifier",
+      "purpose": "profile-review",
+      "status": "active",
+      "until": "2026-10-24T10:00:00Z",
+      "companyId": "company:owner-a",
+      "caseId": "case:first-admin:owner-a",
+      "effectiveFrom": "2026-10-01T00:00:00Z"
+    },
+    {
+      "id": "authority:approver",
+      "accountId": "account:approver",
+      "purpose": "profile-approve",
+      "status": "active",
+      "until": "2026-10-24T10:00:00Z",
+      "companyId": "company:owner-a",
+      "caseId": "case:first-admin:owner-a",
+      "effectiveFrom": "2026-10-01T00:00:00Z"
+    },
+    {
+      "id": "authority:executor",
+      "accountId": "account:executor",
+      "purpose": "profile-execute",
+      "status": "active",
+      "until": "2026-10-24T10:00:00Z",
+      "companyId": "company:owner-a",
+      "caseId": "case:first-admin:owner-a",
+      "effectiveFrom": "2026-10-01T00:00:00Z"
+    },
+    {
+      "id": "authority:executor-disclose",
+      "accountId": "account:executor",
+      "purpose": "profile-disclose",
+      "status": "active",
+      "until": "2026-10-24T10:00:00Z",
+      "companyId": "company:owner-a",
+      "caseId": "case:first-admin:owner-a",
+      "effectiveFrom": "2026-10-01T00:00:00Z"
+    }
+  ],
+  "holds": [],
+  "nominations": [
+    {
+      "companyId": "company:owner-a",
+      "accountId": "account:nominated",
+      "status": "eligible"
+    }
+  ],
+  "appointments": [
+    {
+      "companyId": "company:owner-a",
+      "accountId": "account:nominated",
+      "projectId": "project:a",
+      "status": "effective"
+    }
+  ],
+  "projects": [
+    {
+      "id": "project:a",
+      "ownerCompanyId": "company:owner-a"
+    },
+    {
+      "id": "project:b",
+      "ownerCompanyId": "company:owner-a"
+    }
+  ],
+  "commands": [
+    {
+      "id": "command:activate:owner-a",
+      "idempotencyKey": "idem:first-admin:owner-a",
+      "type": "activate-profile",
+      "caseId": "case:first-admin:owner-a",
+      "actorAccountId": "account:executor"
+    }
+  ],
+  "committedReceipts": [],
+  "committedAudits": [],
+  "outboxEvents": [],
+  "unresolvedDependencies": [
+    "Live JWT/session authentication, detailed protected-change protocol, subscription-expiry entitlements, and departure/reassignment behavior remain unresolved."
+  ],
+  "evidences": [
+    {
+      "id": "evidence:mandate:1",
+      "version": 2,
+      "checksum": "synthetic-checksum-1",
+      "companyId": "company:owner-a",
+      "recipientAccountId": "account:ada",
+      "status": "verified"
+    }
+  ],
+  "actorEntitlements": [
+    {
+      "accountId": "account:ada",
+      "status": "current"
+    }
+  ],
+  "accountCapabilities": [],
+  "designAppointments": [],
+  "grants": [],
+  "administrativeApprovals": [],
+  "replacementSafeguards": [],
+  "businessGrants": [],
+  "recommendations": [],
+  "tenders": [],
+  "participations": [],
+  "contracts": [],
+  "executionAppointments": [],
+  "organisationNominations": []
+}

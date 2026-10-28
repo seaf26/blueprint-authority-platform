@@ -1,0 +1,84 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority first-administrator profile contract
+  version: 0.1.0-first-administrator-proposed
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Proposed synthetic transport for applying a separately approved, exact,
+    versioned first-administrator profile. The service resolves current actor,
+    authority, evidence, human independence, and protected facts. It neither
+    accepts private evidence nor selects a session or protected-change protocol.
+servers: [ { url: https://blueprint-authority.local } ]
+paths:
+  /api/v1/first-administrator-cases/{caseId}/commands/activate:
+    post:
+      operationId: activateFirstAdministratorProfile
+      summary: Apply one exact approved first-administrator profile.
+      description: >-
+        The server binds one named recipient, company, profile ID/version,
+        capabilities and delegation limits. A completed retry needs current
+        disclosure authority and returns the recorded safe outcome only.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/CaseId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ActivationCommand' }
+            examples:
+              exact_profile: { value: { idempotency_key: 'idem:first-admin:owner-a' } }
+      responses:
+        '200': { $ref: '#/components/responses/StoredOutcome' }
+        '201': { $ref: '#/components/responses/ActivatedOutcome' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /api/v1/first-administrator-cases/{caseId}/outcome:
+    get:
+      operationId: getFirstAdministratorProfileOutcome
+      summary: Read the exact committed profile outcome under current disclosure authority.
+      security: [ { BearerAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/CaseId' } ]
+      responses:
+        '200': { $ref: '#/components/responses/StoredOutcome' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
+  parameters:
+    CaseId: { name: caseId, in: path, required: true, schema: { type: string, minLength: 1 } }
+  schemas:
+    ActivationCommand:
+      type: object
+      additionalProperties: false
+      required: [idempotency_key]
+      properties: { idempotency_key: { type: string, minLength: 1 } }
+    OutcomeEnvelope:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [case_id, profile_id, profile_version, outcome]
+          properties:
+            case_id: { type: string, minLength: 1 }
+            profile_id: { type: string, minLength: 1 }
+            profile_version: { type: integer, minimum: 1 }
+            outcome: { const: first-administrator-activated }
+    ErrorEnvelope:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code]
+          properties: { code: { enum: [INVALID_REQUEST, FORBIDDEN, NOT_FOUND, CONFLICT] } }
+  responses:
+    ActivatedOutcome: { description: Safe committed profile identity without evidence or authority details., content: { application/json: { schema: { $ref: '#/components/schemas/OutcomeEnvelope' } } } }
+    StoredOutcome: { description: Safe stored result under current disclosure authority., content: { application/json: { schema: { $ref: '#/components/schemas/OutcomeEnvelope' } } } }
+    Error: { description: Generic protected-profile failure without private evidence or authority detail., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }

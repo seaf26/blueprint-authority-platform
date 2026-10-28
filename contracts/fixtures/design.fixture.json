@@ -1712,6 +1712,22 @@
         }
       }
     ],
+    "unfreezeDecisions": [
+      {
+        "priorFreezeRef": {
+          "recordType": "design.discipline-package",
+          "recordId": "00000201-0000-4000-8000-000000000001",
+          "businessVersion": 2
+        },
+        "reopenedPackageRef": {
+          "recordType": "design.discipline-package",
+          "recordId": "00000201-0000-4000-8000-000000000001",
+          "businessVersion": 3
+        },
+        "actorId": "50000000-0000-4000-8000-000000000005",
+        "reason": "Reopen the package after a formal Owner coordination review."
+      }
+    ],
     "rejections": [
       {
         "sourceRef": {
@@ -2858,7 +2874,10 @@
           "businessVersion": 2
         },
         "expectedConcurrencyVersion": 2,
-        "evidenceRefs": []
+        "evidenceRefs": [],
+        "reviewerCustomerAccountIds": [
+          "50000000-0000-4000-8000-000000000003"
+        ]
       },
       "actorId": "50000000-0000-4000-8000-000000000011",
       "grantId": "40000000-0000-4000-8000-000000000011",
@@ -2881,7 +2900,10 @@
           "businessVersion": 2
         },
         "expectedConcurrencyVersion": 2,
-        "fileVersionIds": []
+        "fileVersionIds": [],
+        "reviewerCustomerAccountIds": [
+          "50000000-0000-4000-8000-000000000003"
+        ]
       }
     },
     {
@@ -2935,6 +2957,21 @@
       }
     }
   ],
+  "readExamples": {
+    "receiptInbox": {
+      "projectId": "20000000-0000-4000-8000-000000000001",
+      "items": []
+    },
+    "eligibleReviewers": {
+      "projectId": "20000000-0000-4000-8000-000000000001",
+      "reviewers": [
+        {
+          "customerAccountId": "50000000-0000-4000-8000-000000000003",
+          "label": "Synthetic Owner Technical Reviewer"
+        }
+      ]
+    }
+  },
   "unresolvedDependencies": [
     "Multi-reviewer aggregation",
     "SLA duration/calendar",

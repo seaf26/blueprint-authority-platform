@@ -7,13 +7,15 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { deriveTenderReadiness, validateDesign } from "./validate-design.mjs";
 import { validateTenderContracts } from "./validate-tender.mjs";
+import { validatePaymentsCloseoutContracts } from "./validate-payments-closeout.mjs";
+import { validateContractsPhase } from "./validate-contracts-phase.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const schemaId = "https://blueprint-authority.local/contracts/phase-integration-fixture/v1";
 const fixturePath = join(root, "fixtures", "phase-integration.fixture.json");
 const schemaDirectory = join(root, "schemas");
 const redocly = join(root, "node_modules", "@redocly", "cli", "bin", "cli.js");
-const openApiFiles = ["openapi/v1.yaml", "openapi/access-delegation.yaml", "openapi/phases/design.yaml", "openapi/phases/tender.yaml", "openapi/phases/contracts-phase.yaml", "openapi/phases/site.yaml", "openapi/phases/payments-closeout.yaml"];
+const openApiFiles = ["openapi/v1.yaml", "openapi/access-delegation.yaml", "openapi/company-verification-recovery.yaml", "openapi/first-administrator.yaml", "openapi/phases/design.yaml", "openapi/phases/tender.yaml", "openapi/phases/contracts-phase.yaml", "openapi/phases/site.yaml", "openapi/phases/payments-closeout.yaml"];
 
 const json = (path) => JSON.parse(readFileSync(path, "utf8"));
 const ref = (item) => `${item?.recordType}:${item?.recordId}:${item?.businessVersion}`;
@@ -65,20 +67,23 @@ export function compareOpenApiDocuments(documents) {
       else if (ids.has(operation.operationId)) errors.push(`integration/openapi: duplicate operationId ${operation.operationId}`);
       else ids.add(operation.operationId);
       if (!Object.keys(operation.responses || {}).length) errors.push(`integration/openapi: missing responses ${key}`);
-      if (path !== "/api/v1/health" && !(operation.security || aggregate.security)?.some((entry) => Object.hasOwn(entry, "BearerAuth"))) errors.push(`integration/openapi: missing BearerAuth ${key}`);
+      if (key === "POST /api/v1/billing/subscription/paymob/callback") {
+        if (!Array.isArray(operation.security) || operation.security.length !== 0) errors.push(`integration/openapi: public HMAC callback must explicitly disable BearerAuth ${key}`);
+      } else if (path !== "/api/v1/health" && !(operation.security || aggregate.security)?.some((entry) => Object.hasOwn(entry, "BearerAuth"))) errors.push(`integration/openapi: missing BearerAuth ${key}`);
     }
     for (const [file, document] of documents) {
       if (file === openApiFiles[0]) continue;
       for (const [path, item] of Object.entries(document.paths || {})) for (const method of methods) {
         const operation = item[method];
         if (!operation) continue;
-        const key = `${method.toUpperCase()} ${path}`;
+        const aggregatePath = file === "openapi/phases/site.yaml" ? `/api/v1${path}` : path;
+        const key = `${method.toUpperCase()} ${aggregatePath}`;
         const joined = aggregateOps.get(key);
         if (!joined) errors.push(`integration/openapi: aggregate missing ${key} from ${file}`);
         else if (joined.operationId !== operation.operationId || JSON.stringify(joined.requestBody || null) !== JSON.stringify(operation.requestBody || null) || JSON.stringify(joined.responses || {}) !== JSON.stringify(operation.responses || {})) errors.push(`integration/openapi: aggregate operation differs ${key} from ${file}`);
       }
     }
-    const expectedCount = [...documents.entries()].filter(([file]) => file !== openApiFiles[0]).reduce((count, [, document]) => count + Object.values(document.paths || {}).reduce((n, item) => n + methods.filter((method) => item[method]).length, 0), 4);
+    const expectedCount = [...documents.entries()].filter(([file]) => file !== openApiFiles[0]).reduce((count, [, document]) => count + Object.values(document.paths || {}).reduce((n, item) => n + methods.filter((method) => item[method]).length, 0), 6);
     if (aggregateOps.size !== expectedCount) errors.push(`integration/openapi: expected ${expectedCount} aggregate operations, found ${aggregateOps.size}`);
     const exposed = JSON.stringify([...aggregateOps.values()]);
     for (const forbidden of ['"objectVersionId":', '"checksumSha256":', '"objectKey":', '"bucket":', '"eventV2":']) if (exposed.includes(forbidden)) errors.push(`integration/openapi: public operation exposes ${forbidden}`);
@@ -173,7 +178,7 @@ function semanticErrors(f, tenderSource, designSource) {
   return errors;
 }
 
-export function validatePhaseIntegration({ overrideFixture = {}, overrideTenderSource, overrideDesignSource } = {}) {
+export function validatePhaseIntegration({ overrideFixture = {}, overrideTenderSource, overrideDesignSource, overridePaymentsSource, overrideContractsSource } = {}) {
   const fixture = { ...json(fixturePath), ...overrideFixture };
   try {
     const validate = schemaValidator();
@@ -187,7 +192,14 @@ export function validatePhaseIntegration({ overrideFixture = {}, overrideTenderS
   const designSource = overrideDesignSource ?? json(join(root, "fixtures", "design.fixture.json"));
   try {
     const tenderSource = connectedTenderSource(designSource, tenderStandalone);
-    return [...aggregateOpenApi(), ...validateDesign({ overrideFixture: designSource }).map((error) => `integration/design-source: ${error}`), ...validateTenderContracts({ overrideFixture: tenderSource }).map((error) => `integration/tender-source: ${error}`), ...semanticErrors(fixture, tenderSource, designSource)];
+    return [
+      ...aggregateOpenApi(),
+      ...validateDesign({ overrideFixture: designSource }).map((error) => `integration/design-source: ${error}`),
+      ...validateTenderContracts({ overrideFixture: tenderSource }).map((error) => `integration/tender-source: ${error}`),
+      ...validatePaymentsCloseoutContracts({ overrideFixture: overridePaymentsSource }).map((error) => `integration/payments-closeout: ${error}`),
+      ...validateContractsPhase({ overrideFixture: overrideContractsSource }).map((error) => `integration/contracts-phase: ${error}`),
+      ...semanticErrors(fixture, tenderSource, designSource),
+    ];
   }
   catch (error) { return [`integration/semantic: missing or malformed source fact (${error.message})`]; }
 }

@@ -27,8 +27,10 @@ accepted Site producer event, including its evidence pin.
   the exact submission and due facts. Intents carry no
   named recipient. The display action `review-overdue-ir` does not grant a Site
   command or decide reassignment authority.
-- The supplied Resident Engineer route produces one current, named cross-company
-  notice for overdue IR 10 with synthetic in-app/email channels. Separate Owner
+- The supplied overdue route produces one current notice to the exact assigned
+  Consultant Site Engineer, cross-company from the Contractor. Contractor
+  submission creates an open task and the first eligible engineer claim assigns
+  the visit. The synthetic notice uses in-app/email channels. Separate Owner
   intents for overdue and breach remain `routing-unresolved`; they produce no
   recipient or successful Communications checkpoint. No canonical Owner role or
   channel has been selected.
@@ -40,7 +42,7 @@ accepted Site producer event, including its evidence pin.
   current Site facts and operation times independently govern send, open, list,
   count, digest and attachment projections. Complete alternative grants are
   evaluated independently. A notice has a persistence time after its recorded
-  event; access before that time is denied. The Resident Engineer notice example
+  event; access before that time is denied. The assigned Consultant Site Engineer notice example
   is evaluated at 10:30, within Site's supplied 10:00–13:00 window; the later
   breach event is a separate scenario in this synthetic fixture. A read notice
   does not complete the Site action. Completion, reassignment, expiry of the
@@ -54,14 +56,14 @@ accepted Site producer event, including its evidence pin.
 
 | Criterion | Synthetic contract evidence | Status |
 | --- | --- | --- |
-| BA-C05 AC1 | Versioned RE route and configured test channels; Owner routes remain unresolved | Partial |
+| BA-C05 AC1 | Versioned assigned Consultant Site Engineer route and configured test channels; Owner routes remain unresolved | Partial |
 | BA-C05 AC2 | Exact overdue IR, submission/due times, display action and source-linked open projection | Partial |
-| BA-C05 AC3 | Current completion/reassignment/window/permission suppresses prior pending action while valid current source access can retain history; no new assignee queue | Partial |
+| BA-C05 AC3 | Current completion/reassignment/window/permission suppresses prior pending action while valid current source access can retain history; exact assigned engineer is checked | Partial |
 | BA-C05 AC4 | Source-filtered notice IDs, source refs, count and digest; no text/template or HTTP response | Partial |
 | BA-C05 AC5 | Stable event/progress vocabulary only; no atomic outbox or rollback test | Uncovered |
 | BA-C05 AC6 | One logical in-app notice, numbered channel retry, failed/uncertain/accepted/delivered states | Partial |
 | BA-C05 AC7 | Current scope at modeled send/open and empty denied attachment projection; no live retrieval/race | Partial |
-| BA-E08 AC1 | Site on-time/overdue binding and RE notice; required Owner delivery unresolved | Partial |
+| BA-E08 AC1 | Site on-time/overdue binding and assigned Consultant Site Engineer notice; required Owner delivery unresolved | Partial |
 | BA-E08 AC3 | Site breach and Consultant responsibility bound; required Owner delivery unresolved | Partial |
 
 ## Remaining decisions and runtime limits

@@ -1,0 +1,1094 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/first-administrator-fixture/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "synthetic",
+    "clock",
+    "companies",
+    "accounts",
+    "profiles",
+    "cases",
+    "authorities",
+    "holds",
+    "nominations",
+    "appointments",
+    "projects",
+    "commands",
+    "committedReceipts",
+    "unresolvedDependencies",
+    "evidences",
+    "actorEntitlements",
+    "accountCapabilities",
+    "designAppointments",
+    "grants",
+    "administrativeApprovals",
+    "replacementSafeguards",
+    "businessGrants",
+    "recommendations",
+    "tenders",
+    "participations",
+    "contracts",
+    "executionAppointments",
+    "organisationNominations"
+  ],
+  "properties": {
+    "synthetic": {
+      "const": true
+    },
+    "clock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "now"
+      ],
+      "properties": {
+        "now": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "companies": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "adminAccountIds",
+          "revision",
+          "legalIdentityKey",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "owner",
+              "consultant",
+              "contractor"
+            ]
+          },
+          "adminAccountIds": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "legalIdentityKey": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          }
+        }
+      }
+    },
+    "accounts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "humanId",
+          "status",
+          "companyIds",
+          "revision"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "humanId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "inactive"
+            ]
+          },
+          "companyIds": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "activeProfile": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "version"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "activatedProfile": {
+            "$ref": "https://blueprint-authority.local/contracts/first-administrator/v1#/$defs/profile"
+          }
+        }
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "https://blueprint-authority.local/contracts/first-administrator/v1#/$defs/profile"
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "companyId",
+          "recipientAccountId",
+          "profileId",
+          "profileVersion",
+          "mandate",
+          "review",
+          "approval",
+          "acceptance",
+          "status",
+          "requesterAccountId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "companyId": {
+            "type": "string"
+          },
+          "recipientAccountId": {
+            "type": "string"
+          },
+          "profileId": {
+            "type": "string"
+          },
+          "profileVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mandate": {
+            "$ref": "https://blueprint-authority.local/contracts/first-administrator/v1#/$defs/profileBinding"
+          },
+          "review": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "actorAccountId",
+              "profile",
+              "evidenceRef",
+              "caseId",
+              "evidenceVersion",
+              "evidenceChecksum"
+            ],
+            "properties": {
+              "actorAccountId": {
+                "type": "string"
+              },
+              "profile": {
+                "$ref": "https://blueprint-authority.local/contracts/first-administrator/v1#/$defs/profile"
+              },
+              "evidenceRef": {
+                "type": "string"
+              },
+              "caseId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidenceVersion": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "evidenceChecksum": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "approval": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "actorAccountId",
+              "profile",
+              "evidenceRef",
+              "expiresAt",
+              "companyRevision",
+              "recipientRevision",
+              "caseId",
+              "evidenceVersion",
+              "evidenceChecksum"
+            ],
+            "properties": {
+              "actorAccountId": {
+                "type": "string"
+              },
+              "profile": {
+                "$ref": "https://blueprint-authority.local/contracts/first-administrator/v1#/$defs/profile"
+              },
+              "evidenceRef": {
+                "type": "string"
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "companyRevision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "recipientRevision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "caseId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidenceVersion": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "evidenceChecksum": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "acceptance": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "accountId",
+              "profile",
+              "evidenceRef",
+              "status",
+              "caseId",
+              "evidenceVersion",
+              "evidenceChecksum"
+            ],
+            "properties": {
+              "accountId": {
+                "type": "string"
+              },
+              "profile": {
+                "$ref": "https://blueprint-authority.local/contracts/first-administrator/v1#/$defs/profile"
+              },
+              "evidenceRef": {
+                "type": "string"
+              },
+              "status": {
+                "const": "accepted"
+              },
+              "caseId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidenceVersion": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "evidenceChecksum": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "status": {
+            "enum": [
+              "approved",
+              "executed"
+            ]
+          },
+          "requesterAccountId": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "authorities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "accountId",
+          "purpose",
+          "status",
+          "until",
+          "companyId",
+          "caseId",
+          "effectiveFrom"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "profile-review",
+              "profile-approve",
+              "profile-execute",
+              "profile-disclose"
+            ]
+          },
+          "status": {
+            "enum": [
+              "active",
+              "revoked"
+            ]
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "companyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "caseId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "holds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accountId",
+          "status"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "released"
+            ]
+          }
+        }
+      }
+    },
+    "nominations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "companyId",
+          "accountId",
+          "status"
+        ],
+        "properties": {
+          "companyId": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "eligible",
+              "accepted"
+            ]
+          },
+          "targetAccountId": {
+            "type": "string"
+          },
+          "targetCompanyId": {
+            "type": "string"
+          },
+          "nominatorAccountId": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "appointments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "companyId",
+          "accountId",
+          "projectId",
+          "status"
+        ],
+        "properties": {
+          "companyId": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "status": {
+            "const": "effective"
+          }
+        }
+      }
+    },
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "ownerCompanyId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ownerCompanyId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "commands": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "idempotencyKey",
+          "type",
+          "caseId",
+          "actorAccountId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "type": {
+            "const": "activate-profile"
+          },
+          "caseId": {
+            "type": "string"
+          },
+          "actorAccountId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "committedReceipts": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "committedAudits": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "outboxEvents": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "unresolvedDependencies": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "evidences": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "checksum",
+          "companyId",
+          "recipientAccountId",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "checksum": {
+            "type": "string",
+            "minLength": 1
+          },
+          "companyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "recipientAccountId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "const": "verified"
+          }
+        }
+      }
+    },
+    "actorEntitlements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accountId",
+          "status"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "current",
+              "revoked",
+              "expired-unresolved"
+            ]
+          }
+        }
+      }
+    },
+    "accountCapabilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accountId",
+          "companyId",
+          "capability",
+          "status",
+          "effectiveFrom",
+          "effectiveUntil"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "companyId": {
+            "type": "string"
+          },
+          "capability": {
+            "const": "nominate-own-staff"
+          },
+          "status": {
+            "const": "active"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "effectiveUntil": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "designAppointments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "companyId",
+          "projectId",
+          "status",
+          "effectiveFrom",
+          "effectiveUntil"
+        ],
+        "properties": {
+          "companyId": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "status": {
+            "const": "effective"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "effectiveUntil": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "grants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "accountId",
+          "companyId",
+          "roleId",
+          "scope",
+          "status",
+          "actions",
+          "effectiveFrom",
+          "effectiveUntil",
+          "historyVersion"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "companyId": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "companyId",
+              "projectId"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "project",
+                  "tender",
+                  "contract"
+                ]
+              },
+              "companyId": {
+                "type": "string"
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "tenderId": {
+                "type": "string"
+              },
+              "contractId": {
+                "type": "string"
+              }
+            }
+          },
+          "status": {
+            "enum": [
+              "active",
+              "revoked"
+            ]
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "effectiveUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "historyVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "administrativeApprovals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "approvedByAccountId",
+          "companyId",
+          "targetAccountId",
+          "action",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "approvedByAccountId": {
+            "type": "string"
+          },
+          "companyId": {
+            "type": "string"
+          },
+          "targetAccountId": {
+            "type": "string"
+          },
+          "action": {
+            "enum": [
+              "protected-admin-change",
+              "remove-administrator"
+            ]
+          },
+          "capability": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "approved",
+              "revoked"
+            ]
+          }
+        }
+      }
+    },
+    "replacementSafeguards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "companyId",
+          "targetAccountId",
+          "replacementAccountId",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "companyId": {
+            "type": "string"
+          },
+          "targetAccountId": {
+            "type": "string"
+          },
+          "replacementAccountId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "revoked"
+            ]
+          }
+        }
+      }
+    },
+    "businessGrants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "accountId",
+          "companyId",
+          "projectId",
+          "action",
+          "status",
+          "effectiveFrom",
+          "effectiveUntil"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "companyId": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "recordId": {
+            "type": "string"
+          },
+          "action": {
+            "enum": [
+              "read-project-content",
+              "read-bid",
+              "read-payment",
+              "approve-award-recommendation"
+            ]
+          },
+          "status": {
+            "enum": [
+              "active",
+              "revoked"
+            ]
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "effectiveUntil": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "recommendations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "projectId",
+          "version",
+          "submittedByAccountId",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "submittedByAccountId": {
+            "type": "string"
+          },
+          "status": {
+            "const": "submitted"
+          }
+        }
+      }
+    },
+    "tenders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "projectId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "participations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "companyId",
+          "projectId",
+          "tenderId",
+          "status"
+        ],
+        "properties": {
+          "companyId": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "tenderId": {
+            "type": "string"
+          },
+          "status": {
+            "const": "participating"
+          }
+        }
+      }
+    },
+    "contracts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "projectId",
+          "contractorCompanyId",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "contractorCompanyId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "active"
+            ]
+          }
+        }
+      }
+    },
+    "executionAppointments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "projectId",
+          "contractId",
+          "companyId",
+          "status",
+          "effectiveFrom",
+          "effectiveUntil"
+        ],
+        "properties": {
+          "projectId": {
+            "type": "string"
+          },
+          "contractId": {
+            "type": "string"
+          },
+          "companyId": {
+            "type": "string"
+          },
+          "status": {
+            "const": "effective"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "effectiveUntil": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "organisationNominations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accountId",
+          "companyId",
+          "roleId",
+          "status"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "companyId": {
+            "type": "string"
+          },
+          "roleId": {
+            "enum": [
+              "owner-ceo",
+              "owner-project-manager"
+            ]
+          },
+          "status": {
+            "const": "verified"
+          }
+        }
+      }
+    }
+  }
+}

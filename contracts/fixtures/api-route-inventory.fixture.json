@@ -1,0 +1,700 @@
+{
+  "version": 1,
+  "routes": [
+    {
+      "method": "GET",
+      "uri": "api/v1/billing/subscription",
+      "name": "company-subscriptions.current"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}",
+      "name": "contracts.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/field-documents",
+      "name": "contracts.field-documents.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/payment-ipc-claim-options",
+      "name": "payments.ipc-claims.options"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/payment-ipc-claims/qs-queue",
+      "name": "payments.ipc-claims.qs-queue"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/payment-ipc-claims/re-queue",
+      "name": "payments.ipc-claims.re-queue"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site-handover",
+      "name": "contracts.site-handover.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site-handover/eligible-signers",
+      "name": "contracts.site-handover.eligible-signers"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/contractor-drawing-options",
+      "name": "site.contractor-drawings.submission-options"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/contractor-drawings/review-queue",
+      "name": "site.contractor-drawings.review-queue"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/contractor-drawings/{drawingId}",
+      "name": "site.contractor-drawings.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/grade-d-ncrs/{ncrId}/responses/{responseId}/evidence/{fileVersionId}",
+      "name": "site.grade-d-ncrs.response-evidence.download"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/inspection-options",
+      "name": "site.inspections.submission-options"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/inspections/queue",
+      "name": "site.inspections.queue"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/inspections/{inspectionId}/correction-follow-ups/{correctionId}/evidence/{fileVersionId}",
+      "name": "site.inspections.correction-evidence.download"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/inspections/{inspectionId}/evidence/{fileVersionId}",
+      "name": "site.inspections.evidence.download"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/meeting-minutes",
+      "name": "site.meeting-minutes.history"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/meeting-minutes/{meetingMinutesId}/actions/{actionId}/evidence/{fileVersionId}",
+      "name": "site.meeting-minutes.actions.evidence.download"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/my-inspection-requests",
+      "name": "site.inspections.mine"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/ncrs",
+      "name": "site.ncrs.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/ncrs/{ncrId}/evidence/{kind}/{fileVersionId}",
+      "name": "site.ncrs.evidence.download"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/rfi-history",
+      "name": "site.rfis.history"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/rfi-options",
+      "name": "site.rfis.submission-options"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/rfi-response-options",
+      "name": "site.rfis.response-options"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/rfi-routing-options",
+      "name": "site.rfis.routing-options"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/rfis/{rfiId}/attachments/{kind}/{fileVersionId}",
+      "name": "site.rfis.attachments.download"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/health",
+      "name": "foundation.health"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/me",
+      "name": "identity-access.me"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects",
+      "name": "identity-access.projects.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}",
+      "name": "identity-access.projects.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/contracts",
+      "name": "contracts.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/comments",
+      "name": "design.comments.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/comments/{commentId}",
+      "name": "design.comments.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/dependencies",
+      "name": "design.dependencies.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/disciplines",
+      "name": "design.disciplines.catalog"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/drawings",
+      "name": "design.drawings.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions",
+      "name": "design.drawing-revisions.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/register",
+      "name": "design.register.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/review-queue",
+      "name": "design.review-queue.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/reviewers",
+      "name": "design.reviewers.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/tender-readiness",
+      "name": "design.tender-readiness"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/design/transmittals/receipt-inbox",
+      "name": "design.transmittals.receipt-inbox"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/documents",
+      "name": "projects.documents.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/tender-work-fields/{workFieldId}/criteria-versions",
+      "name": "tender.criteria-versions.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/site/daily-reports/{dailyReportId}",
+      "name": "site.daily-reports.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/site/inspection-requests/{inspectionRequestId}",
+      "name": "site.inspections.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/site/meeting-minutes/{meetingMinutesId}",
+      "name": "site.meeting-minutes.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/site/rfis/{rfiId}",
+      "name": "site.rfis.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tender-setup/work-fields",
+      "name": "tender.setup.work-fields.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tender-work-fields",
+      "name": "tender.work-fields.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/my-evaluation-tenders",
+      "name": "tender.prequalification.my-evaluations"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/my-openings",
+      "name": "tender.opening.my-openings"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/my-registrations",
+      "name": "tender.prequalification.my-registrations"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/addenda/workspace",
+      "name": "tender.addenda.workspace"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/bids/my",
+      "name": "tender.bids.mine"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/clarifications",
+      "name": "tender.clarifications.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/clarifications/{clarificationId}",
+      "name": "tender.clarifications.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/documents",
+      "name": "tender.documents.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/documents/{fileVersionId}/download",
+      "name": "tender.documents.download"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/opening",
+      "name": "tender.opening.workspace"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/prequalification",
+      "name": "tender.prequalification.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/prequalification/evaluation",
+      "name": "tender.prequalification.evaluation-queue"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/prequalification/evidence/{fileVersionId}/download",
+      "name": "tender.prequalification-evidence.download"
+    },
+    {
+      "method": "PATCH",
+      "uri": "api/v1/tender-work-fields/{workFieldId}",
+      "name": "tender.work-fields.update"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/billing/subscription/paymob/callback",
+      "name": "company-subscriptions.paymob.callback"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/payment-ipc-claims",
+      "name": "payments.ipc-claims.submit"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:qs-certify",
+      "name": "payments.ipc-claims.qs-certify"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:re-certify",
+      "name": "payments.ipc-claims.re-certify"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site-handovers",
+      "name": "contracts.site-handovers.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site-handovers/{handoverId}/attachments",
+      "name": "contracts.site-handovers.attachments.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site-handovers/{handoverId}/commands:revise",
+      "name": "contracts.site-handovers.revise"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site-handovers/{handoverId}/commands:sign",
+      "name": "contracts.site-handovers.sign"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence",
+      "name": "site.contractor-drawings.evidence.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/daily-reports/{dailyReportId}/photos",
+      "name": "site.daily-reports.photos.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/grade-d-ncrs/{ncrId}/evidence/response/{responseId}",
+      "name": "site.grade-d-ncrs.response-evidence.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/inspection-requests/{inspectionRequestId}/evidence",
+      "name": "site.inspections.evidence.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/inspections/{inspectionId}/commands:claim",
+      "name": "site.inspections.claim"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/meeting-minutes/{meetingMinutesId}/actions/{actionId}/evidence",
+      "name": "site.meeting-minutes.actions.evidence.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/ncrs/{ncrId}/evidence/{kind}/{recordId}",
+      "name": "site.ncrs.evidence.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/rfis/{rfiId}/answers/{answerId}/attachments",
+      "name": "site.rfis.answer-attachments.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/rfis/{rfiId}/question-attachments",
+      "name": "site.rfis.question-attachments.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/comments/{commentId}/commands/close",
+      "name": "design.comments.close"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/comments/{commentId}/commands/dispute",
+      "name": "design.comments.dispute"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/comments/{commentId}/commands/resolve",
+      "name": "design.comments.resolve"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/comments/{commentId}/commands/respond",
+      "name": "design.comments.respond"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/dependencies",
+      "name": "design.dependencies.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/disciplines/{discipline}/commands/freeze",
+      "name": "design.disciplines.freeze"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/disciplines/{discipline}/commands/unfreeze",
+      "name": "design.disciplines.unfreeze"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/drawings",
+      "name": "design.drawings.register"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/ceo-{decision}",
+      "name": "design.revisions.ceo-decision"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/signoff",
+      "name": "design.revisions.signoff"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions",
+      "name": "design.drawing-revisions.reserve"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/commands/attach-evidence",
+      "name": "design.drawing-revisions.attach-evidence"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/commands/upload-evidence",
+      "name": "design.drawing-revisions.upload-evidence"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/revisions/{revisionId}/comments",
+      "name": "design.comments.raise"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/transmittals",
+      "name": "design.transmittals.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/issue",
+      "name": "design.transmittals.issue"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/receive",
+      "name": "design.transmittals.receive"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/upload-cover-letter",
+      "name": "design.transmittals.upload-cover-letter"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/documents",
+      "name": "projects.documents.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/tender-work-fields/{workFieldId}/criteria-versions",
+      "name": "tender.criteria-versions.create"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/tenders/commands/publish",
+      "name": "tender.packages.publish"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/session/logout",
+      "name": "identity-access.session.logout"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/contractor-drawings",
+      "name": "site.contractor-drawings.submit"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/contractor-drawings/{drawingId}/commands:review",
+      "name": "site.contractor-drawings.review"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/daily-reports",
+      "name": "site.daily-reports.submit"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/daily-reports/{dailyReportId}/commands:revise",
+      "name": "site.daily-reports.revise"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/grade-d-ncrs/{ncrId}/commands:respond",
+      "name": "site.grade-d-ncrs.respond"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/grade-d-ncrs/{ncrId}/commands:review",
+      "name": "site.grade-d-ncrs.review"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/inspection-requests",
+      "name": "site.inspections.submit"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/inspection-requests/{inspectionRequestId}/commands:dispute-grade",
+      "name": "site.inspections.grade-dispute"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/inspection-requests/{inspectionRequestId}/commands:resubmit-correction",
+      "name": "site.inspections.correction-resubmit"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/inspection-requests/{inspectionRequestId}/correction-evidence",
+      "name": "site.inspections.correction-evidence.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/inspection-requests/{inspectionRequestId}/grades",
+      "name": "site.inspections.grade-c"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/inspection-requests/{inspectionRequestId}/inspection-photos",
+      "name": "site.inspections.photos.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/meeting-minutes",
+      "name": "site.meeting-minutes.issue"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/meeting-minutes/{meetingMinutesId}/actions/{actionId}/commands:complete",
+      "name": "site.meeting-minutes.actions.complete"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/meeting-minutes/{meetingMinutesId}/follow-ups",
+      "name": "site.meeting-minutes.follow-ups.issue"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/ncrs",
+      "name": "site.ncrs.raise"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/ncrs/{ncrId}/commands:respond",
+      "name": "site.ncrs.respond"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/ncrs/{ncrId}/commands:review",
+      "name": "site.ncrs.review"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/rfis",
+      "name": "site.rfis.submit"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/rfis/{rfiId}/commands:answer",
+      "name": "site.rfis.answer"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/rfis/{rfiId}/commands:assign",
+      "name": "site.rfis.assign"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tender-work-fields",
+      "name": "tender.work-fields.create"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/addenda/commands:publish",
+      "name": "tender.addenda.publish"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/addenda/{addendumNumber}/commands:acknowledge",
+      "name": "tender.addenda.acknowledge"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/bids/draft/evidence",
+      "name": "tender.bids.evidence.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/clarifications",
+      "name": "tender.clarifications.submit"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/clarifications/{clarificationId}/commands:answer",
+      "name": "tender.clarifications.answer"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/commands:register",
+      "name": "tender.registration.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/commands:submit-sealed-bid",
+      "name": "tender.bids.submit"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/opening/attendance",
+      "name": "tender.opening.attendance"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/opening/configurations",
+      "name": "tender.opening.configure"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/prequalification/commands:evaluate",
+      "name": "tender.prequalification.evaluate"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/prequalification/commands:submit",
+      "name": "tender.prequalification.submit"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/registrations/{registrationId}/commands:upload-prequalification-evidence",
+      "name": "tender.prequalification-evidence.upload"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/projects/{projectId}/design/disciplines/{discipline}/lead",
+      "name": "design.disciplines.assign-lead"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/projects/{projectId}/tender-work-fields/{workFieldId}/criteria-active-version",
+      "name": "tender.criteria-versions.activate"
+    }
+  ]
+}

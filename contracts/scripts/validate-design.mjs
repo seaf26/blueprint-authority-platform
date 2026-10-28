@@ -7,15 +7,17 @@ import addFormats from "ajv-formats";
 
 const schemaDirectory = new URL("../schemas/", import.meta.url);
 const fixtureUrl = new URL("../fixtures/design.fixture.json", import.meta.url);
+const commentInboxFixtureUrl = new URL("../fixtures/design-comment-inbox.fixture.json", import.meta.url);
 const fixtureSchemaId = "https://blueprint-authority.local/contracts/design-fixture/v1";
+const commentInboxSchemaId = "https://blueprint-authority.local/contracts/design/v1#/$defs/DesignCommentInboxEnvelope";
 const publicEventSchemaId = "https://blueprint-authority.local/contracts/design/v1#/$defs/DesignPublicEventView";
 const publicCommandSchemaId = "https://blueprint-authority.local/contracts/design/v1#/$defs/PublicDesignCommand";
 const approvedHandoffSchemaId = "https://blueprint-authority.local/contracts/design/v1#/$defs/DesignApprovedRevisionHandoff";
 const readinessSchemaId = "https://blueprint-authority.local/contracts/design/v1#/$defs/DesignTenderReadiness";
 const publicActions = new Set([
-  "design.transmittal.issue", "design.transmittal.receive", "design.comment.resolve",
-  "design.comment.close", "design.signoff.record", "design.ceo.approve",
-  "design.ceo.reject", "design.discipline.freeze", "design.drawing.submit"
+  "design.transmittal.issue", "design.transmittal.receive", "design.comment.raise", "design.comment.respond", "design.comment.resolve",
+  "design.comment.close", "design.comment.dispute", "design.signoff.record", "design.ceo.approve",
+  "design.ceo.reject", "design.discipline.freeze", "design.discipline.configure", "design.drawing.submit"
 ]);
 
 function json(value) { return JSON.parse(readFileSync(value, "utf8")); }
@@ -69,6 +71,7 @@ export function projectDesignCommand(command, facts, { reason } = {}) {
     target: command.target,
     expectedConcurrencyVersion: command.expectedConcurrencyVersion,
     fileVersionIds: command.evidenceRefs.map((item) => item.fileVersionId),
+    ...(command.reviewerCustomerAccountIds ? { reviewerCustomerAccountIds: command.reviewerCustomerAccountIds } : {}),
     ...(command.retryKey ? { retryKey: command.retryKey } : {}),
     ...(revisionId ? { revisionId } : {}),
     ...(reason !== undefined ? { reason } : {})
@@ -89,6 +92,7 @@ function publicRequestMatches(facts, transition) {
     request.retryKey === projected.retryKey &&
     request.revisionId === projected.revisionId &&
     request.reason === projected.reason &&
+    JSON.stringify(request.reviewerCustomerAccountIds ?? []) === JSON.stringify(projected.reviewerCustomerAccountIds ?? []) &&
     JSON.stringify(request.fileVersionIds ?? []) === JSON.stringify(projected.fileVersionIds);
 }
 
@@ -105,12 +109,17 @@ const roles = {
   "design.revision.upload": ["consultant-discipline-engineer"],
   "design.transmittal.issue": ["consultant-document-controller"],
   "design.transmittal.receive": ["owner-document-controller"],
+  "design.comment.raise": ["owner-technical-reviewer"],
+  "design.comment.respond": ["consultant-discipline-engineer"],
   "design.comment.resolve": ["consultant-discipline-engineer"],
   "design.comment.close": ["owner-technical-reviewer"],
+  "design.comment.dispute": ["owner-technical-reviewer"],
   "design.signoff.record": ["owner-technical-reviewer"],
   "design.ceo.approve": ["owner-ceo"],
   "design.ceo.reject": ["owner-ceo"],
   "design.discipline.freeze": ["owner-ceo", "consultant-project-director"],
+  "design.discipline.configure": ["consultant-project-director"],
+  "design.dependency.record": ["consultant-project-director"],
   "design.evidence.export": ["owner-auditor"]
 };
 
@@ -402,6 +411,15 @@ function checkFixture(fixture) {
         !exactRevisionSet(result.frozenPackage.includedRevisions, draft.includedRevisions))
       errors.push(`freezeResults/${result.sourceDraftRef.recordId}: frozen membership or source differs`);
   }
+  for (const decision of fixture.facts.unfreezeDecisions) {
+    const priorFreeze = fixture.facts.freezeResults.find((result) => refEquals(result.frozenPackage.ref, decision.priorFreezeRef));
+    if (!priorFreeze ||
+        decision.reopenedPackageRef.recordType !== 'design.discipline-package' ||
+        decision.reopenedPackageRef.recordId !== decision.priorFreezeRef.recordId ||
+        decision.reopenedPackageRef.businessVersion !== decision.priorFreezeRef.businessVersion + 1 ||
+        !decision.reason.trim())
+      errors.push(`unfreezeDecisions/${decision.priorFreezeRef.recordId}: prior freeze, version, or reason is invalid`);
+  }
   const validateHandoff = createValidator().getSchema(approvedHandoffSchemaId);
   for (const approval of fixture.facts.approvals) {
     const handoff = deriveApprovedRevisionHandoff(fixture.facts, approval.recordRef);
@@ -425,7 +443,14 @@ export function validateDesign({ overrideFixture = {} } = {}) {
     if (!validate) return [`Missing schema ${fixtureSchemaId}`];
     if (!validate(fixture)) return validate.errors.map((error) => `design fixture${error.instancePath || "/"}: ${error.message}`);
   } catch (error) { return [`Schema compilation failed: ${error.message}`]; }
-  return checkFixture(fixture);
+  return [...checkFixture(fixture), ...validateDesignCommentInbox()];
+}
+
+export function validateDesignCommentInbox(envelope = json(commentInboxFixtureUrl)) {
+  const validate = createValidator().getSchema(commentInboxSchemaId);
+  if (!validate) return [`Missing schema ${commentInboxSchemaId}`];
+  if (!validate(envelope)) return validate.errors.map((error) => `Design comment inbox${error.instancePath || "/"}: ${error.message}`);
+  return [];
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

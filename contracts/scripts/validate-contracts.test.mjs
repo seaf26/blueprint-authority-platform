@@ -8,14 +8,21 @@ import { fileURLToPath } from "node:url";
 
 import * as validator from "./validate-contracts.mjs";
 import * as apiValidator from "./validate-api-contracts.mjs";
+import "./validate-api-route-openapi-coverage.test.mjs";
 import "./validate-access-delegation.test.mjs";
+import "./validate-company-verification-recovery.test.mjs";
+import "./validate-company-event-notification.test.mjs";
+import "./validate-first-administrator.test.mjs";
 import "./validate-contracts-phase.test.mjs";
 import "./validate-communications.test.mjs";
 import "./validate-design.test.mjs";
 import "./validate-grant-discipline.test.mjs";
 import "./validate-payments-closeout.test.mjs";
 import "./validate-phase-integration.test.mjs";
+import "./validate-pl-01-coverage.test.mjs";
+import "./validate-controlled-evidence.test.mjs";
 import "./validate-site.test.mjs";
+import "./validate-session-protected-admin.test.mjs";
 import "./validate-tender.test.mjs";
 import "./validate-workflow-common.test.mjs";
 
@@ -26,6 +33,10 @@ test("master entrypoints retain every independently executable contract suite", 
   const tests = readFileSync(new URL("./validate-contracts.test.mjs", import.meta.url), "utf8");
   for (const [name, call, testFile] of [
     ["access-delegation", "validateAccessDelegation()", "validate-access-delegation.test.mjs"],
+    ["company-verification-recovery", "validateCompanyVerificationRecovery()", "validate-company-verification-recovery.test.mjs"],
+    ["company-event-notification", "validateCompanyEventNotification()", "validate-company-event-notification.test.mjs"],
+    ["first-administrator", "validateFirstAdministrator()", "validate-first-administrator.test.mjs"],
+    ["session-protected-administration", "validateSessionProtectedAdministration()", "validate-session-protected-admin.test.mjs"],
     ["workflow-foundation", "validateWorkflowCommon()", "validate-workflow-common.test.mjs"],
     ["design", "validateDesign()", "validate-design.test.mjs"],
     ["grant-discipline", "validateGrantDiscipline()", "validate-grant-discipline.test.mjs"],
@@ -35,10 +46,15 @@ test("master entrypoints retain every independently executable contract suite", 
     ["payments-closeout", "validatePaymentsCloseoutContracts()", "validate-payments-closeout.test.mjs"],
     ["communications", "validateCommunications()", "validate-communications.test.mjs"],
     ["phase-integration", "validatePhaseIntegration()", "validate-phase-integration.test.mjs"],
+    ["pl-01-coverage", "pl01Coverage.errors", "validate-pl-01-coverage.test.mjs"],
+    ["controlled-evidence", "validateControlledEvidence()", "validate-controlled-evidence.test.mjs"],
+    ["api-route-openapi-coverage", "validateApiRouteOpenApiCoverage({ acceptedGaps: readAcceptedRouteOpenApiGaps() })", "validate-api-route-openapi-coverage.test.mjs"],
   ]) {
     assert.ok(runner.includes(`["${name}", ${call}]`), `master validator omitted ${name}`);
     assert.ok(tests.includes(`import "./${testFile}";`), `master test omitted ${testFile}`);
   }
+  assert.ok(runner.includes("const pl01Coverage = validatePl01CoverageForCi();"), "master validator must classify the exact PL-01 review-required set");
+  assert.ok(runner.includes("PL-01 owner-review-required evidence drift (not accepted or resolved):"), "master validator must print the unresolved PL-01 diagnostics");
 });
 
 function readIdentityProjectFixture() {
