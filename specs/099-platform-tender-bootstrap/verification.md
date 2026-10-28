@@ -51,6 +51,41 @@ correction used a separate disposable schema
 `blueprint_authority_bootstrap_replay_20261028`, which is likewise removed and
 verified absent after its focused checks.
 
+## Replay re-verification — 2026-10-28
+
+Starting from local commit `3721507a508016381e4e17c1f423e639fc884dee`, a fresh
+recheck used only the disposable MySQL schema
+`blueprint_authority_bootstrap_reverify_20261028`:
+
+```sh
+DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=3306 \
+DB_DATABASE=blueprint_authority_bootstrap_reverify_20261028 \
+DB_USERNAME=root DB_PASSWORD='' \
+php artisan test tests/Feature/IdentityAccess/TenderSetupBootstrapTest.php \
+  tests/Feature/Tender/TenderSetupAdministrationTest.php
+```
+
+It passed **21 tests / 180 assertions**, including the exact consumed retry
+after expiry, changed-retry denial, and first-execution expired timestamp
+denial. The following relevant static checks also passed:
+
+```sh
+./vendor/bin/pint --test app/Modules/IdentityAccess/Services/BootstrapTenderSetupAuthority.php \
+  tests/Feature/IdentityAccess/TenderSetupBootstrapTest.php
+./vendor/bin/phpstan analyse --memory-limit=1G \
+  app/Modules/IdentityAccess/Services/BootstrapTenderSetupAuthority.php \
+  app/Modules/IdentityAccess/Repositories/Contracts/CompanyRepository.php \
+  app/Modules/IdentityAccess/Repositories/Contracts/CustomerAccountRepository.php \
+  app/Modules/IdentityAccess/Repositories/Contracts/ScopedAccessGrantRepository.php \
+  app/Modules/IdentityAccess/Repositories/Eloquent/EloquentCompanyRepository.php \
+  app/Modules/IdentityAccess/Repositories/Eloquent/EloquentCustomerAccountRepository.php \
+  app/Modules/IdentityAccess/Repositories/Eloquent/EloquentScopedAccessGrantRepository.php \
+  tests/Feature/IdentityAccess/TenderSetupBootstrapTest.php
+```
+
+Pint passed and PHPStan reported **0 errors**. The disposable re-verification
+schema is removed and confirmed absent after these checks.
+
 ## Remaining boundary
 
 The later protected grant/revoke API and dashboard remain intentionally absent.
