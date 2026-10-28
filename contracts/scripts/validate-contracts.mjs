@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { validateApiContracts } from "./validate-api-contracts.mjs";
+import { readAcceptedRouteOpenApiGaps, validateApiRouteOpenApiCoverage } from "./validate-api-route-openapi-coverage.mjs";
 import { validateAccessDelegation } from "./validate-access-delegation.mjs";
 import { validateCompanyVerificationRecovery } from "./validate-company-verification-recovery.mjs";
 import { validateCompanyEventNotification } from "./validate-company-event-notification.mjs";
@@ -415,6 +416,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     ["session-protected-administration", validateSessionProtectedAdministration()],
     ["identity-project", validateIdentityProjectContracts()],
     ["identity-project-api", validateApiContracts()],
+    ["api-route-openapi-coverage", validateApiRouteOpenApiCoverage({ acceptedGaps: readAcceptedRouteOpenApiGaps() })],
     ["grant-discipline", validateGrantDiscipline()],
     ["workflow-foundation", validateWorkflowCommon()],
     ["design", validateDesign()],

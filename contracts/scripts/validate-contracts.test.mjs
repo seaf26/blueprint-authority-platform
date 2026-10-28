@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import * as validator from "./validate-contracts.mjs";
 import * as apiValidator from "./validate-api-contracts.mjs";
+import "./validate-api-route-openapi-coverage.test.mjs";
 import "./validate-access-delegation.test.mjs";
 import "./validate-company-verification-recovery.test.mjs";
 import "./validate-company-event-notification.test.mjs";
@@ -47,6 +48,7 @@ test("master entrypoints retain every independently executable contract suite", 
     ["phase-integration", "validatePhaseIntegration()", "validate-phase-integration.test.mjs"],
     ["pl-01-coverage", "validatePl01Coverage()", "validate-pl-01-coverage.test.mjs"],
     ["controlled-evidence", "validateControlledEvidence()", "validate-controlled-evidence.test.mjs"],
+    ["api-route-openapi-coverage", "validateApiRouteOpenApiCoverage({ acceptedGaps: readAcceptedRouteOpenApiGaps() })", "validate-api-route-openapi-coverage.test.mjs"],
   ]) {
     assert.ok(runner.includes(`["${name}", ${call}]`), `master validator omitted ${name}`);
     assert.ok(tests.includes(`import "./${testFile}";`), `master test omitted ${testFile}`);

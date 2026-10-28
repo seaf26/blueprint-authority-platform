@@ -76,7 +76,8 @@ export function compareOpenApiDocuments(documents) {
       for (const [path, item] of Object.entries(document.paths || {})) for (const method of methods) {
         const operation = item[method];
         if (!operation) continue;
-        const key = `${method.toUpperCase()} ${path}`;
+        const aggregatePath = file === "openapi/phases/site.yaml" ? `/api/v1${path}` : path;
+        const key = `${method.toUpperCase()} ${aggregatePath}`;
         const joined = aggregateOps.get(key);
         if (!joined) errors.push(`integration/openapi: aggregate missing ${key} from ${file}`);
         else if (joined.operationId !== operation.operationId || JSON.stringify(joined.requestBody || null) !== JSON.stringify(operation.requestBody || null) || JSON.stringify(joined.responses || {}) !== JSON.stringify(operation.responses || {})) errors.push(`integration/openapi: aggregate operation differs ${key} from ${file}`);
