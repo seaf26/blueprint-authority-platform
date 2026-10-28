@@ -37,3 +37,11 @@
 - The broader Design technical sign-off, CEO decision, freeze, and all-five tender gate remain separate workflow slices.
 
 **Next:** Finish the full contract validation, then define/implement the scoped Design comment queue and Dashboard detail/review actions against the exact API contracts. Keep markup/meeting references explicit gaps until their evidence semantics are settled.
+
+## Current-state correction — 2026-10-28
+
+The preceding “Remaining” and “Next” sections are historical and no longer describe the current checkout. The scoped API list/detail routes are implemented (`ListProjectDesignCommentsController`, `ShowDesignCommentController`), and the Next.js dashboard has a project-scoped comment inbox, detail page, and BFF actions for respond, resolve, close, and dispute. Web behavior/data tests are in `apps/web/scripts/dashboard-data.test.mjs`; API workflow coverage is in `apps/api/tests/Feature/Design/DesignTransmittalTest.php`.
+
+The hosted web job for `34ab1aa` passed the foundation tests, lint, typecheck, and build, which includes the current dashboard data tests. The full MySQL-backed API test job for that same commit was still running at this checkpoint, so this does not yet establish current MySQL verification. The aggregate contract validator also remains review-blocked by accepted evidence pins; those pins were not changed.
+
+Still open: optional markup and meeting references lack an approved evidence contract, notification delivery recipients/channels remain unresolved, and BA-D07–09/story acceptance remains for the end review. Do not use this older checkpoint to claim a complete or owner-accepted Design comment workflow.
