@@ -45,3 +45,10 @@
 - `apps/api`: full PHPUnit suite passed against the configured MySQL test database: `392 tests / 3,057 assertions`.
 - `contracts`: full Node 22 test command completed with `405 tests`; `403` passed and `2` failed in the authoritative PL-01 accepted-evidence coverage assertions. The current reconciliation report still identifies 15 findings across EV-TENDER, EV-CONTRACTS and EV-SITE (11 changed and 4 missing records out of 35). This is a coverage review issue; accepted source index, manifest and evidence pins remain unchanged.
 - The relevant phase-integration tests and all nine OpenAPI documents pass as separately recorded in the Site checkpoint. No evidence choices or story completion are inferred from this run.
+
+## Current aggregate contract check — 2026-10-28
+
+- The current CI contract command completed locally with `387/389` tests; the two failures are `PL-01 validates the complete reviewed source, evidence, gap and entity snapshots` and `PL-01 admits only the reviewed accepted Controlled Evidence refresh`.
+- The authoritative `node scripts/validate-pl-01-coverage.mjs` reports 20 findings across accepted Tender, Contracts, Site and Payments evidence pins. These are review findings, not permission to rewrite the accepted coverage inputs.
+- GitHub run `40618418510` confirms the contract job failed in this aggregate test step; the web job passed and the API job was still running at this checkpoint. The overall workflow is not yet complete.
+- No accepted source index, coverage manifest, schema, or evidence pin was changed. Keep the owner evidence review and PL-01 gate open.

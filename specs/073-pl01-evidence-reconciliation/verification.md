@@ -70,3 +70,13 @@ Current exact report: Tender has changed fixture, schema and test file evidence,
 | `/opt/homebrew/opt/node@22/bin/node --test scripts/validate-contracts.test.mjs scripts/validate-tender-evidence-schema.test.mjs scripts/validate-site.test.mjs scripts/lint-openapi.test.mjs` (run from `contracts/`) | `405` tests: `403` passed and `2` failed in PL-01 accepted-evidence coverage assertions. |
 
 The aggregate contracts run remains red, consistent with the authoritative validator's 15 findings across EV-TENDER, EV-CONTRACTS and EV-SITE listed above. Accepted pins were not edited. Phase integration and OpenAPI lint pass independently; neither clears the PL-01 evidence review.
+
+## Current aggregate contract check — 2026-10-28
+
+| Command | Result |
+| --- | --- |
+| `node --test scripts/validate-contracts.test.mjs scripts/validate-ci-gates.test.mjs scripts/validate-phase-integration.test.mjs` (from `contracts/`) | `389` tests: `387` passed and `2` failed in PL-01 accepted-evidence coverage checks. |
+| `node --test scripts/validate-pl-01-coverage.test.mjs` (from `contracts/`) | `12` tests: `10` passed and the same `2` failed. |
+| `node scripts/validate-pl-01-coverage.mjs` (from `contracts/`) | Exit `1`; `20` current findings across accepted Tender, Contracts, Site and Payments pins. |
+
+The two failed tests are `PL-01 validates the complete reviewed source, evidence, gap and entity snapshots` and `PL-01 admits only the reviewed accepted Controlled Evidence refresh`. These failures are expected to remain until Seaf reviews the current evidence report and makes the corresponding evidence choices. No accepted coverage input or pin was edited. In GitHub run `40618418510`, the web job passed, the contract job failed in the same aggregate test step, and the API job was still running when this record was written; do not treat the workflow as complete.
