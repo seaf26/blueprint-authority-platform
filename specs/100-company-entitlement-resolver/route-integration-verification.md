@@ -4,7 +4,7 @@
 - **Branch:** `feature/company-entitlement-resolver`.
 - **Starting revision:** `f3a8b8b71bde82c67c6e8bb812e93327e131b570`.
 - **Behavior:** current active company account must have an accepted, verified period that resolves to Active or Grace before Site and Contract site-handover writes. Pending, not-started, expired, missing subscription, or missing active company account cannot mutate. Denied subscription calls return HTTP 403 `COMPANY_SUBSCRIPTION_REQUIRED` and `/dashboard/billing`. Existing scoped authorization still runs for entitled requests.
-- **Preserved paths:** Site reads/downloads, all Tender routes (including bidder registration, qualification and bid submission), Design sign-off, accepted LOA records, and payment routes are outside this gate. The route inventory test checks every currently registered mutating `site.*` route and Contract site-handover write.
+- **Preserved paths:** Site reads/downloads, all Tender routes (including bidder registration, qualification and bid submission), Design sign-off, accepted LOA records, and payment routes are outside this gate. The route inventory test checks every currently registered mutating `site.*` route and Contract site-handover write. Persisted handover tests confirm the accepted LOA reference is unchanged after Site activation.
 - **MySQL evidence:** temporary schema `blueprint_authority_entitlement_route_20261028` on local MySQL 8.0.33; dropped after tests. Temporary Passport test keys were removed. No container or payment provider was started.
 
 ## Checks
@@ -12,6 +12,7 @@
 - `php artisan test --filter='CompanyOperationalEntitlementMiddlewareTest|CompanyMutationEntitlementTest'` — **passed**, 14 tests / 106 assertions.
 - `php artisan test tests/Feature/Site` — **passed**, 34 tests / 286 assertions.
 - `php artisan test --filter=ContractSiteHandoverTest` — **passed**, 7 tests / 121 assertions.
+- `php artisan test --filter='TenderRegistrationTest|TenderPrequalificationSubmissionTest|TenderIssuedDocumentsReadTest|ContractSiteHandoverTest'` — **passed**, 50 tests / 481 assertions. Tender bidder fixtures do not seed a company subscription; registration, qualification, sealed-bid submission, and LOA preservation passed.
 - `php artisan test tests/Feature/CompanySubscriptions tests/Feature/Subscriptions` — **passed**, 32 tests / 172 assertions.
 - `composer format:check` — **passed** (Pint).
 - `composer analyse` — **passed**, 0 PHPStan errors.

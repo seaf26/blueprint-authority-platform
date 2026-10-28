@@ -224,6 +224,10 @@ final class ContractSiteHandoverTest extends TestCase
             'site_activation' => 'Available',
             'programme_status' => 'PendingApproval',
         ]);
+        $acceptedLoaRef = json_decode((string) DB::table('contracts')->where('id', self::CONTRACT)->value('accepted_loa_ref'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('tender.loa', $acceptedLoaRef['recordType']);
+        self::assertSame('78000000-0000-0000-0000-000000000012', $acceptedLoaRef['recordId']);
+        self::assertSame(1, $acceptedLoaRef['businessVersion']);
         $this->assertDatabaseCount('contract_site_handover_signatures', 3);
         $requiredRef = DB::table('contracts')->where('id', self::CONTRACT)->value('required_handover_ref');
         self::assertSame(['recordId' => $handoverId, 'recordType' => 'site-handover', 'businessVersion' => 1], json_decode($requiredRef, true, 512, JSON_THROW_ON_ERROR));
