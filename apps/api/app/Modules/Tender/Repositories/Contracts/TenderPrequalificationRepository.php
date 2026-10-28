@@ -17,7 +17,11 @@ interface TenderPrequalificationRepository
     public function evaluationContext(string $tenderId, string $ownerCompanyId): ?array;
 
     /** @return list<array<string,mixed>> */
-    public function submittedAttemptsForEvaluation(string $tenderId): array;
+    /**
+     * @param  list<string>|null  $candidateAttemptIds
+     * @return list<array<string,mixed>>
+     */
+    public function submittedAttemptsForEvaluation(string $tenderId, ?array $candidateAttemptIds = null): array;
 
     /** @return array{id:string,version:int,standard_document:mixed}|null */
     public function activeCriteriaStandardForEvaluation(string $projectId, string $workFieldId): ?array;

@@ -7,6 +7,7 @@ use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
+use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Tender\Repositories\Contracts\TenderPrequalificationRepository;
@@ -20,8 +21,10 @@ final readonly class ReadTenderEvaluationQueue
     public function __construct(
         private CurrentCustomerAuthority $authority,
         private ScopedAccessPolicy $access,
+        private ScopedAccessGrantRepository $grants,
         private TenderPrequalificationRepository $prequalification,
         private FileVersionRepository $fileVersions,
+        private TenderEvaluationQueueProjectionCache $queueProjections,
     ) {}
 
     /** @return array<string,mixed> */
@@ -62,11 +65,37 @@ final readonly class ReadTenderEvaluationQueue
             }
         }
 
+        $activeGrants = $this->grants->activeForCustomerAccountAt($actor->id, now());
+        $grantFacts = $activeGrants->map(static fn ($grant): array => [
+            'id' => $grant->id,
+            'grantVersion' => (int) $grant->grant_version,
+            'recordVersion' => (int) $grant->record_version,
+            'companyId' => $grant->company_id,
+            'scope' => [$grant->scope_kind, $grant->scope_company_id, $grant->scope_project_id, $grant->scope_tender_id, $grant->scope_contract_id],
+            'roleId' => $grant->role_id,
+            'permissionIds' => $grant->permission_ids,
+            'context' => $grant->context,
+            'restrictions' => $grant->restrictions,
+            'effectiveFrom' => $grant->effective_from,
+            'effectiveUntil' => $grant->effective_until,
+        ])->sortBy('id')->values()->all();
+        $grantFingerprint = hash('sha256', json_encode($grantFacts, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        $candidateIds = $this->queueProjections->get(
+            $actor->id,
+            $actor->company_id,
+            $context['project_id'],
+            $tenderId,
+            (int) $context['package_business_version'],
+            $grantFingerprint,
+        );
+        $attempts = $this->prequalification->submittedAttemptsForEvaluation($tenderId, $candidateIds);
+        $candidateAttemptIds = [];
         $submissions = [];
-        foreach ($this->prequalification->submittedAttemptsForEvaluation($tenderId) as $attempt) {
+        foreach ($attempts as $attempt) {
             if ((int) $attempt['package_business_version'] !== (int) $context['package_business_version']) {
                 continue;
             }
+            $candidateAttemptIds[] = (string) $attempt['attempt_id'];
             $pins = $this->decodePins($attempt['evidence_pins']);
             if ($pins === null) {
                 return ['status' => 'unavailable'];
@@ -117,6 +146,18 @@ final readonly class ReadTenderEvaluationQueue
                 'submitted_at' => $attempt['submitted_at'],
                 'evidence' => $evidence,
             ];
+        }
+
+        if ($candidateIds === null) {
+            $this->queueProjections->put(
+                $actor->id,
+                $actor->company_id,
+                $context['project_id'],
+                $tenderId,
+                (int) $context['package_business_version'],
+                $grantFingerprint,
+                $candidateAttemptIds,
+            );
         }
 
         return ['status' => 'ready', 'data' => [

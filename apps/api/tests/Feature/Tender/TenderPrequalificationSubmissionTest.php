@@ -9,6 +9,7 @@ use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -51,6 +52,8 @@ final class TenderPrequalificationSubmissionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Cache::forgetDriver('redis');
+        Cache::store('redis')->flush();
         Company::query()->create(['id' => self::OWNER_COMPANY_ID, 'label' => 'Synthetic Owner', 'company_types' => ['Client'], 'status' => 'active', 'record_version' => 1]);
         Company::query()->create(['id' => self::CONTRACTOR_COMPANY_ID, 'label' => 'Synthetic Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
         $ownerUser = User::factory()->create();
@@ -325,6 +328,7 @@ final class TenderPrequalificationSubmissionTest extends TestCase
 
     public function test_evaluator_can_record_a_decision_against_an_exact_active_central_criteria_version(): void
     {
+        $this->insertEvidenceVersions();
         $attemptId = '8c000000-0000-0000-0000-000000000091';
         DB::table('tender_prequalification_attempts')->insert([
             'id' => $attemptId,
@@ -364,6 +368,9 @@ final class TenderPrequalificationSubmissionTest extends TestCase
         ]);
         $owner = User::query()->findOrFail(CustomerAccountLoginIdentity::query()->where('customer_account_id', '67000000-0000-0000-0000-000000000001')->value('user_id'));
         Passport::actingAs($owner);
+        $this->getJson('/api/v1/tenders/'.self::TENDER_ID.'/prequalification/evaluation')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.submissions');
 
         $payload = [
             'expected_concurrency_version' => 1,
@@ -382,6 +389,9 @@ final class TenderPrequalificationSubmissionTest extends TestCase
             ->assertJsonPath('data.outcome', 'committed')
             ->assertJsonPath('data.result_id', fn ($id) => is_string($id));
         $decisionId = $response->json('data.result_id');
+        $this->getJson('/api/v1/tenders/'.self::TENDER_ID.'/prequalification/evaluation')
+            ->assertOk()
+            ->assertJsonCount(0, 'data.submissions');
 
         $this->assertDatabaseHas('tender_prequalification_decisions', [
             'id' => $decisionId,
@@ -661,6 +671,12 @@ final class TenderPrequalificationSubmissionTest extends TestCase
     public function test_registered_contractor_submits_all_required_current_exact_versions_once(): void
     {
         $this->insertEvidenceVersions();
+        $owner = User::query()->findOrFail(CustomerAccountLoginIdentity::query()->where('customer_account_id', '67000000-0000-0000-0000-000000000001')->value('user_id'));
+        Passport::actingAs($owner);
+        $this->getJson('/api/v1/tenders/'.self::TENDER_ID.'/prequalification/evaluation')
+            ->assertOk()
+            ->assertJsonCount(0, 'data.submissions');
+
         Passport::actingAs($this->contractor);
         $first = $this->postJson($this->submitUrl(), $this->submissionPayload(), ['Idempotency-Key' => 'prequal-submit-first-001'])
             ->assertAccepted()
@@ -690,6 +706,12 @@ final class TenderPrequalificationSubmissionTest extends TestCase
         $this->assertDatabaseCount('tender_prequalification_attempts', 1);
         $this->assertDatabaseCount('tender_prequalification_attempt_evidence', 6);
         $this->assertDatabaseCount('outbox_messages', 1);
+
+        Passport::actingAs($owner);
+        $this->getJson('/api/v1/tenders/'.self::TENDER_ID.'/prequalification/evaluation')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.submissions')
+            ->assertJsonPath('data.submissions.0.attempt_id', $attemptId);
     }
 
     public function test_submission_rejects_expired_missing_duplicate_or_foreign_exact_versions_without_partial_state(): void

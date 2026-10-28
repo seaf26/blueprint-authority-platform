@@ -97,9 +97,17 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
         return $row === null ? null : (array) $row;
     }
 
-    public function submittedAttemptsForEvaluation(string $tenderId): array
+    /**
+     * @param  list<string>|null  $candidateAttemptIds
+     * @return list<array<string,mixed>>
+     */
+    public function submittedAttemptsForEvaluation(string $tenderId, ?array $candidateAttemptIds = null): array
     {
-        return DB::table('tender_prequalification_attempts as attempt')
+        if ($candidateAttemptIds === []) {
+            return [];
+        }
+
+        $query = DB::table('tender_prequalification_attempts as attempt')
             ->join('tender_registrations as registration', 'registration.id', '=', 'attempt.registration_id')
             ->where('attempt.tender_package_id', $tenderId)
             ->where('attempt.status', 'submitted')
@@ -107,8 +115,13 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
                 $query->selectRaw('1')
                     ->from('tender_prequalification_decisions as decision')
                     ->whereColumn('decision.attempt_id', 'attempt.id');
-            })
-            ->orderBy('attempt.submitted_at')
+            });
+
+        if ($candidateAttemptIds !== null) {
+            $query->whereIn('attempt.id', $candidateAttemptIds);
+        }
+
+        return $query->orderBy('attempt.submitted_at')
             ->orderBy('attempt.id')
             ->get([
                 'attempt.id as attempt_id',

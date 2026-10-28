@@ -24,6 +24,7 @@ final readonly class SubmitTenderPrequalification
         private ScopedAccessPolicy $access,
         private FileVersionRepository $fileVersions,
         private TenderPrequalificationRepository $prequalification,
+        private TenderEvaluationQueueProjectionCache $queueProjections,
     ) {}
 
     /** @param list<string> $fileVersionIds
@@ -170,7 +171,10 @@ final readonly class SubmitTenderPrequalification
             usort($pins, static fn (array $a, array $b): int => strcmp($a['evidenceKind'], $b['evidenceKind']));
             $facts['attempt_number'] = $attemptNumber;
 
-            return ['status' => 'committed', 'result' => $this->prequalification->commitSubmission($facts, $pins)];
+            $result = $this->prequalification->commitSubmission($facts, $pins);
+            DB::afterCommit(fn () => $this->queueProjections->invalidateTender($tenderId));
+
+            return ['status' => 'committed', 'result' => $result];
         });
     }
 

@@ -21,6 +21,7 @@ final readonly class EvaluateTenderPrequalification
         private CurrentCustomerAuthority $authority,
         private ScopedAccessPolicy $access,
         private TenderPrequalificationRepository $prequalification,
+        private TenderEvaluationQueueProjectionCache $queueProjections,
     ) {}
 
     /** @param array<string,mixed> $input
@@ -121,7 +122,10 @@ final readonly class EvaluateTenderPrequalification
                 'role_reference' => $roles[0],
             ];
 
-            return ['status' => 'committed', 'result' => $this->prequalification->commitEvaluation($facts, $evidenceRefs)];
+            $result = $this->prequalification->commitEvaluation($facts, $evidenceRefs);
+            DB::afterCommit(fn () => $this->queueProjections->invalidateTender($tenderId));
+
+            return ['status' => 'committed', 'result' => $result];
         });
     }
 
