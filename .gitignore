@@ -9,7 +9,10 @@
 apps/api/vendor/
 apps/api/node_modules/
 apps/api/storage/*.key
-apps/api/storage/framework/
+apps/api/storage/framework/*
+!apps/api/storage/framework/views/
+apps/api/storage/framework/views/*
+!apps/api/storage/framework/views/.gitkeep
 apps/api/bootstrap/cache/
 apps/web/node_modules/
 apps/web/.next/

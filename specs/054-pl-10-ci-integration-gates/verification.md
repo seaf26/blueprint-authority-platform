@@ -114,3 +114,11 @@ PHP 8.3 and Composer are available locally, but Docker's unavailable daemon prev
 - The all-five phase integration validator now compares all 128 aggregate operations with the nine public documents and passes for the current synthetic lineage. The contract index documentation now reports 128 aggregate operations.
 - The accepted EV-TENDER/EV-SITE and EV-CONTRACTS evidence snapshots/pins were not changed. Their existing operation-reference mismatch remains a separate owner-reviewed evidence-refresh dependency; this local registration does not accept or close those requirements.
 - The NCR response/closure implementation remains blocked until an approved response deadline source exists for the required `late` fact. This patch makes no deadline, payment, Penalty Engine, or closure decision.
+
+## Fresh-checkout Laravel view-cache bootstrap — 2026-10-28
+
+- A fresh local checkout initially lacked `apps/api/storage/framework/views/`, which caused the full API run to report 424/426: two error-page cases failed because Laravel had no compiled-view cache directory. The GitHub workflow already creates this directory before testing.
+- Root `.gitignore` now ignores generated files under `apps/api/storage/framework/views/` but preserves its `.gitkeep`; runtime caches remain ignored. This makes local test setup match CI without requiring a manual `mkdir`.
+- Red evidence: the prior fresh-checkout full API run failed the affected `ExampleTest.php` and `PassportGrantFlowTest.php` cases before the directory existed.
+- Green evidence: with DBngin MySQL 8.0.33 and disposable schema `blueprint_authority_view_cache_20261028`, `php artisan test tests/Feature/ExampleTest.php tests/Feature/PassportGrantFlowTest.php --no-coverage` passed **7 tests / 37 assertions**. The database was dropped and verified absent. No SQLite or Docker was used.
+- The full API suite has not been rerun after this setup fix. The current hosted full-suite workflow and PL-10 acceptance remain open; no story or gate is marked Done from this focused result.
