@@ -10,6 +10,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Payments\Events\PaymentsCommittedEventEnvelope;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -78,6 +79,7 @@ final readonly class CertifyIpcQuantity
             $eventId = (string) Str::uuid();
             $target = ['recordType' => 'ipc-claim', 'recordId' => $claim->id, 'businessVersion' => (int) $claim->business_version];
             $reference = ['recordType' => 'ipc-qs-decision', 'recordId' => $decisionId, 'businessVersion' => 1];
+            $ipcVersion = ['recordType' => 'ipc-version', 'recordId' => $claim->id, 'businessVersion' => (int) $claim->business_version];
             $result = [
                 'reference' => $reference,
                 'target' => $target,
@@ -115,14 +117,16 @@ final readonly class CertifyIpcQuantity
                 'record_id' => $claim->id, 'metadata' => json_encode(['decisionId' => $decisionId, 'targetBusinessVersion' => $input['expected_business_version'], 'targetConcurrencyVersion' => $input['expected_concurrency_version']], JSON_THROW_ON_ERROR),
                 'occurred_at' => $at, 'created_at' => $at,
             ]);
-            $event = [
-                'eventId' => $eventId, 'eventType' => 'workflow.transition.committed', 'schemaVersion' => 2,
-                'producer' => ['name' => 'payments', 'version' => '0.1.0'], 'source' => $reference,
-                'scope' => ['projectId' => $contract->projectId, 'contractId' => $contract->id], 'occurredAt' => $at->toISOString(), 'recordedAt' => $at->toISOString(),
-                'attribution' => ['actorId' => $account->id, 'organisationId' => $account->company_id, 'roleReference' => 'execution-quantity-surveyor'],
-                'correlationId' => (string) Str::uuid(), 'causationId' => $input['command_id'],
-                'payload' => ['kind' => 'workflow-transition', 'transition' => 'payments.ipc.qs-certify', 'result' => $reference, 'target' => $target, 'certifiedQuantity' => $input['qs_quantity'], 'reductionReason' => $input['reduction_reason']],
-            ];
+            $event = PaymentsCommittedEventEnvelope::from(
+                $eventId,
+                $ipcVersion,
+                ['projectId' => $contract->projectId, 'companyId' => $account->company_id, 'contractId' => $contract->id],
+                $at,
+                $account->id,
+                'execution-quantity-surveyor',
+                $input['command_id'],
+                'ipc.qs-certify',
+            );
             $this->claims->appendOutboxMessage([
                 'id' => (string) Str::uuid(), 'event_id' => $eventId, 'event_type' => 'workflow.transition.committed', 'schema_version' => 2,
                 'aggregate_type' => 'payments.ipc-claim-qs-decision', 'aggregate_id' => $decisionId, 'scope_company_id' => $account->company_id,

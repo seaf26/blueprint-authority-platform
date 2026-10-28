@@ -7,6 +7,7 @@ import {
   answerTenderClarification as answerTenderClarificationCommand,
   approveSiteContractorDrawing as approveSiteContractorDrawingCommand,
   assignSiteRfi as assignSiteRfiCommand,
+  certifyPaymentIpcClaimAsRe as certifyPaymentIpcClaimAsReCommand,
   certifyPaymentIpcClaimQuantity as certifyPaymentIpcClaimQuantityCommand,
   checkInTenderOpening as checkInTenderOpeningCommand,
   claimSiteInspection as claimSiteInspectionCommand,
@@ -39,6 +40,7 @@ import {
   loadMyTenderRegistrations,
   loadPaymentIpcClaimOptions,
   loadPendingQsIpcClaims,
+  loadPendingReIpcClaims,
   loadPermittedProjects,
   loadProjectContracts,
   loadProjectDesignComment,
@@ -2297,6 +2299,31 @@ export async function pendingQsIpcClaims(handle: string, contractId: string) {
   );
 }
 
+export async function pendingReIpcClaims(handle: string, contractId: string) {
+  return loadPendingReIpcClaims(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestPendingReIpcClaims: (token: string, id: string) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(id)}/payment-ipc-claims/re-queue`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+  );
+}
+
 export async function submitPaymentIpcClaim(
   handle: string,
   input: {
@@ -2374,6 +2401,49 @@ export async function certifyPaymentIpcClaimQuantity(
               expectedConcurrencyVersion: value.expectedConcurrencyVersion,
               qsQuantity: value.qsQuantity,
               ...(value.reductionReason === null ? {} : { reductionReason: value.reductionReason }),
+            }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function certifyPaymentIpcClaimAsRe(
+  handle: string,
+  input: {
+    contractId: string;
+    claimId: string;
+    commandId: string;
+    expectedBusinessVersion: number;
+    expectedConcurrencyVersion: number;
+  },
+) {
+  return certifyPaymentIpcClaimAsReCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestPaymentIpcReCertification: (token: string, value: typeof input) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(value.contractId)}/payment-ipc-claims/${encodeURIComponent(value.claimId)}/commands:re-certify`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+              "Idempotency-Key": value.commandId,
+            },
+            body: JSON.stringify({
+              expectedBusinessVersion: value.expectedBusinessVersion,
+              expectedConcurrencyVersion: value.expectedConcurrencyVersion,
             }),
           },
         ),

@@ -49,8 +49,10 @@ use App\Modules\IdentityAccess\Http\Controllers\CurrentPassportSessionController
 use App\Modules\IdentityAccess\Http\Controllers\PermittedProjectController;
 use App\Modules\IdentityAccess\Http\Controllers\PermittedProjectListController;
 use App\Modules\IdentityAccess\Http\Middleware\RequireBffSharedSecret;
+use App\Modules\Payments\Http\Controllers\CertifyIpcByResidentEngineerController;
 use App\Modules\Payments\Http\Controllers\CertifyIpcQuantityController;
 use App\Modules\Payments\Http\Controllers\ListPendingQsIpcClaimsController;
+use App\Modules\Payments\Http\Controllers\ListPendingReIpcClaimsController;
 use App\Modules\Payments\Http\Controllers\ReadIpcClaimOptionsController;
 use App\Modules\Payments\Http\Controllers\SubmitIpcClaimController;
 use App\Modules\Projects\Http\Controllers\ProjectDocumentRegisterController;
@@ -159,6 +161,13 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}/payment-ipc-claims/qs-queue', ListPendingQsIpcClaimsController::class)
             ->whereUuid('contractId')
             ->name('payments.ipc-claims.qs-queue');
+        Route::post('contracts/{contractId}/payment-ipc-claims/{claimId}/commands:re-certify', CertifyIpcByResidentEngineerController::class)
+            ->whereUuid('contractId')
+            ->whereUuid('claimId')
+            ->name('payments.ipc-claims.re-certify');
+        Route::get('contracts/{contractId}/payment-ipc-claims/re-queue', ListPendingReIpcClaimsController::class)
+            ->whereUuid('contractId')
+            ->name('payments.ipc-claims.re-queue');
         Route::get('me', CurrentCustomerController::class)->name('identity-access.me');
         Route::get('tenders/my-registrations', ListMyTenderRegistrationsController::class)->name('tender.prequalification.my-registrations');
         Route::get('tenders/my-openings', ListMyTenderOpeningsController::class)->name('tender.opening.my-openings');

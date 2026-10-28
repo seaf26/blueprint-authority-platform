@@ -12,10 +12,17 @@ interface IpcClaimRepository
 
     public function qsDecisionForClaimForUpdate(string $claimId): ?object;
 
+    public function reCommandForUpdate(string $commandId): ?object;
+
+    public function reCertificationForClaimForUpdate(string $claimId): ?object;
+
     /**
      * @return list<object{claim_id:string,business_version:int,submitted_at:string,submitted_quantity:string,lines:list<object{work_item_id:string,unit:string,submitted_quantity:string}>}>
      */
     public function pendingQsClaimsForContract(string $contractId, string $projectId, int $contractBusinessVersion, string $excludedSubmitterAccountId): array;
+
+    /** @return list<object{claim_id:string,business_version:int,submitted_at:string,submitted_quantity:string,certified_quantity:string,certified_at:string,lines:list<object{work_item_id:string,unit:string,submitted_quantity:string}>}> */
+    public function pendingReClaimsForContract(string $contractId, string $projectId, int $contractBusinessVersion, string $actorAccountId): array;
 
     /** Return the exact decimal quantity submitted across immutable claim lines. */
     public function submittedQuantityForClaim(string $claimId): string;
@@ -45,6 +52,12 @@ interface IpcClaimRepository
 
     /** @param array<string, mixed> $command */
     public function createQsCommand(array $command): void;
+
+    /** @param array<string, mixed> $certification */
+    public function createReCertification(array $certification): void;
+
+    /** @param array<string, mixed> $command */
+    public function createReCommand(array $command): void;
 
     /** @param array<string, mixed> $audit */
     public function appendAudit(array $audit): void;

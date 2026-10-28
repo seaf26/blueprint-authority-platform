@@ -90,6 +90,42 @@ paths:
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims/re-queue:
+    get:
+      operationId: listPendingQsCertifiedIpcClaimsForResidentEngineer
+      summary: List exact Contract claims pending Resident Engineer certification.
+      description: Requires the current contract-scoped payments.ipc.re-certify grant and effective Consultant Execution appointment, plus an active Contract and completed current three-party handover. Returns only submitted claims with a QS decision and no RE certification, excluding the Contractor submitter and QS actor. Does not calculate a due date or amount.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      responses:
+        '200': { description: Pending QS-certified claims scoped to this exact current Contract., content: { application/json: { schema: { $ref: '#/components/schemas/PendingReIpcClaimQueueEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:re-certify:
+    post:
+      operationId: certifyQsApprovedIpcClaimAsResidentEngineer
+      summary: Certify the exact QS-certified quantity and start the IPC payment clock.
+      description: Requires the current contract-scoped payments.ipc.re-certify grant and effective Consultant Execution appointment. The Resident Engineer must be distinct from the Contractor submitter and QS. The first committed server timestamp is the immutable clock origin; no due date, amount, payment position, Owner instruction, or transfer is calculated.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ContractId'
+        - $ref: '#/components/parameters/IpcClaimId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimReCertificationEnvelope' } } }
+      responses:
+        '201': { description: 'Immutable RE certification, clock origin, receipt, audit and outbox event committed together.', content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimReCertificationResultEnvelope' } } } }
+        '200': { description: Historical result for an identical current-authority retry., content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimReCertificationResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/contracts/{contractId}/payment-ipc-claim-options:
     get:
       operationId: listContractorIpcClaimOptions
@@ -280,6 +316,55 @@ components:
         workItemId: { type: string, format: uuid }
         unit: { type: string, minLength: 1, maxLength: 32 }
         submittedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+      additionalProperties: false
+    PendingReIpcClaimQueueEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/PendingReIpcClaim' }
+      additionalProperties: false
+    PendingReIpcClaim:
+      type: object
+      required: [claimId, businessVersion, concurrencyVersion, submittedAt, submittedQuantity, certifiedQuantity, qsCertifiedAt, lines]
+      properties:
+        claimId: { type: string, format: uuid }
+        businessVersion: { type: integer, minimum: 1 }
+        concurrencyVersion: { type: integer, minimum: 1 }
+        submittedAt: { type: string, format: date-time }
+        submittedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        certifiedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        qsCertifiedAt: { type: string, format: date-time }
+        lines:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/PendingQsIpcClaimLine' }
+      additionalProperties: false
+    IpcClaimReCertificationEnvelope:
+      type: object
+      required: [expectedBusinessVersion, expectedConcurrencyVersion]
+      properties:
+        expectedBusinessVersion: { type: integer, minimum: 1 }
+        expectedConcurrencyVersion: { type: integer, minimum: 1 }
+      additionalProperties: false
+    IpcClaimReCertificationResultEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/IpcClaimReCertificationResult' }
+      additionalProperties: false
+    IpcClaimReCertificationResult:
+      type: object
+      required: [reference, target, eventId, outcome, state, certifiedQuantity, clockStartedAt]
+      properties:
+        reference: { $ref: '#/components/schemas/BusinessVersion' }
+        target: { $ref: '#/components/schemas/BusinessVersion' }
+        eventId: { type: string, format: uuid }
+        outcome: { type: string, enum: [committed, historical-result] }
+        state: { type: string, const: re-certified }
+        certifiedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        clockStartedAt: { type: string, format: date-time }
       additionalProperties: false
     IpcClaimOptionsEnvelope:
       type: object

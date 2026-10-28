@@ -9,6 +9,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { projectContracts, SESSION_COOKIE } from "@/server/auth/bff";
 
 import { ContractorIpcClaims } from "./contractor-ipc-claims";
+import { ReIpcCertificationQueue } from "./re-ipc-certification-queue";
 import { QsIpcCertificationQueue } from "./qs-ipc-certification-queue";
 
 export const metadata: Metadata = {
@@ -50,6 +51,7 @@ export default async function Page({ params }: Props) {
       </Card>
       <ContractorIpcClaims contractId={contractId} />
       <QsIpcCertificationQueue contractId={contractId} />
+      <ReIpcCertificationQueue contractId={contractId} />
     </div>
   );
 }

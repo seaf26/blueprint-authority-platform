@@ -328,6 +328,16 @@ if (!existsSync(validatorUrl)) {
     assert.doesNotMatch(qsPath, /(?:^|\s)(?:amount|paymentStatus|approvedPayable):/i);
   });
 
+  test("RE certification starts one immutable IPC clock origin without calculating money or a due date", () => {
+    const spec = readFileSync(new URL("../openapi/phases/payments-closeout.yaml", import.meta.url), "utf8");
+    assert.match(spec, /payment-ipc-claims\/re-queue:/);
+    assert.match(spec, /payment-ipc-claims\/\{claimId\}\/commands:re-certify:/);
+    assert.match(spec, /IpcClaimReCertificationEnvelope/);
+    assert.match(spec, /clockStartedAt/);
+    const rePath = spec.split("/api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:re-certify:")[1].split("  /api/v1/contracts/{contractId}/payment-ipc-claim-options:")[0];
+    assert.doesNotMatch(rePath, /(?:^|\s)(?:amount|dueAt|paymentStatus|approvedPayable):/i);
+  });
+
   test("every public IPC quantity command uses canonical decimal strings", () => {
     const spec = readFileSync(new URL("../openapi/phases/payments-closeout.yaml", import.meta.url), "utf8");
     assert.match(spec, /claimedQuantity: \{ \$ref: '#\/components\/schemas\/DecimalQuantity' \}/);

@@ -2176,6 +2176,48 @@ export function loadPendingQsIpcClaims(
   },
   contractId: string,
 ): Promise<{ status: string; items?: PendingQsIpcClaim[] }>;
+export type PendingReIpcClaim = {
+  claimId: string;
+  businessVersion: number;
+  concurrencyVersion: number;
+  submittedAt: string;
+  submittedQuantity: string;
+  certifiedQuantity: string;
+  qsCertifiedAt: string;
+  lines: { workItemId: string; unit: string; submittedQuantity: string }[];
+};
+export function loadPendingReIpcClaims(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<PassportTokens | null>;
+    rotateSession: (handle: string, expected: string, tokens: PassportTokens) => Promise<boolean>;
+    requestPendingReIpcClaims: (accessToken: string, contractId: string) => Promise<Response>;
+  },
+  contractId: string,
+): Promise<{ status: string; items?: PendingReIpcClaim[] }>;
+export function certifyPaymentIpcClaimAsRe(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<PassportTokens | null>;
+    rotateSession: (handle: string, expected: string, tokens: PassportTokens) => Promise<boolean>;
+    requestPaymentIpcReCertification: (accessToken: string, input: {
+      contractId: string;
+      claimId: string;
+      commandId: string;
+      expectedBusinessVersion: number;
+      expectedConcurrencyVersion: number;
+    }) => Promise<Response>;
+  },
+  input: {
+    contractId: string;
+    claimId: string;
+    commandId: string;
+    expectedBusinessVersion: number;
+    expectedConcurrencyVersion: number;
+  },
+): Promise<{ status: string; certification?: { certifiedQuantity: string; clockStartedAt: string } }>;
 export function downloadSiteRfiAttachment(
   sessionHandle: string | null | undefined,
   dependencies: {

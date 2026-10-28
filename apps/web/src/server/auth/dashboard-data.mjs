@@ -4519,6 +4519,76 @@ export async function loadPendingQsIpcClaims(sessionHandle, dependencies, contra
   }
 }
 
+export async function loadPendingReIpcClaims(sessionHandle, dependencies, contractId) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestPendingReIpcClaims(token, contractId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!Array.isArray(data)) return { status: "unavailable" };
+    const claimIds = new Set();
+    const items = [];
+    for (const item of data) {
+      if (
+        !isRecord(item) ||
+        !UUID_PATTERN.test(item.claimId ?? "") ||
+        claimIds.has(item.claimId) ||
+        !Number.isSafeInteger(item.businessVersion) ||
+        item.businessVersion < 1 ||
+        !Number.isSafeInteger(item.concurrencyVersion) ||
+        item.concurrencyVersion < 1 ||
+        typeof item.submittedAt !== "string" ||
+        !Number.isFinite(Date.parse(item.submittedAt)) ||
+        typeof item.submittedQuantity !== "string" ||
+        !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(item.submittedQuantity) ||
+        typeof item.certifiedQuantity !== "string" ||
+        !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(item.certifiedQuantity) ||
+        typeof item.qsCertifiedAt !== "string" ||
+        !Number.isFinite(Date.parse(item.qsCertifiedAt)) ||
+        !Array.isArray(item.lines) ||
+        item.lines.length < 1 ||
+        item.lines.length > 100
+      )
+        return { status: "unavailable" };
+      const lines = [];
+      for (const line of item.lines) {
+        if (
+          !isRecord(line) ||
+          !UUID_PATTERN.test(line.workItemId ?? "") ||
+          typeof line.unit !== "string" ||
+          !line.unit.trim() ||
+          line.unit.length > 32 ||
+          typeof line.submittedQuantity !== "string" ||
+          !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.submittedQuantity)
+        )
+          return { status: "unavailable" };
+        lines.push({ workItemId: line.workItemId, unit: line.unit, submittedQuantity: line.submittedQuantity });
+      }
+      claimIds.add(item.claimId);
+      items.push({
+        claimId: item.claimId,
+        businessVersion: item.businessVersion,
+        concurrencyVersion: item.concurrencyVersion,
+        submittedAt: item.submittedAt,
+        submittedQuantity: item.submittedQuantity,
+        certifiedQuantity: item.certifiedQuantity,
+        qsCertifiedAt: item.qsCertifiedAt,
+        lines,
+      });
+    }
+    return { status: "ready", items };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
 export async function certifyPaymentIpcClaimQuantity(sessionHandle, dependencies, input) {
   if (!isRecord(input) || !UUID_PATTERN.test(input.contractId ?? "") || !UUID_PATTERN.test(input.claimId ?? "") || !UUID_PATTERN.test(input.commandId ?? "")
     || !Number.isSafeInteger(input.expectedBusinessVersion) || input.expectedBusinessVersion < 1
@@ -4549,6 +4619,55 @@ export async function certifyPaymentIpcClaimQuantity(sessionHandle, dependencies
     if (!isRecord(data) || data.state !== "qs-certified" || typeof data.certifiedQuantity !== "string" || !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(data.certifiedQuantity)
       || !(data.reductionReason === null || (typeof data.reductionReason === "string" && data.reductionReason.length > 0 && data.reductionReason.length <= 4000))) return { status: "unavailable" };
     return { status: data.outcome === "historical-result" ? "replayed" : "certified", decision: { certifiedQuantity: data.certifiedQuantity, reductionReason: data.reductionReason } };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function certifyPaymentIpcClaimAsRe(sessionHandle, dependencies, input) {
+  if (
+    !isRecord(input) ||
+    !UUID_PATTERN.test(input.contractId ?? "") ||
+    !UUID_PATTERN.test(input.claimId ?? "") ||
+    !UUID_PATTERN.test(input.commandId ?? "") ||
+    !Number.isSafeInteger(input.expectedBusinessVersion) ||
+    input.expectedBusinessVersion < 1 ||
+    !Number.isSafeInteger(input.expectedConcurrencyVersion) ||
+    input.expectedConcurrencyVersion < 1
+  )
+    return { status: "invalid" };
+  const normalized = {
+    contractId: input.contractId,
+    claimId: input.claimId,
+    commandId: input.commandId,
+    expectedBusinessVersion: input.expectedBusinessVersion,
+    expectedConcurrencyVersion: input.expectedConcurrencyVersion,
+  };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestPaymentIpcReCertification(token, normalized),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "blocked" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (
+      !isRecord(data) ||
+      data.state !== "re-certified" ||
+      typeof data.certifiedQuantity !== "string" ||
+      !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(data.certifiedQuantity) ||
+      typeof data.clockStartedAt !== "string" ||
+      !Number.isFinite(Date.parse(data.clockStartedAt))
+    )
+      return { status: "unavailable" };
+    return {
+      status: data.outcome === "historical-result" ? "replayed" : "certified",
+      certification: { certifiedQuantity: data.certifiedQuantity, clockStartedAt: data.clockStartedAt },
+    };
   } catch {
     return { status: "unavailable" };
   }
