@@ -18,7 +18,7 @@ Grant issuance now requires explicit context and restrictions, validates the app
 | Contract test suite | 359 tests passed |
 | `git diff --check` | Passed |
 
-API feature tests use SQLite. MySQL behavior and the grant migration were not verified against a MySQL service in this environment. The remaining project-wide uncommitted state was preserved and not attributed to this slice.
+Earlier API feature evidence used SQLite. The focused P1 repair behavior and migration are now verified against DBngin MySQL in the checkpoint below. The remaining project-wide uncommitted state was preserved and not attributed to this slice.
 
 ## Enforced behavior
 
