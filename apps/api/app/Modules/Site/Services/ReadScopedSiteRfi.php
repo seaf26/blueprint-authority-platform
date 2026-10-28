@@ -4,6 +4,7 @@ namespace App\Modules\Site\Services;
 
 use App\Models\User;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
+use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
@@ -13,7 +14,7 @@ use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
 
 final readonly class ReadScopedSiteRfi
 {
-    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private SiteContractSourceReader $contracts, private SiteRfiRepository $rfis) {}
+    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private SiteContractSourceReader $contracts, private SiteRfiRepository $rfis, private FileVersionRepository $fileVersions) {}
 
     /** @return array{status:string,rfi?:array<string,mixed>} */
     public function read(User $user, string $projectId, string $contractId, string $rfiId): array
@@ -31,6 +32,42 @@ final readonly class ReadScopedSiteRfi
             return ['status' => 'inaccessible'];
         } $answer = $this->rfis->answer($rfiId);
 
-        return ['status' => 'ready', 'rfi' => ['ref' => ['recordType' => 'site-rfi', 'recordId' => $rfi->id, 'businessVersion' => (int) $rfi->business_version], 'scope' => ['projectId' => $rfi->project_id, 'contractId' => $rfi->contract_id], 'subject' => $rfi->subject, 'question' => $rfi->question, 'drawingRefs' => json_decode($rfi->drawing_refs, true, 512, JSON_THROW_ON_ERROR), 'attachmentRefs' => json_decode($rfi->attachment_refs, true, 512, JSON_THROW_ON_ERROR), 'state' => $rfi->state, 'answer' => $answer === null ? null : ['ref' => ['recordType' => 'site-rfi-answer', 'recordId' => $answer->id, 'businessVersion' => (int) $answer->business_version], 'answer' => $answer->answer, 'drawingRef' => ['recordType' => 'design-drawing-revision', 'recordId' => $answer->design_revision_id, 'businessVersion' => (int) $answer->design_revision_business_version], 'attachmentRefs' => json_decode($answer->attachment_refs, true, 512, JSON_THROW_ON_ERROR)]]];
+        return ['status' => 'ready', 'rfi' => [
+            'ref' => ['recordType' => 'site-rfi', 'recordId' => $rfi->id, 'businessVersion' => (int) $rfi->business_version],
+            'scope' => ['projectId' => $rfi->project_id, 'contractId' => $rfi->contract_id],
+            'subject' => $rfi->subject,
+            'question' => $rfi->question,
+            'drawingRefs' => json_decode($rfi->drawing_refs, true, 512, JSON_THROW_ON_ERROR),
+            'attachmentRefs' => $this->attachments($rfi->attachment_refs, $projectId, $contractId, $rfi->submitted_by_company_id, 'site-rfi-question', $rfi->id, 1),
+            'state' => $rfi->state,
+            'answer' => $answer === null ? null : [
+                'ref' => ['recordType' => 'site-rfi-answer', 'recordId' => $answer->id, 'businessVersion' => (int) $answer->business_version],
+                'answer' => $answer->answer,
+                'drawingRef' => ['recordType' => 'design-drawing-revision', 'recordId' => $answer->design_revision_id, 'businessVersion' => (int) $answer->design_revision_business_version],
+                'attachmentRefs' => $this->attachments($answer->attachment_refs, $projectId, $contractId, $answer->responded_by_company_id, 'site-rfi-answer', $answer->id, (int) $answer->business_version),
+            ],
+        ]];
+    }
+
+    /** @return list<array{fileVersionId:string,filename:string}> */
+    private function attachments(mixed $json, string $projectId, string $contractId, string $companyId, string $ownerType, string $ownerId, int $businessVersion): array
+    {
+        $refs = json_decode((string) $json, true);
+        if (! is_array($refs)) {
+            return [];
+        }
+        $attachments = [];
+        foreach ($refs as $ref) {
+            $id = is_array($ref) ? ($ref['fileVersionId'] ?? null) : null;
+            if (! is_string($id)) {
+                continue;
+            }
+            $metadata = $this->fileVersions->findOriginalVersionForOwner($id, $projectId, $companyId, $ownerType, $ownerId, $businessVersion, $contractId);
+            if ($metadata !== null) {
+                $attachments[] = ['fileVersionId' => $metadata->id, 'filename' => $metadata->filename];
+            }
+        }
+
+        return $attachments;
     }
 }

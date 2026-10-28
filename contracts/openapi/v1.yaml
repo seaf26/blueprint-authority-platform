@@ -405,12 +405,18 @@ paths:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1rfis~1{rfiId}~1attachments~1{kind}~1{fileVersionId}'
   /api/v1/contracts/{contractId}/site/rfi-response-options:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1rfi-response-options'
+  /api/v1/site/rfis:
+    $ref: './phases/site.yaml#/paths/~1site~1rfis'
+  /api/v1/site/rfis/{rfiId}:
+    $ref: './phases/site.yaml#/paths/~1site~1rfis~1{rfiId}'
   /api/v1/site/rfis/{rfiId}/commands:assign:
     $ref: './phases/site.yaml#/paths/~1site~1rfis~1{rfiId}~1commands:assign'
   /api/v1/site/rfis/{rfiId}/commands:answer:
     $ref: './phases/site.yaml#/paths/~1site~1rfis~1{rfiId}~1commands:answer'
   /api/v1/contracts/{contractId}/site/rfis/{rfiId}/answers/{answerId}/attachments:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1rfis~1{rfiId}~1answers~1{answerId}~1attachments'
+  /api/v1/contracts/{contractId}/site/rfis/{rfiId}/question-attachments:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1rfis~1{rfiId}~1question-attachments'
   /api/v1/contracts/{contractId}/site/inspections/{inspectionId}/commands:claim:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1inspections~1{inspectionId}~1commands:claim'
   /api/v1/contracts/{contractId}/site/inspection-requests/{inspectionRequestId}/evidence:

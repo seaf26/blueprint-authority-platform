@@ -211,6 +211,46 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SiteRfiSubmissionOptions' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
+  /site/rfis:
+    post:
+      operationId: submitSiteRfi
+      summary: Submit one immutable Contractor question against the exact active Contract and approved Contractor drawing versions
+      description: The authenticated Contractor Site Engineer is derived by the server. Submission requires the active Contract, current handover, exact approved field drawings and exact question-attachment FileVersion IDs. The command is idempotent and uses If-Match for initial business version 1.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchSiteRfiInitial'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubmitSiteRfiCommand' }
+      responses:
+        '201': { $ref: '#/components/responses/SiteRfiSubmissionAccepted' }
+        '200': { $ref: '#/components/responses/SiteRfiSubmissionAccepted' }
+        '400': { $ref: '#/components/responses/SiteRfiSubmissionValidationError' }
+        '403': { $ref: '#/components/responses/SiteRfiSubmissionForbidden' }
+        '404': { $ref: '#/components/responses/SiteRfiSubmissionNotFound' }
+        '409': { $ref: '#/components/responses/SiteRfiSubmissionConflict' }
+  /site/rfis/{rfiId}:
+    get:
+      operationId: readScopedSiteRfi
+      summary: Read one Site question, its formal answer and safe attachment references within exact Project and Contract scope
+      description: The server requires the caller's current Site RFI read grant and applicable Contractor account, assigned Execution Engineer, or appointed Design Consultant relationship. Inaccessible records return the same not-found response. Attachment projections expose only FileVersion IDs and filenames; storage locators, checksums and ownership metadata remain private.
+      parameters:
+        - $ref: '#/components/parameters/PathRfiId'
+        - name: projectId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: contractId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Scoped RFI detail and optional exact-version Design answer.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteRfiReadEnvelope' } } }
+        '404': { $ref: '#/components/responses/SiteRfiReadNotFound' }
   /contracts/{contractId}/site/rfi-routing-options:
     get:
       operationId: listDocumentControllerRfiRoutingOptions
@@ -338,6 +378,26 @@ paths:
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /contracts/{contractId}/site/rfis/{rfiId}/question-attachments:
+    post:
+      operationId: uploadSiteRfiQuestionAttachment
+      summary: Upload one private immutable attachment for a proposed Site question
+      description: The active Contract and Contractor Site Engineer grant are checked by the server. This pre-submission upload is bound to the supplied RFI identity as question version 1 and can be pinned only by that question. One file is accepted, with a 20 MiB maximum; the response contains only the FileVersion ID.
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+        - $ref: '#/components/parameters/PathRfiId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/UploadSiteRfiQuestionAttachment' }
+      responses:
+        '201': { $ref: '#/components/responses/SiteRfiQuestionAttachmentAccepted' }
+        '200': { $ref: '#/components/responses/SiteRfiQuestionAttachmentAccepted' }
+        '404': { $ref: '#/components/responses/SiteRfiQuestionAttachmentNotFound' }
+        '409': { $ref: '#/components/responses/SiteRfiQuestionAttachmentConflict' }
+        '422': { $ref: '#/components/responses/SiteRfiQuestionAttachmentValidationError' }
   /contracts/{contractId}/site/inspections/{inspectionId}/commands:claim:
     post:
       operationId: claimSiteInspection
@@ -1094,6 +1154,11 @@ components:
       in: header
       required: true
       schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+    IfMatchSiteRfiInitial:
+      name: If-Match
+      in: header
+      required: true
+      schema: { type: string, pattern: '^"1"$' }
   schemas:
     SiteContractorDrawingOptions:
       type: object
@@ -1188,6 +1253,143 @@ components:
                   title: { type: string }
                   discipline: { enum: [Architectural, Structural, Mechanical, Electrical, Plumbing] }
                 additionalProperties: false
+          additionalProperties: false
+      additionalProperties: false
+    SubmitSiteRfiCommand:
+      type: object
+      required: [target, contractId, subject, question, drawingRefs, attachmentFileVersionIds]
+      properties:
+        target:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties:
+                recordType: { const: site-rfi }
+                businessVersion: { const: 1 }
+        contractId: { type: string, format: uuid }
+        subject: { type: string, minLength: 1, maxLength: 255 }
+        question: { type: string, minLength: 1, maxLength: 10000 }
+        drawingRefs:
+          type: array
+          minItems: 1
+          description: Each shop-drawing record ID is distinct; its business version must be current and approved for field use.
+          items:
+            type: object
+            required: [recordType, recordId, businessVersion]
+            properties:
+              recordType: { const: shop-drawing }
+              recordId: { type: string, format: uuid }
+              businessVersion: { type: integer, minimum: 1 }
+            additionalProperties: false
+        attachmentFileVersionIds:
+          type: array
+          uniqueItems: true
+          items: { type: string, format: uuid }
+      additionalProperties: false
+    SiteRfiSubmissionResult:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [outcome, state, record_ref, submittedAt]
+          properties:
+            outcome: { enum: [committed, historical-result] }
+            state: { const: submitted }
+            record_ref:
+              allOf:
+                - $ref: '#/components/schemas/SiteRef'
+                - type: object
+                  properties: { recordType: { const: site-rfi }, businessVersion: { const: 1 } }
+            submittedAt: { type: string, format: date-time }
+          additionalProperties: false
+      additionalProperties: false
+    SiteRfiReadEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [ref, scope, subject, question, drawingRefs, attachmentRefs, state, answer]
+          properties:
+            ref:
+              allOf:
+                - $ref: '#/components/schemas/SiteRef'
+                - type: object
+                  properties: { recordType: { const: site-rfi } }
+            scope:
+              type: object
+              required: [projectId, contractId]
+              properties:
+                projectId: { type: string, format: uuid }
+                contractId: { type: string, format: uuid }
+              additionalProperties: false
+            subject: { type: string, minLength: 1, maxLength: 255 }
+            question: { type: string, minLength: 1, maxLength: 10000 }
+            drawingRefs:
+              type: array
+              items:
+                type: object
+                required: [recordType, recordId, businessVersion]
+                properties:
+                  recordType: { const: shop-drawing }
+                  recordId: { type: string, format: uuid }
+                  businessVersion: { type: integer, minimum: 1 }
+                additionalProperties: false
+            attachmentRefs:
+              type: array
+              items: { $ref: '#/components/schemas/SiteRfiAttachment' }
+            state: { enum: [submitted, routed, answered] }
+            answer:
+              anyOf:
+                - type: 'null'
+                - type: object
+                  required: [ref, answer, drawingRef, attachmentRefs]
+                  properties:
+                    ref:
+                      allOf:
+                        - $ref: '#/components/schemas/SiteRef'
+                        - type: object
+                          properties: { recordType: { const: site-rfi-answer } }
+                    answer: { type: string, minLength: 1, maxLength: 10000 }
+                    drawingRef:
+                      allOf:
+                        - $ref: '#/components/schemas/SiteRef'
+                        - type: object
+                          properties: { recordType: { const: design-drawing-revision } }
+                    attachmentRefs:
+                      type: array
+                      items: { $ref: '#/components/schemas/SiteRfiAttachment' }
+                  additionalProperties: false
+          additionalProperties: false
+      additionalProperties: false
+    UploadSiteRfiQuestionAttachment:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, format: binary, description: One uploaded file; maximum size 20 MiB. }
+      additionalProperties: false
+    SiteRfiFileVersionAccepted:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [file_version_id]
+          properties: { file_version_id: { type: string, format: uuid } }
+          additionalProperties: false
+      additionalProperties: false
+    SiteRfiErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string, enum: [VALIDATION_FAILED, FORBIDDEN, NOT_FOUND, VERSION_CONFLICT, RFI_NOT_FOUND, INVALID_REQUEST, IDEMPOTENCY_CONFLICT, RFI_SOURCES_NOT_FOUND] }
+            message: { type: string }
+            retryable: { type: boolean }
           additionalProperties: false
       additionalProperties: false
     AssignSiteRfiCommand:
@@ -2356,6 +2558,36 @@ components:
           additionalProperties: false
       additionalProperties: false
   responses:
+    SiteRfiSubmissionAccepted:
+      description: Immutable Site question committed, or the exact prior idempotent result.
+      content: { application/json: { schema: { $ref: '#/components/schemas/SiteRfiSubmissionResult' } } }
+    SiteRfiSubmissionValidationError:
+      description: Invalid body, idempotency key, or exact initial If-Match version; no state mutation.
+      content: { application/json: { schema: { $ref: '#/components/schemas/SiteRfiErrorEnvelope' } } }
+    SiteRfiSubmissionForbidden:
+      description: Current Contractor Site Engineer authority denied.
+      content: { application/json: { schema: { $ref: '#/components/schemas/SiteRfiErrorEnvelope' } } }
+    SiteRfiSubmissionNotFound:
+      description: Active Contract, handover, or exact drawing/evidence sources are inaccessible.
+      content: { application/json: { schema: { $ref: '#/components/schemas/SiteRfiErrorEnvelope' } } }
+    SiteRfiSubmissionConflict:
+      description: RFI identity, pinned source, expected version, or idempotency fingerprint conflicts.
+      content: { application/json: { schema: { $ref: '#/components/schemas/SiteRfiErrorEnvelope' } } }
+    SiteRfiReadNotFound:
+      description: Missing or inaccessible Site question; access denial is intentionally indistinguishable from absence.
+      content: { application/json: { schema: { $ref: '#/components/schemas/SiteRfiErrorEnvelope' } } }
+    SiteRfiQuestionAttachmentAccepted:
+      description: One private exact FileVersion created, or an idempotent replay.
+      content: { application/json: { schema: { $ref: '#/components/schemas/SiteRfiFileVersionAccepted' } } }
+    SiteRfiQuestionAttachmentNotFound:
+      description: Active Contract or current source is inaccessible.
+      content: { application/json: { schema: { $ref: '#/components/schemas/SiteRfiErrorEnvelope' } } }
+    SiteRfiQuestionAttachmentConflict:
+      description: Idempotency key was previously used for different evidence bytes.
+      content: { application/json: { schema: { $ref: '#/components/schemas/SiteRfiErrorEnvelope' } } }
+    SiteRfiQuestionAttachmentValidationError:
+      description: One valid file and Idempotency-Key are required; maximum upload is 20 MiB.
+      content: { application/json: { schema: { $ref: '#/components/schemas/SiteRfiErrorEnvelope' } } }
     SiteNcrListAccepted:
       description: Contract-scoped NCR summary; no file locator or object-store metadata is exposed.
       content: { application/json: { schema: { $ref: '#/components/schemas/SiteNcrList' } } }

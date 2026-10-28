@@ -498,10 +498,33 @@ final class SiteRfiTest extends TestCase
     public function test_rfi_history_read_is_scoped_to_the_submitting_contractor_with_current_read_grant(): void
     {
         $rfiId = '81000000-0000-0000-0000-000000000005';
-        DB::table('site_rfis')->insert(['id' => $rfiId, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1, 'subject' => 'Private', 'question' => 'Private question.', 'drawing_refs' => '[]', 'attachment_refs' => '[]', 'state' => 'submitted', 'submitted_by_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID, 'submitted_by_company_id' => self::CONTRACTOR_COMPANY_ID, 'submitted_at' => now(), 'business_version' => 1, 'record_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $fileVersionId = '87000000-0000-0000-0000-000000000005';
+        DB::table('site_rfis')->insert([
+            'id' => $rfiId, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1,
+            'subject' => 'Private', 'question' => 'Private question.', 'drawing_refs' => '[]',
+            'attachment_refs' => json_encode([['fileVersionId' => $fileVersionId, 'fileId' => '87000000-0000-0000-0000-000000000006', 'objectVersionId' => 'private-storage-locator', 'checksumSha256' => str_repeat('a', 64), 'scope' => ['projectId' => self::PROJECT_ID, 'contractId' => self::CONTRACT_ID], 'owningBusinessVersion' => ['recordType' => 'site-rfi-question', 'recordId' => $rfiId, 'businessVersion' => 1]]], JSON_THROW_ON_ERROR),
+            'state' => 'submitted', 'submitted_by_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID, 'submitted_by_company_id' => self::CONTRACTOR_COMPANY_ID,
+            'submitted_at' => now(), 'business_version' => 1, 'record_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('controlled_file_versions')->insert([
+            'id' => $fileVersionId, 'file_version_id' => $fileVersionId, 'file_id' => '87000000-0000-0000-0000-000000000006',
+            'filename' => 'question-markup.pdf', 'media_type' => 'application/pdf', 'uploader_actor_id' => self::CONTRACTOR_ACCOUNT_ID,
+            'uploader_company_id' => self::CONTRACTOR_COMPANY_ID, 'server_recorded_at' => now(), 'object_version_id' => 'private-storage-locator',
+            'checksum_sha256' => str_repeat('a', 64), 'project_id' => self::PROJECT_ID, 'scope_company_id' => self::CONTRACTOR_COMPANY_ID,
+            'scope_contract_id' => self::CONTRACT_ID, 'owning_record_type' => 'site-rfi-question', 'owning_record_id' => $rfiId,
+            'owning_business_version' => 1, 'lifecycle' => 'original', 'created_at' => now(),
+        ]);
         $this->getJson('/api/v1/site/rfis/'.$rfiId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)->assertNotFound();
         ScopedAccessGrant::query()->whereKey('80000000-0000-0000-0000-000000000001')->update(['permission_ids' => ['site.rfi.submit', 'site.rfi.read'], 'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['submitted', 'routed', 'answered']]]);
-        $this->getJson('/api/v1/site/rfis/'.$rfiId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)->assertOk()->assertJsonPath('data.ref.recordId', $rfiId)->assertJsonPath('data.question', 'Private question.');
+        $this->getJson('/api/v1/site/rfis/'.$rfiId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertOk()->assertJsonPath('data.ref.recordId', $rfiId)->assertJsonPath('data.question', 'Private question.')
+            ->assertJsonPath('data.attachmentRefs.0.fileVersionId', $fileVersionId)
+            ->assertJsonPath('data.attachmentRefs.0.filename', 'question-markup.pdf')
+            ->assertJsonMissingPath('data.attachmentRefs.0.fileId')
+            ->assertJsonMissingPath('data.attachmentRefs.0.objectVersionId')
+            ->assertJsonMissingPath('data.attachmentRefs.0.checksumSha256')
+            ->assertJsonMissingPath('data.attachmentRefs.0.scope')
+            ->assertJsonMissingPath('data.attachmentRefs.0.owningBusinessVersion');
     }
 
     public function test_contractor_rfi_history_shows_only_its_own_currently_readable_questions_and_formal_answers(): void
