@@ -1,0 +1,10 @@
+# Task 096 — Scoped Redis projection for permitted projects
+
+- **Status:** implementation and verification complete for this slice; owner end review remains open.
+- **Starting revision:** `30e64a831e3bea26f3a1d9adf479213e1a25ba77` on `feature/site-rfi-answer-inspection-link`.
+- **Authority:** PL-14 in the Blueprint Authority 75-task plan. MySQL remains authoritative; Redis is only a derived read projection. The cached list must remain scoped to the current account, company, selectors, cursor and live grants. Current grants must be re-read from MySQL on every request.
+- **Owned files:** `apps/api/app/Modules/IdentityAccess/Services/ListPermittedProjects.php`, one Identity Access projection-cache service, `apps/api/tests/Feature/IdentityAccess/PermittedProjectListTest.php`, and this task record. Do not change shared UI components, OpenAPI, other module tables, accepted evidence pins or production/provider settings.
+- **Behavior:** cache only the already-filtered project list/page for a short bounded lifetime. Include a deterministic fingerprint of the current complete grants and selectors in the cache key. A grant issue, expiry or revocation changes the source fingerprint; no stale key may be used. Cache connection failure falls back to the existing MySQL read path. Redis never decides access.
+- **Checks:** completed against DBngin MySQL and a local Redis process. A repeated read used the cached project projection while rechecking MySQL grants; revocation removed access immediately; Redis outage fell back to MySQL. The complete API suite and focused Identity, static-analysis, formatting, and contract checks passed. Exact evidence is in `verification.md`.
+- **Out of scope:** caching project/contract workflow queues, write authorization, exports, entitlements, or all PL-14 invalidation consumers. Those remain separate work. This slice does not complete PL-14 or any story.
+- **Next dependency:** after this vertical slice, implement the next scoped projection only after its authoritative source and invalidation events are identified.

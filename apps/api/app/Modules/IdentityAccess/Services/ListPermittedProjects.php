@@ -7,7 +7,9 @@ use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Projects\ProjectReadReference;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 final readonly class ListPermittedProjects
@@ -21,6 +23,7 @@ final readonly class ListPermittedProjects
         private ScopedAccessGrantRepository $grants,
         private ProjectReadReferenceReader $projects,
         private PermittedProjectAccess $projectAccess,
+        private PermittedProjectListProjectionCache $projectionCache,
     ) {}
 
     /** @return array{status:int,body:array<string,mixed>} */
@@ -67,6 +70,16 @@ final readonly class ListPermittedProjects
             ->values()
             ->all();
 
+        $projectionKey = $this->projectionKey($user, $account->id, $account->company_id, $currentGrants, $selectors, $pageSize, $cursor);
+        $cachedProjection = $this->projectionCache->get($account->id, $projectionKey);
+        if ($cachedProjection !== null) {
+            return ['status' => 200, 'body' => [
+                'data' => $cachedProjection['data'],
+                'page' => $cachedProjection['page'],
+                'meta' => $this->meta(),
+            ]];
+        }
+
         $items = [];
         $lastId = $cursor;
         while (count($items) < $pageSize) {
@@ -93,11 +106,13 @@ final readonly class ListPermittedProjects
             ? $this->encodeCursor($lastId, (string) $user->getAuthIdentifier(), $selectors, $pageSize)
             : null;
 
-        return ['status' => 200, 'body' => [
+        $projection = [
             'data' => $items,
             'page' => ['item_count' => count($items), 'next_cursor' => $nextCursor],
-            'meta' => $this->meta(),
-        ]];
+        ];
+        $this->projectionCache->put($account->id, $projectionKey, $projection);
+
+        return ['status' => 200, 'body' => [...$projection, 'meta' => $this->meta()]];
     }
 
     /** @return array{status:int,body:array<string,mixed>} */
@@ -110,6 +125,53 @@ final readonly class ListPermittedProjects
     private function projectData(ProjectReadReference $project): array
     {
         return ['id' => $project->id, 'label' => $project->label, 'record_version' => $project->recordVersion];
+    }
+
+    /**
+     * @param  Collection<int, ScopedAccessGrant>  $grants
+     * @param  array{phase?:string,discipline?:string,design_discipline?:string}  $selectors
+     */
+    private function projectionKey(User $user, string $customerAccountId, string $companyId, Collection $grants, array $selectors, int $pageSize, ?string $cursor): string
+    {
+        $grantFacts = array_map(
+            fn (ScopedAccessGrant $grant): array => $this->grantFact($grant),
+            $grants->sortBy('id')->values()->all(),
+        );
+        $facts = [
+            'actor_id' => (string) $user->getAuthIdentifier(),
+            'customer_account_id' => $customerAccountId,
+            'company_id' => $companyId,
+            'grants' => $grantFacts,
+            'selectors' => $selectors,
+            'page_size' => $pageSize,
+            'cursor' => $cursor,
+        ];
+
+        return 'identity:permitted-projects:v1:'.hash('sha256', json_encode($facts, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    }
+
+    /** @return array<string,mixed> */
+    private function grantFact(ScopedAccessGrant $grant): array
+    {
+        return [
+            'id' => $grant->id,
+            'version' => (int) $grant->grant_version,
+            'status' => $grant->status,
+            'effective_from' => CarbonImmutable::parse((string) $grant->effective_from)->toISOString(),
+            'effective_until' => CarbonImmutable::parse((string) $grant->effective_until)->toISOString(),
+            'company_id' => $grant->company_id,
+            'scope' => [
+                'kind' => $grant->scope_kind,
+                'company_id' => $grant->scope_company_id,
+                'project_id' => $grant->scope_project_id,
+                'tender_id' => $grant->scope_tender_id,
+                'contract_id' => $grant->scope_contract_id,
+            ],
+            'role_id' => $grant->role_id,
+            'permission_ids' => $grant->permission_ids,
+            'context' => $grant->context,
+            'restrictions' => $grant->restrictions,
+        ];
     }
 
     /** @param array{phase?:string,discipline?:string,design_discipline?:string} $selectors */

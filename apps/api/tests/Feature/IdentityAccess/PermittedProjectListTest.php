@@ -10,6 +10,8 @@ use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
@@ -93,6 +95,62 @@ final class PermittedProjectListTest extends TestCase
             ->update(['status' => 'revoked', 'revoked_at' => now()]);
 
         $this->getJson('/api/v1/projects')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_project_list_uses_scoped_redis_projection_but_rechecks_live_grants(): void
+    {
+        $user = $this->mappedUser();
+        $projectId = '70000000-0000-0000-0000-000000000001';
+        $grantId = '80000000-0000-0000-0000-000000000001';
+        $this->createProject($projectId, 'First');
+        $this->createProjectReadGrant($grantId, $projectId);
+        Passport::actingAs($user);
+
+        Cache::store('redis')->tags(['identity-permitted-projects:account:'.self::CUSTOMER_ACCOUNT_ID])->flush();
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+
+        $this->getJson('/api/v1/projects')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $projectId)
+            ->assertJsonPath('data.0.label', 'First');
+
+        self::assertGreaterThan(0, $this->queriesForTable('projects'));
+
+        DB::flushQueryLog();
+        $this->getJson('/api/v1/projects')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $projectId)
+            ->assertJsonPath('data.0.label', 'First');
+
+        self::assertSame(0, $this->queriesForTable('projects'), 'A valid Redis projection should avoid rereading project rows.');
+        self::assertGreaterThan(0, $this->queriesForTable('scoped_access_grants'), 'Current grants must remain authoritative on every request.');
+
+        ScopedAccessGrant::query()->whereKey($grantId)
+            ->update(['status' => 'revoked', 'revoked_at' => now(), 'grant_version' => 2, 'record_version' => 2]);
+
+        DB::flushQueryLog();
+        $this->getJson('/api/v1/projects')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        self::assertGreaterThan(0, $this->queriesForTable('scoped_access_grants'));
+        Cache::store('redis')->tags(['identity-permitted-projects:account:'.self::CUSTOMER_ACCOUNT_ID])->flush();
+    }
+
+    public function test_project_list_falls_back_to_mysql_when_redis_is_unavailable(): void
+    {
+        $user = $this->mappedUser();
+        $projectId = '70000000-0000-0000-0000-000000000001';
+        $this->createProject($projectId, 'First');
+        $this->createProjectReadGrant('80000000-0000-0000-0000-000000000001', $projectId);
+        Passport::actingAs($user);
+        config(['database.redis.cache.port' => 1, 'database.redis.cache.timeout' => 0.01]);
+
+        $this->getJson('/api/v1/projects')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $projectId)
+            ->assertJsonPath('data.0.label', 'First');
     }
 
     public function test_restrictions_from_separate_grants_are_not_combined_to_discover_a_project(): void
@@ -184,8 +242,11 @@ final class PermittedProjectListTest extends TestCase
         ]);
     }
 
-    /** @param list<string> $permissionIds */
-    /** @param list<string> $permissionIds @param array<string,list<string>> $restrictions @param array<string,mixed> $context */
+    /**
+     * @param  list<string>  $permissionIds
+     * @param  array<string,list<string>>  $restrictions
+     * @param  array<string,mixed>  $context
+     */
     private function createProjectReadGrant(
         string $id,
         string $projectId,
@@ -242,5 +303,13 @@ final class PermittedProjectListTest extends TestCase
         ]);
 
         return $user;
+    }
+
+    private function queriesForTable(string $table): int
+    {
+        return count(array_filter(DB::getQueryLog(), static fn (array $query): bool => str_contains(
+            strtolower($query['query']),
+            '`'.$table.'`',
+        ) && str_starts_with(strtolower(ltrim($query['query'])), 'select ')));
     }
 }

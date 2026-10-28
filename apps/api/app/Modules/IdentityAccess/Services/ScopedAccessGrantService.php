@@ -22,11 +22,12 @@ final readonly class ScopedAccessGrantService
         private ScopedAccessGrantRepository $grants,
         private IdentityAccessAuditRepository $audits,
         private ScopedGrantMutationAuthorizer $authorizer,
+        private PermittedProjectListProjectionCache $projectProjections,
     ) {}
 
     public function issue(IssueScopedAccessGrant $command): ScopedAccessGrant
     {
-        return $this->database->transaction(function () use ($command): ScopedAccessGrant {
+        $grant = $this->database->transaction(function () use ($command): ScopedAccessGrant {
             if (! $this->authorizer->canIssue($command)) {
                 throw new DomainException('Current authority does not permit issuing this scoped grant.');
             }
@@ -71,6 +72,10 @@ final readonly class ScopedAccessGrantService
 
             return $grant;
         });
+
+        $this->projectProjections->invalidateCustomerAccount($grant->customer_account_id);
+
+        return $grant;
     }
 
     /**
@@ -151,7 +156,7 @@ final readonly class ScopedAccessGrantService
 
     public function revoke(RevokeScopedAccessGrant $command): ScopedAccessGrant
     {
-        return $this->database->transaction(function () use ($command): ScopedAccessGrant {
+        $grant = $this->database->transaction(function () use ($command): ScopedAccessGrant {
             $grant = $this->grants->findForUpdate($command->grantId);
             if ($grant === null || $grant->status !== 'active') {
                 throw new DomainException('An active scoped grant is required for revocation.');
@@ -175,6 +180,10 @@ final readonly class ScopedAccessGrantService
 
             return $grant;
         });
+
+        $this->projectProjections->invalidateCustomerAccount($grant->customer_account_id);
+
+        return $grant;
     }
 
     private function recordChange(string $change, ScopedAccessGrant $grant, string $actorCustomerAccountId): void
