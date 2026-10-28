@@ -35,11 +35,13 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
+use Tests\Support\SeedsCompanyOperationalSubscription;
 use Tests\TestCase;
 
 final class ExecutionAppointmentLookupTest extends TestCase
 {
     use DatabaseMigrations;
+    use SeedsCompanyOperationalSubscription;
 
     private User $consultantUser;
 
@@ -58,6 +60,8 @@ final class ExecutionAppointmentLookupTest extends TestCase
     private const FOREIGN_CONTRACT_ID = '76000000-0000-0000-0000-000000000002';
 
     private const CONSULTANT_ACCOUNT_ID = '65000000-0000-0000-0000-000000000003';
+
+    private const CONTRACTOR_ENTITLEMENT_ACCOUNT_ID = '65000000-0000-0000-0000-000000000099';
 
     protected function setUp(): void
     {
@@ -94,6 +98,15 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'status' => 'active',
             'record_version' => 1,
         ]);
+        CustomerAccount::query()->create([
+            'id' => self::CONTRACTOR_ENTITLEMENT_ACCOUNT_ID,
+            'company_id' => self::CONTRACTOR_COMPANY_ID,
+            'label' => 'Synthetic Subscription Acceptance Account',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        $this->seedCompanyOperationalSubscription(self::CONSULTANT_COMPANY_ID, self::CONSULTANT_ACCOUNT_ID);
+        $this->seedCompanyOperationalSubscription(self::CONTRACTOR_COMPANY_ID, self::CONTRACTOR_ENTITLEMENT_ACCOUNT_ID);
         CustomerAccountLoginIdentity::query()->create([
             'customer_account_id' => self::CONSULTANT_ACCOUNT_ID,
             'user_id' => $user->id,
