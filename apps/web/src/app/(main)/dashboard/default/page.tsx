@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { permittedProjects, SESSION_COOKIE } from "@/server/auth/bff";
 
@@ -30,6 +31,7 @@ type PageProps = {
     cursor?: string | string[];
     phase?: string | string[];
     design_discipline?: string | string[];
+    notice?: string | string[];
   }>;
 };
 
@@ -37,6 +39,7 @@ export default async function Page({ searchParams }: PageProps) {
   const cookieStore = await cookies();
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
   const params = await searchParams;
+  const showTemplateNotice = params.notice === "template-route";
   const cursorValue = params.cursor;
   const cursor = typeof cursorValue === "string" ? cursorValue : null;
   const phaseValue = params.phase;
@@ -83,6 +86,13 @@ export default async function Page({ searchParams }: PageProps) {
         <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
         <p className="text-muted-foreground text-sm">Projects available to your account right now.</p>
       </div>
+
+      {showTemplateNotice ? (
+        <Alert>
+          <AlertTitle>Template page unavailable</AlertTitle>
+          <AlertDescription>This template page is not available in Blueprint Authority.</AlertDescription>
+        </Alert>
+      ) : null}
 
       <nav className="flex flex-wrap items-center gap-2" aria-label="Filter projects by Design discipline">
         <Button asChild size="sm" variant={selectedDiscipline === null ? "default" : "outline"}>
