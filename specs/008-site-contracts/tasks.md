@@ -151,6 +151,11 @@
 - `git diff --check` — passed.
 - These fixture updates alone did not implement persistence; the separately dated local API checkpoint below adds only queue and claim, not the complete Site workflow.
 
+### 2026-10-28 — Site runner registered in the aggregate test entrypoint
+
+- `contracts/package.json` and `contracts/scripts/validate-contracts.test.mjs` execute the Site validator suite through the full Node 22 contract test entrypoint; the current run includes the Site runtime-envelope and fixture cases.
+- Full aggregate contract tests completed **409/411**. The Site-focused cases passed; two aggregate accepted-evidence inventory checks remain failing on stale approved pins. The Site runner is exercised, but the aggregate gate remains open until the pin reconciliation is reviewed. No accepted evidence pin was changed and no Site story is marked Done.
+
 ## Confirmed source rules and implementation order (2026-10-27)
 
 ### Follow-up brief: Site source module boundaries
