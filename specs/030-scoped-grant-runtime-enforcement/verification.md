@@ -34,7 +34,7 @@ API feature tests use SQLite. MySQL behavior and the grant migration were not ve
 ## Remaining limits
 
 - Owner review is pending; do not mark the overall shared foundation or source stories complete.
-- MySQL-backed migration and concurrency verification remains outstanding.
+- Broader MySQL concurrency verification remains outstanding; the P1 repair migration and history triggers are verified in the checkpoint below.
 - This does not add grant-issuance HTTP endpoints, identity approval flows, or dashboard integration.
 - Lifecycle codes still come from owning records; unresolved business choices remain outside this slice.
 
