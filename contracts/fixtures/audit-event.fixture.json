@@ -1,0 +1,60 @@
+{
+  "fixtureId": "FX-AUDIT-001",
+  "synthetic": true,
+  "events": [
+    {
+      "eventId": "51000000-0000-4000-8000-000000000001",
+      "eventType": "identity.access-grant.issued",
+      "schemaVersion": 1,
+      "occurredAt": "2026-10-28T09:30:00Z",
+      "recordedAt": "2026-10-28T09:30:00Z",
+      "actor": {
+        "actorId": "51000000-0000-4000-8000-000000000011",
+        "organisationId": "51000000-0000-4000-8000-000000000021",
+        "roleReference": "owner-administrator",
+        "ipAddress": "192.0.2.11"
+      },
+      "scope": {
+        "kind": "project",
+        "companyId": "51000000-0000-4000-8000-000000000021",
+        "projectId": "51000000-0000-4000-8000-000000000031",
+        "tenderId": null,
+        "contractId": null
+      },
+      "record": {
+        "recordType": "scoped-access-grant",
+        "recordId": "51000000-0000-4000-8000-000000000041",
+        "beforeVersion": null,
+        "afterVersion": 1
+      },
+      "decision": "issued"
+    },
+    {
+      "eventId": "51000000-0000-4000-8000-000000000002",
+      "eventType": "identity.access-grant.revoked",
+      "schemaVersion": 1,
+      "occurredAt": "2026-10-28T10:00:00Z",
+      "recordedAt": "2026-10-28T10:00:00Z",
+      "actor": {
+        "actorId": "51000000-0000-4000-8000-000000000012",
+        "organisationId": "51000000-0000-4000-8000-000000000021",
+        "roleReference": "owner-administrator",
+        "ipAddress": "192.0.2.12"
+      },
+      "scope": {
+        "kind": "project",
+        "companyId": "51000000-0000-4000-8000-000000000021",
+        "projectId": "51000000-0000-4000-8000-000000000031",
+        "tenderId": null,
+        "contractId": null
+      },
+      "record": {
+        "recordType": "scoped-access-grant",
+        "recordId": "51000000-0000-4000-8000-000000000041",
+        "beforeVersion": 1,
+        "afterVersion": 2
+      },
+      "decision": "revoked"
+    }
+  ]
+}

@@ -94,7 +94,7 @@ jobs:
           cache-dependency-path: contracts/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --prefix contracts
       - run: npm audit --audit-level=moderate --prefix contracts
-      - run: node --test contracts/scripts/validate-contracts.test.mjs contracts/scripts/validate-ci-gates.test.mjs contracts/scripts/validate-phase-integration.test.mjs
+      - run: node --test contracts/scripts/validate-contracts.test.mjs contracts/scripts/validate-ci-gates.test.mjs contracts/scripts/validate-phase-integration.test.mjs contracts/scripts/validate-audit-event.test.mjs
       - run: node contracts/scripts/validate-contracts.mjs
       - run: npm run lint:openapi --prefix contracts
 

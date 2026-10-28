@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/audit-event/v1",
+  "title": "Committed shared audit event v1",
+  "type": "object",
+  "required": [
+    "eventId",
+    "eventType",
+    "schemaVersion",
+    "occurredAt",
+    "recordedAt",
+    "actor",
+    "scope",
+    "record",
+    "decision"
+  ],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": {
+      "enum": ["identity.access-grant.issued", "identity.access-grant.revoked"]
+    },
+    "schemaVersion": { "const": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "recordedAt": { "type": "string", "format": "date-time" },
+    "actor": {
+      "type": "object",
+      "required": ["actorId", "organisationId", "roleReference", "ipAddress"],
+      "properties": {
+        "actorId": { "type": "string", "format": "uuid" },
+        "organisationId": { "type": "string", "format": "uuid" },
+        "roleReference": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ipAddress": {
+          "type": "string",
+          "anyOf": [{ "format": "ipv4" }, { "format": "ipv6" }]
+        }
+      },
+      "additionalProperties": false
+    },
+    "scope": {
+      "type": "object",
+      "required": ["companyId", "kind", "projectId", "tenderId", "contractId"],
+      "properties": {
+        "companyId": { "type": "string", "format": "uuid" },
+        "kind": { "enum": ["company", "project", "tender", "contract"] },
+        "projectId": { "type": ["string", "null"], "format": "uuid" },
+        "tenderId": { "type": ["string", "null"], "format": "uuid" },
+        "contractId": { "type": ["string", "null"], "format": "uuid" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "company" } } },
+          "then": { "properties": { "projectId": { "type": "null" }, "tenderId": { "type": "null" }, "contractId": { "type": "null" } } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "project" } } },
+          "then": { "properties": { "projectId": { "type": "string", "format": "uuid" }, "tenderId": { "type": "null" }, "contractId": { "type": "null" } } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "tender" } } },
+          "then": { "properties": { "projectId": { "type": "string", "format": "uuid" }, "tenderId": { "type": "string", "format": "uuid" }, "contractId": { "type": "null" } } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "contract" } } },
+          "then": { "properties": { "projectId": { "type": "string", "format": "uuid" }, "tenderId": { "type": "null" }, "contractId": { "type": "string", "format": "uuid" } } }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "record": {
+      "type": "object",
+      "required": ["recordType", "recordId", "beforeVersion", "afterVersion"],
+      "properties": {
+        "recordType": { "const": "scoped-access-grant" },
+        "recordId": { "type": "string", "format": "uuid" },
+        "beforeVersion": { "type": ["integer", "null"], "minimum": 1 },
+        "afterVersion": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "decision": { "enum": ["issued", "revoked"] }
+  },
+  "additionalProperties": false
+}
