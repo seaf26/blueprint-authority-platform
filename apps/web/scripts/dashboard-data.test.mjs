@@ -3927,6 +3927,7 @@ test("publishes an Owner Tender package through the current session and returns 
   const input = {
     commandId: "publish-command-001",
     workFieldId: "00000000-0000-4000-8000-000000000094",
+    scope: { kind: "sections", sectionRefs: ["01", "02"] },
     boqFileVersionId: "00000000-0000-4000-8000-000000000095",
     specificationFileVersionIds: ["00000000-0000-4000-8000-000000000096"],
     conditionFileVersionIds: ["00000000-0000-4000-8000-000000000097"],
@@ -3956,7 +3957,7 @@ test("publishes an Owner Tender package through the current session and returns 
         assert.equal(id, projectId);
         assert.equal(commandId, input.commandId);
         assert.equal(payload.work_field_id, input.workFieldId);
-        assert.equal(payload.scope.kind, "full_project");
+        assert.deepEqual(payload.scope, { kind: "sections", section_refs: ["01", "02"] });
         return projectsResponse(201, { data: { record: { recordId: tenderId }, packageNumber: "TND-20300101-001" } });
       },
       now: () => Date.parse("2029-01-01T00:00:00Z"),
@@ -3973,6 +3974,7 @@ test("preserves Tender publication gate blockers and rejects an invalid project 
   const input = {
     commandId: "publish-command-001",
     workFieldId: "00000000-0000-4000-8000-000000000094",
+    scope: { kind: "full_project", sectionRefs: [] },
     boqFileVersionId: "00000000-0000-4000-8000-000000000095",
     specificationFileVersionIds: ["00000000-0000-4000-8000-000000000096"],
     conditionFileVersionIds: ["00000000-0000-4000-8000-000000000097"],
@@ -4009,6 +4011,20 @@ test("preserves Tender publication gate blockers and rejects an invalid project 
     blockers: [{ type: "design-freeze-not-current", discipline: "structural" }],
   });
   assert.deepEqual(await publishTenderPackage("opaque-session", dependencies, "invalid", input), { status: "invalid" });
+  assert.deepEqual(
+    await publishTenderPackage("opaque-session", dependencies, projectId, {
+      ...input,
+      scope: { kind: "sections", sectionRefs: [] },
+    }),
+    { status: "invalid" },
+  );
+  assert.deepEqual(
+    await publishTenderPackage("opaque-session", dependencies, projectId, {
+      ...input,
+      scope: { kind: "sections", sectionRefs: ["01", "01"] },
+    }),
+    { status: "invalid" },
+  );
 });
 
 test("loads only validated project document metadata and removes private evidence fields", async () => {

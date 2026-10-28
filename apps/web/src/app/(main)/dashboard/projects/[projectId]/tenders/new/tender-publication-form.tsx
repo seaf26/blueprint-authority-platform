@@ -99,6 +99,7 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
   const commandRef = useRef<{ fingerprint: string; id: string } | null>(null);
   const [pending, setPending] = useState(false);
   const [requiresBidBond, setRequiresBidBond] = useState(false);
+  const [scopeKind, setScopeKind] = useState<"full_project" | "sections">("full_project");
   const [status, setStatus] = useState<FormStatus>({ kind: "idle" });
   const formatKinds: ReadonlyArray<readonly [string, string]> = requiresBidBond
     ? [...EVIDENCE_FORMAT_KINDS, ["bidBond", "Bid bond"] as const]
@@ -132,6 +133,11 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
     const openingAt = localDateToIso(data.get("opening-at"));
     const specifications = versionIds(data.getAll("specification-versions"));
     const conditions = versionIds(data.getAll("condition-versions"));
+    const rawSectionRefs = data.get("section-refs");
+    const sectionRefs =
+      scopeKind === "sections" && typeof rawSectionRefs === "string"
+        ? rawSectionRefs.split("\n").map((reference) => reference.trim()).filter(Boolean)
+        : [];
     const boq = data.get("boq-version");
     const workFieldId = data.get("work-field-id");
     const proposedPenaltyText = data.get("proposed-terms");
@@ -140,6 +146,9 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
     if (
       typeof workFieldId !== "string" ||
       !UUID.test(workFieldId) ||
+      sectionRefs.some((reference) => reference.length > 128) ||
+      new Set(sectionRefs).size !== sectionRefs.length ||
+      (scopeKind === "sections" && sectionRefs.length === 0) ||
       typeof boq !== "string" ||
       !UUID.test(boq) ||
       specifications === null ||
@@ -162,6 +171,7 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
 
     const payload = {
       workFieldId,
+      scope: { kind: scopeKind, sectionRefs },
       boqFileVersionId: boq,
       specificationFileVersionIds: specifications,
       conditionFileVersionIds: conditions,
@@ -248,12 +258,36 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
               ))}
             </select>
           </label>
-          <div className="grid gap-2 text-sm">
-            <span className="font-medium">Tender scope</span>
-            <span className="text-muted-foreground">
-              Entire project. Section-based Tender setup is not connected yet.
-            </span>
-          </div>
+          <label className="grid gap-2 text-sm font-medium" htmlFor="tender-scope-kind">
+            Tender scope
+            <select
+              id="tender-scope-kind"
+              name="tender-scope-kind"
+              value={scopeKind}
+              onChange={(event) => setScopeKind(event.target.value as "full_project" | "sections")}
+              className="border-input bg-background h-9 w-full rounded-lg border px-3 text-sm"
+            >
+              <option value="full_project">Full project</option>
+              <option value="sections">One or more sections</option>
+            </select>
+          </label>
+          {scopeKind === "sections" ? (
+            <label className="grid gap-2 text-sm font-medium sm:col-span-2" htmlFor="section-refs">
+              Section numbers / references
+              <Textarea
+                id="section-refs"
+                name="section-refs"
+                required
+                rows={3}
+                placeholder="Enter one section number or reference per line"
+                aria-describedby="section-refs-help"
+              />
+              <span id="section-refs-help" className="text-muted-foreground font-normal">
+                Use the exact references shown in the BOQ. Each section stays a separate Tender package with its own
+                package version and bid records.
+              </span>
+            </label>
+          ) : null}
         </CardContent>
       </Card>
 

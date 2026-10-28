@@ -525,6 +525,7 @@ function tenderPublicationPayloadIsValid(projectId, input) {
   const allowedKeys = [
     "commandId",
     "workFieldId",
+    "scope",
     "boqFileVersionId",
     "specificationFileVersionIds",
     "conditionFileVersionIds",
@@ -544,6 +545,22 @@ function tenderPublicationPayloadIsValid(projectId, input) {
     typeof input.commandId !== "string" ||
     !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId) ||
     !UUID_PATTERN.test(input.workFieldId ?? "") ||
+    !input.scope ||
+    typeof input.scope !== "object" ||
+    Array.isArray(input.scope) ||
+    JSON.stringify(Object.keys(input.scope).sort()) !== JSON.stringify(["kind", "sectionRefs"]) ||
+    !["full_project", "sections"].includes(input.scope.kind) ||
+    !Array.isArray(input.scope.sectionRefs) ||
+    input.scope.sectionRefs.some(
+      (reference) =>
+        typeof reference !== "string" ||
+        reference.trim().length === 0 ||
+        reference.length > 128 ||
+        reference !== reference.trim(),
+    ) ||
+    new Set(input.scope.sectionRefs).size !== input.scope.sectionRefs.length ||
+    (input.scope.kind === "sections" && input.scope.sectionRefs.length === 0) ||
+    (input.scope.kind === "full_project" && input.scope.sectionRefs.length !== 0) ||
     !UUID_PATTERN.test(input.boqFileVersionId ?? "") ||
     !Array.isArray(input.specificationFileVersionIds) ||
     input.specificationFileVersionIds.length === 0 ||
@@ -1582,7 +1599,7 @@ export async function publishTenderPackage(sessionHandle, dependencies, projectI
       projectId,
       {
         work_field_id: input.workFieldId,
-        scope: { kind: "full_project", section_refs: [] },
+        scope: { kind: input.scope.kind, section_refs: input.scope.sectionRefs },
         boq_file_version_id: input.boqFileVersionId,
         specification_file_version_ids: input.specificationFileVersionIds,
         condition_file_version_ids: input.conditionFileVersionIds,
