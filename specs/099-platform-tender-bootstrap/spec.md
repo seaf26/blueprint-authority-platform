@@ -22,3 +22,14 @@ No HTTP grant/revoke endpoint or dashboard is added. Specs 015/016 define only
 synthetic first-administrator/protected-administration contracts; they do not
 select production fresh-authentication or independent-approval issuance and
 duty-separation protocol. Later grants remain blocked on that protected flow.
+
+## Superseding owner decision — 2026-10-28
+
+The later owner decision supersedes the earlier no-HTTP-endpoint sentence only:
+the exact Tender catalog/criteria permission may be issued or revoked through
+the authenticated protected Platform administration API defined in
+`specs/100-protected-platform-tender-setup-admin/spec.md`. The API uses current
+stored Platform authority and allows only the existing
+`platform-tender-operations` / `tender.setup.manage` grant. The one-time
+bootstrap protocol above remains unchanged and must not be executed as part of
+implementing or verifying the later API.

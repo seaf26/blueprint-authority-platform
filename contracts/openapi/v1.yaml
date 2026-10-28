@@ -14,6 +14,64 @@ servers:
 security:
   - BearerAuth: []
 paths:
+  /api/v1/platform/tender-setup-authorities:
+    post:
+      operationId: issuePlatformTenderSetupAuthority
+      summary: Assign the exact Tender catalog and criteria management grant to another Platform account.
+      description: >-
+        Requires an active Platform-company account with a current exact
+        platform-tender-operations / tender.setup.manage grant. Target identity
+        and Platform company are resolved by the server. The only issued grant
+        contains tender.setup.manage and is scoped to that same Platform company;
+        project, tender, contract, customer-company, Tender lifecycle, award, and
+        bid-opening authority cannot be requested. Self-issuance is denied.
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlatformTenderSetupAuthorityIssueRequest' }
+      responses:
+        '201':
+          description: Exact Platform Tender setup grant committed with audit, history, and outbox.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformTenderSetupAuthorityEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/UnsupportedPrincipal' }
+        '404': { description: Target account is not active in the current Platform company. }
+        '409': { description: Target already has a current exact Tender setup grant. }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+  /api/v1/platform/tender-setup-authorities/{grantId}:revoke:
+    post:
+      operationId: revokePlatformTenderSetupAuthority
+      summary: Revoke another account's exact Tender catalog and criteria management grant.
+      description: >-
+        Rechecks the current Platform-company authority on every request. Only an
+        active exact catalog/criteria grant in the same Platform company can be
+        revoked. Self-revocation is denied. The grant, append-only audit/history,
+        and outbox event commit in one MySQL transaction.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: grantId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlatformTenderSetupAuthorityRevokeRequest' }
+      responses:
+        '200':
+          description: Exact Platform Tender setup grant revoked with audit, history, and outbox.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformTenderSetupAuthorityEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/UnsupportedPrincipal' }
+        '404': { description: Active exact Tender setup grant is not in the current Platform company. }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
   /api/v1/tender-setup/work-fields:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tender-setup~1work-fields'
   /api/v1/tender-work-fields:
@@ -636,6 +694,46 @@ components:
       required: [data, meta]
       properties:
         data: { $ref: '#/components/schemas/CurrentCustomerUser' }
+        meta: { $ref: '#/components/schemas/RequestMetadata' }
+      additionalProperties: false
+    PlatformTenderSetupAuthorityIssueRequest:
+      type: object
+      required: [target_customer_account_id, reason, effective_until]
+      properties:
+        target_customer_account_id: { type: string, format: uuid }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+        effective_until: { type: string, format: date-time }
+      additionalProperties: false
+    PlatformTenderSetupAuthorityRevokeRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+      additionalProperties: false
+    PlatformTenderSetupAuthorityEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [id, target_customer_account_id, role_id, permission_ids, scope, status, record_version]
+          properties:
+            id: { type: string, format: uuid }
+            target_customer_account_id: { type: string, format: uuid }
+            role_id: { type: string, const: platform-tender-operations }
+            permission_ids: { type: array, items: { type: string, const: tender.setup.manage }, minItems: 1, maxItems: 1 }
+            scope:
+              type: object
+              required: [kind, company_id]
+              properties:
+                kind: { type: string, const: company }
+                company_id: { type: string, format: uuid }
+              additionalProperties: false
+            effective_from: { type: string, format: date-time }
+            effective_until: { type: string, format: date-time }
+            status: { type: string, enum: [active, revoked] }
+            record_version: { type: integer, minimum: 1 }
+          additionalProperties: false
         meta: { $ref: '#/components/schemas/RequestMetadata' }
       additionalProperties: false
     CompanySubscriptionPlan:
