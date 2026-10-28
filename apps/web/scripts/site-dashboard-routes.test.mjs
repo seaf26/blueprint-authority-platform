@@ -377,6 +377,18 @@ test("Contractor inspection history uses the private BFF route and displays only
   assert.doesNotMatch(component, /site\.ir\.submit|site\.ir\.grade|customerAccountId/);
 });
 
+test("Consultant inspection queue shows only persisted submission and deadline facts", async () => {
+  const component = await readFile(
+    new URL("../src/app/(main)/dashboard/site/site-inspection-queue.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(component, /submitted_at/);
+  assert.match(component, /due_at/);
+  assert.match(component, /Deadline not configured/);
+  assert.match(component, /Due /);
+  assert.doesNotMatch(component, /slaHours|addHours|breach/);
+});
+
 test("Site dashboard mutations read the BFF-issued CSRF cookie", async () => {
   const forms = [
     "../src/app/(main)/dashboard/site/site-inspection-request-form.tsx",

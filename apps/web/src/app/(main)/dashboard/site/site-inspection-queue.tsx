@@ -15,6 +15,8 @@ type Item = {
   activity: string;
   location_grid: string;
   inspection_type: string;
+  submitted_at: string;
+  due_at: string | null;
   work_item: { code: string; description: string; discipline: string };
 };
 
@@ -115,6 +117,12 @@ export function SiteInspectionQueue() {
                 <CardDescription>
                   {item.work_item.description} · {item.location_grid} · {item.inspection_type}
                 </CardDescription>
+                <p className="text-muted-foreground text-sm">
+                  Submitted {new Date(item.submitted_at).toLocaleString()}
+                </p>
+                <p className="text-muted-foreground text-sm">
+                  {item.due_at ? `Due ${new Date(item.due_at).toLocaleString()}` : "Deadline not configured"}
+                </p>
               </div>
               <Badge>{item.work_item.discipline}</Badge>
             </div>
