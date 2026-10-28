@@ -32,6 +32,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
@@ -502,10 +503,14 @@ final class ExecutionAppointmentLookupTest extends TestCase
 
     public function test_consultant_review_queue_exposes_only_current_submitted_drawings_with_live_scope(): void
     {
+        config(['cache.stores.redis' => ['driver' => 'array', 'serialize' => false]]);
+        Cache::forgetDriver('redis');
+        Cache::store('redis')->flush();
+
         $this->seedClaimableSiteInspection();
         $drawingId = '86000000-0000-0000-0000-000000000085';
         $this->seedContractorDrawingEvidence($drawingId);
-        $this->actAsContractorSubmitter();
+        $contractorUser = $this->actAsContractorSubmitter();
         $this->postJson('/api/v1/site/contractor-drawings', $this->contractorDrawingPayload($drawingId), $this->drawingHeaders('drawing-queue-01', 1))->assertCreated();
 
         Passport::actingAs($this->consultantUser);
@@ -514,6 +519,23 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('data.items.0.ref.recordId', $drawingId)
             ->assertJsonPath('data.items.0.ref.businessVersion', 1)
             ->assertJsonPath('data.items.0.discipline', 'Structural');
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawings/review-queue')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.ref.recordId', $drawingId);
+
+        $secondDrawingId = '86000000-0000-0000-0000-000000000086';
+        $secondFileVersionId = '88000000-0000-0000-0000-000000000017';
+        $this->seedContractorDrawingEvidence($secondDrawingId, $secondFileVersionId, 'site-drawing-file-meta-cache-02');
+        Passport::actingAs($contractorUser);
+        $secondDrawingPayload = $this->contractorDrawingPayloadForEvidence($secondDrawingId, $secondFileVersionId);
+        $secondDrawingPayload['drawingNumber'] = 'SD-03';
+        $this->postJson('/api/v1/site/contractor-drawings', $secondDrawingPayload, $this->drawingHeaders('drawing-queue-02', 1))->assertCreated();
+
+        Passport::actingAs($this->consultantUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawings/review-queue')
+            ->assertOk()
+            ->assertJsonCount(2, 'data.items')
+            ->assertJsonFragment(['recordType' => 'shop-drawing', 'recordId' => $secondDrawingId, 'businessVersion' => 1]);
 
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawings/'.$drawingId)
             ->assertOk()

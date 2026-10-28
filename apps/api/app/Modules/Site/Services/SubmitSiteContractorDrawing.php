@@ -30,6 +30,7 @@ final readonly class SubmitSiteContractorDrawing
         private ApprovedDesignRevisionReader $designRevisions,
         private FileVersionRepository $fileVersions,
         private SiteContractorDrawingRepository $drawings,
+        private SiteContractorDrawingReviewQueueProjectionCache $reviewQueueProjections,
     ) {}
 
     /**
@@ -134,6 +135,7 @@ final readonly class SubmitSiteContractorDrawing
                 'designRevisionId' => $design->revisionId,
                 'fileVersionId' => $evidence->id,
             ], $at);
+            DB::afterCommit(fn () => $this->reviewQueueProjections->invalidateContract($contract->id));
 
             return ['status' => 'submitted', 'result' => $result];
         }, 3);

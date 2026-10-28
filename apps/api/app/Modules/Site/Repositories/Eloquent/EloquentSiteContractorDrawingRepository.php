@@ -34,6 +34,23 @@ final readonly class EloquentSiteContractorDrawingRepository implements SiteCont
             ->all();
     }
 
+    public function submittedForReviewForContractByIds(string $contractId, int $contractBusinessVersion, array $drawingIds): array
+    {
+        if ($drawingIds === []) {
+            return [];
+        }
+
+        return DB::table('site_contractor_drawings')
+            ->whereIn('id', $drawingIds)
+            ->where('contract_id', $contractId)
+            ->where('contract_business_version', $contractBusinessVersion)
+            ->where('status', 'submitted')
+            ->orderBy('submitted_at')
+            ->orderBy('id')
+            ->get()
+            ->all();
+    }
+
     public function resubmissionOptionsForContract(string $contractId, int $contractBusinessVersion, string $contractorCompanyId): array
     {
         return DB::table('site_contractor_drawing_reviews as review')

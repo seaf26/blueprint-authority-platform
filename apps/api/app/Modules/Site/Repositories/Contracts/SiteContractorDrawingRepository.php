@@ -21,6 +21,11 @@ interface SiteContractorDrawingRepository
     /** @return list<object> Submitted drawings for the exact current Contract revision. */
     public function submittedForReviewForContract(string $contractId, int $contractBusinessVersion): array;
 
+    /** @param list<string> $drawingIds
+     * @return list<object> Still-submitted drawings from a cached candidate set, reloaded from MySQL.
+     */
+    public function submittedForReviewForContractByIds(string $contractId, int $contractBusinessVersion, array $drawingIds): array;
+
     /** @return list<object> Unconsumed rejected/revise reviews for one exact Contractor company and Contract revision. */
     public function resubmissionOptionsForContract(string $contractId, int $contractBusinessVersion, string $contractorCompanyId): array;
 

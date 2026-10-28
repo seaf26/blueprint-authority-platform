@@ -30,6 +30,7 @@ final readonly class ApproveSiteContractorDrawing
         private ApprovedDesignRevisionReader $designRevisions,
         private FileVersionRepository $fileVersions,
         private SiteContractorDrawingRepository $drawings,
+        private SiteContractorDrawingReviewQueueProjectionCache $reviewQueueProjections,
     ) {}
 
     /**
@@ -141,6 +142,7 @@ final readonly class ApproveSiteContractorDrawing
                 'scope_project_id' => $contract->projectId, 'payload' => json_encode($event, JSON_THROW_ON_ERROR),
                 'occurred_at' => $at, 'created_at' => $at, 'updated_at' => $at,
             ]);
+            DB::afterCommit(fn () => $this->reviewQueueProjections->invalidateContract($contract->id));
 
             return ['status' => $input['decision'] === 'approved-for-field' ? 'approved' : 'reviewed', 'result' => $result];
         }, 3);
