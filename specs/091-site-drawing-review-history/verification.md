@@ -41,3 +41,11 @@
 - **Push:** published to `https://github.com/seaf26/blueprint-authority-platform` on `feature/site-drawing-decisions-01`; `git ls-remote` confirmed the branch points to this commit.
 - **Hosted CI:** GitHub Actions run `40599309959` was `in_progress` at the time of recording. Local focused checks and independent review are recorded above.
 - **Safety:** original checkout unchanged; branch not merged; no deployment or provider activation. Owner acceptance remains open.
+
+
+## Broader local API run — 2026-10-28
+
+- DBngin MySQL `8.0.33` was used with disposable schema `blueprint_authority_api_20261028`; SQLite and Docker were not used.
+- The full API suite reported `426` tests: `424` passed and `2` failed because the fresh worktree lacked Laravel's ignored `storage/framework/views` cache directory.
+- After creating that local ignored directory, the affected `ExampleTest.php` and `PassportGrantFlowTest.php` files passed `7` tests / `37` assertions. The full API suite was not rerun after this environment setup, so the full gate is not claimed green.
+- The disposable schema was dropped and verified absent. This environment check does not change the focused Site verification above or mark a Site story complete.
