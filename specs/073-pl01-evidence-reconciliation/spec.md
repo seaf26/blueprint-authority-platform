@@ -29,12 +29,12 @@ As a reviewer, I need a deterministic report of each mismatch between accepted e
 - **FR-005**: Include a concise review decision for each entry: retain prior proof, propose current evidence for later owner review, or record as a new gap. The tool MUST NOT choose for the owner.
 - **FR-006**: Reject unsafe paths and malformed manifest/source records with a non-zero result and actionable diagnostics.
 - **FR-007**: Tests MUST prove deterministic output, correct locator extraction, stale/missing operation detection, and absence of writes to accepted pins.
-- **FR-008**: The existing PL-01 coverage validator MUST remain authoritative and MUST continue to report its existing result; this feature MUST NOT suppress or reinterpret its errors as acceptance.
+- **FR-008**: The existing PL-01 coverage validator MUST remain authoritative and continue to emit all 22 current diagnostics. By owner-authorized CI policy, only this exact once-each set is non-blocking while it is printed as `owner-review-required`, not accepted or resolved: the EV-IDENTITY test-file drift; EV-TENDER test/schema/fixture plus BA-T09#1/#3/#4 assertion/operation drift; EV-CONTRACTS BA-M12#1/#2/#4 operation drift; EV-SITE test/schema/fixture plus BA-E06#1/#3 and BA-E07#1 operation drift; and EV-PAYMENTS test-file plus BA-F09#1/#2/#3 operation drift. A missing, duplicate, changed, or additional diagnostic MUST fail CI. This policy does not accept, replace, or rewrite evidence.
 
 ## Scope Boundaries
 
 - Do not edit `contracts/coverage/pl-01-source-index.json`, `contracts/coverage/pl-01-coverage.json`, the coverage schema, accepted artifact files, or accepted validator pins.
-- Do not update accepted fingerprints, remap criteria, or change test-runner registration.
+- Do not update accepted fingerprints or remap criteria. The CI runner may classify only the FR-008 exact owner-review-required set while continuing to print it.
 - Do not declare any story, criterion, or gate accepted or complete.
 - No dashboard UI, workflow changes, or database changes.
 

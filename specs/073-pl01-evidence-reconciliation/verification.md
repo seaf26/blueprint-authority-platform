@@ -88,3 +88,22 @@ The two failed tests are `PL-01 validates the complete reviewed source, evidence
 - The authoritative current coverage validator reported 21 findings: Tender 7, Contracts 3, Site 6, and Payments 5. The findings concern accepted source/schema/fixture/test pins or exact API-operation references. No accepted pin or evidence snapshot was changed.
 - At the last check, the API job was still running its full `php artisan test` step. Its result is not inferred from the focused cache-path tests recorded in PL-10.
 - Next: record the terminal API result from this same run. The evidence findings still require the owner's accepted-source review; they are not a reason to rewrite pins locally.
+
+## Owner-authorized exact CI classification — 2026-10-28
+
+Root cause: the raw validator correctly compared the current tree to immutable evidence pins from their accepted revisions, returning 22 diagnostics. The aggregate test incorrectly required that raw result to be empty, and the aggregate validator then failed on the same raw list. All 36 declared accepted test/schema/fixture hashes match the files at their declared Git revisions; no evidence pin is inaccurate.
+
+The owner authorized a narrow FR-008 policy change. `validatePl01Coverage()` remains raw and returns all 22 diagnostics. The aggregate CI classifier prints them as `owner-review-required` and succeeds only when the list is exactly the approved 22 messages once each. Regression checks fail for an unapproved additional message, a duplicate approved message, or an approved message that is missing. This is not acceptance, replacement, or refresh of evidence.
+
+| Command | Result |
+| --- | --- |
+| `env PATH=/opt/homebrew/opt/node@22/bin:$PATH node --test contracts/scripts/validate-pl-01-coverage.test.mjs` | Exit `0`; `13/13` passed. The new classifier test covers the exact set plus additional, duplicate, and missing diagnostics. |
+| `env PATH=/opt/homebrew/opt/node@22/bin:$PATH node --test contracts/scripts/validate-contracts.test.mjs contracts/scripts/validate-ci-gates.test.mjs contracts/scripts/validate-phase-integration.test.mjs contracts/scripts/validate-audit-event.test.mjs` | Exit `0`; `403/403` passed. |
+| `env PATH=/opt/homebrew/opt/node@22/bin:$PATH node contracts/scripts/validate-contracts.mjs` | Exit `0`; printed all 22 unresolved owner-review-required diagnostics, then passed every contract validator. |
+| `env PATH=/opt/homebrew/opt/node@22/bin:$PATH npm run lint:openapi --prefix contracts` | Exit `0`; nine documents linted, with the existing health-route 4XX warning. |
+| `env PATH=/opt/homebrew/opt/node@22/bin:$PATH npm audit --audit-level=moderate --prefix contracts` | Exit `0`; no vulnerabilities. |
+| `composer run format:check && composer run analyse` in `apps/api` | Exit `0`; Pint passed and PHPStan reported `0` errors. |
+| `git diff --check` | Exit `0`. |
+| declared-artifact hash comparison against each evidence record's Git revision | Exit `0`; all `36/36` accepted test/schema/fixture hashes match. |
+
+The accepted source index, coverage manifest, and coverage schema remain byte-identical. PL-01 and PL-14 owner review remain open; no story is accepted and no deployment occurred.

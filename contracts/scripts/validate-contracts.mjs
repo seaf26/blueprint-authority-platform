@@ -18,7 +18,7 @@ import { validateDesign } from "./validate-design.mjs";
 import { validateGrantDiscipline } from "./validate-grant-discipline.mjs";
 import { validatePaymentsCloseoutContracts } from "./validate-payments-closeout.mjs";
 import { validatePhaseIntegration } from "./validate-phase-integration.mjs";
-import { validatePl01Coverage } from "./validate-pl-01-coverage.mjs";
+import { validatePl01CoverageForCi } from "./validate-pl-01-coverage.mjs";
 import { validateSessionProtectedAdministration } from "./validate-session-protected-admin.mjs";
 import { validateSiteContracts } from "./validate-site.mjs";
 import { validateTenderContracts } from "./validate-tender.mjs";
@@ -408,6 +408,10 @@ export function validateIdentityProjectContracts({ overrideFixture = {} } = {}) 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const pl01Coverage = validatePl01CoverageForCi();
+  if (pl01Coverage.ownerReviewRequired.length) {
+    console.warn(`PL-01 owner-review-required evidence drift (not accepted or resolved):\n${pl01Coverage.ownerReviewRequired.map((diagnostic) => `- ${diagnostic}`).join("\n")}`);
+  }
   const suites = [
     ["foundation", validateContracts()],
     ["audit-event", validateAuditEventFixture()],
@@ -428,7 +432,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     ["payments-closeout", validatePaymentsCloseoutContracts()],
     ["communications", validateCommunications()],
     ["phase-integration", validatePhaseIntegration()],
-    ["pl-01-coverage", validatePl01Coverage()],
+    ["pl-01-coverage", pl01Coverage.errors],
     ["controlled-evidence", validateControlledEvidence()],
   ];
   const failures = suites.filter(([, errors]) => errors.length > 0);

@@ -46,13 +46,15 @@ test("master entrypoints retain every independently executable contract suite", 
     ["payments-closeout", "validatePaymentsCloseoutContracts()", "validate-payments-closeout.test.mjs"],
     ["communications", "validateCommunications()", "validate-communications.test.mjs"],
     ["phase-integration", "validatePhaseIntegration()", "validate-phase-integration.test.mjs"],
-    ["pl-01-coverage", "validatePl01Coverage()", "validate-pl-01-coverage.test.mjs"],
+    ["pl-01-coverage", "pl01Coverage.errors", "validate-pl-01-coverage.test.mjs"],
     ["controlled-evidence", "validateControlledEvidence()", "validate-controlled-evidence.test.mjs"],
     ["api-route-openapi-coverage", "validateApiRouteOpenApiCoverage({ acceptedGaps: readAcceptedRouteOpenApiGaps() })", "validate-api-route-openapi-coverage.test.mjs"],
   ]) {
     assert.ok(runner.includes(`["${name}", ${call}]`), `master validator omitted ${name}`);
     assert.ok(tests.includes(`import "./${testFile}";`), `master test omitted ${testFile}`);
   }
+  assert.ok(runner.includes("const pl01Coverage = validatePl01CoverageForCi();"), "master validator must classify the exact PL-01 review-required set");
+  assert.ok(runner.includes("PL-01 owner-review-required evidence drift (not accepted or resolved):"), "master validator must print the unresolved PL-01 diagnostics");
 });
 
 function readIdentityProjectFixture() {

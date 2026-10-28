@@ -52,3 +52,9 @@
 - The authoritative `node scripts/validate-pl-01-coverage.mjs` reports 20 findings across accepted Tender, Contracts, Site and Payments evidence pins. These are review findings, not permission to rewrite the accepted coverage inputs.
 - GitHub run `40618418510` confirms the contract job failed in this aggregate test step; the web job passed and the API job was still running at this checkpoint. The overall workflow is not yet complete.
 - No accepted source index, coverage manifest, schema, or evidence pin was changed. Keep the owner evidence review and PL-01 gate open.
+
+## Owner-authorized CI boundary — 2026-10-28
+
+- Owner authorized the FR-008 policy change: retain every accepted evidence pin and print all 22 current validator findings as explicitly unresolved and owner-review-required, while the aggregate CI gate permits only that exact once-each list.
+- The classifier fails closed for missing, duplicate, changed, or additional diagnostics. It does not accept, replace, or rewrite evidence and does not close PL-01 or PL-14.
+- Required proof: focused classifier regression, aggregate CI entrypoint, standalone/raw validator output, pin byte comparison, and owner review remain open.

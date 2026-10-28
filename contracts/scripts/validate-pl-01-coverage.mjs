@@ -41,6 +41,30 @@ const schemaPath = resolve(contractRoot, "schemas/pl-01-coverage.schema.json");
 const ajv = new Ajv2020({ allErrors: true, strict: true });
 const validateManifestSchema = ajv.compile(readJson(schemaPath));
 const error = (errors, message) => errors.push(`PL-01: ${message}`);
+const ownerReviewRequiredDiagnostics = [
+  "PL-01: evidence EV-IDENTITY test file is not pinned to the accepted revision",
+  "PL-01: evidence EV-TENDER test file is not pinned to the accepted revision",
+  "PL-01: evidence EV-TENDER schema differs from its accepted artifact pin",
+  "PL-01: evidence EV-TENDER fixture differs from its accepted artifact pin",
+  "PL-01: evidence EV-TENDER/BA-T09#1 has a fabricated or stale exact test assertion",
+  "PL-01: evidence EV-TENDER/BA-T09#1 has a stale or fabricated API operation",
+  "PL-01: evidence EV-TENDER/BA-T09#3 has a stale or fabricated API operation",
+  "PL-01: evidence EV-TENDER/BA-T09#4 has a stale or fabricated API operation",
+  "PL-01: evidence EV-CONTRACTS/BA-M12#1 has a stale or fabricated API operation",
+  "PL-01: evidence EV-CONTRACTS/BA-M12#2 has a stale or fabricated API operation",
+  "PL-01: evidence EV-CONTRACTS/BA-M12#4 has a stale or fabricated API operation",
+  "PL-01: evidence EV-SITE test file is not pinned to the accepted revision",
+  "PL-01: evidence EV-SITE schema differs from its accepted artifact pin",
+  "PL-01: evidence EV-SITE fixture differs from its accepted artifact pin",
+  "PL-01: evidence EV-SITE/BA-E06#1 has a stale or fabricated API operation",
+  "PL-01: evidence EV-SITE/BA-E06#3 has a stale or fabricated API operation",
+  "PL-01: evidence EV-SITE/BA-E07#1 has a stale or fabricated API operation",
+  "PL-01: evidence EV-PAYMENTS test file is not pinned to the accepted revision",
+  "PL-01: evidence EV-PAYMENTS/BA-F09#1 has a stale or fabricated API operation",
+  "PL-01: evidence EV-PAYMENTS/BA-F09#2 has a stale or fabricated API operation",
+  "PL-01: evidence EV-PAYMENTS/BA-F09#3 has a stale or fabricated API operation",
+  "PL-01: evidence EV-PAYMENTS/BA-F09#4 has a stale or fabricated API operation",
+];
 const duplicates = (values) => values.filter((value, index) => values.indexOf(value) !== index);
 const equalSet = (left, right) => left.length === right.length && left.every((value) => right.includes(value));
 const exactSourceFingerprint = (index) => hash(JSON.stringify({ ...index, snapshotFingerprint: undefined }));
@@ -284,6 +308,29 @@ export function validatePl01Coverage({ sourceIndex, manifest } = {}) {
     for (const target of mapping.targets) if (!taskIds.includes(target) && !gateIds.includes(target)) error(errors, `decision ${mapping.decisionId} has unknown target ${target}`);
   }
   return errors;
+}
+
+export function classifyPl01CoverageForCi(diagnostics) {
+  const approved = new Set(ownerReviewRequiredDiagnostics);
+  const actual = new Set(diagnostics);
+  const counts = new Map(diagnostics.map((diagnostic) => [diagnostic, 0]));
+  for (const diagnostic of diagnostics) counts.set(diagnostic, counts.get(diagnostic) + 1);
+  return {
+    ownerReviewRequired: diagnostics.filter((diagnostic) => approved.has(diagnostic)),
+    errors: [
+      ...diagnostics.filter((diagnostic) => !approved.has(diagnostic)),
+      ...ownerReviewRequiredDiagnostics
+        .filter((diagnostic) => counts.get(diagnostic) > 1)
+        .map((diagnostic) => `PL-01: approved owner-review-required diagnostic appears more than once: ${diagnostic}`),
+      ...ownerReviewRequiredDiagnostics
+        .filter((diagnostic) => !actual.has(diagnostic))
+        .map((diagnostic) => `PL-01: approved owner-review-required diagnostic is no longer reported: ${diagnostic}`),
+    ],
+  };
+}
+
+export function validatePl01CoverageForCi(options) {
+  return classifyPl01CoverageForCi(validatePl01Coverage(options));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
