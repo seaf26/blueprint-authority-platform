@@ -6,6 +6,7 @@ use App\Modules\IdentityAccess\Models\OwnerGrantDelegation;
 use App\Modules\IdentityAccess\Repositories\Contracts\ScopedGrantMutationFactRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -46,11 +47,15 @@ final class EloquentScopedGrantMutationFactRepository implements ScopedGrantMuta
             ->exists();
     }
 
-    public function hasAcceptedExternalStaffNomination(string $targetCustomerAccountId, string $targetCompanyId, string $projectId): bool
+    public function hasAcceptedExternalStaffNomination(string $targetCustomerAccountId, string $targetCompanyId, string $projectId, Carbon $at): bool
     {
         return DB::table('external_staff_nominations as nomination')
             ->join('customer_accounts as target', 'target.id', '=', 'nomination.target_customer_account_id')
             ->join('customer_accounts as nominator', 'nominator.id', '=', 'nomination.nominator_customer_account_id')
+            ->join('customer_account_capabilities as capability', function (JoinClause $join): void {
+                $join->on('capability.customer_account_id', '=', 'nomination.nominator_customer_account_id')
+                    ->on('capability.company_id', '=', 'nomination.target_company_id');
+            })
             ->where('nomination.target_customer_account_id', $targetCustomerAccountId)
             ->where('nomination.target_company_id', $targetCompanyId)
             ->where('nomination.project_id', $projectId)
@@ -59,6 +64,10 @@ final class EloquentScopedGrantMutationFactRepository implements ScopedGrantMuta
             ->where('target.status', 'active')
             ->where('nominator.company_id', $targetCompanyId)
             ->where('nominator.status', 'active')
+            ->where('capability.capability', 'nominate-own-staff')
+            ->where('capability.status', 'active')
+            ->where('capability.effective_from', '<=', $at)
+            ->where('capability.effective_until', '>', $at)
             ->exists();
     }
 

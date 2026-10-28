@@ -18,7 +18,7 @@ interface ScopedGrantMutationFactRepository
 
     public function hasCurrentOwnerAdministratorForUpdate(string $customerAccountId, string $ownerCompanyId, Carbon $at): bool;
 
-    public function hasAcceptedExternalStaffNomination(string $targetCustomerAccountId, string $targetCompanyId, string $projectId): bool;
+    public function hasAcceptedExternalStaffNomination(string $targetCustomerAccountId, string $targetCompanyId, string $projectId, Carbon $at): bool;
 
     public function hasVerifiedOrganisationRoleNomination(string $customerAccountId, string $companyId, string $roleId): bool;
 

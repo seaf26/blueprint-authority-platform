@@ -15,9 +15,11 @@ use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\ScopedAccessGrantService;
 use App\Modules\Projects\Models\Project;
 use DomainException;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 final class ScopedGrantMutationAuthorizationTest extends TestCase
@@ -37,6 +39,8 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
     private const EXECUTION_ACCOUNT_ID = '52000000-0000-0000-0000-000000000003';
 
     private const CONTRACTOR_ACCOUNT_ID = '52000000-0000-0000-0000-000000000004';
+
+    private const NOMINATOR_ACCOUNT_ID = '52000000-0000-0000-0000-000000000005';
 
     private const PROJECT_ID = '53000000-0000-0000-0000-000000000001';
 
@@ -89,6 +93,13 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
             'id' => self::CONTRACTOR_ACCOUNT_ID,
             'company_id' => self::CONTRACTOR_COMPANY_ID,
             'label' => 'Contractor Director',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccount::query()->create([
+            'id' => self::NOMINATOR_ACCOUNT_ID,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Unprivileged Consultant Member',
             'status' => 'active',
             'record_version' => 1,
         ]);
@@ -181,6 +192,66 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         self::assertDatabaseCount('scoped_access_grant_histories', 0);
         self::assertDatabaseCount('identity_access_audits', 0);
         self::assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_accepted_nomination_by_an_active_member_without_current_nomination_authority_is_denied(): void
+    {
+        $this->seedOwnerAdministrator();
+        $this->seedDelegation('delegation-design', self::CONSULTANT_COMPANY_ID, 'design-discipline-engineer', ScopedGrantScope::project(self::PROJECT_ID));
+        $this->seedNomination('nomination-unprivileged-member', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID, self::NOMINATOR_ACCOUNT_ID, false);
+        $this->seedDesignAppointment('design-discipline-engineer');
+
+        $this->assertMutationDenied(fn (): ScopedAccessGrant => $this->service()->issue($this->issueCommand(
+            grantId: '56000000-0000-0000-0000-000000000011',
+            targetAccountId: self::DESIGN_ACCOUNT_ID,
+            roleId: 'design-discipline-engineer',
+            permissions: ['design.workspace.read'],
+            scope: ScopedGrantScope::project(self::PROJECT_ID),
+        )));
+
+        self::assertDatabaseCount('scoped_access_grants', 0);
+        self::assertDatabaseCount('scoped_access_grant_histories', 0);
+        self::assertDatabaseCount('identity_access_audits', 0);
+        self::assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_accepted_nomination_by_an_active_member_with_current_nomination_authority_is_authorized(): void
+    {
+        $this->seedOwnerAdministrator();
+        $this->seedDelegation('delegation-design', self::CONSULTANT_COMPANY_ID, 'design-discipline-engineer', ScopedGrantScope::project(self::PROJECT_ID));
+        $this->seedNomination('nomination-authorized-member', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID, self::NOMINATOR_ACCOUNT_ID);
+        $this->seedDesignAppointment('design-discipline-engineer');
+
+        $this->service()->issue($this->issueCommand(
+            grantId: '56000000-0000-0000-0000-000000000014',
+            targetAccountId: self::DESIGN_ACCOUNT_ID,
+            roleId: 'design-discipline-engineer',
+            permissions: ['design.workspace.read'],
+            scope: ScopedGrantScope::project(self::PROJECT_ID),
+        ));
+
+        self::assertDatabaseCount('scoped_access_grants', 1);
+        self::assertDatabaseCount('scoped_access_grant_histories', 1);
+        self::assertDatabaseCount('identity_access_audits', 1);
+        self::assertDatabaseCount('outbox_messages', 1);
+    }
+
+    public function test_scoped_grant_history_rows_reject_database_updates(): void
+    {
+        $historyId = $this->issueDesignGrantAndHistoryId('56000000-0000-0000-0000-000000000012');
+
+        $this->assertHistoryMutationRejected(fn (): int => DB::table('scoped_access_grant_histories')
+            ->where('id', $historyId)
+            ->update(['change' => 'tampered']));
+    }
+
+    public function test_scoped_grant_history_rows_reject_database_deletes(): void
+    {
+        $historyId = $this->issueDesignGrantAndHistoryId('56000000-0000-0000-0000-000000000013');
+
+        $this->assertHistoryMutationRejected(fn (): int => DB::table('scoped_access_grant_histories')
+            ->where('id', $historyId)
+            ->delete());
     }
 
     public function test_self_grants_and_unsupported_platform_roles_are_denied_without_success_effects(): void
@@ -401,11 +472,18 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         ]);
     }
 
-    private function seedNomination(string $id, string $targetAccountId, string $targetCompanyId): void
-    {
+    private function seedNomination(
+        string $id,
+        string $targetAccountId,
+        string $targetCompanyId,
+        ?string $nominatorAccountId = null,
+        bool $withCurrentNominationAuthority = true,
+    ): void {
+        $nominatorAccountId ??= $targetAccountId;
+
         DB::table('external_staff_nominations')->insert([
             'id' => $id,
-            'nominator_customer_account_id' => $targetAccountId,
+            'nominator_customer_account_id' => $nominatorAccountId,
             'target_customer_account_id' => $targetAccountId,
             'target_company_id' => $targetCompanyId,
             'project_id' => self::PROJECT_ID,
@@ -414,6 +492,49 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        if ($withCurrentNominationAuthority) {
+            DB::table('customer_account_capabilities')->insert([
+                'id' => (string) Str::uuid(),
+                'customer_account_id' => $nominatorAccountId,
+                'company_id' => $targetCompanyId,
+                'capability' => 'nominate-own-staff',
+                'status' => 'active',
+                'effective_from' => now()->subHour(),
+                'effective_until' => now()->addHour(),
+                'record_version' => 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+    }
+
+    private function issueDesignGrantAndHistoryId(string $grantId): string
+    {
+        $this->seedOwnerAdministrator();
+        $this->seedDelegation('delegation-design', self::CONSULTANT_COMPANY_ID, 'design-discipline-engineer', ScopedGrantScope::project(self::PROJECT_ID));
+        $this->seedNomination('nomination-design', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID);
+        $this->seedDesignAppointment('design-discipline-engineer');
+
+        $this->service()->issue($this->issueCommand(
+            grantId: $grantId,
+            targetAccountId: self::DESIGN_ACCOUNT_ID,
+            roleId: 'design-discipline-engineer',
+            permissions: ['design.workspace.read'],
+            scope: ScopedGrantScope::project(self::PROJECT_ID),
+        ));
+
+        return (string) DB::table('scoped_access_grant_histories')->sole()->id;
+    }
+
+    private function assertHistoryMutationRejected(\Closure $mutation): void
+    {
+        try {
+            $mutation();
+            self::fail('Expected the append-only scoped grant history row to reject mutation.');
+        } catch (QueryException) {
+            self::assertTrue(true);
+        }
     }
 
     private function seedDesignAppointment(string $roleId): void

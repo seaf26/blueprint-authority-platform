@@ -65,6 +65,7 @@ final readonly class EloquentScopedGrantMutationAuthorizer implements ScopedGran
             $target->id,
             $target->company_id,
             $command->scope->projectId,
+            now(),
         )) {
             return null;
         }
