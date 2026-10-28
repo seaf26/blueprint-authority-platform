@@ -3,11 +3,14 @@
 namespace Tests\Feature\ControlledEvidence;
 
 use App\Modules\ControlledEvidence\DTOs\ScopedFileReplacement;
+use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Services\ReplaceScopedEvidenceFileVersion;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
+use RuntimeException;
 use Tests\TestCase;
 
 final class ReplaceScopedEvidenceFileVersionTest extends TestCase
@@ -54,6 +57,61 @@ final class ReplaceScopedEvidenceFileVersionTest extends TestCase
         self::assertSame('original', DB::table('controlled_file_versions')->where('file_version_id', $originalId)->value('lifecycle'));
         self::assertSame(2, DB::table('controlled_file_versions')->count());
         self::assertCount(1, Storage::disk('local')->allFiles('controlled-evidence/originals'));
+        self::assertSame(
+            'private',
+            Storage::disk('local')->getVisibility('controlled-evidence/originals/'.$result->evidenceRef['objectVersionId']),
+        );
+    }
+
+    public function test_database_failure_after_staging_rolls_back_metadata_and_discards_the_object(): void
+    {
+        Storage::fake('local');
+        $originalId = '19000000-0000-4000-8000-000000000011';
+        $this->insertOriginal($originalId);
+        $realRepository = app(FileVersionRepository::class);
+        $original = $realRepository->findOriginalVersionForOwner(
+            $originalId,
+            '20000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000002',
+            'design-drawing-revision',
+            '19000000-0000-4000-8000-000000000201',
+            1,
+            '22000000-0000-0000-0000-000000000001',
+        );
+        self::assertNotNull($original);
+
+        $repository = Mockery::mock(FileVersionRepository::class);
+        $repository->shouldReceive('findOriginalVersionForOwner')->twice()->andReturn($original);
+        $repository->shouldReceive('appendReplacement')->once()->andReturnUsing(
+            static function ($metadata) use ($realRepository): void {
+                $realRepository->appendReplacement($metadata);
+                throw new RuntimeException('Simulated failure after metadata insert.');
+            },
+        );
+        $this->app->instance(FileVersionRepository::class, $repository);
+
+        try {
+            app(ReplaceScopedEvidenceFileVersion::class)->handle(new ScopedFileReplacement(
+                file: UploadedFile::fake()->createWithContent('A-101-corrected.dwg', 'corrected private bytes'),
+                originalFileVersionId: $originalId,
+                uploaderActorId: '10000000-0000-0000-0000-000000000002',
+                uploaderCompanyId: '00000000-0000-0000-0000-000000000002',
+                projectId: '20000000-0000-0000-0000-000000000001',
+                contractId: '22000000-0000-0000-0000-000000000001',
+                owningRecordType: 'design-drawing-revision',
+                owningRecordId: '19000000-0000-4000-8000-000000000201',
+                businessVersion: 1,
+                correctionReason: 'Corrected source drawing',
+                stillAuthorized: static fn (): bool => true,
+            ));
+            self::fail('The simulated metadata persistence failure should propagate.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('Simulated failure after metadata insert.', $exception->getMessage());
+        }
+
+        self::assertSame(1, DB::table('controlled_file_versions')->count());
+        self::assertSame($originalId, DB::table('controlled_file_versions')->value('file_version_id'));
+        self::assertSame([], Storage::disk('local')->allFiles('controlled-evidence/originals'));
     }
 
     public function test_replacement_denies_a_guessed_original_without_disclosing_or_storing_bytes(): void
