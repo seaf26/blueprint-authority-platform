@@ -130,6 +130,28 @@ final class TenderPackagePublicationTest extends TestCase
         $this->assertDatabaseHas('outbox_messages', ['aggregate_type' => 'tender.package', 'aggregate_id' => $packageId]);
     }
 
+    public function test_section_package_accepts_one_section_reference_and_rejects_multiple(): void
+    {
+        $singleSection = $this->payload();
+        $singleSection['scope'] = ['kind' => 'sections', 'section_refs' => ['02']];
+        $this->postJson($this->url(), $singleSection, ['Idempotency-Key' => 'tender-section-single'])
+            ->assertCreated();
+        $record = DB::table('tender_packages')->where('scope_kind', 'sections')->first();
+        self::assertNotNull($record);
+        self::assertSame(['02'], json_decode((string) $record->section_refs, true, 512, JSON_THROW_ON_ERROR));
+
+        $multipleSections = $this->payload();
+        $multipleSections['scope'] = ['kind' => 'sections', 'section_refs' => ['02', '03']];
+        $this->postJson($this->url(), $multipleSections, ['Idempotency-Key' => 'tender-section-multiple'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'INVALID_REQUEST');
+        $blankSection = $this->payload();
+        $blankSection['scope'] = ['kind' => 'sections', 'section_refs' => ['   ']];
+        $this->postJson($this->url(), $blankSection, ['Idempotency-Key' => 'tender-section-blank'])
+            ->assertUnprocessable();
+        $this->assertDatabaseCount('tender_packages', 1);
+    }
+
     public function test_each_missing_or_stale_design_freeze_blocks_without_any_issued_effect(): void
     {
         foreach (['architectural', 'structural', 'mep', 'low-current', 'civil'] as $discipline) {

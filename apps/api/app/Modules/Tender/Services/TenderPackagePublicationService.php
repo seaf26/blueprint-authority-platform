@@ -171,8 +171,11 @@ final readonly class TenderPackagePublicationService
         if ($requiredKinds !== $formatKinds || $this->evidenceFormatsAreInvalid($input['required_evidence_formats'])) {
             $blockers[] = ['type' => 'prequalification-evidence-formats-incomplete'];
         }
-        if ($input['scope']['kind'] === 'sections' && $input['scope']['section_refs'] === []) {
-            $blockers[] = ['type' => 'section-refs-required'];
+        if ($input['scope']['kind'] === 'sections'
+            && (count($input['scope']['section_refs']) !== 1
+                || trim($input['scope']['section_refs'][0]) === ''
+                || mb_strlen($input['scope']['section_refs'][0]) > 128)) {
+            $blockers[] = ['type' => 'section-ref-invalid'];
         }
 
         return $blockers;

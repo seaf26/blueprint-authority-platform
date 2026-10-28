@@ -134,10 +134,8 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
     const specifications = versionIds(data.getAll("specification-versions"));
     const conditions = versionIds(data.getAll("condition-versions"));
     const rawSectionRefs = data.get("section-refs");
-    const sectionRefs =
-      scopeKind === "sections" && typeof rawSectionRefs === "string"
-        ? rawSectionRefs.split("\n").map((reference) => reference.trim()).filter(Boolean)
-        : [];
+    const sectionReference = typeof rawSectionRefs === "string" ? rawSectionRefs.trim() : "";
+    const sectionRefs = scopeKind === "sections" && sectionReference ? [sectionReference] : [];
     const boq = data.get("boq-version");
     const workFieldId = data.get("work-field-id");
     const proposedPenaltyText = data.get("proposed-terms");
@@ -147,8 +145,7 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
       typeof workFieldId !== "string" ||
       !UUID.test(workFieldId) ||
       sectionRefs.some((reference) => reference.length > 128) ||
-      new Set(sectionRefs).size !== sectionRefs.length ||
-      (scopeKind === "sections" && sectionRefs.length === 0) ||
+      (scopeKind === "sections" && sectionRefs.length !== 1) ||
       typeof boq !== "string" ||
       !UUID.test(boq) ||
       specifications === null ||
@@ -268,18 +265,19 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
               className="border-input bg-background h-9 w-full rounded-lg border px-3 text-sm"
             >
               <option value="full_project">Full project</option>
-              <option value="sections">One or more sections</option>
+              <option value="sections">One section</option>
             </select>
           </label>
           {scopeKind === "sections" ? (
-            <label className="grid gap-2 text-sm font-medium sm:col-span-2" htmlFor="section-refs">
-              Section numbers / references
-              <Textarea
+            <label className="grid gap-2 text-sm font-medium" htmlFor="section-refs">
+              Section number / reference
+              <Input
                 id="section-refs"
                 name="section-refs"
                 required
-                rows={3}
-                placeholder="Enter one section number or reference per line"
+                maxLength={128}
+                autoComplete="off"
+                placeholder="Enter the section number or reference from the BOQ"
                 aria-describedby="section-refs-help"
               />
               <span id="section-refs-help" className="text-muted-foreground font-normal">

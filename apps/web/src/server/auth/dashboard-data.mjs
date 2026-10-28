@@ -559,7 +559,7 @@ function tenderPublicationPayloadIsValid(projectId, input) {
         reference !== reference.trim(),
     ) ||
     new Set(input.scope.sectionRefs).size !== input.scope.sectionRefs.length ||
-    (input.scope.kind === "sections" && input.scope.sectionRefs.length === 0) ||
+    (input.scope.kind === "sections" && input.scope.sectionRefs.length !== 1) ||
     (input.scope.kind === "full_project" && input.scope.sectionRefs.length !== 0) ||
     !UUID_PATTERN.test(input.boqFileVersionId ?? "") ||
     !Array.isArray(input.specificationFileVersionIds) ||

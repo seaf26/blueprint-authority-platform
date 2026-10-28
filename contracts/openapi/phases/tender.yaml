@@ -883,7 +883,7 @@ components:
                   properties: { bidBond: { $ref: '#/components/schemas/RequiredEvidenceFormats' } }
                 properties: { bidBond: { $ref: '#/components/schemas/RequiredEvidenceFormats' } }
         - if: { properties: { scope: { properties: { kind: { const: sections } }, required: [kind] } }, required: [scope] }
-          then: { properties: { scope: { properties: { section_refs: { minItems: 1 } } } } }
+          then: { properties: { scope: { properties: { section_refs: { minItems: 1, maxItems: 1 } } } } }
       additionalProperties: false
     RequiredEvidenceFormats:
       type: array

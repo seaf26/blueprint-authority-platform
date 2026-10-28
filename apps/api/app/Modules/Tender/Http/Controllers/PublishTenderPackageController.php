@@ -17,7 +17,7 @@ final class PublishTenderPackageController extends Controller
             'work_field_id' => ['required', 'uuid'],
             'scope.kind' => ['required', 'in:full_project,sections'],
             'scope.section_refs' => ['present', 'array'],
-            'scope.section_refs.*' => ['string', 'max:128'],
+            'scope.section_refs.*' => ['string', 'min:1', 'max:128', 'not_regex:/^\s*$/'],
             'boq_file_version_id' => ['nullable', 'uuid'],
             'condition_file_version_ids' => ['present', 'array'],
             'condition_file_version_ids.*' => ['uuid', 'distinct'],
@@ -41,7 +41,9 @@ final class PublishTenderPackageController extends Controller
         }
         $scopeKeys = array_keys($input['scope'] ?? []);
         sort($scopeKeys);
-        if ($scopeKeys !== ['kind', 'section_refs'] || ($input['scope']['kind'] === 'full_project' && $input['scope']['section_refs'] !== [])) {
+        if ($scopeKeys !== ['kind', 'section_refs']
+            || ($input['scope']['kind'] === 'full_project' && $input['scope']['section_refs'] !== [])
+            || ($input['scope']['kind'] === 'sections' && count($input['scope']['section_refs']) !== 1)) {
             return $this->error('INVALID_REQUEST', 'Tender scope is invalid.', 422);
         }
         $prequalificationKeys = array_keys($input['prequalification'] ?? []);

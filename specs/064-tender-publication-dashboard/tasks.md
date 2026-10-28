@@ -9,7 +9,7 @@
 - [x] Run web lint, typecheck, production build, full API suite and relevant contract checks.
 - [x] Update task evidence. Keep the slice in progress until owner review; do not mark stories Done from the screen alone.
 - [x] Add a project-scoped document register page and Tender picker that shows each current document's title, version, and filename; submit only the exact selected FileVersion IDs to the API.
-- [x] Add a section-scope option to the publication dashboard using the accepted API `scope.kind` and `section_refs` contract. Work-field/catalog management is implemented separately in specs 087 and 090; actual catalog values remain operator-supplied.
+- [x] Add full-project or one-section scope to the publication dashboard using the API `scope.kind` and `section_refs` contract. Work-field/catalog management is implemented separately in specs 087 and 090; actual catalog values remain operator-supplied.
 - [ ] Owner review of the exact full-scope workflow before closing T-01 or BA-T01.
 
 ## Still open
@@ -36,8 +36,8 @@
 
 ## Section-scope dashboard checkpoint (2026-10-28)
 
-- The publication form now selects Full project or One or more sections. Section references are entered one per line, trimmed, deduplicated and limited to the accepted API maximum of 128 characters per reference.
-- The session-bound BFF validates the exact scope object and forwards `kind` plus references; it keeps the full-project empty-reference rule and rejects empty/duplicate section references. Idempotency includes scope because the complete publication payload is fingerprinted.
-- Dashboard-data tests passed 104/104, Next typecheck and production build passed, and targeted Biome lint passed for changed files.
+- The publication form now selects Full project or One section. A section uses one trimmed reference of at most 128 characters. The API and OpenAPI contract reject section scope with zero or multiple references.
+- The session-bound BFF validates the exact scope object and forwards `kind` plus references; it keeps the full-project empty-reference rule and requires exactly one section reference. Idempotency includes scope because the complete publication payload is fingerprinted.
+- Dashboard-data tests passed 104/104, the Web foundation suite passed 128/128, Next typecheck and production build passed, and targeted Biome lint passed for changed files. On DBngin MySQL database `blueprint_authority_goal_20261027`, the full API suite passed 427/427 tests (3,529 assertions); the focused section-scope regression was rerun against the final guard and passed 1/1 (7 assertions). Pint, PHPStan and OpenAPI lint passed.
 - This connects the existing section-reference contract to the dashboard. It does **not** finish BA-T02: there is no authoritative section register or BOQ-line parser, and the current contract does not map each section to its own BOQ lines and document set. Do not claim full section isolation, package ranking/award handoff, or story acceptance from this UI alone. Define those missing source records before extending that behavior.
 - The broad accepted-coverage validator remains red on pre-existing EV-TENDER / EV-CONTRACTS / EV-SITE / EV-PAYMENTS pin and locator findings; accepted pins were preserved. GitHub run 40620570486 web checks passed, contract checks failed on those findings, and the MySQL API job was still running at this checkpoint.
