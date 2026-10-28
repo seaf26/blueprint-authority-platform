@@ -80,3 +80,11 @@ The aggregate contracts run remains red, consistent with the authoritative valid
 | `node scripts/validate-pl-01-coverage.mjs` (from `contracts/`) | Exit `1`; `20` current findings across accepted Tender, Contracts, Site and Payments pins. |
 
 The two failed tests are `PL-01 validates the complete reviewed source, evidence, gap and entity snapshots` and `PL-01 admits only the reviewed accepted Controlled Evidence refresh`. These failures are expected to remain until Seaf reviews the current evidence report and makes the corresponding evidence choices. No accepted coverage input or pin was edited. In GitHub run `40618418510`, the web job passed, the contract job failed in the same aggregate test step, and the API job was still running when this record was written; do not treat the workflow as complete.
+
+### Hosted CI recheck — `34ab1aa`, 2026-10-28
+
+- GitHub Actions run [40620570486](https://github.com/seaf26/blueprint-authority-platform/actions/runs/40620570486) was triggered for `feature/site-rfi-answer-inspection-link` at `34ab1aa2475239c0779c96147d0d60342c9b1c45`.
+- The web job passed, including foundation tests, lint, typecheck, and production build. The contract job failed in the combined aggregate test step. Reproducing that exact command locally produced `387/389` tests passing; the same two PL-01 accepted-evidence checks above failed.
+- The authoritative current coverage validator reported 21 findings: Tender 7, Contracts 3, Site 6, and Payments 5. The findings concern accepted source/schema/fixture/test pins or exact API-operation references. No accepted pin or evidence snapshot was changed.
+- At the last check, the API job was still running its full `php artisan test` step. Its result is not inferred from the focused cache-path tests recorded in PL-10.
+- Next: record the terminal API result from this same run. The evidence findings still require the owner's accepted-source review; they are not a reason to rewrite pins locally.
