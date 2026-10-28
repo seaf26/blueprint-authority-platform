@@ -333,8 +333,12 @@ paths:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims'
   /api/v1/contracts/{contractId}/payment-ipc-claims/qs-queue:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1qs-queue'
+  /api/v1/contracts/{contractId}/payment-ipc-claims/re-queue:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1re-queue'
   /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:qs-certify:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1{claimId}~1commands:qs-certify'
+  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:re-certify:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1{claimId}~1commands:re-certify'
   /api/v1/ipc-versions/{ipcVersionId}/commands/submit:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1ipc-versions~1{ipcVersionId}~1commands~1submit'
   /api/v1/ipc-versions/{ipcVersionId}/commands/qs-certify:
