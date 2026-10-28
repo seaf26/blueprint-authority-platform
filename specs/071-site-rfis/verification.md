@@ -28,10 +28,10 @@
 - A later combined Site RFI/full API PHPUnit attempt collided with an already-running PHPUnit process on the shared MySQL test schema and failed during schema reset. Treat that attempt as invalid verification, not an application assertion failure. Re-run the Site RFI suite and full API suite serially after the existing runner exits.
 - No authenticated browser walkthrough or owner acceptance occurred. No Site story is marked Done; no commit, push, merge, deployment, or provider activation occurred.
 
-## Limits
+## Earlier checkpoint limits (superseded where stated below)
 
 - No authenticated browser walkthrough was performed. The dashboard relies on session-bound BFF routes, but this checkpoint is not user acceptance.
-- RFI Document Controller routing, successful appointed Design Consultant answer integration, assignment/notification policy, response history/read views, and any changed-work follow-up boundary remain open. No story is marked Done. No commit, push, merge, deployment, or provider activation occurred.
+- At that checkpoint, RFI Document Controller routing, appointed Design Consultant answer integration, assignment/notification policy, response-history/read views, and the changed-work follow-up boundary remained open. Later sections record the implementation of those code paths as they were added; owner acceptance and any notification-policy work remain open.
 
 ## Design Consultant answer queue and form checkpoint (2026-10-27; local evidence only)
 
@@ -48,3 +48,11 @@
 - Web BFF/data checks: `node --test scripts/dashboard-data.test.mjs scripts/site-dashboard-routes.test.mjs` passed 93/93. `npm run typecheck` passed after adding the download route and adapter. Site OpenAPI lint passed for all 9 public contract documents; the same five existing Foundation/Tender warnings remain, with no Site error.
 - PHPStan passed with 0 errors; Pint passed for touched API files; focused Biome check passed; `git diff --check` passed.
 - No authenticated browser walkthrough or owner acceptance occurred. Notifications, changed-work follow-up, and other Site workflows remain open. No story is marked Done; no commit, push, merge, deployment, provider activation, or payment occurred.
+
+## Contractor-linked inspection follow-up to an issued RFI answer — 2026-10-28
+
+- **Behavior:** a Contractor explicitly links an exact issued answer while submitting a new IR. MySQL verifies the source answer is current, issued, from the same active Contract/Project and original Contractor account, and the submitter has current `site.rfi.read`. Existing handover, work-item, drawing, evidence, `site.ir.submit`, audit, idempotency, and outbox checks remain in force. The linked IR detail displays the exact answer ID and business version.
+- **MySQL:** full `ExecutionAppointmentLookupTest.php` passed **70/906** against dedicated DBngin schema `blueprint_authority_site_event_verify_20261028`; exact link/options cases include wrong-account and foreign-Contract denial, exact retry, changed-answer retry conflict, and no-write assertions. The dedicated schema was dropped after the run.
+- **Contracts/API:** Site runtime-envelope plus Site fixture tests passed **35/35**, Site validator passed, scoped PHPStan had 0 errors, Pint passed, and `git diff --check` passed. The linked answer remains on the IR projection/audit; it is omitted from the outbox payload to comply with the closed shared event envelope.
+- **Web:** data and BFF route tests passed **123/123** earlier in the slice; the inspection detail and Site route checks passed **22/22** after the final linked-answer display change. Next typecheck and production build passed; changed-file Biome lint passed.
+- **Aggregate gate:** full Contracts tests returned **409/411** because accepted PL-01 evidence inventory pins remain stale. They were preserved. No authenticated browser walkthrough or Owner acceptance occurred. BA-E11 and E-05 remain open; no story is Done, and nothing was committed, pushed, merged, or deployed.

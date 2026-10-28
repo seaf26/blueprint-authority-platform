@@ -16,6 +16,7 @@ use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Events\SiteCommittedEventEnvelope;
 use App\Modules\Site\Repositories\Contracts\SiteGradeDNcrRepository;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
+use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -33,10 +34,11 @@ final readonly class SubmitSiteInspection
         private FileVersionRepository $fileVersions,
         private SiteInspectionRepository $inspections,
         private SiteGradeDNcrRepository $gradeDNcrs,
+        private SiteRfiRepository $rfis,
     ) {}
 
     /**
-     * @param  array{command_id:string,target_id:string,target_business_version:int,contract_id:string,evidence_file_version_ids:list<string>,work_item_id:string,location_grid:string,activity:string,discipline:string,inspection_type:string,drawing_id:string,drawing_business_version:int,ncr_id:?string,ncr_business_version:?int}  $input
+     * @param  array{command_id:string,target_id:string,target_business_version:int,contract_id:string,evidence_file_version_ids:list<string>,work_item_id:string,location_grid:string,activity:string,discipline:string,inspection_type:string,drawing_id:string,drawing_business_version:int,ncr_id:?string,ncr_business_version:?int,rfi_answer_id:?string,rfi_answer_business_version:?int}  $input
      * @return array{status:string,result?:array<string,mixed>}
      */
     public function execute(User $user, array $input): array
@@ -83,6 +85,7 @@ final readonly class SubmitSiteInspection
                 || ! $this->approvedCurrentDesignSourceIsExact($contract, $drawing, $input)
                 || ! $this->contractorDrawingEvidenceIsExact($contract, $drawing)
                 || ! $this->gradeDNcrLinkIsCurrent($gradeDNcr, $contract, $workItem, $input)
+                || ! $this->rfiAnswerLinkIsCurrent($account->id, $contract, $input)
                 || $evidence === null) {
                 return ['status' => 'source-changed'];
             }
@@ -100,6 +103,9 @@ final readonly class SubmitSiteInspection
             if ($gradeDNcr !== null) {
                 $result['linked_ncr_ref'] = ['recordType' => 'ncr', 'recordId' => $gradeDNcr->id, 'businessVersion' => (int) $gradeDNcr->business_version];
             }
+            if ($input['rfi_answer_id'] !== null) {
+                $result['linked_rfi_answer_ref'] = ['recordType' => 'site-rfi-answer', 'recordId' => $input['rfi_answer_id'], 'businessVersion' => $input['rfi_answer_business_version']];
+            }
             $this->inspections->createInspection([
                 'id' => $input['target_id'],
                 'predecessor_inspection_request_id' => $gradeDNcr?->inspection_request_id,
@@ -112,6 +118,8 @@ final readonly class SubmitSiteInspection
                 'handover_business_version' => $handover->businessVersion,
                 'contract_work_item_id' => $workItem->id,
                 'site_contractor_drawing_id' => $drawing->id,
+                'linked_rfi_answer_id' => $input['rfi_answer_id'],
+                'linked_rfi_answer_business_version' => $input['rfi_answer_business_version'],
                 'evidence_refs' => json_encode(array_map(static fn (FileVersionMetadata $version): array => $version->evidenceRef, $evidence), JSON_THROW_ON_ERROR),
                 'drawing_business_version' => $input['drawing_business_version'],
                 'location_grid' => $input['location_grid'],
@@ -143,7 +151,7 @@ final readonly class SubmitSiteInspection
                 'company_id' => $account->company_id,
                 'project_id' => $contract->projectId,
                 'record_id' => $input['target_id'],
-                'metadata' => json_encode(['contractId' => $contract->id, 'workItemId' => $workItem->id, 'drawingId' => $drawing->id, 'gradeDNcrId' => $gradeDNcr?->id], JSON_THROW_ON_ERROR),
+                'metadata' => json_encode(['contractId' => $contract->id, 'workItemId' => $workItem->id, 'drawingId' => $drawing->id, 'gradeDNcrId' => $gradeDNcr?->id, 'rfiAnswerId' => $input['rfi_answer_id'], 'rfiAnswerBusinessVersion' => $input['rfi_answer_business_version']], JSON_THROW_ON_ERROR),
                 'occurred_at' => $at,
                 'created_at' => $at,
             ]);
@@ -224,6 +232,36 @@ final readonly class SubmitSiteInspection
         }
 
         return ! $this->inspections->activeGradeDRedoExistsForNcr($ncr->id);
+    }
+
+    /** @param array<string,mixed> $input */
+    private function rfiAnswerLinkIsCurrent(string $accountId, SiteContractSnapshot $contract, array $input): bool
+    {
+        if ($input['rfi_answer_id'] === null) {
+            return $input['rfi_answer_business_version'] === null;
+        }
+        if (! is_int($input['rfi_answer_business_version'])
+            || ! $this->access->allows(new ScopedAccessRequest(
+                $accountId,
+                'site.rfi.read',
+                ScopedGrantScope::contract($contract->projectId, $contract->id),
+                AppointmentRequirement::None,
+                now(),
+                self::SUBMIT_ROLES,
+                phase: 'Execution',
+                recordState: 'answered',
+            ))) {
+            return false;
+        }
+
+        return $this->rfis->answerForSubmitterInContract(
+            $input['rfi_answer_id'],
+            $input['rfi_answer_business_version'],
+            $contract->projectId,
+            $contract->id,
+            $contract->businessVersion,
+            $accountId,
+        ) !== null;
     }
 
     /**

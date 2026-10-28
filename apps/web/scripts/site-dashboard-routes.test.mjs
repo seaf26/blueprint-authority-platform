@@ -156,10 +156,13 @@ test("Contractor inspection evidence BFF accepts only the exact multipart source
 test("Contractor inspection submit BFF rejects extra authority fields and requires CSRF", async () => {
   const source = await readFile(requestSubmitRoute, "utf8");
   assert.match(source, /expectedWithNcr/);
+  assert.match(source, /expectedWithRfiAnswer/);
+  assert.match(source, /validRfiAnswerRef/);
   assert.match(source, /validNcrRef/);
   assert.match(source, /requestHasTrustedOrigin\(request\)\s*\|\|\s*!requestHasValidCsrf\(request\)/);
   assert.match(source, /submitSiteInspection\(handle, \{/);
   assert.match(source, /\.\.\.\(ncrRef/);
+  assert.match(source, /\.\.\.\(rfiAnswerRef/);
   assert.doesNotMatch(source, /companyId|roleId|actorId|storageKey|ownerVersion|uploader/);
 });
 

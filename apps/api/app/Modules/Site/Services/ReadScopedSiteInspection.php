@@ -75,6 +75,12 @@ final readonly class ReadScopedSiteInspection
             }
             $data['linkedNcrRef'] = $this->ref('ncr', $linkedNcr->id, (int) $linkedNcr->business_version);
         }
+        if ($inspection->linked_rfi_answer_id !== null) {
+            if ((int) $inspection->linked_rfi_answer_business_version < 1) {
+                return ['status' => 'inaccessible'];
+            }
+            $data['linkedRfiAnswerRef'] = $this->ref('site-rfi-answer', $inspection->linked_rfi_answer_id, (int) $inspection->linked_rfi_answer_business_version);
+        }
         if ($isConsultant) {
             $data['claim'] = ['claimedAt' => $claim->claimed_at, 'recordVersion' => (int) $claim->record_version];
             $workItem = $this->contracts->workItemForSite($contractId, $inspection->contract_work_item_id, $contract->businessVersion);

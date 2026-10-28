@@ -49,6 +49,11 @@ export default async function Page({
           <p>
             Drawing: {item.drawingRef.recordId} v{item.drawingRef.businessVersion}
           </p>
+          {item.linkedRfiAnswerRef ? (
+            <p>
+              Linked RFI answer: {item.linkedRfiAnswerRef.recordId} v{item.linkedRfiAnswerRef.businessVersion}
+            </p>
+          ) : null}
           <div className="flex flex-col gap-1">
             <p>Inspection evidence</p>
             {item.evidenceFileVersionIds.length > 0 ? (

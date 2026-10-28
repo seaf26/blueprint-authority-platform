@@ -44,3 +44,30 @@ test("representative inspection submission event conforms to the composed Site c
 
   assert.equal(validate(event), true, JSON.stringify(validate.errors));
 });
+
+test("the shared Site event envelope rejects Site-only fields outside its pinned payload", () => {
+  const validate = siteCommittedEventValidator();
+  const event = {
+    eventId: "a1000000-0000-0000-0000-000000000011",
+    eventType: "workflow.transition.committed",
+    schemaVersion: 2,
+    producer: { name: "site-contract", version: "1.0.0" },
+    source: { recordType: "inspection-request", recordId: "a2000000-0000-0000-0000-000000000011", businessVersion: 1 },
+    scope: { projectId: "a3000000-0000-0000-0000-000000000011", contractId: "a4000000-0000-0000-0000-000000000011" },
+    occurredAt: "2026-10-28T12:00:00.000Z",
+    recordedAt: "2026-10-28T12:00:00.000Z",
+    attribution: { actorId: "a5000000-0000-0000-0000-000000000011", organisationId: "a6000000-0000-0000-0000-000000000011", roleReference: "contractor-site-engineer" },
+    correlationId: "a7000000-0000-0000-0000-000000000011",
+    causationId: "a8000000-0000-0000-0000-000000000011",
+    payload: {
+      kind: "workflow-transition",
+      transition: "site.ir.submit",
+      result: { recordType: "inspection-request", recordId: "a2000000-0000-0000-0000-000000000011", businessVersion: 1 },
+      evidenceRefs: [],
+    },
+  };
+
+  assert.equal(validate(event), true, JSON.stringify(validate.errors));
+  event.payload.linkedRfiAnswerRef = { recordType: "site-rfi-answer", recordId: "a9000000-0000-0000-0000-000000000011", businessVersion: 2 };
+  assert.equal(validate(event), false);
+});

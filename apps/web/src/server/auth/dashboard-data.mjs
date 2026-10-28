@@ -3794,7 +3794,8 @@ export async function loadSiteInspectionSubmissionOptions(sessionHandle, depende
     const body = (await result.response.json())?.data;
     const items = body?.items;
     const redoNcrs = body?.redoNcrs ?? [];
-    if (!Array.isArray(items) || !Array.isArray(redoNcrs)) return { status: "unavailable" };
+    const rfiAnswers = body?.rfiAnswers;
+    if (!Array.isArray(items) || !Array.isArray(redoNcrs) || !Array.isArray(rfiAnswers)) return { status: "unavailable" };
     const safeItems = [];
     for (const item of items) {
       if (
@@ -3859,7 +3860,20 @@ export async function loadSiteInspectionSubmissionOptions(sessionHandle, depende
         reason: ncr.reason,
       });
     }
-    return { status: "ready", items: safeItems, redoNcrs: safeRedoNcrs };
+    const safeRfiAnswers = [];
+    for (const answer of rfiAnswers) {
+      const answerRef = isRecord(answer) ? parseSiteRef(answer.answerRef, "site-rfi-answer") : null;
+      if (
+        !answerRef ||
+        typeof answer.subject !== "string" ||
+        !answer.subject.trim() ||
+        typeof answer.issuedAt !== "string" ||
+        !Number.isFinite(Date.parse(answer.issuedAt))
+      )
+        return { status: "unavailable" };
+      safeRfiAnswers.push({ answerRef, subject: answer.subject, issuedAt: answer.issuedAt });
+    }
+    return { status: "ready", items: safeItems, redoNcrs: safeRedoNcrs, rfiAnswers: safeRfiAnswers };
   } catch {
     return { status: "unavailable" };
   }
@@ -5344,11 +5358,13 @@ function parseSiteInspection(value) {
   const ref = parseSiteRef(value.ref, "inspection-request");
   const drawingRef = parseSiteRef(value.drawingRef, "shop-drawing");
   const linkedNcrRef = value.linkedNcrRef === undefined ? null : parseSiteRef(value.linkedNcrRef, "ncr");
+  const linkedRfiAnswerRef = value.linkedRfiAnswerRef === undefined ? null : parseSiteRef(value.linkedRfiAnswerRef, "site-rfi-answer");
   const evidenceFileVersionIds = parseSiteFileIds(value.evidenceFileVersionIds);
   if (
     !ref ||
     !drawingRef ||
     (value.linkedNcrRef !== undefined && !linkedNcrRef) ||
+    (value.linkedRfiAnswerRef !== undefined && !linkedRfiAnswerRef) ||
     !evidenceFileVersionIds ||
     !isRecord(value.scope) ||
     !UUID_PATTERN.test(value.scope.projectId ?? "") ||
@@ -5382,6 +5398,7 @@ function parseSiteInspection(value) {
     evidenceFileVersionIds,
   };
   if (linkedNcrRef) result.linkedNcrRef = linkedNcrRef;
+  if (linkedRfiAnswerRef) result.linkedRfiAnswerRef = linkedRfiAnswerRef;
   if (value.claim !== undefined) {
     if (
       !isRecord(value.claim) ||
@@ -5618,7 +5635,12 @@ export async function submitSiteInspection(sessionHandle, dependencies, input) {
       (!isRecord(input.ncrRef) ||
         !UUID_PATTERN.test(input.ncrRef.id ?? "") ||
         !Number.isSafeInteger(input.ncrRef.businessVersion) ||
-        input.ncrRef.businessVersion < 1))
+        input.ncrRef.businessVersion < 1)) ||
+    (input.rfiAnswerRef !== undefined &&
+      (!isRecord(input.rfiAnswerRef) ||
+        !UUID_PATTERN.test(input.rfiAnswerRef.id ?? "") ||
+        !Number.isSafeInteger(input.rfiAnswerRef.businessVersion) ||
+        input.rfiAnswerRef.businessVersion < 1))
   )
     return { status: "invalid" };
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>

@@ -236,6 +236,12 @@
         "drawingRef": {
           "$ref": "#/$defs/BusinessRef"
         },
+        "rfiAnswerRef": {
+          "allOf": [
+            { "$ref": "#/$defs/BusinessRef" },
+            { "type": "object", "properties": { "recordType": { "const": "site-rfi-answer" } }, "required": ["recordType"] }
+          ]
+        },
         "locationConfirmed": {
           "type": "boolean"
         },
@@ -477,6 +483,12 @@
         "drawingRef": {
           "$ref": "#/$defs/BusinessRef"
         },
+        "rfiAnswerRef": {
+          "allOf": [
+            { "$ref": "#/$defs/BusinessRef" },
+            { "type": "object", "properties": { "recordType": { "const": "site-rfi-answer" } }, "required": ["recordType"] }
+          ]
+        },
         "reason": {
           "type": "string",
           "minLength": 1
@@ -509,6 +521,12 @@
         },
         "linkedNcrRef": {
           "$ref": "#/$defs/BusinessRef"
+        },
+        "linkedRfiAnswerRef": {
+          "allOf": [
+            { "$ref": "#/$defs/BusinessRef" },
+            { "type": "object", "properties": { "recordType": { "const": "site-rfi-answer" } }, "required": ["recordType"] }
+          ]
         },
         "correctionIrRef": {
           "$ref": "#/$defs/BusinessRef"
@@ -612,6 +630,12 @@
             },
             "linkedNcrRef": {
               "$ref": "#/$defs/BusinessRef"
+            },
+            "linkedRfiAnswerRef": {
+              "allOf": [
+                { "$ref": "#/$defs/BusinessRef" },
+                { "type": "object", "properties": { "recordType": { "const": "site-rfi-answer" } }, "required": ["recordType"] }
+              ]
             },
             "correctionIrRef": {
               "$ref": "#/$defs/BusinessRef"

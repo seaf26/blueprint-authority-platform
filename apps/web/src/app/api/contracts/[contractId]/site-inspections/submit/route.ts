@@ -41,6 +41,8 @@ export async function POST(request: Request, { params }: Context) {
   ];
   const keys = Object.keys(value).sort();
   const expectedWithNcr = [...expected, "ncrRef"].sort();
+  const expectedWithRfiAnswer = [...expected, "rfiAnswerRef"].sort();
+  const expectedWithNcrAndRfiAnswer = [...expected, "ncrRef", "rfiAnswerRef"].sort();
   const ncrRef = value.ncrRef;
   const validNcrRef =
     ncrRef === undefined ||
@@ -51,10 +53,26 @@ export async function POST(request: Request, { params }: Context) {
       isUuid((ncrRef as Record<string, unknown>).id) &&
       Number.isSafeInteger((ncrRef as Record<string, unknown>).businessVersion) &&
       ((ncrRef as Record<string, unknown>).businessVersion as number) > 0);
+  const rfiAnswerRef = value.rfiAnswerRef;
+  const validRfiAnswerRef =
+    rfiAnswerRef === undefined ||
+    (rfiAnswerRef !== null &&
+      typeof rfiAnswerRef === "object" &&
+      !Array.isArray(rfiAnswerRef) &&
+      Object.keys(rfiAnswerRef).sort().join(",") === "businessVersion,id" &&
+      isUuid((rfiAnswerRef as Record<string, unknown>).id) &&
+      Number.isSafeInteger((rfiAnswerRef as Record<string, unknown>).businessVersion) &&
+      ((rfiAnswerRef as Record<string, unknown>).businessVersion as number) > 0);
   if (
     !UUID.test(contractId) ||
-    (keys.join(",") !== expected.join(",") && keys.join(",") !== expectedWithNcr.join(",")) ||
+    ![
+      expected.sort().join(","),
+      expectedWithNcr.join(","),
+      expectedWithRfiAnswer.join(","),
+      expectedWithNcrAndRfiAnswer.join(","),
+    ].includes(keys.join(",")) ||
     !validNcrRef ||
+    !validRfiAnswerRef ||
     !isUuid(value.commandId) ||
     !isUuid(value.inspectionId) ||
     !isUuid(value.workItemId) ||
@@ -85,6 +103,14 @@ export async function POST(request: Request, { params }: Context) {
           ncrRef: {
             id: (ncrRef as Record<string, unknown>).id as string,
             businessVersion: (ncrRef as Record<string, unknown>).businessVersion as number,
+          },
+        }
+      : {}),
+    ...(rfiAnswerRef
+      ? {
+          rfiAnswerRef: {
+            id: (rfiAnswerRef as Record<string, unknown>).id as string,
+            businessVersion: (rfiAnswerRef as Record<string, unknown>).businessVersion as number,
           },
         }
       : {}),

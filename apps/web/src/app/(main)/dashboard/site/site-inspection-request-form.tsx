@@ -30,7 +30,8 @@ type RedoNcr = {
   locationGrid: string;
   reason: string;
 };
-type OptionsResponse = { status: string; items?: WorkItem[]; redoNcrs?: RedoNcr[] };
+type RfiAnswer = { answerRef: { recordId: string; businessVersion: number }; subject: string; issuedAt: string };
+type OptionsResponse = { status: string; items?: WorkItem[]; redoNcrs?: RedoNcr[]; rfiAnswers?: RfiAnswer[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function SiteInspectionRequestForm() {
@@ -39,6 +40,8 @@ export function SiteInspectionRequestForm() {
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "hidden">("loading");
   const [items, setItems] = useState<WorkItem[]>([]);
   const [redoNcrs, setRedoNcrs] = useState<RedoNcr[]>([]);
+  const [rfiAnswers, setRfiAnswers] = useState<RfiAnswer[]>([]);
+  const [rfiAnswerId, setRfiAnswerId] = useState("");
   const [redoNcrId, setRedoNcrId] = useState("");
   const [workItemId, setWorkItemId] = useState("");
   const [drawingId, setDrawingId] = useState("");
@@ -81,6 +84,7 @@ export function SiteInspectionRequestForm() {
         if (!response.ok || !Array.isArray(body?.items)) return setState("unavailable");
         setItems(body.items);
         setRedoNcrs(Array.isArray(body.redoNcrs) ? body.redoNcrs : []);
+        setRfiAnswers(Array.isArray(body.rfiAnswers) ? body.rfiAnswers : []);
         setWorkItemId(body.items[0]?.id ?? "");
         setDrawingId(body.items[0]?.drawings[0]?.id ?? "");
         setLocationGrid(body.items[0]?.location ?? "");
@@ -102,6 +106,7 @@ export function SiteInspectionRequestForm() {
     const uploadId = uploadCommandId || crypto.randomUUID();
     const commandId = submitCommandId || crypto.randomUUID();
     const selectedNcr = redoNcrs.find((candidate) => candidate.id === redoNcrId) ?? null;
+    const selectedRfiAnswer = rfiAnswers.find((candidate) => candidate.answerRef.recordId === rfiAnswerId) ?? null;
     setRequestId(targetId);
     setUploadCommandId(uploadId);
     setSubmitCommandId(commandId);
@@ -148,6 +153,14 @@ export function SiteInspectionRequestForm() {
               ncrRef: {
                 id: selectedNcr.id,
                 businessVersion: selectedNcr.businessVersion,
+              },
+            }
+          : {}),
+        ...(selectedRfiAnswer
+          ? {
+              rfiAnswerRef: {
+                id: selectedRfiAnswer.answerRef.recordId,
+                businessVersion: selectedRfiAnswer.answerRef.businessVersion,
               },
             }
           : {}),
@@ -230,6 +243,31 @@ export function SiteInspectionRequestForm() {
         {redoNcrId ? (
           <p className="text-muted-foreground text-sm">
             This request will stay linked to the issue. A Grade A result makes it eligible for Consultant closure.
+          </p>
+        ) : null}
+        {rfiAnswers.length ? (
+          <Label>
+            Official answer related to this work (optional)
+            <NativeSelect
+              disabled={staged}
+              value={rfiAnswerId}
+              onChange={(event) => setRfiAnswerId(event.target.value)}
+            >
+              <option value="">No related answer</option>
+              {rfiAnswers.map((answer) => (
+                <option
+                  key={`${answer.answerRef.recordId}:${answer.answerRef.businessVersion}`}
+                  value={answer.answerRef.recordId}
+                >
+                  {answer.subject} · {new Date(answer.issuedAt).toLocaleDateString()}
+                </option>
+              ))}
+            </NativeSelect>
+          </Label>
+        ) : null}
+        {rfiAnswerId ? (
+          <p className="text-muted-foreground text-sm">
+            This records which official answer guided the work. It does not approve the inspection or authorize payment.
           </p>
         ) : null}
         <Label>

@@ -130,7 +130,7 @@ paths:
   /contracts/{contractId}/site/inspection-options:
     get:
       operationId: listContractorInspectionOptions
-      summary: List current signed-Contract items and approved field drawings available to the current Contractor Site Engineer
+      summary: List current signed-Contract items, approved field drawings and the actor's issued RFI answers available to the current Contractor Site Engineer
       parameters:
         - $ref: '#/components/parameters/PathContractId'
       responses:
@@ -400,6 +400,19 @@ paths:
                   discipline: Structural
                   inspectionType: standard
                   drawingRef: { recordType: shop-drawing, recordId: 20000000-0000-0000-0000-000000000001, businessVersion: 2 }
+              syntheticRfiLinkedSubmit:
+                summary: New inspection request that records the exact issued answer guiding corrected work
+                value:
+                  target: { recordType: inspection-request, recordId: 30000000-0000-0000-0000-000000000002, businessVersion: 1 }
+                  contractId: 10000000-0000-0000-0000-000000000001
+                  evidenceFileVersionIds: [90000000-0000-0000-0000-000000000002]
+                  workItemRef: boq-item-submit
+                  locationGrid: Grid A1
+                  activity: Corrected reinforcement after official clarification
+                  discipline: Structural
+                  inspectionType: standard
+                  drawingRef: { recordType: shop-drawing, recordId: 20000000-0000-0000-0000-000000000001, businessVersion: 2 }
+                  rfiAnswerRef: { recordType: site-rfi-answer, recordId: 40000000-0000-0000-0000-000000000001, businessVersion: 1 }
       responses:
         '201': { $ref: '#/components/responses/CommandAccepted' }
         '200': { $ref: '#/components/responses/CommandAccepted' }
@@ -1364,7 +1377,7 @@ components:
       properties:
         data:
           type: object
-          required: [items, redoNcrs]
+          required: [items, redoNcrs, rfiAnswers]
           properties:
             items:
               type: array
@@ -1404,6 +1417,21 @@ components:
                   discipline: { enum: [Architectural, Structural, Mechanical, Electrical, Plumbing] }
                   locationGrid: { type: string }
                   reason: { type: string }
+                additionalProperties: false
+            rfiAnswers:
+              type: array
+              description: Issued answers to RFIs submitted by the current Contractor account in this exact Contract version. An answer reference only records context; it never accepts work or authorizes payment.
+              items:
+                type: object
+                required: [answerRef, subject, issuedAt]
+                properties:
+                  answerRef:
+                    allOf:
+                      - $ref: '#/components/schemas/SiteRef'
+                      - type: object
+                        properties: { recordType: { const: site-rfi-answer } }
+                  subject: { type: string }
+                  issuedAt: { type: string, format: date-time }
                 additionalProperties: false
           additionalProperties: false
       additionalProperties: false
@@ -1537,6 +1565,11 @@ components:
                 - $ref: '#/components/schemas/SiteRef'
                 - type: object
                   properties: { recordType: { const: ncr } }
+            linkedRfiAnswerRef:
+              allOf:
+                - $ref: '#/components/schemas/SiteRef'
+                - type: object
+                  properties: { recordType: { const: site-rfi-answer } }
             evidenceFileVersionIds: { type: array, items: { type: string, format: uuid } }
             claim:
               type: object
@@ -1656,6 +1689,11 @@ components:
             - $ref: '#/components/schemas/SiteRef'
             - type: object
               properties: { recordType: { const: ncr } }
+        rfiAnswerRef:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: site-rfi-answer } }
       additionalProperties: false
     IssueSiteMeetingMinutesCommand:
       type: object
@@ -2268,6 +2306,11 @@ components:
             operative_decision_ref: { $ref: '#/components/schemas/SiteRef' }
             accepted_quantity_ref: { $ref: '#/components/schemas/SiteRef' }
             linked_ncr_ref: { $ref: '#/components/schemas/SiteRef' }
+            linked_rfi_answer_ref:
+              allOf:
+                - $ref: '#/components/schemas/SiteRef'
+                - type: object
+                  properties: { recordType: { const: site-rfi-answer } }
             correction_ir_ref: { $ref: '#/components/schemas/SiteRef' }
           additionalProperties: false
       additionalProperties: false

@@ -1877,6 +1877,11 @@ export type SiteInspectionRedoNcr = {
   locationGrid: string;
   reason: string;
 };
+export type SiteInspectionRfiAnswer = {
+  answerRef: { recordId: string; businessVersion: number };
+  subject: string;
+  issuedAt: string;
+};
 export type SiteInspectionSubmissionItem = {
   id: string;
   itemCode: string;
@@ -1895,7 +1900,7 @@ export function loadSiteInspectionSubmissionOptions(
     requestSiteInspectionOptions: (accessToken: string, contractId: string) => Promise<Response>;
   },
   contractId: string,
-): Promise<{ status: string; items?: SiteInspectionSubmissionItem[]; redoNcrs?: SiteInspectionRedoNcr[] }>;
+): Promise<{ status: string; items?: SiteInspectionSubmissionItem[]; redoNcrs?: SiteInspectionRedoNcr[]; rfiAnswers?: SiteInspectionRfiAnswer[] }>;
 export type SiteContractorDrawingDiscipline = "Architectural" | "Structural" | "Mechanical" | "Electrical" | "Plumbing";
 export type SiteContractorDrawingRef = {
   recordType: "shop-drawing" | "design-drawing-revision";
@@ -2556,6 +2561,7 @@ export type SiteInspection = {
   state: "submitted" | "claimed" | "accepted" | "correction-required" | "rejected";
   drawingRef: { recordId: string; businessVersion: number };
   linkedNcrRef?: { recordId: string; businessVersion: number };
+  linkedRfiAnswerRef?: { recordId: string; businessVersion: number };
   evidenceFileVersionIds: string[];
   claim?: { claimedAt: string; recordVersion: number };
   quantityLimit?: { contractedQuantity: string; previouslyAcceptedQuantity: string; remainingQuantity: string; unit: string };
@@ -2647,6 +2653,7 @@ export function submitSiteInspection(
         discipline: string;
         inspectionType: "standard" | "complex";
         ncrRef?: { id: string; businessVersion: number };
+        rfiAnswerRef?: { id: string; businessVersion: number };
       },
     ) => Promise<Response>;
   },
@@ -2663,6 +2670,7 @@ export function submitSiteInspection(
     discipline: string;
     inspectionType: "standard" | "complex";
     ncrRef?: { id: string; businessVersion: number };
+    rfiAnswerRef?: { id: string; businessVersion: number };
   },
 ): Promise<{ status: string }>;
 export function gradeSiteInspection(

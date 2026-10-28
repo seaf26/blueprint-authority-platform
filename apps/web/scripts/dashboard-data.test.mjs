@@ -466,6 +466,7 @@ test("Site inspection detail strips authority fields and fails closed on malform
   const inspectionId = "00000000-0000-4000-8000-000000000321";
   const contractId = "00000000-0000-4000-8000-000000000322";
   const projectId = "00000000-0000-4000-8000-000000000323";
+  const answerId = "00000000-0000-4000-8000-000000000328";
   const response = {
     data: {
       ref: { recordType: "inspection-request", recordId: inspectionId, businessVersion: 2 },
@@ -480,6 +481,7 @@ test("Site inspection detail strips authority fields and fails closed on malform
       dueAt: null,
       drawingRef: { recordType: "shop-drawing", recordId: "00000000-0000-4000-8000-000000000325", businessVersion: 1 },
       linkedNcrRef: { recordType: "ncr", recordId: "00000000-0000-4000-8000-000000000327", businessVersion: 1 },
+      linkedRfiAnswerRef: { recordType: "site-rfi-answer", recordId: answerId, businessVersion: 2 },
       evidenceFileVersionIds: ["00000000-0000-4000-8000-000000000326"],
       claim: { claimedAt: "2030-01-01T09:00:00Z", recordVersion: 1, actorId: "must-not-escape" },
       storageKey: "must-not-escape",
@@ -497,6 +499,7 @@ test("Site inspection detail strips authority fields and fails closed on malform
     recordId: "00000000-0000-4000-8000-000000000327",
     businessVersion: 1,
   });
+  assert.deepEqual(result.inspection.linkedRfiAnswerRef, { recordId: answerId, businessVersion: 2 });
   assert.equal(JSON.stringify(result).includes("must-not-escape"), false);
 
   const malformed = await loadSiteInspection(
@@ -4106,6 +4109,7 @@ test("Contractor inspection options expose only validated current work and drawi
   const itemId = "00000000-0000-4000-8000-000000000482";
   const drawingId = "00000000-0000-4000-8000-000000000483";
   const ncrId = "00000000-0000-4000-8000-000000000484";
+  const answerId = "00000000-0000-4000-8000-000000000498";
   const result = await loadSiteInspectionSubmissionOptions(
     "opaque-session",
     {
@@ -4149,6 +4153,14 @@ test("Contractor inspection options expose only validated current work and drawi
                 privateFileVersionId: "secret",
               },
             ],
+            rfiAnswers: [
+              {
+                answerRef: { recordType: "site-rfi-answer", recordId: answerId, businessVersion: 2 },
+                subject: "Clarify the corrected column detail",
+                issuedAt: "2026-10-27T10:00:00Z",
+                fileVersionId: "secret",
+              },
+            ],
           },
         });
       },
@@ -4186,6 +4198,13 @@ test("Contractor inspection options expose only validated current work and drawi
         reason: "Repair the cracked column.",
       },
     ],
+    rfiAnswers: [
+      {
+        answerRef: { recordId: answerId, businessVersion: 2 },
+        subject: "Clarify the corrected column detail",
+        issuedAt: "2026-10-27T10:00:00Z",
+      },
+    ],
   });
   const malformed = await loadSiteInspectionSubmissionOptions(
     "opaque-session",
@@ -4203,6 +4222,7 @@ test("Contractor inspection options expose only validated current work and drawi
 
 test("Contractor inspection evidence upload and submission use only the current session and opaque IDs", async () => {
   const ncrId = "00000000-0000-4000-8000-000000000497";
+  const answerId = "00000000-0000-4000-8000-000000000499";
   const input = {
     contractId: "00000000-0000-4000-8000-000000000491",
     inspectionId: "00000000-0000-4000-8000-000000000492",
@@ -4239,6 +4259,7 @@ test("Contractor inspection evidence upload and submission use only the current 
         assert.equal(token, "server-access-token");
         assert.deepEqual(value.evidenceFileVersionIds, [fileVersionId]);
         assert.deepEqual(value.ncrRef, { id: ncrId, businessVersion: 1 });
+        assert.deepEqual(value.rfiAnswerRef, { id: answerId, businessVersion: 2 });
         return projectsResponse(201, { data: { outcome: "committed" } });
       },
     },
@@ -4255,6 +4276,7 @@ test("Contractor inspection evidence upload and submission use only the current 
       discipline: "Structural",
       inspectionType: "standard",
       ncrRef: { id: ncrId, businessVersion: 1 },
+      rfiAnswerRef: { id: answerId, businessVersion: 2 },
     },
   );
   assert.deepEqual(submitted, { status: "submitted" });
@@ -4278,6 +4300,26 @@ test("Contractor inspection evidence upload and submission use only the current 
     },
   );
   assert.deepEqual(invalidNcr, { status: "invalid" });
+
+  const invalidRfiAnswer = await submitSiteInspection(
+    "opaque-session",
+    {},
+    {
+      contractId: input.contractId,
+      inspectionId: input.inspectionId,
+      commandId: input.commandId,
+      workItemId: input.workItemId,
+      drawingId: input.drawingId,
+      drawingBusinessVersion: 2,
+      evidenceFileVersionIds: [fileVersionId],
+      locationGrid: "Grid A1",
+      activity: "Finished column reinforcement",
+      discipline: "Structural",
+      inspectionType: "standard",
+      rfiAnswerRef: { id: answerId, businessVersion: 0 },
+    },
+  );
+  assert.deepEqual(invalidRfiAnswer, { status: "invalid" });
 });
 
 test("Site RFI adapters allowlist current drawing sources and preserve retry-safe command boundaries", async () => {

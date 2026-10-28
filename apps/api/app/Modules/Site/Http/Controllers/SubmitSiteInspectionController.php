@@ -28,9 +28,12 @@ final class SubmitSiteInspectionController extends Controller
         sort($provided);
         $expected = self::KEYS;
         sort($expected);
-        $expectedWithNcr = [...$expected, 'ncrRef'];
-        sort($expectedWithNcr);
-        if ($provided !== $expected && $provided !== $expectedWithNcr) {
+        $acceptedKeys = [$expected, [...$expected, 'ncrRef'], [...$expected, 'rfiAnswerRef'], [...$expected, 'ncrRef', 'rfiAnswerRef']];
+        foreach ($acceptedKeys as &$keys) {
+            sort($keys);
+        }
+        unset($keys);
+        if (! in_array($provided, $acceptedKeys, true)) {
             return $this->error('VALIDATION_FAILED', 'The request body contains unsupported or missing fields.', 400);
         }
 
@@ -55,6 +58,10 @@ final class SubmitSiteInspectionController extends Controller
             'ncrRef.recordType' => ['required_with:ncrRef', 'in:ncr'],
             'ncrRef.recordId' => ['required_with:ncrRef', 'uuid'],
             'ncrRef.businessVersion' => ['required_with:ncrRef', 'integer', 'min:1'],
+            'rfiAnswerRef' => ['sometimes', 'array:recordType,recordId,businessVersion'],
+            'rfiAnswerRef.recordType' => ['required_with:rfiAnswerRef', 'in:site-rfi-answer'],
+            'rfiAnswerRef.recordId' => ['required_with:rfiAnswerRef', 'uuid'],
+            'rfiAnswerRef.businessVersion' => ['required_with:rfiAnswerRef', 'integer', 'min:1'],
         ]);
         if ($validator->fails()) {
             return $this->error('VALIDATION_FAILED', 'The request body is invalid.', 400);
@@ -83,6 +90,8 @@ final class SubmitSiteInspectionController extends Controller
             'drawing_business_version' => (int) $input['drawingRef']['businessVersion'],
             'ncr_id' => $input['ncrRef']['recordId'] ?? null,
             'ncr_business_version' => isset($input['ncrRef']) ? (int) $input['ncrRef']['businessVersion'] : null,
+            'rfi_answer_id' => $input['rfiAnswerRef']['recordId'] ?? null,
+            'rfi_answer_business_version' => isset($input['rfiAnswerRef']) ? (int) $input['rfiAnswerRef']['businessVersion'] : null,
         ]);
 
         return match ($result['status']) {

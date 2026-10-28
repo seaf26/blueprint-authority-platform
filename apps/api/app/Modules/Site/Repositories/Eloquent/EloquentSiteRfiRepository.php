@@ -72,6 +72,22 @@ final readonly class EloquentSiteRfiRepository implements SiteRfiRepository
         return DB::table('site_rfi_answers')->where('rfi_id', $rfiId)->first();
     }
 
+    public function answerForSubmitterInContract(string $answerId, int $answerBusinessVersion, string $projectId, string $contractId, int $contractBusinessVersion, string $customerAccountId): ?object
+    {
+        return DB::table('site_rfi_answers as answer')
+            ->join('site_rfis as rfi', 'rfi.id', '=', 'answer.rfi_id')
+            ->where('answer.id', $answerId)
+            ->where('answer.business_version', $answerBusinessVersion)
+            ->whereNotNull('answer.issued_at')
+            ->where('rfi.project_id', $projectId)
+            ->where('rfi.contract_id', $contractId)
+            ->where('rfi.contract_business_version', $contractBusinessVersion)
+            ->where('rfi.submitted_by_customer_account_id', $customerAccountId)
+            ->where('rfi.state', 'answered')
+            ->select('answer.*')
+            ->first();
+    }
+
     public function contractorDrawing(string $drawingId): ?object
     {
         return DB::table('site_contractor_drawings')->where('id', $drawingId)->first();

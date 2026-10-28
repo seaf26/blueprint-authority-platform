@@ -21,6 +21,6 @@ final class ListSiteInspectionSubmissionOptionsController extends Controller
             return response()->json(['error' => ['code' => 'INSPECTION_OPTIONS_NOT_FOUND', 'message' => 'Inspection sources are unavailable for the current account.', 'retryable' => false]], 404);
         }
 
-        return response()->json(['data' => ['items' => $result['items'], 'redoNcrs' => $result['redo_ncrs']]]);
+        return response()->json(['data' => ['items' => $result['items'], 'redoNcrs' => $result['redo_ncrs'], 'rfiAnswers' => $result['rfi_answers']]]);
     }
 }

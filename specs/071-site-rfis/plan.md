@@ -10,6 +10,6 @@
 ## Guardrails
 
 - An RFI response has no acceptance or payment semantics.
-- The physical-work-impact branch remains fail-closed until an explicit, safe linked-IR creation boundary exists.
+- For changed completed work, the Contractor submits a new IR and may link the exact issued answer. The answer itself cannot create or accept an IR. The ordinary IR authorization and source checks remain authoritative.
 - Current source changes, mismatched idempotency keys, cross-company actors, and stale versions deny without partial writes.
 - No module other than Site writes Site RFI tables; Site reads other modules only through their published interfaces.

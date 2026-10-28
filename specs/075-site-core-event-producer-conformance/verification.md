@@ -75,3 +75,11 @@ The shared MySQL test schema remains incomplete, and Docker is unavailable. No r
 | tracked and focused untracked `git diff --check` | Passed: no whitespace errors. |
 
 The Grade C/D schema mapping remains deliberately open until an approved envelope mapping can preserve their required payload links. A clean isolated MySQL run remains required to verify the persisted submission outbox row. Seaf review remains pending; this task is not Done.
+
+## Isolated MySQL follow-up — 2026-10-28 (local, owner review open)
+
+- The earlier no-service limitation is superseded: DBngin MySQL was available. A dedicated disposable database, `blueprint_authority_site_event_verify_20261028`, was used; no shared or production schema was reset.
+- The full `ExecutionAppointmentLookupTest.php` passed **70 tests / 906 assertions**. The linked-RFI IR case confirms the stored outbox producer is `site-contract` `1.0.0`, while the answer relationship remains on the immutable IR source and audit.
+- A composed-schema regression caught that the Site-specific answer field violated `event-envelope/v2`'s closed workflow payload. The field was removed from the outbox; the exact relation remains available through the authorized IR read projection. The contract test now accepts the pinned payload and rejects unlisted fields.
+- Node 22 Site runtime-envelope and Site contract tests passed **35/35**; `node scripts/validate-site.mjs` passed. Scoped PHPStan (0 errors), Pint, the 22 focused web route/component tests, Next typecheck/build, changed-file Biome, and `git diff --check` passed.
+- The aggregate Contracts suite completed **409/411**; its two PL-01 accepted-evidence inventory failures remain unchanged. The temporary MySQL database was dropped and verified absent. Grade C/D payload mapping and Site owner acceptance remain open; this task is not Done.

@@ -3215,6 +3215,7 @@ export async function submitSiteInspection(
     discipline: string;
     inspectionType: "standard" | "complex";
     ncrRef?: { id: string; businessVersion: number };
+    rfiAnswerRef?: { id: string; businessVersion: number };
   },
 ) {
   return submitSiteInspectionCommand(
@@ -3255,6 +3256,15 @@ export async function submitSiteInspection(
                     recordType: "ncr",
                     recordId: value.ncrRef.id,
                     businessVersion: value.ncrRef.businessVersion,
+                  },
+                }
+              : {}),
+            ...(value.rfiAnswerRef
+              ? {
+                  rfiAnswerRef: {
+                    recordType: "site-rfi-answer",
+                    recordId: value.rfiAnswerRef.id,
+                    businessVersion: value.rfiAnswerRef.businessVersion,
                   },
                 }
               : {}),

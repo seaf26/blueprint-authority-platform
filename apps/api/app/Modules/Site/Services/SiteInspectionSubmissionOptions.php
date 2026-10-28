@@ -13,6 +13,8 @@ use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteContractorDrawingRepository;
 use App\Modules\Site\Repositories\Contracts\SiteGradeDNcrRepository;
+use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
+use Illuminate\Support\Carbon;
 
 /** Lists only sources a current Contractor engineer may use to request an inspection. */
 final readonly class SiteInspectionSubmissionOptions
@@ -25,9 +27,10 @@ final readonly class SiteInspectionSubmissionOptions
         private SiteGradeDNcrRepository $gradeDNcrs,
         private ApprovedDesignRevisionReader $designRevisions,
         private FileVersionRepository $fileVersions,
+        private SiteRfiRepository $rfis,
     ) {}
 
-    /** @return array{status:string,items:list<array<string,mixed>>,redo_ncrs:list<array<string,mixed>>} */
+    /** @return array{status:string,items:list<array<string,mixed>>,redo_ncrs:list<array<string,mixed>>,rfi_answers:list<array<string,mixed>>} */
     public function list(User $user, string $contractId): array
     {
         $account = $this->authority->customerAccountFor($user);
@@ -35,7 +38,7 @@ final readonly class SiteInspectionSubmissionOptions
         if ($account === null || $contract === null || $account->company_id !== $contract->awardedCompanyId
             || $contract->state !== 'Active' || $contract->siteActivation !== 'Available'
             || $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) === null) {
-            return ['status' => 'inaccessible', 'items' => [], 'redo_ncrs' => []];
+            return ['status' => 'inaccessible', 'items' => [], 'redo_ncrs' => [], 'rfi_answers' => []];
         }
 
         $drawingsByDiscipline = [];
@@ -105,7 +108,7 @@ final readonly class SiteInspectionSubmissionOptions
         }
 
         if (! $hasCurrentAuthority) {
-            return ['status' => 'inaccessible', 'items' => [], 'redo_ncrs' => []];
+            return ['status' => 'inaccessible', 'items' => [], 'redo_ncrs' => [], 'rfi_answers' => []];
         }
 
         $permittedWorkItemIds = array_fill_keys(array_column($items, 'id'), true);
@@ -124,7 +127,42 @@ final readonly class SiteInspectionSubmissionOptions
             ];
         }
 
-        return ['status' => 'ready', 'items' => $items, 'redo_ncrs' => $redoNcrs];
+        return ['status' => 'ready', 'items' => $items, 'redo_ncrs' => $redoNcrs, 'rfi_answers' => $this->rfiAnswerOptions($account->id, $contract->projectId, $contract->id, $contract->businessVersion)];
+    }
+
+    /** @return list<array{answerRef:array{recordType:string,recordId:string,businessVersion:int},subject:string,issuedAt:string}> */
+    private function rfiAnswerOptions(string $accountId, string $projectId, string $contractId, int $contractBusinessVersion): array
+    {
+        if (! $this->access->allows(new ScopedAccessRequest(
+            $accountId,
+            'site.rfi.read',
+            ScopedGrantScope::contract($projectId, $contractId),
+            AppointmentRequirement::None,
+            now(),
+            ['contractor-site-engineer'],
+            phase: 'Execution',
+            recordState: 'answered',
+        ))) {
+            return [];
+        }
+
+        $answers = [];
+        foreach ($this->rfis->forSubmitterInContract($projectId, $contractId, $accountId) as $rfi) {
+            if ($rfi->state !== 'answered' || (int) $rfi->contract_business_version !== $contractBusinessVersion) {
+                continue;
+            }
+            $answer = $this->rfis->answer($rfi->id);
+            if ($answer === null || $answer->issued_at === null) {
+                continue;
+            }
+            $answers[] = [
+                'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => $answer->id, 'businessVersion' => (int) $answer->business_version],
+                'subject' => $rfi->subject,
+                'issuedAt' => Carbon::parse($answer->issued_at)->toISOString(),
+            ];
+        }
+
+        return $answers;
     }
 
     private function evidenceBusinessVersion(string $evidenceRef): ?int

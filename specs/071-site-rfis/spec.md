@@ -21,7 +21,7 @@ Persist a formal, immutable Site RFI question from an authorized Contractor Site
 
 ## Physical-work impact boundary
 
-BA-E11 requires a newly created linked IR when an answer changes completed physical work, and the answer cannot itself accept inspection or payment. The existing `SubmitSiteInspection` command can create an IR only from contractor-submitted work-item, location, activity, discipline, evidence, and field-drawing facts; it does not provide a safe service-to-service creation interface for an RFI answer. This RFI slice therefore has **no physical-work-impact response path**: it must reject or leave unimplemented that branch rather than create or imply an IR. It also contains no acceptance, quantity, IPC, payment, notification, or legal-signature field.
+BA-E11 requires a newly created linked IR when an answer changes completed physical work, and the answer cannot itself accept inspection or payment. The Contractor explicitly selects the exact issued answer while submitting a new IR. The API checks that the answer belongs to an RFI submitted by the current Contractor account in the current Contract version and that the account has `site.rfi.read`; it then stores the link as immutable IR source data. The answer does not create an IR, accept work, add quantity, create an IPC, or authorize payment. The ordinary current work-item, handover, drawing, evidence and `site.ir.submit` checks still apply.
 
 ## Verified authority adapters
 
