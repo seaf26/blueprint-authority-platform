@@ -70,6 +70,14 @@ final readonly class EloquentSiteInspectionRepository implements SiteInspectionR
         return DB::table('site_inspection_grade_ab_decisions')->where('inspection_request_id', $inspectionId)->first();
     }
 
+    public function gradeDecisionOutboxMessage(string $decisionId): ?object
+    {
+        return DB::table('outbox_messages')
+            ->where('aggregate_type', 'site.inspection-grade')
+            ->where('aggregate_id', $decisionId)
+            ->first();
+    }
+
     public function acceptedQuantityForInspection(string $inspectionId): ?object
     {
         return DB::table('site_accepted_quantities')->where('inspection_request_id', $inspectionId)->first();
@@ -121,6 +129,11 @@ final readonly class EloquentSiteInspectionRepository implements SiteInspectionR
     public function gradeABCommandForUpdate(string $commandId): ?object
     {
         return DB::table('site_inspection_grade_ab_commands')->where('command_id', $commandId)->lockForUpdate()->first();
+    }
+
+    public function gradeDisputeCommandForUpdate(string $commandId): ?object
+    {
+        return DB::table('site_grade_dispute_commands')->where('command_id', $commandId)->lockForUpdate()->first();
     }
 
     public function correctionResubmissionCommandForUpdate(string $commandId): ?object
@@ -188,6 +201,16 @@ final readonly class EloquentSiteInspectionRepository implements SiteInspectionR
     public function createGradeABCommand(array $receipt): void
     {
         DB::table('site_inspection_grade_ab_commands')->insert($receipt);
+    }
+
+    public function createGradeDispute(array $dispute): void
+    {
+        DB::table('site_grade_disputes')->insert($dispute);
+    }
+
+    public function createGradeDisputeCommand(array $receipt): void
+    {
+        DB::table('site_grade_dispute_commands')->insert($receipt);
     }
 
     public function acceptedQuantityTotalForWorkItem(string $contractId, int $contractBusinessVersion, string $workItemId): string

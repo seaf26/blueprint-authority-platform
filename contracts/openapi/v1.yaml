@@ -373,6 +373,8 @@ paths:
     $ref: './phases/site.yaml#/paths/~1site~1inspection-requests~1{inspectionRequestId}~1grades'
   /api/v1/site/inspection-requests/{inspectionRequestId}/commands:resubmit-correction:
     $ref: './phases/site.yaml#/paths/~1site~1inspection-requests~1{inspectionRequestId}~1commands:resubmit-correction'
+  /api/v1/site/inspection-requests/{inspectionRequestId}/commands:dispute-grade:
+    $ref: './phases/site.yaml#/paths/~1site~1inspection-requests~1{inspectionRequestId}~1commands:dispute-grade'
   /api/v1/site/contractor-drawings:
     $ref: './phases/site.yaml#/paths/~1site~1contractor-drawings'
   /api/v1/site/contractor-drawings/{drawingId}/commands:review:

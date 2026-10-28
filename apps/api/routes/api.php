@@ -95,6 +95,7 @@ use App\Modules\Site\Http\Controllers\ReviewManualSiteNcrController;
 use App\Modules\Site\Http\Controllers\ReviseDailyProgressReportController;
 use App\Modules\Site\Http\Controllers\SubmitDailyProgressReportController;
 use App\Modules\Site\Http\Controllers\SubmitSiteContractorDrawingController;
+use App\Modules\Site\Http\Controllers\SubmitSiteGradeDisputeController;
 use App\Modules\Site\Http\Controllers\SubmitSiteInspectionController;
 use App\Modules\Site\Http\Controllers\SubmitSiteRfiController;
 use App\Modules\Site\Http\Controllers\UploadClaimedInspectionPhotoController;
@@ -330,6 +331,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('site/inspection-requests/{inspectionRequestId}/commands:resubmit-correction', ResubmitGradeCCorrectionController::class)
             ->whereUuid('inspectionRequestId')
             ->name('site.inspections.correction-resubmit');
+        Route::post('site/inspection-requests/{inspectionRequestId}/commands:dispute-grade', SubmitSiteGradeDisputeController::class)
+            ->whereUuid('inspectionRequestId')
+            ->name('site.inspections.grade-dispute');
         Route::post('site/ncrs', RaiseManualSiteNcrController::class)
             ->name('site.ncrs.raise');
         Route::get('contracts/{contractId}/site/ncrs', ListScopedSiteNcrsController::class)

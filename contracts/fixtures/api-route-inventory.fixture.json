@@ -553,6 +553,11 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/site/inspection-requests/{inspectionRequestId}/commands:dispute-grade",
+      "name": "site.inspections.grade-dispute"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/site/inspection-requests/{inspectionRequestId}/commands:resubmit-correction",
       "name": "site.inspections.correction-resubmit"
     },

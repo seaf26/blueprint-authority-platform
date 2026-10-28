@@ -26,6 +26,7 @@ use App\Modules\Site\Services\SiteInspectionEvidenceDelivery;
 use App\Modules\Site\Services\SiteManualNcrEvidenceDelivery;
 use App\Modules\Site\Services\SiteRfiAttachmentDelivery;
 use App\Modules\Site\Services\SubmitSiteContractorDrawing;
+use App\Modules\Site\Services\SubmitSiteGradeDispute;
 use App\Modules\Site\Services\SubmitSiteInspection;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -1569,6 +1570,295 @@ final class ExecutionAppointmentLookupTest extends TestCase
         DB::table('site_inspection_grade_c_decisions')->where('id', $decisionId)->update(['reason' => 'Rewritten reason']);
     }
 
+    public function test_contractor_site_manager_submits_an_immutable_grade_c_dispute_with_exact_drawing_evidence_and_idempotent_receipt(): void
+    {
+        $this->createGradeCCorrection('88000000-0000-0000-0000-000000000145', '89000000-0000-0000-0000-000000000145');
+        $this->actAsContractorSubmitter();
+        $this->grantGradeDisputeAuthority();
+        $decisionId = (string) DB::table('site_inspection_grade_c_decisions')->value('id');
+        $originalInspection = DB::table('site_inspection_requests')->where('id', '81000000-0000-0000-0000-000000000001')->first();
+        self::assertNotNull($originalInspection);
+
+        $payload = $this->gradeDisputePayload($decisionId, (int) $originalInspection->business_version);
+        $headers = ['Idempotency-Key' => 'grade-dispute-success-01'];
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/commands:dispute-grade', $payload, $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.outcome', 'committed')
+            ->assertJsonPath('data.status', 'submitted')
+            ->assertJsonPath('data.original_decision_ref.recordId', $decisionId);
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/commands:dispute-grade', $payload, $headers)
+            ->assertOk()
+            ->assertJsonPath('data.outcome', 'historical-result');
+
+        $dispute = DB::table('site_grade_disputes')->first();
+        self::assertNotNull($dispute);
+        self::assertSame($decisionId, $dispute->original_decision_id);
+        self::assertSame('C', $dispute->original_grade);
+        self::assertSame('65000000-0000-0000-0000-000000000007', $dispute->submitted_by_customer_account_id);
+        self::assertSame('submitted', $dispute->status);
+        self::assertSame('Grade C disputed because the approved drawing satisfies the work.', $dispute->reason);
+        self::assertSame('88000000-0000-0000-0000-000000000002', json_decode($dispute->evidence_refs, true, 512, JSON_THROW_ON_ERROR)[0]['fileVersionId']);
+        self::assertSame('correction-required', DB::table('site_inspection_requests')->where('id', $originalInspection->id)->value('state'));
+        self::assertSame((int) $originalInspection->business_version, (int) DB::table('site_inspection_requests')->where('id', $originalInspection->id)->value('business_version'));
+        self::assertSame(1, DB::table('site_inspection_grade_c_decisions')->where('id', $decisionId)->count());
+        self::assertSame(1, DB::table('site_grade_dispute_commands')->where('command_id', 'grade-dispute-success-01')->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $dispute->id)->where('action', 'site.ir.dispute')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $dispute->id)->where('aggregate_type', 'site.grade-dispute')->count());
+
+        $this->expectException(QueryException::class);
+        DB::table('site_grade_disputes')->where('id', $dispute->id)->update(['reason' => 'Rewritten dispute reason']);
+    }
+
+    public function test_contractor_site_manager_can_submit_a_grade_d_dispute_without_changing_its_ncr_or_rejected_inspection(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->claimSeededInspection();
+        $this->grantGradeDAuthority();
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000149', '89000000-0000-0000-0000-000000000149');
+        $this->postJson(
+            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
+            $this->gradeDPayload('88000000-0000-0000-0000-000000000149', '89000000-0000-0000-0000-000000000149'),
+            $this->gradeDHeaders('grade-d-for-dispute-01'),
+        )->assertCreated();
+        $decisionId = (string) DB::table('site_inspection_grade_d_decisions')->value('id');
+        $ncrId = (string) DB::table('site_ncrs')->value('id');
+        $this->actAsContractorSubmitter();
+        $this->grantGradeDisputeAuthority();
+
+        $this->postJson(
+            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/commands:dispute-grade',
+            $this->gradeDisputePayload($decisionId, 3),
+            ['Idempotency-Key' => 'grade-d-dispute-success-01'],
+        )->assertCreated()
+            ->assertJsonPath('data.status', 'submitted')
+            ->assertJsonPath('data.original_decision_ref.recordId', $decisionId);
+
+        self::assertSame('D', DB::table('site_grade_disputes')->value('original_grade'));
+        self::assertSame('rejected', DB::table('site_inspection_requests')->where('id', '81000000-0000-0000-0000-000000000001')->value('state'));
+        self::assertSame($ncrId, DB::table('site_ncrs')->value('id'));
+        self::assertSame(1, DB::table('site_ncrs')->count());
+    }
+
+    public function test_grade_dispute_rejects_foreign_evidence_without_creating_a_receipt_audit_or_outbox_message(): void
+    {
+        $this->createGradeCCorrection('88000000-0000-0000-0000-000000000146', '89000000-0000-0000-0000-000000000146');
+        $this->actAsContractorSubmitter();
+        $this->grantGradeDisputeAuthority();
+        $decisionId = (string) DB::table('site_inspection_grade_c_decisions')->value('id');
+        $payload = $this->gradeDisputePayload($decisionId, 3);
+        $payload['evidenceFileVersionIds'] = ['88000000-0000-0000-0000-000000000146'];
+
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/commands:dispute-grade', $payload, ['Idempotency-Key' => 'grade-dispute-foreign-evidence-01'])
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
+
+        self::assertSame(0, DB::table('site_grade_disputes')->count());
+        self::assertSame(0, DB::table('site_grade_dispute_commands')->where('command_id', 'grade-dispute-foreign-evidence-01')->count());
+        self::assertSame(0, DB::table('site_audits')->where('action', 'site.ir.dispute')->count());
+        self::assertSame(0, DB::table('outbox_messages')->where('aggregate_type', 'site.grade-dispute')->count());
+    }
+
+    public function test_grade_dispute_rejects_an_unpinned_file_version_that_only_shares_the_original_drawing_owner_scope(): void
+    {
+        $this->createGradeCCorrection('88000000-0000-0000-0000-000000000150', '89000000-0000-0000-0000-000000000150');
+        $this->actAsContractorSubmitter();
+        $this->grantGradeDisputeAuthority();
+        $unattached = (array) DB::table('controlled_file_versions')->where('file_version_id', '88000000-0000-0000-0000-000000000002')->first();
+        $unattached['id'] = 'grade-dispute-unpinned-drawing-meta';
+        $unattached['file_version_id'] = '88000000-0000-0000-0000-000000000151';
+        $unattached['file_id'] = '88000000-0000-0000-0000-000000000151';
+        $unattached['object_version_id'] = 'unattached-drawing-source-v1';
+        $unattached['checksum_sha256'] = str_repeat('f', 64);
+        DB::table('controlled_file_versions')->insert($unattached);
+        $decisionId = (string) DB::table('site_inspection_grade_c_decisions')->value('id');
+        $payload = $this->gradeDisputePayload($decisionId, 3);
+        $payload['evidenceFileVersionIds'] = ['88000000-0000-0000-0000-000000000151'];
+
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/commands:dispute-grade', $payload, ['Idempotency-Key' => 'grade-dispute-unpinned-drawing-01'])
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
+
+        self::assertSame(0, DB::table('site_grade_disputes')->count());
+        self::assertSame(0, DB::table('site_grade_dispute_commands')->where('command_id', 'grade-dispute-unpinned-drawing-01')->count());
+        self::assertSame(0, DB::table('site_audits')->where('action', 'site.ir.dispute')->count());
+        self::assertSame(0, DB::table('outbox_messages')->where('aggregate_type', 'site.grade-dispute')->count());
+    }
+
+    public function test_grade_dispute_accepts_an_exact_file_version_pinned_to_the_original_inspection_request(): void
+    {
+        $evidence = [
+            'fileVersionId' => '88000000-0000-0000-0000-000000000155',
+            'fileId' => '88000000-0000-0000-0000-000000000015',
+            'objectVersionId' => 'site-ir-evidence-v1',
+            'checksumSha256' => str_repeat('5', 64),
+            'scope' => ['projectId' => self::PROJECT_ID, 'companyId' => self::CONTRACTOR_COMPANY_ID, 'contractId' => self::CONTRACT_ID],
+            'owningBusinessVersion' => ['recordType' => 'inspection-request', 'recordId' => '81000000-0000-0000-0000-000000000001', 'businessVersion' => 1],
+        ];
+        $this->seedSubmissionEvidence('81000000-0000-0000-0000-000000000001', '88000000-0000-0000-0000-000000000155', 'grade-dispute-ir-evidence-meta');
+        $this->createGradeCCorrection('88000000-0000-0000-0000-000000000156', '89000000-0000-0000-0000-000000000156', [$evidence]);
+        $this->actAsContractorSubmitter();
+        $this->grantGradeDisputeAuthority();
+        $decisionId = (string) DB::table('site_inspection_grade_c_decisions')->value('id');
+        $payload = $this->gradeDisputePayload($decisionId, 3);
+        $payload['evidenceFileVersionIds'] = ['88000000-0000-0000-0000-000000000155'];
+
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/commands:dispute-grade', $payload, ['Idempotency-Key' => 'grade-dispute-original-ir-pin-01'])
+            ->assertCreated();
+
+        self::assertEquals($evidence, json_decode((string) DB::table('site_grade_disputes')->value('evidence_refs'), true, 512, JSON_THROW_ON_ERROR)[0]);
+    }
+
+    public function test_grade_dispute_requires_each_current_contractor_manager_grant_constraint_without_writes(): void
+    {
+        $this->createGradeCCorrection('88000000-0000-0000-0000-000000000152', '89000000-0000-0000-0000-000000000152');
+        $this->actAsContractorSubmitter();
+        $this->grantGradeDisputeAuthority();
+        $decisionId = (string) DB::table('site_inspection_grade_c_decisions')->value('id');
+        $payload = $this->gradeDisputePayload($decisionId, 3);
+        $baseGrant = [
+            'company_id' => self::CONTRACTOR_COMPANY_ID,
+            'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['site.ir.dispute'],
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => '2026-10-26 10:00:00',
+            'effective_until' => '2026-10-26 11:00:00',
+            'status' => 'active',
+            'revoked_at' => null,
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['correction-required', 'rejected']],
+        ];
+        $deniedGrants = [
+            'wrong company' => ['company_id' => self::CONSULTANT_COMPANY_ID],
+            'wrong role' => ['role_id' => 'contractor-site-engineer'],
+            'missing permission' => ['permission_ids' => ['site.ir.submit']],
+            'wrong project' => ['scope_project_id' => self::FOREIGN_CONTRACT_ID],
+            'wrong contract' => ['scope_contract_id' => self::FOREIGN_CONTRACT_ID],
+            'wrong discipline' => ['restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Architectural'], 'recordStates' => ['correction-required', 'rejected']]],
+            'expired' => ['effective_until' => '2026-10-26 09:59:59'],
+        ];
+
+        foreach ($deniedGrants as $label => $changes) {
+            ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([...$baseGrant, ...$changes]);
+            $this->postJson(
+                '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/commands:dispute-grade',
+                $payload,
+                ['Idempotency-Key' => 'grade-dispute-denied-'.str_replace(' ', '-', $label)],
+            )->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+            self::assertSame(0, DB::table('site_grade_disputes')->count());
+            self::assertSame(0, DB::table('site_grade_dispute_commands')->count());
+            self::assertSame(0, DB::table('site_audits')->where('action', 'site.ir.dispute')->count());
+            self::assertSame(0, DB::table('outbox_messages')->where('aggregate_type', 'site.grade-dispute')->count());
+        }
+    }
+
+    public function test_grade_dispute_rejects_stale_source_and_changed_retry_without_writes(): void
+    {
+        $this->createGradeCCorrection('88000000-0000-0000-0000-000000000153', '89000000-0000-0000-0000-000000000153');
+        $this->actAsContractorSubmitter();
+        $this->grantGradeDisputeAuthority();
+        $decisionId = (string) DB::table('site_inspection_grade_c_decisions')->value('id');
+        $payload = $this->gradeDisputePayload($decisionId, 3);
+
+        $stale = $payload;
+        $stale['originalDecisionRef']['recordId'] = '81000000-0000-0000-0000-000000000099';
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/commands:dispute-grade', $stale, ['Idempotency-Key' => 'grade-dispute-stale-decision-01'])
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        self::assertSame(0, DB::table('site_grade_disputes')->count());
+        self::assertSame(0, DB::table('site_grade_dispute_commands')->count());
+        self::assertSame(0, DB::table('site_audits')->where('action', 'site.ir.dispute')->count());
+        self::assertSame(0, DB::table('outbox_messages')->where('aggregate_type', 'site.grade-dispute')->count());
+
+        $headers = ['Idempotency-Key' => 'grade-dispute-retry-conflict-01'];
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/commands:dispute-grade', $payload, $headers)->assertCreated();
+        $changed = $payload;
+        $changed['reason'] = 'Changed reason under the same idempotency key.';
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/commands:dispute-grade', $changed, $headers)
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        self::assertSame(1, DB::table('site_grade_disputes')->count());
+        self::assertSame(1, DB::table('site_grade_dispute_commands')->count());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.ir.dispute')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'site.grade-dispute')->count());
+    }
+
+    public function test_grade_dispute_rolls_back_every_write_when_its_audit_or_outbox_insert_fails(): void
+    {
+        self::assertSame('mysql', DB::connection()->getDriverName(), 'This Grade dispute regression requires authoritative MySQL triggers.');
+        $this->createGradeCCorrection('88000000-0000-0000-0000-000000000154', '89000000-0000-0000-0000-000000000154');
+        $this->actAsContractorSubmitter();
+        $this->grantGradeDisputeAuthority();
+        $decisionId = (string) DB::table('site_inspection_grade_c_decisions')->value('id');
+        $payload = $this->gradeDisputePayload($decisionId, 3);
+
+        foreach ([
+            ['site_audits', 'site_grade_dispute_audit_failure', "NEW.action = 'site.ir.dispute'", 'grade-dispute-rollback-audit'],
+            ['outbox_messages', 'site_grade_dispute_outbox_failure', "NEW.aggregate_type = 'site.grade-dispute'", 'grade-dispute-rollback-outbox'],
+        ] as [$table, $trigger, $condition, $commandId]) {
+            $this->withFailingSiteInsert($table, $trigger, $condition, function () use ($payload, $commandId): void {
+                $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/commands:dispute-grade', $payload, ['Idempotency-Key' => $commandId])->assertStatus(500);
+            });
+            self::assertSame(0, DB::table('site_grade_disputes')->count());
+            self::assertSame(0, DB::table('site_grade_dispute_commands')->count());
+            self::assertSame(0, DB::table('site_audits')->where('action', 'site.ir.dispute')->count());
+            self::assertSame(0, DB::table('outbox_messages')->where('aggregate_type', 'site.grade-dispute')->count());
+        }
+    }
+
+    public function test_grade_dispute_accepts_the_original_exact_drawing_pin_after_a_later_drawing_revision(): void
+    {
+        $this->createGradeCCorrection('88000000-0000-0000-0000-000000000148', '89000000-0000-0000-0000-000000000148');
+        $this->actAsContractorSubmitter();
+        $this->grantGradeDisputeAuthority();
+        $decisionId = (string) DB::table('site_inspection_grade_c_decisions')->value('id');
+        DB::table('site_contractor_drawings')->where('id', '86000000-0000-0000-0000-000000000001')->update([
+            'business_version' => 3,
+            'record_version' => 3,
+            'updated_at' => now(),
+        ]);
+
+        $this->postJson(
+            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/commands:dispute-grade',
+            $this->gradeDisputePayload($decisionId, 3),
+            ['Idempotency-Key' => 'grade-dispute-original-drawing-pin-01'],
+        )->assertCreated();
+
+        self::assertSame(1, DB::table('site_grade_disputes')->count());
+    }
+
+    public function test_concurrent_exact_grade_dispute_retries_commit_one_immutable_dispute_audit_and_outbox_message(): void
+    {
+        $this->createGradeCCorrection('88000000-0000-0000-0000-000000000147', '89000000-0000-0000-0000-000000000147');
+        $contractor = $this->actAsContractorSubmitter();
+        $this->grantGradeDisputeAuthority();
+        $decisionId = (string) DB::table('site_inspection_grade_c_decisions')->value('id');
+        $input = [
+            'command_id' => 'grade-dispute-race-01',
+            'inspection_id' => '81000000-0000-0000-0000-000000000001',
+            'inspection_business_version' => 3,
+            'contract_id' => self::CONTRACT_ID,
+            'original_decision_id' => $decisionId,
+            'original_decision_business_version' => 1,
+            'reason' => 'The approved drawing is exact supporting evidence.',
+            'evidence_file_version_ids' => ['88000000-0000-0000-0000-000000000002'],
+        ];
+
+        $this->assertParallelCommandStatuses(
+            SubmitSiteGradeDispute::class,
+            $contractor->id,
+            $input,
+            $input,
+            'site_inspection_requests',
+            '81000000-0000-0000-0000-000000000001',
+            ['submitted', 'replayed'],
+        );
+
+        self::assertSame(1, DB::table('site_grade_disputes')->count());
+        self::assertSame(1, DB::table('site_grade_dispute_commands')->where('command_id', 'grade-dispute-race-01')->count());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.ir.dispute')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'site.grade-dispute')->count());
+    }
+
     public function test_contractor_resubmits_the_grade_c_follow_up_with_exact_pins_then_a_fresh_consultant_claims_it(): void
     {
         $correctionId = $this->createGradeCCorrection('88000000-0000-0000-0000-000000000050', '89000000-0000-0000-0000-000000000050');
@@ -2365,7 +2655,8 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertNotFound();
     }
 
-    private function seedClaimableSiteInspection(?string $contractedQuantity = null): void
+    /** @param list<array<string,mixed>>|null $evidenceRefs */
+    private function seedClaimableSiteInspection(?string $contractedQuantity = null, ?array $evidenceRefs = null): void
     {
         $ownerAccountId = '65000000-0000-0000-0000-000000000004';
         $contractorAccountId = '65000000-0000-0000-0000-000000000005';
@@ -2466,6 +2757,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'contract_work_item_id' => '85000000-0000-0000-0000-000000000001', 'site_contractor_drawing_id' => '86000000-0000-0000-0000-000000000001',
             'drawing_business_version' => 2, 'location_grid' => 'A1', 'activity' => 'Column reinforcement before pour', 'discipline' => 'Structural',
             'inspection_type' => 'standard', 'state' => 'submitted', 'submitted_by_customer_account_id' => $contractorAccountId, 'submitted_at' => '2026-10-26 10:30:00',
+            'evidence_refs' => $evidenceRefs === null ? null : json_encode($evidenceRefs, JSON_THROW_ON_ERROR),
             'due_at' => '2026-10-27 10:30:00', 'business_version' => 1, 'record_version' => 1, 'created_at' => '2026-10-26 10:30:00', 'updated_at' => '2026-10-26 10:30:00',
         ]);
     }
@@ -2546,6 +2838,15 @@ final class ExecutionAppointmentLookupTest extends TestCase
         ]);
     }
 
+    private function grantGradeDisputeAuthority(): void
+    {
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['site.ir.dispute'],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['correction-required', 'rejected']],
+        ]);
+    }
+
     private function grantDailyReportSubmissionAuthority(): void
     {
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
@@ -2554,9 +2855,10 @@ final class ExecutionAppointmentLookupTest extends TestCase
         ]);
     }
 
-    private function createGradeCCorrection(string $photoFileVersionId, string $photoEvidenceId): string
+    /** @param list<array<string,mixed>>|null $evidenceRefs */
+    private function createGradeCCorrection(string $photoFileVersionId, string $photoEvidenceId, ?array $evidenceRefs = null): string
     {
-        $this->seedClaimableSiteInspection();
+        $this->seedClaimableSiteInspection(null, $evidenceRefs);
         $this->claimSeededInspection();
         $this->grantGradeCAuthority();
         $this->seedConsultantInspectionPhoto($photoFileVersionId, $photoEvidenceId);
@@ -2631,6 +2933,18 @@ final class ExecutionAppointmentLookupTest extends TestCase
     private function gradeDHeaders(string $commandId): array
     {
         return ['Idempotency-Key' => $commandId, 'If-Match' => '"2"'];
+    }
+
+    /** @return array<string,mixed> */
+    private function gradeDisputePayload(string $decisionId, int $inspectionBusinessVersion): array
+    {
+        return [
+            'target' => ['recordType' => 'inspection-request', 'recordId' => '81000000-0000-0000-0000-000000000001', 'businessVersion' => $inspectionBusinessVersion],
+            'contractId' => self::CONTRACT_ID,
+            'originalDecisionRef' => ['recordType' => 'inspection-grade', 'recordId' => $decisionId, 'businessVersion' => 1],
+            'reason' => 'Grade C disputed because the approved drawing satisfies the work.',
+            'evidenceFileVersionIds' => ['88000000-0000-0000-0000-000000000002'],
+        ];
     }
 
     /** @return array<string,mixed> */

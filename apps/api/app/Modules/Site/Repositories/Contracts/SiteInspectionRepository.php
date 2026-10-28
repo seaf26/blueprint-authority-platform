@@ -27,6 +27,9 @@ interface SiteInspectionRepository
 
     public function gradeABDecisionForInspection(string $inspectionId): ?object;
 
+    /** Immutable Site event emitted with one Grade C/D decision. */
+    public function gradeDecisionOutboxMessage(string $decisionId): ?object;
+
     public function acceptedQuantityForInspection(string $inspectionId): ?object;
 
     public function ncrForInspection(string $inspectionId): ?object;
@@ -45,6 +48,8 @@ interface SiteInspectionRepository
     public function gradeDCommandForUpdate(string $commandId): ?object;
 
     public function gradeABCommandForUpdate(string $commandId): ?object;
+
+    public function gradeDisputeCommandForUpdate(string $commandId): ?object;
 
     public function correctionResubmissionCommandForUpdate(string $commandId): ?object;
 
@@ -81,6 +86,12 @@ interface SiteInspectionRepository
 
     /** @param array<string,mixed> $receipt */
     public function createGradeABCommand(array $receipt): void;
+
+    /** @param array<string,mixed> $dispute */
+    public function createGradeDispute(array $dispute): void;
+
+    /** @param array<string,mixed> $receipt */
+    public function createGradeDisputeCommand(array $receipt): void;
 
     public function acceptedQuantityTotalForWorkItem(string $contractId, int $contractBusinessVersion, string $workItemId): string;
 
