@@ -2,12 +2,17 @@
 
 namespace Tests\Feature\Subscriptions;
 
+use App\Models\User;
+use App\Modules\CompanySubscriptions\Services\CompanySubscriptionReadProjectionCache;
 use App\Modules\CompanySubscriptions\Services\PaymobTransactionHmacVerifier;
 use App\Modules\CompanySubscriptions\Services\ProcessPaymobSubscriptionCallback;
+use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Laravel\Passport\Passport;
 use Tests\TestCase;
 
 final class CompanySubscriptionCallbackTest extends TestCase
@@ -122,6 +127,46 @@ final class CompanySubscriptionCallbackTest extends TestCase
         $period = DB::table('company_subscription_periods')->first();
         self::assertSame('2026-10-27 00:00:00', $period->starts_at);
         self::assertSame('2026-11-27 00:00:00', $period->ends_at);
+    }
+
+    public function test_verified_success_invalidates_company_subscription_read_projection(): void
+    {
+        config(['cache.stores.redis' => ['driver' => 'array', 'serialize' => false]]);
+        Cache::forgetDriver('redis');
+        DB::table('customer_accounts')->where('id', '8c000000-0000-0000-0000-000000000006')
+            ->update(['company_capabilities' => json_encode(['COMPANY_BILLING_ADMINISTRATOR'], JSON_THROW_ON_ERROR)]);
+        $user = User::factory()->create();
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => '8c000000-0000-0000-0000-000000000006',
+            'user_id' => $user->id,
+        ]);
+        Passport::actingAs($user);
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $this->getJson('/api/v1/billing/subscription')
+            ->assertOk()
+            ->assertJsonPath('data.state', 'pending');
+        self::assertGreaterThan(0, $this->queriesForTable('company_subscriptions'));
+
+        DB::flushQueryLog();
+        $this->getJson('/api/v1/billing/subscription')
+            ->assertOk()
+            ->assertJsonPath('data.state', 'pending');
+        self::assertGreaterThan(0, $this->queriesForTable('company_subscriptions'), 'The current subscription source version remains MySQL-authoritative.');
+        self::assertSame(0, $this->queriesForTable('platform_plan_versions'), 'A cache hit should avoid the joined plan and current-period projection query.');
+        self::assertSame(0, $this->queriesForTable('company_subscription_periods'));
+
+        self::assertSame('activated', app(ProcessPaymobSubscriptionCallback::class)->execute($this->makeCallback())['status']);
+        self::assertNull(app(CompanySubscriptionReadProjectionCache::class)
+            ->get('8c000000-0000-0000-0000-000000000006', self::COMPANY, 1, self::SUBSCRIPTION.':1:'.self::PLAN_VERSION, ['COMPANY_BILLING_ADMINISTRATOR']));
+
+        DB::flushQueryLog();
+        $this->getJson('/api/v1/billing/subscription')
+            ->assertOk()
+            ->assertJsonPath('data.state', 'active')
+            ->assertJsonPath('data.current_period.state', 'verified');
+        self::assertGreaterThan(0, $this->queriesForTable('platform_plan_versions'), 'A verified activation must refresh the detailed read projection.');
     }
 
     public function test_exact_callback_retry_does_not_duplicate_the_period_or_ledger_entry(): void
@@ -298,5 +343,10 @@ final class CompanySubscriptionCallbackTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ];
+    }
+
+    private function queriesForTable(string $table): int
+    {
+        return count(array_filter(DB::getQueryLog(), static fn (array $query): bool => str_contains(strtolower($query['query']), strtolower($table))));
     }
 }

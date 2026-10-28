@@ -9,6 +9,7 @@ use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\Projects\Models\Project;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
@@ -130,6 +131,35 @@ final class ReadCompanySubscriptionTest extends TestCase
             ->assertJsonPath('data.current_period.id', self::PERIOD_ID)
             ->assertJsonMissingPath('data.company_id')
             ->assertJsonMissingPath('data.storage_locator');
+    }
+
+    public function test_billing_read_falls_back_to_mysql_when_redis_is_unavailable(): void
+    {
+        config(['database.redis.cache.port' => 1, 'database.redis.cache.timeout' => 0.01]);
+        Cache::forgetDriver('redis');
+        Passport::actingAs($this->billingUser);
+
+        $this->getJson('/api/v1/billing/subscription')
+            ->assertOk()
+            ->assertJsonPath('data.subscription_id', self::SUBSCRIPTION_ID)
+            ->assertJsonPath('data.accepted_plan.id', self::PLAN_VERSION_ID);
+    }
+
+    public function test_current_billing_authority_is_rechecked_before_using_a_cached_projection(): void
+    {
+        config(['cache.stores.redis' => ['driver' => 'array', 'serialize' => false]]);
+        Cache::forgetDriver('redis');
+        Passport::actingAs($this->billingUser);
+
+        $this->getJson('/api/v1/billing/subscription')->assertOk();
+        DB::table('customer_accounts')->where('id', self::ACCOUNT_A)->update([
+            'company_capabilities' => json_encode([], JSON_THROW_ON_ERROR),
+            'record_version' => 2,
+        ]);
+
+        $this->getJson('/api/v1/billing/subscription')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'SUBSCRIPTION_NOT_FOUND');
     }
 
     public function test_billing_administrator_capability_does_not_grant_project_read(): void

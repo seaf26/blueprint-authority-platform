@@ -9,6 +9,22 @@ use JsonException;
 
 final readonly class EloquentCompanySubscriptionReadRepository implements CompanySubscriptionReadRepository
 {
+    public function currentAcceptedProjectionVersionForCompany(string $companyId): ?string
+    {
+        $subscription = DB::table('company_subscriptions as subscription')
+            ->join('company_subscription_acceptances as acceptance', static function ($join): void {
+                $join->on('acceptance.company_subscription_id', '=', 'subscription.id')
+                    ->on('acceptance.platform_plan_version_id', '=', 'subscription.current_plan_version_id');
+            })
+            ->where('subscription.company_id', $companyId)
+            ->orderByDesc('subscription.created_at')
+            ->first(['subscription.id', 'subscription.record_version', 'subscription.current_plan_version_id']);
+
+        return $subscription === null
+            ? null
+            : implode(':', [$subscription->id, (string) $subscription->record_version, $subscription->current_plan_version_id]);
+    }
+
     /** @return array<string,mixed>|null */
     public function currentAcceptedForCompany(string $companyId): ?array
     {

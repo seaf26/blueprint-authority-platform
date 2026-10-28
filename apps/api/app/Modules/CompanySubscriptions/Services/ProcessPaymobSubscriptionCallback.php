@@ -12,6 +12,7 @@ final readonly class ProcessPaymobSubscriptionCallback
     public function __construct(
         private PaymobTransactionHmacVerifier $verifier,
         private CompanySubscriptionProviderCallbackRepository $callbacks,
+        private CompanySubscriptionReadProjectionCache $readProjections,
     ) {}
 
     /**
@@ -32,8 +33,9 @@ final readonly class ProcessPaymobSubscriptionCallback
         $occurredAt = CarbonImmutable::now('UTC');
         $payloadDigest = hash('sha256', strtolower((string) $payload['hmac']));
 
+        $activatedCompanyId = null;
         try {
-            return $this->callbacks->transaction(function () use ($transaction, $transactionId, $orderReference, $occurredAt, $payloadDigest): array {
+            $result = $this->callbacks->transaction(function () use ($transaction, $transactionId, $orderReference, $occurredAt, $payloadDigest, &$activatedCompanyId): array {
                 if ($this->callbacks->hasExactCallback('paymob', $transactionId, $payloadDigest)) {
                     return ['status' => 'duplicate'];
                 }
@@ -120,6 +122,7 @@ final readonly class ProcessPaymobSubscriptionCallback
                     'updated_at' => $occurredAt,
                 ]);
                 $this->callbacks->activateSubscription($subscription->id, $occurredAt);
+                $activatedCompanyId = $checkout->company_id;
 
                 return ['status' => 'activated'];
             });
@@ -129,6 +132,12 @@ final readonly class ProcessPaymobSubscriptionCallback
             }
             throw $exception;
         }
+
+        if ($result['status'] === 'activated' && $activatedCompanyId !== null) {
+            $this->readProjections->invalidateCompany((string) $activatedCompanyId);
+        }
+
+        return $result;
     }
 
     /** @param array<string, mixed> $transaction */
