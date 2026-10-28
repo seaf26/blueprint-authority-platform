@@ -37,3 +37,19 @@ API feature tests use SQLite. MySQL behavior and the grant migration were not ve
 - MySQL-backed migration and concurrency verification remains outstanding.
 - This does not add grant-issuance HTTP endpoints, identity approval flows, or dashboard integration.
 - Lifecycle codes still come from owning records; unresolved business choices remain outside this slice.
+
+## P1 repair checkpoint — 2026-10-28
+
+Repair commit: `027dbd645f4b8ef113fc4c1d2def6fd004cf996d` (`fix(identity): enforce nominator authority and immutable history`). This checkpoint records the repair verification only; it does not alter accepted-evidence pins or mark any story accepted.
+
+| Check | Exact result |
+| --- | --- |
+| Pre-repair MySQL regression | 9 tests: 6 passed, 3 failed — an active unprivileged nominator could issue a grant, and direct history UPDATE and DELETE both succeeded |
+| Focused mutation authorization test after repair | 10 tests, 43 assertions passed |
+| Focused mutation authorization plus scoped access tests | 23 tests, 77 assertions passed |
+| DBngin MySQL migration inspection | `2026_10_28_140000_add_scoped_grant_mutation_authority_guards` recorded; `scoped_access_grant_histories_immutable_update` and `scoped_access_grant_histories_immutable_delete` present |
+| Pint format check | Passed |
+| PHPStan | Passed, 0 errors |
+| `git diff --check` | Passed |
+
+The nomination fact now requires the accepted nominator to be active in the target company and to hold a current, active `nominate-own-staff` capability for that company. The MySQL history triggers reject updates and deletes while the same focused tests prove legitimate insert-on-issue still works. The repair adds no mutation route, seed user or grant, and does not run bootstrap.
