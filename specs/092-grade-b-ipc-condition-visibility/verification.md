@@ -109,6 +109,17 @@ Passed: foundation suite 128 tests; Next typecheck; Biome lint (13 existing warn
 - No evidence storage locator is returned by the API queue, BFF projection, or dashboard.
 - `git diff --check` passed after the final local documentation update.
 
+## Independent verification — 2026-10-28
+
+Verified commit `ca069576ca25d14def9595420078ccb03dd6c4b3` on `feature/grade-b-condition-warnings` against BA-E05 AC3.
+
+- Isolated DBngin MySQL: Grade B QS-to-RE non-blocking certification and queue scope/denial checks passed, 4 tests / 29 assertions; disposable schemas were removed.
+- Web BFF/data and QS/RE queue tests: 112/112 passed, including malformed-condition fail-closed behavior and storage-locator stripping.
+- Payments contract tests: 26/26; phase integration and all-nine-document OpenAPI lint passed. The only warning is the existing aggregate health 4xx documentation warning.
+- Pint and PHPStan passed. With Node 22, typecheck, Biome lint, and production build passed. `git diff --check` passed.
+- Review found no confirmed defect or scope leak. No browser walkthrough was run. The full API feature-file command exceeded its 30-second command window; the verifier reran the targeted new-flow and scoped-access cases instead.
+- No verification edits or additional commits were needed. Owner acceptance remains open; no push, merge, or deployment occurred.
+
 ## Remaining dependencies
 
 - BA-E05 AC4 is still owner-blocked: define the correction-evidence submitter, accountable reviewer, closure authority, closure evidence requirements, and whether closure requires another inspection.

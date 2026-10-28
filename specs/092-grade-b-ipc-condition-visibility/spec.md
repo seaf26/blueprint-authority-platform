@@ -4,7 +4,7 @@
 
 - **Task:** E-05 / local 092 — retain the existing immutable Grade B condition through authorized IPC review queues.
 - **Base revision:** `ad321e4217541c4f0f15339672fb5470d1018fa1`.
-- **Branch:** `feature/grade-b-ipc-warnings`.
+- **Branch:** `feature/grade-b-condition-warnings`.
 - **Owned files:** Payments API queue repositories/services/tests; Payments OpenAPI schemas and contract tests; authenticated Payments BFF parsing/types/routes; existing QS/RE queue presentation and tests; this spec and its verification record.
 - **Required authority:** BA-E05 AC3, [Notion story](https://app.notion.com/p/400364308dec81d8bf76f4cce19fb97d); `specs/084-payment-claim-runtime`; `specs/086-payment-qs-quantity-certification`; `specs/088-payment-qs-certification-dashboard`; `specs/093-payment-re-certification-clock`; `contracts/openapi/phases/payments-closeout.yaml`.
 - **Dependencies:** the Payments-owned immutable `payment_ipc_claim_lines.condition_snapshot` already written from a current Grade B Site source. No Site table is changed or written by this task.
