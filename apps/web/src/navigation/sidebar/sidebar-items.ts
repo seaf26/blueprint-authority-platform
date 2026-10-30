@@ -74,6 +74,12 @@ export const sidebarItems: NavGroup[] = [
         icon: ClipboardList,
       },
       {
+        id: "tender-technical-reviews",
+        title: "Technical bid review",
+        url: "/dashboard/tenders/technical-review",
+        icon: ClipboardCheck,
+      },
+      {
         id: "tender-openings",
         title: "Tender openings",
         url: "/dashboard/tenders/openings",

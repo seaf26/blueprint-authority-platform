@@ -1396,6 +1396,21 @@ export async function myTenderEvaluations(handle: string) {
   });
 }
 
+export async function myTenderTechnicalReviews(handle: string) {
+  return loadMyTenderEvaluations(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestMyTenderEvaluations: async (accessToken) =>
+      fetch(new URL("/api/v1/tenders/my-technical-review-tenders", required("IDENTITY_API_BASE_URL")), {
+        method: "GET",
+        cache: "no-store",
+        redirect: "error",
+        headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+      }),
+  });
+}
+
 export async function myTenderOpenings(handle: string) {
   return loadMyTenderOpenings(handle, {
     getSessionCredentials,

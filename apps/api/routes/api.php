@@ -135,6 +135,7 @@ use App\Modules\Tender\Http\Controllers\ListActiveTenderWorkFieldsController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderEvaluationsController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderOpeningsController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderRegistrationsController;
+use App\Modules\Tender\Http\Controllers\ListMyTenderTechnicalReviewsController;
 use App\Modules\Tender\Http\Controllers\ListTenderClarificationsController;
 use App\Modules\Tender\Http\Controllers\ListTenderSetupWorkFieldsController;
 use App\Modules\Tender\Http\Controllers\PublishTenderAddendumController;
@@ -203,6 +204,7 @@ Route::prefix('v1')->group(function (): void {
         Route::put('projects/{projectId}/tender-work-fields/{workFieldId}/criteria-active-version', ActivateTenderCriteriaVersionController::class)
             ->whereUuid('projectId')->whereUuid('workFieldId')->name('tender.criteria-versions.activate');
         Route::get('tenders/my-evaluation-tenders', ListMyTenderEvaluationsController::class)->name('tender.prequalification.my-evaluations');
+        Route::get('tenders/my-technical-review-tenders', ListMyTenderTechnicalReviewsController::class)->name('tender.technical-review.index');
         Route::get('tenders/{tenderId}/prequalification/evaluation', ReadTenderEvaluationQueueController::class)
             ->whereUuid('tenderId')
             ->name('tender.prequalification.evaluation-queue');
