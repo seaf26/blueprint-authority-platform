@@ -298,6 +298,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/committee-clarifications/mine",
+      "name": "tender.bidder-clarifications.mine"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/tenders/{tenderId}/documents",
       "name": "tender.documents.show"
     },
@@ -668,8 +673,18 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/bid-revisions",
+      "name": "tender.bids.revise"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/bids/draft/evidence",
       "name": "tender.bids.evidence.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/committee-clarifications",
+      "name": "tender.bidder-clarifications.request"
     },
     {
       "method": "POST",
@@ -683,6 +698,11 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/commands:extend-deadline",
+      "name": "tender.deadline.extend"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/commands:register",
       "name": "tender.registration.store"
     },
@@ -690,6 +710,21 @@
       "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/commands:submit-sealed-bid",
       "name": "tender.bids.submit"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/committee-clarifications/{requestId}/responses",
+      "name": "tender.bidder-clarifications.responses.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/evaluation-configurations",
+      "name": "tender.evaluation.configure"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/evaluation-configurations/commands:amend",
+      "name": "tender.evaluation.criteria-amend"
     },
     {
       "method": "POST",

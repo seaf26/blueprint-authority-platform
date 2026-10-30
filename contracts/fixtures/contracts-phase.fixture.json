@@ -130,6 +130,29 @@
           "recordType": "site-handover",
           "recordId": "70000000-0000-0000-0000-000000000001",
           "businessVersion": 1
+        },
+        "tenderAwardHandoff": {
+          "tender_id": "61000000-0000-0000-0000-000000000001",
+          "package_version": 4,
+          "bid_id": "64000000-0000-0000-0000-000000000001",
+          "bid_version": 3,
+          "option_type": "alternative",
+          "alternative_id": "65000000-0000-0000-0000-000000000001",
+          "alternative_version": 1,
+          "base_bid_version": 3,
+          "base_scope_ref": {
+            "recordType": "tender.bid-scope",
+            "recordId": "66000000-0000-0000-0000-000000000001",
+            "businessVersion": 3
+          },
+          "team_members": [
+            {
+              "member_id": "67000000-0000-0000-0000-000000000001",
+              "team_version": 2,
+              "cv_file_version_id": "68000000-0000-0000-0000-000000000001",
+              "cv_version": 1
+            }
+          ]
         }
       },
       {
@@ -281,6 +304,32 @@
         },
         "recordedDifferences": [],
         "completionDate": "2027-08-01"
+      }
+    ],
+    "tenderAwardHandoffs": [
+      {
+        "contractId": "50000000-0000-0000-0000-000000000001",
+        "tenderId": "61000000-0000-0000-0000-000000000001",
+        "packageVersion": 4,
+        "bidId": "64000000-0000-0000-0000-000000000001",
+        "bidVersion": 3,
+        "optionType": "alternative",
+        "alternativeId": "65000000-0000-0000-0000-000000000001",
+        "alternativeVersion": 1,
+        "baseBidVersion": 3,
+        "baseScopeRef": {
+          "recordType": "tender.bid-scope",
+          "recordId": "66000000-0000-0000-0000-000000000001",
+          "businessVersion": 3
+        },
+        "teamMembers": [
+          {
+            "memberId": "67000000-0000-0000-0000-000000000001",
+            "teamVersion": 2,
+            "cvFileVersionId": "68000000-0000-0000-0000-000000000001",
+            "cvVersion": 1
+          }
+        ]
       }
     ],
     "loaAcceptances": [

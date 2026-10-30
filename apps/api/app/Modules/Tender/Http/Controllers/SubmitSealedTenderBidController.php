@@ -12,7 +12,7 @@ final class SubmitSealedTenderBidController extends Controller
 {
     public function __invoke(Request $request, string $tenderId, SubmitSealedTenderBid $service): JsonResponse
     {
-        $allowed = ['expected_concurrency_version', 'business_version', 'technical_file_version_id', 'financial_envelope_id'];
+        $allowed = ['expected_concurrency_version', 'business_version', 'technical_file_version_id', 'financial_envelope_id', 'team_members'];
         if (array_diff(array_keys($request->all()), $allowed) !== []) {
             return $this->error('INVALID_REQUEST', 'Only declared sealed-bid fields are accepted.', 422);
         }
@@ -21,6 +21,13 @@ final class SubmitSealedTenderBidController extends Controller
             'business_version' => ['required', 'integer', 'min:1'],
             'technical_file_version_id' => ['required', 'uuid'],
             'financial_envelope_id' => ['required', 'uuid', 'different:technical_file_version_id'],
+            'team_members' => ['sometimes', 'array', 'max:100'],
+            'team_members.*' => ['required', 'array:member_id,name,role,cv_file_version_id,cv_version'],
+            'team_members.*.member_id' => ['required', 'uuid', 'distinct'],
+            'team_members.*.name' => ['required', 'string', 'min:1', 'max:240'],
+            'team_members.*.role' => ['required', 'string', 'min:1', 'max:120'],
+            'team_members.*.cv_file_version_id' => ['required', 'uuid', 'distinct'],
+            'team_members.*.cv_version' => ['required', 'integer', 'min:1'],
         ]);
         $user = $request->user();
         $commandId = $request->header('Idempotency-Key');

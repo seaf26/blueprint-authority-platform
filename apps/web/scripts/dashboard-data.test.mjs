@@ -48,6 +48,7 @@ import {
   loadSiteRfiSubmissionOptions,
   loadTenderAddendumWorkspace,
   loadTenderClarifications,
+  loadTenderCommitteeClarifications,
   loadTenderEvaluationQueue,
   loadTenderOpeningWorkspace,
   loadTenderPrequalification,
@@ -74,6 +75,7 @@ import {
   submitSiteInspection,
   submitSiteRfiQuestion,
   submitTenderClarification,
+  submitTenderCommitteeClarificationResponse,
   submitTenderPrequalification,
   submitTenderSetupCommand,
   uploadContractSiteHandoverAttachment,
@@ -1366,6 +1368,51 @@ test("loads only exact issued Tender document references and excludes private ev
   });
 });
 
+test("loads bidder-scoped committee clarification history without private dispatch fields", async () => {
+  const requestId = "00000000-0000-4000-8000-000000000221";
+  const responseId = "00000000-0000-4000-8000-000000000222";
+  const result = await loadTenderCommitteeClarifications(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestTenderCommitteeClarifications: async (token, id) => {
+        assert.equal(token, "server-access-token");
+        assert.equal(id, tenderId);
+        return projectsResponse(200, {
+          data: [{
+            request_id: requestId,
+            bid_id: fileVersionId,
+            bid_version: 2,
+            package_version: 3,
+            content: "Clarify your delivery sequence.",
+            response_deadline: null,
+            requested_at: "2029-01-01T00:00:00Z",
+            correlation_token: "private-token",
+            recipient: "private@example.test",
+            responses: [{ response_id: responseId, response_number: 1, response_text: "We will submit a schedule.", submitted_at: "2029-01-02T00:00:00Z" }],
+          }],
+        });
+      },
+    },
+    tenderId,
+  );
+  assert.deepEqual(result, {
+    status: "ready",
+    requests: [{
+      requestId,
+      bidId: fileVersionId,
+      bidVersion: 2,
+      packageVersion: 3,
+      content: "Clarify your delivery sequence.",
+      responseDeadline: null,
+      requestedAt: "2029-01-01T00:00:00Z",
+      responses: [{ responseId, responseNumber: 1, responseText: "We will submit a schedule.", submittedAt: "2029-01-02T00:00:00Z" }],
+    }],
+  });
+});
+
 test("loads a scoped Tender clarification inbox for a bidder or appointed Project Director and conceals invalid access", async () => {
   const bidder = await loadTenderClarifications(
     "opaque-session",
@@ -1700,6 +1747,27 @@ test("submits one exact Tender clarification through the current BFF session and
     },
   );
   assert.deepEqual(result, { status: "submitted", clarificationId: tenderId });
+});
+
+test("submits a committee clarification response with the current authenticated session", async () => {
+  const requestId = "00000000-0000-4000-8000-000000000223";
+  const result = await submitTenderCommitteeClarificationResponse(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestSubmitTenderCommitteeClarificationResponse: async (token, input) => {
+        assert.equal(token, "server-access-token");
+        assert.equal(input.requestId, requestId);
+        assert.equal(input.responseText, "The sequence is attached in our programme.");
+        assert.equal(input.commandId, "committee-reply-001");
+        return new Response(JSON.stringify({ data: { status: "submitted", response_id: fileVersionId } }), { status: 201 });
+      },
+    },
+    { tenderId, requestId, commandId: "committee-reply-001", responseText: "The sequence is attached in our programme." },
+  );
+  assert.deepEqual(result, { status: "submitted", responseId: fileVersionId });
 });
 
 test("answers a Tender clarification through the current BFF session with exact versions", async () => {

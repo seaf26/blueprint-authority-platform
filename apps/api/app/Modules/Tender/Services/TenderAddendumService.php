@@ -54,8 +54,8 @@ final readonly class TenderAddendumService
                 || (int) $package['business_version'] !== $input['business_version']) {
                 return ['status' => 'stale'];
             }
-            $configuration = DB::table('tender_prequalification_configurations')->where('tender_package_id', $tenderId)->first(['bid_deadline']);
-            if ($configuration === null || $configuration->bid_deadline === null || now()->greaterThanOrEqualTo($configuration->bid_deadline)) {
+            $deadline = $this->addenda->bidDeadline($tenderId);
+            if ($deadline === null || now()->greaterThanOrEqualTo($deadline)) {
                 return ['status' => 'window-closed'];
             }
             $clarification = $this->addenda->clarificationForUpdate($input['source_clarification_id'], $tenderId);
@@ -86,6 +86,8 @@ final readonly class TenderAddendumService
                 }
             }
             $number = $this->addenda->nextNumberForUpdate($tenderId);
+            $audienceCompanyIds = DB::table('tender_registrations')->where('tender_package_id', $tenderId)
+                ->where('state', 'registered')->orderBy('company_id')->pluck('company_id')->all();
 
             return ['status' => 'published', 'record' => $this->addenda->issue([
                 'command_id' => $input['command_id'], 'fingerprint' => $fingerprint, 'tender_id' => $tenderId,
@@ -93,6 +95,7 @@ final readonly class TenderAddendumService
                 'role_reference' => $roles[0], 'number' => $number, 'package_business_version' => (int) $package['business_version'],
                 'clarification_id' => $input['source_clarification_id'], 'response_id' => $response['id'],
                 'response_version' => (int) $response['response_version'],
+                'audience_company_ids' => $audienceCompanyIds,
             ], array_values($fileVersions))];
         });
     }
@@ -141,8 +144,8 @@ final readonly class TenderAddendumService
                 || (int) $addendum['business_version'] !== $input['addendum_version']) {
                 return ['status' => 'stale'];
             }
-            $configuration = DB::table('tender_prequalification_configurations')->where('tender_package_id', $tenderId)->first(['bid_deadline']);
-            if ($configuration === null || $configuration->bid_deadline === null || now()->greaterThanOrEqualTo($configuration->bid_deadline)) {
+            $deadline = $this->addenda->bidDeadline($tenderId);
+            if ($deadline === null || now()->greaterThanOrEqualTo($deadline)) {
                 return ['status' => 'window-closed'];
             }
             if ($this->addenda->acknowledgementForCompany($addendum['id'], $actor->company_id) !== null) {

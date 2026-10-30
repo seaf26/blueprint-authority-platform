@@ -117,14 +117,18 @@ use App\Modules\Site\Http\Controllers\UploadSiteRfiQuestionAttachmentController;
 use App\Modules\Site\Http\Controllers\UploadSiteTeamMemberCvController;
 use App\Modules\Tender\Http\Controllers\AcknowledgeTenderAddendumController;
 use App\Modules\Tender\Http\Controllers\ActivateTenderCriteriaVersionController;
+use App\Modules\Tender\Http\Controllers\AmendTenderEvaluationCriteriaController;
 use App\Modules\Tender\Http\Controllers\AnswerTenderClarificationController;
 use App\Modules\Tender\Http\Controllers\CheckInTenderOpeningController;
+use App\Modules\Tender\Http\Controllers\ConfigureTenderEvaluationController;
 use App\Modules\Tender\Http\Controllers\ConfigureTenderOpeningController;
+use App\Modules\Tender\Http\Controllers\CreateTenderCommitteeClarificationRequestController;
 use App\Modules\Tender\Http\Controllers\CreateTenderCriteriaVersionController;
 use App\Modules\Tender\Http\Controllers\CreateTenderWorkFieldController;
 use App\Modules\Tender\Http\Controllers\DownloadIssuedTenderDocumentController;
 use App\Modules\Tender\Http\Controllers\DownloadTenderPrequalificationEvidenceController;
 use App\Modules\Tender\Http\Controllers\EvaluateTenderPrequalificationController;
+use App\Modules\Tender\Http\Controllers\ExtendTenderDeadlineController;
 use App\Modules\Tender\Http\Controllers\ListActiveTenderWorkFieldsController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderEvaluationsController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderOpeningsController;
@@ -135,6 +139,7 @@ use App\Modules\Tender\Http\Controllers\PublishTenderAddendumController;
 use App\Modules\Tender\Http\Controllers\PublishTenderPackageController;
 use App\Modules\Tender\Http\Controllers\ReadIssuedTenderDocumentsController;
 use App\Modules\Tender\Http\Controllers\ReadMySealedTenderBidController;
+use App\Modules\Tender\Http\Controllers\ReadMyTenderCommitteeClarificationsController;
 use App\Modules\Tender\Http\Controllers\ReadTenderAddendumWorkspaceController;
 use App\Modules\Tender\Http\Controllers\ReadTenderClarificationController;
 use App\Modules\Tender\Http\Controllers\ReadTenderEvaluationQueueController;
@@ -142,8 +147,10 @@ use App\Modules\Tender\Http\Controllers\ReadTenderOpeningWorkspaceController;
 use App\Modules\Tender\Http\Controllers\ReadTenderPrequalificationController;
 use App\Modules\Tender\Http\Controllers\ReadTenderSetupCriteriaVersionsController;
 use App\Modules\Tender\Http\Controllers\RegisterTenderInterestController;
+use App\Modules\Tender\Http\Controllers\ReviseSealedTenderBidController;
 use App\Modules\Tender\Http\Controllers\SubmitSealedTenderBidController;
 use App\Modules\Tender\Http\Controllers\SubmitTenderClarificationController;
+use App\Modules\Tender\Http\Controllers\SubmitTenderCommitteeClarificationResponseController;
 use App\Modules\Tender\Http\Controllers\SubmitTenderPrequalificationController;
 use App\Modules\Tender\Http\Controllers\UpdateTenderWorkFieldController;
 use App\Modules\Tender\Http\Controllers\UploadSealedTenderBidEvidenceController;
@@ -231,12 +238,6 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}/site/inspections/queue', ListSiteInspectionQueueController::class)
             ->whereUuid('contractId')
             ->name('site.inspections.queue');
-        Route::get('contracts/{contractId}/site/my-inspection-requests', ListMySiteInspectionRequestsController::class)
-            ->whereUuid('contractId')
-            ->name('site.inspections.mine');
-        Route::get('contracts/{contractId}/site/meeting-minutes', ListScopedSiteMeetingMinutesController::class)
-            ->whereUuid('contractId')
-            ->name('site.meeting-minutes.history');
         Route::get('contracts/{contractId}/site/team-changes', ListSiteTeamChangesController::class)
             ->whereUuid('contractId')->name('site.team-changes.list');
         Route::get('contracts/{contractId}/site/team-changes/{changeId}/cv', DownloadSiteTeamMemberCvController::class)
@@ -249,6 +250,12 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('changeId')->name('site.team-changes.review');
         Route::post('contracts/{contractId}/site/team-members/{memberId}/commands:commence', RecordSiteTeamMemberCommencementController::class)
             ->whereUuid('contractId')->whereUuid('memberId')->name('site.team-members.commence');
+        Route::get('contracts/{contractId}/site/my-inspection-requests', ListMySiteInspectionRequestsController::class)
+            ->whereUuid('contractId')
+            ->name('site.inspections.mine');
+        Route::get('contracts/{contractId}/site/meeting-minutes', ListScopedSiteMeetingMinutesController::class)
+            ->whereUuid('contractId')
+            ->name('site.meeting-minutes.history');
         Route::get('contracts/{contractId}/site/inspections/{inspectionId}/evidence/{fileVersionId}', DownloadSiteInspectionEvidenceController::class)
             ->whereUuid('contractId')->whereUuid('inspectionId')->whereUuid('fileVersionId')
             ->name('site.inspections.evidence.download');
@@ -567,6 +574,20 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('tenderId')->whereNumber('addendumNumber')->name('tender.addenda.acknowledge');
         Route::post('tenders/{tenderId}/commands:submit-sealed-bid', SubmitSealedTenderBidController::class)
             ->whereUuid('tenderId')->name('tender.bids.submit');
+        Route::post('tenders/{tenderId}/evaluation-configurations', ConfigureTenderEvaluationController::class)
+            ->whereUuid('tenderId')->name('tender.evaluation.configure');
+        Route::post('tenders/{tenderId}/evaluation-configurations/commands:amend', AmendTenderEvaluationCriteriaController::class)
+            ->whereUuid('tenderId')->name('tender.evaluation.criteria-amend');
+        Route::post('tenders/{tenderId}/bid-revisions', ReviseSealedTenderBidController::class)
+            ->whereUuid('tenderId')->name('tender.bids.revise');
+        Route::post('tenders/{tenderId}/commands:extend-deadline', ExtendTenderDeadlineController::class)
+            ->whereUuid('tenderId')->name('tender.deadline.extend');
+        Route::post('tenders/{tenderId}/bids/{bidId}/committee-clarifications', CreateTenderCommitteeClarificationRequestController::class)
+            ->whereUuid('tenderId')->whereUuid('bidId')->name('tender.bidder-clarifications.request');
+        Route::post('tenders/{tenderId}/committee-clarifications/{requestId}/responses', SubmitTenderCommitteeClarificationResponseController::class)
+            ->whereUuid('tenderId')->whereUuid('requestId')->name('tender.bidder-clarifications.responses.store');
+        Route::get('tenders/{tenderId}/committee-clarifications/mine', ReadMyTenderCommitteeClarificationsController::class)
+            ->whereUuid('tenderId')->name('tender.bidder-clarifications.mine');
         Route::post('tenders/{tenderId}/bids/draft/evidence', UploadSealedTenderBidEvidenceController::class)
             ->whereUuid('tenderId')->name('tender.bids.evidence.upload');
         Route::get('tenders/{tenderId}/bids/my', ReadMySealedTenderBidController::class)

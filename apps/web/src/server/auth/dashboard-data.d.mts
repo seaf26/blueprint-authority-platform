@@ -321,6 +321,19 @@ export function submitTenderClarification(
   | { status: "submitted"; clarificationId: string }
   | { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "invalid" | "unavailable" }
 >;
+export function submitTenderCommitteeClarificationResponse(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestSubmitTenderCommitteeClarificationResponse: (
+      accessToken: string,
+      input: { tenderId: string; requestId: string; commandId: string; responseText: string },
+    ) => Promise<Response>;
+  },
+  input: { tenderId: string; requestId: string; commandId: string; responseText: string },
+): Promise<
+  | { status: "submitted"; responseId: string }
+  | { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "invalid" | "unavailable" }
+>;
 export function answerTenderClarification(
   sessionHandle: string | null | undefined,
   dependencies: TenderCommandSessionDependencies & {
@@ -449,6 +462,28 @@ export function submitSealedTenderBid(
 export type IssuedTenderDocumentsResult =
   | { status: "ready"; package: IssuedTenderDocumentPackage }
   | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" };
+
+export type TenderCommitteeClarificationRequest = {
+  requestId: string;
+  bidId: string;
+  bidVersion: number;
+  packageVersion: number;
+  content: string;
+  responseDeadline: string | null;
+  requestedAt: string;
+  responses: Array<{ responseId: string; responseNumber: number; responseText: string; submittedAt: string }>;
+};
+
+export function loadTenderCommitteeClarifications(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestTenderCommitteeClarifications: (accessToken: string, tenderId: string) => Promise<Response>;
+  },
+  tenderId: string,
+): Promise<
+  | { status: "ready"; requests: TenderCommitteeClarificationRequest[] }
+  | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
+>;
 
 export type PrivateTenderDownloadResult =
   | { status: "ready"; response: Response }

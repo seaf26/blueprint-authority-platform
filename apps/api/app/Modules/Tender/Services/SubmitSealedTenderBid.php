@@ -20,7 +20,7 @@ final readonly class SubmitSealedTenderBid
         private TenderSealedBidRepository $bids,
     ) {}
 
-    /** @param array{command_id:string,expected_concurrency_version:int,business_version:int,technical_file_version_id:string,financial_envelope_id:string} $input
+    /** @param array{command_id:string,expected_concurrency_version:int,business_version:int,technical_file_version_id:string,financial_envelope_id:string,team_members?:list<array{member_id:string,name:string,role:string,cv_file_version_id:string,cv_version:int}>} $input
      * @return array<string,mixed>
      */
     public function execute(User $user, string $tenderId, array $input): array
@@ -53,6 +53,7 @@ final readonly class SubmitSealedTenderBid
                 'tender_id' => $tenderId, 'actor_id' => $actor->id, 'expected_concurrency_version' => $input['expected_concurrency_version'],
                 'business_version' => $input['business_version'], 'technical_file_version_id' => $input['technical_file_version_id'],
                 'financial_envelope_id' => $input['financial_envelope_id'],
+                'team_members' => $input['team_members'] ?? [],
             ], JSON_THROW_ON_ERROR));
             $prior = $this->bids->commandForUpdate($input['command_id']);
             if ($prior !== null) {
@@ -83,7 +84,9 @@ final readonly class SubmitSealedTenderBid
                 return ['status' => 'already-submitted'];
             }
             $configuration = DB::table('tender_prequalification_configurations')->where('tender_package_id', $tenderId)->lockForUpdate()->first(['bid_deadline']);
-            if ($configuration === null || now()->greaterThanOrEqualTo($configuration->bid_deadline)) {
+            $extension = DB::table('tender_bid_deadline_versions')->where('tender_package_id', $tenderId)->orderByDesc('business_version')->first(['deadline_at']);
+            $deadline = $extension->deadline_at ?? $configuration?->bid_deadline;
+            if ($configuration === null || $deadline === null || now()->greaterThanOrEqualTo($deadline)) {
                 return ['status' => 'window-closed'];
             }
             $unacknowledged = DB::table('tender_addenda as addendum')
@@ -106,6 +109,22 @@ final readonly class SubmitSealedTenderBid
                 || $financialEnvelope['company_id'] !== $actor->company_id || $financialEnvelope['registration_id'] !== $registration->id) {
                 return ['status' => 'evidence-invalid'];
             }
+            $teamMembers = $input['team_members'] ?? [];
+            $cvIds = array_column($teamMembers, 'cv_file_version_id');
+            foreach ($teamMembers as $member) {
+                $staged = $this->bids->draftTeamMember($draft['id'], $member['member_id']);
+                if ($staged === null || $staged['cv_file_version_id'] !== $member['cv_file_version_id'] || (int) $staged['cv_version'] !== $member['cv_version'] || $staged['name'] !== trim($member['name']) || $staged['role'] !== trim($member['role'])) {
+                    return ['status' => 'evidence-invalid'];
+                }
+            }
+            $cvRows = $cvIds === [] ? collect() : DB::table('controlled_file_versions')->whereIn('file_version_id', $cvIds)
+                ->where('project_id', $package['project_id'])->where('scope_tender_id', $tenderId)
+                ->where('scope_company_id', $actor->company_id)->where('owning_record_id', $draft['id'])
+                ->where('owning_record_type', 'tender.bid-draft')->where('owning_business_version', 1)
+                ->where('evidence_kind', 'tender-bid-team-cv')->get(['file_version_id']);
+            if (count($cvRows) !== count($teamMembers) || count($cvIds) !== count(array_unique($cvIds))) {
+                return ['status' => 'evidence-invalid'];
+            }
 
             return ['status' => 'submitted', 'record' => $this->bids->record([
                 'command_id' => $input['command_id'], 'fingerprint' => $fingerprint, 'tender_id' => $tenderId,
@@ -115,7 +134,7 @@ final readonly class SubmitSealedTenderBid
             ], [
                 'draft_id' => $draft['id'],
                 'technical_file_version_id' => $input['technical_file_version_id'],
-                'financial_envelope_id' => $input['financial_envelope_id'], 'pins' => $pins,
+                'financial_envelope_id' => $input['financial_envelope_id'], 'pins' => $pins, 'team_members' => $teamMembers,
             ])];
         });
     }

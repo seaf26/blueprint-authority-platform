@@ -190,6 +190,18 @@ function deriveOutcome(fixture, transition) {
 
 function semanticErrors(fixture) {
   const errors = [];
+  for (const handoff of fixture.facts.tenderAwardHandoffs) {
+    const contract = fixture.facts.contracts.find((item) => item.ref.recordId === handoff.contractId);
+    const contractHandoff = contract?.tenderAwardHandoff;
+    const expectedContractHandoff = {
+      tender_id: handoff.tenderId, package_version: handoff.packageVersion, bid_id: handoff.bidId,
+      bid_version: handoff.bidVersion, option_type: handoff.optionType, alternative_id: handoff.alternativeId,
+      alternative_version: handoff.alternativeVersion, base_bid_version: handoff.baseBidVersion,
+      base_scope_ref: handoff.baseScopeRef,
+      team_members: handoff.teamMembers.map((member) => ({ member_id: member.memberId, team_version: member.teamVersion, cv_file_version_id: member.cvFileVersionId, cv_version: member.cvVersion })),
+    };
+    if (!contract || !contractHandoff || JSON.stringify(contractHandoff) !== JSON.stringify(expectedContractHandoff) || handoff.tenderId !== contract.acceptedTender.recordId || handoff.packageVersion !== contract.acceptedTender.businessVersion || handoff.bidVersion !== handoff.baseBidVersion || handoff.baseScopeRef.recordType !== "tender.bid-scope" || handoff.baseScopeRef.businessVersion !== handoff.baseBidVersion || handoff.teamMembers.some((member) => !member.memberId || !member.cvFileVersionId || member.teamVersion < 1 || member.cvVersion < 1) || (handoff.optionType === "alternative" && (!handoff.alternativeId || !handoff.alternativeVersion))) errors.push(`tenderAwardHandoffs/${handoff.contractId}: handoff must preserve exact awarded bid, option, base, and team/CV versions`);
+  }
   for (const collection of ["contracts", "loaAcceptances", "handover", "designRevisions", "shops", "executionAppointments"]) {
     const seen = new Set();
     for (const item of fixture.facts[collection]) {

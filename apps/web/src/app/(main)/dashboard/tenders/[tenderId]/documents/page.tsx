@@ -7,7 +7,14 @@ import type { Metadata } from "next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { issuedTenderDocuments, mySealedTenderBid, SESSION_COOKIE, tenderClarifications } from "@/server/auth/bff";
+import {
+  issuedTenderDocuments,
+  mySealedTenderBid,
+  SESSION_COOKIE,
+  tenderClarifications,
+  tenderCommitteeClarifications,
+} from "@/server/auth/bff";
+import { TenderCommitteeClarificationInbox } from "./tender-committee-clarification-inbox";
 
 import { TenderBidActions } from "./tender-bid-actions";
 import { TenderClarificationAnswer } from "./tender-clarification-answer";
@@ -43,15 +50,17 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   const { tenderId } = await params;
   const handle = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
-  const [result, bidResult, clarificationResult] = await Promise.all([
+  const [result, bidResult, clarificationResult, committeeResult] = await Promise.all([
     issuedTenderDocuments(handle, tenderId),
     mySealedTenderBid(handle, tenderId),
     tenderClarifications(handle, tenderId),
+    tenderCommitteeClarifications(handle, tenderId),
   ]);
   if (
     result.status === "unauthenticated" ||
     bidResult.status === "unauthenticated" ||
     clarificationResult.status === "unauthenticated"
+    || committeeResult.status === "unauthenticated"
   )
     redirect("/auth/v2/login");
 
@@ -110,6 +119,9 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
             </CardContent>
           </Card>
           <TenderDocumentActions tenderId={tenderId} packageData={result.package} />
+          {committeeResult.status === "ready" ? (
+            <TenderCommitteeClarificationInbox tenderId={tenderId} requests={committeeResult.requests} />
+          ) : null}
           {clarificationResult.status === "ready" ? (
             <Card>
               <CardHeader>

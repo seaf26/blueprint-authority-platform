@@ -1164,7 +1164,7 @@ paths:
         - { $ref: '#/components/parameters/PathContractId' }
         - { name: changeId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Exact private CV FileVersion, audited on delivery. }
+        '200': { description: "Exact private CV FileVersion; delivery is audited." }
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '503': { description: The private evidence store is unavailable. }
         '409': { $ref: '#/components/responses/VersionConflict' }

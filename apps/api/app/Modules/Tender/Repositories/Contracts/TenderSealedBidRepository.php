@@ -27,6 +27,9 @@ interface TenderSealedBidRepository
     /** @return array<string,mixed>|null */
     public function bidForCompany(string $tenderId, string $companyId): ?array;
 
+    /** @return list<array<string,mixed>> */
+    public function bidTeamMembers(string $bidId): array;
+
     /** @return array<string,array<string,mixed>> keyed by envelope */
     public function draftEvidence(string $draftId): array;
 
@@ -50,6 +53,11 @@ interface TenderSealedBidRepository
     public function recordFinancialDraftEnvelope(array $facts): array;
 
     public function recordDraftEvidence(string $draftId, string $envelope, string $actorId, string $companyId, string $projectId, string $tenderId, string $commandId, FileVersionMetadata $metadata): void;
+
+    public function recordDraftTeamMember(string $draftId, string $memberId, string $name, string $role, string $fileVersionId, string $commandId): void;
+
+    /** @return array<string,mixed>|null */
+    public function draftTeamMember(string $draftId, string $memberId): ?array;
 
     /** @param list<string> $fileVersionIds
      * @return array<string,array<string,mixed>>

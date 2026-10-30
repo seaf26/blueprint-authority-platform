@@ -6,6 +6,209 @@
     "Uuid": {
       "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
     },
+    "TenderEvaluationCriterion": {
+      "type": "object",
+      "required": [
+        "id",
+        "category",
+        "label",
+        "weight",
+        "scale",
+        "evidence_required"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "enum": [
+            "technical"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "scale": {
+          "type": "object",
+          "required": [
+            "minimum",
+            "maximum"
+          ],
+          "properties": {
+            "minimum": {
+              "type": "number"
+            },
+            "maximum": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "evidence_required": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "TenderEvaluationConfiguration": {
+      "type": "object",
+      "required": [
+        "tender_id",
+        "version",
+        "package_version",
+        "amendment_allowed",
+        "criteria"
+      ],
+      "properties": {
+        "tender_id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "package_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "amendment_allowed": {
+          "type": "boolean"
+        },
+        "criteria_addendum_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "criteria": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/TenderEvaluationCriterion"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "TenderCriteriaAmendmentCommand": {
+      "type": "object",
+      "required": [
+        "expected_configuration_version",
+        "package_version",
+        "addendum_number",
+        "addendum_version",
+        "criteria"
+      ],
+      "properties": {
+        "expected_configuration_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "package_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "addendum_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "addendum_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "criteria": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "criterion_id",
+              "category",
+              "label",
+              "weight",
+              "minimum_score",
+              "maximum_score",
+              "evidence_required"
+            ],
+            "properties": {
+              "criterion_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "category": {
+                "enum": [
+                  "technical"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              },
+              "weight": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "minimum_score": {
+                "type": "number"
+              },
+              "maximum_score": {
+                "type": "number"
+              },
+              "evidence_required": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "TenderDeadlineExtensionCommand": {
+      "type": "object",
+      "required": [
+        "expected_concurrency_version",
+        "business_version",
+        "deadline_at",
+        "reason"
+      ],
+      "properties": {
+        "expected_concurrency_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "business_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "deadline_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "additionalProperties": false
+    },
     "RequiredEvidenceFormats": {
       "type": "array",
       "minItems": 1,
@@ -20,74 +223,181 @@
     "TenderRegistrationEvidenceUploadCommand": {
       "description": "Multipart fields for upload of prequalification evidence to a current Tender registration. The Owner-configured package format map is authoritative for the file's detected MIME type.",
       "type": "object",
-      "required": ["evidence_kind", "file"],
+      "required": [
+        "evidence_kind",
+        "file"
+      ],
       "properties": {
-        "evidence_kind": { "type": "string", "minLength": 1, "maxLength": 64 },
-        "expires_at": { "type": ["string", "null"], "format": "date" },
-        "file": { "type": "string", "contentEncoding": "binary" }
+        "evidence_kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "file": {
+          "type": "string",
+          "contentEncoding": "binary"
+        }
       },
       "additionalProperties": false
     },
     "Metadata": {
       "type": "object",
-      "required": ["correlation_id", "data_as_of"],
+      "required": [
+        "correlation_id",
+        "data_as_of"
+      ],
       "properties": {
-        "correlation_id": { "$ref": "#/$defs/Uuid" },
-        "data_as_of": { "type": "string", "format": "date-time" }
+        "correlation_id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "data_as_of": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "additionalProperties": false
     },
     "TenderRegistrationEvidenceUploadRecord": {
       "type": "object",
-      "required": ["file_version_id", "filename", "media_type", "uploader_actor_id", "project_id", "server_recorded_at", "evidence_kind", "expires_at", "scope_tender_id", "registration_id"],
+      "required": [
+        "file_version_id",
+        "filename",
+        "media_type",
+        "uploader_actor_id",
+        "project_id",
+        "server_recorded_at",
+        "evidence_kind",
+        "expires_at",
+        "scope_tender_id",
+        "registration_id"
+      ],
       "properties": {
-        "file_version_id": { "$ref": "#/$defs/Uuid" },
-        "filename": { "type": "string" },
-        "media_type": { "type": "string" },
-        "uploader_actor_id": { "$ref": "#/$defs/Uuid" },
-        "project_id": { "$ref": "#/$defs/Uuid" },
-        "server_recorded_at": { "type": "string", "format": "date-time" },
-        "evidence_kind": { "type": "string", "maxLength": 64 },
-        "expires_at": { "type": ["string", "null"], "format": "date" },
-        "scope_tender_id": { "$ref": "#/$defs/Uuid" },
-        "registration_id": { "$ref": "#/$defs/Uuid" }
+        "file_version_id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "filename": {
+          "type": "string"
+        },
+        "media_type": {
+          "type": "string"
+        },
+        "uploader_actor_id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "project_id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "server_recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "evidence_kind": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "scope_tender_id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "registration_id": {
+          "$ref": "#/$defs/Uuid"
+        }
       },
       "additionalProperties": false
     },
     "TenderRegistrationEvidenceUploadEnvelope": {
       "type": "object",
-      "required": ["data", "meta"],
+      "required": [
+        "data",
+        "meta"
+      ],
       "properties": {
-        "data": { "$ref": "#/$defs/TenderRegistrationEvidenceUploadRecord" },
-        "meta": { "$ref": "#/$defs/Metadata" }
+        "data": {
+          "$ref": "#/$defs/TenderRegistrationEvidenceUploadRecord"
+        },
+        "meta": {
+          "$ref": "#/$defs/Metadata"
+        }
       },
       "additionalProperties": false
     },
     "TenderEvidenceUploadApiError": {
       "type": "object",
-      "required": ["code", "message", "retryable"],
+      "required": [
+        "code",
+        "message",
+        "retryable"
+      ],
       "properties": {
-        "code": { "enum": ["INVALID_REQUEST", "UNAUTHENTICATED", "FORBIDDEN", "REGISTRATION_NOT_FOUND", "IDEMPOTENCY_CONFLICT", "EVIDENCE_CATEGORY_NOT_REQUIRED", "EVIDENCE_FORMAT_NOT_ALLOWED", "SOURCE_UNAVAILABLE"] },
-        "message": { "type": "string" },
-        "retryable": { "type": "boolean" }
+        "code": {
+          "enum": [
+            "INVALID_REQUEST",
+            "UNAUTHENTICATED",
+            "FORBIDDEN",
+            "REGISTRATION_NOT_FOUND",
+            "IDEMPOTENCY_CONFLICT",
+            "EVIDENCE_CATEGORY_NOT_REQUIRED",
+            "EVIDENCE_FORMAT_NOT_ALLOWED",
+            "SOURCE_UNAVAILABLE"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
       },
       "additionalProperties": false
     },
     "TenderEvidenceUploadErrorEnvelope": {
       "type": "object",
-      "required": ["error", "meta"],
+      "required": [
+        "error",
+        "meta"
+      ],
       "properties": {
-        "error": { "$ref": "#/$defs/TenderEvidenceUploadApiError" },
-        "meta": { "$ref": "#/$defs/Metadata" }
+        "error": {
+          "$ref": "#/$defs/TenderEvidenceUploadApiError"
+        },
+        "meta": {
+          "$ref": "#/$defs/Metadata"
+        }
       },
       "additionalProperties": false
     },
     "LaravelValidationError": {
       "type": "object",
-      "required": ["message", "errors"],
+      "required": [
+        "message",
+        "errors"
+      ],
       "properties": {
-        "message": { "type": "string" },
-        "errors": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } }
+        "message": {
+          "type": "string"
+        },
+        "errors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       },
       "additionalProperties": false
     },
@@ -149,7 +459,9 @@
           "type": "string",
           "minLength": 1
         },
-        "workFieldId": { "$ref": "#/$defs/Uuid" },
+        "workFieldId": {
+          "$ref": "#/$defs/Uuid"
+        },
         "ownerCompanyId": {
           "$ref": "#/$defs/Uuid"
         },
@@ -231,67 +543,222 @@
     "ProposedTenderPackagePublicationCommand": {
       "description": "PROPOSED T-01 publication shape, pending review. The Owner supplies exact document versions, a bid-bond requirement, qualification windows, bid deadline and opening time; the server rejects non-future or unordered dates and does not calculate terms.",
       "type": "object",
-      "required": ["workFieldId", "scope", "boqFileVersionId", "specificationFileVersionIds", "conditionFileVersionIds", "proposedPenaltyText", "bidBondRequired", "requiredEvidenceFormats", "prequalification", "bidDeadline", "openingAt"],
+      "required": [
+        "workFieldId",
+        "scope",
+        "boqFileVersionId",
+        "specificationFileVersionIds",
+        "conditionFileVersionIds",
+        "proposedPenaltyText",
+        "bidBondRequired",
+        "requiredEvidenceFormats",
+        "prequalification",
+        "bidDeadline",
+        "openingAt"
+      ],
       "properties": {
-        "workFieldId": { "$ref": "#/$defs/Uuid" },
+        "workFieldId": {
+          "$ref": "#/$defs/Uuid"
+        },
         "scope": {
           "type": "object",
-          "required": ["kind", "sectionRefs"],
+          "required": [
+            "kind",
+            "sectionRefs"
+          ],
           "properties": {
-            "kind": { "enum": ["full-project", "sections"] },
-            "sectionRefs": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 128 } }
+            "kind": {
+              "enum": [
+                "full-project",
+                "sections"
+              ]
+            },
+            "sectionRefs": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            }
           },
           "additionalProperties": false
         },
-        "boqFileVersionId": { "$ref": "#/$defs/Uuid" },
-        "specificationFileVersionIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/Uuid" } },
-        "conditionFileVersionIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/Uuid" } },
-        "proposedPenaltyText": { "type": "string", "minLength": 1, "maxLength": 10000 },
-        "bidBondRequired": { "type": "boolean" },
-        "bidBondRequirementText": { "type": "string", "minLength": 1, "maxLength": 10000 },
+        "boqFileVersionId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "specificationFileVersionIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          }
+        },
+        "conditionFileVersionIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          }
+        },
+        "proposedPenaltyText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000
+        },
+        "bidBondRequired": {
+          "type": "boolean"
+        },
+        "bidBondRequirementText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000
+        },
         "requiredEvidenceFormats": {
           "type": "object",
-          "required": ["companyRegistration", "projectHistory", "employeeCount", "equipment", "financialStatements", "solvencyLetter"],
+          "required": [
+            "companyRegistration",
+            "projectHistory",
+            "employeeCount",
+            "equipment",
+            "financialStatements",
+            "solvencyLetter"
+          ],
           "properties": {
-            "companyRegistration": { "$ref": "#/$defs/RequiredEvidenceFormats" },
-            "projectHistory": { "$ref": "#/$defs/RequiredEvidenceFormats" },
-            "employeeCount": { "$ref": "#/$defs/RequiredEvidenceFormats" },
-            "equipment": { "$ref": "#/$defs/RequiredEvidenceFormats" },
-            "financialStatements": { "$ref": "#/$defs/RequiredEvidenceFormats" },
-            "solvencyLetter": { "$ref": "#/$defs/RequiredEvidenceFormats" },
-            "bidBond": { "$ref": "#/$defs/RequiredEvidenceFormats" }
+            "companyRegistration": {
+              "$ref": "#/$defs/RequiredEvidenceFormats"
+            },
+            "projectHistory": {
+              "$ref": "#/$defs/RequiredEvidenceFormats"
+            },
+            "employeeCount": {
+              "$ref": "#/$defs/RequiredEvidenceFormats"
+            },
+            "equipment": {
+              "$ref": "#/$defs/RequiredEvidenceFormats"
+            },
+            "financialStatements": {
+              "$ref": "#/$defs/RequiredEvidenceFormats"
+            },
+            "solvencyLetter": {
+              "$ref": "#/$defs/RequiredEvidenceFormats"
+            },
+            "bidBond": {
+              "$ref": "#/$defs/RequiredEvidenceFormats"
+            }
           },
           "additionalProperties": false
         },
         "prequalification": {
           "type": "object",
-          "required": ["initialDeadline", "resubmissionDeadline"],
+          "required": [
+            "initialDeadline",
+            "resubmissionDeadline"
+          ],
           "properties": {
-            "initialDeadline": { "type": "string", "format": "date-time" },
-            "resubmissionDeadline": { "type": "string", "format": "date-time" }
+            "initialDeadline": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "resubmissionDeadline": {
+              "type": "string",
+              "format": "date-time"
+            }
           },
           "additionalProperties": false
         },
-        "bidDeadline": { "type": "string", "format": "date-time" },
-        "openingAt": { "type": "string", "format": "date-time" }
+        "bidDeadline": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "openingAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "allOf": [
         {
-          "if": { "properties": { "scope": { "properties": { "kind": { "const": "sections" }, "sectionRefs": { "minItems": 1 } } } }, "required": ["scope"] },
-          "then": { "properties": { "scope": { "properties": { "sectionRefs": { "minItems": 1 } } } } }
-        },
-        {
-          "if": { "properties": { "bidBondRequired": { "const": true } }, "required": ["bidBondRequired"] },
+          "if": {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "kind": {
+                    "const": "sections"
+                  },
+                  "sectionRefs": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
           "then": {
-            "required": ["bidBondRequirementText"],
-            "properties": { "requiredEvidenceFormats": { "required": ["bidBond"] } }
+            "properties": {
+              "scope": {
+                "properties": {
+                  "sectionRefs": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
           }
         },
         {
-          "if": { "properties": { "bidBondRequired": { "const": false } }, "required": ["bidBondRequired"] },
+          "if": {
+            "properties": {
+              "bidBondRequired": {
+                "const": true
+              }
+            },
+            "required": [
+              "bidBondRequired"
+            ]
+          },
           "then": {
-            "not": { "required": ["bidBondRequirementText"] },
-            "properties": { "requiredEvidenceFormats": { "not": { "required": ["bidBond"] } } }
+            "required": [
+              "bidBondRequirementText"
+            ],
+            "properties": {
+              "requiredEvidenceFormats": {
+                "required": [
+                  "bidBond"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "bidBondRequired": {
+                "const": false
+              }
+            },
+            "required": [
+              "bidBondRequired"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "bidBondRequirementText"
+              ]
+            },
+            "properties": {
+              "requiredEvidenceFormats": {
+                "not": {
+                  "required": [
+                    "bidBond"
+                  ]
+                }
+              }
+            }
           }
         }
       ],
@@ -311,7 +778,9 @@
         "id": {
           "$ref": "#/$defs/Uuid"
         },
-        "workFieldId": { "$ref": "#/$defs/Uuid" },
+        "workFieldId": {
+          "$ref": "#/$defs/Uuid"
+        },
         "packageNumber": {
           "type": "string"
         },

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -39,6 +40,11 @@ test("aggregate route coverage requires the approved phase operation", () => {
   });
 
   assert.deepEqual(errors, []);
+});
+
+test("unverified Tender email reply ingress is absent from the committed public route inventory", () => {
+  const inventory = JSON.parse(readFileSync(new URL("../fixtures/api-route-inventory.fixture.json", import.meta.url), "utf8"));
+  assert.equal(inventory.routes.some(({ uri }) => uri === "api/v1/tender-clarification-email-replies"), false);
 });
 
 test("aggregate route coverage reports a route absent from aggregate and approved phases", () => {

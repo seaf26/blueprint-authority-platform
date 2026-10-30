@@ -52,6 +52,7 @@ final readonly class ReadMySealedTenderBid
             'status' => $bid !== null ? 'submitted' : ($draft['status'] ?? 'not-started'),
             'technical_file_version_id' => $evidence['technical']['file_version_id'] ?? null,
             'financial_envelope_id' => $financialEnvelope['id'] ?? null,
+            'team_members' => $bid === null ? [] : array_map(static fn (array $member): array => ['member_id' => $member['id'], 'bid_id' => $member['sealed_bid_id'], 'bid_version' => (int) $member['bid_version'], 'name' => $member['name'], 'role' => $member['role'], 'cv_file_version_id' => $member['cv_file_version_id'], 'cv_version' => (int) $member['cv_version']], $this->bids->bidTeamMembers($bid['id'])),
             'receipt' => $bid === null ? null : [
                 'record_type' => 'tender.bid', 'record_id' => $bid['id'], 'business_version' => (int) $bid['business_version'],
                 'server_received_at' => now()->parse($timestamp)->toISOString(),

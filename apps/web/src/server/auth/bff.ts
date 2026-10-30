@@ -68,6 +68,7 @@ import {
   loadSiteRfiSubmissionOptions,
   loadTenderAddendumWorkspace,
   loadTenderClarifications,
+  loadTenderCommitteeClarifications,
   loadTenderEvaluationQueue,
   loadTenderOpeningWorkspace,
   loadTenderPrequalification,
@@ -98,6 +99,7 @@ import {
   submitSiteInspection as submitSiteInspectionCommand,
   submitSiteRfiQuestion as submitSiteRfiQuestionCommand,
   submitTenderClarification as submitTenderClarificationCommand,
+  submitTenderCommitteeClarificationResponse as submitTenderCommitteeClarificationResponseCommand,
   submitTenderPrequalification as submitTenderPrequalificationCommand,
   submitTenderSetupCommand,
   uploadContractSiteHandoverAttachment as uploadContractSiteHandoverAttachmentCommand,
@@ -520,6 +522,25 @@ export async function tenderClarifications(handle: string, tenderId: string) {
   );
 }
 
+export async function tenderCommitteeClarifications(handle: string, tenderId: string) {
+  return loadTenderCommitteeClarifications(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestTenderCommitteeClarifications: async (accessToken, id) =>
+        fetch(new URL(`/api/v1/tenders/${encodeURIComponent(id)}/committee-clarifications/mine`, required("IDENTITY_API_BASE_URL")), {
+          method: "GET",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+        }),
+    },
+    tenderId,
+  );
+}
+
 export async function tenderAddendumWorkspace(handle: string, tenderId: string) {
   return loadTenderAddendumWorkspace(
     handle,
@@ -730,6 +751,34 @@ export async function submitTenderClarification(
             }),
           },
         ),
+    },
+    input,
+  );
+}
+
+export async function submitTenderCommitteeClarificationResponse(
+  handle: string,
+  input: { tenderId: string; requestId: string; commandId: string; responseText: string },
+) {
+  return submitTenderCommitteeClarificationResponseCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSubmitTenderCommitteeClarificationResponse: async (accessToken, command) =>
+        fetch(new URL(`/api/v1/tenders/${encodeURIComponent(command.tenderId)}/committee-clarifications/${encodeURIComponent(command.requestId)}/responses`, required("IDENTITY_API_BASE_URL")), {
+          method: "POST",
+          cache: "no-store",
+          redirect: "error",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+            "Idempotency-Key": command.commandId,
+          },
+          body: JSON.stringify({ response_text: command.responseText }),
+        }),
     },
     input,
   );

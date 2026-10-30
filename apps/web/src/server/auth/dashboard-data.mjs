@@ -1022,6 +1022,63 @@ export async function loadTenderClarifications(sessionHandle, dependencies, tend
   }
 }
 
+export async function loadTenderCommitteeClarifications(sessionHandle, dependencies, tenderId) {
+  if (typeof tenderId !== "string" || !UUID_PATTERN.test(tenderId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestTenderCommitteeClarifications(token, tenderId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!Array.isArray(data)) return { status: "unavailable" };
+    const requests = data.map((item) => {
+      if (
+        !item ||
+        !UUID_PATTERN.test(item.request_id ?? "") ||
+        !UUID_PATTERN.test(item.bid_id ?? "") ||
+        !Number.isSafeInteger(item.bid_version) || item.bid_version < 1 ||
+        !Number.isSafeInteger(item.package_version) || item.package_version < 1 ||
+        typeof item.content !== "string" ||
+        typeof item.requested_at !== "string" ||
+        !(item.response_deadline === null || typeof item.response_deadline === "string") ||
+        !Array.isArray(item.responses)
+      ) throw new Error("invalid committee clarification request");
+      const responses = item.responses.map((response) => {
+        if (
+          !response ||
+          !UUID_PATTERN.test(response.response_id ?? "") ||
+          !Number.isSafeInteger(response.response_number) || response.response_number < 1 ||
+          typeof response.response_text !== "string" ||
+          typeof response.submitted_at !== "string"
+        ) throw new Error("invalid committee clarification response");
+        return {
+          responseId: response.response_id,
+          responseNumber: response.response_number,
+          responseText: response.response_text,
+          submittedAt: response.submitted_at,
+        };
+      });
+      return {
+        requestId: item.request_id,
+        bidId: item.bid_id,
+        bidVersion: item.bid_version,
+        packageVersion: item.package_version,
+        content: item.content,
+        responseDeadline: item.response_deadline,
+        requestedAt: item.requested_at,
+        responses,
+      };
+    });
+    return { status: "ready", requests };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
 function parseTenderAddendumWorkspace(body, tenderId) {
   const item = body?.data;
   if (
@@ -1827,6 +1884,37 @@ export async function submitTenderClarification(sessionHandle, dependencies, inp
     const clarificationId = data?.ref?.record_id;
     return typeof clarificationId === "string" && UUID_PATTERN.test(clarificationId)
       ? { status: "submitted", clarificationId }
+      : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function submitTenderCommitteeClarificationResponse(sessionHandle, dependencies, input) {
+  if (
+    !input ||
+    !UUID_PATTERN.test(input.tenderId ?? "") ||
+    !UUID_PATTERN.test(input.requestId ?? "") ||
+    typeof input.commandId !== "string" ||
+    !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId) ||
+    typeof input.responseText !== "string" ||
+    input.responseText.trim().length === 0 ||
+    input.responseText.length > 10000
+  ) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestSubmitTenderCommitteeClarificationResponse(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (result.response.status !== 201 && result.response.status !== 200) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    return data?.status === "submitted" && UUID_PATTERN.test(data.response_id ?? "")
+      ? { status: "submitted", responseId: data.response_id }
       : { status: "unavailable" };
   } catch {
     return { status: "unavailable" };

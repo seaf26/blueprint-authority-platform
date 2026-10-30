@@ -65,6 +65,23 @@ final class EloquentTenderSealedBidRepository implements TenderSealedBidReposito
         return $row === null ? null : (array) $row;
     }
 
+    public function bidTeamMembers(string $bidId): array
+    {
+        return DB::table('tender_bid_team_members')->where('sealed_bid_id', $bidId)->orderBy('id')->get()->map(static fn ($row): array => (array) $row)->all();
+    }
+
+    public function recordDraftTeamMember(string $draftId, string $memberId, string $name, string $role, string $fileVersionId, string $commandId): void
+    {
+        DB::table('tender_bid_draft_team_members')->insert(['id' => $memberId, 'draft_id' => $draftId, 'name' => trim($name), 'role' => trim($role), 'cv_file_version_id' => $fileVersionId, 'cv_version' => 1, 'command_id' => $commandId, 'created_at' => now()]);
+    }
+
+    public function draftTeamMember(string $draftId, string $memberId): ?array
+    {
+        $row = DB::table('tender_bid_draft_team_members')->where('draft_id', $draftId)->where('id', $memberId)->first();
+
+        return $row === null ? null : (array) $row;
+    }
+
     /** @return array<string,array<string,mixed>> keyed by envelope */
     public function draftEvidence(string $draftId): array
     {
@@ -215,6 +232,10 @@ final class EloquentTenderSealedBidRepository implements TenderSealedBidReposito
         return $pins;
     }
 
+    /** @param array<string, mixed> $facts
+     * @param  array<string, mixed>  $evidence
+     * @return array<string, mixed>
+     */
     public function record(array $facts, array $evidence): array
     {
         $at = now()->startOfSecond();
@@ -234,11 +255,19 @@ final class EloquentTenderSealedBidRepository implements TenderSealedBidReposito
                 'envelope' => $envelope, 'evidence_ref' => json_encode($pin['evidence_ref'], JSON_THROW_ON_ERROR), 'created_at' => $at,
             ]);
         }
+        foreach ($evidence['team_members'] ?? [] as $member) {
+            DB::table('tender_bid_team_members')->insert([
+                'id' => $member['member_id'], 'sealed_bid_id' => $bidId, 'tender_package_id' => $facts['tender_id'],
+                'project_id' => $facts['project_id'], 'company_id' => $facts['company_id'], 'bid_version' => 1,
+                'name' => trim($member['name']), 'role' => trim($member['role']), 'cv_file_version_id' => $member['cv_file_version_id'],
+                'cv_version' => $member['cv_version'], 'created_at' => $at,
+            ]);
+        }
         DB::table('tender_bid_drafts')->where('id', $bidId)->update(['status' => 'submitted', 'submitted_at' => $at, 'updated_at' => $at]);
         DB::table('tender_package_audits')->insert([
             'id' => (string) Str::uuid(), 'action' => 'tender.bid.submit', 'actor_customer_account_id' => $facts['actor_id'],
             'company_id' => $facts['company_id'], 'project_id' => $facts['project_id'], 'tender_package_id' => $facts['tender_id'],
-            'metadata' => json_encode(['sealedBidRef' => $result, 'packageBusinessVersion' => $facts['package_business_version'], 'serverReceivedAt' => $at->toISOString()], JSON_THROW_ON_ERROR),
+            'metadata' => json_encode(['sealedBidRef' => $result, 'packageBusinessVersion' => $facts['package_business_version'], 'serverReceivedAt' => $at->toISOString(), 'teamMemberRefs' => array_map(static fn (array $member): array => ['memberId' => $member['member_id'], 'bidVersion' => 1, 'cvFileVersionId' => $member['cv_file_version_id'], 'cvVersion' => $member['cv_version']], $evidence['team_members'] ?? [])], JSON_THROW_ON_ERROR),
             'occurred_at' => $at, 'created_at' => $at,
         ]);
         $eventId = (string) Str::uuid();
@@ -254,11 +283,32 @@ final class EloquentTenderSealedBidRepository implements TenderSealedBidReposito
                 'attribution' => ['actorId' => $facts['actor_id'], 'organisationId' => $facts['company_id'], 'roleReference' => $facts['role_reference']],
                 'correlationId' => (string) Str::uuid(), 'causationId' => $facts['command_id'],
                 'payload' => ['kind' => 'workflow-transition', 'transition' => 'tender.bid.submit', 'result' => $result,
-                    'evidenceRefs' => [$evidence['pins'][$evidence['technical_file_version_id']]['evidence_ref']]],
+                    'evidenceRefs' => [$evidence['pins'][$evidence['technical_file_version_id']]['evidence_ref'], ...$this->teamMemberEvidenceRefs($evidence['team_members'] ?? [])],
+                ],
             ], JSON_THROW_ON_ERROR),
             'occurred_at' => $at, 'created_at' => $at,
         ]);
 
         return $result;
+    }
+
+    /** @param list<array<string,mixed>> $members
+     * @return list<array<string,mixed>>
+     */
+    private function teamMemberEvidenceRefs(array $members): array
+    {
+        $ids = array_column($members, 'cv_file_version_id');
+        if ($ids === []) {
+            return [];
+        }
+
+        return DB::table('controlled_file_versions')->whereIn('file_version_id', $ids)->orderBy('file_version_id')->get()->map(static fn (object $row): array => [
+            'fileVersionId' => $row->file_version_id,
+            'fileId' => $row->file_id,
+            'objectVersionId' => $row->object_version_id,
+            'checksumSha256' => $row->checksum_sha256,
+            'scope' => ['projectId' => $row->project_id, 'companyId' => $row->scope_company_id, 'tenderId' => $row->scope_tender_id],
+            'owningBusinessVersion' => ['recordType' => $row->owning_record_type, 'recordId' => $row->owning_record_id, 'businessVersion' => (int) $row->owning_business_version],
+        ])->all();
     }
 }

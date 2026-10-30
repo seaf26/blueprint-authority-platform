@@ -69,7 +69,7 @@ export const sidebarItems: NavGroup[] = [
       },
       {
         id: "tender-reviews",
-        title: "My Tender reviews",
+        title: "Prequalification review",
         url: "/dashboard/tenders/review",
         icon: ClipboardList,
       },
