@@ -402,8 +402,152 @@ export type MySealedTenderBid = {
   status: "not-started" | "open" | "submitted";
   technicalFileVersionId: string | null;
   financialEnvelopeId: string | null;
+  teamMembers: Array<{ memberId: string; name: string; role: string; cvFileVersionId: string; cvVersion: 1 }>;
   receipt: null | { recordId: string; businessVersion: number; serverReceivedAt: string };
 };
+
+export type TenderTechnicalReview = {
+  tenderId: string;
+  packageVersion: number;
+  packageRecordVersion: number;
+  configurationVersion: number;
+  criteria: Array<{
+    criterionId: string;
+    label: string;
+    weight: number;
+    minimumScore: number;
+    maximumScore: number;
+    evidenceRequired: boolean;
+  }>;
+  bids: Array<{
+    bidId: string;
+    companyId: string;
+    bidVersion: number;
+    packageVersion: number;
+    technicalFileVersionId: string;
+    teamMembers: Array<{
+      member_id: string;
+      name: string;
+      role: string;
+      cv_file_version_id: string;
+      cv_version: number;
+    }>;
+    assessmentVersion: number | null;
+    weightedScorePercentage: number | null;
+    scores: Array<{
+      criterion_id: string;
+      score: number;
+      evidence_file_version_id: string | null;
+      rationale: string | null;
+    }>;
+  }>;
+};
+
+export function loadTenderTechnicalReview(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestTenderTechnicalReview: (accessToken: string, tenderId: string) => Promise<Response>;
+  },
+  tenderId: string,
+): Promise<
+  | { status: "ready"; workspace: TenderTechnicalReview }
+  | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
+>;
+export function recordTenderTechnicalAssessment(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestRecordTenderTechnicalAssessment: (
+      accessToken: string,
+      input: {
+        tenderId: string;
+        bidId: string;
+        commandId: string;
+        packageVersion: number;
+        configurationVersion: number;
+        bidVersion: number;
+        scores: Array<{
+          criterion_id: string;
+          score: number;
+          evidence_file_version_id: string | null;
+          rationale: string | null;
+        }>;
+      },
+    ) => Promise<Response>;
+  },
+  input: {
+    tenderId: string;
+    bidId: string;
+    commandId: string;
+    packageVersion: number;
+    configurationVersion: number;
+    bidVersion: number;
+    scores: Array<{
+      criterion_id: string;
+      score: number;
+      evidence_file_version_id: string | null;
+      rationale: string | null;
+    }>;
+  },
+): Promise<
+  | { status: "recorded"; assessmentId: string; assessmentVersion: number; weightedScorePercentage: number }
+  | { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "invalid" | "unavailable" }
+>;
+export function loadTenderCommitteeClarificationHistory(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestTenderCommitteeClarificationHistory: (accessToken: string, tenderId: string) => Promise<Response>;
+  },
+  tenderId: string,
+): Promise<
+  | {
+      status: "ready";
+      requests: Array<{
+        requestId: string;
+        bidId: string;
+        bidVersion: number;
+        packageVersion: number;
+        recipient: string;
+        content: string;
+        responseDeadline: string | null;
+        requestedAt: string;
+        responses: Array<{ responseId: string; responseNumber: number; responseText: string; submittedAt: string }>;
+      }>;
+    }
+  | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
+>;
+export function createTenderCommitteeClarificationRequest(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestCreateTenderCommitteeClarification: (
+      accessToken: string,
+      input: {
+        tenderId: string;
+        bidId: string;
+        commandId: string;
+        expectedConcurrencyVersion: number;
+        packageVersion: number;
+        bidVersion: number;
+        recipient: string;
+        content: string;
+        responseDeadline: string | null;
+      },
+    ) => Promise<Response>;
+  },
+  input: {
+    tenderId: string;
+    bidId: string;
+    commandId: string;
+    expectedConcurrencyVersion: number;
+    packageVersion: number;
+    bidVersion: number;
+    recipient: string;
+    content: string;
+    responseDeadline: string | null;
+  },
+): Promise<
+  | { status: "recorded"; requestId: string }
+  | { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "invalid" | "unavailable" }
+>;
 
 export function loadMySealedTenderBid(
   sessionHandle: string | null | undefined,
@@ -421,13 +565,39 @@ export function uploadSealedTenderBidEvidence(
   dependencies: TenderCommandSessionDependencies & {
     requestUploadSealedBidEvidence: (
       accessToken: string,
-      input: { tenderId: string; commandId: string; envelope: "technical" | "financial"; file: Blob },
+      input: {
+        tenderId: string;
+        commandId: string;
+        envelope: "technical" | "financial" | "team_cv";
+        file: Blob;
+        memberId?: string;
+        name?: string;
+        role?: string;
+      },
     ) => Promise<Response>;
   },
-  input: { tenderId: string; commandId: string; envelope: "technical" | "financial"; file: Blob },
+  input: {
+    tenderId: string;
+    commandId: string;
+    envelope: "technical" | "financial" | "team_cv";
+    file: Blob;
+    memberId?: string;
+    name?: string;
+    role?: string;
+  },
 ): Promise<
   | { status: "uploaded"; draftId: string; fileVersionId: string; envelope: "technical" }
   | { status: "uploaded"; draftId: string; financialEnvelopeId: string; envelope: "financial" }
+  | {
+      status: "uploaded";
+      draftId: string;
+      memberId: string;
+      name: string;
+      role: string;
+      fileVersionId: string;
+      cvVersion: 1;
+      envelope: "team_cv";
+    }
   | { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "invalid" | "unavailable" }
 >;
 
@@ -443,6 +613,13 @@ export function submitSealedTenderBid(
         businessVersion: number;
         technicalFileVersionId: string;
         financialEnvelopeId: string;
+        teamMembers?: Array<{
+          member_id: string;
+          name: string;
+          role: string;
+          cv_file_version_id: string;
+          cv_version: 1;
+        }>;
       },
     ) => Promise<Response>;
   },
@@ -453,6 +630,7 @@ export function submitSealedTenderBid(
     businessVersion: number;
     technicalFileVersionId: string;
     financialEnvelopeId: string;
+    teamMembers?: Array<{ member_id: string; name: string; role: string; cv_file_version_id: string; cv_version: 1 }>;
   },
 ): Promise<
   | { status: "submitted"; receipt: { recordId: string; businessVersion: number; serverReceivedAt: string } }
@@ -488,6 +666,29 @@ export function loadTenderCommitteeClarifications(
 export type PrivateTenderDownloadResult =
   | { status: "ready"; response: Response }
   | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" };
+
+export function downloadTenderBidTeamCv(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestTenderBidTeamCv: (
+      accessToken: string,
+      tenderId: string,
+      bidId: string,
+      memberId: string,
+    ) => Promise<Response>;
+  },
+  tenderId: string,
+  bidId: string,
+  memberId: string,
+): Promise<PrivateTenderDownloadResult>;
+export function downloadTenderTechnicalBid(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestTenderTechnicalBid: (accessToken: string, tenderId: string, bidId: string) => Promise<Response>;
+  },
+  tenderId: string,
+  bidId: string,
+): Promise<PrivateTenderDownloadResult>;
 
 export function loadIssuedTenderDocuments(
   sessionHandle: string | null | undefined,
@@ -528,7 +729,12 @@ export function downloadIssuedTenderDocument(
 
 export type TenderWorkField = { id: string; code: string; label: string };
 export type TenderSetupWorkField = TenderWorkField & { active: boolean };
-export type TenderCriteriaVersion = { id: string; version: number; standardDocument: Record<string, unknown>; active: boolean };
+export type TenderCriteriaVersion = {
+  id: string;
+  version: number;
+  standardDocument: Record<string, unknown>;
+  active: boolean;
+};
 export type TenderCriteriaVersionList = {
   projectId: string;
   workFieldId: string;
@@ -621,8 +827,14 @@ export function loadMyTenderEvaluations(
   sessionHandle: string | null | undefined,
   dependencies: {
     getSessionCredentials: (handle: string) => Promise<object | null>;
-    refreshTokens: (token: string) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
-    rotateSession: (handle: string, expectedRefreshToken: string, tokens: { access_token: string; refresh_token: string; expires_in: number }) => Promise<boolean>;
+    refreshTokens: (
+      token: string,
+    ) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (
+      handle: string,
+      expectedRefreshToken: string,
+      tokens: { access_token: string; refresh_token: string; expires_in: number },
+    ) => Promise<boolean>;
     requestMyTenderEvaluations: (accessToken: string) => Promise<Response>;
     now?: () => number;
   },
@@ -792,9 +1004,19 @@ export function loadTenderSetupCriteriaVersions(
   sessionHandle: string | null | undefined,
   dependencies: {
     getSessionCredentials: (handle: string) => Promise<object | null>;
-    refreshTokens: (token: string) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
-    rotateSession: (handle: string, expectedRefreshToken: string, tokens: { access_token: string; refresh_token: string; expires_in: number }) => Promise<boolean>;
-    requestTenderSetupCriteriaVersions: (accessToken: string, projectId: string, workFieldId: string) => Promise<Response>;
+    refreshTokens: (
+      token: string,
+    ) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (
+      handle: string,
+      expectedRefreshToken: string,
+      tokens: { access_token: string; refresh_token: string; expires_in: number },
+    ) => Promise<boolean>;
+    requestTenderSetupCriteriaVersions: (
+      accessToken: string,
+      projectId: string,
+      workFieldId: string,
+    ) => Promise<Response>;
     now?: () => number;
   },
   projectId: string,
@@ -805,9 +1027,18 @@ export function submitTenderSetupCommand(
   sessionHandle: string | null | undefined,
   dependencies: {
     getSessionCredentials: (handle: string) => Promise<object | null>;
-    refreshTokens: (token: string) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
-    rotateSession: (handle: string, expectedRefreshToken: string, tokens: { access_token: string; refresh_token: string; expires_in: number }) => Promise<boolean>;
-    requestTenderSetupCommand: (accessToken: string, command: { commandId: string; route: string; method: string; payload: Record<string, unknown> }) => Promise<Response>;
+    refreshTokens: (
+      token: string,
+    ) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (
+      handle: string,
+      expectedRefreshToken: string,
+      tokens: { access_token: string; refresh_token: string; expires_in: number },
+    ) => Promise<boolean>;
+    requestTenderSetupCommand: (
+      accessToken: string,
+      command: { commandId: string; route: string; method: string; payload: Record<string, unknown> },
+    ) => Promise<Response>;
     now?: () => number;
   },
   command: { commandId: string; route: string; method: "POST" | "PATCH" | "PUT"; payload: Record<string, unknown> },
@@ -1935,7 +2166,12 @@ export function loadSiteInspectionSubmissionOptions(
     requestSiteInspectionOptions: (accessToken: string, contractId: string) => Promise<Response>;
   },
   contractId: string,
-): Promise<{ status: string; items?: SiteInspectionSubmissionItem[]; redoNcrs?: SiteInspectionRedoNcr[]; rfiAnswers?: SiteInspectionRfiAnswer[] }>;
+): Promise<{
+  status: string;
+  items?: SiteInspectionSubmissionItem[];
+  redoNcrs?: SiteInspectionRedoNcr[];
+  rfiAnswers?: SiteInspectionRfiAnswer[];
+}>;
 export type SiteContractorDrawingDiscipline = "Architectural" | "Structural" | "Mechanical" | "Electrical" | "Plumbing";
 export type SiteContractorDrawingRef = {
   recordType: "shop-drawing" | "design-drawing-revision";
@@ -2204,7 +2440,12 @@ export type PendingQsIpcClaim = {
   concurrencyVersion: number;
   submittedAt: string;
   submittedQuantity: string;
-  lines: { workItemId: string; unit: string; submittedQuantity: string; conditions: { description: string; responsibleCompanyId: string; status: "open" }[] }[];
+  lines: {
+    workItemId: string;
+    unit: string;
+    submittedQuantity: string;
+    conditions: { description: string; responsibleCompanyId: string; status: "open" }[];
+  }[];
 };
 export function loadPendingQsIpcClaims(
   sessionHandle: string | null | undefined,
@@ -2224,7 +2465,12 @@ export type PendingReIpcClaim = {
   submittedQuantity: string;
   certifiedQuantity: string;
   qsCertifiedAt: string;
-  lines: { workItemId: string; unit: string; submittedQuantity: string; conditions: { description: string; responsibleCompanyId: string; status: "open" }[] }[];
+  lines: {
+    workItemId: string;
+    unit: string;
+    submittedQuantity: string;
+    conditions: { description: string; responsibleCompanyId: string; status: "open" }[];
+  }[];
 };
 export function loadPendingReIpcClaims(
   sessionHandle: string | null | undefined,
@@ -2242,13 +2488,16 @@ export function certifyPaymentIpcClaimAsRe(
     getSessionCredentials: (handle: string) => Promise<object | null>;
     refreshTokens: (token: string) => Promise<PassportTokens | null>;
     rotateSession: (handle: string, expected: string, tokens: PassportTokens) => Promise<boolean>;
-    requestPaymentIpcReCertification: (accessToken: string, input: {
-      contractId: string;
-      claimId: string;
-      commandId: string;
-      expectedBusinessVersion: number;
-      expectedConcurrencyVersion: number;
-    }) => Promise<Response>;
+    requestPaymentIpcReCertification: (
+      accessToken: string,
+      input: {
+        contractId: string;
+        claimId: string;
+        commandId: string;
+        expectedBusinessVersion: number;
+        expectedConcurrencyVersion: number;
+      },
+    ) => Promise<Response>;
   },
   input: {
     contractId: string;
@@ -2570,10 +2819,18 @@ export function submitPaymentIpcClaim(
     rotateSession: (handle: string, expected: string, tokens: PassportTokens) => Promise<boolean>;
     requestPaymentIpcClaimSubmission: (
       accessToken: string,
-      input: { contractId: string; commandId: string; lines: { acceptedQuantityId: string; acceptedQuantityBusinessVersion: number; claimedQuantity: string }[] },
+      input: {
+        contractId: string;
+        commandId: string;
+        lines: { acceptedQuantityId: string; acceptedQuantityBusinessVersion: number; claimedQuantity: string }[];
+      },
     ) => Promise<Response>;
   },
-  input: { contractId: string; commandId: string; lines: { acceptedQuantityId: string; acceptedQuantityBusinessVersion: number; claimedQuantity: string }[] },
+  input: {
+    contractId: string;
+    commandId: string;
+    lines: { acceptedQuantityId: string; acceptedQuantityBusinessVersion: number; claimedQuantity: string }[];
+  },
 ): Promise<{ status: string }>;
 export function certifyPaymentIpcClaimQuantity(
   sessionHandle: string | null | undefined,
@@ -2581,9 +2838,28 @@ export function certifyPaymentIpcClaimQuantity(
     getSessionCredentials: (handle: string) => Promise<object | null>;
     refreshTokens: (token: string) => Promise<PassportTokens | null>;
     rotateSession: (handle: string, expected: string, tokens: PassportTokens) => Promise<boolean>;
-    requestPaymentIpcQsCertification: (accessToken: string, input: { contractId: string; claimId: string; commandId: string; expectedBusinessVersion: number; expectedConcurrencyVersion: number; qsQuantity: string; reductionReason: string | null }) => Promise<Response>;
+    requestPaymentIpcQsCertification: (
+      accessToken: string,
+      input: {
+        contractId: string;
+        claimId: string;
+        commandId: string;
+        expectedBusinessVersion: number;
+        expectedConcurrencyVersion: number;
+        qsQuantity: string;
+        reductionReason: string | null;
+      },
+    ) => Promise<Response>;
   },
-  input: { contractId: string; claimId: string; commandId: string; expectedBusinessVersion: number; expectedConcurrencyVersion: number; qsQuantity: string; reductionReason: string | null },
+  input: {
+    contractId: string;
+    claimId: string;
+    commandId: string;
+    expectedBusinessVersion: number;
+    expectedConcurrencyVersion: number;
+    qsQuantity: string;
+    reductionReason: string | null;
+  },
 ): Promise<{ status: string; decision?: { certifiedQuantity: string; reductionReason: string | null } }>;
 export type SiteInspection = {
   ref: { recordId: string; businessVersion: number };
@@ -2599,7 +2875,12 @@ export type SiteInspection = {
   linkedRfiAnswerRef?: { recordId: string; businessVersion: number };
   evidenceFileVersionIds: string[];
   claim?: { claimedAt: string; recordVersion: number };
-  quantityLimit?: { contractedQuantity: string; previouslyAcceptedQuantity: string; remainingQuantity: string; unit: string };
+  quantityLimit?: {
+    contractedQuantity: string;
+    previouslyAcceptedQuantity: string;
+    remainingQuantity: string;
+    unit: string;
+  };
   gradeOutcome?: {
     ref: { recordId: string; businessVersion: number };
     grade: "A" | "B";

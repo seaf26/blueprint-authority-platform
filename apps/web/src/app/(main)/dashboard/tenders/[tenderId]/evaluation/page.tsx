@@ -42,6 +42,12 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   return (
     <div className="grid gap-3">
       <Link
+        className="text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline"
+        href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/evaluation/technical`}
+      >
+        Open submitted bid technical review
+      </Link>
+      <Link
         className="text-muted-foreground hover:text-foreground w-fit text-sm underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
         href="/dashboard/tenders/review"
       >

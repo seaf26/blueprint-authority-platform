@@ -54,8 +54,10 @@ import {
   loadTenderPrequalification,
   loadTenderSetupCriteriaVersions,
   loadTenderSetupWorkFields,
+  loadTenderTechnicalReview,
   publishTenderAddendum,
   publishTenderPackage,
+  recordTenderTechnicalAssessment,
   respondToGradeDSiteNcr,
   resubmitSiteCorrection,
   retryDesignRevisionEvidenceAttach,
@@ -1381,18 +1383,27 @@ test("loads bidder-scoped committee clarification history without private dispat
         assert.equal(token, "server-access-token");
         assert.equal(id, tenderId);
         return projectsResponse(200, {
-          data: [{
-            request_id: requestId,
-            bid_id: fileVersionId,
-            bid_version: 2,
-            package_version: 3,
-            content: "Clarify your delivery sequence.",
-            response_deadline: null,
-            requested_at: "2029-01-01T00:00:00Z",
-            correlation_token: "private-token",
-            recipient: "private@example.test",
-            responses: [{ response_id: responseId, response_number: 1, response_text: "We will submit a schedule.", submitted_at: "2029-01-02T00:00:00Z" }],
-          }],
+          data: [
+            {
+              request_id: requestId,
+              bid_id: fileVersionId,
+              bid_version: 2,
+              package_version: 3,
+              content: "Clarify your delivery sequence.",
+              response_deadline: null,
+              requested_at: "2029-01-01T00:00:00Z",
+              correlation_token: "private-token",
+              recipient: "private@example.test",
+              responses: [
+                {
+                  response_id: responseId,
+                  response_number: 1,
+                  response_text: "We will submit a schedule.",
+                  submitted_at: "2029-01-02T00:00:00Z",
+                },
+              ],
+            },
+          ],
         });
       },
     },
@@ -1400,16 +1411,25 @@ test("loads bidder-scoped committee clarification history without private dispat
   );
   assert.deepEqual(result, {
     status: "ready",
-    requests: [{
-      requestId,
-      bidId: fileVersionId,
-      bidVersion: 2,
-      packageVersion: 3,
-      content: "Clarify your delivery sequence.",
-      responseDeadline: null,
-      requestedAt: "2029-01-01T00:00:00Z",
-      responses: [{ responseId, responseNumber: 1, responseText: "We will submit a schedule.", submittedAt: "2029-01-02T00:00:00Z" }],
-    }],
+    requests: [
+      {
+        requestId,
+        bidId: fileVersionId,
+        bidVersion: 2,
+        packageVersion: 3,
+        content: "Clarify your delivery sequence.",
+        responseDeadline: null,
+        requestedAt: "2029-01-01T00:00:00Z",
+        responses: [
+          {
+            responseId,
+            responseNumber: 1,
+            responseText: "We will submit a schedule.",
+            submittedAt: "2029-01-02T00:00:00Z",
+          },
+        ],
+      },
+    ],
   });
 });
 
@@ -1762,10 +1782,17 @@ test("submits a committee clarification response with the current authenticated 
         assert.equal(input.requestId, requestId);
         assert.equal(input.responseText, "The sequence is attached in our programme.");
         assert.equal(input.commandId, "committee-reply-001");
-        return new Response(JSON.stringify({ data: { status: "submitted", response_id: fileVersionId } }), { status: 201 });
+        return new Response(JSON.stringify({ data: { status: "submitted", response_id: fileVersionId } }), {
+          status: 201,
+        });
       },
     },
-    { tenderId, requestId, commandId: "committee-reply-001", responseText: "The sequence is attached in our programme." },
+    {
+      tenderId,
+      requestId,
+      commandId: "committee-reply-001",
+      responseText: "The sequence is attached in our programme.",
+    },
   );
   assert.deepEqual(result, { status: "submitted", responseId: fileVersionId });
 });
@@ -1890,6 +1917,16 @@ test("loads only the current bidder's own draft references and sealed receipt", 
             package_record_version: 1,
             draft_id: "00000000-0000-4000-8000-000000000106",
             status: "submitted",
+            team_members: [
+              {
+                member_id: "00000000-0000-4000-8000-000000000109",
+                name: "Chief Engineer",
+                role: "Lead",
+                cv_file_version_id: fileVersionId,
+                cv_version: 1,
+                storage_key: "must-not-leak",
+              },
+            ],
             technical_file_version_id: fileVersionId,
             financial_envelope_id: "00000000-0000-4000-8000-000000000107",
             receipt: {
@@ -1911,6 +1948,8 @@ test("loads only the current bidder's own draft references and sealed receipt", 
   assert.equal(result.bid.status, "submitted");
   assert.equal(result.bid.technicalFileVersionId, fileVersionId);
   assert.equal(result.bid.financialEnvelopeId, "00000000-0000-4000-8000-000000000107");
+  assert.equal(result.bid.teamMembers[0].cvFileVersionId, fileVersionId);
+  assert.equal(JSON.stringify(result).includes("storage_key"), false);
   assert.equal(JSON.stringify(result).includes("secret"), false);
   assert.equal(JSON.stringify(result).includes("must-not-leak"), false);
 });
@@ -4898,12 +4937,14 @@ test("QS queue and certification keep the server session, exact queue versions, 
                 workItemId: "00000000-0000-4000-8000-000000000194",
                 unit: "m3",
                 submittedQuantity: "9.000000000",
-                conditions: [{
-                  description: "Repair the exposed starter bars before the next pour.",
-                  responsibleCompanyId: "00000000-0000-4000-8000-000000000195",
-                  status: "open",
-                  storageLocator: "must-not-escape",
-                }],
+                conditions: [
+                  {
+                    description: "Repair the exposed starter bars before the next pour.",
+                    responsibleCompanyId: "00000000-0000-4000-8000-000000000195",
+                    status: "open",
+                    storageLocator: "must-not-escape",
+                  },
+                ],
               },
             ],
             contractorCompanyId: "must-not-escape",
@@ -4943,16 +4984,20 @@ test("QS queue and certification keep the server session, exact queue versions, 
         concurrencyVersion: 3,
         submittedAt: "2026-10-28T09:30:00.000Z",
         submittedQuantity: "9.000000000",
-        lines: [{
-          workItemId: "00000000-0000-4000-8000-000000000194",
-          unit: "m3",
-          submittedQuantity: "9.000000000",
-          conditions: [{
-            description: "Repair the exposed starter bars before the next pour.",
-            responsibleCompanyId: "00000000-0000-4000-8000-000000000195",
-            status: "open",
-          }],
-        }],
+        lines: [
+          {
+            workItemId: "00000000-0000-4000-8000-000000000194",
+            unit: "m3",
+            submittedQuantity: "9.000000000",
+            conditions: [
+              {
+                description: "Repair the exposed starter bars before the next pour.",
+                responsibleCompanyId: "00000000-0000-4000-8000-000000000195",
+                status: "open",
+              },
+            ],
+          },
+        ],
       },
     ],
   });
@@ -4993,25 +5038,32 @@ test("QS queue fails closed when an open Grade B condition snapshot is malformed
       getSessionCredentials: async () => session(),
       refreshTokens: async () => null,
       rotateSession: async () => false,
-      requestPendingQsIpcClaims: async () => projectsResponse(200, {
-        data: [{
-          claimId: "00000000-0000-4000-8000-000000000196",
-          businessVersion: 1,
-          concurrencyVersion: 1,
-          submittedAt: "2026-10-28T09:30:00.000Z",
-          submittedQuantity: "9.000000000",
-          lines: [{
-            workItemId: "00000000-0000-4000-8000-000000000197",
-            unit: "m3",
-            submittedQuantity: "9.000000000",
-            conditions: [{
-              description: "Repair the exposed starter bars before the next pour.",
-              responsibleCompanyId: "00000000-0000-4000-8000-000000000198",
-              status: "closed",
-            }],
-          }],
-        }],
-      }),
+      requestPendingQsIpcClaims: async () =>
+        projectsResponse(200, {
+          data: [
+            {
+              claimId: "00000000-0000-4000-8000-000000000196",
+              businessVersion: 1,
+              concurrencyVersion: 1,
+              submittedAt: "2026-10-28T09:30:00.000Z",
+              submittedQuantity: "9.000000000",
+              lines: [
+                {
+                  workItemId: "00000000-0000-4000-8000-000000000197",
+                  unit: "m3",
+                  submittedQuantity: "9.000000000",
+                  conditions: [
+                    {
+                      description: "Repair the exposed starter bars before the next pour.",
+                      responsibleCompanyId: "00000000-0000-4000-8000-000000000198",
+                      status: "closed",
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
     },
     "00000000-0000-4000-8000-000000000199",
   );
@@ -5156,4 +5208,120 @@ test("Tender setup command preserves exact payload and idempotency while mapping
   assert.deepEqual(await submitTenderSetupCommand("opaque-session", dependencies, { ...command, route: 42 }), {
     status: "invalid",
   });
+});
+
+test("loads technical assessment criteria and exact bid/team references without financial fields", async () => {
+  const result = await loadTenderTechnicalReview(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestTenderTechnicalReview: async (_token, id) =>
+        projectsResponse(200, {
+          data: {
+            tender_id: id,
+            package_version: 3,
+            package_record_version: 4,
+            configuration_version: 2,
+            criteria: [
+              {
+                criterion_id: "capacity",
+                label: "Capacity",
+                weight: 60,
+                minimum_score: 0,
+                maximum_score: 5,
+                evidence_required: true,
+              },
+            ],
+            bids: [
+              {
+                bid_id: "00000000-0000-4000-8000-000000000211",
+                company_id: "00000000-0000-4000-8000-000000000212",
+                bid_version: 1,
+                package_version: 3,
+                technical_file_version_id: fileVersionId,
+                team_members: [],
+                assessment_version: null,
+                weighted_score_percentage: null,
+                scores: [],
+                financial_envelope_id: "must-not-leak",
+              },
+            ],
+          },
+        }),
+    },
+    tenderId,
+  );
+  assert.equal(result.status, "ready");
+  assert.equal(result.workspace.criteria[0].criterionId, "capacity");
+  assert.equal(JSON.stringify(result).includes("financial_envelope"), false);
+});
+
+test("records only an exact technical assessment command and strips untrusted response metadata", async () => {
+  const input = {
+    tenderId,
+    bidId: "00000000-0000-4000-8000-000000000211",
+    commandId: "technical-assessment-001",
+    packageVersion: 3,
+    configurationVersion: 2,
+    bidVersion: 1,
+    scores: [
+      { criterion_id: "capacity", score: 4, evidence_file_version_id: fileVersionId, rationale: "Evidence reviewed." },
+    ],
+  };
+  const result = await recordTenderTechnicalAssessment(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestRecordTenderTechnicalAssessment: async (_token, command) => {
+        assert.deepEqual(command, input);
+        return projectsResponse(201, {
+          data: {
+            assessment_id: "00000000-0000-4000-8000-000000000213",
+            assessment_version: 1,
+            weighted_score_percentage: 80,
+            financial_amount: "secret",
+          },
+        });
+      },
+    },
+    input,
+  );
+  assert.deepEqual(result, {
+    status: "recorded",
+    assessmentId: "00000000-0000-4000-8000-000000000213",
+    assessmentVersion: 1,
+    weightedScorePercentage: 80,
+  });
+});
+
+test("loads draft named-team members before sealed submission without exposing private file metadata", async () => {
+  const result = await loadMySealedTenderBid("opaque-session", {
+    getSessionCredentials: async () => session(), refreshTokens: async () => null, rotateSession: async () => false,
+    requestMySealedTenderBid: async () => projectsResponse(200, { data: {
+      tender_id: tenderId, package_business_version: 1, package_record_version: 2, draft_id: "00000000-0000-4000-8000-000000000214", status: "open",
+      technical_file_version_id: fileVersionId, financial_envelope_id: "00000000-0000-4000-8000-000000000215", receipt: null,
+      draft_team_members: [{ member_id: "00000000-0000-4000-8000-000000000216", name: "Construction Manager", role: "Manager", cv_file_version_id: "00000000-0000-4000-8000-000000000217", cv_version: 1, object_version_id: "private" }],
+    } }),
+  }, tenderId);
+  assert.equal(result.status, "ready");
+  assert.equal(result.bid.teamMembers[0].name, "Construction Manager");
+  assert.equal(JSON.stringify(result).includes("object_version_id"), false);
+});
+
+test("uploads one exact named-team CV using only the current session", async () => {
+  const memberId = "00000000-0000-4000-8000-000000000218";
+  const result = await uploadSealedTenderBidEvidence("opaque-session", {
+    getSessionCredentials: async () => session(), refreshTokens: async () => null, rotateSession: async () => false,
+    requestUploadSealedBidEvidence: async (_token, input) => {
+      assert.equal(input.envelope, "team_cv");
+      assert.equal(input.memberId, memberId);
+      return projectsResponse(201, { data: { draft_id: tenderId, envelope: "team_cv", member_id: memberId, name: "Construction Manager", role: "Manager", cv_file_version_id: fileVersionId, cv_version: 1, storage_key: "private" } });
+    },
+  }, { tenderId, commandId: "team-cv-upload-001", envelope: "team_cv", file: new Blob(["synthetic CV"]), memberId, name: "Construction Manager", role: "Manager" });
+  assert.deepEqual(result, { status: "uploaded", draftId: tenderId, memberId, name: "Construction Manager", role: "Manager", fileVersionId, cvVersion: 1, envelope: "team_cv" });
+  assert.equal(JSON.stringify(result).includes("storage_key"), false);
 });

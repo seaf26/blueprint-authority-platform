@@ -288,6 +288,16 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/team-members/{memberId}/cv",
+      "name": "tender.bid-team.cv.download"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/technical-document",
+      "name": "tender.technical-bid.download"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/tenders/{tenderId}/clarifications",
       "name": "tender.clarifications.index"
     },
@@ -295,6 +305,11 @@
       "method": "GET",
       "uri": "api/v1/tenders/{tenderId}/clarifications/{clarificationId}",
       "name": "tender.clarifications.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/committee-clarifications/history",
+      "name": "tender.bidder-clarifications.history"
     },
     {
       "method": "GET",
@@ -330,6 +345,11 @@
       "method": "GET",
       "uri": "api/v1/tenders/{tenderId}/prequalification/evidence/{fileVersionId}/download",
       "name": "tender.prequalification-evidence.download"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/technical-review",
+      "name": "tender.technical-review.show"
     },
     {
       "method": "PATCH",
@@ -685,6 +705,11 @@
       "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/committee-clarifications",
       "name": "tender.bidder-clarifications.request"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/technical-assessments",
+      "name": "tender.technical-assessments.store"
     },
     {
       "method": "POST",

@@ -93,6 +93,12 @@ final class TenderBidderClarificationTest extends TenderBidderClarificationTestC
         $this->assertLessThanOrEqual(2, abs($actualDeadline->diffInSeconds(now()->addDays(2))));
         $this->assertDatabaseHas('tender_package_audits', ['action' => 'tender.bidder-clarification.request', 'tender_package_id' => self::TENDER]);
         $this->assertDatabaseHas('outbox_messages', ['aggregate_type' => 'tender.bidder-clarification']);
+
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/committee-clarifications/history')
+            ->assertOk()
+            ->assertJsonPath('data.0.bid_id', self::BID)
+            ->assertJsonPath('data.0.recipient', 'bidder@example.test')
+            ->assertJsonMissingPath('data.0.correlation_token');
     }
 
     public function test_authenticated_bidder_can_append_a_response_to_its_exact_committee_request(): void

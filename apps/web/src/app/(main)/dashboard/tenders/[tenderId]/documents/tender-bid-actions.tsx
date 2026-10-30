@@ -19,6 +19,10 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
   const [technicalId, setTechnicalId] = useState(initialBid.technicalFileVersionId);
   const [financialId, setFinancialId] = useState(initialBid.financialEnvelopeId);
   const [receipt, setReceipt] = useState(initialBid.receipt);
+  const [teamMembers, setTeamMembers] = useState<
+    Array<{ memberId: string; name: string; role: string; cvFileVersionId: string | null; cvVersion: 1 }>
+  >(initialBid.teamMembers.map((member) => ({ ...member })));
+  const [teamUpload, setTeamUpload] = useState<string | null>(null);
   const [pendingEnvelope, setPendingEnvelope] = useState<"technical" | "financial" | null>(null);
   const [pendingSubmit, setPendingSubmit] = useState(false);
   const [uncertainEnvelope, setUncertainEnvelope] = useState<"technical" | "financial" | null>(null);
@@ -104,6 +108,15 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
           business_version: initialBid.packageBusinessVersion,
           technical_file_version_id: technicalId,
           financial_envelope_id: financialId,
+          team_members: teamMembers
+            .filter((member) => member.cvFileVersionId)
+            .map((member) => ({
+              member_id: member.memberId,
+              name: member.name,
+              role: member.role,
+              cv_file_version_id: member.cvFileVersionId,
+              cv_version: member.cvVersion,
+            })),
         }),
       });
       const result = await response.json();
@@ -124,6 +137,62 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
       setMessage("The bid result is not confirmed. Refresh this page to check its receipt.");
     } finally {
       setPendingSubmit(false);
+    }
+  }
+
+  function addTeamMember() {
+    setTeamMembers((members) => [
+      ...members,
+      { memberId: crypto.randomUUID(), name: "", role: "", cvFileVersionId: null, cvVersion: 1 },
+    ]);
+  }
+
+  async function uploadTeamCv(memberId: string, event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const file = form.get("team-cv");
+    const member = teamMembers.find((item) => item.memberId === memberId);
+    const csrf = csrfToken();
+    if (!(file instanceof File) || file.size === 0 || !member?.name.trim() || !member.role.trim()) {
+      setMessage("Enter the named team member and role, then choose their CV.");
+      return;
+    }
+    if (!csrf) {
+      setMessage("Refresh this page to restore the secure session.");
+      return;
+    }
+    setTeamUpload(memberId);
+    const data = new FormData();
+    data.set("envelope", "team_cv");
+    data.set("member_id", memberId);
+    data.set("name", member.name);
+    data.set("role", member.role);
+    data.set("file", file);
+    try {
+      const response = await fetch(`/api/tenders/${encodeURIComponent(tenderId)}/bids/draft/evidence`, {
+        method: "POST",
+        headers: { "X-CSRF-Token": csrf, "Idempotency-Key": crypto.randomUUID() },
+        body: data,
+      });
+      const result = await response.json();
+      if (response.ok && result.status === "uploaded" && result.memberId === memberId) {
+        setTeamMembers((members) =>
+          members.map((item) =>
+            item.memberId === memberId ? { ...item, cvFileVersionId: result.fileVersionId, cvVersion: 1 } : item,
+          ),
+        );
+        setMessage(`CV saved for ${member.name}.`);
+      } else {
+        setMessage(
+          response.status === 409
+            ? "A CV is already saved for this member. Refresh to load the saved team."
+            : "The CV could not be confirmed. Refresh before retrying.",
+        );
+      }
+    } catch {
+      setMessage("The CV result is not confirmed. Refresh to check the saved draft.");
+    } finally {
+      setTeamUpload(null);
     }
   }
 
@@ -191,6 +260,75 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
                 </form>
               );
             })}
+            <section className="space-y-3 rounded-md border p-3" aria-label="Named bid team">
+              <div>
+                <p className="text-sm font-medium">Proposed delivery team</p>
+                <p className="text-muted-foreground text-xs">
+                  List the named people whose CVs support this technical offer.
+                </p>
+              </div>
+              {teamMembers.map((member) => (
+                <form
+                  key={member.memberId}
+                  onSubmit={(event) => uploadTeamCv(member.memberId, event)}
+                  className="grid gap-2 rounded-md border p-3 sm:grid-cols-2"
+                >
+                  <label className="grid gap-1 text-sm">
+                    Name
+                    <input
+                      required
+                      disabled={Boolean(member.cvFileVersionId)}
+                      value={member.name}
+                      onChange={(event) =>
+                        setTeamMembers((items) =>
+                          items.map((item) =>
+                            item.memberId === member.memberId ? { ...item, name: event.target.value } : item,
+                          ),
+                        )
+                      }
+                      className="bg-background h-9 rounded-md border px-3"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-sm">
+                    Proposed role
+                    <input
+                      required
+                      disabled={Boolean(member.cvFileVersionId)}
+                      value={member.role}
+                      onChange={(event) =>
+                        setTeamMembers((items) =>
+                          items.map((item) =>
+                            item.memberId === member.memberId ? { ...item, role: event.target.value } : item,
+                          ),
+                        )
+                      }
+                      className="bg-background h-9 rounded-md border px-3"
+                    />
+                  </label>
+                  {member.cvFileVersionId ? (
+                    <p className="text-muted-foreground text-xs sm:col-span-2">
+                      CV saved · exact file version {member.cvFileVersionId}
+                    </p>
+                  ) : (
+                    <div className="space-y-2 sm:col-span-2">
+                      <input
+                        aria-label={`CV for ${member.name || "team member"}`}
+                        name="team-cv"
+                        type="file"
+                        required
+                        className="block w-full text-sm"
+                      />
+                      <Button type="submit" size="sm" variant="outline" disabled={teamUpload !== null}>
+                        {teamUpload === member.memberId ? "Uploading CV…" : "Save member and CV"}
+                      </Button>
+                    </div>
+                  )}
+                </form>
+              ))}
+              <Button type="button" size="sm" variant="outline" onClick={addTeamMember} disabled={teamUpload !== null}>
+                Add named team member
+              </Button>
+            </section>
             <Button
               type="button"
               onClick={submit}

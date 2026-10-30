@@ -29,6 +29,9 @@ interface TenderBidderClarificationRepository
     /** @return list<array<string,mixed>> */
     public function requestsForBidder(string $tenderId, string $bidderCompanyId): array;
 
+    /** @return list<array<string,mixed>> */
+    public function requestsForTenderCommittee(string $tenderId): array;
+
     /** @return array<string,mixed>|null */
     public function responseByCommandForUpdate(string $tenderId, string $commandId): ?array;
 

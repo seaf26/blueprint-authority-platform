@@ -47,8 +47,13 @@ final class ApiRouteOpenApiInventoryTest extends TestCase
                 '/api/v1/tenders/{tenderId}/bid-revisions' => ['post', 'reviseSealedTenderBid'],
                 '/api/v1/tenders/{tenderId}/commands:extend-deadline' => ['post', 'extendTenderBidDeadline'],
                 '/api/v1/tenders/{tenderId}/bids/{bidId}/committee-clarifications' => ['post', 'createTenderCommitteeClarificationRequest'],
+                '/api/v1/tenders/{tenderId}/technical-review' => ['get', 'readTenderTechnicalAssessmentWorkspace'],
+                '/api/v1/tenders/{tenderId}/bids/{bidId}/technical-assessments' => ['post', 'recordTenderTechnicalAssessment'],
+                '/api/v1/tenders/{tenderId}/bids/{bidId}/team-members/{memberId}/cv' => ['get', 'downloadTenderBidTeamCv'],
+                '/api/v1/tenders/{tenderId}/bids/{bidId}/technical-document' => ['get', 'downloadTenderTechnicalBidDocument'],
                 '/api/v1/tenders/{tenderId}/committee-clarifications/{requestId}/responses' => ['post', 'submitTenderCommitteeClarificationResponse'],
                 '/api/v1/tenders/{tenderId}/committee-clarifications/mine' => ['get', 'listMyTenderCommitteeClarifications'],
+                '/api/v1/tenders/{tenderId}/committee-clarifications/history' => ['get', 'readTenderCommitteeClarificationHistory'],
             ],
             'site.yaml' => [
                 '/contracts/{contractId}/site/team-changes' => [['get', 'listSiteTeamChanges'], ['post', 'requestSiteTeamMemberChange']],

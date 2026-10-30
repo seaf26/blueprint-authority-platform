@@ -499,10 +499,20 @@ paths:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1commands:extend-deadline'
   /api/v1/tenders/{tenderId}/bids/{bidId}/committee-clarifications:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1{bidId}~1committee-clarifications'
+  /api/v1/tenders/{tenderId}/bids/{bidId}/technical-assessments:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1{bidId}~1technical-assessments'
+  /api/v1/tenders/{tenderId}/bids/{bidId}/team-members/{memberId}/cv:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1{bidId}~1team-members~1{memberId}~1cv'
+  /api/v1/tenders/{tenderId}/bids/{bidId}/technical-document:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1{bidId}~1technical-document'
+  /api/v1/tenders/{tenderId}/technical-review:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1technical-review'
   /api/v1/tenders/{tenderId}/committee-clarifications/{requestId}/responses:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1committee-clarifications~1{requestId}~1responses'
   /api/v1/tenders/{tenderId}/committee-clarifications/mine:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1committee-clarifications~1mine'
+  /api/v1/tenders/{tenderId}/committee-clarifications/history:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1committee-clarifications~1history'
   /api/v1/tenders/{tenderId}/commands:register:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1commands:register'
   /api/v1/tenders/{tenderId}/registrations/{registrationId}/commands:upload-prequalification-evidence:

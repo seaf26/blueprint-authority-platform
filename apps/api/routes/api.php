@@ -126,7 +126,9 @@ use App\Modules\Tender\Http\Controllers\CreateTenderCommitteeClarificationReques
 use App\Modules\Tender\Http\Controllers\CreateTenderCriteriaVersionController;
 use App\Modules\Tender\Http\Controllers\CreateTenderWorkFieldController;
 use App\Modules\Tender\Http\Controllers\DownloadIssuedTenderDocumentController;
+use App\Modules\Tender\Http\Controllers\DownloadTenderBidTeamCvController;
 use App\Modules\Tender\Http\Controllers\DownloadTenderPrequalificationEvidenceController;
+use App\Modules\Tender\Http\Controllers\DownloadTenderTechnicalBidDocumentController;
 use App\Modules\Tender\Http\Controllers\EvaluateTenderPrequalificationController;
 use App\Modules\Tender\Http\Controllers\ExtendTenderDeadlineController;
 use App\Modules\Tender\Http\Controllers\ListActiveTenderWorkFieldsController;
@@ -142,10 +144,13 @@ use App\Modules\Tender\Http\Controllers\ReadMySealedTenderBidController;
 use App\Modules\Tender\Http\Controllers\ReadMyTenderCommitteeClarificationsController;
 use App\Modules\Tender\Http\Controllers\ReadTenderAddendumWorkspaceController;
 use App\Modules\Tender\Http\Controllers\ReadTenderClarificationController;
+use App\Modules\Tender\Http\Controllers\ReadTenderCommitteeClarificationHistoryController;
 use App\Modules\Tender\Http\Controllers\ReadTenderEvaluationQueueController;
 use App\Modules\Tender\Http\Controllers\ReadTenderOpeningWorkspaceController;
 use App\Modules\Tender\Http\Controllers\ReadTenderPrequalificationController;
 use App\Modules\Tender\Http\Controllers\ReadTenderSetupCriteriaVersionsController;
+use App\Modules\Tender\Http\Controllers\ReadTenderTechnicalAssessmentWorkspaceController;
+use App\Modules\Tender\Http\Controllers\RecordTenderTechnicalAssessmentController;
 use App\Modules\Tender\Http\Controllers\RegisterTenderInterestController;
 use App\Modules\Tender\Http\Controllers\ReviseSealedTenderBidController;
 use App\Modules\Tender\Http\Controllers\SubmitSealedTenderBidController;
@@ -201,6 +206,10 @@ Route::prefix('v1')->group(function (): void {
         Route::get('tenders/{tenderId}/prequalification/evaluation', ReadTenderEvaluationQueueController::class)
             ->whereUuid('tenderId')
             ->name('tender.prequalification.evaluation-queue');
+        Route::get('tenders/{tenderId}/technical-review', ReadTenderTechnicalAssessmentWorkspaceController::class)
+            ->whereUuid('tenderId')->name('tender.technical-review.show');
+        Route::post('tenders/{tenderId}/bids/{bidId}/technical-assessments', RecordTenderTechnicalAssessmentController::class)
+            ->whereUuid('tenderId')->whereUuid('bidId')->name('tender.technical-assessments.store');
         Route::post('tenders/{tenderId}/opening/configurations', ConfigureTenderOpeningController::class)
             ->whereUuid('tenderId')
             ->name('tender.opening.configure');
@@ -584,6 +593,12 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('tenderId')->name('tender.deadline.extend');
         Route::post('tenders/{tenderId}/bids/{bidId}/committee-clarifications', CreateTenderCommitteeClarificationRequestController::class)
             ->whereUuid('tenderId')->whereUuid('bidId')->name('tender.bidder-clarifications.request');
+        Route::get('tenders/{tenderId}/committee-clarifications/history', ReadTenderCommitteeClarificationHistoryController::class)
+            ->whereUuid('tenderId')->name('tender.bidder-clarifications.history');
+        Route::get('tenders/{tenderId}/bids/{bidId}/team-members/{memberId}/cv', DownloadTenderBidTeamCvController::class)
+            ->whereUuid('tenderId')->whereUuid('bidId')->whereUuid('memberId')->name('tender.bid-team.cv.download');
+        Route::get('tenders/{tenderId}/bids/{bidId}/technical-document', DownloadTenderTechnicalBidDocumentController::class)
+            ->whereUuid('tenderId')->whereUuid('bidId')->name('tender.technical-bid.download');
         Route::post('tenders/{tenderId}/committee-clarifications/{requestId}/responses', SubmitTenderCommitteeClarificationResponseController::class)
             ->whereUuid('tenderId')->whereUuid('requestId')->name('tender.bidder-clarifications.responses.store');
         Route::get('tenders/{tenderId}/committee-clarifications/mine', ReadMyTenderCommitteeClarificationsController::class)

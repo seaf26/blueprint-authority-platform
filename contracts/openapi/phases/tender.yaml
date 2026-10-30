@@ -466,6 +466,42 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/TenderNotFound' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/tenders/{tenderId}/technical-review:
+    get:
+      operationId: readTenderTechnicalAssessmentWorkspace
+      summary: Read eligible submitted bids, named teams, and technical criteria for an assigned committee assessor.
+      description: >-
+        Returns only bids that passed the current preliminary qualification gate and only the current
+        technical FileVersion references. Financial envelope IDs, prices, rankings, recommendations,
+        and awards are excluded. Assessment scores are individual assessor records and do not select a winner.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }]
+      responses: { '200': { description: Technical review workspace. }, '401': { $ref: '#/components/responses/Unauthenticated' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/TenderNotFound' }, '503': { $ref: '#/components/responses/SourceUnavailable' } }
+  /api/v1/tenders/{tenderId}/bids/{bidId}/technical-assessments:
+    post:
+      operationId: recordTenderTechnicalAssessment
+      summary: Append an exact-version weighted technical assessment for one eligible bid.
+      description: Scores are constrained to the configured technical criteria and exact bid evidence. Each assessor's revisions are immutable. The aggregate is not a ranking, pass threshold, recommendation, or award.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }, { name: bidId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TenderTechnicalAssessmentCommand' } } } }
+      responses: { '201': { description: Assessment version recorded. }, '200': { description: Idempotent replay. }, '401': { $ref: '#/components/responses/Unauthenticated' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/VersionConflict' }, '422': { $ref: '#/components/responses/GuardFailed' } }
+  /api/v1/tenders/{tenderId}/bids/{bidId}/team-members/{memberId}/cv:
+    get:
+      operationId: downloadTenderBidTeamCv
+      summary: Download the exact proposed team member CV for an assigned committee assessor.
+      description: Access is limited to the current eligible bid and committee. Every delivery is audited and private storage references are never returned.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }, { name: bidId, in: path, required: true, schema: { type: string, format: uuid } }, { name: memberId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Private CV attachment., content: { application/octet-stream: { schema: { type: string, format: binary } } } }, '401': { $ref: '#/components/responses/Unauthenticated' }, '404': { $ref: '#/components/responses/TenderNotFound' }, '503': { $ref: '#/components/responses/SourceUnavailable' } }
+  /api/v1/tenders/{tenderId}/bids/{bidId}/technical-document:
+    get:
+      operationId: downloadTenderTechnicalBidDocument
+      summary: Download the current technical submission for an assigned committee assessor.
+      description: Only eligible bids passing current prequalification are available. The exact original version is streamed privately and every delivery is audited.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }, { name: bidId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Private technical submission., content: { application/octet-stream: { schema: { type: string, format: binary } } } }, '401': { $ref: '#/components/responses/Unauthenticated' }, '404': { $ref: '#/components/responses/TenderNotFound' }, '503': { $ref: '#/components/responses/SourceUnavailable' } }
   /api/v1/tenders/{tenderId}/prequalification/commands:evaluate:
     post:
       operationId: evaluateTenderPrequalification
@@ -670,6 +706,14 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/TenderNotFound' }
+  /api/v1/tenders/{tenderId}/committee-clarifications/history:
+    get:
+      operationId: readTenderCommitteeClarificationHistory
+      summary: Read bidder-specific clarification requests and responses for an authorized Owner procurement or committee account.
+      description: Correlation tokens are never returned. This is a persisted request/history view; SMTP and external email delivery are disabled.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }]
+      responses: { '200': { description: Clarification request and response history. }, '401': { $ref: '#/components/responses/Unauthenticated' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/TenderNotFound' } }
 components:
   securitySchemes:
     BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT, description: Boundary-only scheme; identity/session design remains unresolved. }
@@ -1170,6 +1214,26 @@ components:
       type: object
       required: [expected_concurrency_version, business_version, bid_version, recipient, content, confirm_dispatch]
       properties: { expected_concurrency_version: { type: integer, minimum: 1 }, business_version: { type: integer, minimum: 1 }, bid_version: { type: integer, minimum: 1 }, recipient: { type: string, format: email }, content: { type: string, minLength: 1, maxLength: 10000 }, confirm_dispatch: { const: true }, response_deadline: { type: [string, 'null'], format: date-time } }
+      additionalProperties: false
+    TenderTechnicalAssessmentCommand:
+      type: object
+      required: [package_version, configuration_version, bid_version, scores]
+      properties:
+        package_version: { type: integer, minimum: 1 }
+        configuration_version: { type: integer, minimum: 1 }
+        bid_version: { type: integer, minimum: 1 }
+        scores:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [criterion_id, score, evidence_file_version_id, rationale]
+            properties:
+              criterion_id: { type: string, minLength: 1, maxLength: 80 }
+              score: { type: number, minimum: 0 }
+              evidence_file_version_id: { type: [string, 'null'], format: uuid }
+              rationale: { type: [string, 'null'], maxLength: 4000 }
+            additionalProperties: false
       additionalProperties: false
     TenderCommitteeClarificationResponseCommand:
       type: object

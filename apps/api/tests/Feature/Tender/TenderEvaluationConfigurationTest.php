@@ -128,6 +128,20 @@ final class TenderEvaluationConfigurationTest extends TestCase
         $this->assertDatabaseCount('outbox_messages', 0);
     }
 
+    public function test_assigned_committee_reads_a_technical_only_workspace_for_the_exact_package(): void
+    {
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $this->payload('evaluation-config-review-workspace'))->assertCreated();
+        Passport::actingAs(User::query()->whereKey(CustomerAccountLoginIdentity::query()->where('customer_account_id', self::MEMBER)->value('user_id'))->firstOrFail());
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/technical-review')
+            ->assertOk()
+            ->assertJsonPath('data.tender_id', self::TENDER)
+            ->assertJsonPath('data.package_version', 2)
+            ->assertJsonPath('data.configuration_version', 1)
+            ->assertJsonPath('data.criteria.0.criterion_id', 'technical-capacity')
+            ->assertJsonPath('data.bids', [])
+            ->assertJsonMissingPath('data.financial_envelopes');
+    }
+
     public function test_amendment_disabled_configuration_rejects_criteria_change_without_new_versions(): void
     {
         $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $this->payload('evaluation-config-disabled'))

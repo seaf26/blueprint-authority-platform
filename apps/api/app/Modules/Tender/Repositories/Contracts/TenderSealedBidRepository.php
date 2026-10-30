@@ -59,6 +59,9 @@ interface TenderSealedBidRepository
     /** @return array<string,mixed>|null */
     public function draftTeamMember(string $draftId, string $memberId): ?array;
 
+    /** @return list<array<string,mixed>> */
+    public function draftTeamMembers(string $draftId): array;
+
     /** @param list<string> $fileVersionIds
      * @return array<string,array<string,mixed>>
      */

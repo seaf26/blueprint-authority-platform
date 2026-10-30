@@ -28,17 +28,34 @@ export async function POST(request: Request, { params }: RouteContext) {
   }
   const envelope = form.get("envelope");
   const file = form.get("file");
+  const memberId = form.get("member_id");
+  const name = form.get("name");
+  const role = form.get("role");
   if (
-    [...form.keys()].some((key) => !["envelope", "file"].includes(key)) ||
-    (envelope !== "technical" && envelope !== "financial") ||
+    [...form.keys()].some((key) => !["envelope", "file", "member_id", "name", "role"].includes(key)) ||
+    (envelope !== "technical" && envelope !== "financial" && envelope !== "team_cv") ||
     !(file instanceof Blob) ||
-    file.size === 0
+    file.size === 0 ||
+    (envelope === "team_cv" &&
+      (typeof memberId !== "string" ||
+        !UUID.test(memberId) ||
+        typeof name !== "string" ||
+        !name.trim() ||
+        typeof role !== "string" ||
+        !role.trim())) ||
+    (envelope !== "team_cv" && [...form.keys()].some((key) => ["member_id", "name", "role"].includes(key)))
   )
     return NextResponse.json({ status: "invalid" }, { status: 422 });
   const commandId = request.headers.get("Idempotency-Key");
   if (typeof commandId !== "string" || !/^[A-Za-z0-9._:-]{3,128}$/.test(commandId))
     return NextResponse.json({ status: "invalid" }, { status: 422 });
-  const result = await uploadSealedTenderBidEvidence(handle, { tenderId, commandId, envelope, file });
+  const result = await uploadSealedTenderBidEvidence(handle, {
+    tenderId,
+    commandId,
+    envelope,
+    file,
+    ...(envelope === "team_cv" ? { memberId: memberId as string, name: name as string, role: role as string } : {}),
+  });
   const status =
     {
       uploaded: 201,

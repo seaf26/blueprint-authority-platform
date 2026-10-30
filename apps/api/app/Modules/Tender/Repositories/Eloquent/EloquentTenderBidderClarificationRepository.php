@@ -26,12 +26,13 @@ final readonly class EloquentTenderBidderClarificationRepository implements Tend
     {
         $row = DB::table('tender_sealed_bids as bid')
             ->join('tender_registrations as registration', 'registration.id', '=', 'bid.registration_id')
+            ->leftJoin('tender_bid_revision_heads as head', 'head.base_bid_id', '=', 'bid.id')
             ->join('tender_prequalification_attempts as attempt', 'attempt.registration_id', '=', 'registration.id')
             ->join('tender_prequalification_decisions as decision', 'decision.attempt_id', '=', 'attempt.id')
             ->where('bid.id', $bidId)->where('bid.tender_package_id', $tenderId)->where('registration.state', 'registered')
             ->where('attempt.status', 'submitted')->where('decision.decision', 'Pass')
             ->whereNotExists(static fn ($query) => $query->selectRaw('1')->from('tender_prequalification_attempts as newer')->whereColumn('newer.registration_id', 'attempt.registration_id')->whereColumn('newer.attempt_number', '>', 'attempt.attempt_number'))
-            ->lockForUpdate()->first(['bid.id', 'bid.company_id', 'bid.business_version', 'bid.package_business_version', 'bid.registration_id', 'registration.business_version as registration_business_version', 'attempt.package_business_version as attempt_package_business_version', 'attempt.registration_business_version as attempt_registration_business_version']);
+            ->lockForUpdate()->first(['bid.id', 'bid.company_id', 'bid.package_business_version', 'bid.registration_id', 'registration.business_version as registration_business_version', 'attempt.package_business_version as attempt_package_business_version', 'attempt.registration_business_version as attempt_registration_business_version', DB::raw('COALESCE(head.current_business_version, bid.business_version) as business_version')]);
         if ($row === null || (int) $row->business_version < 1 || (int) $row->package_business_version !== (int) $row->attempt_package_business_version || (int) $row->registration_business_version !== (int) $row->attempt_registration_business_version) {
             return null;
         }
@@ -101,6 +102,21 @@ final readonly class EloquentTenderBidderClarificationRepository implements Tend
                     'response_deadline' => $request->response_deadline,
                     'requested_at' => $request->requested_at,
                     'responses' => $responses,
+                ];
+            })->all();
+    }
+
+    public function requestsForTenderCommittee(string $tenderId): array
+    {
+        return DB::table('tender_bidder_clarification_requests')->where('tender_package_id', $tenderId)->orderByDesc('requested_at')->get()
+            ->map(function (object $request): array {
+                return [
+                    'request_id' => $request->id, 'bid_id' => $request->sealed_bid_id,
+                    'bid_version' => (int) $request->bid_business_version, 'package_version' => (int) $request->package_business_version,
+                    'recipient' => $request->recipient, 'content' => $request->content,
+                    'response_deadline' => $request->response_deadline, 'requested_at' => $request->requested_at,
+                    'responses' => DB::table('tender_bidder_clarification_responses')->where('request_id', $request->id)->orderBy('response_number')->get(['id', 'response_number', 'response_text', 'submitted_at'])
+                        ->map(static fn (object $response): array => ['response_id' => $response->id, 'response_number' => (int) $response->response_number, 'response_text' => $response->response_text, 'submitted_at' => $response->submitted_at])->all(),
                 ];
             })->all();
     }

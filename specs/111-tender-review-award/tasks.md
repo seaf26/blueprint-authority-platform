@@ -19,3 +19,26 @@ See the detailed task definitions in [`docs/superpowers/plans/2026-10-29-tender-
 - [ ] **Task 4 — Partial / trusted ingress required:** An authenticated bidder portal response is implemented for an exact committee request, with account/company derived from session, append-only numbered responses, idempotent retries, deadline enforcement, audit/outbox, and no response text in event metadata. The contractor Tender documents workspace now lists only the current company's committee requests and response history and allows an authenticated portal response; recipient addresses and correlation tokens are excluded from this read model. Clarification/dispatch/correlation/route-inventory checks passed (13 tests, 121 assertions); this slice adds 7 focused API tests (48 assertions), 108 web data/foundation tests, OpenAPI contract validation, and a successful web build/typecheck. Public email delivery and inbound-email ingress remain held until a provider-authenticated protocol is selected; unmatched/ambiguous email replies continue to require audit/outbox evidence references.
 - [ ] **Task 5 — Deferred:** Recommendation, award, LOA, and Tender-to-Contracts handoff await a secure financial-opening/price-review decision; no runtime handoff is authorized in this slice.
 - [ ] **Task 6 — Partial:** Focused API (24 tests, 215 assertions), focused contracts/routes (74 tests, 0 failures), and the portal-reply/clarification/route set (13 tests, 121 assertions) passed. Tender validation, OpenAPI lint (existing warnings), Pint, and `git diff --check` passed. Full API, repository-wide contracts, and broader phase checks are incomplete. No full test pass is claimed.
+
+## Execution slice: complete three review workflows (2026-10-30)
+
+**Brief:** Seaf requested implementation of (1) bidder named-team/CV entry and authorized committee review, (2) technical-only weighted bid assessments, and (3) committee clarification request/history UI. This slice builds on the existing authenticated Tender portal. Use synthetic data only; keep financial envelopes closed, do not add price fields or award routes, and leave all email transport inactive.
+
+**Owned files:** Tender API routes, services, repositories, migrations and feature tests; Tender Next.js pages, same-origin routes, BFF data adapters and web tests; Tender OpenAPI and route inventory; this task ledger.
+
+**Rulings:**
+
+- Technical aggregate display is a weighted normalized percentage: each criterion contributes `weight × (score − minimum) / (maximum − minimum)`. Show per-criterion scores and contributions; do not create a threshold, pass/fail, rank, recommendation, or award decision. This keeps the aggregate reversible if the Owner later selects another scale rule.
+- A committee clarification action records the request and response deadline only. The UI must state that no email was sent; no provider/outbound mail transport may be invoked.
+- Proposed bid team members and CVs are immutable once the sealed bid is submitted. Changes after award continue through the existing Site request and Consultant approval gate.
+
+**Checks:** Add focused API, web and contract tests before implementation; run relevant focused suites, Tender contract validation, OpenAPI lint, Pint, Biome, typecheck, web build, and `git diff --check`. No prices, email, signature, deployment, or live effect.
+
+**Implementation checkpoint (2026-10-30):**
+
+- Bidder portal now loads draft/submitted named team entries, accepts a CV upload per person, and submits exact team CV references with the sealed technical bid. The sealed bid roster remains immutable.
+- Assigned assessors now have a separate technical review page. It lists current eligible bids, technical criteria, named team members, and audited private downloads for technical submissions/CVs. Individual weighted scores are versioned and append-only; no threshold, ranking, recommendation, award, or financial value is produced.
+- Committee clarification requests and response history are visible from the selected bid. The UI states that the request is recorded and no email was sent. SMTP/provider dispatch remains inactive.
+- Focused API verification passed (45 tests, 433 assertions); web foundation tests passed (136 tests); typecheck and production build passed; Biome lint exited successfully with existing project-wide warnings/infos; Pint passed; OpenAPI lint passed for 9 public documents with one existing health-route 4xx warning; focused Tender route/OpenAPI/contract tests passed (38 tests); `git diff --check` passed.
+- `npm run validate` was attempted and reported pre-existing PL-01 accepted-artifact pin/evidence drift across phases (including Tender); accepted artifact pins are intentionally untouched. This is not a pass for the full repository contract validator.
+- Full repository-wide API/contracts/phase coverage is unverified. Do not mark plan Tasks 1–6 Done based on these focused results.

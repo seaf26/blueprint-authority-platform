@@ -14,6 +14,7 @@ import {
   completeSiteMeetingAction as completeSiteMeetingActionCommand,
   configureTenderOpening as configureTenderOpeningCommand,
   createContractSiteHandover as createContractSiteHandoverCommand,
+  createTenderCommitteeClarificationRequest as createTenderCommitteeClarificationRequestCommand,
   downloadGradeCCorrectionEvidence as downloadGradeCCorrectionEvidenceResult,
   downloadGradeDSiteNcrResponseEvidence as downloadGradeDSiteNcrResponseEvidenceResult,
   downloadIssuedTenderDocument,
@@ -21,6 +22,8 @@ import {
   downloadSiteInspectionEvidence as downloadSiteInspectionEvidenceResult,
   downloadSiteMeetingActionEvidence as downloadSiteMeetingActionEvidenceResult,
   downloadSiteRfiAttachment as downloadSiteRfiAttachmentResult,
+  downloadTenderBidTeamCv as downloadTenderBidTeamCvResult,
+  downloadTenderTechnicalBid as downloadTenderTechnicalBidResult,
   evaluateTenderPrequalification as evaluateTenderPrequalificationCommand,
   gradeSiteInspection as gradeSiteInspectionCommand,
   issueSiteMeetingFollowUp as issueSiteMeetingFollowUpCommand,
@@ -68,15 +71,18 @@ import {
   loadSiteRfiSubmissionOptions,
   loadTenderAddendumWorkspace,
   loadTenderClarifications,
+  loadTenderCommitteeClarificationHistory,
   loadTenderCommitteeClarifications,
   loadTenderEvaluationQueue,
   loadTenderOpeningWorkspace,
   loadTenderPrequalification,
   loadTenderSetupCriteriaVersions,
   loadTenderSetupWorkFields,
+  loadTenderTechnicalReview,
   publishTenderAddendum as publishTenderAddendumCommand,
   publishTenderPackage as publishTenderPackageCommand,
   raiseManualSiteNcr as raiseManualSiteNcrCommand,
+  recordTenderTechnicalAssessment as recordTenderTechnicalAssessmentCommand,
   respondToGradeDSiteNcr as respondToGradeDSiteNcrCommand,
   respondToManualSiteNcr as respondToManualSiteNcrCommand,
   resubmitSiteCorrection as resubmitSiteCorrectionCommand,
@@ -530,12 +536,18 @@ export async function tenderCommitteeClarifications(handle: string, tenderId: st
       refreshTokens,
       rotateSession,
       requestTenderCommitteeClarifications: async (accessToken, id) =>
-        fetch(new URL(`/api/v1/tenders/${encodeURIComponent(id)}/committee-clarifications/mine`, required("IDENTITY_API_BASE_URL")), {
-          method: "GET",
-          cache: "no-store",
-          redirect: "error",
-          headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
-        }),
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(id)}/committee-clarifications/mine`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
     },
     tenderId,
   );
@@ -767,18 +779,24 @@ export async function submitTenderCommitteeClarificationResponse(
       refreshTokens,
       rotateSession,
       requestSubmitTenderCommitteeClarificationResponse: async (accessToken, command) =>
-        fetch(new URL(`/api/v1/tenders/${encodeURIComponent(command.tenderId)}/committee-clarifications/${encodeURIComponent(command.requestId)}/responses`, required("IDENTITY_API_BASE_URL")), {
-          method: "POST",
-          cache: "no-store",
-          redirect: "error",
-          headers: {
-            Accept: "application/json",
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${accessToken}`,
-            "Idempotency-Key": command.commandId,
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(command.tenderId)}/committee-clarifications/${encodeURIComponent(command.requestId)}/responses`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Idempotency-Key": command.commandId,
+            },
+            body: JSON.stringify({ response_text: command.responseText }),
           },
-          body: JSON.stringify({ response_text: command.responseText }),
-        }),
+        ),
     },
     input,
   );
@@ -889,9 +907,168 @@ export async function mySealedTenderBid(handle: string, tenderId: string) {
   );
 }
 
+export async function tenderTechnicalReview(handle: string, tenderId: string) {
+  return loadTenderTechnicalReview(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestTenderTechnicalReview: async (accessToken, id) =>
+        fetch(
+          new URL(`/api/v1/tenders/${encodeURIComponent(id)}/technical-review`, required("IDENTITY_API_BASE_URL")),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
+    },
+    tenderId,
+  );
+}
+
+export async function tenderCommitteeClarificationHistory(handle: string, tenderId: string) {
+  return loadTenderCommitteeClarificationHistory(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestTenderCommitteeClarificationHistory: async (accessToken, id) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(id)}/committee-clarifications/history`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
+    },
+    tenderId,
+  );
+}
+
+export async function createTenderCommitteeClarificationRequest(
+  handle: string,
+  input: {
+    tenderId: string;
+    bidId: string;
+    commandId: string;
+    expectedConcurrencyVersion: number;
+    packageVersion: number;
+    bidVersion: number;
+    recipient: string;
+    content: string;
+    responseDeadline: string | null;
+  },
+) {
+  return createTenderCommitteeClarificationRequestCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestCreateTenderCommitteeClarification: async (accessToken, command) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(command.tenderId)}/bids/${encodeURIComponent(command.bidId)}/committee-clarifications`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+              "Idempotency-Key": command.commandId,
+            },
+            body: JSON.stringify({
+              expected_concurrency_version: command.expectedConcurrencyVersion,
+              business_version: command.packageVersion,
+              bid_version: command.bidVersion,
+              recipient: command.recipient,
+              content: command.content,
+              confirm_dispatch: true,
+              response_deadline: command.responseDeadline,
+            }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function recordTenderTechnicalAssessment(
+  handle: string,
+  input: {
+    tenderId: string;
+    bidId: string;
+    commandId: string;
+    packageVersion: number;
+    configurationVersion: number;
+    bidVersion: number;
+    scores: Array<{
+      criterion_id: string;
+      score: number;
+      evidence_file_version_id: string | null;
+      rationale: string | null;
+    }>;
+  },
+) {
+  return recordTenderTechnicalAssessmentCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestRecordTenderTechnicalAssessment: async (accessToken, command) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(command.tenderId)}/bids/${encodeURIComponent(command.bidId)}/technical-assessments`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+              "Idempotency-Key": command.commandId,
+            },
+            body: JSON.stringify({
+              package_version: command.packageVersion,
+              configuration_version: command.configurationVersion,
+              bid_version: command.bidVersion,
+              scores: command.scores,
+            }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
 export async function uploadSealedTenderBidEvidence(
   handle: string,
-  input: { tenderId: string; commandId: string; envelope: "technical" | "financial"; file: Blob },
+  input: {
+    tenderId: string;
+    commandId: string;
+    envelope: "technical" | "financial" | "team_cv";
+    file: Blob;
+    memberId?: string;
+    name?: string;
+    role?: string;
+  },
 ) {
   return uploadSealedTenderBidEvidenceCommand(
     handle,
@@ -903,6 +1080,11 @@ export async function uploadSealedTenderBidEvidence(
         const form = new FormData();
         form.set("envelope", command.envelope);
         form.set("file", command.file);
+        if (command.envelope === "team_cv") {
+          form.set("member_id", command.memberId ?? "");
+          form.set("name", command.name ?? "");
+          form.set("role", command.role ?? "");
+        }
         return fetch(
           new URL(
             `/api/v1/tenders/${encodeURIComponent(command.tenderId)}/bids/draft/evidence`,
@@ -935,6 +1117,7 @@ export async function submitSealedTenderBid(
     businessVersion: number;
     technicalFileVersionId: string;
     financialEnvelopeId: string;
+    teamMembers?: Array<{ member_id: string; name: string; role: string; cv_file_version_id: string; cv_version: 1 }>;
   },
 ) {
   return submitSealedTenderBidCommand(
@@ -964,6 +1147,7 @@ export async function submitSealedTenderBid(
               business_version: command.businessVersion,
               technical_file_version_id: command.technicalFileVersionId,
               financial_envelope_id: command.financialEnvelopeId,
+              team_members: command.teamMembers ?? [],
             }),
           },
         ),
@@ -995,6 +1179,59 @@ export async function downloadTenderDocument(handle: string, tenderId: string, f
     },
     tenderId,
     fileVersionId,
+  );
+}
+
+export async function downloadTenderBidTeamCv(handle: string, tenderId: string, bidId: string, memberId: string) {
+  return downloadTenderBidTeamCvResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestTenderBidTeamCv: async (accessToken, tender, bid, member) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(tender)}/bids/${encodeURIComponent(bid)}/team-members/${encodeURIComponent(member)}/cv`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
+    },
+    tenderId,
+    bidId,
+    memberId,
+  );
+}
+
+export async function downloadTenderTechnicalBid(handle: string, tenderId: string, bidId: string) {
+  return downloadTenderTechnicalBidResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestTenderTechnicalBid: async (accessToken, tender, bid) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(tender)}/bids/${encodeURIComponent(bid)}/technical-document`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
+    },
+    tenderId,
+    bidId,
   );
 }
 

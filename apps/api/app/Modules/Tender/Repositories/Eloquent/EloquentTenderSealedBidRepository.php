@@ -82,6 +82,12 @@ final class EloquentTenderSealedBidRepository implements TenderSealedBidReposito
         return $row === null ? null : (array) $row;
     }
 
+    public function draftTeamMembers(string $draftId): array
+    {
+        return DB::table('tender_bid_draft_team_members')->where('draft_id', $draftId)->orderBy('created_at')->orderBy('id')->get()
+            ->map(static fn (object $row): array => (array) $row)->all();
+    }
+
     /** @return array<string,array<string,mixed>> keyed by envelope */
     public function draftEvidence(string $draftId): array
     {
