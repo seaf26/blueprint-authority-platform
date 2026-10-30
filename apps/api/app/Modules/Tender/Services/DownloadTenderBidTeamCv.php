@@ -37,7 +37,26 @@ final readonly class DownloadTenderBidTeamCv
             return ['status' => 'inaccessible'];
         }
         $draft = DB::table('tender_bid_draft_team_members as member')->join('tender_bid_drafts as draft', 'draft.id', '=', 'member.draft_id')->where('member.cv_file_version_id', $member->cv_file_version_id)->where('draft.tender_package_id', $tenderId)->where('draft.company_id', $bid->company_id)->first(['draft.id']);
-        if ($draft === null || $this->versions->findOriginalVersionForOwner($member->cv_file_version_id, $package->project_id, $bid->company_id, 'tender.bid-draft', $draft->id, 1) === null) {
+        $ownedByDraft = $draft !== null
+            && $this->versions->findOriginalVersionForOwner(
+                $member->cv_file_version_id,
+                $package->project_id,
+                $bid->company_id,
+                'tender.bid-draft',
+                $draft->id,
+                1,
+            ) !== null;
+        // The local demo seeds immutable bid evidence directly instead of creating contractor drafts.
+        $localSyntheticEvidence = app()->environment('local')
+            && $this->versions->findOriginalVersionForOwner(
+                $member->cv_file_version_id,
+                $package->project_id,
+                $bid->company_id,
+                'tender.synthetic-bid-evidence',
+                $bidId,
+                (int) $member->bid_version,
+            ) !== null;
+        if (! $ownedByDraft && ! $localSyntheticEvidence) {
             return ['status' => 'inaccessible'];
         }
         $metadata = $this->files->findOriginal($member->cv_file_version_id, $package->project_id);

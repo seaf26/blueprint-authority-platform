@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,13 @@ type Clarification = {
 };
 
 type ScoreDraft = { value: string; evidence: string; rationale: string };
+type CvPreview = {
+  memberId: string;
+  status: "loading" | "ready" | "unsupported" | "error";
+  format?: "pdf" | "text";
+  text?: string;
+  url?: string;
+};
 
 function csrfToken() {
   const cookie = document.cookie
@@ -53,6 +60,7 @@ export function TenderTechnicalReviewWorkspace({
   const [message, setMessage] = useState("");
   const [pendingBid, setPendingBid] = useState<string | null>(null);
   const [selectedBidId, setSelectedBidId] = useState(workspace.bids[0]?.bidId ?? "");
+  const [cvPreview, setCvPreview] = useState<CvPreview | null>(null);
   const [scores, setScores] = useState<Record<string, Record<string, ScoreDraft>>>(() =>
     Object.fromEntries(
       workspace.bids.map((bid) => [
@@ -75,7 +83,75 @@ export function TenderTechnicalReviewWorkspace({
   );
   const clarificationCommands = useRef<Record<string, string>>({});
   const scoreCommands = useRef<Record<string, string>>({});
+  const cvPreviewUrl = useRef<string | null>(null);
+  const cvPreviewRequest = useRef(0);
   const selectedBid = workspace.bids.find((bid) => bid.bidId === selectedBidId) ?? workspace.bids[0];
+
+  useEffect(
+    () => () => {
+      if (cvPreviewUrl.current) URL.revokeObjectURL(cvPreviewUrl.current);
+    },
+    [],
+  );
+
+  function clearCvPreview() {
+    cvPreviewRequest.current += 1;
+    if (cvPreviewUrl.current) {
+      URL.revokeObjectURL(cvPreviewUrl.current);
+      cvPreviewUrl.current = null;
+    }
+    setCvPreview(null);
+  }
+
+  async function toggleCvPreview(bid: TenderTechnicalReview["bids"][number], member: (typeof bid.teamMembers)[number]) {
+    if (cvPreview?.memberId === member.member_id) {
+      clearCvPreview();
+      return;
+    }
+
+    clearCvPreview();
+    const requestId = cvPreviewRequest.current;
+    setCvPreview({ memberId: member.member_id, status: "loading" });
+    try {
+      const response = await fetch(
+        `/api/tenders/${encodeURIComponent(workspace.tenderId)}/bids/${encodeURIComponent(bid.bidId)}/team-members/${encodeURIComponent(member.member_id)}/cv`,
+        { cache: "no-store", credentials: "same-origin" },
+      );
+      if (
+        !response.ok ||
+        response.headers.get("content-type") !== "application/octet-stream" ||
+        response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff"
+      ) {
+        throw new Error("CV preview request failed");
+      }
+      const file = await response.blob();
+      if (requestId !== cvPreviewRequest.current) return;
+      if (file.size > 20 * 1024 * 1024) {
+        setCvPreview({ memberId: member.member_id, status: "unsupported" });
+        return;
+      }
+      const bytes = await file.arrayBuffer();
+      const signature = new TextDecoder().decode(bytes.slice(0, 5));
+      if (signature === "%PDF-") {
+        const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+        cvPreviewUrl.current = url;
+        setCvPreview({ memberId: member.member_id, status: "ready", format: "pdf", url });
+        return;
+      }
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      const containsBinaryControl = Array.from(text).some((character) => {
+        const code = character.charCodeAt(0);
+        return (code < 32 && code !== 9 && code !== 10 && code !== 13) || code === 127;
+      });
+      if (containsBinaryControl) {
+        setCvPreview({ memberId: member.member_id, status: "unsupported" });
+        return;
+      }
+      setCvPreview({ memberId: member.member_id, status: "ready", format: "text", text });
+    } catch {
+      if (requestId === cvPreviewRequest.current) setCvPreview({ memberId: member.member_id, status: "error" });
+    }
+  }
 
   const draftPercentage = useMemo(() => {
     if (!selectedBid || workspace.criteria.length === 0) return null;
@@ -258,6 +334,7 @@ export function TenderTechnicalReviewWorkspace({
                     aria-pressed={selected}
                     className="h-auto justify-between gap-3 px-4 py-3 text-start"
                     onClick={() => {
+                      clearCvPreview();
                       setSelectedBidId(bid.bidId);
                       setMessage("");
                     }}
@@ -317,25 +394,74 @@ export function TenderTechnicalReviewWorkspace({
                 <section aria-label={copy.team} className="grid gap-2">
                   <h2 className="text-sm font-semibold">{copy.team}</h2>
                   {selectedBid.teamMembers.length ? (
-                    selectedBid.teamMembers.map((member) => (
-                      <div
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2"
-                        key={member.member_id}
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium">{member.name}</p>
-                          <p className="text-muted-foreground text-xs">
-                            {member.role} · {interpolate(copy.cvVersion, { version: member.cv_version })}
-                          </p>
+                    selectedBid.teamMembers.map((member) => {
+                      const memberPreview = cvPreview?.memberId === member.member_id ? cvPreview : null;
+                      let previewNotice: string | null = null;
+                      if (memberPreview?.status === "unsupported") previewNotice = copy.unsupportedCv;
+                      if (memberPreview?.status === "error") previewNotice = copy.failedCv;
+                      return (
+                        <div className="grid gap-2" key={member.member_id}>
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium">{member.name}</p>
+                              <p className="text-muted-foreground text-xs">
+                                {member.role} · {interpolate(copy.cvVersion, { version: member.cv_version })}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <Button
+                                aria-controls={`cv-preview-${member.member_id}`}
+                                aria-expanded={memberPreview !== null}
+                                onClick={() => void toggleCvPreview(selectedBid, member)}
+                                size="sm"
+                                type="button"
+                                variant="outline"
+                              >
+                                {memberPreview ? copy.closeCvPreview : copy.previewCv}
+                              </Button>
+                              <a
+                                className="text-primary text-sm underline-offset-4 hover:underline"
+                                href={`/api/tenders/${encodeURIComponent(workspace.tenderId)}/bids/${encodeURIComponent(selectedBid.bidId)}/team-members/${encodeURIComponent(member.member_id)}/cv`}
+                              >
+                                {copy.downloadCv}
+                              </a>
+                            </div>
+                          </div>
+                          {memberPreview ? (
+                            <div className="grid gap-2" id={`cv-preview-${member.member_id}`}>
+                              {memberPreview.status === "loading" ? (
+                                <p className="text-muted-foreground rounded-lg border p-4 text-sm" role="status">
+                                  {copy.loadingCv}
+                                </p>
+                              ) : null}
+                              {memberPreview.status === "ready" &&
+                              memberPreview.format === "pdf" &&
+                              memberPreview.url ? (
+                                <iframe
+                                  className="h-[min(75vh,900px)] w-full rounded-lg border bg-white"
+                                  referrerPolicy="no-referrer"
+                                  src={memberPreview.url}
+                                  title={interpolate(copy.cvPreviewTitle, { name: member.name })}
+                                />
+                              ) : null}
+                              {memberPreview.status === "ready" && memberPreview.format === "text" ? (
+                                <pre
+                                  className="bg-muted/40 max-h-[min(75vh,900px)] overflow-auto rounded-lg border p-4 text-sm break-words whitespace-pre-wrap"
+                                  dir="auto"
+                                >
+                                  {memberPreview.text}
+                                </pre>
+                              ) : null}
+                              {previewNotice ? (
+                                <p className="text-muted-foreground rounded-lg border p-4 text-sm" role="status">
+                                  {previewNotice}
+                                </p>
+                              ) : null}
+                            </div>
+                          ) : null}
                         </div>
-                        <a
-                          className="text-primary text-sm underline-offset-4 hover:underline"
-                          href={`/api/tenders/${encodeURIComponent(workspace.tenderId)}/bids/${encodeURIComponent(selectedBid.bidId)}/team-members/${encodeURIComponent(member.member_id)}/cv`}
-                        >
-                          {copy.cv}
-                        </a>
-                      </div>
-                    ))
+                      );
+                    })
                   ) : (
                     <p className="text-muted-foreground text-sm">{copy.noTeam}</p>
                   )}
@@ -374,7 +500,7 @@ export function TenderTechnicalReviewWorkspace({
                     return (
                       <fieldset className="grid gap-3 rounded-xl border p-4" key={criterion.criterionId}>
                         <legend className="px-1 text-sm font-semibold">{label}</legend>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
                           <span>{interpolate(copy.weight, { weight: criterion.weight })}</span>
                           <span>
                             {interpolate(copy.range, { min: criterion.minimumScore, max: criterion.maximumScore })}
