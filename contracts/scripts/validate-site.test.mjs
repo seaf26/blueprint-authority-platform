@@ -457,6 +457,41 @@ test("one FileVersion ID keeps its original owner, scope and hash across every p
   ]) assert.notDeepEqual(errorsFor(change), []);
 });
 
+test("Site team changes and commencement require the exact approved member and CV version", () => {
+  const directory = mkdtempSync(join(tmpdir(), "site-team-approval-contract-"));
+  try {
+    const output = join(directory, "site.json");
+    execFileSync(process.execPath, ["./node_modules/@redocly/cli/bin/cli.js", "bundle", "openapi/phases/site.yaml", "--output", output], { cwd: new URL("..", import.meta.url), stdio: "pipe" });
+    const document = JSON.parse(readFileSync(output, "utf8"));
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    addFormats(ajv);
+    const validateChange = ajv.compile({ components: { schemas: document.components.schemas }, $ref: "#/components/schemas/SiteTeamChangeRequest" });
+    const validateCommencement = ajv.compile({ components: { schemas: document.components.schemas }, $ref: "#/components/schemas/SiteTeamCommencementCommand" });
+    const change = { contract_id: "50000000-0000-4000-8000-000000000001", member_id: "60000000-0000-4000-8000-000000000001", team_version: 2, name: "Synthetic Engineer", role: "Site Engineer", cv_file_version_id: "70000000-0000-4000-8000-000000000001", cv_version: 1, change_type: "replacement", reason: "Synthetic staffing update" };
+    assert.equal(validateChange(change), true, JSON.stringify(validateChange.errors));
+    const command = { member_id: change.member_id, team_version: change.team_version, approval_id: "80000000-0000-4000-8000-000000000001", approval_version: 1 };
+    assert.equal(validateCommencement(command), true, JSON.stringify(validateCommencement.errors));
+    for (const field of ["approval_id", "approval_version", "team_version"]) {
+      const invalid = { ...command };
+      delete invalid[field];
+      assert.equal(validateCommencement(invalid), false, `${field} must bind the exact Consultant approval`);
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("synthetic Site commencement is denied for missing, rejected, stale or foreign team approvals", () => {
+  assert.deepEqual(validateSiteContracts(), []);
+  for (const change of [
+    (f) => { f.facts.teamChange.approval.decision = "rejected"; f.facts.teamChange.commencement.allowed = true; },
+    (f) => { f.facts.teamChange.approval.memberId = "61000000-0000-0000-0000-000000000099"; f.facts.teamChange.commencement.allowed = true; },
+    (f) => { f.facts.teamChange.approval.teamVersion += 1; },
+    (f) => { f.facts.teamChange.approval.cvFileVersionId = "62000000-0000-0000-0000-000000000099"; },
+    (f) => { f.facts.teamChange.approval.cvVersion += 1; f.facts.teamChange.commencement.allowed = true; },
+    (f) => { f.facts.teamChange.commencement.approvalVersion += 1; },
+    (f) => { f.facts.teamChange.contractId = "10000000-0000-0000-0000-000000000099"; },
+  ]) assert.notDeepEqual(errorsFor(change), []);
+});
+
 test("committed transitions increment separate business and concurrency versions; denied paths have no mutation", () => {
   for (const change of [
     (f) => { f.facts.stateChanges.find((c) => c.sourceCommandId === f.transitions.find((t) => t.id === "SITE-GRADE-A").inputs.command.commandId).toState = "accepted-with-conditions"; },
@@ -465,4 +500,14 @@ test("committed transitions increment separate business and concurrency versions
     (f) => { f.events[0].payload.result.businessVersion = 1; },
     (f) => { f.facts.stateChanges.push({ ...structuredClone(f.facts.stateChanges[0]), sourceCommandId: f.transitions.find((t) => t.id === "SITE-DEPENDENT-GRADE").inputs.command.commandId }); }
   ]) assert.notDeepEqual(errorsFor(change), []);
+});
+
+test("proposed Site CV upload documents its scoped authentication and error responses", () => {
+  const openApi = readFileSync(new URL("../openapi/phases/site.yaml", import.meta.url), "utf8");
+  const start = openApi.indexOf("  /contracts/{contractId}/site/team-members/{memberId}/cv:");
+  assert.notEqual(start, -1);
+  const end = openApi.indexOf("\n  /", start + 1);
+  const operation = openApi.slice(start, end);
+  assert.match(operation, /'401': \{ \$ref: '#\/components\/responses\/Unauthenticated' \}/);
+  assert.match(openApi, /    Unauthenticated:\n/);
 });

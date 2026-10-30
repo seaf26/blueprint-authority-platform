@@ -133,6 +133,16 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/team-changes",
+      "name": "site.team-changes.list"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/team-changes/{changeId}/cv",
+      "name": "site.team-changes.cv.download"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/health",
       "name": "foundation.health"
     },
@@ -408,6 +418,21 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/team-changes",
+      "name": "site.team-changes.request"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/team-members/{memberId}/commands:commence",
+      "name": "site.team-members.commence"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/team-members/{memberId}/cv",
+      "name": "site.team-members.cv.upload"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/projects/{projectId}/design/comments/{commentId}/commands/close",
       "name": "design.comments.close"
     },
@@ -620,6 +645,11 @@
       "method": "POST",
       "uri": "api/v1/site/rfis/{rfiId}/commands:assign",
       "name": "site.rfis.assign"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/site/team-changes/{changeId}/commands:review",
+      "name": "site.team-changes.review"
     },
     {
       "method": "POST",

@@ -97,6 +97,7 @@
     "facts": {
       "type": "object",
       "required": [
+        "teamChange",
         "scope",
         "project",
         "users",
@@ -121,6 +122,20 @@
         "inspectionEvidence"
       ],
       "properties": {
+        "teamChange": {
+          "type": "object",
+          "required": ["contractId", "memberId", "teamVersion", "cvFileVersionId", "cvVersion", "approval", "commencement"],
+          "properties": {
+            "contractId": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" },
+            "memberId": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" },
+            "teamVersion": { "type": "integer", "minimum": 1 },
+            "cvFileVersionId": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" },
+            "cvVersion": { "type": "integer", "minimum": 1 },
+            "approval": { "type": "object", "required": ["id", "version", "decision", "memberId", "teamVersion", "cvFileVersionId", "cvVersion"], "properties": { "id": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" }, "version": { "type": "integer", "minimum": 1 }, "decision": { "enum": ["approved", "rejected"] }, "memberId": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" }, "teamVersion": { "type": "integer", "minimum": 1 }, "cvFileVersionId": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" }, "cvVersion": { "type": "integer", "minimum": 1 } }, "additionalProperties": false },
+            "commencement": { "type": "object", "required": ["allowed", "approvalId", "approvalVersion", "memberId", "teamVersion"], "properties": { "allowed": { "type": "boolean" }, "approvalId": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" }, "approvalVersion": { "type": "integer", "minimum": 1 }, "memberId": { "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Uuid" }, "teamVersion": { "type": "integer", "minimum": 1 } }, "additionalProperties": false }
+          },
+          "additionalProperties": false
+        },
         "scope": {
           "$ref": "https://blueprint-authority.local/contracts/site-contracts/v1#/$defs/Scope"
         },

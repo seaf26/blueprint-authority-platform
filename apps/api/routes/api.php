@@ -68,6 +68,7 @@ use App\Modules\Site\Http\Controllers\DownloadManualSiteNcrEvidenceController;
 use App\Modules\Site\Http\Controllers\DownloadSiteInspectionEvidenceController;
 use App\Modules\Site\Http\Controllers\DownloadSiteMeetingActionEvidenceController;
 use App\Modules\Site\Http\Controllers\DownloadSiteRfiAttachmentController;
+use App\Modules\Site\Http\Controllers\DownloadSiteTeamMemberCvController;
 use App\Modules\Site\Http\Controllers\IssueSiteMeetingFollowUpController;
 use App\Modules\Site\Http\Controllers\IssueSiteMeetingMinutesController;
 use App\Modules\Site\Http\Controllers\ListMySiteInspectionRequestsController;
@@ -81,6 +82,7 @@ use App\Modules\Site\Http\Controllers\ListSiteRfiHistoryController;
 use App\Modules\Site\Http\Controllers\ListSiteRfiResponseOptionsController;
 use App\Modules\Site\Http\Controllers\ListSiteRfiRoutingOptionsController;
 use App\Modules\Site\Http\Controllers\ListSiteRfiSubmissionOptionsController;
+use App\Modules\Site\Http\Controllers\ListSiteTeamChangesController;
 use App\Modules\Site\Http\Controllers\RaiseManualSiteNcrController;
 use App\Modules\Site\Http\Controllers\ReadScopedDailyProgressReportController;
 use App\Modules\Site\Http\Controllers\ReadScopedSiteContractorDrawingController;
@@ -88,11 +90,14 @@ use App\Modules\Site\Http\Controllers\ReadScopedSiteInspectionController;
 use App\Modules\Site\Http\Controllers\ReadScopedSiteMeetingMinutesController;
 use App\Modules\Site\Http\Controllers\ReadScopedSiteRfiController;
 use App\Modules\Site\Http\Controllers\RecordGradeCCorrectionController;
+use App\Modules\Site\Http\Controllers\RecordSiteTeamMemberCommencementController;
+use App\Modules\Site\Http\Controllers\RequestSiteTeamMemberChangeController;
 use App\Modules\Site\Http\Controllers\RespondToGradeDSiteNcrController;
 use App\Modules\Site\Http\Controllers\RespondToManualSiteNcrController;
 use App\Modules\Site\Http\Controllers\ResubmitGradeCCorrectionController;
 use App\Modules\Site\Http\Controllers\ReviewGradeDSiteNcrController;
 use App\Modules\Site\Http\Controllers\ReviewManualSiteNcrController;
+use App\Modules\Site\Http\Controllers\ReviewSiteTeamMemberChangeController;
 use App\Modules\Site\Http\Controllers\ReviseDailyProgressReportController;
 use App\Modules\Site\Http\Controllers\SubmitDailyProgressReportController;
 use App\Modules\Site\Http\Controllers\SubmitSiteContractorDrawingController;
@@ -109,6 +114,7 @@ use App\Modules\Site\Http\Controllers\UploadSiteMeetingActionEvidenceController;
 use App\Modules\Site\Http\Controllers\UploadSiteNcrEvidenceController;
 use App\Modules\Site\Http\Controllers\UploadSiteRfiAnswerAttachmentController;
 use App\Modules\Site\Http\Controllers\UploadSiteRfiQuestionAttachmentController;
+use App\Modules\Site\Http\Controllers\UploadSiteTeamMemberCvController;
 use App\Modules\Tender\Http\Controllers\AcknowledgeTenderAddendumController;
 use App\Modules\Tender\Http\Controllers\ActivateTenderCriteriaVersionController;
 use App\Modules\Tender\Http\Controllers\AnswerTenderClarificationController;
@@ -231,6 +237,18 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}/site/meeting-minutes', ListScopedSiteMeetingMinutesController::class)
             ->whereUuid('contractId')
             ->name('site.meeting-minutes.history');
+        Route::get('contracts/{contractId}/site/team-changes', ListSiteTeamChangesController::class)
+            ->whereUuid('contractId')->name('site.team-changes.list');
+        Route::get('contracts/{contractId}/site/team-changes/{changeId}/cv', DownloadSiteTeamMemberCvController::class)
+            ->whereUuid('contractId')->whereUuid('changeId')->name('site.team-changes.cv.download');
+        Route::post('contracts/{contractId}/site/team-changes', RequestSiteTeamMemberChangeController::class)
+            ->whereUuid('contractId')->name('site.team-changes.request');
+        Route::post('contracts/{contractId}/site/team-members/{memberId}/cv', UploadSiteTeamMemberCvController::class)
+            ->whereUuid('contractId')->whereUuid('memberId')->name('site.team-members.cv.upload');
+        Route::post('site/team-changes/{changeId}/commands:review', ReviewSiteTeamMemberChangeController::class)
+            ->whereUuid('changeId')->name('site.team-changes.review');
+        Route::post('contracts/{contractId}/site/team-members/{memberId}/commands:commence', RecordSiteTeamMemberCommencementController::class)
+            ->whereUuid('contractId')->whereUuid('memberId')->name('site.team-members.commence');
         Route::get('contracts/{contractId}/site/inspections/{inspectionId}/evidence/{fileVersionId}', DownloadSiteInspectionEvidenceController::class)
             ->whereUuid('contractId')->whereUuid('inspectionId')->whereUuid('fileVersionId')
             ->name('site.inspections.evidence.download');

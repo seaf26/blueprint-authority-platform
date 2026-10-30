@@ -41,6 +41,15 @@
     ]
   },
   "facts": {
+    "teamChange": {
+      "contractId": "10000000-0000-0000-0000-000000000001",
+      "memberId": "61000000-0000-0000-0000-000000000001",
+      "teamVersion": 2,
+      "cvFileVersionId": "62000000-0000-0000-0000-000000000001",
+      "cvVersion": 1,
+      "approval": { "id": "63000000-0000-0000-0000-000000000001", "version": 1, "decision": "approved", "memberId": "61000000-0000-0000-0000-000000000001", "teamVersion": 2, "cvFileVersionId": "62000000-0000-0000-0000-000000000001", "cvVersion": 1 },
+      "commencement": { "allowed": true, "approvalId": "63000000-0000-0000-0000-000000000001", "approvalVersion": 1, "memberId": "61000000-0000-0000-0000-000000000001", "teamVersion": 2 }
+    },
     "scope": {
       "projectId": "01000000-0000-0000-0000-000000000001",
       "companyId": "02000000-0000-0000-0000-000000000001",

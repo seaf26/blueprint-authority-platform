@@ -207,6 +207,15 @@ function ProjectOverviewContent({
                   {contract.state === "Active" && contract.siteActivation === "Available" ? (
                     <Button asChild size="sm" variant="outline">
                       <Link
+                        href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/team`}
+                      >
+                        Contract team
+                      </Link>
+                    </Button>
+                  ) : null}
+                  {contract.state === "Active" && contract.siteActivation === "Available" ? (
+                    <Button asChild size="sm" variant="outline">
+                      <Link
                         href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/payments`}
                       >
                         Quantity claim

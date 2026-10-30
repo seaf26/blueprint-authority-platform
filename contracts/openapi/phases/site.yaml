@@ -1120,6 +1120,82 @@ paths:
         '503':
           description: The private evidence store is temporarily unavailable; no bytes are returned.
 
+  /contracts/{contractId}/site/team-changes:
+    get:
+      operationId: listSiteTeamChanges
+      summary: List contract-scoped proposed team changes for the awarded Contractor or assigned Consultant
+      parameters: [{ $ref: '#/components/parameters/PathContractId' }]
+      responses:
+        '200': { description: Team change requests and their latest Consultant decision. }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+    post:
+      operationId: requestSiteTeamMemberChange
+      summary: Record a proposed named team member and exact CV evidence version for Consultant review
+      parameters: [{ $ref: '#/components/parameters/PathContractId' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteTeamChangeRequest' } } }
+      responses:
+        '201': { description: Team change request recorded as pending Consultant review. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+  /contracts/{contractId}/site/team-members/{memberId}/cv:
+    post:
+      operationId: uploadSiteTeamMemberCv
+      summary: Store one private CV FileVersion for a proposed post-award team member
+      description: Requires the awarded Contractor's current contract-scoped Site Manager grant. The CV FileVersion is pinned to this Contract, company, member and exact team version; the response returns no storage locator or byte metadata.
+      parameters:
+        - { $ref: '#/components/parameters/PathContractId' }
+        - { name: memberId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content: { multipart/form-data: { schema: { type: object, required: [team_version, file], properties: { team_version: { type: integer, minimum: 1 }, file: { type: string, format: binary } }, additionalProperties: false } } }
+      responses:
+        '201': { description: Exact private CV FileVersion created for the team member and team version. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+  /contracts/{contractId}/site/team-changes/{changeId}/cv:
+    get:
+      operationId: downloadSiteTeamMemberCv
+      summary: Download the exact proposed team member CV for an assigned Consultant review
+      parameters:
+        - { $ref: '#/components/parameters/PathContractId' }
+        - { name: changeId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Exact private CV FileVersion, audited on delivery. }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { description: The private evidence store is unavailable. }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+  /site/team-changes/{changeId}/commands:review:
+    post:
+      operationId: reviewSiteTeamMemberChange
+      summary: Append a Consultant decision to an exact proposed person and CV version
+      parameters:
+        - { name: changeId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteTeamMemberReviewCommand' } } }
+      responses:
+        '200': { description: Review decision recorded. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+  /contracts/{contractId}/site/team-members/{memberId}/commands:commence:
+    post:
+      operationId: recordSiteTeamMemberCommencement
+      summary: Record commencement only against current Consultant approval for the exact member and version
+      parameters:
+        - { $ref: '#/components/parameters/PathContractId' }
+        - { name: memberId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteTeamCommencementCommand' } } }
+      responses:
+        '201': { description: Commencement recorded against the supplied current approval. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '422': { description: The exact member/version has no current Consultant approval; commencement is denied. }
 components:
   parameters:
     PathContractId:
@@ -1188,6 +1264,39 @@ components:
       required: true
       schema: { type: string, pattern: '^"1"$' }
   schemas:
+    SiteTeamChangeRequest:
+      type: object
+      required: [contract_id, member_id, team_version, name, role, cv_file_version_id, cv_version, change_type, reason]
+      properties:
+        contract_id: { type: string, format: uuid }
+        member_id: { type: string, format: uuid }
+        team_version: { type: integer, minimum: 1 }
+        name: { type: string, minLength: 1, maxLength: 240 }
+        role: { type: string, minLength: 1, maxLength: 120 }
+        cv_file_version_id: { type: string, format: uuid }
+        cv_version: { type: integer, minimum: 1 }
+        change_type: { enum: [addition, replacement] }
+        replaces_member_id: { type: [string, 'null'], format: uuid }
+        reason: { type: string, minLength: 1, maxLength: 4000 }
+      additionalProperties: false
+    SiteTeamMemberReviewCommand:
+      type: object
+      required: [team_version, cv_version, decision, reason]
+      properties:
+        team_version: { type: integer, minimum: 1 }
+        cv_version: { type: integer, minimum: 1 }
+        decision: { enum: [approved, rejected] }
+        reason: { type: string, minLength: 1, maxLength: 4000 }
+      additionalProperties: false
+    SiteTeamCommencementCommand:
+      type: object
+      required: [member_id, team_version, approval_id, approval_version]
+      properties:
+        member_id: { type: string, format: uuid }
+        team_version: { type: integer, minimum: 1 }
+        approval_id: { type: string, format: uuid }
+        approval_version: { type: integer, minimum: 1 }
+      additionalProperties: false
     SiteContractorDrawingOptions:
       type: object
       required: [data]
@@ -2639,6 +2748,9 @@ components:
           additionalProperties: false
       additionalProperties: false
   responses:
+    Unauthenticated:
+      description: Authentication is required.
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     SiteRfiSubmissionAccepted:
       description: Immutable Site question committed, or the exact prior idempotent result.
       content: { application/json: { schema: { $ref: '#/components/schemas/SiteRfiSubmissionResult' } } }

@@ -443,6 +443,16 @@ paths:
     $ref: './phases/site.yaml#/paths/~1site~1grade-d-ncrs~1{ncrId}~1commands:respond'
   /api/v1/site/grade-d-ncrs/{ncrId}/commands:review:
     $ref: './phases/site.yaml#/paths/~1site~1grade-d-ncrs~1{ncrId}~1commands:review'
+  /api/v1/contracts/{contractId}/site/team-changes:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1team-changes'
+  /api/v1/contracts/{contractId}/site/team-changes/{changeId}/cv:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1team-changes~1{changeId}~1cv'
+  /api/v1/contracts/{contractId}/site/team-members/{memberId}/cv:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1team-members~1{memberId}~1cv'
+  /api/v1/site/team-changes/{changeId}/commands:review:
+    $ref: './phases/site.yaml#/paths/~1site~1team-changes~1{changeId}~1commands:review'
+  /api/v1/contracts/{contractId}/site/team-members/{memberId}/commands:commence:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1team-members~1{memberId}~1commands:commence'
   /api/v1/contracts/{contractId}/site/grade-d-ncrs/{ncrId}/evidence/response/{responseId}:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1grade-d-ncrs~1{ncrId}~1evidence~1response~1{responseId}'
   /api/v1/contracts/{contractId}/site/grade-d-ncrs/{ncrId}/responses/{responseId}/evidence/{fileVersionId}:

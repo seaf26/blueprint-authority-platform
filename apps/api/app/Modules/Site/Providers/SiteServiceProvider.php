@@ -14,6 +14,7 @@ use App\Modules\Site\Repositories\Contracts\SiteManualNcrRepository;
 use App\Modules\Site\Repositories\Contracts\SiteMeetingMinutesRepository;
 use App\Modules\Site\Repositories\Contracts\SiteRfiAttachmentAuditRepository;
 use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
+use App\Modules\Site\Repositories\Contracts\SiteTeamApprovalRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteContractorDrawingRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteDailyReportRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteGradeDNcrRepository;
@@ -22,6 +23,7 @@ use App\Modules\Site\Repositories\Eloquent\EloquentSiteManualNcrRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteMeetingMinutesRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteRfiAttachmentAuditRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteRfiRepository;
+use App\Modules\Site\Repositories\Eloquent\EloquentSiteTeamApprovalRepository;
 use Illuminate\Support\ServiceProvider;
 
 final class SiteServiceProvider extends ServiceProvider
@@ -38,5 +40,6 @@ final class SiteServiceProvider extends ServiceProvider
         $this->app->bind(SiteManualNcrRepository::class, EloquentSiteManualNcrRepository::class);
         $this->app->bind(SiteRfiRepository::class, EloquentSiteRfiRepository::class);
         $this->app->bind(SiteRfiAttachmentAuditRepository::class, EloquentSiteRfiAttachmentAuditRepository::class);
+        $this->app->bind(SiteTeamApprovalRepository::class, EloquentSiteTeamApprovalRepository::class);
     }
 }

@@ -1902,6 +1902,221 @@ export async function siteInspectionQueue(handle: string, contractId: string) {
   );
 }
 
+const SITE_TEAM_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export type SiteTeamChange = {
+  id: string;
+  member_id: string;
+  team_version: number;
+  name: string;
+  role: string;
+  cv_file_version_id: string;
+  cv_version: number;
+  change_type: "addition" | "replacement";
+  replaces_member_id: string | null;
+  reason: string;
+  state: string;
+  created_at: string;
+  approval_id: string | null;
+  approval_version: number | null;
+  decision: string | null;
+  review_reason: string | null;
+  reviewed_at: string | null;
+};
+
+async function siteTeamRequest(handle: string, path: string, init: RequestInit = {}) {
+  let credentials = await getSessionCredentials(handle);
+  if (!credentials) return { status: "unauthenticated" as const };
+  const send = (token: string) =>
+    fetch(new URL(path, required("IDENTITY_API_BASE_URL")), {
+      ...init,
+      cache: "no-store",
+      redirect: "error",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}`, ...init.headers },
+    });
+  let response: Response;
+  try {
+    response = await send(credentials.access_token);
+  } catch {
+    return { status: "unavailable" as const };
+  }
+  if (response.status === 401) {
+    const refreshed = await refreshTokens(credentials.refresh_token);
+    if (!refreshed || !(await rotateSession(handle, credentials.refresh_token, refreshed)))
+      return { status: "unauthenticated" as const };
+    credentials = { ...credentials, ...refreshed };
+    try {
+      response = await send(credentials.access_token);
+    } catch {
+      return { status: "unavailable" as const };
+    }
+  }
+  if (response.status === 401) return { status: "unauthenticated" as const };
+  if (response.status === 403) return { status: "denied" as const };
+  if (response.status === 404) return { status: "inaccessible" as const };
+  if (response.status === 409) return { status: "conflict" as const };
+  if (response.status === 422) return { status: "invalid" as const };
+  if (!response.ok) return { status: "unavailable" as const };
+  try {
+    return { status: "ready" as const, body: (await response.json()) as Record<string, unknown> };
+  } catch {
+    return { status: "unavailable" as const };
+  }
+}
+
+export async function siteTeamChanges(handle: string, contractId: string) {
+  if (!SITE_TEAM_UUID.test(contractId)) return { status: "inaccessible" as const };
+  const result = await siteTeamRequest(handle, `/api/v1/contracts/${encodeURIComponent(contractId)}/site/team-changes`);
+  if (result.status !== "ready") return result;
+  const data = result.body.data as
+    | { items?: unknown; capabilities?: { can_request?: unknown; can_review?: unknown } }
+    | undefined;
+  const items = data?.items;
+  if (
+    !Array.isArray(items) ||
+    !items.every((item) => item && typeof item === "object" && SITE_TEAM_UUID.test((item as SiteTeamChange).id))
+  )
+    return { status: "unavailable" as const };
+  if (typeof data?.capabilities?.can_request !== "boolean" || typeof data.capabilities.can_review !== "boolean")
+    return { status: "unavailable" as const };
+  return {
+    status: "ready" as const,
+    items: items as SiteTeamChange[],
+    capabilities: { canRequest: data.capabilities.can_request, canReview: data.capabilities.can_review },
+  };
+}
+
+export async function downloadSiteTeamCv(handle: string, contractId: string, changeId: string) {
+  if (!SITE_TEAM_UUID.test(contractId) || !SITE_TEAM_UUID.test(changeId)) return { status: "inaccessible" as const };
+  let credentials = await getSessionCredentials(handle);
+  if (!credentials) return { status: "unauthenticated" as const };
+  const url = new URL(
+    `/api/v1/contracts/${encodeURIComponent(contractId)}/site/team-changes/${encodeURIComponent(changeId)}/cv`,
+    required("IDENTITY_API_BASE_URL"),
+  );
+  const send = (token: string) =>
+    fetch(url, { method: "GET", cache: "no-store", redirect: "error", headers: { Authorization: `Bearer ${token}` } });
+  let response: Response;
+  try {
+    response = await send(credentials.access_token);
+  } catch {
+    return { status: "unavailable" as const };
+  }
+  if (response.status === 401) {
+    const refreshed = await refreshTokens(credentials.refresh_token);
+    if (!refreshed || !(await rotateSession(handle, credentials.refresh_token, refreshed)))
+      return { status: "unauthenticated" as const };
+    credentials = { ...credentials, ...refreshed };
+    try {
+      response = await send(credentials.access_token);
+    } catch {
+      return { status: "unavailable" as const };
+    }
+  }
+  if (response.status === 401) return { status: "unauthenticated" as const };
+  if (response.status === 403) return { status: "denied" as const };
+  if (response.status === 404) return { status: "inaccessible" as const };
+  if (!response.ok) return { status: "unavailable" as const };
+  return {
+    status: "ready" as const,
+    bytes: await response.arrayBuffer(),
+    contentDisposition: response.headers.get("content-disposition") ?? "attachment; filename=team-cv",
+    contentType: response.headers.get("content-type") ?? "application/octet-stream",
+  };
+}
+
+export async function uploadSiteTeamMemberCv(
+  handle: string,
+  input: { contractId: string; memberId: string; teamVersion: number; commandId: string; file: File },
+) {
+  if (
+    !SITE_TEAM_UUID.test(input.contractId) ||
+    !SITE_TEAM_UUID.test(input.memberId) ||
+    !SITE_TEAM_UUID.test(input.commandId) ||
+    !Number.isSafeInteger(input.teamVersion) ||
+    input.teamVersion < 1
+  )
+    return { status: "invalid" as const };
+  const form = new FormData();
+  form.set("team_version", String(input.teamVersion));
+  form.set("file", input.file);
+  const result = await siteTeamRequest(
+    handle,
+    `/api/v1/contracts/${encodeURIComponent(input.contractId)}/site/team-members/${encodeURIComponent(input.memberId)}/cv`,
+    { method: "POST", headers: { "Idempotency-Key": input.commandId }, body: form },
+  );
+  if (result.status !== "ready") return result;
+  return { status: "uploaded" as const, data: result.body.data };
+}
+
+export async function requestSiteTeamChange(
+  handle: string,
+  input: {
+    contractId: string;
+    commandId: string;
+    memberId: string;
+    teamVersion: number;
+    name: string;
+    role: string;
+    cvFileVersionId: string;
+    cvVersion: number;
+    reason: string;
+  },
+) {
+  for (const id of [input.contractId, input.commandId, input.memberId, input.cvFileVersionId])
+    if (!SITE_TEAM_UUID.test(id)) return { status: "invalid" as const };
+  const body = {
+    member_id: input.memberId,
+    team_version: input.teamVersion,
+    name: input.name,
+    role: input.role,
+    cv_file_version_id: input.cvFileVersionId,
+    cv_version: input.cvVersion,
+    change_type: "addition",
+    replaces_member_id: null,
+    reason: input.reason,
+  };
+  const result = await siteTeamRequest(
+    handle,
+    `/api/v1/contracts/${encodeURIComponent(input.contractId)}/site/team-changes`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": input.commandId },
+      body: JSON.stringify(body),
+    },
+  );
+  return result.status === "ready" ? { status: "created" as const } : result;
+}
+
+export async function reviewSiteTeamChange(
+  handle: string,
+  input: {
+    changeId: string;
+    commandId: string;
+    teamVersion: number;
+    cvVersion: number;
+    decision: "approved" | "rejected";
+    reason: string;
+  },
+) {
+  if (!SITE_TEAM_UUID.test(input.changeId) || !SITE_TEAM_UUID.test(input.commandId))
+    return { status: "invalid" as const };
+  const result = await siteTeamRequest(
+    handle,
+    `/api/v1/site/team-changes/${encodeURIComponent(input.changeId)}/commands:review`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": input.commandId },
+      body: JSON.stringify({
+        team_version: input.teamVersion,
+        cv_version: input.cvVersion,
+        decision: input.decision,
+        reason: input.reason,
+      }),
+    },
+  );
+  return result.status === "ready" ? { status: "recorded" as const } : result;
+}
+
 export async function mySiteInspectionRequests(handle: string, contractId: string) {
   return loadMySiteInspectionRequests(
     handle,

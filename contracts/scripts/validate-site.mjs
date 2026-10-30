@@ -173,6 +173,11 @@ function checkSla(fixture) {
 
 function checkReferences(fixture) {
   const errors = checkSla(fixture);
+  const team = fixture.facts.teamChange;
+  const approval = team.approval;
+  const commencement = team.commencement;
+  const approved = approval.decision === "approved" && approval.memberId === team.memberId && approval.teamVersion === team.teamVersion && approval.cvFileVersionId === team.cvFileVersionId && approval.cvVersion === team.cvVersion;
+  if (team.contractId !== fixture.facts.contract.ref.recordId || commencement.allowed !== approved || commencement.memberId !== team.memberId || commencement.teamVersion !== team.teamVersion || commencement.approvalId !== approval.id || commencement.approvalVersion !== approval.version) errors.push("teamChange: commencement must reference current Consultant approval for exact contract, person, team and CV version");
   for (const transition of fixture.transitions) {
     const derived = deriveOutcome(fixture, transition);
     const expected = transition.expected;

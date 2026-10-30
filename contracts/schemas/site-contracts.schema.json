@@ -15,6 +15,18 @@
     "Uuid": {
       "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
     },
+    "SiteTeamChangeRequest": {
+      "type": "object",
+      "required": ["contract_id", "member_id", "team_version", "name", "role", "cv_file_version_id", "cv_version", "change_type", "reason"],
+      "properties": { "contract_id": { "$ref": "#/$defs/Uuid" }, "member_id": { "$ref": "#/$defs/Uuid" }, "team_version": { "type": "integer", "minimum": 1 }, "name": { "type": "string", "minLength": 1, "maxLength": 240 }, "role": { "type": "string", "minLength": 1, "maxLength": 120 }, "cv_file_version_id": { "$ref": "#/$defs/Uuid" }, "cv_version": { "type": "integer", "minimum": 1 }, "change_type": { "enum": ["addition", "replacement"] }, "replaces_member_id": { "type": ["string", "null"], "format": "uuid" }, "reason": { "type": "string", "minLength": 1, "maxLength": 4000 } },
+      "additionalProperties": false
+    },
+    "SiteTeamCommencementCommand": {
+      "type": "object",
+      "required": ["member_id", "team_version", "approval_id", "approval_version"],
+      "properties": { "member_id": { "$ref": "#/$defs/Uuid" }, "team_version": { "type": "integer", "minimum": 1 }, "approval_id": { "$ref": "#/$defs/Uuid" }, "approval_version": { "type": "integer", "minimum": 1 } },
+      "additionalProperties": false
+    },
     "Grade": {
       "enum": [
         "A",
