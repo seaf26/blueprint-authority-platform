@@ -4,17 +4,21 @@ import { Monitor, Moon, Sun } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 
 import { Button } from "@/components/ui/button";
+import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
 const THEME_CYCLE = ["light", "dark", "system"] as const;
 
-export function ThemeSwitcher() {
+export function ThemeSwitcher({ locale }: { locale: DashboardLocale }) {
+  const labels = dashboardMessages[locale].preferences;
   const { themeMode, setPreference } = usePreferencesStore(
     useShallow((state) => ({
       themeMode: state.values.theme_mode,
       setPreference: state.setPreference,
     })),
   );
+  const themeLabel = { light: labels.light, dark: labels.dark, system: labels.system }[themeMode];
 
   const cycleTheme = () => {
     const currentIndex = THEME_CYCLE.indexOf(themeMode);
@@ -24,7 +28,7 @@ export function ThemeSwitcher() {
   };
 
   return (
-    <Button size="icon" onClick={cycleTheme} aria-label={`Current theme: ${themeMode}. Click to cycle themes`}>
+    <Button size="icon" onClick={cycleTheme} aria-label={themeLabel}>
       {/* SYSTEM */}
       <Monitor className="hidden [html[data-theme-mode=system]_&]:block" />
 

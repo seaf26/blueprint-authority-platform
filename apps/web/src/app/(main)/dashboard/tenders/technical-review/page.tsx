@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { myTenderTechnicalReviews, SESSION_COOKIE } from "@/server/auth/bff";
 
 export const metadata: Metadata = {
@@ -16,8 +17,11 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const handle = (await cookies()).get(SESSION_COOKIE)?.value;
+  const cookieStore = await cookies();
+  const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].technicalList;
   const result = await myTenderTechnicalReviews(handle);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
 
@@ -26,10 +30,8 @@ export default async function Page() {
     reviewList = (
       <Card>
         <CardHeader>
-          <CardTitle>No technical reviews available</CardTitle>
-          <CardDescription>
-            No published Tender has an active technical evaluator grant for your account.
-          </CardDescription>
+          <CardTitle>{copy.emptyTitle}</CardTitle>
+          <CardDescription>{copy.emptyDescription}</CardDescription>
         </CardHeader>
       </Card>
     );
@@ -40,13 +42,17 @@ export default async function Page() {
           <Card key={tender.tenderId}>
             <CardHeader>
               <CardTitle>{tender.packageNumber}</CardTitle>
-              <CardDescription>Technical committee review · package v{tender.packageBusinessVersion}</CardDescription>
+              <CardDescription>
+                {interpolate(copy.cardDescription, { version: tender.packageBusinessVersion })}
+              </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-muted-foreground text-xs">Tender {tender.tenderId}</p>
+              <p className="text-muted-foreground text-xs" dir="ltr">
+                {copy.tender} {tender.tenderId}
+              </p>
               <Button asChild>
                 <Link href={`/dashboard/tenders/${encodeURIComponent(tender.tenderId)}/evaluation/technical`}>
-                  Open technical review
+                  {copy.open}
                 </Link>
               </Button>
             </CardContent>
@@ -59,24 +65,18 @@ export default async function Page() {
     reviewList = (
       <Card>
         <CardHeader>
-          <CardTitle>{denied ? "Evaluator access required" : "Tenders could not be loaded"}</CardTitle>
-          <CardDescription>
-            {denied
-              ? "This view is available to Owner accounts with a current committee technical review grant."
-              : "Refresh the page to try again."}
-          </CardDescription>
+          <CardTitle>{denied ? copy.deniedTitle : copy.unavailableTitle}</CardTitle>
+          <CardDescription>{denied ? copy.deniedDescription : copy.unavailableDescription}</CardDescription>
         </CardHeader>
       </Card>
     );
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Technical bid review</h1>
-        <p className="text-muted-foreground text-sm">
-          Published Tenders where your current committee grant allows weighted technical assessment.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
+        <p className="text-muted-foreground text-sm">{copy.description}</p>
       </div>
       {reviewList}
     </div>

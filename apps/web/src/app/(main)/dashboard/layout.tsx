@@ -8,16 +8,19 @@ import { cn } from "cn";
 import { AppSidebar } from "@/app/(main)/dashboard/_components/sidebar/app-sidebar";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { currentCustomer, hasSession, SESSION_COOKIE } from "@/server/auth/bff";
 import { hasActiveDashboardSession } from "@/server/auth/dashboard-access.mjs";
 import { getPreference } from "@/server/server-actions";
 
 import { LayoutControls } from "./_components/header/layout-controls";
+import { LocaleSwitcher } from "./_components/header/locale-switcher";
 import { SearchDialog } from "./_components/header/search-dialog";
 import { ThemeSwitcher } from "./_components/header/theme-switcher";
 
 export default async function Layout({ children }: Readonly<{ children: ReactNode }>) {
   const cookieStore = await cookies();
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   const sessionHandle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!sessionHandle || !(await hasActiveDashboardSession(sessionHandle, hasSession))) {
     redirect("/auth/v2/login");
@@ -26,9 +29,10 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
   const account = await currentCustomer(sessionHandle);
   if (account.status === "unauthenticated") redirect("/auth/v2/login");
   if (account.status === "unsupported") redirect("/unauthorized");
-  if (account.status === "unavailable") return <CurrentAccountUnavailable />;
+  if (account.status === "unavailable") return <CurrentAccountUnavailable locale={locale} />;
 
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
+  const direction = locale === "ar" ? "rtl" : "ltr";
   const [variant, collapsible] = await Promise.all([
     getPreference("sidebar_variant"),
     getPreference("sidebar_collapsible"),
@@ -36,6 +40,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
 
   return (
     <SidebarProvider
+      dir={direction}
       defaultOpen={defaultOpen}
       style={
         {
@@ -46,7 +51,8 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
       <AppSidebar
         variant={variant}
         collapsible={collapsible}
-        user={{ name: account.customer.label, detail: "Current company account" }}
+        locale={locale}
+        user={{ name: account.customer.label, detail: dashboardMessages[locale].nav.currentAccount }}
       />
       <SidebarInset
         className={cn(
@@ -67,16 +73,17 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         >
           <div className="flex w-full items-center justify-between px-4 lg:px-6">
             <div className="flex items-center gap-1 lg:gap-2">
-              <SidebarTrigger className="-ml-1" />
+              <SidebarTrigger aria-label={dashboardMessages[locale].nav.toggleSidebar} className="-ml-1" />
               <Separator
                 orientation="vertical"
                 className="mx-2 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
               />
-              <SearchDialog />
+              <SearchDialog locale={locale} />
             </div>
             <div className="flex items-center gap-2">
-              <LayoutControls />
-              <ThemeSwitcher />
+              <LocaleSwitcher locale={locale} />
+              <LayoutControls locale={locale} />
+              <ThemeSwitcher locale={locale} />
             </div>
           </div>
         </header>
@@ -89,13 +96,21 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
   );
 }
 
-function CurrentAccountUnavailable() {
+function CurrentAccountUnavailable({ locale }: { locale: "en" | "ar" }) {
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
+    <main
+      className="flex min-h-screen items-center justify-center p-6"
+      dir={locale === "ar" ? "rtl" : "ltr"}
+      lang={locale}
+    >
       <section className="bg-card text-card-foreground w-full max-w-lg rounded-lg border p-6">
-        <h1 className="text-lg font-semibold">Account details unavailable</h1>
+        <h1 className="text-lg font-semibold">
+          {locale === "ar" ? "بيانات الحساب غير متاحة" : "Account details unavailable"}
+        </h1>
         <p className="text-muted-foreground mt-2 text-sm">
-          The dashboard could not verify the current company account. Refresh this page to try again.
+          {locale === "ar"
+            ? "تعذر التحقق من حساب الشركة الحالي. حدّث الصفحة للمحاولة مرة أخرى."
+            : "The dashboard could not verify the current company account. Refresh this page to try again."}
         </p>
       </section>
     </main>

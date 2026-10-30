@@ -1,5 +1,7 @@
 import { ClipboardCheck, ClipboardList, CreditCard, FolderOpen, type LucideIcon } from "lucide-react";
 
+import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+
 export type NavBadge = "new" | "soon";
 
 export interface NavSubItem {
@@ -94,3 +96,22 @@ export const sidebarItems: NavGroup[] = [
     ],
   },
 ];
+
+export function sidebarItemsFor(locale: DashboardLocale): NavGroup[] {
+  const messages = dashboardMessages[locale].nav;
+  const titles: Record<string, string> = {
+    projects: messages.projects,
+    "site-inspections": messages.inspections,
+    tenders: messages.myTenders,
+    "tender-setup": messages.setup,
+    "tender-reviews": messages.prequalification,
+    "tender-technical-reviews": messages.technicalReview,
+    "tender-openings": messages.openings,
+    billing: messages.billing,
+  };
+  return sidebarItems.map((group) => ({
+    ...group,
+    label: group.label ? messages.workspace : undefined,
+    items: group.items.map((item) => ({ ...item, title: titles[item.id] ?? item.title })),
+  }));
+}

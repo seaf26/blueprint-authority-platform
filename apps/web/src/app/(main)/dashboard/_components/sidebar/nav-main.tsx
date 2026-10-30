@@ -28,6 +28,8 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import type {
   NavBadge,
   NavGroup,
@@ -38,6 +40,7 @@ import type {
 
 interface NavMainProps {
   readonly items: readonly NavGroup[];
+  readonly locale: DashboardLocale;
 }
 interface NavItemProps {
   readonly item: NavMainItem;
@@ -82,8 +85,9 @@ function hasSubItems(item: NavMainItem): item is NavMainParentItem {
   return Boolean(item.subItems?.length);
 }
 
-export function NavMain({ items }: NavMainProps) {
+export function NavMain({ items, locale }: NavMainProps) {
   const path = usePathname();
+  const messages = dashboardMessages[locale].nav;
 
   const isItemActive = (item: NavMainItem) => {
     if (hasSubItems(item)) {
@@ -108,11 +112,11 @@ export function NavMain({ items }: NavMainProps) {
           <SidebarMenu>
             <SidebarMenuItem className="flex items-center gap-2">
               <SidebarMenuButton
-                tooltip="Quick Create"
+                tooltip={messages.quickCreate}
                 className="min-w-8 bg-primary text-primary-foreground duration-200 ease-linear hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
               >
                 <PlusCircleIcon />
-                <span>Quick Create</span>
+                <span>{messages.quickCreate}</span>
               </SidebarMenuButton>
               <Button
                 size="icon"
@@ -120,7 +124,7 @@ export function NavMain({ items }: NavMainProps) {
                 variant="outline"
               >
                 <MailIcon />
-                <span className="sr-only">Inbox</span>
+                <span className="sr-only">{messages.inbox}</span>
               </Button>
             </SidebarMenuItem>
           </SidebarMenu>

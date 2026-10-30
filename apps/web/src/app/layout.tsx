@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 
+import { cookies } from "next/headers";
+
 import type { Metadata } from "next";
 
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { APP_CONFIG } from "@/config/app-config";
 import { fontVars } from "@/lib/fonts/registry";
+import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { PREFERENCE_DEFAULTS } from "@/lib/preferences/preferences-config";
 import { ThemeBootScript } from "@/scripts/theme-boot";
 import { PreferencesStoreProvider } from "@/stores/preferences/preferences-provider";
@@ -21,12 +24,15 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  const locale = resolveDashboardLocale((await cookies()).get("ba_locale")?.value);
+  const direction = locale === "ar" ? "rtl" : "ltr";
   const { theme_mode, theme_preset, content_layout, navbar_style, sidebar_variant, sidebar_collapsible, font } =
     PREFERENCE_DEFAULTS;
   return (
     <html
-      lang="en"
+      lang={locale}
+      dir={direction}
       data-theme-mode={theme_mode}
       data-theme-preset={theme_preset}
       data-content-layout={content_layout}
@@ -45,7 +51,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           <PreferencesStoreProvider initialValues={PREFERENCE_DEFAULTS}>
             {process.env.NODE_ENV === "development" ? (
               <div className="border-b bg-muted px-4 py-2 text-center text-muted-foreground text-sm" role="status">
-                Local preview: sign-in is connected to the local API. Some dashboard sample content is synthetic.
+                {dashboardMessages[locale].previewNotice}
               </div>
             ) : null}
             {children}
