@@ -24,23 +24,25 @@ final readonly class CreateTenderCommitteeClarificationRequest
     public function execute(User $user, string $tenderId, string $bidId, string $commandId, array $input): array
     {
         $actor = $this->authority->customerAccountFor($user);
-        if ($actor === null || ! in_array('Client', $actor->company->company_types, true) || ! $input['confirm_dispatch']) {
+        if ($actor === null || array_intersect(['Client', 'Consultant'], $actor->company->company_types) === [] || ! $input['confirm_dispatch']) {
             return ['status' => 'invalid'];
         }
         $outcome = DB::transaction(function () use ($actor, $tenderId, $bidId, $commandId, $input): array {
             $package = $this->clarifications->packageForUpdate($tenderId);
-            if ($package === null || $package['state'] !== 'published' || $package['owner_company_id'] !== $actor->company_id) {
+            if ($package === null || $package['state'] !== 'published') {
                 return ['status' => 'inaccessible'];
             }
             $scope = ScopedGrantScope::tender($package['project_id'], $tenderId);
-            $roles = $this->access->authorizedRoleIds(new ScopedAccessRequest($actor->id, 'tender.clarification.request', $scope, AppointmentRequirement::None, now(), ['owner-procurement-manager'], phase: 'Tender', recordState: 'published'));
+            $roles = $package['owner_company_id'] === $actor->company_id
+                ? $this->access->authorizedRoleIds(new ScopedAccessRequest($actor->id, 'tender.clarification.request', $scope, AppointmentRequirement::None, now(), ['owner-procurement-manager'], phase: 'Tender', recordState: 'published'))
+                : [];
             if ($roles === []) {
                 $configuration = DB::table('tender_evaluation_configurations')->where('tender_package_id', $tenderId)
                     ->where('package_business_version', $package['business_version'])->orderByDesc('business_version')->first();
                 $isAssignedCommitteeMember = $configuration !== null
                     && DB::table('tender_evaluation_committee_members')->where('configuration_id', $configuration->id)->where('customer_account_id', $actor->id)->exists();
                 $roles = $isAssignedCommitteeMember
-                    ? $this->access->authorizedRoleIds(new ScopedAccessRequest($actor->id, 'tender.evaluation.score', $scope, AppointmentRequirement::None, now(), ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member'], phase: 'Tender', recordState: 'published'))
+                    ? $this->access->authorizedRoleIds(new ScopedAccessRequest($actor->id, 'tender.evaluation.score', $scope, AppointmentRequirement::None, now(), ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member', 'design-project-director'], phase: 'Tender', recordState: 'published'))
                     : [];
             }
             if ($roles === []) {

@@ -52,7 +52,7 @@ final readonly class ListMyTenderTechnicalReviews
                 ScopedGrantScope::tender($package->project_id, $package->tender_id),
                 AppointmentRequirement::None,
                 now(),
-                ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member'],
+                ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member', 'design-project-director'],
                 phase: 'Tender',
                 recordState: 'published',
             ));

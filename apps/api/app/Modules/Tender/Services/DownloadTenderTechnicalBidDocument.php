@@ -23,12 +23,12 @@ final readonly class DownloadTenderTechnicalBidDocument
     {
         $actor = $this->authority->customerAccountFor($user);
         $package = DB::table('tender_packages')->where('id', $tenderId)->where('state', 'published')->first();
-        if ($actor === null || $package === null || $package->owner_company_id !== $actor->company_id) {
+        if ($actor === null || $package === null) {
             return ['status' => 'inaccessible'];
         }
         $configuration = DB::table('tender_evaluation_configurations')->where('tender_package_id', $tenderId)->where('package_business_version', $package->business_version)->orderByDesc('business_version')->first();
         $authorized = $configuration !== null && DB::table('tender_evaluation_committee_members')->where('configuration_id', $configuration->id)->where('customer_account_id', $actor->id)->exists()
-            && $this->access->allows(new ScopedAccessRequest($actor->id, 'tender.evaluation.score', ScopedGrantScope::tender($package->project_id, $tenderId), AppointmentRequirement::None, now(), ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member'], phase: 'Tender', recordState: 'published'));
+            && $this->access->allows(new ScopedAccessRequest($actor->id, 'tender.evaluation.score', ScopedGrantScope::tender($package->project_id, $tenderId), AppointmentRequirement::None, now(), ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member', 'design-project-director'], phase: 'Tender', recordState: 'published'));
         if (! $authorized) {
             return ['status' => 'inaccessible'];
         }

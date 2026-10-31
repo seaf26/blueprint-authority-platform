@@ -49,7 +49,7 @@ final readonly class ConfigureTenderEvaluation
                 return ['status' => 'version-conflict'];
             }
 
-            $committee = $this->authorizedMembers($committeeIds, 'tender.evaluation.score', $scope, ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member']);
+            $committee = $this->authorizedMembers($committeeIds, 'tender.evaluation.score', $scope, ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member', 'design-project-director']);
             $approvers = $this->authorizedMembers($approverIds, 'tender.award.approve', $scope, null);
             if ($committee === null || $approvers === null) {
                 return ['status' => 'invalid-configuration'];

@@ -451,6 +451,7 @@ export type TenderTechnicalReview = {
       cv_version: number;
     }>;
     assessmentVersion: number | null;
+    assessmentId: string | null;
     weightedScorePercentage: number | null;
     scores: Array<{
       criterion_id: string;
@@ -470,6 +471,66 @@ export function loadTenderTechnicalReview(
 ): Promise<
   | { status: "ready"; workspace: TenderTechnicalReview }
   | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
+>;
+export type TenderTechnicalRecommendation = {
+  tenderId: string;
+  packageVersion: number;
+  configurationVersion: number;
+  canDecide: boolean;
+  recommendation: null | {
+    recommendationId: string;
+    recommendationVersion: number;
+    packageVersion: number;
+    configurationVersion: number;
+    status: "pending-approval" | "approved" | "returned" | "rejected";
+    items: Array<{
+      bidId: string;
+      bidVersion: number;
+      assessmentId: string;
+      assessmentVersion: number;
+      position: number;
+      disposition: "preferred" | "alternative" | "clarification_required";
+      rationale: string;
+    }>;
+    decisionRationale: string | null;
+    awardCreated: false;
+  };
+};
+export function loadTenderTechnicalRecommendation(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestTenderTechnicalRecommendation: (accessToken: string, tenderId: string) => Promise<Response>;
+  },
+  tenderId: string,
+): Promise<
+  | { status: "ready"; workspace: TenderTechnicalRecommendation }
+  | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
+>;
+export function createTenderTechnicalRecommendation(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestCreateTenderTechnicalRecommendation: (
+      accessToken: string,
+      input: Record<string, unknown>,
+    ) => Promise<Response>;
+  },
+  input: Record<string, unknown>,
+): Promise<
+  | { status: "created"; recommendationId: string }
+  | { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "invalid" | "unavailable" }
+>;
+export function decideTenderTechnicalRecommendation(
+  sessionHandle: string | null | undefined,
+  dependencies: TenderCommandSessionDependencies & {
+    requestDecideTenderTechnicalRecommendation: (
+      accessToken: string,
+      input: Record<string, unknown>,
+    ) => Promise<Response>;
+  },
+  input: Record<string, unknown>,
+): Promise<
+  | { status: "decided"; decision: "approved" | "returned" | "rejected" }
+  | { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "invalid" | "unavailable" }
 >;
 export function recordTenderTechnicalAssessment(
   sessionHandle: string | null | undefined,

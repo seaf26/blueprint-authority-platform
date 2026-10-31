@@ -15,6 +15,8 @@ import {
   configureTenderOpening as configureTenderOpeningCommand,
   createContractSiteHandover as createContractSiteHandoverCommand,
   createTenderCommitteeClarificationRequest as createTenderCommitteeClarificationRequestCommand,
+  createTenderTechnicalRecommendation as createTenderTechnicalRecommendationCommand,
+  decideTenderTechnicalRecommendation as decideTenderTechnicalRecommendationCommand,
   downloadGradeCCorrectionEvidence as downloadGradeCCorrectionEvidenceResult,
   downloadGradeDSiteNcrResponseEvidence as downloadGradeDSiteNcrResponseEvidenceResult,
   downloadIssuedTenderDocument,
@@ -79,6 +81,7 @@ import {
   loadTenderPrequalification,
   loadTenderSetupCriteriaVersions,
   loadTenderSetupWorkFields,
+  loadTenderTechnicalRecommendation,
   loadTenderTechnicalReview,
   publishTenderAddendum as publishTenderAddendumCommand,
   publishTenderPackage as publishTenderPackageCommand,
@@ -980,6 +983,102 @@ export async function tenderTechnicalReview(handle: string, tenderId: string) {
         ),
     },
     tenderId,
+  );
+}
+
+export async function tenderTechnicalRecommendation(handle: string, tenderId: string) {
+  return loadTenderTechnicalRecommendation(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestTenderTechnicalRecommendation: async (accessToken, id) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(id)}/technical-recommendations`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
+    },
+    tenderId,
+  );
+}
+
+export async function createTenderTechnicalRecommendation(handle: string, input: Record<string, unknown>) {
+  return createTenderTechnicalRecommendationCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestCreateTenderTechnicalRecommendation: async (accessToken, command) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(String(command.tenderId))}/technical-recommendations`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+              "Idempotency-Key": String(command.commandId),
+            },
+            body: JSON.stringify({
+              package_version: command.packageVersion,
+              configuration_version: command.configurationVersion,
+              items: command.items,
+            }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function decideTenderTechnicalRecommendation(handle: string, input: Record<string, unknown>) {
+  return decideTenderTechnicalRecommendationCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestDecideTenderTechnicalRecommendation: async (accessToken, command) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(String(command.tenderId))}/technical-recommendations/${encodeURIComponent(String(command.recommendationId))}/decision`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+              "Idempotency-Key": String(command.commandId),
+            },
+            body: JSON.stringify({
+              package_version: command.packageVersion,
+              configuration_version: command.configurationVersion,
+              decision: command.decision,
+              rationale: command.rationale,
+            }),
+          },
+        ),
+    },
+    input,
   );
 }
 

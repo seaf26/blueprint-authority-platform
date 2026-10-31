@@ -7,6 +7,8 @@ import {
   checkInTenderOpening,
   configureTenderOpening,
   createContractSiteHandover,
+  createTenderTechnicalRecommendation,
+  decideTenderTechnicalRecommendation,
   downloadGradeCCorrectionEvidence,
   downloadGradeDSiteNcrResponseEvidence,
   downloadIssuedTenderDocument,
@@ -55,6 +57,7 @@ import {
   loadTenderPrequalification,
   loadTenderSetupCriteriaVersions,
   loadTenderSetupWorkFields,
+  loadTenderTechnicalRecommendation,
   loadTenderTechnicalReview,
   publishTenderAddendum,
   publishTenderPackage,
@@ -5328,6 +5331,103 @@ test("loads technical assessment criteria and exact bid/team references without 
   assert.equal(result.status, "ready");
   assert.equal(result.workspace.criteria[0].criterionId, "capacity");
   assert.equal(JSON.stringify(result).includes("financial_envelope"), false);
+});
+
+test("loads a technical recommendation with exact bid and assessment versions while keeping awards absent", async () => {
+  const tenderId = "a0000000-0000-4000-8000-000000000111";
+  const bidId = "a0000000-0000-4000-8000-000000000112";
+  const assessmentId = "a0000000-0000-4000-8000-000000000113";
+  const recommendationId = "a0000000-0000-4000-8000-000000000114";
+  const result = await loadTenderTechnicalRecommendation(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestTenderTechnicalRecommendation: async () =>
+        projectsResponse(200, {
+          data: {
+            tender_id: tenderId,
+            package_version: 2,
+            configuration_version: 3,
+            can_decide: true,
+            recommendation: {
+              recommendation_id: recommendationId,
+              recommendation_version: 1,
+              package_version: 2,
+              configuration_version: 3,
+              status: "pending-approval",
+              award_created: false,
+              decision_rationale: null,
+              items: [
+                {
+                  bid_id: bidId,
+                  bid_version: 4,
+                  assessment_id: assessmentId,
+                  assessment_version: 2,
+                  position: 1,
+                  disposition: "preferred",
+                  rationale: "Strong technical evidence.",
+                },
+              ],
+            },
+          },
+        }),
+    },
+    tenderId,
+  );
+  assert.equal(result.status, "ready");
+  assert.equal(result.workspace.canDecide, true);
+  assert.equal(result.workspace.recommendation.items[0].bidVersion, 4);
+  assert.equal(result.workspace.recommendation.awardCreated, false);
+  assert.equal("financialEnvelopeId" in result.workspace.recommendation.items[0], false);
+});
+
+test("creates technical recommendations and approval decisions only through the current session", async () => {
+  const input = {
+    tenderId: "a0000000-0000-4000-8000-000000000121",
+    recommendationId: "a0000000-0000-4000-8000-000000000122",
+    commandId: "technical-recommendation-local-01",
+    packageVersion: 1,
+    configurationVersion: 1,
+    items: [{ bidId: "a0000000-0000-4000-8000-000000000124" }],
+    decision: "approved",
+    rationale: "Technical recommendation approved.",
+  };
+  let createToken;
+  const created = await createTenderTechnicalRecommendation(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestCreateTenderTechnicalRecommendation: async (token, command) => {
+        createToken = token;
+        assert.equal(command.tenderId, input.tenderId);
+        return projectsResponse(201, { data: { recommendation_id: "a0000000-0000-4000-8000-000000000123" } });
+      },
+    },
+    input,
+  );
+  assert.equal(createToken, "server-access-token");
+  assert.deepEqual(created, { status: "created", recommendationId: "a0000000-0000-4000-8000-000000000123" });
+
+  let decisionToken;
+  const decided = await decideTenderTechnicalRecommendation(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestDecideTenderTechnicalRecommendation: async (token) => {
+        decisionToken = token;
+        return projectsResponse(200, { data: { status: "approved", award_created: false } });
+      },
+    },
+    input,
+  );
+  assert.equal(decisionToken, "server-access-token");
+  assert.deepEqual(decided, { status: "decided", decision: "approved" });
 });
 
 test("records only an exact technical assessment command and strips untrusted response metadata", async () => {

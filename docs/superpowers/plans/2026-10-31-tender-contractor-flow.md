@@ -3,6 +3,8 @@
 **Status:** In progress. Contractor opportunity discovery/registration, synthetic qualification upload, and EN/AR contractor-facing Tender screens are implemented and verified. Qualification decision, issued-doc gate, sealed-bid receipt, and committee recommendation approval remain gated or incomplete.
 **Existing authority:** `specs/111-tender-review-award/spec.md`, `specs/081-tender-bid-dashboard-envelope-contract/brief.md`, current Tender and IdentityAccess contracts.
 
+**2026-10-31 scope update:** Seaf's later direct implementation request includes committee technical recommendations and a separate approval with separation of duties. This plan implements only that technical advisory record. Financial opening/comparison, award selection, award approval, LOA, signing, and Tender-to-Contracts handoff remain closed.
+
 ## Goal
 
 Make the Contractor Tender journey usable from discovering a published tender through registration, qualification, bid preparation, and receipt, while completing the tender-configured committee workflow and English/Arabic UI.
@@ -33,12 +35,13 @@ Use test-first changes with focused API, contract, and web coverage; run only th
 - Published opportunities and scoped Register Interest are available at `/dashboard/tenders/browse` and from the Tender sidebar. Listing and mutation stay on the authenticated BFF/API path; the response excludes bid and price data.
 - Local preview has six synthetic qualification evidence records uploaded and submitted through Controlled Evidence. The attempt correctly remains awaiting review because the exact project/work-field qualification criteria version is absent.
 - Contractor registration, prequalification submission, issued-document, and sealed-bid screens use the shared English/Arabic locale dictionary. Arabic renders through the existing RTL dashboard shell.
-- Existing per-Tender setup, technical assessment, committee clarification, sealed envelope, and CV preview paths remain in place. This implementation has not added technical recommendation/approval or committee membership management.
-- Local checks: API `TenderRegistrationTest` 6/6 (35 assertions); Web foundation 140/140; TypeScript, Biome, and production build pass.
+- Existing per-Tender setup remains the source for deadlines, qualification requirements, technical criteria/weights, committee membership, and separate approver membership.
+- Added a version-pinned, manually ordered technical recommendation record and separate approval/return/reject decision. Creation requires the author’s exact current technical assessment per bid; approvers must be configured and cannot approve their own recommendation. Owner technical evaluators and the scoped Consultant `design-project-director` role can participate as committee members. No award or price effect is created.
+- Added an English/Arabic recommendation workspace linked from technical review; approver-only access can review and decide without gaining bid scoring access.
+- Latest checks: focused Tender API tests 32/32 (313 assertions), including a scoped Consultant committee member creating the recommendation and a distinct configured Owner approver deciding it; Web foundation 144/144; TypeScript, Biome, production build, and the local additive migration all pass.
 
 ## Remaining work / local prerequisite
 
 - Configure and activate an approved qualification criteria version for this exact Project + Work Field using an authorized Platform Tender Operations account. No such account is present in the local database, so no Pass or issued documents can be created safely from the available local authority.
 - After a valid Pass and document issuance, complete the Contractor sealed-bid receipt trial with separate technical and sealed financial uploads. Keep the financial envelope opaque and unopened.
-- Implement or confirm the missing committee technical recommendation and separate approval flow, including the no-self-approval rule, then verify it with scoped synthetic committee members and eligible bids.
-- Broaden translation verification to the remaining Owner/Consultant Tender setup, opening, and review routes. Preserve the existing technical-only/no-award boundary.
+- Broaden translation verification to remaining Owner/Consultant Tender setup and opening routes. Preserve the existing technical-only/no-award boundary.

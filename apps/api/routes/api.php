@@ -123,6 +123,7 @@ use App\Modules\Tender\Http\Controllers\CheckInTenderOpeningController;
 use App\Modules\Tender\Http\Controllers\ConfigureTenderEvaluationController;
 use App\Modules\Tender\Http\Controllers\ConfigureTenderOpeningController;
 use App\Modules\Tender\Http\Controllers\CreateTenderCommitteeClarificationRequestController;
+use App\Modules\Tender\Http\Controllers\CreateTenderTechnicalRecommendationController;
 use App\Modules\Tender\Http\Controllers\CreateTenderCriteriaVersionController;
 use App\Modules\Tender\Http\Controllers\CreateTenderWorkFieldController;
 use App\Modules\Tender\Http\Controllers\DownloadIssuedTenderDocumentController;
@@ -152,7 +153,9 @@ use App\Modules\Tender\Http\Controllers\ReadTenderOpeningWorkspaceController;
 use App\Modules\Tender\Http\Controllers\ReadTenderPrequalificationController;
 use App\Modules\Tender\Http\Controllers\ReadTenderSetupCriteriaVersionsController;
 use App\Modules\Tender\Http\Controllers\ReadTenderTechnicalAssessmentWorkspaceController;
+use App\Modules\Tender\Http\Controllers\ReadTenderTechnicalRecommendationController;
 use App\Modules\Tender\Http\Controllers\RecordTenderTechnicalAssessmentController;
+use App\Modules\Tender\Http\Controllers\DecideTenderTechnicalRecommendationController;
 use App\Modules\Tender\Http\Controllers\RegisterTenderInterestController;
 use App\Modules\Tender\Http\Controllers\ReviseSealedTenderBidController;
 use App\Modules\Tender\Http\Controllers\SubmitSealedTenderBidController;
@@ -214,6 +217,12 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('tenderId')->name('tender.technical-review.show');
         Route::post('tenders/{tenderId}/bids/{bidId}/technical-assessments', RecordTenderTechnicalAssessmentController::class)
             ->whereUuid('tenderId')->whereUuid('bidId')->name('tender.technical-assessments.store');
+        Route::post('tenders/{tenderId}/technical-recommendations', CreateTenderTechnicalRecommendationController::class)
+            ->whereUuid('tenderId')->name('tender.technical-recommendations.store');
+        Route::get('tenders/{tenderId}/technical-recommendations', ReadTenderTechnicalRecommendationController::class)
+            ->whereUuid('tenderId')->name('tender.technical-recommendations.show');
+        Route::post('tenders/{tenderId}/technical-recommendations/{recommendationId}/decision', DecideTenderTechnicalRecommendationController::class)
+            ->whereUuid('tenderId')->whereUuid('recommendationId')->name('tender.technical-recommendations.decision');
         Route::post('tenders/{tenderId}/opening/configurations', ConfigureTenderOpeningController::class)
             ->whereUuid('tenderId')
             ->name('tender.opening.configure');

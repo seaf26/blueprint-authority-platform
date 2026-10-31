@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import Link from "next/link";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -290,6 +292,11 @@ export function TenderTechnicalReviewWorkspace({
   return (
     <main className="mx-auto grid w-full max-w-7xl gap-5" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
       <header className="space-y-3">
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/dashboard/tenders/${encodeURIComponent(workspace.tenderId)}/evaluation/recommendation`}>
+            {copy.recommendationLink}
+          </Link>
+        </Button>
         <div className="flex flex-wrap gap-2">
           <Badge variant="secondary">{copy.eyebrow}</Badge>
           <Badge variant="outline">

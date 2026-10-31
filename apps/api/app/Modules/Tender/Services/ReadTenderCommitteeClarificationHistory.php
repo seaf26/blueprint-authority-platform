@@ -23,15 +23,16 @@ final readonly class ReadTenderCommitteeClarificationHistory
             return ['status' => 'denied'];
         }
         $package = $this->clarifications->packageForRead($tenderId);
-        if ($package === null || $package['state'] !== 'published' || $package['owner_company_id'] !== $actor->company_id) {
+        if ($package === null || $package['state'] !== 'published') {
             return ['status' => 'inaccessible'];
         }
         $scope = ScopedGrantScope::tender($package['project_id'], $tenderId);
-        $procurement = $this->access->authorizedRoleIds(new ScopedAccessRequest($actor->id, 'tender.clarification.request', $scope, AppointmentRequirement::None, now(), ['owner-procurement-manager'], phase: 'Tender', recordState: 'published')) !== [];
+        $procurement = $package['owner_company_id'] === $actor->company_id
+            && $this->access->authorizedRoleIds(new ScopedAccessRequest($actor->id, 'tender.clarification.request', $scope, AppointmentRequirement::None, now(), ['owner-procurement-manager'], phase: 'Tender', recordState: 'published')) !== [];
         $configuration = DB::table('tender_evaluation_configurations')->where('tender_package_id', $tenderId)->where('package_business_version', $package['business_version'])->orderByDesc('business_version')->first();
         $committee = $configuration !== null
             && DB::table('tender_evaluation_committee_members')->where('configuration_id', $configuration->id)->where('customer_account_id', $actor->id)->exists()
-            && $this->access->authorizedRoleIds(new ScopedAccessRequest($actor->id, 'tender.evaluation.score', $scope, AppointmentRequirement::None, now(), ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member'], phase: 'Tender', recordState: 'published')) !== [];
+            && $this->access->authorizedRoleIds(new ScopedAccessRequest($actor->id, 'tender.evaluation.score', $scope, AppointmentRequirement::None, now(), ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member', 'design-project-director'], phase: 'Tender', recordState: 'published')) !== [];
         if (! $procurement && ! $committee) {
             return ['status' => 'denied'];
         }

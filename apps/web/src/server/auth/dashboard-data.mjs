@@ -2299,6 +2299,7 @@ export async function loadTenderTechnicalReview(sessionHandle, dependencies, ten
       technicalFileVersionId: bid.technical_file_version_id,
       teamMembers: bid.team_members,
       assessmentVersion: bid.assessment_version,
+      assessmentId: bid.assessment_id ?? null,
       weightedScorePercentage: bid.weighted_score_percentage,
       scores: bid.scores,
     }));
@@ -2315,6 +2316,7 @@ export async function loadTenderTechnicalReview(sessionHandle, dependencies, ten
           !UUID_PATTERN.test(bid.bidId ?? "") ||
           !UUID_PATTERN.test(bid.companyId ?? "") ||
           !UUID_PATTERN.test(bid.technicalFileVersionId ?? "") ||
+          (bid.assessmentId !== null && !UUID_PATTERN.test(bid.assessmentId ?? "")) ||
           !Array.isArray(bid.teamMembers) ||
           !Array.isArray(bid.scores),
       )
@@ -2331,6 +2333,158 @@ export async function loadTenderTechnicalReview(sessionHandle, dependencies, ten
         bids,
       },
     };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+function parseTenderTechnicalRecommendation(data, tenderId) {
+  if (
+    !data ||
+    data.tender_id !== tenderId ||
+    typeof data.can_decide !== "boolean" ||
+    !Number.isSafeInteger(data.package_version) ||
+    !Number.isSafeInteger(data.configuration_version)
+  )
+    return null;
+  if (data.recommendation === null) {
+    return {
+      tenderId,
+      packageVersion: data.package_version,
+      configurationVersion: data.configuration_version,
+      canDecide: data.can_decide,
+      recommendation: null,
+    };
+  }
+  const recommendation = data.recommendation;
+  const allowedStatuses = ["pending-approval", "approved", "returned", "rejected"];
+  const allowedDispositions = ["preferred", "alternative", "clarification_required"];
+  if (
+    !UUID_PATTERN.test(recommendation?.recommendation_id ?? "") ||
+    !Number.isSafeInteger(recommendation.recommendation_version) ||
+    !Number.isSafeInteger(recommendation.package_version) ||
+    !Number.isSafeInteger(recommendation.configuration_version) ||
+    !allowedStatuses.includes(recommendation.status) ||
+    recommendation.award_created !== false ||
+    !Array.isArray(recommendation.items) ||
+    (recommendation.decision_rationale !== null && typeof recommendation.decision_rationale !== "string")
+  )
+    return null;
+  const items = recommendation.items.map((item) => ({
+    bidId: item.bid_id,
+    bidVersion: item.bid_version,
+    assessmentId: item.assessment_id,
+    assessmentVersion: item.assessment_version,
+    position: item.position,
+    disposition: item.disposition,
+    rationale: item.rationale,
+  }));
+  if (
+    items.some(
+      (item) =>
+        !UUID_PATTERN.test(item.bidId ?? "") ||
+        !UUID_PATTERN.test(item.assessmentId ?? "") ||
+        !Number.isSafeInteger(item.bidVersion) ||
+        !Number.isSafeInteger(item.assessmentVersion) ||
+        !Number.isSafeInteger(item.position) ||
+        !allowedDispositions.includes(item.disposition) ||
+        typeof item.rationale !== "string",
+    )
+  )
+    return null;
+  return {
+    tenderId,
+    packageVersion: data.package_version,
+    configurationVersion: data.configuration_version,
+    canDecide: data.can_decide,
+    recommendation: {
+      recommendationId: recommendation.recommendation_id,
+      recommendationVersion: recommendation.recommendation_version,
+      packageVersion: recommendation.package_version,
+      configurationVersion: recommendation.configuration_version,
+      status: recommendation.status,
+      items,
+      decisionRationale: recommendation.decision_rationale,
+      awardCreated: false,
+    },
+  };
+}
+
+export async function loadTenderTechnicalRecommendation(sessionHandle, dependencies, tenderId) {
+  if (!UUID_PATTERN.test(tenderId ?? "")) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestTenderTechnicalRecommendation(token, tenderId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const workspace = parseTenderTechnicalRecommendation((await result.response.json())?.data, tenderId);
+    return workspace ? { status: "ready", workspace } : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function createTenderTechnicalRecommendation(sessionHandle, dependencies, input) {
+  if (
+    !UUID_PATTERN.test(input?.tenderId ?? "") ||
+    typeof input.commandId !== "string" ||
+    !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId) ||
+    !Number.isSafeInteger(input.packageVersion) ||
+    !Number.isSafeInteger(input.configurationVersion) ||
+    !Array.isArray(input.items) ||
+    !input.items.length
+  )
+    return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestCreateTenderTechnicalRecommendation(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const recommendationId = (await result.response.json())?.data?.recommendation_id;
+    return UUID_PATTERN.test(recommendationId ?? "")
+      ? { status: "created", recommendationId }
+      : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function decideTenderTechnicalRecommendation(sessionHandle, dependencies, input) {
+  if (
+    !UUID_PATTERN.test(input?.tenderId ?? "") ||
+    !UUID_PATTERN.test(input?.recommendationId ?? "") ||
+    typeof input.commandId !== "string" ||
+    !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId) ||
+    !["approved", "returned", "rejected"].includes(input.decision) ||
+    typeof input.rationale !== "string" ||
+    !input.rationale.trim()
+  )
+    return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestDecideTenderTechnicalRecommendation(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    return data?.status === input.decision && data?.award_created === false
+      ? { status: "decided", decision: data.status }
+      : { status: "unavailable" };
   } catch {
     return { status: "unavailable" };
   }

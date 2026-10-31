@@ -57,7 +57,7 @@ final readonly class TenderTechnicalAssessmentWorkspace
                 ->map(static fn (object $member): array => ['member_id' => $member->id, 'name' => $member->name, 'role' => $member->role, 'cv_file_version_id' => $member->cv_file_version_id, 'cv_version' => (int) $member->cv_version])->all();
             $assessment = DB::table('tender_technical_assessments')->where('sealed_bid_id', $bid->id)->where('assessor_customer_account_id', $actor->id)->where('configuration_id', $configuration->id)->orderByDesc('assessment_version')->first();
             $scores = $assessment === null ? [] : DB::table('tender_technical_assessment_scores')->where('assessment_id', $assessment->id)->orderBy('criterion_key')->get(['criterion_key', 'score', 'evidence_file_version_id', 'rationale'])->map(static fn (object $score): array => ['criterion_id' => $score->criterion_key, 'score' => (float) $score->score, 'evidence_file_version_id' => $score->evidence_file_version_id, 'rationale' => $score->rationale])->all();
-            $records[] = ['bid_id' => $bid->id, 'company_id' => $bid->company_id, 'bid_version' => $version, 'package_version' => (int) $package->business_version, 'technical_file_version_id' => $technicalFileId, 'team_members' => $team, 'assessment_version' => $assessment === null ? null : (int) $assessment->assessment_version, 'weighted_score_percentage' => $assessment === null ? null : (float) $assessment->weighted_score_percentage, 'scores' => $scores];
+            $records[] = ['bid_id' => $bid->id, 'company_id' => $bid->company_id, 'bid_version' => $version, 'package_version' => (int) $package->business_version, 'technical_file_version_id' => $technicalFileId, 'team_members' => $team, 'assessment_id' => $assessment?->id, 'assessment_version' => $assessment === null ? null : (int) $assessment->assessment_version, 'weighted_score_percentage' => $assessment === null ? null : (float) $assessment->weighted_score_percentage, 'scores' => $scores];
         }
 
         return ['status' => 'ready', 'data' => ['tender_id' => $tenderId, 'package_version' => (int) $package->business_version, 'package_record_version' => (int) $package->record_version, 'configuration_version' => (int) $configuration->business_version, 'criteria' => $criteria, 'bids' => $records]];
@@ -131,6 +131,6 @@ final readonly class TenderTechnicalAssessmentWorkspace
             return false;
         }
 
-        return $this->access->authorizedRoleIds(new ScopedAccessRequest($accountId, 'tender.evaluation.score', ScopedGrantScope::tender($projectId, $tenderId), AppointmentRequirement::None, now(), ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member'], phase: 'Tender', recordState: 'published')) !== [];
+        return $this->access->authorizedRoleIds(new ScopedAccessRequest($accountId, 'tender.evaluation.score', ScopedGrantScope::tender($projectId, $tenderId), AppointmentRequirement::None, now(), ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member', 'design-project-director'], phase: 'Tender', recordState: 'published')) !== [];
     }
 }

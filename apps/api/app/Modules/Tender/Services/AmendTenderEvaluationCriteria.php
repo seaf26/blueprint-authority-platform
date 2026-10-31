@@ -68,7 +68,7 @@ final readonly class AmendTenderEvaluationCriteria
                 return ['status' => 'addendum-required'];
             }
 
-            $committee = $this->authorizedMembers($current['committee_account_ids'], 'tender.evaluation.score', $scope, ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member']);
+            $committee = $this->authorizedMembers($current['committee_account_ids'], 'tender.evaluation.score', $scope, ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member', 'design-project-director']);
             $approvers = $this->authorizedMembers($current['approval_account_ids'], 'tender.award.approve', $scope, null);
             if ($committee === null || $approvers === null) {
                 return ['status' => 'configuration-authority-stale'];

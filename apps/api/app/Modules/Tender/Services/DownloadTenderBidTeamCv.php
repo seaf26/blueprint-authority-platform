@@ -23,12 +23,12 @@ final readonly class DownloadTenderBidTeamCv
     {
         $actor = $this->authority->customerAccountFor($user);
         $package = DB::table('tender_packages')->where('id', $tenderId)->where('state', 'published')->first();
-        if ($actor === null || $package === null || $package->owner_company_id !== $actor->company_id) {
+        if ($actor === null || $package === null) {
             return ['status' => 'inaccessible'];
         }
         $config = DB::table('tender_evaluation_configurations')->where('tender_package_id', $tenderId)->where('package_business_version', $package->business_version)->orderByDesc('business_version')->first();
         if ($config === null || ! DB::table('tender_evaluation_committee_members')->where('configuration_id', $config->id)->where('customer_account_id', $actor->id)->exists()
-            || ! $this->access->allows(new ScopedAccessRequest($actor->id, 'tender.evaluation.score', ScopedGrantScope::tender($package->project_id, $tenderId), AppointmentRequirement::None, now(), ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member'], phase: 'Tender', recordState: 'published'))) {
+            || ! $this->access->allows(new ScopedAccessRequest($actor->id, 'tender.evaluation.score', ScopedGrantScope::tender($package->project_id, $tenderId), AppointmentRequirement::None, now(), ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member', 'design-project-director'], phase: 'Tender', recordState: 'published'))) {
             return ['status' => 'inaccessible'];
         }
         $bid = DB::table('tender_sealed_bids as bid')->join('tender_registrations as registration', 'registration.id', '=', 'bid.registration_id')->leftJoin('tender_bid_revision_heads as head', 'head.base_bid_id', '=', 'bid.id')->where('bid.id', $bidId)->where('bid.tender_package_id', $tenderId)->where('bid.package_business_version', $package->business_version)->where('registration.state', 'registered')->whereExists(static fn ($q) => $q->selectRaw('1')->from('tender_prequalification_attempts as attempt')->join('tender_prequalification_decisions as decision', 'decision.attempt_id', '=', 'attempt.id')->whereColumn('attempt.registration_id', 'registration.id')->where('attempt.status', 'submitted')->where('decision.decision', 'Pass')->whereNotExists(static fn ($newer) => $newer->selectRaw('1')->from('tender_prequalification_attempts as later')->whereColumn('later.registration_id', 'attempt.registration_id')->whereColumn('later.attempt_number', '>', 'attempt.attempt_number')))->first(['bid.*', 'head.current_business_version as current_bid_version']);
