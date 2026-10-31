@@ -126,7 +126,7 @@ export function SiteRfiRoutingQueue() {
           <p role="status">No submitted questions are waiting to be routed.</p>
         ) : null}
         {items.map((item) => (
-          <article key={item.id} className="rounded-md border p-4">
+          <article key={item.id} id={`site-rfi-routing-${item.id}`} className="rounded-md border p-4">
             <h3 className="font-medium">{item.subject}</h3>
             <p className="text-muted-foreground mt-2 text-sm whitespace-pre-wrap">{item.question}</p>
             <p className="text-muted-foreground mt-2 text-xs">

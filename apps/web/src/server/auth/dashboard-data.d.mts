@@ -3338,6 +3338,20 @@ export function loadDailyProgressReport(
 ): Promise<{ status: string; report?: unknown }>;
 type SiteMeetingRef = { recordType: "site-meeting-minutes"; recordId: string; businessVersion: number };
 type SiteMeetingActionRef = { recordType: "site-meeting-action"; recordId: string; businessVersion: number };
+type SiteMeetingOpenActionSummary = {
+  ref: SiteMeetingActionRef;
+  title: string;
+  ownerAccountId: string;
+  dueDate: string;
+  state: "open";
+};
+type SiteMeetingHistorySummary = {
+  ref: SiteMeetingRef;
+  meetingType: string;
+  meetingDate: string;
+  issuedAt: string;
+  openActions: SiteMeetingOpenActionSummary[];
+};
 type SiteMeetingIssueInput = {
   commandId: string;
   meetingMinutesRef: SiteMeetingRef;
@@ -3438,4 +3452,22 @@ export function loadSiteMeetingMinutesHistory(
     requestSiteMeetingMinutesHistory: (accessToken: string, input: { contractId: string }) => Promise<Response>;
   },
   input: { contractId: string },
-): Promise<{ status: string; items?: unknown[] }>;
+): Promise<{ status: string; items?: SiteMeetingHistorySummary[] }>;
+export function loadSiteDailyProgressReports(
+  sessionHandle: string | null | undefined,
+  dependencies: SiteMeetingDependencies & {
+    requestDailyReports: (accessToken: string, contractId: string) => Promise<Response>;
+  },
+  contractId: string,
+): Promise<
+  | {
+      status: "ready";
+      items: {
+        ref: { recordType: "daily-report"; recordId: string; businessVersion: number };
+        reportDate: string;
+        state: "issued";
+        submittedAt: string;
+      }[];
+    }
+  | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
+>;

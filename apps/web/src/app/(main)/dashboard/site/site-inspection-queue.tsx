@@ -107,7 +107,7 @@ export function SiteInspectionQueue() {
         ) : null}
       </div>
       {items.map((item) => (
-        <Card key={item.id}>
+        <Card key={item.id} id={`site-inspection-${item.id}`}>
           <CardHeader>
             <div className="flex items-start justify-between gap-3">
               <div>

@@ -344,7 +344,12 @@ export function SiteNcrWorkflow() {
           <p role="status">No NCRs are available for this Contract under your current access.</p>
         ) : null}
         {items.map((item) => (
-          <details key={item.ref.recordId} className="rounded-md border p-4" open={item.state === "open"}>
+          <details
+            key={item.ref.recordId}
+            id={`site-ncr-${item.ref.recordId}`}
+            className="rounded-md border p-4"
+            open={item.state === "open"}
+          >
             <summary className="cursor-pointer font-medium">
               {item.severity} · {item.state === "open" ? "Open" : "Closed"} · {item.location}
             </summary>

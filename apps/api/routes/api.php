@@ -72,6 +72,7 @@ use App\Modules\Site\Http\Controllers\DownloadSiteTeamMemberCvController;
 use App\Modules\Site\Http\Controllers\IssueSiteMeetingFollowUpController;
 use App\Modules\Site\Http\Controllers\IssueSiteMeetingMinutesController;
 use App\Modules\Site\Http\Controllers\ListMySiteInspectionRequestsController;
+use App\Modules\Site\Http\Controllers\ListScopedDailyProgressReportsController;
 use App\Modules\Site\Http\Controllers\ListScopedSiteMeetingMinutesController;
 use App\Modules\Site\Http\Controllers\ListScopedSiteNcrsController;
 use App\Modules\Site\Http\Controllers\ListSiteContractorDrawingOptionsController;
@@ -278,6 +279,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}/site/meeting-minutes', ListScopedSiteMeetingMinutesController::class)
             ->whereUuid('contractId')
             ->name('site.meeting-minutes.history');
+        Route::get('contracts/{contractId}/site/daily-reports', ListScopedDailyProgressReportsController::class)
+            ->whereUuid('contractId')
+            ->name('site.daily-reports.history');
         Route::get('contracts/{contractId}/site/inspections/{inspectionId}/evidence/{fileVersionId}', DownloadSiteInspectionEvidenceController::class)
             ->whereUuid('contractId')->whereUuid('inspectionId')->whereUuid('fileVersionId')
             ->name('site.inspections.evidence.download');

@@ -1033,6 +1033,19 @@ paths:
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /contracts/{contractId}/site/daily-reports:
+    get:
+      operationId: listScopedDailyProgressReports
+      summary: List issued daily-report metadata for a current Owner or appointed Execution Consultant in one Contract scope
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+      responses:
+        '200':
+          description: Issued report summaries; report content and evidence are not included.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DailyProgressReportHistory' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
   /site/daily-reports/{dailyReportId}:
     get:
       operationId: getScopedDailyProgressReport
@@ -2245,7 +2258,7 @@ components:
       additionalProperties: false
     SiteMeetingMinutesSummary:
       type: object
-      required: [ref, contractId, meetingType, meetingDate, issuedAt, supersedesMinutesRef]
+      required: [ref, contractId, meetingType, meetingDate, issuedAt, openActions, supersedesMinutesRef]
       properties:
         ref:
           allOf:
@@ -2256,6 +2269,9 @@ components:
         meetingType: { type: string, minLength: 1 }
         meetingDate: { type: string, format: date }
         issuedAt: { type: string, format: date-time }
+        openActions:
+          type: array
+          items: { $ref: '#/components/schemas/SiteMeetingOpenActionSummary' }
         supersedesMinutesRef:
           anyOf:
             - allOf:
@@ -2263,6 +2279,20 @@ components:
                 - type: object
                   properties: { recordType: { const: site-meeting-minutes } }
             - type: 'null'
+      additionalProperties: false
+    SiteMeetingOpenActionSummary:
+      type: object
+      required: [ref, title, ownerAccountId, dueDate, state]
+      properties:
+        ref:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: site-meeting-action } }
+        title: { type: string, minLength: 1 }
+        ownerAccountId: { type: string, format: uuid }
+        dueDate: { type: string, format: date }
+        state: { const: open }
       additionalProperties: false
     SiteMeetingMinutesProjection:
       type: object
@@ -2314,6 +2344,39 @@ components:
           then: { properties: { completionEvidenceFileVersionIds: { type: array, maxItems: 0 }, completedAt: { type: 'null' } } }
         - if: { properties: { state: { const: completed } }, required: [state] }
           then: { properties: { completionEvidenceFileVersionIds: { type: array, minItems: 1 }, completedAt: { type: string, format: date-time } } }
+      additionalProperties: false
+    DailyProgressReportHistory:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/DailyProgressReportSummary' }
+          additionalProperties: false
+        meta:
+          type: object
+          required: [projection_version, data_as_of]
+          properties:
+            projection_version: { type: integer, const: 1 }
+            data_as_of: { type: string, format: date-time }
+          additionalProperties: false
+      additionalProperties: false
+    DailyProgressReportSummary:
+      type: object
+      required: [ref, reportDate, state, submittedAt]
+      properties:
+        ref:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: daily-report } }
+        reportDate: { type: string, format: date }
+        state: { const: issued }
+        submittedAt: { type: string, format: date-time }
       additionalProperties: false
     DailyProgressReportCommand:
       type: object

@@ -184,6 +184,48 @@ final class MeetingMinutesWorkflowTest extends TestCase
         DB::table('site_meeting_minutes')->where('id', $minutesId)->update(['agenda' => 'Changed after issue']);
     }
 
+    public function test_daily_report_command_center_list_is_scoped_to_authorized_issued_contract_reports(): void
+    {
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000011')->update([
+            'permission_ids' => json_encode(['site.meeting.issue', 'site.meeting.read', 'site.daily-report.read'], JSON_THROW_ON_ERROR),
+        ]);
+        DB::table('site_daily_reports')->insert([
+            [
+                'id' => '86000000-0000-0000-0000-000000000011', 'root_report_id' => null, 'corrects_report_id' => null,
+                'project_id' => self::PROJECT, 'contract_id' => self::CONTRACT, 'contract_business_version' => 1,
+                'author_customer_account_id' => self::CONTRACTOR_ACCOUNT, 'author_company_id' => self::CONTRACTOR_COMPANY,
+                'report_date' => '2026-10-27', 'content' => json_encode(['completedActivities' => ['Synthetic work'], 'privateNotes' => 'not listed'], JSON_THROW_ON_ERROR),
+                'state' => 'issued', 'correction_reason' => null, 'submitted_at' => now()->subHour(), 'business_version' => 1,
+                'record_version' => 1, 'created_at' => now()->subHour(), 'updated_at' => now()->subHour(),
+            ],
+            [
+                'id' => '86000000-0000-0000-0000-000000000012', 'root_report_id' => null, 'corrects_report_id' => null,
+                'project_id' => self::PROJECT, 'contract_id' => self::CONTRACT, 'contract_business_version' => 1,
+                'author_customer_account_id' => self::CONTRACTOR_ACCOUNT, 'author_company_id' => self::CONTRACTOR_COMPANY,
+                'report_date' => '2026-10-28', 'content' => json_encode(['completedActivities' => ['Draft work']], JSON_THROW_ON_ERROR),
+                'state' => 'draft', 'correction_reason' => null, 'submitted_at' => null, 'business_version' => 1,
+                'record_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            ],
+            [
+                'id' => '86000000-0000-0000-0000-000000000013', 'root_report_id' => null, 'corrects_report_id' => null,
+                'project_id' => self::PROJECT, 'contract_id' => self::CONTRACT, 'contract_business_version' => 0,
+                'author_customer_account_id' => self::CONTRACTOR_ACCOUNT, 'author_company_id' => self::CONTRACTOR_COMPANY,
+                'report_date' => '2026-10-26', 'content' => json_encode(['completedActivities' => ['Old contract version']], JSON_THROW_ON_ERROR),
+                'state' => 'issued', 'correction_reason' => null, 'submitted_at' => now()->subDay(), 'business_version' => 1,
+                'record_version' => 1, 'created_at' => now()->subDay(), 'updated_at' => now()->subDay(),
+            ],
+        ]);
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/daily-reports')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.ref.recordId', '86000000-0000-0000-0000-000000000011')
+            ->assertJsonPath('data.items.0.state', 'issued')
+            ->assertJsonMissingPath('data.items.0.content');
+
+        Passport::actingAs($this->contractorUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/daily-reports')->assertNotFound();
+    }
+
     public function test_expired_subscription_keeps_scoped_reads_but_blocks_site_mutations(): void
     {
         $minutesId = '81000000-0000-0000-0000-000000000021';
@@ -243,6 +285,9 @@ final class MeetingMinutesWorkflowTest extends TestCase
             ->assertJsonPath('data.items.0.contractId', self::CONTRACT)
             ->assertJsonPath('data.items.0.meetingType', 'weekly-coordination')
             ->assertJsonPath('data.items.0.meetingDate', '2026-10-27')
+            ->assertJsonPath('data.items.0.openActions.0.ref.recordId', '81000000-0000-0000-0000-000000000012')
+            ->assertJsonPath('data.items.0.openActions.0.title', 'Submit the revised work schedule')
+            ->assertJsonPath('data.items.0.openActions.0.dueDate', '2026-10-29')
             ->assertJsonMissingPath('data.items.0.attendeeAccountIds')
             ->assertJsonMissingPath('data.items.0.actions')
             ->assertJsonMissingPath('data.items.0.issuedFileVersionIds')

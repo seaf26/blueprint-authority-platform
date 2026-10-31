@@ -331,7 +331,9 @@ export function SiteMeetingMinutes() {
               </a>
             ))
           ) : (
-            <p className="text-muted-foreground">No saved meeting minutes are available in the current Contract scope.</p>
+            <p className="text-muted-foreground">
+              No saved meeting minutes are available in the current Contract scope.
+            </p>
           )}
         </div>
       </Card>
@@ -356,7 +358,11 @@ export function SiteMeetingMinutes() {
             <div>
               <p className="font-medium">Action status</p>
               {minutes.actions.map((action) => (
-                <div className="mt-3 rounded-md border p-3" key={action.ref.recordId}>
+                <div
+                  className="mt-3 rounded-md border p-3"
+                  key={action.ref.recordId}
+                  id={`site-meeting-action-${action.ref.recordId}`}
+                >
                   <p className="font-medium">{action.title}</p>
                   <p className="text-muted-foreground text-sm">
                     Owner {action.ownerAccountId} · due {action.dueDate} · {action.state}

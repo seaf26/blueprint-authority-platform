@@ -231,6 +231,15 @@ function ProjectOverviewContent({
                       </Link>
                     </Button>
                   ) : null}
+                  {contract.state === "Active" && contract.siteActivation === "Available" ? (
+                    <Button asChild size="sm" variant="outline">
+                      <Link
+                        href={`/dashboard/site?contractId=${encodeURIComponent(contract.id)}&projectId=${encodeURIComponent(result.project.id)}`}
+                      >
+                        {dashboardMessages[locale].nav.siteCommandCenter}
+                      </Link>
+                    </Button>
+                  ) : null}
                 </div>
               ))
             : null}

@@ -1,6 +1,11 @@
+import { cookies } from "next/headers";
+
 import type { Metadata } from "next";
 
+import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+
 import { DailyProgressReportForm } from "./daily-progress-report-form";
+import { SiteCommandCenter } from "./site-command-center";
 import { SiteContractorDrawingForm } from "./site-contractor-drawing-form";
 import { SiteContractorDrawingReviewQueue } from "./site-contractor-drawing-review-queue";
 import { SiteInspectionHistory } from "./site-inspection-history";
@@ -15,21 +20,48 @@ import { SiteRfiRoutingQueue } from "./site-rfi-routing-queue";
 
 export const metadata: Metadata = { title: "Site inspections | Blueprint Authority" };
 
-export default function Page() {
+export default async function Page() {
+  const cookieStore = await cookies();
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <SiteContractorDrawingForm />
-      <SiteContractorDrawingReviewQueue />
-      <SiteInspectionRequestForm />
-      <SiteRfiForm />
-      <SiteRfiRoutingQueue />
-      <SiteRfiResponseQueue />
-      <SiteRfiHistory />
-      <SiteNcrWorkflow />
-      <DailyProgressReportForm />
-      <SiteMeetingMinutes />
-      <SiteInspectionQueue />
-      <SiteInspectionHistory />
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+      <SiteCommandCenter locale={locale} />
+      <section id="site-contractor-drawing-form">
+        <SiteContractorDrawingForm />
+      </section>
+      <section id="site-drawing-review">
+        <SiteContractorDrawingReviewQueue />
+      </section>
+      <section id="site-inspection-request">
+        <SiteInspectionRequestForm />
+      </section>
+      <section id="site-rfi-form">
+        <SiteRfiForm />
+      </section>
+      <section id="site-rfi-routing">
+        <SiteRfiRoutingQueue />
+      </section>
+      <section id="site-rfi-response">
+        <SiteRfiResponseQueue />
+      </section>
+      <section id="site-rfi-history">
+        <SiteRfiHistory />
+      </section>
+      <section id="site-ncr-workflow">
+        <SiteNcrWorkflow />
+      </section>
+      <section id="site-daily-progress-report">
+        <DailyProgressReportForm />
+      </section>
+      <section id="site-meeting-minutes">
+        <SiteMeetingMinutes />
+      </section>
+      <section id="site-inspection-queue">
+        <SiteInspectionQueue />
+      </section>
+      <section id="site-inspection-history">
+        <SiteInspectionHistory />
+      </section>
     </div>
   );
 }

@@ -42,8 +42,10 @@ import {
   loadProjectDesignTenderReadiness,
   loadProjectDetails,
   loadProjectDocuments,
+  loadSiteDailyProgressReports,
   loadSiteInspection,
   loadSiteInspectionSubmissionOptions,
+  loadSiteMeetingMinutesHistory,
   loadSiteRfiHistory,
   loadSiteRfiResponseOptions,
   loadSiteRfiRoutingOptions,
@@ -146,6 +148,117 @@ test("preserves the committed daily-report revision reference for dashboard hist
     input,
   );
   assert.deepEqual(result, { status: "committed", recordRef: { recordId: input.reportId, businessVersion: 2 } });
+});
+
+test("loads only safe, issued daily-report summaries for the selected contract", async () => {
+  const contractId = "00000000-0000-4000-8000-000000000521";
+  const reportId = "00000000-0000-4000-8000-000000000522";
+  let requestedContract = "";
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestDailyReports: async (token, id) => {
+      assert.equal(token, "server-access-token");
+      requestedContract = id;
+      return projectsResponse(200, {
+        data: {
+          items: [
+            {
+              ref: { recordType: "daily-report", recordId: reportId, businessVersion: 2 },
+              reportDate: "2026-10-30",
+              state: "issued",
+              submittedAt: "2026-10-30T15:00:00.000Z",
+              content: { privateNotes: "must not cross the BFF" },
+            },
+          ],
+        },
+      });
+    },
+  };
+
+  assert.deepEqual(await loadSiteDailyProgressReports("opaque-session", dependencies, contractId), {
+    status: "ready",
+    items: [
+      {
+        ref: { recordType: "daily-report", recordId: reportId, businessVersion: 2 },
+        reportDate: "2026-10-30",
+        state: "issued",
+        submittedAt: "2026-10-30T15:00:00.000Z",
+      },
+    ],
+  });
+  assert.equal(requestedContract, contractId);
+  assert.deepEqual(await loadSiteDailyProgressReports("opaque-session", dependencies, "bad-id"), {
+    status: "inaccessible",
+  });
+});
+
+test("loads only validated open meeting-action summaries for a contract", async () => {
+  const contractId = "00000000-0000-4000-8000-000000000531";
+  const meetingId = "00000000-0000-4000-8000-000000000532";
+  const actionId = "00000000-0000-4000-8000-000000000533";
+  const response = (openActions) =>
+    projectsResponse(200, {
+      data: {
+        items: [
+          {
+            ref: { recordType: "site-meeting-minutes", recordId: meetingId, businessVersion: 1 },
+            contractId,
+            meetingType: "weekly-coordination",
+            meetingDate: "2026-10-30",
+            issuedAt: "2026-10-30T12:00:00.000Z",
+            supersedesMinutesRef: null,
+            openActions,
+            agenda: "strip this field",
+          },
+        ],
+      },
+    });
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestSiteMeetingMinutesHistory: async () =>
+      response([
+        {
+          ref: { recordType: "site-meeting-action", recordId: actionId, businessVersion: 1 },
+          title: "Submit revised schedule",
+          ownerAccountId: "00000000-0000-4000-8000-000000000534",
+          dueDate: "2026-11-02",
+          state: "open",
+          internalPin: "strip this field",
+        },
+      ]),
+  };
+
+  assert.deepEqual(await loadSiteMeetingMinutesHistory("opaque-session", dependencies, { contractId }), {
+    status: "ready",
+    items: [
+      {
+        ref: { recordType: "site-meeting-minutes", recordId: meetingId, businessVersion: 1 },
+        contractId,
+        meetingType: "weekly-coordination",
+        meetingDate: "2026-10-30",
+        issuedAt: "2026-10-30T12:00:00.000Z",
+        openActions: [
+          {
+            ref: { recordType: "site-meeting-action", recordId: actionId, businessVersion: 1 },
+            title: "Submit revised schedule",
+            ownerAccountId: "00000000-0000-4000-8000-000000000534",
+            dueDate: "2026-11-02",
+            state: "open",
+          },
+        ],
+        supersedesMinutesRef: null,
+      },
+    ],
+  });
+  dependencies.requestSiteMeetingMinutesHistory = async () =>
+    response([{ ref: { recordType: "site-meeting-action", recordId: actionId } }]);
+  assert.deepEqual(await loadSiteMeetingMinutesHistory("opaque-session", dependencies, { contractId }), {
+    status: "unavailable",
+  });
 });
 
 test("uploads a correction photograph only for a positive explicit daily-report business version", async () => {

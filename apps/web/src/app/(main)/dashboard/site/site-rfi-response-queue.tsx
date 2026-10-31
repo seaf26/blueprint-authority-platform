@@ -175,7 +175,7 @@ export function SiteRfiResponseQueue() {
           <p role="status">No routed questions are waiting for a Design response.</p>
         ) : null}
         {items.map((item) => (
-          <article key={item.id} className="rounded-md border p-4">
+          <article key={item.id} id={`site-rfi-response-${item.id}`} className="rounded-md border p-4">
             <h3 className="font-medium">{item.subject}</h3>
             <p className="text-muted-foreground mt-2 text-sm whitespace-pre-wrap">{item.question}</p>
             <p className="text-muted-foreground mt-2 text-xs">

@@ -5693,6 +5693,46 @@ export async function loadSiteNcrs(sessionHandle, dependencies, contractId) {
   }
 }
 
+export async function loadSiteDailyProgressReports(sessionHandle, dependencies, contractId) {
+  if (!UUID_PATTERN.test(contractId ?? "")) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestDailyReports(token, contractId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const items = (await result.response.json())?.data?.items;
+    if (!Array.isArray(items)) return { status: "unavailable" };
+    const safeItems = items.map((item) => {
+      const ref = item?.ref;
+      if (
+        ref?.recordType !== "daily-report" ||
+        !UUID_PATTERN.test(ref.recordId ?? "") ||
+        !Number.isSafeInteger(ref.businessVersion) ||
+        ref.businessVersion < 1 ||
+        typeof item.reportDate !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(item.reportDate) ||
+        item.state !== "issued" ||
+        typeof item.submittedAt !== "string" ||
+        Number.isNaN(Date.parse(item.submittedAt))
+      )
+        return null;
+      return {
+        ref: { recordType: "daily-report", recordId: ref.recordId, businessVersion: ref.businessVersion },
+        reportDate: item.reportDate,
+        state: "issued",
+        submittedAt: item.submittedAt,
+      };
+    });
+    return safeItems.every(Boolean) ? { status: "ready", items: safeItems } : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
 export async function uploadSiteNcrEvidence(sessionHandle, dependencies, input) {
   if (
     !input ||
@@ -6928,6 +6968,7 @@ function safeSiteMeetingMinutesHistoryItem(value, contractId) {
   const item = value;
   const ref = item.ref;
   const supersedes = item.supersedesMinutesRef;
+  const openActions = item.openActions;
   const validRef = (candidate) =>
     candidate &&
     typeof candidate === "object" &&
@@ -6945,6 +6986,23 @@ function safeSiteMeetingMinutesHistoryItem(value, contractId) {
     !/^\d{4}-\d{2}-\d{2}$/.test(item.meetingDate) ||
     typeof item.issuedAt !== "string" ||
     Number.isNaN(Date.parse(item.issuedAt)) ||
+    !Array.isArray(openActions) ||
+    !openActions.every(
+      (action) =>
+        action &&
+        typeof action === "object" &&
+        !Array.isArray(action) &&
+        action.ref?.recordType === "site-meeting-action" &&
+        UUID_PATTERN.test(action.ref.recordId ?? "") &&
+        Number.isSafeInteger(action.ref.businessVersion) &&
+        action.ref.businessVersion > 0 &&
+        typeof action.title === "string" &&
+        action.title.trim() &&
+        UUID_PATTERN.test(action.ownerAccountId ?? "") &&
+        typeof action.dueDate === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(action.dueDate) &&
+        action.state === "open",
+    ) ||
     (supersedes !== null && !validRef(supersedes))
   )
     return null;
@@ -6954,6 +7012,17 @@ function safeSiteMeetingMinutesHistoryItem(value, contractId) {
     meetingType: item.meetingType,
     meetingDate: item.meetingDate,
     issuedAt: item.issuedAt,
+    openActions: openActions.map((action) => ({
+      ref: {
+        recordType: "site-meeting-action",
+        recordId: action.ref.recordId,
+        businessVersion: action.ref.businessVersion,
+      },
+      title: action.title,
+      ownerAccountId: action.ownerAccountId,
+      dueDate: action.dueDate,
+      state: "open",
+    })),
     supersedesMinutesRef:
       supersedes === null
         ? null

@@ -14,7 +14,7 @@
     "check": "biome check",
     "check:fix": "biome check --write",
     "typecheck": "next typegen && tsc --noEmit",
-    "test:foundation": "node --test scripts/foundation-safety.test.mjs scripts/login-flow.test.mjs scripts/dashboard-access.test.mjs scripts/dashboard-data.test.mjs scripts/design-freeze-action.test.mjs scripts/design-revision-decision.test.mjs scripts/contract-handover-revision.test.mjs scripts/tender-clarification-route.test.mjs scripts/tender-committee-clarification-route.test.mjs scripts/tender-register-route.test.mjs scripts/tender-technical-recommendation-routes.test.mjs scripts/tender-setup-dashboard-routes.test.mjs scripts/tender-setup-dashboard-page.test.mjs scripts/site-team-workspace.test.mjs",
+    "test:foundation": "node --test scripts/foundation-safety.test.mjs scripts/login-flow.test.mjs scripts/dashboard-access.test.mjs scripts/dashboard-data.test.mjs scripts/design-freeze-action.test.mjs scripts/design-revision-decision.test.mjs scripts/contract-handover-revision.test.mjs scripts/tender-clarification-route.test.mjs scripts/tender-committee-clarification-route.test.mjs scripts/tender-register-route.test.mjs scripts/tender-technical-recommendation-routes.test.mjs scripts/tender-setup-dashboard-routes.test.mjs scripts/tender-setup-dashboard-page.test.mjs scripts/site-team-workspace.test.mjs scripts/site-command-center.test.mjs",
     "prepare": "husky",
     "generate:presets": "ts-node -P tsconfig.scripts.json src/scripts/generate-theme-presets.ts"
   },

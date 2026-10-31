@@ -61,6 +61,7 @@ import {
   loadSiteContractorDrawing,
   loadSiteContractorDrawingOptions,
   loadSiteContractorDrawingReviewQueue,
+  loadSiteDailyProgressReports,
   loadSiteInspection,
   loadSiteInspectionQueue,
   loadSiteInspectionSubmissionOptions,
@@ -3223,6 +3224,28 @@ export async function siteNcrs(handle: string, contractId: string) {
           redirect: "error",
           headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
         }),
+    },
+    contractId,
+  );
+}
+
+export async function siteDailyProgressReports(handle: string, contractId: string) {
+  return loadSiteDailyProgressReports(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestDailyReports: (token: string, id: string) =>
+        fetch(
+          new URL(`/api/v1/contracts/${encodeURIComponent(id)}/site/daily-reports`, required("IDENTITY_API_BASE_URL")),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
     },
     contractId,
   );

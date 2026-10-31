@@ -28,6 +28,23 @@ final readonly class EloquentSiteMeetingMinutesRepository implements SiteMeeting
             ])->all();
     }
 
+    public function openActionSummariesForContract(string $contractId, int $contractBusinessVersion): array
+    {
+        return DB::table('site_meeting_actions as action')
+            ->join('site_meeting_minutes as minutes', 'minutes.id', '=', 'action.meeting_minutes_id')
+            ->leftJoin('site_meeting_action_completions as completion', 'completion.action_id', '=', 'action.id')
+            ->where('minutes.contract_id', $contractId)
+            ->where('minutes.contract_business_version', $contractBusinessVersion)
+            ->whereNull('completion.action_id')
+            ->orderBy('action.due_date')
+            ->orderBy('action.id')
+            ->get([
+                'minutes.id as meeting_minutes_id', 'action.id', 'action.business_version', 'action.title',
+                'action.owner_customer_account_id', 'action.due_date',
+            ])
+            ->all();
+    }
+
     public function minutesForUpdate(string $minutesId): ?object
     {
         $row = DB::table('site_meeting_minutes')->where('id', $minutesId)->lockForUpdate()->first();

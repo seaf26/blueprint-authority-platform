@@ -296,6 +296,22 @@ test("public OpenAPI selectors accept exact FileVersion IDs and reject internal 
   }
 });
 
+test("Site command center daily-report listing is read-only and exposes metadata only", () => {
+  const source = readFileSync(new URL("../openapi/phases/site.yaml", import.meta.url), "utf8");
+  assert.match(source, /\/contracts\/\{contractId\}\/site\/daily-reports:\n\s+get:/);
+  assert.match(source, /operationId: listScopedDailyProgressReports/);
+  assert.match(source, /DailyProgressReportSummary:[\s\S]*?required: \[ref, reportDate, state, submittedAt\]/);
+  assert.doesNotMatch(source.slice(source.indexOf("    DailyProgressReportSummary:"), source.indexOf("    DailyProgressReportCommand:")), /content:|fileVersionId/);
+});
+
+test("Site meeting history includes only safe open action summaries for the command center", () => {
+  const source = readFileSync(new URL("../openapi/phases/site.yaml", import.meta.url), "utf8");
+  assert.match(source, /SiteMeetingMinutesSummary:[\s\S]*?required: \[ref, contractId, meetingType, meetingDate, issuedAt, openActions, supersedesMinutesRef\]/);
+  assert.match(source, /SiteMeetingOpenActionSummary:[\s\S]*?required: \[ref, title, ownerAccountId, dueDate, state\]/);
+  const actionSchema = source.slice(source.indexOf("    SiteMeetingOpenActionSummary:"), source.indexOf("    SiteMeetingMinutesProjection:"));
+  assert.doesNotMatch(actionSchema, /fileVersionId|storageKey|completionEvidence/);
+});
+
 test("Contractor drawing OpenAPI covers private proposal upload, scoped reads, submission, and approval", () => {
   const directory = mkdtempSync(join(tmpdir(), "site-contractor-drawing-contract-"));
   try {

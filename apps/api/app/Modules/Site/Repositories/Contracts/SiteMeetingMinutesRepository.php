@@ -9,6 +9,9 @@ interface SiteMeetingMinutesRepository
     /** @return list<object> */
     public function summariesForContract(string $contractId): array;
 
+    /** @return list<object> */
+    public function openActionSummariesForContract(string $contractId, int $contractBusinessVersion): array;
+
     public function minutesForUpdate(string $minutesId): ?object;
 
     public function actionForUpdate(string $actionId): ?object;
