@@ -135,6 +135,7 @@ use App\Modules\Tender\Http\Controllers\ListActiveTenderWorkFieldsController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderEvaluationsController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderOpeningsController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderRegistrationsController;
+use App\Modules\Tender\Http\Controllers\ListTenderOpportunitiesController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderTechnicalReviewsController;
 use App\Modules\Tender\Http\Controllers\ListTenderClarificationsController;
 use App\Modules\Tender\Http\Controllers\ListTenderSetupWorkFieldsController;
@@ -191,6 +192,7 @@ Route::prefix('v1')->group(function (): void {
             ->name('payments.ipc-claims.re-queue');
         Route::get('me', CurrentCustomerController::class)->name('identity-access.me');
         Route::get('tenders/my-registrations', ListMyTenderRegistrationsController::class)->name('tender.prequalification.my-registrations');
+        Route::get('tenders/opportunities', ListTenderOpportunitiesController::class)->name('tender.opportunities.index');
         Route::get('tenders/my-openings', ListMyTenderOpeningsController::class)->name('tender.opening.my-openings');
         Route::get('tender-work-fields', ListActiveTenderWorkFieldsController::class)->name('tender.work-fields.index');
         Route::get('tender-setup/work-fields', ListTenderSetupWorkFieldsController::class)->name('tender.setup.work-fields.index');

@@ -64,6 +64,12 @@ export const sidebarItems: NavGroup[] = [
         icon: ClipboardList,
       },
       {
+        id: "browse-tenders",
+        title: "Browse Tenders",
+        url: "/dashboard/tenders/browse",
+        icon: ClipboardList,
+      },
+      {
         id: "tender-setup",
         title: "Tender setup",
         url: "/dashboard/tenders/setup",
@@ -103,6 +109,7 @@ export function sidebarItemsFor(locale: DashboardLocale): NavGroup[] {
     projects: messages.projects,
     "site-inspections": messages.inspections,
     tenders: messages.myTenders,
+    "browse-tenders": messages.browseTenders,
     "tender-setup": messages.setup,
     "tender-reviews": messages.prequalification,
     "tender-technical-reviews": messages.technicalReview,

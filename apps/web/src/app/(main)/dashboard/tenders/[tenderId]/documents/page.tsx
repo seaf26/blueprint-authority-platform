@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import {
   issuedTenderDocuments,
   mySealedTenderBid,
@@ -14,10 +15,10 @@ import {
   tenderClarifications,
   tenderCommitteeClarifications,
 } from "@/server/auth/bff";
-import { TenderCommitteeClarificationInbox } from "./tender-committee-clarification-inbox";
 
 import { TenderBidActions } from "./tender-bid-actions";
 import { TenderClarificationAnswer } from "./tender-clarification-answer";
+import { TenderCommitteeClarificationInbox } from "./tender-committee-clarification-inbox";
 import { TenderDocumentActions } from "./tender-document-actions";
 
 export const metadata: Metadata = {
@@ -25,30 +26,19 @@ export const metadata: Metadata = {
   description: "Read and download exact file versions issued for your Tender package.",
 };
 
-const labels: Record<string, string> = {
-  boq: "Bill of Quantities",
-  conditions: "Contract conditions",
-  specifications: "Specifications",
-  drawings: "Drawing",
-  bidBondRules: "Bid bond rules",
-  penaltyRules: "Penalty rules",
-};
-
-function documentErrorTitle(status: string): string {
-  if (status === "denied") return "Tender document access not allowed";
-  if (status === "inaccessible") return "Tender documents unavailable";
-  return "Documents could not be loaded";
-}
-
-function documentErrorDescription(status: string): string {
-  if (status === "inaccessible")
-    return "The current company, role, registration, or qualification does not have access to this package.";
-  return "The exact issued documents could not be verified. Refresh the page to try again.";
+function formatDate(value: string, locale: "en" | "ar"): string {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
 }
 
 export default async function Page({ params }: { params: Promise<{ tenderId: string }> }) {
   const { tenderId } = await params;
-  const handle = (await cookies()).get(SESSION_COOKIE)?.value;
+  const cookieStore = await cookies();
+  const handle = cookieStore.get(SESSION_COOKIE)?.value;
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].issuedDocuments;
   if (!handle) redirect("/auth/v2/login");
   const [result, bidResult, clarificationResult, committeeResult] = await Promise.all([
     issuedTenderDocuments(handle, tenderId),
@@ -59,35 +49,44 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   if (
     result.status === "unauthenticated" ||
     bidResult.status === "unauthenticated" ||
-    clarificationResult.status === "unauthenticated"
-    || committeeResult.status === "unauthenticated"
+    clarificationResult.status === "unauthenticated" ||
+    committeeResult.status === "unauthenticated"
   )
     redirect("/auth/v2/login");
+  let documentError: string = copy.documentFailed;
+  let documentErrorCopy: string = copy.documentFailedDescription;
+  if (result.status === "denied") documentError = copy.documentDenied;
+  if (result.status === "inaccessible") {
+    documentError = copy.documentUnavailable;
+    documentErrorCopy = copy.documentUnavailableDescription;
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Issued Tender documents</h1>
-          <p className="text-muted-foreground text-sm">This package shows the exact versions issued to your company.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
+          <p className="text-muted-foreground text-sm">{copy.intro}</p>
         </div>
         <Button asChild variant="outline">
-          <Link href="/dashboard/tenders">My Tenders</Link>
+          <Link href="/dashboard/tenders">{copy.myTenders}</Link>
         </Button>
       </div>
 
       {result.status === "ready" ? (
         <>
           <div className="flex flex-wrap items-center gap-3">
-            <Badge variant="secondary">Package version {result.package.packageBusinessVersion}</Badge>
+            <Badge variant="secondary">
+              {interpolate(copy.packageVersion, { version: result.package.packageBusinessVersion })}
+            </Badge>
             <span className="text-muted-foreground text-sm">
-              Issued {new Date(result.package.issuedAt).toLocaleString()}
+              {interpolate(copy.issued, { date: formatDate(result.package.issuedAt, locale) })}
             </span>
           </div>
           <Card>
             <CardHeader>
-              <CardTitle>Package files</CardTitle>
-              <CardDescription>Downloads are limited to these issued file versions and are recorded.</CardDescription>
+              <CardTitle>{copy.files}</CardTitle>
+              <CardDescription>{copy.filesIntro}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {result.package.documents.map((document, index) => (
@@ -97,21 +96,26 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
                 >
                   <div className="min-w-0 space-y-1">
                     <p className="text-sm font-medium">
-                      {labels[document.kind] ?? document.kind}
+                      {copy[document.kind as keyof typeof copy] ?? document.kind}
                       {document.kind !== "drawings" && index > 0 ? ` ${index + 1}` : ""}
                     </p>
                     {document.source ? (
                       <p className="text-muted-foreground text-xs">
-                        Revision {document.source.revisionCode} · {document.source.revisionId}
+                        {interpolate(copy.revision, {
+                          code: document.source.revisionCode,
+                          id: document.source.revisionId,
+                        })}
                       </p>
                     ) : null}
-                    <p className="text-muted-foreground truncate text-xs">Version ID: {document.fileVersionId}</p>
+                    <p className="text-muted-foreground truncate text-xs">
+                      {interpolate(copy.versionId, { id: document.fileVersionId })}
+                    </p>
                   </div>
                   <Button asChild size="sm">
                     <a
                       href={`/api/tenders/${encodeURIComponent(tenderId)}/documents/${encodeURIComponent(document.fileVersionId)}/download`}
                     >
-                      Download
+                      {copy.download}
                     </a>
                   </Button>
                 </div>
@@ -125,11 +129,11 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
           {clarificationResult.status === "ready" ? (
             <Card>
               <CardHeader>
-                <CardTitle>Clarifications</CardTitle>
+                <CardTitle>{copy.clarifications}</CardTitle>
                 <CardDescription>
                   {clarificationResult.inbox.viewerRole === "requester"
-                    ? "Only questions submitted by your current account are shown."
-                    : "This queue is available because the API recognizes the current appointed Project Director role."}
+                    ? copy.requesterDescription
+                    : copy.directorDescription}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -138,12 +142,17 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
                     <div key={item.id} className="space-y-1 rounded-md border p-3 text-sm">
                       <p className="font-medium">{item.questionText}</p>
                       <p className="text-muted-foreground">
-                        Status: {item.status} · Asked {new Date(item.askedAt).toLocaleString()}
+                        {interpolate(copy.asked, { status: item.status, date: formatDate(item.askedAt, locale) })}
                       </p>
-                      <p className="text-muted-foreground text-xs">Exact issued version: {item.sourceFileVersionId}</p>
+                      <p className="text-muted-foreground text-xs">
+                        {interpolate(copy.exactVersion, { id: item.sourceFileVersionId })}
+                      </p>
                       {item.response ? (
                         <p className="text-muted-foreground">
-                          Official response: {item.response.status} · {item.response.answerText}
+                          {interpolate(copy.officialResponse, {
+                            status: item.response.status,
+                            answer: item.response.answerText,
+                          })}
                         </p>
                       ) : null}
                       {clarificationResult.inbox.viewerRole === "project-director" ? (
@@ -152,25 +161,21 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
                     </div>
                   ))
                 ) : (
-                  <p className="text-muted-foreground text-sm">No clarifications are available to this account.</p>
+                  <p className="text-muted-foreground text-sm">{copy.noClarifications}</p>
                 )}
                 {clarificationResult.inbox.viewerRole === "project-director" ? (
-                  <p className="text-muted-foreground text-sm">
-                    A response marked as a scope change stays pending until an Owner publishes a numbered addendum.
-                  </p>
+                  <p className="text-muted-foreground text-sm">{copy.scopeChange}</p>
                 ) : null}
               </CardContent>
             </Card>
           ) : null}
           {bidResult.status === "ready" ? (
-            <TenderBidActions tenderId={tenderId} initialBid={bidResult.bid} />
+            <TenderBidActions tenderId={tenderId} initialBid={bidResult.bid} locale={locale} />
           ) : (
             <Card>
               <CardHeader>
-                <CardTitle>Bid workspace unavailable</CardTitle>
-                <CardDescription>
-                  Current company qualification and bid-submission permission are required.
-                </CardDescription>
+                <CardTitle>{copy.bidUnavailable}</CardTitle>
+                <CardDescription>{copy.bidRequired}</CardDescription>
               </CardHeader>
             </Card>
           )}
@@ -178,8 +183,8 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>{documentErrorTitle(result.status)}</CardTitle>
-            <CardDescription>{documentErrorDescription(result.status)}</CardDescription>
+            <CardTitle>{documentError}</CardTitle>
+            <CardDescription>{documentErrorCopy}</CardDescription>
           </CardHeader>
         </Card>
       )}

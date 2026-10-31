@@ -938,6 +938,121 @@ export async function loadMyTenderRegistrations(sessionHandle, dependencies) {
   }
 }
 
+function parseTenderOpportunitiesResponse(body) {
+  if (!body || typeof body !== "object" || !Array.isArray(body.data)) return null;
+  const items = [];
+  const ids = new Set();
+  for (const item of body.data) {
+    const formats = item?.accepted_evidence_formats;
+    const formatsAreValid =
+      formats &&
+      typeof formats === "object" &&
+      !Array.isArray(formats) &&
+      Object.values(formats).every(
+        (value) => Array.isArray(value) && value.every((format) => typeof format === "string"),
+      );
+    if (
+      !item ||
+      typeof item !== "object" ||
+      !UUID_PATTERN.test(item.tender_id ?? "") ||
+      !UUID_PATTERN.test(item.project_id ?? "") ||
+      typeof item.package_number !== "string" ||
+      item.package_number.trim() === "" ||
+      typeof item.project_label !== "string" ||
+      !Number.isSafeInteger(item.business_version) ||
+      item.business_version < 1 ||
+      !Number.isSafeInteger(item.record_version) ||
+      item.record_version < 1 ||
+      typeof item.registered !== "boolean" ||
+      typeof item.can_register !== "boolean" ||
+      !item.scope ||
+      typeof item.scope !== "object" ||
+      typeof item.scope.kind !== "string" ||
+      !Array.isArray(item.scope.sections) ||
+      !Array.isArray(item.required_evidence) ||
+      !item.required_evidence.every((kind) => typeof kind === "string") ||
+      !item.accepted_evidence_formats ||
+      Array.isArray(item.accepted_evidence_formats) ||
+      typeof item.accepted_evidence_formats !== "object" ||
+      !formatsAreValid ||
+      ids.has(item.tender_id)
+    )
+      return null;
+    for (const date of [item.issued_at, item.initial_deadline, item.resubmission_deadline, item.bid_deadline]) {
+      if (date !== null && date !== undefined && (typeof date !== "string" || !Number.isFinite(Date.parse(date))))
+        return null;
+    }
+    ids.add(item.tender_id);
+    items.push({
+      tenderId: item.tender_id,
+      projectId: item.project_id,
+      projectLabel: item.project_label,
+      packageNumber: item.package_number.trim(),
+      scope: { kind: item.scope.kind, sections: item.scope.sections },
+      issuedAt: item.issued_at ?? null,
+      initialDeadline: item.initial_deadline ?? null,
+      resubmissionDeadline: item.resubmission_deadline ?? null,
+      bidDeadline: item.bid_deadline ?? null,
+      requiredEvidence: item.required_evidence,
+      acceptedEvidenceFormats: formats,
+      businessVersion: item.business_version,
+      recordVersion: item.record_version,
+      registered: item.registered,
+      canRegister: item.can_register,
+    });
+  }
+  return items;
+}
+
+export async function loadTenderOpportunities(sessionHandle, dependencies) {
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestTenderOpportunities(token),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const items = parseTenderOpportunitiesResponse(await result.response.json());
+    return items === null ? { status: "unavailable" } : { status: "ready", opportunities: items };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function registerTenderInterest(sessionHandle, dependencies, input) {
+  if (
+    !input ||
+    typeof input !== "object" ||
+    !UUID_PATTERN.test(input.tenderId ?? "") ||
+    typeof input.commandId !== "string" ||
+    !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId) ||
+    !Number.isSafeInteger(input.expectedConcurrencyVersion) ||
+    input.expectedConcurrencyVersion < 1 ||
+    !Number.isSafeInteger(input.businessVersion) ||
+    input.businessVersion < 1
+  )
+    return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestRegisterTenderInterest(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const resultId = (await result.response.json())?.data?.result_id;
+    return typeof resultId === "string" && UUID_PATTERN.test(resultId)
+      ? { status: "registered" }
+      : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
 export async function loadIssuedTenderDocuments(sessionHandle, dependencies, tenderId) {
   if (typeof tenderId !== "string" || !UUID_PATTERN.test(tenderId)) return { status: "inaccessible" };
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>

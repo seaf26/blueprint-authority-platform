@@ -108,6 +108,24 @@ export type MyTenderRegistration = {
   registrationRecordVersion: number;
 };
 
+export type TenderOpportunity = {
+  tenderId: string;
+  projectId: string;
+  projectLabel: string;
+  packageNumber: string;
+  scope: { kind: string; sections: unknown[] };
+  issuedAt: string | null;
+  initialDeadline: string | null;
+  resubmissionDeadline: string | null;
+  bidDeadline: string | null;
+  requiredEvidence: unknown[];
+  acceptedEvidenceFormats: Record<string, string[]>;
+  businessVersion: number;
+  recordVersion: number;
+  registered: boolean;
+  canRegister: boolean;
+};
+
 export type IssuedTenderDocumentPackage = {
   tenderId: string;
   packageBusinessVersion: number;
@@ -947,6 +965,48 @@ export function loadMyTenderRegistrations(
 ): Promise<
   { status: "ready"; registrations: MyTenderRegistration[] } | { status: "unauthenticated" | "denied" | "unavailable" }
 >;
+
+export function loadTenderOpportunities(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (
+      token: string,
+    ) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (
+      handle: string,
+      expectedRefreshToken: string,
+      tokens: { access_token: string; refresh_token: string; expires_in: number },
+    ) => Promise<boolean>;
+    requestTenderOpportunities: (accessToken: string) => Promise<Response>;
+    now?: () => number;
+  },
+): Promise<
+  { status: "ready"; opportunities: TenderOpportunity[] } | { status: "unauthenticated" | "denied" | "unavailable" }
+>;
+
+export function registerTenderInterest(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (
+      token: string,
+    ) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (
+      handle: string,
+      expectedRefreshToken: string,
+      tokens: { access_token: string; refresh_token: string; expires_in: number },
+    ) => Promise<boolean>;
+    requestRegisterTenderInterest: (
+      accessToken: string,
+      input: { tenderId: string; commandId: string; expectedConcurrencyVersion: number; businessVersion: number },
+    ) => Promise<Response>;
+    now?: () => number;
+  },
+  input: { tenderId: string; commandId: string; expectedConcurrencyVersion: number; businessVersion: number },
+): Promise<{
+  status: "registered" | "unauthenticated" | "denied" | "inaccessible" | "conflict" | "invalid" | "unavailable";
+}>;
 
 export function loadTenderPrequalification(
   sessionHandle: string | null | undefined,

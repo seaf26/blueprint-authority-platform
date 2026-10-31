@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import type { MySealedTenderBid } from "@/server/auth/dashboard-data.mjs";
 
 function csrfToken(): string | null {
@@ -15,7 +17,23 @@ function csrfToken(): string | null {
   return cookie ? decodeURIComponent(cookie.slice("ba_csrf=".length)) : null;
 }
 
-export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; initialBid: MySealedTenderBid }) {
+function formatDate(value: string, locale: DashboardLocale): string {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+export function TenderBidActions({
+  tenderId,
+  initialBid,
+  locale,
+}: {
+  tenderId: string;
+  initialBid: MySealedTenderBid;
+  locale: DashboardLocale;
+}) {
+  const copy = dashboardMessages[locale].sealedBid;
   const [technicalId, setTechnicalId] = useState(initialBid.technicalFileVersionId);
   const [financialId, setFinancialId] = useState(initialBid.financialEnvelopeId);
   const [receipt, setReceipt] = useState(initialBid.receipt);
@@ -39,11 +57,11 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
     const file = new FormData(form).get("file");
     const csrf = csrfToken();
     if (!(file instanceof File) || file.size === 0) {
-      setMessage("Choose a file for this envelope first.");
+      setMessage(copy.chooseEnvelopeFile);
       return;
     }
     if (!csrf) {
-      setMessage("Refresh this page to restore the secure session.");
+      setMessage(copy.restoreSession);
       return;
     }
     uploadCommands.current[envelope] ??= crypto.randomUUID();
@@ -67,20 +85,20 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
         setUncertainEnvelope(null);
         setMessage(
           envelope === "technical"
-            ? `Technical file uploaded as exact version ${result.fileVersionId}.`
-            : `Financial file encrypted and sealed as envelope ${result.financialEnvelopeId}.`,
+            ? interpolate(copy.technicalUploaded, { id: result.fileVersionId })
+            : interpolate(copy.financialSealed, { id: result.financialEnvelopeId }),
         );
       } else if (response.status === 401) {
-        setMessage("Your session expired. Sign in again to continue.");
+        setMessage(copy.sessionExpired);
       } else if (response.status === 409) {
-        setMessage("This envelope already has a saved file version. Refresh to load the saved draft.");
+        setMessage(copy.savedEnvelope);
       } else {
         setUncertainEnvelope(envelope);
-        setMessage("The upload result is not confirmed. Refresh this page to check the saved draft.");
+        setMessage(copy.uploadUnconfirmed);
       }
     } catch {
       setUncertainEnvelope(envelope);
-      setMessage("The upload result is not confirmed. Refresh this page to check the saved draft.");
+      setMessage(copy.uploadUnconfirmed);
     } finally {
       setPendingEnvelope(null);
     }
@@ -89,11 +107,11 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
   async function submit() {
     const csrf = csrfToken();
     if (!csrf) {
-      setMessage("Refresh this page to restore the secure session.");
+      setMessage(copy.restoreSession);
       return;
     }
     if (!technicalId || !financialId || technicalId === financialId) {
-      setMessage("Upload a separate technical file and financial file before submitting.");
+      setMessage(copy.separateFiles);
       return;
     }
     submitCommand.current ??= crypto.randomUUID();
@@ -123,18 +141,18 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
       if ((response.ok || response.status === 409) && result.status === "submitted") {
         setReceipt(result.receipt);
         submitCommand.current = null;
-        setMessage("Sealed bid received. The receipt time is recorded by the server.");
+        setMessage(copy.receivedConfirmation);
       } else if (response.status === 401) {
-        setMessage("Your session expired. Sign in again to continue.");
+        setMessage(copy.sessionExpired);
       } else if (result.status === "conflict") {
-        setMessage("The bid may already have been received. Refresh this page to check its receipt.");
+        setMessage(copy.alreadyReceived);
       } else if (response.status === 422) {
-        setMessage("The bid was not accepted. Check the deadline, qualification, and addendum acknowledgements.");
+        setMessage(copy.rejected);
       } else {
-        setMessage("The bid could not be confirmed. Refresh this page before retrying.");
+        setMessage(copy.submitUnconfirmed);
       }
     } catch {
-      setMessage("The bid result is not confirmed. Refresh this page to check its receipt.");
+      setMessage(copy.submitNetwork);
     } finally {
       setPendingSubmit(false);
     }
@@ -154,11 +172,11 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
     const member = teamMembers.find((item) => item.memberId === memberId);
     const csrf = csrfToken();
     if (!(file instanceof File) || file.size === 0 || !member?.name.trim() || !member.role.trim()) {
-      setMessage("Enter the named team member and role, then choose their CV.");
+      setMessage(copy.enterTeam);
       return;
     }
     if (!csrf) {
-      setMessage("Refresh this page to restore the secure session.");
+      setMessage(copy.restoreSession);
       return;
     }
     setTeamUpload(memberId);
@@ -181,16 +199,12 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
             item.memberId === memberId ? { ...item, cvFileVersionId: result.fileVersionId, cvVersion: 1 } : item,
           ),
         );
-        setMessage(`CV saved for ${member.name}.`);
+        setMessage(interpolate(copy.cvSavedFor, { name: member.name }));
       } else {
-        setMessage(
-          response.status === 409
-            ? "A CV is already saved for this member. Refresh to load the saved team."
-            : "The CV could not be confirmed. Refresh before retrying.",
-        );
+        setMessage(response.status === 409 ? copy.cvExists : copy.cvUnconfirmed);
       }
     } catch {
-      setMessage("The CV result is not confirmed. Refresh to check the saved draft.");
+      setMessage(copy.cvNetwork);
     } finally {
       setTeamUpload(null);
     }
@@ -199,24 +213,23 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Submit your sealed bid</CardTitle>
-        <CardDescription>
-          Upload one private technical file and one private financial file, then submit before the deadline. You cannot
-          replace an uploaded envelope.
-        </CardDescription>
+        <CardTitle>{copy.title}</CardTitle>
+        <CardDescription>{copy.intro}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
         {receipt ? (
           <div className="rounded-md border p-3 text-sm">
-            <p className="font-medium">Bid received</p>
+            <p className="font-medium">{copy.received}</p>
             <p className="text-muted-foreground">
-              Receipt: {receipt.recordId} · {new Date(receipt.serverReceivedAt).toLocaleString()}
+              {interpolate(copy.receipt, { id: receipt.recordId, date: formatDate(receipt.serverReceivedAt, locale) })}
             </p>
           </div>
         ) : (
           <>
             {(["technical", "financial"] as const).map((envelope) => {
               const fileVersionId = envelope === "technical" ? technicalId : financialId;
+              let uploadLabel: string = envelope === "technical" ? copy.uploadTechnical : copy.uploadFinancial;
+              if (pendingEnvelope === envelope) uploadLabel = copy.uploading;
               return (
                 <form
                   key={envelope}
@@ -224,17 +237,15 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
                   className="space-y-2 rounded-md border p-3"
                 >
                   <div className="space-y-2">
-                    <p className="text-sm font-medium">
-                      {envelope === "technical" ? "Technical envelope" : "Financial envelope"}
-                    </p>
+                    <p className="text-sm font-medium">{envelope === "technical" ? copy.technical : copy.financial}</p>
                     {fileVersionId ? (
                       <span className="text-muted-foreground block text-xs font-normal break-all">
-                        {envelope === "technical" ? "Saved file version" : "Sealed envelope"}: {fileVersionId}
+                        {envelope === "technical" ? copy.savedVersion : copy.sealedEnvelope}: {fileVersionId}
                       </span>
                     ) : (
                       <>
                         <label htmlFor={`bid-${envelope}-file`} className="text-sm">
-                          Choose file
+                          {copy.chooseFile}
                         </label>
                         <input
                           id={`bid-${envelope}-file`}
@@ -254,18 +265,16 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
                       variant="outline"
                       disabled={pendingEnvelope !== null || pendingSubmit}
                     >
-                      {pendingEnvelope === envelope ? "Uploading…" : `Upload ${envelope} file`}
+                      {uploadLabel}
                     </Button>
                   ) : null}
                 </form>
               );
             })}
-            <section className="space-y-3 rounded-md border p-3" aria-label="Named bid team">
+            <section className="space-y-3 rounded-md border p-3" aria-label={copy.namedTeam}>
               <div>
-                <p className="text-sm font-medium">Proposed delivery team</p>
-                <p className="text-muted-foreground text-xs">
-                  List the named people whose CVs support this technical offer.
-                </p>
+                <p className="text-sm font-medium">{copy.proposedTeam}</p>
+                <p className="text-muted-foreground text-xs">{copy.teamIntro}</p>
               </div>
               {teamMembers.map((member) => (
                 <form
@@ -274,7 +283,7 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
                   className="grid gap-2 rounded-md border p-3 sm:grid-cols-2"
                 >
                   <label className="grid gap-1 text-sm">
-                    Name
+                    {copy.name}
                     <input
                       required
                       disabled={Boolean(member.cvFileVersionId)}
@@ -290,7 +299,7 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
                     />
                   </label>
                   <label className="grid gap-1 text-sm">
-                    Proposed role
+                    {copy.role}
                     <input
                       required
                       disabled={Boolean(member.cvFileVersionId)}
@@ -307,26 +316,26 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
                   </label>
                   {member.cvFileVersionId ? (
                     <p className="text-muted-foreground text-xs sm:col-span-2">
-                      CV saved · exact file version {member.cvFileVersionId}
+                      {interpolate(copy.cvSaved, { id: member.cvFileVersionId })}
                     </p>
                   ) : (
                     <div className="space-y-2 sm:col-span-2">
                       <input
-                        aria-label={`CV for ${member.name || "team member"}`}
+                        aria-label={interpolate(copy.cvFor, { name: member.name || copy.namedTeam })}
                         name="team-cv"
                         type="file"
                         required
                         className="block w-full text-sm"
                       />
                       <Button type="submit" size="sm" variant="outline" disabled={teamUpload !== null}>
-                        {teamUpload === member.memberId ? "Uploading CV…" : "Save member and CV"}
+                        {teamUpload === member.memberId ? copy.uploadCv : copy.saveCv}
                       </Button>
                     </div>
                   )}
                 </form>
               ))}
               <Button type="button" size="sm" variant="outline" onClick={addTeamMember} disabled={teamUpload !== null}>
-                Add named team member
+                {copy.addMember}
               </Button>
             </section>
             <Button
@@ -334,13 +343,13 @@ export function TenderBidActions({ tenderId, initialBid }: { tenderId: string; i
               onClick={submit}
               disabled={!technicalId || !financialId || pendingSubmit || pendingEnvelope !== null}
             >
-              {pendingSubmit ? "Submitting…" : "Submit sealed bid"}
+              {pendingSubmit ? copy.submitting : copy.submit}
             </Button>
           </>
         )}
         {uncertainEnvelope ? (
           <Button type="button" variant="outline" onClick={() => window.location.reload()}>
-            Refresh saved draft
+            {copy.refreshDraft}
           </Button>
         ) : null}
         {message ? (

@@ -51,6 +51,7 @@ import {
   loadTenderCommitteeClarifications,
   loadTenderEvaluationQueue,
   loadTenderOpeningWorkspace,
+  loadTenderOpportunities,
   loadTenderPrequalification,
   loadTenderSetupCriteriaVersions,
   loadTenderSetupWorkFields,
@@ -58,6 +59,7 @@ import {
   publishTenderAddendum,
   publishTenderPackage,
   recordTenderTechnicalAssessment,
+  registerTenderInterest,
   respondToGradeDSiteNcr,
   resubmitSiteCorrection,
   retryDesignRevisionEvidenceAttach,
@@ -2262,6 +2264,76 @@ test("loads only current-company Tender registrations through the BFF session an
     ],
   });
   assert.equal(JSON.stringify(result).includes("must-not-leak"), false);
+});
+
+test("loads public tender opportunity details without propagating bid or financial data", async () => {
+  const tenderId = "00000000-0000-0000-0000-000000000051";
+  const projectId = "00000000-0000-0000-0000-000000000052";
+  const result = await loadTenderOpportunities("opaque-session", {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestTenderOpportunities: async () =>
+      projectsResponse(200, {
+        data: [
+          {
+            tender_id: tenderId,
+            project_id: projectId,
+            project_label: "Synthetic Project",
+            package_number: "TND-2026-051",
+            scope: { kind: "selected_sections", sections: ["A-01"] },
+            issued_at: "2029-01-01T00:00:00Z",
+            initial_deadline: "2030-01-01T00:00:00Z",
+            resubmission_deadline: "2030-01-02T00:00:00Z",
+            bid_deadline: "2030-01-03T00:00:00Z",
+            required_evidence: ["companyRegistration"],
+            accepted_evidence_formats: { companyRegistration: ["application/pdf"] },
+            business_version: 1,
+            record_version: 1,
+            registered: false,
+            can_register: true,
+            financial_envelope_id: "must-not-propagate",
+          },
+        ],
+      }),
+    now: () => Date.parse("2029-01-01T00:00:00Z"),
+  });
+  assert.equal(result.status, "ready");
+  assert.equal(result.opportunities[0].tenderId, tenderId);
+  assert.equal(result.opportunities[0].canRegister, true);
+  assert.equal(JSON.stringify(result).includes("must-not-propagate"), false);
+});
+
+test("registers for a Tender using the active server session and an idempotent versioned command", async () => {
+  const tenderId = "00000000-0000-0000-0000-000000000061";
+  let sent;
+  const result = await registerTenderInterest(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestRegisterTenderInterest: async (token, input) => {
+        sent = { token, input };
+        return projectsResponse(202, { data: { result_id: "00000000-0000-0000-0000-000000000062" } });
+      },
+      now: () => Date.parse("2029-01-01T00:00:00Z"),
+    },
+    {
+      tenderId,
+      commandId: "register-local-preview-01",
+      expectedConcurrencyVersion: 2,
+      businessVersion: 3,
+    },
+  );
+  assert.deepEqual(result, { status: "registered" });
+  assert.equal(sent.token, "server-access-token");
+  assert.deepEqual(sent.input, {
+    tenderId,
+    commandId: "register-local-preview-01",
+    expectedConcurrencyVersion: 2,
+    businessVersion: 3,
+  });
 });
 
 test("loads only current-grant Tender evaluator entries and removes unexpected authority metadata", async () => {
@@ -5299,14 +5371,38 @@ test("records only an exact technical assessment command and strips untrusted re
 });
 
 test("loads draft named-team members before sealed submission without exposing private file metadata", async () => {
-  const result = await loadMySealedTenderBid("opaque-session", {
-    getSessionCredentials: async () => session(), refreshTokens: async () => null, rotateSession: async () => false,
-    requestMySealedTenderBid: async () => projectsResponse(200, { data: {
-      tender_id: tenderId, package_business_version: 1, package_record_version: 2, draft_id: "00000000-0000-4000-8000-000000000214", status: "open",
-      technical_file_version_id: fileVersionId, financial_envelope_id: "00000000-0000-4000-8000-000000000215", receipt: null,
-      draft_team_members: [{ member_id: "00000000-0000-4000-8000-000000000216", name: "Construction Manager", role: "Manager", cv_file_version_id: "00000000-0000-4000-8000-000000000217", cv_version: 1, object_version_id: "private" }],
-    } }),
-  }, tenderId);
+  const result = await loadMySealedTenderBid(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestMySealedTenderBid: async () =>
+        projectsResponse(200, {
+          data: {
+            tender_id: tenderId,
+            package_business_version: 1,
+            package_record_version: 2,
+            draft_id: "00000000-0000-4000-8000-000000000214",
+            status: "open",
+            technical_file_version_id: fileVersionId,
+            financial_envelope_id: "00000000-0000-4000-8000-000000000215",
+            receipt: null,
+            draft_team_members: [
+              {
+                member_id: "00000000-0000-4000-8000-000000000216",
+                name: "Construction Manager",
+                role: "Manager",
+                cv_file_version_id: "00000000-0000-4000-8000-000000000217",
+                cv_version: 1,
+                object_version_id: "private",
+              },
+            ],
+          },
+        }),
+    },
+    tenderId,
+  );
   assert.equal(result.status, "ready");
   assert.equal(result.bid.teamMembers[0].name, "Construction Manager");
   assert.equal(JSON.stringify(result).includes("object_version_id"), false);
@@ -5314,14 +5410,48 @@ test("loads draft named-team members before sealed submission without exposing p
 
 test("uploads one exact named-team CV using only the current session", async () => {
   const memberId = "00000000-0000-4000-8000-000000000218";
-  const result = await uploadSealedTenderBidEvidence("opaque-session", {
-    getSessionCredentials: async () => session(), refreshTokens: async () => null, rotateSession: async () => false,
-    requestUploadSealedBidEvidence: async (_token, input) => {
-      assert.equal(input.envelope, "team_cv");
-      assert.equal(input.memberId, memberId);
-      return projectsResponse(201, { data: { draft_id: tenderId, envelope: "team_cv", member_id: memberId, name: "Construction Manager", role: "Manager", cv_file_version_id: fileVersionId, cv_version: 1, storage_key: "private" } });
+  const result = await uploadSealedTenderBidEvidence(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestUploadSealedBidEvidence: async (_token, input) => {
+        assert.equal(input.envelope, "team_cv");
+        assert.equal(input.memberId, memberId);
+        return projectsResponse(201, {
+          data: {
+            draft_id: tenderId,
+            envelope: "team_cv",
+            member_id: memberId,
+            name: "Construction Manager",
+            role: "Manager",
+            cv_file_version_id: fileVersionId,
+            cv_version: 1,
+            storage_key: "private",
+          },
+        });
+      },
     },
-  }, { tenderId, commandId: "team-cv-upload-001", envelope: "team_cv", file: new Blob(["synthetic CV"]), memberId, name: "Construction Manager", role: "Manager" });
-  assert.deepEqual(result, { status: "uploaded", draftId: tenderId, memberId, name: "Construction Manager", role: "Manager", fileVersionId, cvVersion: 1, envelope: "team_cv" });
+    {
+      tenderId,
+      commandId: "team-cv-upload-001",
+      envelope: "team_cv",
+      file: new Blob(["synthetic CV"]),
+      memberId,
+      name: "Construction Manager",
+      role: "Manager",
+    },
+  );
+  assert.deepEqual(result, {
+    status: "uploaded",
+    draftId: tenderId,
+    memberId,
+    name: "Construction Manager",
+    role: "Manager",
+    fileVersionId,
+    cvVersion: 1,
+    envelope: "team_cv",
+  });
   assert.equal(JSON.stringify(result).includes("storage_key"), false);
 });

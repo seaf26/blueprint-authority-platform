@@ -123,6 +123,11 @@ final class TenderRegistrationTest extends TestCase
             ->assertJsonPath('data.result_id', $first->json('data.result_id'));
         $this->assertDatabaseCount('tender_registrations', 1);
         $this->assertDatabaseCount('outbox_messages', 1);
+
+        $this->getJson('/api/v1/tenders/opportunities')
+            ->assertOk()
+            ->assertJsonPath('data.0.registered', true)
+            ->assertJsonPath('data.0.can_register', false);
     }
 
     public function test_conflicting_retry_or_a_second_registration_key_cannot_change_the_result(): void
@@ -172,5 +177,26 @@ final class TenderRegistrationTest extends TestCase
 
         $this->assertDatabaseCount('tender_registrations', 0);
         $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_contractor_can_discover_only_published_opportunities_without_bid_or_price_data(): void
+    {
+        Passport::actingAs($this->contractor);
+
+        $this->getJson('/api/v1/tenders/opportunities')
+            ->assertOk()
+            ->assertJsonPath('data.0.tender_id', self::TENDER_ID)
+            ->assertJsonPath('data.0.package_number', 'TND-20261026-001')
+            ->assertJsonPath('data.0.can_register', true)
+            ->assertJsonMissingPath('data.0.financial_envelope_id')
+            ->assertJsonMissingPath('data.0.total_price')
+            ->assertJsonMissingPath('data.0.bids');
+    }
+
+    public function test_opportunity_discovery_is_not_available_to_non_contractors(): void
+    {
+        Passport::actingAs(User::factory()->create());
+
+        $this->getJson('/api/v1/tenders/opportunities')->assertForbidden();
     }
 }

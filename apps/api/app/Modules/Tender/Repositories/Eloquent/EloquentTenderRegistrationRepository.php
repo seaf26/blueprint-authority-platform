@@ -9,6 +9,29 @@ use Illuminate\Support\Str;
 
 final readonly class EloquentTenderRegistrationRepository implements TenderRegistrationRepository
 {
+    public function publishedOpportunitiesForCompany(string $companyId): array
+    {
+        return DB::table('tender_packages as package')
+            ->join('projects', 'projects.id', '=', 'package.project_id')
+            ->leftJoin('tender_prequalification_configurations as configuration', 'configuration.tender_package_id', '=', 'package.id')
+            ->leftJoin('tender_registrations as registration', function ($join) use ($companyId): void {
+                $join->on('registration.tender_package_id', '=', 'package.id')
+                    ->where('registration.company_id', '=', $companyId);
+            })
+            ->where('package.state', 'published')
+            ->orderByDesc('package.issued_at')
+            ->get([
+                'package.id as tender_id', 'package.project_id', 'package.package_number',
+                'package.scope_kind', 'package.section_refs', 'package.business_version',
+                'package.record_version', 'package.issued_at', 'projects.label as project_label',
+                'configuration.initial_deadline', 'configuration.resubmission_deadline',
+                'configuration.bid_deadline', 'configuration.required_evidence_kinds',
+                'configuration.required_evidence_formats', 'registration.id as registration_id',
+            ])
+            ->map(static fn (object $row): array => (array) $row)
+            ->all();
+    }
+
     public function tenderForUpdate(string $tenderId): ?array
     {
         $row = DB::table('tender_packages')->where('id', $tenderId)->lockForUpdate()->first();

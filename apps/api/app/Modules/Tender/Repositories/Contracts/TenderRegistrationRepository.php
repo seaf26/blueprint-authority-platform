@@ -6,6 +6,9 @@ use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
 
 interface TenderRegistrationRepository
 {
+    /** @return list<array<string,mixed>> */
+    public function publishedOpportunitiesForCompany(string $companyId): array;
+
     /** @return array<string,mixed>|null */
     public function tenderForUpdate(string $tenderId): ?array;
 

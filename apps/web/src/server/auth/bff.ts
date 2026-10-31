@@ -75,6 +75,7 @@ import {
   loadTenderCommitteeClarifications,
   loadTenderEvaluationQueue,
   loadTenderOpeningWorkspace,
+  loadTenderOpportunities,
   loadTenderPrequalification,
   loadTenderSetupCriteriaVersions,
   loadTenderSetupWorkFields,
@@ -83,6 +84,7 @@ import {
   publishTenderPackage as publishTenderPackageCommand,
   raiseManualSiteNcr as raiseManualSiteNcrCommand,
   recordTenderTechnicalAssessment as recordTenderTechnicalAssessmentCommand,
+  registerTenderInterest as registerTenderInterestCommand,
   respondToGradeDSiteNcr as respondToGradeDSiteNcrCommand,
   respondToManualSiteNcr as respondToManualSiteNcrCommand,
   resubmitSiteCorrection as resubmitSiteCorrectionCommand,
@@ -488,6 +490,58 @@ export async function myTenderRegistrations(handle: string) {
         headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
       }),
   });
+}
+
+export async function tenderOpportunities(handle: string) {
+  return loadTenderOpportunities(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestTenderOpportunities: async (accessToken) =>
+      fetch(new URL("/api/v1/tenders/opportunities", required("IDENTITY_API_BASE_URL")), {
+        method: "GET",
+        cache: "no-store",
+        redirect: "error",
+        headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+      }),
+  });
+}
+
+export async function registerTenderInterest(
+  handle: string,
+  input: { tenderId: string; commandId: string; expectedConcurrencyVersion: number; businessVersion: number },
+) {
+  return registerTenderInterestCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestRegisterTenderInterest: async (accessToken, command) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(command.tenderId)}/commands:register`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+              "Idempotency-Key": command.commandId,
+            },
+            body: JSON.stringify({
+              expected_concurrency_version: command.expectedConcurrencyVersion,
+              business_version: command.businessVersion,
+            }),
+          },
+        ),
+    },
+    input,
+  );
 }
 
 export async function issuedTenderDocuments(handle: string, tenderId: string) {
