@@ -20,13 +20,13 @@ final readonly class SiteTeamChangeQueue
         private SiteTeamApprovalRepository $teams,
     ) {}
 
-    /** @return array{status:string,items:list<array<string,mixed>>,can_request:bool,can_review:bool} */
+    /** @return array{status:string,items:list<array<string,mixed>>,current_team:list<array<string,mixed>>,can_request:bool,can_review:bool} */
     public function list(User $user, string $contractId): array
     {
         $contract = $this->contracts->contractForSite($contractId);
         $actor = $this->authority->customerAccountFor($user);
         if ($contract === null || $actor === null || $contract->state !== 'Active') {
-            return ['status' => 'inaccessible', 'items' => [], 'can_request' => false, 'can_review' => false];
+            return ['status' => 'inaccessible', 'items' => [], 'current_team' => [], 'can_request' => false, 'can_review' => false];
         }
 
         $scope = ScopedGrantScope::contract($contract->projectId, $contract->id);
@@ -37,7 +37,7 @@ final readonly class SiteTeamChangeQueue
             new ScopedAccessRequest($actor->id, 'site.team.change.review', $scope, AppointmentRequirement::Execution, now(), ['execution-site-engineer'], phase: 'Execution', recordState: 'Active'),
         );
         if (! $contractor && ! $reviewer) {
-            return ['status' => 'inaccessible', 'items' => [], 'can_request' => false, 'can_review' => false];
+            return ['status' => 'inaccessible', 'items' => [], 'current_team' => [], 'can_request' => false, 'can_review' => false];
         }
 
         $items = [];
@@ -66,6 +66,12 @@ final readonly class SiteTeamChangeQueue
             ];
         }
 
-        return ['status' => 'ready', 'items' => $items, 'can_request' => $contractor, 'can_review' => $reviewer];
+        return [
+            'status' => 'ready',
+            'items' => $items,
+            'current_team' => $this->teams->currentTeamForContract($contractId, $contract->projectId, $contract->awardedCompanyId),
+            'can_request' => $contractor,
+            'can_review' => $reviewer,
+        ];
     }
 }

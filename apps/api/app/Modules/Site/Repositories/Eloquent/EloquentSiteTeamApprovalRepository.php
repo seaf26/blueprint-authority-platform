@@ -32,6 +32,80 @@ final readonly class EloquentSiteTeamApprovalRepository implements SiteTeamAppro
             ])->get()->all();
     }
 
+    /** @return list<array<string, mixed>> */
+    public function currentTeamForContract(string $contractId, string $projectId, string $companyId): array
+    {
+        $current = [];
+        $baseline = DB::table('site_contract_team_rosters')
+            ->where('contract_id', $contractId)
+            ->where('project_id', $projectId)
+            ->where('company_id', $companyId)
+            ->orderBy('name')
+            ->get(['member_id', 'team_version', 'name', 'role', 'qualification', 'professional_body', 'registration_no', 'years_experience', 'project_experience']);
+        foreach ($baseline as $row) {
+            $current[$row->member_id] = [
+                'member_id' => $row->member_id,
+                'team_version' => (int) $row->team_version,
+                'name' => $row->name,
+                'role' => $row->role,
+                'qualification' => $row->qualification,
+                'professional_body' => $row->professional_body,
+                'registration_no' => $row->registration_no,
+                'years_experience' => (int) $row->years_experience,
+                'project_experience' => json_decode($row->project_experience, true, 512, JSON_THROW_ON_ERROR),
+            ];
+        }
+
+        $approved = DB::table('site_team_change_requests')
+            ->where('contract_id', $contractId)
+            ->where('state', 'approved')
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get(['member_id', 'team_version', 'name', 'role', 'change_type', 'replaces_member_id']);
+        foreach ($approved as $change) {
+            if ($change->change_type === 'replacement' && $change->replaces_member_id !== null) {
+                unset($current[$change->replaces_member_id]);
+            }
+            $current[$change->member_id] = [
+                'member_id' => $change->member_id,
+                'team_version' => (int) $change->team_version,
+                'name' => $change->name,
+                'role' => $change->role,
+                'qualification' => null,
+                'professional_body' => null,
+                'registration_no' => null,
+                'years_experience' => null,
+                'project_experience' => [],
+            ];
+        }
+
+        $members = array_values($current);
+        usort($members, static fn (array $left, array $right): int => [$left['role'], $left['name']] <=> [$right['role'], $right['name']]);
+
+        return $members;
+    }
+
+    public function currentTeamMemberForContract(string $contractId, string $projectId, string $companyId, string $memberId): ?array
+    {
+        foreach ($this->currentTeamForContract($contractId, $projectId, $companyId) as $member) {
+            if ($member['member_id'] === $memberId) {
+                return $member;
+            }
+        }
+
+        return null;
+    }
+
+    public function hasPendingReplacementForMember(string $contractId, string $memberId): bool
+    {
+        return DB::table('site_team_change_requests')
+            ->where('contract_id', $contractId)
+            ->where('change_type', 'replacement')
+            ->where('replaces_member_id', $memberId)
+            ->where('state', 'pending')
+            ->exists();
+    }
+
     public function requestForUpdate(string $changeId): ?object
     {
         return DB::table('site_team_change_requests')->where('id', $changeId)->lockForUpdate()->first();

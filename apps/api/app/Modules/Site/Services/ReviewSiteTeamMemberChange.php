@@ -41,6 +41,10 @@ final readonly class ReviewSiteTeamMemberChange
             if ($change->state !== 'pending' || (int) $change->team_version !== $input['team_version'] || (int) $change->cv_version !== $input['cv_version']) {
                 return ['status' => 'stale'];
             }
+            if ($input['decision'] === 'approved' && $change->change_type === 'replacement'
+                && ($change->replaces_member_id === null || $this->teams->currentTeamMemberForContract($contract->id, $contract->projectId, $contract->awardedCompanyId, $change->replaces_member_id) === null)) {
+                return ['status' => 'stale'];
+            }
             $cvRef = $this->teams->siteTeamCvEvidenceRef($change->cv_file_version_id, $contract->projectId, $contract->id, $change->company_id, $change->member_id, (int) $change->team_version, (int) $change->cv_version);
             if ($cvRef === null) {
                 return ['status' => 'stale'];

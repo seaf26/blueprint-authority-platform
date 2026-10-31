@@ -46,6 +46,19 @@ final readonly class RequestSiteTeamMemberChange
             if (($input['change_type'] === 'addition' && $input['replaces_member_id'] !== null) || ($input['change_type'] === 'replacement' && ($input['replaces_member_id'] === null || $input['replaces_member_id'] === $input['member_id']))) {
                 return ['status' => 'invalid'];
             }
+            if ($input['change_type'] === 'addition'
+                && $this->teams->currentTeamMemberForContract($contractId, $contract->projectId, $contract->awardedCompanyId, $input['member_id']) !== null) {
+                return ['status' => 'member-already-current'];
+            }
+            if ($input['change_type'] === 'replacement') {
+                $currentMember = $this->teams->currentTeamMemberForContract($contractId, $contract->projectId, $contract->awardedCompanyId, $input['replaces_member_id']);
+                if ($currentMember === null) {
+                    return ['status' => 'member-not-current'];
+                }
+                if ($this->teams->hasPendingReplacementForMember($contractId, $input['replaces_member_id'])) {
+                    return ['status' => 'replacement-pending'];
+                }
+            }
             $at = now();
             $id = (string) Str::uuid();
             $eventId = (string) Str::uuid();

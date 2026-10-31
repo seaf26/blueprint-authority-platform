@@ -42,9 +42,21 @@ type SiteTeamChange = {
   review_reason: string | null;
   reviewed_at: string | null;
 };
+type SiteTeamRosterMember = {
+  member_id: string;
+  team_version: number;
+  name: string;
+  role: string;
+  qualification: string | null;
+  professional_body: string | null;
+  registration_no: string | null;
+  years_experience: number | null;
+  project_experience: Array<{ project: string; scope: string; role: string; completed_year: number }>;
+};
 type QueueResponse = {
   status?: string;
   items?: SiteTeamChange[];
+  currentTeam?: SiteTeamRosterMember[];
   capabilities?: { canRequest: boolean; canReview: boolean };
 };
 type Props = { contractId: string };
@@ -105,7 +117,10 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
   const copy = dashboardMessages[locale].siteTeam;
   const [state, setState] = useState<"loading" | "ready" | "hidden" | "unavailable">("loading");
   const [items, setItems] = useState<SiteTeamChange[]>([]);
+  const [currentTeam, setCurrentTeam] = useState<SiteTeamRosterMember[]>([]);
   const [capabilities, setCapabilities] = useState({ canRequest: false, canReview: false });
+  const [changeType, setChangeType] = useState<"addition" | "replacement">("addition");
+  const [replacesMemberId, setReplacesMemberId] = useState("");
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [reason, setReason] = useState("");
@@ -130,8 +145,10 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
       });
       const body = (await response.json().catch(() => null)) as QueueResponse | null;
       if (response.status === 401 || response.status === 403 || response.status === 404) return setState("hidden");
-      if (!response.ok || !Array.isArray(body?.items) || !body.capabilities) return setState("unavailable");
+      if (!response.ok || !Array.isArray(body?.items) || !Array.isArray(body.currentTeam) || !body.capabilities)
+        return setState("unavailable");
       setItems(body.items);
+      setCurrentTeam(body.currentTeam);
       setCapabilities(body.capabilities);
       setState("ready");
     } catch {
@@ -196,13 +213,22 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!file || !name.trim() || !role.trim() || !reason.trim()) return setMessage(copy.completeDetails);
+    if (
+      !file ||
+      !name.trim() ||
+      !role.trim() ||
+      !reason.trim() ||
+      (changeType === "replacement" && !currentTeam.some((member) => member.member_id === replacesMemberId))
+    )
+      return setMessage(copy.completeDetails);
     const csrf = csrfToken();
     if (!csrf) return setMessage(copy.refreshSession);
     const fingerprint = JSON.stringify([
       name.trim(),
       role.trim(),
       reason.trim(),
+      changeType,
+      replacesMemberId,
       file.name,
       file.size,
       file.lastModified,
@@ -252,6 +278,8 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
           reason: reason.trim(),
           cvFileVersionId: uploadBody.data.cv_file_version_id,
           cvVersion: uploadBody.data.cv_version,
+          changeType,
+          replacesMemberId: changeType === "replacement" ? replacesMemberId : null,
         }),
       });
       const body = (await response.json().catch(() => null)) as { status?: string } | null;
@@ -263,6 +291,8 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
       setName("");
       setRole("");
       setReason("");
+      setChangeType("addition");
+      setReplacesMemberId("");
       setFile(null);
       setMessage(copy.submitted);
       await refresh();
@@ -357,6 +387,41 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
           <CardContent>
             <form className="grid gap-4 md:grid-cols-2" onSubmit={submit}>
               <div className="space-y-2">
+                <Label htmlFor="team-change-type">{copy.changeType}</Label>
+                <select
+                  id="team-change-type"
+                  className="border-input bg-background ring-offset-background focus-visible:ring-ring h-10 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                  value={changeType}
+                  onChange={(event) => {
+                    setChangeType(event.target.value as "addition" | "replacement");
+                    setReplacesMemberId("");
+                  }}
+                >
+                  <option value="addition">{copy.changeAddition}</option>
+                  <option value="replacement">{copy.changeReplacement}</option>
+                </select>
+              </div>
+              {changeType === "replacement" ? (
+                <div className="space-y-2">
+                  <Label htmlFor="team-replacement-target">{copy.replaceMember}</Label>
+                  <select
+                    id="team-replacement-target"
+                    className="border-input bg-background ring-offset-background focus-visible:ring-ring h-10 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                    value={replacesMemberId}
+                    onChange={(event) => setReplacesMemberId(event.target.value)}
+                    required
+                  >
+                    <option value="">{copy.selectMember}</option>
+                    {currentTeam.map((member) => (
+                      <option key={member.member_id} value={member.member_id}>
+                        {member.name} · {member.role}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-muted-foreground text-sm">{copy.currentTeamOnly}</p>
+                </div>
+              ) : null}
+              <div className="space-y-2">
                 <Label htmlFor="team-member-name">{copy.name}</Label>
                 <Input
                   id="team-member-name"
@@ -396,6 +461,62 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
           </CardContent>
         </Card>
       ) : null}
+      <section className="flex flex-col gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">{copy.currentTeam}</h2>
+          <p className="text-muted-foreground text-sm">{copy.currentTeamDescription}</p>
+        </div>
+        {currentTeam.length === 0 ? (
+          <Card>
+            <CardContent className="pt-6 text-sm">{copy.noCurrentTeam}</CardContent>
+          </Card>
+        ) : (
+          currentTeam.map((member) => (
+            <Card key={member.member_id}>
+              <CardHeader>
+                <CardTitle className="text-base">{member.name}</CardTitle>
+                <CardDescription>
+                  {member.role} · {interpolate(copy.teamVersion, { version: member.team_version })}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-2 text-sm sm:grid-cols-2">
+                {member.qualification ? (
+                  <p>
+                    <strong>{copy.qualification}:</strong> {member.qualification}
+                  </p>
+                ) : null}
+                {member.professional_body ? (
+                  <p>
+                    <strong>{copy.professionalBody}:</strong> {member.professional_body}
+                  </p>
+                ) : null}
+                {member.registration_no ? (
+                  <p>
+                    <strong>{copy.registrationNo}:</strong> {member.registration_no}
+                  </p>
+                ) : null}
+                {member.years_experience !== null ? (
+                  <p>
+                    <strong>{copy.yearsExperience}:</strong> {member.years_experience}
+                  </p>
+                ) : null}
+                {member.project_experience.length > 0 ? (
+                  <div className="sm:col-span-2">
+                    <strong>{copy.projectExperience}:</strong>
+                    <ul className="mt-1 list-inside list-disc">
+                      {member.project_experience.map((experience) => (
+                        <li key={`${member.member_id}-${experience.project}-${experience.completed_year}`}>
+                          {experience.project} · {experience.scope} · {experience.role} · {experience.completed_year}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </CardContent>
+            </Card>
+          ))
+        )}
+      </section>
       <section className="flex flex-col gap-3">
         <div>
           <h2 className="text-lg font-semibold">{copy.requestsTitle}</h2>

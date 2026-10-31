@@ -17,8 +17,38 @@
     },
     "SiteTeamChangeRequest": {
       "type": "object",
-      "required": ["contract_id", "member_id", "team_version", "name", "role", "cv_file_version_id", "cv_version", "change_type", "reason"],
+      "required": ["contract_id", "member_id", "team_version", "name", "role", "cv_file_version_id", "cv_version", "change_type", "replaces_member_id", "reason"],
       "properties": { "contract_id": { "$ref": "#/$defs/Uuid" }, "member_id": { "$ref": "#/$defs/Uuid" }, "team_version": { "type": "integer", "minimum": 1 }, "name": { "type": "string", "minLength": 1, "maxLength": 240 }, "role": { "type": "string", "minLength": 1, "maxLength": 120 }, "cv_file_version_id": { "$ref": "#/$defs/Uuid" }, "cv_version": { "type": "integer", "minimum": 1 }, "change_type": { "enum": ["addition", "replacement"] }, "replaces_member_id": { "type": ["string", "null"], "format": "uuid" }, "reason": { "type": "string", "minLength": 1, "maxLength": 4000 } },
+      "additionalProperties": false,
+      "description": "For addition, replaces_member_id must be null. For replacement, it must identify a current member of this Contract's accepted team roster."
+    },
+    "SiteTeamRosterMember": {
+      "type": "object",
+      "required": ["member_id", "team_version", "name", "role", "qualification", "professional_body", "registration_no", "years_experience", "project_experience"],
+      "properties": {
+        "member_id": { "$ref": "#/$defs/Uuid" },
+        "team_version": { "type": "integer", "minimum": 1 },
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "qualification": { "type": ["string", "null"] },
+        "professional_body": { "type": ["string", "null"] },
+        "registration_no": { "type": ["string", "null"] },
+        "years_experience": { "type": ["integer", "null"], "minimum": 0 },
+        "project_experience": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["project", "scope", "role", "completed_year"],
+            "properties": {
+              "project": { "type": "string" },
+              "scope": { "type": "string" },
+              "role": { "type": "string" },
+              "completed_year": { "type": "integer"}
+            },
+            "additionalProperties": false
+          }
+        }
+      },
       "additionalProperties": false
     },
     "SiteTeamCommencementCommand": {

@@ -24,7 +24,11 @@ final class ListSiteTeamChangesController extends Controller
         }
 
         return response()->json([
-            'data' => ['items' => $result['items'], 'capabilities' => ['can_request' => $result['can_request'], 'can_review' => $result['can_review']]],
+            'data' => [
+                'items' => $result['items'],
+                'current_team' => $result['current_team'],
+                'capabilities' => ['can_request' => $result['can_request'], 'can_review' => $result['can_review']],
+            ],
             'meta' => ['correlation_id' => (string) Str::uuid(), 'data_as_of' => now()->toISOString()],
         ]);
     }

@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
-import { projectContracts, SESSION_COOKIE } from "@/server/auth/bff";
+import { SESSION_COOKIE, siteTeamContractSummary } from "@/server/auth/bff";
 
 import { SiteTeamWorkspace } from "./site-team-workspace";
 
@@ -26,10 +26,10 @@ export default async function Page({ params }: Props) {
   const copy = dashboardMessages[locale].siteTeam;
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
-  const contracts = await projectContracts(handle, projectId);
-  if (contracts.status === "unauthenticated") redirect("/auth/v2/login");
-  const contract = contracts.status === "ready" ? contracts.contracts.find((item) => item.id === contractId) : null;
-  if (!contract) return <Unavailable locale={locale} />;
+  const contractResult = await siteTeamContractSummary(handle, contractId);
+  if (contractResult.status === "unauthenticated") redirect("/auth/v2/login");
+  if (contractResult.status !== "ready") return <Unavailable locale={locale} />;
+  const contract = contractResult.contract;
 
   return (
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">

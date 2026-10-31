@@ -7,6 +7,14 @@ interface SiteTeamApprovalRepository
     /** @return list<object> */
     public function requestsForContract(string $contractId): array;
 
+    /** @return list<array<string, mixed>> Current roster after approved additions and replacements. */
+    public function currentTeamForContract(string $contractId, string $projectId, string $companyId): array;
+
+    /** @return array<string, mixed>|null */
+    public function currentTeamMemberForContract(string $contractId, string $projectId, string $companyId, string $memberId): ?array;
+
+    public function hasPendingReplacementForMember(string $contractId, string $memberId): bool;
+
     public function requestForUpdate(string $changeId): ?object;
 
     public function teamChange(string $changeId): ?object;

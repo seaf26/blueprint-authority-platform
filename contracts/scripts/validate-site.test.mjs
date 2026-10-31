@@ -41,6 +41,30 @@ test("manual NCR evidence OpenAPI uses one unambiguous path with method-specific
   assert.doesNotMatch(aggregate, /site\/ncrs\/\{ncrId\}\/evidence\/\{kind\}\/\{fileVersionId\}/);
 });
 
+test("Site team change documents the current-member conflict validation response", () => {
+  const openApi = readFileSync(new URL("../openapi/phases/site.yaml", import.meta.url), "utf8");
+  const path = "  /contracts/{contractId}/site/team-changes:";
+  const pathStart = openApi.indexOf(path);
+  assert.notEqual(pathStart, -1);
+  const pathItem = openApi.slice(pathStart, openApi.indexOf("\n  /", pathStart + 1));
+  const postStart = pathItem.indexOf("\n    post:");
+  assert.notEqual(postStart, -1);
+  const post = pathItem.slice(postStart);
+  assert.match(post, /'422':[\s\S]*TEAM_MEMBER_ALREADY_CURRENT/);
+});
+
+test("Site team change documents the pending-replacement conflict response", () => {
+  const openApi = readFileSync(new URL("../openapi/phases/site.yaml", import.meta.url), "utf8");
+  const path = "  /contracts/{contractId}/site/team-changes:";
+  const pathStart = openApi.indexOf(path);
+  assert.notEqual(pathStart, -1);
+  const pathItem = openApi.slice(pathStart, openApi.indexOf("\n  /", pathStart + 1));
+  const postStart = pathItem.indexOf("\n    post:");
+  assert.notEqual(postStart, -1);
+  const post = pathItem.slice(postStart);
+  assert.match(post, /'409':[\s\S]*TEAM_MEMBER_REPLACEMENT_PENDING/);
+});
+
 test("IR intake fails closed on missing handover party, wrong contract, ineligible drawing, or revoked grant", () => {
   for (const change of [
     (f) => { f.facts.handover.signers = f.facts.handover.signers.slice(0, 2); },
@@ -467,7 +491,7 @@ test("Site team changes and commencement require the exact approved member and C
     addFormats(ajv);
     const validateChange = ajv.compile({ components: { schemas: document.components.schemas }, $ref: "#/components/schemas/SiteTeamChangeRequest" });
     const validateCommencement = ajv.compile({ components: { schemas: document.components.schemas }, $ref: "#/components/schemas/SiteTeamCommencementCommand" });
-    const change = { contract_id: "50000000-0000-4000-8000-000000000001", member_id: "60000000-0000-4000-8000-000000000001", team_version: 2, name: "Synthetic Engineer", role: "Site Engineer", cv_file_version_id: "70000000-0000-4000-8000-000000000001", cv_version: 1, change_type: "replacement", reason: "Synthetic staffing update" };
+    const change = { contract_id: "50000000-0000-4000-8000-000000000001", member_id: "60000000-0000-4000-8000-000000000001", team_version: 2, name: "Synthetic Engineer", role: "Site Engineer", cv_file_version_id: "70000000-0000-4000-8000-000000000001", cv_version: 1, change_type: "replacement", replaces_member_id: "60000000-0000-4000-8000-000000000002", reason: "Synthetic staffing update" };
     assert.equal(validateChange(change), true, JSON.stringify(validateChange.errors));
     const command = { member_id: change.member_id, team_version: change.team_version, approval_id: "80000000-0000-4000-8000-000000000001", approval_version: 1 };
     assert.equal(validateCommencement(command), true, JSON.stringify(validateCommencement.errors));

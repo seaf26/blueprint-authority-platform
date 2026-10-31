@@ -23,6 +23,7 @@ test("Site team workspace supports English and Arabic localized copy", async () 
   assert.match(page, /resolveDashboardLocale/);
   assert.match(page, /locale=\{locale\}/);
   assert.match(page, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+  assert.match(page, /siteTeamContractSummary\(handle, contractId\)/);
   assert.match(workspace, /dashboardMessages\[locale\]\.siteTeam/);
   assert.match(workspace, /copy\.commencementGate/);
   assert.match(workspace, /copy\.changeReplacement/);
@@ -52,4 +53,26 @@ test("Site team UI reports proposal and decision states accessibly", async () =>
   assert.match(workspace, /copy\.statePending/);
   assert.match(workspace, /copy\.stateApproved/);
   assert.match(workspace, /copy\.stateRejected/);
+});
+
+test("contractor can choose an existing current member as the replacement target", async () => {
+  const workspace = await readFile(workspaceFile, "utf8");
+  const bff = await readFile(new URL("../src/server/auth/bff.ts", import.meta.url), "utf8");
+  const route = await readFile(
+    new URL("../src/app/api/contracts/[contractId]/site-team-changes/route.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(workspace, /currentTeam/);
+  assert.match(workspace, /changeType === "replacement"/);
+  assert.match(workspace, /replacesMemberId/);
+  assert.match(workspace, /<option key=\{member\.member_id\} value=\{member\.member_id\}>/);
+  assert.match(workspace, /copy\.professionalBody/);
+  assert.match(workspace, /copy\.projectExperience/);
+  assert.match(bff, /current_team\?: unknown/);
+  assert.match(bff, /currentTeam: currentTeam as SiteTeamRosterMember\[\]/);
+  assert.match(bff, /replaces_member_id: input\.replacesMemberId/);
+  assert.match(
+    route,
+    /changeType,commandId,cvFileVersionId,cvVersion,memberId,name,reason,replacesMemberId,role,teamVersion/,
+  );
 });

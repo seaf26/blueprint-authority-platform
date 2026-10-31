@@ -2377,6 +2377,23 @@ export type SiteTeamChange = {
   reviewed_at: string | null;
 };
 
+export type SiteTeamRosterMember = {
+  member_id: string;
+  team_version: number;
+  name: string;
+  role: string;
+  qualification: string | null;
+  professional_body: string | null;
+  registration_no: string | null;
+  years_experience: number | null;
+  project_experience: Array<{
+    project: string;
+    scope: string;
+    role: string;
+    completed_year: number;
+  }>;
+};
+
 async function siteTeamRequest(handle: string, path: string, init: RequestInit = {}) {
   let credentials = await getSessionCredentials(handle);
   if (!credentials) return { status: "unauthenticated" as const };
@@ -2417,17 +2434,76 @@ async function siteTeamRequest(handle: string, path: string, init: RequestInit =
   }
 }
 
+export async function siteTeamContractSummary(handle: string, contractId: string) {
+  if (!SITE_TEAM_UUID.test(contractId)) return { status: "inaccessible" as const };
+  const result = await siteTeamRequest(handle, `/api/v1/contracts/${encodeURIComponent(contractId)}`);
+  if (result.status !== "ready") return result;
+  const data = result.body.data as
+    | {
+        contract_id?: unknown;
+        business_version?: unknown;
+        state?: unknown;
+        programme_status?: unknown;
+        site_activation?: unknown;
+      }
+    | undefined;
+  if (
+    data?.contract_id !== contractId ||
+    !Number.isSafeInteger(data.business_version) ||
+    typeof data.state !== "string" ||
+    typeof data.programme_status !== "string" ||
+    typeof data.site_activation !== "string"
+  )
+    return { status: "unavailable" as const };
+
+  return {
+    status: "ready" as const,
+    contract: {
+      id: data.contract_id,
+      businessVersion: data.business_version as number,
+    },
+  };
+}
+
 export async function siteTeamChanges(handle: string, contractId: string) {
   if (!SITE_TEAM_UUID.test(contractId)) return { status: "inaccessible" as const };
   const result = await siteTeamRequest(handle, `/api/v1/contracts/${encodeURIComponent(contractId)}/site/team-changes`);
   if (result.status !== "ready") return result;
   const data = result.body.data as
-    | { items?: unknown; capabilities?: { can_request?: unknown; can_review?: unknown } }
+    | { items?: unknown; current_team?: unknown; capabilities?: { can_request?: unknown; can_review?: unknown } }
     | undefined;
   const items = data?.items;
+  const currentTeam = data?.current_team;
   if (
     !Array.isArray(items) ||
     !items.every((item) => item && typeof item === "object" && SITE_TEAM_UUID.test((item as SiteTeamChange).id))
+  )
+    return { status: "unavailable" as const };
+  if (
+    !Array.isArray(currentTeam) ||
+    !currentTeam.every((item) => {
+      if (!item || typeof item !== "object") return false;
+      const member = item as SiteTeamRosterMember;
+      return (
+        SITE_TEAM_UUID.test(member.member_id) &&
+        Number.isSafeInteger(member.team_version) &&
+        typeof member.name === "string" &&
+        typeof member.role === "string" &&
+        (member.qualification === null || typeof member.qualification === "string") &&
+        (member.professional_body === null || typeof member.professional_body === "string") &&
+        (member.registration_no === null || typeof member.registration_no === "string") &&
+        (member.years_experience === null || Number.isSafeInteger(member.years_experience)) &&
+        Array.isArray(member.project_experience) &&
+        member.project_experience.every(
+          (experience) =>
+            experience &&
+            typeof experience.project === "string" &&
+            typeof experience.scope === "string" &&
+            typeof experience.role === "string" &&
+            Number.isSafeInteger(experience.completed_year),
+        )
+      );
+    })
   )
     return { status: "unavailable" as const };
   if (typeof data?.capabilities?.can_request !== "boolean" || typeof data.capabilities.can_review !== "boolean")
@@ -2435,6 +2511,7 @@ export async function siteTeamChanges(handle: string, contractId: string) {
   return {
     status: "ready" as const,
     items: items as SiteTeamChange[],
+    currentTeam: currentTeam as SiteTeamRosterMember[],
     capabilities: { canRequest: data.capabilities.can_request, canReview: data.capabilities.can_review },
   };
 }
@@ -2514,10 +2591,21 @@ export async function requestSiteTeamChange(
     cvFileVersionId: string;
     cvVersion: number;
     reason: string;
+    changeType: "addition" | "replacement";
+    replacesMemberId: string | null;
   },
 ) {
   for (const id of [input.contractId, input.commandId, input.memberId, input.cvFileVersionId])
     if (!SITE_TEAM_UUID.test(id)) return { status: "invalid" as const };
+  if (
+    !["addition", "replacement"].includes(input.changeType) ||
+    (input.changeType === "addition" && input.replacesMemberId !== null) ||
+    (input.changeType === "replacement" &&
+      (!input.replacesMemberId ||
+        !SITE_TEAM_UUID.test(input.replacesMemberId) ||
+        input.replacesMemberId === input.memberId))
+  )
+    return { status: "invalid" as const };
   const body = {
     member_id: input.memberId,
     team_version: input.teamVersion,
@@ -2525,8 +2613,8 @@ export async function requestSiteTeamChange(
     role: input.role,
     cv_file_version_id: input.cvFileVersionId,
     cv_version: input.cvVersion,
-    change_type: "addition",
-    replaces_member_id: null,
+    change_type: input.changeType,
+    replaces_member_id: input.replacesMemberId,
     reason: input.reason,
   };
   const result = await siteTeamRequest(

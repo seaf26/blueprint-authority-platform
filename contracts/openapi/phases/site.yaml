@@ -1126,7 +1126,26 @@ paths:
       summary: List contract-scoped proposed team changes for the awarded Contractor or assigned Consultant
       parameters: [{ $ref: '#/components/parameters/PathContractId' }]
       responses:
-        '200': { description: Team change requests and their latest Consultant decision. }
+        '200':
+          description: Team change requests, current accepted roster and capabilities.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [items, current_team, capabilities]
+                    properties:
+                      items: { type: array, items: { type: object } }
+                      current_team: { type: array, items: { $ref: '#/components/schemas/SiteTeamRosterMember' } }
+                      capabilities:
+                        type: object
+                        required: [can_request, can_review]
+                        properties:
+                          can_request: { type: boolean }
+                          can_review: { type: boolean }
         '404': { $ref: '#/components/responses/SafeNotFound' }
     post:
       operationId: requestSiteTeamMemberChange
@@ -1137,6 +1156,40 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/SiteTeamChangeRequest' } } }
       responses:
         '201': { description: Team change request recorded as pending Consultant review. }
+        '422':
+          description: Request validation, CV evidence scope, or current team roster consistency failed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: object
+                    required: [code, message, retryable]
+                    properties:
+                      code: { type: string, enum: [VALIDATION_FAILED, TEAM_CV_INVALID, TEAM_MEMBER_NOT_CURRENT, TEAM_MEMBER_ALREADY_CURRENT] }
+                      message: { type: string }
+                      retryable: { type: boolean, const: false }
+                    additionalProperties: false
+                additionalProperties: false
+        '409':
+          description: A conflicting request already exists, including a pending replacement of the selected current member.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: object
+                    required: [code, message, retryable]
+                    properties:
+                      code: { type: string, enum: [IDEMPOTENCY_CONFLICT, TEAM_MEMBER_REPLACEMENT_PENDING] }
+                      message: { type: string }
+                      retryable: { type: boolean, const: true }
+                    additionalProperties: false
+                additionalProperties: false
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
   /contracts/{contractId}/site/team-members/{memberId}/cv:
@@ -1266,7 +1319,7 @@ components:
   schemas:
     SiteTeamChangeRequest:
       type: object
-      required: [contract_id, member_id, team_version, name, role, cv_file_version_id, cv_version, change_type, reason]
+      required: [contract_id, member_id, team_version, name, role, cv_file_version_id, cv_version, change_type, replaces_member_id, reason]
       properties:
         contract_id: { type: string, format: uuid }
         member_id: { type: string, format: uuid }
@@ -1278,6 +1331,31 @@ components:
         change_type: { enum: [addition, replacement] }
         replaces_member_id: { type: [string, 'null'], format: uuid }
         reason: { type: string, minLength: 1, maxLength: 4000 }
+      additionalProperties: false
+      description: For addition, replaces_member_id must be null. For replacement, it must identify a current member of this Contract's accepted team roster.
+    SiteTeamRosterMember:
+      type: object
+      required: [member_id, team_version, name, role, qualification, professional_body, registration_no, years_experience, project_experience]
+      properties:
+        member_id: { type: string, format: uuid }
+        team_version: { type: integer, minimum: 1 }
+        name: { type: string }
+        role: { type: string }
+        qualification: { type: [string, 'null'] }
+        professional_body: { type: [string, 'null'] }
+        registration_no: { type: [string, 'null'] }
+        years_experience: { type: [integer, 'null'], minimum: 0 }
+        project_experience:
+          type: array
+          items:
+            type: object
+            required: [project, scope, role, completed_year]
+            properties:
+              project: { type: string }
+              scope: { type: string }
+              role: { type: string }
+              completed_year: { type: integer }
+            additionalProperties: false
       additionalProperties: false
     SiteTeamMemberReviewCommand:
       type: object

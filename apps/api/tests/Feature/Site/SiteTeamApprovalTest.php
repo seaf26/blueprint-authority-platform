@@ -39,6 +39,8 @@ final class SiteTeamApprovalTest extends TestCase
 
     private const MEMBER = 'b1000000-0000-4000-8000-000000000009';
 
+    private const BASELINE_MEMBER = 'b1000000-0000-4000-8000-000000000010';
+
     private User $contractor;
 
     private User $consultant;
@@ -61,6 +63,16 @@ final class SiteTeamApprovalTest extends TestCase
         }
         Project::query()->create(['id' => self::PROJECT, 'label' => 'Synthetic Site Team', 'owner_company_id' => self::OWNER, 'creator_customer_user_id' => $owner->id, 'status' => 'active', 'record_version' => 1, 'business_revision' => 1, 'settings_version' => 1, 'timezone' => 'Africa/Cairo', 'currency' => 'EGP', 'settings_source_refs' => ['fixture:site-team:v1']]);
         DB::table('contracts')->insert(['id' => self::CONTRACT, 'project_id' => self::PROJECT, 'owner_company_id' => self::OWNER, 'awarded_company_id' => self::CONTRACTOR, 'tender_package_id' => (string) Str::uuid(), 'tender_business_version' => 1, 'accepted_loa_ref' => json_encode(['recordType' => 'letter-of-award', 'recordId' => (string) Str::uuid(), 'businessVersion' => 1], JSON_THROW_ON_ERROR), 'terms_file_version_id' => (string) Str::uuid(), 'state' => 'Active', 'programme_status' => 'BaselineLocked', 'site_activation' => 'Available', 'required_handover_ref' => null, 'business_version' => 1, 'record_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('site_contract_team_rosters')->insert([
+            'id' => (string) Str::uuid(), 'contract_id' => self::CONTRACT, 'project_id' => self::PROJECT,
+            'company_id' => self::CONTRACTOR, 'member_id' => self::BASELINE_MEMBER, 'team_version' => 1,
+            'name' => 'Synthetic Baseline Site Manager', 'role' => 'Site Manager',
+            'qualification' => 'BSc Civil Engineering (synthetic)', 'professional_body' => 'Example Engineering Society (synthetic)',
+            'registration_no' => 'SYN-ENG-001', 'years_experience' => 14,
+            'project_experience' => json_encode([['project' => 'Synthetic Community Centre', 'scope' => 'Building construction', 'role' => 'Site Manager', 'completed_year' => 2024]], JSON_THROW_ON_ERROR),
+            'source_ref' => json_encode(['recordType' => 'synthetic.awarded-team', 'recordId' => (string) Str::uuid(), 'businessVersion' => 1], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+        ]);
         DB::table('execution_appointments')->insert(['id' => (string) Str::uuid(), 'project_id' => self::PROJECT, 'contract_id' => self::CONTRACT, 'company_id' => self::CONSULTANT, 'effective_from' => now()->subDay(), 'effective_until' => now()->addDay(), 'status' => 'active', 'record_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
         $this->grant(self::CONTRACTOR_ACCOUNT, self::CONTRACTOR, 'contractor-site-manager', ['site.team.change.request', 'site.team.member.commence']);
         $this->grant(self::CONSULTANT_ACCOUNT, self::CONSULTANT, 'execution-site-engineer', ['site.team.change.review']);
@@ -95,13 +107,58 @@ final class SiteTeamApprovalTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.items.0.id', $changeId)
             ->assertJsonPath('data.items.0.member_id', self::MEMBER)
-            ->assertJsonPath('data.items.0.state', 'pending');
+            ->assertJsonPath('data.items.0.state', 'pending')
+            ->assertJsonPath('data.current_team.0.member_id', self::BASELINE_MEMBER)
+            ->assertJsonPath('data.current_team.0.qualification', 'BSc Civil Engineering (synthetic)');
 
         Passport::actingAs($this->consultant);
         $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes')
             ->assertOk()
             ->assertJsonPath('data.items.0.cv_version', 1)
             ->assertJsonPath('data.items.0.decision', null);
+    }
+
+    public function test_approved_addition_is_included_in_the_composed_current_team(): void
+    {
+        $this->cv = $this->uploadCv();
+        $changeId = $this->requestAddition();
+
+        Passport::actingAs($this->consultant);
+        $this->postJson('/api/v1/site/team-changes/'.$changeId.'/commands:review', [
+            'team_version' => 1,
+            'cv_version' => 1,
+            'decision' => 'approved',
+            'reason' => 'Synthetic addition approved for the accepted team.',
+        ], ['Idempotency-Key' => 'team-review-addition-roster-001'])->assertOk();
+
+        Passport::actingAs($this->contractor);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes')
+            ->assertOk()
+            ->assertJsonFragment(['member_id' => self::BASELINE_MEMBER, 'name' => 'Synthetic Baseline Site Manager'])
+            ->assertJsonFragment(['member_id' => self::MEMBER, 'name' => 'Synthetic Site Manager', 'role' => 'Site Manager', 'qualification' => null]);
+    }
+
+    public function test_team_change_request_replays_same_command_and_rejects_changed_payload(): void
+    {
+        $this->cv = $this->uploadCv();
+        $input = $this->changeInput();
+        $commandId = 'team-change-idempotency-001';
+        $path = '/api/v1/contracts/'.self::CONTRACT.'/site/team-changes';
+
+        $created = $this->postJson($path, $input, ['Idempotency-Key' => $commandId])->assertCreated();
+        $changeId = $created->json('data.change_id');
+
+        $this->postJson($path, $input, ['Idempotency-Key' => $commandId])
+            ->assertOk()
+            ->assertJsonPath('data.change_id', $changeId);
+
+        $this->postJson($path, array_replace($input, ['reason' => 'Different synthetic payload.']), ['Idempotency-Key' => $commandId])
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'IDEMPOTENCY_CONFLICT');
+
+        $this->assertDatabaseCount('site_team_change_requests', 1);
+        $this->assertDatabaseCount('site_audits', 2);
+        $this->assertDatabaseCount('outbox_messages', 2);
     }
 
     public function test_assigned_consultant_can_download_the_exact_proposed_cv_and_delivery_is_audited(): void
@@ -209,6 +266,114 @@ final class SiteTeamApprovalTest extends TestCase
         $this->assertDatabaseHas('site_team_member_commencements', ['contract_id' => self::CONTRACT, 'member_id' => self::MEMBER, 'team_version' => 1, 'approval_id' => $approvalId, 'approval_version' => 1]);
     }
 
+    public function test_replacement_request_must_target_a_current_contract_team_member(): void
+    {
+        $this->cv = $this->uploadCv();
+        $input = array_replace($this->changeInput(), [
+            'change_type' => 'replacement',
+            'replaces_member_id' => (string) Str::uuid(),
+            'reason' => 'Synthetic replacement request for a member outside this contract roster.',
+        ]);
+
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes', $input, ['Idempotency-Key' => 'team-change-replace-unknown-001'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'TEAM_MEMBER_NOT_CURRENT');
+        $this->assertDatabaseCount('site_team_change_requests', 0);
+    }
+
+    public function test_addition_cannot_reuse_a_current_contract_team_member_id(): void
+    {
+        $this->cv = $this->uploadCv(self::BASELINE_MEMBER);
+        $input = array_replace($this->changeInput(), [
+            'member_id' => self::BASELINE_MEMBER,
+            'cv_file_version_id' => $this->cv,
+            'change_type' => 'addition',
+            'replaces_member_id' => null,
+        ]);
+
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes', $input, ['Idempotency-Key' => 'team-change-add-existing-member-001'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'TEAM_MEMBER_ALREADY_CURRENT');
+        $this->assertDatabaseCount('site_team_change_requests', 0);
+    }
+
+    public function test_team_change_request_requires_an_explicit_nullable_replacement_target(): void
+    {
+        $this->cv = $this->uploadCv();
+        $input = $this->changeInput();
+        unset($input['replaces_member_id']);
+
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes', $input, ['Idempotency-Key' => 'team-change-explicit-target-001'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+        $this->assertDatabaseCount('site_team_change_requests', 0);
+    }
+
+    public function test_roster_member_from_another_company_cannot_be_used_as_replacement_target(): void
+    {
+        $this->cv = $this->uploadCv();
+        DB::table('site_contract_team_rosters')->insert([
+            'id' => (string) Str::uuid(), 'contract_id' => self::CONTRACT, 'project_id' => self::PROJECT,
+            'company_id' => self::CONSULTANT, 'member_id' => 'b1000000-0000-4000-8000-000000000014', 'team_version' => 1,
+            'name' => 'Synthetic Other Company Engineer', 'role' => 'Site Engineer', 'qualification' => 'Synthetic degree',
+            'professional_body' => null, 'registration_no' => null, 'years_experience' => 5,
+            'project_experience' => json_encode([], JSON_THROW_ON_ERROR),
+            'source_ref' => json_encode(['recordType' => 'synthetic.awarded-team', 'businessVersion' => 1], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+        ]);
+        $input = array_replace($this->changeInput(), [
+            'change_type' => 'replacement',
+            'replaces_member_id' => 'b1000000-0000-4000-8000-000000000014',
+        ]);
+
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes', $input, ['Idempotency-Key' => 'team-change-cross-company-001'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'TEAM_MEMBER_NOT_CURRENT');
+        $this->assertDatabaseCount('site_team_change_requests', 0);
+    }
+
+    public function test_approved_replacement_replaces_only_the_selected_current_team_member(): void
+    {
+        $this->cv = $this->uploadCv();
+        $replacement = array_replace($this->changeInput(), [
+            'change_type' => 'replacement',
+            'replaces_member_id' => self::BASELINE_MEMBER,
+            'reason' => 'Synthetic replacement with a stronger relevant site delivery profile.',
+        ]);
+        $changeId = $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes', $replacement, ['Idempotency-Key' => 'team-change-replace-valid-001'])
+            ->assertCreated()->json('data.change_id');
+
+        Passport::actingAs($this->consultant);
+        $this->postJson('/api/v1/site/team-changes/'.$changeId.'/commands:review', [
+            'team_version' => 1, 'cv_version' => 1, 'decision' => 'approved', 'reason' => 'Synthetic replacement qualifications approved.',
+        ], ['Idempotency-Key' => 'team-review-replace-valid-001'])->assertOk();
+
+        Passport::actingAs($this->contractor);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes')
+            ->assertOk()
+            ->assertJsonPath('data.current_team.0.member_id', self::MEMBER)
+            ->assertJsonPath('data.current_team.0.name', 'Synthetic Site Manager');
+        $this->assertDatabaseHas('site_team_change_requests', ['id' => $changeId, 'replaces_member_id' => self::BASELINE_MEMBER, 'state' => 'approved']);
+    }
+
+    public function test_only_one_pending_replacement_can_target_a_current_member(): void
+    {
+        $this->cv = $this->uploadCv();
+        $replacement = array_replace($this->changeInput(), ['change_type' => 'replacement', 'replaces_member_id' => self::BASELINE_MEMBER]);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes', $replacement, ['Idempotency-Key' => 'team-change-replace-pending-001'])->assertCreated();
+
+        $secondMemberId = (string) Str::uuid();
+        $secondCv = $this->post('/api/v1/contracts/'.self::CONTRACT.'/site/team-members/'.$secondMemberId.'/cv', [
+            'team_version' => 1,
+            'file' => UploadedFile::fake()->createWithContent('synthetic-second-replacement-cv.pdf', 'Synthetic second replacement CV bytes.'),
+        ], ['Idempotency-Key' => 'team-change-replace-pending-cv-002'])->assertCreated()->json('data.cv_file_version_id');
+        $secondReplacement = array_replace($replacement, ['member_id' => $secondMemberId, 'cv_file_version_id' => $secondCv]);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes', $secondReplacement, ['Idempotency-Key' => 'team-change-replace-pending-002'])
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'TEAM_MEMBER_REPLACEMENT_PENDING');
+        $this->assertDatabaseCount('site_team_change_requests', 1);
+    }
+
     public function test_consultant_rejection_and_cv_scope_mismatch_never_authorize_start(): void
     {
         $this->cv = $this->uploadCv();
@@ -243,9 +408,11 @@ final class SiteTeamApprovalTest extends TestCase
         return ['member_id' => self::MEMBER, 'team_version' => 1, 'name' => 'Synthetic Site Manager', 'role' => 'Site Manager', 'cv_file_version_id' => $this->cv, 'cv_version' => 1, 'change_type' => 'addition', 'replaces_member_id' => null, 'reason' => 'Synthetic post-award staffing addition.'];
     }
 
-    private function uploadCv(): string
+    private function uploadCv(string $memberId = self::MEMBER): string
     {
-        return $this->post('/api/v1/contracts/'.self::CONTRACT.'/site/team-members/'.self::MEMBER.'/cv', ['team_version' => 1, 'file' => UploadedFile::fake()->createWithContent('synthetic-cv.pdf', 'Synthetic Site CV bytes.')], ['Idempotency-Key' => 'site-team-cv-upload-001'])->assertCreated()->json('data.cv_file_version_id');
+        $commandId = $memberId === self::MEMBER ? 'site-team-cv-upload-001' : $memberId;
+
+        return $this->post('/api/v1/contracts/'.self::CONTRACT.'/site/team-members/'.$memberId.'/cv', ['team_version' => 1, 'file' => UploadedFile::fake()->createWithContent('synthetic-cv.pdf', 'Synthetic Site CV bytes.')], ['Idempotency-Key' => $commandId])->assertCreated()->json('data.cv_file_version_id');
     }
 
     private function cvVersion(string $fileVersionId): int
