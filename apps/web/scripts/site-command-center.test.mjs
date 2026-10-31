@@ -1,4 +1,7 @@
-import { deriveSiteCommandCenter } from "../src/app/(main)/dashboard/site/site-command-center-model.mjs";
+import {
+  deriveSiteAlerts,
+  deriveSiteCommandCenter,
+} from "../src/app/(main)/dashboard/site/site-command-center-model.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -63,6 +66,51 @@ test("shows the five latest reports and tolerates partially unavailable sections
     ["r5", "r4", "r3", "r2", "r1"],
   );
   assert.deepEqual(summary.drawings, []);
+});
+
+test("derives assigned, returned, approved, and overdue alerts from authorized workflow queues", () => {
+  const alerts = deriveSiteAlerts(
+    {
+      responseRfis: ready([
+        item("assigned-rfi", { subject: "Clarify concrete mix", submittedAt: "2026-11-01T10:00:00Z" }),
+      ]),
+      returnedDrawings: ready([
+        item("returned-drawing", {
+          parentReviewRef: { recordId: "returned-review" },
+          title: "Foundation detail",
+          decision: "revise-and-resubmit",
+        }),
+      ]),
+      myInspections: ready([
+        item("approved-inspection", {
+          ref: { recordId: "approved-inspection" },
+          activity: "Pour footing",
+          gradeOutcome: { grade: "A" },
+        }),
+      ]),
+      inspections: ready([
+        item("overdue-inspection", {
+          ref: { recordId: "overdue-inspection" },
+          activity: "Rebar check",
+          state: "open",
+          due_at: "2026-10-31T10:00:00Z",
+        }),
+      ]),
+      meetingDetails: ready([
+        item("minutes", {
+          openActions: [
+            item("assigned-action", { ref: { recordId: "assigned-action" }, state: "open", dueDate: "2026-10-30" }),
+          ],
+        }),
+      ]),
+    },
+    Date.parse("2026-11-01T12:00:00Z"),
+  );
+  assert.deepEqual(
+    alerts.map(({ category }) => category),
+    ["overdue", "overdue", "returned", "assigned", "assigned", "approved"],
+  );
+  assert.ok(alerts.every(({ href }) => href.startsWith("#site-")));
 });
 
 test("mounts a localized contract-scoped command center above the existing linked workflows", () => {

@@ -5163,6 +5163,38 @@ export async function downloadSiteInspectionEvidence(
   return { status: "ready", response: result.response };
 }
 
+export async function downloadDailyProgressReportPhoto(
+  sessionHandle,
+  dependencies,
+  contractId,
+  reportId,
+  fileVersionId,
+) {
+  if (![contractId, reportId, fileVersionId].every((value) => UUID_PATTERN.test(value ?? "")))
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestDailyProgressReportPhoto(token, contractId, reportId, fileVersionId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  const disposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  if (
+    !result.response.ok ||
+    result.response.headers.get("content-type") !== "application/octet-stream" ||
+    !disposition?.startsWith("attachment;") ||
+    /[\r\n]/.test(disposition) ||
+    !/private/i.test(cache) ||
+    !/no-store/i.test(cache) ||
+    result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" ||
+    !result.response.body
+  )
+    return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
 export async function downloadGradeCCorrectionEvidence(
   sessionHandle,
   dependencies,

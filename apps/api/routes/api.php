@@ -66,6 +66,7 @@ use App\Modules\Site\Http\Controllers\DownloadGradeCCorrectionEvidenceController
 use App\Modules\Site\Http\Controllers\DownloadGradeDSiteNcrResponseEvidenceController;
 use App\Modules\Site\Http\Controllers\DownloadManualSiteNcrEvidenceController;
 use App\Modules\Site\Http\Controllers\DownloadSiteInspectionEvidenceController;
+use App\Modules\Site\Http\Controllers\DownloadDailyProgressReportPhotoController;
 use App\Modules\Site\Http\Controllers\DownloadSiteMeetingActionEvidenceController;
 use App\Modules\Site\Http\Controllers\DownloadSiteRfiAttachmentController;
 use App\Modules\Site\Http\Controllers\DownloadSiteTeamMemberCvController;
@@ -282,6 +283,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}/site/daily-reports', ListScopedDailyProgressReportsController::class)
             ->whereUuid('contractId')
             ->name('site.daily-reports.history');
+        Route::get('contracts/{contractId}/site/daily-reports/{reportId}/photos/{fileVersionId}', DownloadDailyProgressReportPhotoController::class)
+            ->whereUuid('contractId')->whereUuid('reportId')->whereUuid('fileVersionId')
+            ->name('site.daily-reports.photos.download');
         Route::get('contracts/{contractId}/site/inspections/{inspectionId}/evidence/{fileVersionId}', DownloadSiteInspectionEvidenceController::class)
             ->whereUuid('contractId')->whereUuid('inspectionId')->whereUuid('fileVersionId')
             ->name('site.inspections.evidence.download');

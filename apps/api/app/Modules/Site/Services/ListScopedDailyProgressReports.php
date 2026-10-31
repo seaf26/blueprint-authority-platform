@@ -59,7 +59,7 @@ final readonly class ListScopedDailyProgressReports
             [$right['reportDate'], $right['submittedAt']] <=> [$left['reportDate'], $left['submittedAt']]
         );
 
-        return ['status' => 'ready', 'items' => array_slice($items, 0, 5)];
+        return ['status' => 'ready', 'items' => $items];
     }
 
     private function readRequest(string $accountId, SiteContractSnapshot $contract, AppointmentRequirement $appointment): ScopedAccessRequest

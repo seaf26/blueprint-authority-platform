@@ -2716,6 +2716,25 @@ export function downloadSiteInspectionEvidence(
 ): Promise<
   { status: "ready"; response: Response } | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
 >;
+export function downloadDailyProgressReportPhoto(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<PassportTokens | null>;
+    rotateSession: (handle: string, expectedRefreshToken: string, tokens: PassportTokens) => Promise<boolean>;
+    requestDailyProgressReportPhoto: (
+      token: string,
+      contractId: string,
+      reportId: string,
+      fileVersionId: string,
+    ) => Promise<Response>;
+  },
+  contractId: string,
+  reportId: string,
+  fileVersionId: string,
+): Promise<
+  { status: "ready"; response: Response } | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
+>;
 export function downloadGradeCCorrectionEvidence(
   sessionHandle: string | null | undefined,
   dependencies: {

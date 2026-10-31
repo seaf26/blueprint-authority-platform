@@ -17,6 +17,7 @@ import {
   createTenderCommitteeClarificationRequest as createTenderCommitteeClarificationRequestCommand,
   createTenderTechnicalRecommendation as createTenderTechnicalRecommendationCommand,
   decideTenderTechnicalRecommendation as decideTenderTechnicalRecommendationCommand,
+  downloadDailyProgressReportPhoto as downloadDailyProgressReportPhotoResult,
   downloadGradeCCorrectionEvidence as downloadGradeCCorrectionEvidenceResult,
   downloadGradeDSiteNcrResponseEvidence as downloadGradeDSiteNcrResponseEvidenceResult,
   downloadIssuedTenderDocument,
@@ -4605,6 +4606,38 @@ export async function downloadSiteInspectionEvidence(
     },
     contractId,
     inspectionId,
+    fileVersionId,
+  );
+}
+
+export async function downloadDailyProgressReportPhoto(
+  handle: string,
+  contractId: string,
+  reportId: string,
+  fileVersionId: string,
+) {
+  return downloadDailyProgressReportPhotoResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestDailyProgressReportPhoto: (token, contract, report, version) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(contract)}/site/daily-reports/${encodeURIComponent(report)}/photos/${encodeURIComponent(version)}`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/octet-stream", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+    reportId,
     fileVersionId,
   );
 }

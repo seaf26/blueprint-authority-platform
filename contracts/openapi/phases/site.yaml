@@ -1105,6 +1105,33 @@ paths:
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /contracts/{contractId}/site/daily-reports/{reportId}/photos/{fileVersionId}:
+    get:
+      operationId: downloadDailyProgressReportPhoto
+      summary: Stream one exact private photo attached to an authorized issued Site daily report
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+        - name: reportId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: fileVersionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Exact private photo stream after current contract, grant, report membership and file ownership checks; delivery is audited and not cached
+          headers:
+            Content-Disposition: { schema: { type: string } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503':
+          description: Private object is temporarily unavailable
   /contracts/{contractId}/site/grade-d-ncrs/{ncrId}/responses/{responseId}/evidence/{fileVersionId}:
     get:
       operationId: downloadGradeDSiteNcrResponseEvidence

@@ -39,3 +39,80 @@ export function deriveSiteCommandCenter(data, now = Date.now()) {
     pendingActions,
   };
 }
+
+export function deriveSiteAlerts(data, now = Date.now()) {
+  const alerts = [];
+  const push = (category, id, title, href, date = null) => alerts.push({ category, id, title, href, date });
+
+  for (const item of items(data.responseRfis)) {
+    push("assigned", `rfi-${item.id}`, item.subject, `#site-rfi-response-${item.id}`, item.submittedAt ?? null);
+  }
+  for (const minute of items(data.meetingDetails)) {
+    for (const action of Array.isArray(minute.openActions) ? minute.openActions : []) {
+      push(
+        "assigned",
+        `action-${action.ref.recordId}`,
+        action.title,
+        `#site-meeting-action-${action.ref.recordId}`,
+        action.dueDate,
+      );
+      const due = timestamp(action.dueDate);
+      if (due !== null && due < now)
+        push(
+          "overdue",
+          `action-overdue-${action.ref.recordId}`,
+          action.title,
+          `#site-meeting-action-${action.ref.recordId}`,
+          action.dueDate,
+        );
+    }
+  }
+  for (const item of items(data.returnedDrawings)) {
+    push(
+      "returned",
+      `drawing-${item.parentReviewRef.recordId}`,
+      item.title || item.drawingNumber,
+      "#site-contractor-drawing-form",
+    );
+  }
+  for (const item of items(data.myInspections)) {
+    if (item.correctionFollowUp || item.state === "correction-required")
+      push(
+        "returned",
+        `inspection-returned-${item.ref.recordId}`,
+        item.activity,
+        "#site-inspection-history",
+        item.submittedAt,
+      );
+    if (item.gradeOutcome)
+      push(
+        "approved",
+        `inspection-approved-${item.ref.recordId}`,
+        item.activity,
+        "#site-inspection-history",
+        item.decision?.inspectedAt ?? item.submittedAt,
+      );
+  }
+  for (const item of items(data.inspections)) {
+    const due = timestamp(item.due_at);
+    if (item.state === "open" && due !== null && due < now)
+      push("overdue", `inspection-overdue-${item.id}`, item.activity, `#site-inspection-queue`, item.due_at);
+  }
+  for (const item of items(data.ncrs)) {
+    const due = timestamp(item.deadlineAt);
+    if (item.state === "open" && due !== null && due < now)
+      push(
+        "overdue",
+        `ncr-overdue-${item.ref.recordId}`,
+        item.description,
+        `#site-ncr-${item.ref.recordId}`,
+        item.deadlineAt,
+      );
+  }
+
+  const order = { overdue: 0, returned: 1, assigned: 2, approved: 3 };
+  return alerts.sort(
+    (left, right) =>
+      order[left.category] - order[right.category] || (timestamp(right.date) ?? 0) - (timestamp(left.date) ?? 0),
+  );
+}

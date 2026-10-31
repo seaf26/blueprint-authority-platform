@@ -9,6 +9,7 @@ import {
   createContractSiteHandover,
   createTenderTechnicalRecommendation,
   decideTenderTechnicalRecommendation,
+  downloadDailyProgressReportPhoto,
   downloadGradeCCorrectionEvidence,
   downloadGradeDSiteNcrResponseEvidence,
   downloadIssuedTenderDocument,
@@ -838,6 +839,47 @@ test("inspection evidence download requires exact IDs and a private attachment r
     "not-a-uuid",
   );
   assert.deepEqual(invalid, { status: "inaccessible" });
+});
+
+test("daily report photo download requires exact IDs and private attachment headers", async () => {
+  const ids = [
+    "00000000-0000-4000-8000-000000000361",
+    "00000000-0000-4000-8000-000000000362",
+    "00000000-0000-4000-8000-000000000363",
+  ];
+  let requested;
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestDailyProgressReportPhoto: async (token, ...args) => {
+      requested = { token, args };
+      return new Response("private report photo", {
+        status: 200,
+        headers: {
+          "content-type": "application/octet-stream",
+          "content-disposition": 'attachment; filename="site-photo.jpg"',
+          "cache-control": "private, no-store",
+          "x-content-type-options": "nosniff",
+        },
+      });
+    },
+  };
+  const result = await downloadDailyProgressReportPhoto("opaque-session", dependencies, ...ids);
+  assert.equal(result.status, "ready");
+  assert.deepEqual(requested, { token: "server-access-token", args: ids });
+  assert.equal(await result.response.text(), "private report photo");
+  const invalid = await downloadDailyProgressReportPhoto("opaque-session", dependencies, ...ids.slice(0, 2), "bad");
+  assert.deepEqual(invalid, { status: "inaccessible" });
+  const unsafe = await downloadDailyProgressReportPhoto(
+    "opaque-session",
+    {
+      ...dependencies,
+      requestDailyProgressReportPhoto: async () => new Response("unsafe", { status: 200 }),
+    },
+    ...ids,
+  );
+  assert.deepEqual(unsafe, { status: "unavailable" });
 });
 
 test("Grade C correction evidence download is bound to its parent and exact private file version", async () => {

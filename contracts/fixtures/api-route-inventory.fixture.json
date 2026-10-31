@@ -78,6 +78,16 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/daily-reports",
+      "name": "site.daily-reports.history"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/daily-reports/{reportId}/photos/{fileVersionId}",
+      "name": "site.daily-reports.photos.download"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}/site/inspections/{inspectionId}/evidence/{fileVersionId}",
       "name": "site.inspections.evidence.download"
     },

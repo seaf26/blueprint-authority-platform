@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
-import { deriveSiteCommandCenter } from "./site-command-center-model.mjs";
+import { deriveSiteAlerts, deriveSiteCommandCenter } from "./site-command-center-model.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Queue<T> = { status: "loading" | "ready" | "inaccessible" | "unavailable"; items: T[] };
@@ -41,6 +41,20 @@ type MeetingSummary = {
   openActions: MeetingAction[];
 };
 type MeetingDetail = MeetingSummary & { actions?: MeetingAction[] };
+type DrawingReturn = {
+  parentReviewRef: { recordId: string };
+  title: string;
+  drawingNumber: string;
+  decision: string;
+};
+type ContractorInspection = {
+  ref: { recordId: string };
+  activity: string;
+  state: string;
+  submittedAt?: string | null;
+  correctionFollowUp?: { state: string };
+  gradeOutcome?: { grade: string };
+};
 type Summary = {
   overdueInspections: Inspection[];
   rfis: (Rfi & { queue: "routing" | "response" })[];
@@ -57,8 +71,10 @@ type CenterData = {
   drawings: Queue<Drawing>;
   reports: Queue<Report>;
   meetingDetails: Queue<MeetingDetail>;
+  drawingReturns: Queue<DrawingReturn>;
+  myInspections: Queue<ContractorInspection>;
 };
-type QueueName = keyof CenterData;
+type QueueName = keyof Omit<CenterData, "drawingReturns" | "myInspections">;
 const initialQueue = <T,>(): Queue<T> => ({ status: "loading", items: [] });
 
 async function readQueue<T>(path: string): Promise<Queue<T>> {
@@ -67,9 +83,10 @@ async function readQueue<T>(path: string): Promise<Queue<T>> {
     if (response.status === 401 || response.status === 403 || response.status === 404)
       return { status: "inaccessible", items: [] };
     const result = await response.json().catch(() => null);
-    if (!response.ok || result?.status !== "ready" || !Array.isArray(result.items))
-      return { status: "unavailable", items: [] };
-    return { status: "ready", items: result.items as T[] };
+    let queueItems = Array.isArray(result?.items) ? result.items : null;
+    if (!queueItems && Array.isArray(result?.resubmissionOptions)) queueItems = result.resubmissionOptions;
+    if (!response.ok || result?.status !== "ready" || !queueItems) return { status: "unavailable", items: [] };
+    return { status: "ready", items: queueItems as T[] };
   } catch {
     return { status: "unavailable", items: [] };
   }
@@ -88,11 +105,17 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
     drawings: initialQueue(),
     reports: initialQueue(),
     meetingDetails: initialQueue(),
+    drawingReturns: initialQueue(),
+    myInspections: initialQueue(),
   });
   const [refreshing, setRefreshing] = useState(false);
   const requestId = useRef(0);
   const validContext = UUID.test(contractId) && UUID.test(projectId);
   const summary = useMemo(() => deriveSiteCommandCenter(data), [data]);
+  const alerts = useMemo(
+    () => deriveSiteAlerts({ ...data, returnedDrawings: data.drawingReturns, myInspections: data.myInspections }),
+    [data],
+  );
 
   const load = useCallback(async () => {
     if (!UUID.test(contractId) || !UUID.test(projectId)) return;
@@ -106,23 +129,38 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
       drawings: initialQueue(),
       reports: initialQueue(),
       meetingDetails: initialQueue(),
+      drawingReturns: initialQueue(),
+      myInspections: initialQueue(),
     });
     const base = `/api/contracts/${encodeURIComponent(contractId)}`;
-    const [inspections, routingRfis, responseRfis, ncrs, drawings, reports, minutes] = await Promise.all([
-      readQueue<Inspection>(`${base}/site-inspections`),
-      readQueue<Rfi>(`${base}/site-rfi-routing-options`),
-      readQueue<Rfi>(`${base}/site-rfi-response-options`),
-      readQueue<Ncr>(`${base}/site-ncrs`),
-      readQueue<Drawing>(`${base}/site-contractor-drawings/review-queue`),
-      readQueue<Report>(`${base}/daily-reports`),
-      readQueue<MeetingSummary>(`${base}/site-meeting-minutes/history`),
-    ]);
+    const [inspections, routingRfis, responseRfis, ncrs, drawings, reports, minutes, drawingOptions, myInspections] =
+      await Promise.all([
+        readQueue<Inspection>(`${base}/site-inspections`),
+        readQueue<Rfi>(`${base}/site-rfi-routing-options`),
+        readQueue<Rfi>(`${base}/site-rfi-response-options`),
+        readQueue<Ncr>(`${base}/site-ncrs`),
+        readQueue<Drawing>(`${base}/site-contractor-drawings/review-queue`),
+        readQueue<Report>(`${base}/daily-reports`),
+        readQueue<MeetingSummary>(`${base}/site-meeting-minutes/history`),
+        readQueue<DrawingReturn>(`${base}/site-contractor-drawing-options`),
+        readQueue<ContractorInspection>(`${base}/site-my-inspection-requests`),
+      ]);
 
     const meetingDetails: Queue<MeetingDetail> =
       minutes.status === "ready" ? { status: "ready", items: minutes.items } : { status: minutes.status, items: [] };
 
     if (currentRequest === requestId.current) {
-      setData({ inspections, routingRfis, responseRfis, ncrs, drawings, reports, meetingDetails });
+      setData({
+        inspections,
+        routingRfis,
+        responseRfis,
+        ncrs,
+        drawings,
+        reports,
+        meetingDetails,
+        drawingReturns: drawingOptions,
+        myInspections,
+      });
       setRefreshing(false);
     }
   }, [contractId, projectId]);
@@ -277,9 +315,14 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
           <p className="text-muted-foreground mt-1 text-sm">{copy.description}</p>
           <p className="text-muted-foreground mt-1 text-xs">{copy.contract.replace("{id}", contractId.slice(0, 8))}</p>
         </div>
-        <Button type="button" variant="outline" onClick={() => void load()} disabled={refreshing}>
-          {refreshing ? copy.refreshing : copy.refresh}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href={`/dashboard/site/report?${context}`}>{copy.openReport}</Link>
+          </Button>
+          <Button type="button" variant="outline" onClick={() => void load()} disabled={refreshing}>
+            {refreshing ? copy.refreshing : copy.refresh}
+          </Button>
+        </div>
       </div>
       {anyUnavailable ? (
         <p role="status" className="text-muted-foreground text-sm">
@@ -336,6 +379,29 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
           );
         })}
       </div>
+      <Card>
+        <CardHeader>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <CardTitle className="text-base">{copy.alertsTitle}</CardTitle>
+              <CardDescription>{copy.alertsDescription}</CardDescription>
+            </div>
+            <Badge variant={alerts.length > 0 ? "default" : "secondary"}>{alerts.length}</Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2">
+          {alerts.length === 0 ? <p className="text-muted-foreground text-sm">{copy.noAlerts}</p> : null}
+          {alerts.slice(0, 10).map((alert) => (
+            <ItemLink
+              key={alert.id}
+              href={`/dashboard/site?${context}${alert.href}`}
+              title={alert.title}
+              detail={`${copy[`alert${alert.category[0].toUpperCase()}${alert.category.slice(1)}` as "alertAssigned" | "alertReturned" | "alertApproved" | "alertOverdue"]} · ${formatDate(alert.date)}`}
+            />
+          ))}
+          {alerts.length > 10 ? <p className="text-muted-foreground text-xs">+{alerts.length - 10}</p> : null}
+        </CardContent>
+      </Card>
       {!anyAccessible && Object.values(data).every((section) => section.status !== "loading") ? (
         <p className="text-muted-foreground text-xs">{copy.accessLimited}</p>
       ) : null}

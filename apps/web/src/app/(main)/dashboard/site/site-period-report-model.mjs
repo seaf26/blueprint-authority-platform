@@ -1,0 +1,85 @@
+const values = (queue) => (queue?.status === "ready" && Array.isArray(queue.items) ? queue.items : []);
+const day = (value) => {
+  const text = typeof value === "string" ? value.slice(0, 10) : "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
+};
+const inRange = (value, startDate, endDate) => {
+  const date = day(value);
+  return date !== null && date >= startDate && date <= endDate;
+};
+const inWindow = (item, fields, startDate, endDate) =>
+  fields.some((field) => inRange(item?.[field], startDate, endDate));
+const textList = (value) =>
+  Array.isArray(value) ? value.filter((entry) => typeof entry === "string" && entry.trim()) : [];
+
+export function deriveSitePeriodReport(data, startDate, endDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || startDate > endDate)
+    return {
+      invalidRange: true,
+      unavailableSections: [],
+      progressReports: [],
+      completedActivities: [],
+      issues: [],
+      inspections: [],
+      actions: [],
+      drawings: [],
+      rfis: [],
+      supportingFiles: [],
+    };
+
+  const progressReports = values(data.reports)
+    .filter((report) => inRange(report.reportDate, startDate, endDate))
+    .map((report) => ({ ...report, content: report.detail?.content ?? null }));
+  const completedActivities = progressReports.flatMap((report) => textList(report.content?.completedActivities));
+  const issues = [
+    ...progressReports.flatMap((report) => [...textList(report.content?.issues), ...textList(report.content?.delays)]),
+    ...values(data.ncrs)
+      .filter((item) => inWindow(item, ["issuedAt"], startDate, endDate))
+      .map((item) => item.description),
+    ...values(data.routingRfis)
+      .filter((item) => inWindow(item, ["submittedAt"], startDate, endDate))
+      .map((item) => item.subject),
+    ...values(data.responseRfis)
+      .filter((item) => inWindow(item, ["submittedAt"], startDate, endDate))
+      .map((item) => item.subject),
+  ];
+  const inspections = values(data.inspections).filter((item) =>
+    inWindow(item, ["submitted_at", "due_at"], startDate, endDate),
+  );
+  const actions = values(data.meetingDetails).flatMap((meeting) =>
+    (Array.isArray(meeting.openActions) ? meeting.openActions : [])
+      .filter(
+        (action) => inRange(action.dueDate, startDate, endDate) || inRange(meeting.meetingDate, startDate, endDate),
+      )
+      .map((action) => ({ ...action, meeting })),
+  );
+  const drawings = values(data.drawings).filter((item) => inWindow(item, ["submittedAt"], startDate, endDate));
+  const rfis = [
+    ...values(data.routingRfis).filter((item) => inWindow(item, ["submittedAt"], startDate, endDate)),
+    ...values(data.responseRfis).filter((item) => inWindow(item, ["submittedAt"], startDate, endDate)),
+  ];
+  const supportingFiles = progressReports.flatMap((report) =>
+    textList(report.content?.photoFileVersionIds).map((fileVersionId) => ({
+      reportId: report.ref.recordId,
+      fileVersionId,
+    })),
+  );
+  const unavailableSections = Object.entries(data)
+    .filter(([, result]) => result?.status !== "ready")
+    .map(([name]) => name);
+
+  return {
+    invalidRange: false,
+    startDate,
+    endDate,
+    progressReports,
+    completedActivities,
+    issues,
+    inspections,
+    actions,
+    drawings,
+    rfis,
+    supportingFiles,
+    unavailableSections,
+  };
+}
