@@ -4,12 +4,24 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from "react"
 
 import Link from "next/link";
 
+import { XIcon } from "lucide-react";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 
 type SiteTeamChange = {
   id: string;
@@ -36,11 +48,44 @@ type QueueResponse = {
   capabilities?: { canRequest: boolean; canReview: boolean };
 };
 type Props = { contractId: string };
+type CvPreview = {
+  changeId: string;
+  name: string;
+  status: "loading" | "ready" | "unsupported" | "error";
+  url?: string;
+};
+type SiteTeamCopy = (typeof dashboardMessages)[DashboardLocale]["siteTeam"];
 
 function stateVariant(state: string): "default" | "destructive" | "secondary" {
   if (state === "approved") return "default";
   if (state === "rejected") return "destructive";
   return "secondary";
+}
+
+function stateLabel(state: string, copy: SiteTeamCopy) {
+  switch (state) {
+    case "pending":
+      return copy.statePending;
+    case "approved":
+      return copy.stateApproved;
+    case "rejected":
+      return copy.stateRejected;
+    default:
+      return state;
+  }
+}
+
+function previewDescription(status: CvPreview["status"] | undefined, copy: SiteTeamCopy) {
+  switch (status) {
+    case "loading":
+      return copy.previewLoading;
+    case "unsupported":
+      return copy.previewUnsupported;
+    case "error":
+      return copy.previewError;
+    default:
+      return copy.privateFile;
+  }
 }
 
 function csrfToken(): string | null {
@@ -56,7 +101,8 @@ function csrfToken(): string | null {
   }
 }
 
-export function SiteTeamWorkspace({ contractId }: Props) {
+export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: DashboardLocale }) {
+  const copy = dashboardMessages[locale].siteTeam;
   const [state, setState] = useState<"loading" | "ready" | "hidden" | "unavailable">("loading");
   const [items, setItems] = useState<SiteTeamChange[]>([]);
   const [capabilities, setCapabilities] = useState({ canRequest: false, canReview: false });
@@ -67,6 +113,9 @@ export function SiteTeamWorkspace({ contractId }: Props) {
   const [reviewReasons, setReviewReasons] = useState<Record<string, string>>({});
   const [pendingId, setPendingId] = useState("");
   const [message, setMessage] = useState("");
+  const [cvPreview, setCvPreview] = useState<CvPreview | null>(null);
+  const previewUrl = useRef<string | null>(null);
+  const previewRequest = useRef(0);
   const attempt = useRef<{
     fingerprint: string;
     memberId: string;
@@ -94,12 +143,62 @@ export function SiteTeamWorkspace({ contractId }: Props) {
     void refresh();
   }, [refresh]);
 
+  useEffect(
+    () => () => {
+      if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    },
+    [],
+  );
+
+  function closePreview() {
+    previewRequest.current += 1;
+    if (previewUrl.current) {
+      URL.revokeObjectURL(previewUrl.current);
+      previewUrl.current = null;
+    }
+    setCvPreview(null);
+  }
+
+  async function openCvPreview(item: SiteTeamChange) {
+    closePreview();
+    const requestId = previewRequest.current;
+    setCvPreview({ changeId: item.id, name: item.name, status: "loading" });
+    try {
+      const response = await fetch(
+        `/api/contracts/${encodeURIComponent(contractId)}/site-team-changes/${encodeURIComponent(item.id)}/cv`,
+        { cache: "no-store", credentials: "same-origin" },
+      );
+      if (
+        !response.ok ||
+        response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" ||
+        !response.headers.get("cache-control")?.includes("no-store")
+      ) {
+        throw new Error("CV preview request failed");
+      }
+      const file = await response.blob();
+      if (requestId !== previewRequest.current) return;
+      if (file.size > 20 * 1024 * 1024 || file.type !== "application/pdf") {
+        setCvPreview({ changeId: item.id, name: item.name, status: "unsupported" });
+        return;
+      }
+      const bytes = await file.slice(0, 5).text();
+      if (bytes !== "%PDF-") {
+        setCvPreview({ changeId: item.id, name: item.name, status: "unsupported" });
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      previewUrl.current = url;
+      setCvPreview({ changeId: item.id, name: item.name, status: "ready", url });
+    } catch {
+      if (requestId === previewRequest.current) setCvPreview({ changeId: item.id, name: item.name, status: "error" });
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!file || !name.trim() || !role.trim() || !reason.trim())
-      return setMessage("Complete the person details and attach their CV.");
+    if (!file || !name.trim() || !role.trim() || !reason.trim()) return setMessage(copy.completeDetails);
     const csrf = csrfToken();
-    if (!csrf) return setMessage("Refresh the page to restore the secure session.");
+    if (!csrf) return setMessage(copy.refreshSession);
     const fingerprint = JSON.stringify([
       name.trim(),
       role.trim(),
@@ -138,11 +237,7 @@ export function SiteTeamWorkspace({ contractId }: Props) {
         !uploadBody.data?.cv_file_version_id ||
         !uploadBody.data.cv_version
       ) {
-        setMessage(
-          uploaded.status === 409
-            ? "This CV upload already exists. Start again with a new member record."
-            : "The CV was not confirmed as stored. Retry the upload.",
-        );
+        setMessage(uploaded.status === 409 ? copy.uploadConflict : copy.uploadFailed);
         return;
       }
       const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-team-changes`, {
@@ -161,11 +256,7 @@ export function SiteTeamWorkspace({ contractId }: Props) {
       });
       const body = (await response.json().catch(() => null)) as { status?: string } | null;
       if (!response.ok || body?.status !== "created") {
-        setMessage(
-          response.status === 409
-            ? "The request conflicted with a current version. Refresh and review the queue."
-            : "The team request was not confirmed. The uploaded CV remains safely stored.",
-        );
+        setMessage(response.status === 409 ? copy.requestConflict : copy.requestNotConfirmed);
         return;
       }
       attempt.current = null;
@@ -173,10 +264,10 @@ export function SiteTeamWorkspace({ contractId }: Props) {
       setRole("");
       setReason("");
       setFile(null);
-      setMessage("Team member submitted for Consultant review.");
+      setMessage(copy.submitted);
       await refresh();
     } catch {
-      setMessage("The request result is not confirmed. Refresh the queue before retrying.");
+      setMessage(copy.resultUnconfirmed);
     } finally {
       setPendingId("");
     }
@@ -184,9 +275,9 @@ export function SiteTeamWorkspace({ contractId }: Props) {
 
   async function review(item: SiteTeamChange, decision: "approved" | "rejected") {
     const reasonText = reviewReasons[item.id]?.trim() ?? "";
-    if (!reasonText) return setMessage("Enter a review reason before recording the decision.");
+    if (!reasonText) return setMessage(copy.reviewReasonRequired);
     const csrf = csrfToken();
-    if (!csrf) return setMessage("Refresh the page to restore the secure session.");
+    if (!csrf) return setMessage(copy.refreshSession);
     setPendingId(item.id);
     setMessage("");
     try {
@@ -203,41 +294,70 @@ export function SiteTeamWorkspace({ contractId }: Props) {
       });
       const body = (await response.json().catch(() => null)) as { status?: string } | null;
       if (!response.ok || body?.status !== "recorded") {
-        setMessage(
-          response.status === 409
-            ? "This request changed before review. Refresh and check its current state."
-            : "The review decision was not confirmed.",
-        );
+        setMessage(response.status === 409 ? copy.stale : copy.reviewFailed);
         return;
       }
-      setMessage(`Decision ${decision} recorded.`);
+      setMessage(
+        interpolate(copy.decisionRecorded, {
+          decision: decision === "approved" ? copy.stateApproved : copy.stateRejected,
+        }),
+      );
       await refresh();
     } catch {
-      setMessage("The review result is not confirmed. Refresh before retrying.");
+      setMessage(copy.resultUnconfirmed);
     } finally {
       setPendingId("");
     }
   }
 
-  if (state === "hidden") return <p role="status">This Contract is unavailable for your current account.</p>;
-  if (state === "loading") return <p role="status">Loading current contract team requests…</p>;
-  if (state === "unavailable") return <p role="status">Team requests could not be loaded. Refresh to try again.</p>;
+  if (state === "hidden") return <p role="status">{copy.unavailableContract}</p>;
+  if (state === "loading") return <p role="status">{copy.loading}</p>;
+  if (state === "unavailable") return <p role="status">{copy.unavailable}</p>;
+
+  function renderPreview() {
+    if (cvPreview?.status === "ready" && cvPreview.url) {
+      return (
+        <iframe
+          title={interpolate(copy.previewTitle, { name: cvPreview.name })}
+          src={cvPreview.url}
+          className="h-full min-h-0 w-full rounded-md border"
+        />
+      );
+    }
+    if (cvPreview?.status === "loading") {
+      return (
+        <div role="status" className="text-muted-foreground grid place-items-center rounded-md border">
+          {copy.previewLoading}
+        </div>
+      );
+    }
+    return (
+      <div className="text-muted-foreground grid place-items-center rounded-md border p-6 text-center">
+        {cvPreview ? (
+          <Link
+            className="underline underline-offset-4"
+            href={`/api/contracts/${encodeURIComponent(contractId)}/site-team-changes/${encodeURIComponent(cvPreview.changeId)}/cv`}
+            download
+          >
+            {copy.secureFile}
+          </Link>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">
       {capabilities.canRequest ? (
         <Card>
           <CardHeader>
-            <CardTitle>Propose a team member</CardTitle>
-            <CardDescription>
-              Submit a named person, role, reason, and CV for Consultant review. This screen proposes additions;
-              replacement requests need a verified current team roster.
-            </CardDescription>
+            <CardTitle>{copy.proposeTitle}</CardTitle>
+            <CardDescription>{copy.proposeDescription}</CardDescription>
           </CardHeader>
           <CardContent>
             <form className="grid gap-4 md:grid-cols-2" onSubmit={submit}>
               <div className="space-y-2">
-                <Label htmlFor="team-member-name">Full name</Label>
+                <Label htmlFor="team-member-name">{copy.name}</Label>
                 <Input
                   id="team-member-name"
                   autoComplete="name"
@@ -247,11 +367,11 @@ export function SiteTeamWorkspace({ contractId }: Props) {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="team-member-role">Proposed role</Label>
+                <Label htmlFor="team-member-role">{copy.role}</Label>
                 <Input id="team-member-role" value={role} onChange={(event) => setRole(event.target.value)} required />
               </div>
               <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="team-member-reason">Request reason</Label>
+                <Label htmlFor="team-member-reason">{copy.reason}</Label>
                 <Textarea
                   id="team-member-reason"
                   value={reason}
@@ -260,19 +380,17 @@ export function SiteTeamWorkspace({ contractId }: Props) {
                 />
               </div>
               <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="team-member-cv">CV document</Label>
+                <Label htmlFor="team-member-cv">{copy.cv}</Label>
                 <Input
                   id="team-member-cv"
                   type="file"
                   onChange={(event) => setFile(event.target.files?.[0] ?? null)}
                   required
                 />
-                <p className="text-muted-foreground text-sm">
-                  The private file is pinned to this person and Contract version.
-                </p>
+                <p className="text-muted-foreground text-sm">{copy.privateFile}</p>
               </div>
               <Button type="submit" disabled={pendingId === "new"} className="md:col-span-2 md:justify-self-start">
-                {pendingId === "new" ? "Submitting…" : "Submit for review"}
+                {pendingId === "new" ? copy.submitting : copy.submit}
               </Button>
             </form>
           </CardContent>
@@ -280,12 +398,13 @@ export function SiteTeamWorkspace({ contractId }: Props) {
       ) : null}
       <section className="flex flex-col gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Proposed team members</h2>
-          <p className="text-muted-foreground text-sm">Requests and latest Consultant decisions for this Contract.</p>
+          <h2 className="text-lg font-semibold">{copy.requestsTitle}</h2>
+          <p className="text-muted-foreground text-sm">{copy.requestsDescription}</p>
+          <p className="text-muted-foreground text-sm">{copy.commencementGate}</p>
         </div>
         {items.length === 0 ? (
           <Card>
-            <CardContent className="pt-6 text-sm">No team change requests have been recorded.</CardContent>
+            <CardContent className="pt-6 text-sm">{copy.noRequests}</CardContent>
           </Card>
         ) : (
           items.map((item) => (
@@ -294,27 +413,23 @@ export function SiteTeamWorkspace({ contractId }: Props) {
                 <div className="space-y-1">
                   <CardTitle className="text-base">{item.name}</CardTitle>
                   <CardDescription>
-                    {item.role} · {item.change_type} · CV version {item.cv_version}
+                    {item.role} · {item.change_type === "replacement" ? copy.changeReplacement : copy.changeAddition} ·{" "}
+                    {interpolate(copy.cvVersion, { version: item.cv_version })}
                   </CardDescription>
                 </div>
-                <Badge variant={stateVariant(item.state)}>{item.state}</Badge>
+                <Badge variant={stateVariant(item.state)}>{stateLabel(item.state, copy)}</Badge>
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-sm">{item.reason}</p>
                 {capabilities.canReview ? (
                   <div className="flex flex-wrap items-center gap-3">
-                    <Button asChild variant="outline">
-                      <Link
-                        href={`/api/contracts/${encodeURIComponent(contractId)}/site-team-changes/${encodeURIComponent(item.id)}/cv`}
-                        target="_blank"
-                      >
-                        Open CV
-                      </Link>
+                    <Button variant="outline" onClick={() => void openCvPreview(item)}>
+                      {copy.previewCv}
                     </Button>
                     {item.state === "pending" ? (
                       <>
                         <div className="min-w-56 flex-1 space-y-2">
-                          <Label htmlFor={`review-reason-${item.id}`}>Review reason</Label>
+                          <Label htmlFor={`review-reason-${item.id}`}>{copy.reviewReason}</Label>
                           <Input
                             id={`review-reason-${item.id}`}
                             value={reviewReasons[item.id] ?? ""}
@@ -324,21 +439,23 @@ export function SiteTeamWorkspace({ contractId }: Props) {
                           />
                         </div>
                         <Button disabled={pendingId === item.id} onClick={() => void review(item, "approved")}>
-                          Approve
+                          {copy.approve}
                         </Button>
                         <Button
                           variant="destructive"
                           disabled={pendingId === item.id}
                           onClick={() => void review(item, "rejected")}
                         >
-                          Reject
+                          {copy.reject}
                         </Button>
                       </>
                     ) : null}
                   </div>
                 ) : null}
                 {item.review_reason ? (
-                  <p className="text-muted-foreground text-sm">Consultant review: {item.review_reason}</p>
+                  <p className="text-muted-foreground text-sm">
+                    {interpolate(copy.consultantReview, { reason: item.review_reason })}
+                  </p>
                 ) : null}
               </CardContent>
             </Card>
@@ -346,10 +463,37 @@ export function SiteTeamWorkspace({ contractId }: Props) {
         )}
       </section>
       {message ? (
-        <p role="status" className="text-sm">
+        <p role="status" aria-live="polite" className="text-sm">
           {message}
         </p>
       ) : null}
+      <Dialog open={cvPreview !== null} onOpenChange={(open) => !open && closePreview()}>
+        <DialogContent
+          lang={locale}
+          dir={locale === "ar" ? "rtl" : "ltr"}
+          className="grid h-[min(88vh,900px)] w-full grid-rows-[auto_1fr] sm:max-w-5xl"
+          showCloseButton={false}
+        >
+          <DialogClose asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="absolute end-2 top-2"
+              aria-label={copy.closePreview}
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
+          </DialogClose>
+          <DialogHeader>
+            <DialogTitle>
+              {cvPreview ? interpolate(copy.previewTitle, { name: cvPreview.name }) : copy.previewCv}
+            </DialogTitle>
+            <DialogDescription>{previewDescription(cvPreview?.status, copy)}</DialogDescription>
+          </DialogHeader>
+          {renderPreview()}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
