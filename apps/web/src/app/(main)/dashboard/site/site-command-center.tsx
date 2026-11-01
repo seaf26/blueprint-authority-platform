@@ -131,25 +131,40 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
   });
   const [notificationCategory, setNotificationCategory] = useState<"all" | SiteNotification["category"]>("all");
   const requestId = useRef(0);
+  const inboxRequestId = useRef(0);
+  const inboxScopeRef = useRef(contractId);
+  inboxScopeRef.current = contractId;
   const validContext = UUID.test(contractId) && UUID.test(projectId);
   const summary = useMemo(() => deriveSiteCommandCenter(data), [data]);
 
   const refreshInbox = useCallback(async () => {
-    if (!UUID.test(contractId)) return;
+    const inboxScope = contractId;
+    if (!UUID.test(inboxScope) || inboxScope !== inboxScopeRef.current) return;
+    const currentInboxRequest = ++inboxRequestId.current;
     try {
-      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-notifications`, {
+      const response = await fetch(`/api/contracts/${encodeURIComponent(inboxScope)}/site-notifications`, {
         cache: "no-store",
       });
       const payload = await response.json().catch(() => null);
+      if (currentInboxRequest !== inboxRequestId.current || inboxScope !== inboxScopeRef.current) return;
       if (
         !response.ok ||
         payload?.status !== "ready" ||
         !Array.isArray(payload.items) ||
         !Number.isInteger(payload.unreadCount)
       ) {
+        if (response.status === 401 || response.status === 404 || response.status === 403) {
+          setInbox((current) => ({
+            ...current,
+            status: "inaccessible",
+            items: [],
+            unreadCount: 0,
+          }));
+          return;
+        }
         setInbox((current) => ({
           ...current,
-          status: response.status === 403 || response.status === 404 ? "inaccessible" : "unavailable",
+          status: "unavailable",
         }));
         return;
       }
@@ -160,6 +175,7 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
         mutedCategories: Array.isArray(payload.mutedCategories) ? payload.mutedCategories : [],
       });
     } catch {
+      if (currentInboxRequest !== inboxRequestId.current || inboxScope !== inboxScopeRef.current) return;
       setInbox((current) => ({ ...current, status: "unavailable" }));
     }
   }, [contractId]);
@@ -173,10 +189,13 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
   };
 
   useEffect(() => {
+    const inboxScope = contractId;
+    inboxRequestId.current += 1;
     setInbox({ status: "loading", items: [], unreadCount: 0, mutedCategories: [] });
     void refreshInbox();
     const stream = new EventSource(`/api/contracts/${encodeURIComponent(contractId)}/site-notifications/stream`);
     stream.addEventListener("inbox", (event) => {
+      if (inboxScope !== inboxScopeRef.current) return;
       try {
         const payload = JSON.parse(event.data) as Partial<NotificationInbox>;
         const unreadCount = payload.unreadCount;
@@ -195,9 +214,13 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
     });
     stream.addEventListener("access-revoked", () => {
       stream.close();
+      if (inboxScope !== inboxScopeRef.current) return;
       setInbox((current) => ({ ...current, status: "inaccessible", items: [], unreadCount: 0 }));
     });
-    return () => stream.close();
+    return () => {
+      inboxRequestId.current += 1;
+      stream.close();
+    };
   }, [contractId, refreshInbox]);
 
   const load = useCallback(async () => {

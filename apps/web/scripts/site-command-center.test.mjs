@@ -165,3 +165,24 @@ test("mounts a localized contract-scoped command center above the existing linke
   assert.match(locale, /siteCommandCenter:\s*\{[\s\S]*?title: "Site command center"/);
   assert.match(locale, /siteCommandCenter:\s*\{[\s\S]*?title: "مركز متابعة الموقع"/);
 });
+
+test("keeps the notification inbox scoped to the current contract after late reads and access loss", () => {
+  const source = readFileSync(
+    new URL("../src/app/(main)/dashboard/site/site-command-center.tsx", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(source, /const inboxRequestId = useRef\(0\);/);
+  assert.match(source, /const inboxScopeRef = useRef\(contractId\);/);
+  assert.match(source, /inboxScopeRef\.current = contractId;/);
+  assert.match(
+    source,
+    /const inboxScope = contractId;[\s\S]{0,300}const currentInboxRequest = \+\+inboxRequestId\.current;/,
+  );
+  assert.match(
+    source,
+    /if \(currentInboxRequest !== inboxRequestId\.current \|\| inboxScope !== inboxScopeRef\.current\) return;/,
+  );
+  assert.match(source, /response\.status === 401 \|\| response\.status === 404/);
+  assert.match(source, /status: "inaccessible",\s*items: \[\],\s*unreadCount: 0,[\s\S]{0,160}status: "unavailable"/);
+});

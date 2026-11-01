@@ -1,5 +1,16 @@
 # Tasks
 
+### SITE-NOTIFICATION-SCOPE-STALE-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** prevent Site notification inbox items from crossing Contract scopes or remaining visible after confirmed loss of read access.
+- **Owned files:** `apps/web/src/app/(main)/dashboard/site/site-command-center.tsx` and `apps/web/scripts/site-command-center.test.mjs`.
+- **Contract:** keep the existing session-scoped inbox API, SSE and notification behavior. Ignore superseded responses; clear items/unread count for current 401/404 access outcomes; keep transient failures distinct from an empty inbox. No API/policy change.
+- **Checks:** focused inbox regressions (RED then GREEN), changed-file Biome, Web typecheck/build, and `git diff --check`.
+- **Base:** `ef50f7840c87fe8c206afe8d5f18d57a073e23bc`.
+- **Results:** from apps/web, `node --test scripts/site-command-center.test.mjs` passed 6/6; changed-file Biome, `npm run typecheck`, and `npm run test:foundation` passed (165/165); repository `git diff --check` passed. Fresh independent review passed with no fixes.
+- **Build limitation:** `npm run build` remains unavailable because an unrelated active project build holds the Next `.next/lock`; that process was not interrupted.
+- The focused regression checks guard wiring rather than mounting React to simulate a delayed response. Existing SSE and EN/AR states were preserved. No API or workflow policy changed; owner review remains pending.
+
 ### SITE-REPORT-CONTEXT-STALE-01 local checkpoint (2026-11-02; owner review pending)
 
 - **Goal:** prevent a Site period report from showing data belonging to a previous project/Contract when context changes or overlapping reads resolve out of order.
