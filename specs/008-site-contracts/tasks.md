@@ -1,5 +1,15 @@
 # Tasks
 
+### SITE-CORRECTION-RESUBMISSION-I18N-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** localize the Contractor correction-resubmission form in English and Arabic.
+- **Owned files:** the resubmission form, inspection detail page, dashboard locale dictionary, and its focused Web regression.
+- **Contract:** preserve the existing server-derived capability gate, request payload, authorization, retry semantics, and file evidence flow. Use existing locale/RTL behavior; no API/workflow change.
+- **Checks:** focused form regression, changed-file Biome, Web typecheck, and `git diff --check`.
+- **Base:** `9d4182f`.
+- **Results:** `node --test scripts/site-correction-resubmission-form.test.mjs` passed 4/4; changed-file Biome, `npm run typecheck`, and `git diff --check` passed. Fresh independent review confirmed EN/AR labels and RTL direction and found no changes to the capability gate, auth, payload, retry, or upload behavior.
+- The production build remains blocked because Turbopack cannot bind a local port in this environment. No authenticated browser walkthrough was performed; owner review remains pending.
+
 ### SITE-REPORT-RFI-NAV-01 local checkpoint (2026-11-02; owner review pending)
 
 - **Goal:** link each period-report RFI to the correct existing routing or response queue item.

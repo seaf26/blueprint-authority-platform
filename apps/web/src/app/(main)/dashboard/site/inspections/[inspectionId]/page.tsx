@@ -277,8 +277,10 @@ export default async function Page({
           {correctionFollowUp?.canResubmit ? (
             <SiteCorrectionResubmissionForm
               businessVersion={correctionFollowUp.ref.businessVersion}
+              copy={copy}
               contractId={contractId}
               inspectionId={correctionFollowUp.ref.recordId}
+              locale={locale}
             />
           ) : null}
           {item.claim && item.state === "claimed" && !item.decision ? (
