@@ -86,7 +86,9 @@ import {
   loadTenderSetupWorkFields,
   loadTenderTechnicalRecommendation,
   loadTenderTechnicalReview,
+  markAllSiteNotificationsRead as markAllSiteNotificationsReadResult,
   markSiteNotificationRead as markSiteNotificationReadResult,
+  openSiteNotificationStream,
   publishTenderAddendum as publishTenderAddendumCommand,
   publishTenderPackage as publishTenderPackageCommand,
   raiseManualSiteNcr as raiseManualSiteNcrCommand,
@@ -117,6 +119,7 @@ import {
   submitTenderCommitteeClarificationResponse as submitTenderCommitteeClarificationResponseCommand,
   submitTenderPrequalification as submitTenderPrequalificationCommand,
   submitTenderSetupCommand,
+  updateSiteNotificationPreferences as updateSiteNotificationPreferencesResult,
   uploadContractSiteHandoverAttachment as uploadContractSiteHandoverAttachmentCommand,
   uploadDailyProgressReportPhoto as uploadDailyProgressReportPhotoCommand,
   uploadGradeDSiteNcrResponseEvidence as uploadGradeDSiteNcrResponseEvidenceCommand,
@@ -3279,6 +3282,32 @@ export async function siteNotifications(handle: string, contractId: string) {
   );
 }
 
+export async function siteNotificationStream(handle: string, contractId: string): Promise<Response | null> {
+  const result = await openSiteNotificationStream(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteNotificationStream: (token, contract) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(contract)}/site/notifications/stream`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "text/event-stream", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+  );
+  return result.status === "response" && result.response.ok && result.response.body ? result.response : null;
+}
+
 export async function markSiteNotificationRead(handle: string, contractId: string, notificationId: string) {
   return markSiteNotificationReadResult(
     handle,
@@ -3307,6 +3336,67 @@ export async function markSiteNotificationRead(handle: string, contractId: strin
     },
     contractId,
     notificationId,
+  );
+}
+
+export async function markAllSiteNotificationsRead(handle: string, contractId: string) {
+  return markAllSiteNotificationsReadResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestMarkAllSiteNotificationsRead: (token, contract) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(contract)}/site/notifications/commands:read-all`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: "{}",
+          },
+        ),
+    },
+    contractId,
+  );
+}
+
+export async function updateSiteNotificationPreferences(handle: string, contractId: string, mutedCategories: string[]) {
+  return updateSiteNotificationPreferencesResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestUpdateSiteNotificationPreferences: (token, contract, categories) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(contract)}/site/notification-preferences`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "PUT",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ mutedCategories: categories }),
+          },
+        ),
+    },
+    contractId,
+    mutedCategories,
   );
 }
 

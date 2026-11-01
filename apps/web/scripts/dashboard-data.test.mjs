@@ -44,11 +44,10 @@ import {
   loadProjectDetails,
   loadProjectDocuments,
   loadSiteDailyProgressReports,
-  loadSiteNotifications,
-  markSiteNotificationRead,
   loadSiteInspection,
   loadSiteInspectionSubmissionOptions,
   loadSiteMeetingMinutesHistory,
+  loadSiteNotifications,
   loadSiteRfiHistory,
   loadSiteRfiResponseOptions,
   loadSiteRfiRoutingOptions,
@@ -64,6 +63,8 @@ import {
   loadTenderSetupWorkFields,
   loadTenderTechnicalRecommendation,
   loadTenderTechnicalReview,
+  markAllSiteNotificationsRead,
+  markSiteNotificationRead,
   publishTenderAddendum,
   publishTenderPackage,
   recordTenderTechnicalAssessment,
@@ -90,6 +91,7 @@ import {
   submitTenderCommitteeClarificationResponse,
   submitTenderPrequalification,
   submitTenderSetupCommand,
+  updateSiteNotificationPreferences,
   uploadContractSiteHandoverAttachment,
   uploadDailyProgressReportPhoto,
   uploadGradeDSiteNcrResponseEvidence,
@@ -897,14 +899,18 @@ test("Site notification inbox validates the current account projection and ackno
       return projectsResponse(200, {
         data: {
           unreadCount: 1,
-          items: [{
-            id: notificationId,
-            category: "assigned",
-            title: "Review an RFI",
-            targetPath: "/dashboard/site?projectId=00000000-0000-4000-8000-000000000373&contractId=00000000-0000-4000-8000-000000000371#site-rfi-response-00000000-0000-4000-8000-000000000374",
-            readAt: null,
-            occurredAt: "2026-11-01T10:00:00.000Z",
-          }],
+          mutedCategories: [],
+          items: [
+            {
+              id: notificationId,
+              category: "assigned",
+              title: "Review an RFI",
+              targetPath:
+                "/dashboard/site?projectId=00000000-0000-4000-8000-000000000373&contractId=00000000-0000-4000-8000-000000000371#site-rfi-response-00000000-0000-4000-8000-000000000374",
+              readAt: null,
+              occurredAt: "2026-11-01T10:00:00.000Z",
+            },
+          ],
         },
       });
     },
@@ -919,8 +925,100 @@ test("Site notification inbox validates the current account projection and ackno
   assert.equal(inbox.status, "ready");
   assert.equal(inbox.unreadCount, 1);
   assert.equal(inbox.items[0].id, notificationId);
-  assert.deepEqual(await markSiteNotificationRead("opaque-session", dependencies, contractId, notificationId), { status: "ready" });
+  assert.deepEqual(await markSiteNotificationRead("opaque-session", dependencies, contractId, notificationId), {
+    status: "ready",
+  });
   assert.deepEqual(await loadSiteNotifications("opaque-session", dependencies, "invalid"), { status: "inaccessible" });
+});
+
+test("Site notification controls require one exact contract and preserve category mute choices", async () => {
+  const contractId = "00000000-0000-4000-8000-000000000371";
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestMarkAllSiteNotificationsRead: async (token, contract) => {
+      assert.equal(token, "server-access-token");
+      assert.equal(contract, contractId);
+      return projectsResponse(200, { data: { status: "read", changedCount: 2 } });
+    },
+    requestUpdateSiteNotificationPreferences: async (token, contract, categories) => {
+      assert.equal(token, "server-access-token");
+      assert.equal(contract, contractId);
+      assert.deepEqual(categories, ["overdue", "returned"]);
+      return projectsResponse(200, { data: { mutedCategories: ["overdue", "returned"] } });
+    },
+  };
+  assert.deepEqual(await markAllSiteNotificationsRead("opaque-session", dependencies, contractId), {
+    status: "ready",
+    changedCount: 2,
+  });
+  assert.deepEqual(
+    await updateSiteNotificationPreferences("opaque-session", dependencies, contractId, ["overdue", "returned"]),
+    { status: "ready", mutedCategories: ["overdue", "returned"] },
+  );
+  assert.deepEqual(await updateSiteNotificationPreferences("opaque-session", dependencies, contractId, ["bad"]), {
+    status: "inaccessible",
+  });
+});
+
+test("Site notification stream refreshes expired credentials before connecting", async () => {
+  const { openSiteNotificationStream } = await import("../src/server/auth/dashboard-data.mjs");
+  const events = [];
+  const result = await openSiteNotificationStream(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session({ access_token_expires_at: "2029-01-01T00:00:10.000Z" }),
+      refreshTokens: async (token) => {
+        events.push(["refresh", token]);
+        return { access_token: "fresh-access-token", refresh_token: "fresh-refresh-token", expires_in: 300 };
+      },
+      rotateSession: async (handle, expected, tokens) => {
+        events.push(["rotate", handle, expected, tokens.access_token]);
+        return true;
+      },
+      requestSiteNotificationStream: async (token, contract) => {
+        events.push(["stream", token, contract]);
+        return new Response("event: inbox\\ndata: {}\\n\\n", { status: token === "fresh-access-token" ? 200 : 401 });
+      },
+      now: () => Date.parse("2029-01-01T00:00:00.000Z"),
+    },
+    "00000000-0000-4000-8000-000000000900",
+  );
+
+  assert.equal(result.status, "response");
+  assert.deepEqual(events, [
+    ["refresh", "server-refresh-token"],
+    ["rotate", "opaque-session", "server-refresh-token", "fresh-access-token"],
+    ["stream", "fresh-access-token", "00000000-0000-4000-8000-000000000900"],
+  ]);
+  assert.equal(await result.response.text(), "event: inbox\\ndata: {}\\n\\n");
+});
+
+test("Site notification stream retries once when the API rejects the current token", async () => {
+  const { openSiteNotificationStream } = await import("../src/server/auth/dashboard-data.mjs");
+  const tokens = [];
+  const result = await openSiteNotificationStream(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => ({
+        access_token: "retry-access-token",
+        refresh_token: "retry-refresh-token",
+        expires_in: 300,
+      }),
+      rotateSession: async () => true,
+      requestSiteNotificationStream: async (token) => {
+        tokens.push(token);
+        return new Response("event: inbox\\ndata: {}\\n\\n", { status: token === "server-access-token" ? 401 : 200 });
+      },
+    },
+    "00000000-0000-4000-8000-000000000900",
+  );
+
+  assert.equal(result.status, "response");
+  assert.deepEqual(tokens, ["server-access-token", "retry-access-token"]);
+  assert.equal(await result.response.text(), "event: inbox\\ndata: {}\\n\\n");
 });
 
 test("Grade C correction evidence download is bound to its parent and exact private file version", async () => {

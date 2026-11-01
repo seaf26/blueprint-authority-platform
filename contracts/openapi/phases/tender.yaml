@@ -180,6 +180,24 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/tenders/my-technical-review-tenders:
+    get:
+      operationId: listMyTenderTechnicalReviews
+      summary: List published Tenders available to the current technical evaluator.
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Current technical evaluator's authorized Tender list and response metadata. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/tenders/opportunities:
+    get:
+      operationId: listTenderOpportunities
+      summary: List Tender opportunities currently available to the authenticated Contractor company.
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Current company-scoped opportunities and response metadata. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /api/v1/tenders/my-registrations:
     get:
       operationId: listMyTenderPrequalificationRegistrations
@@ -477,6 +495,89 @@ paths:
       security: [{ BearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/TenderId' }]
       responses: { '200': { description: Technical review workspace. }, '401': { $ref: '#/components/responses/Unauthenticated' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/TenderNotFound' }, '503': { $ref: '#/components/responses/SourceUnavailable' } }
+  /api/v1/tenders/{tenderId}/technical-recommendations:
+    get:
+      operationId: readTenderTechnicalRecommendation
+      summary: Read the current technical recommendation for an exact Tender.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }]
+      responses:
+        '200': { description: 'Current recommendation, decision state, and version metadata.' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/TenderNotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+    post:
+      operationId: createTenderTechnicalRecommendation
+      summary: Submit a version-bound technical recommendation for an exact Tender.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [package_version, configuration_version, items]
+              properties:
+                package_version: { type: integer, minimum: 1 }
+                configuration_version: { type: integer, minimum: 1 }
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [bid_id, bid_version, assessment_id, assessment_version, position, disposition, rationale]
+                    properties:
+                      bid_id: { type: string, format: uuid }
+                      bid_version: { type: integer, minimum: 1 }
+                      assessment_id: { type: string, format: uuid }
+                      assessment_version: { type: integer, minimum: 1 }
+                      position: { type: integer, minimum: 1 }
+                      disposition: { type: string, enum: [preferred, alternative, clarification_required] }
+                      rationale: { type: string, minLength: 1, maxLength: 4000 }
+                    additionalProperties: false
+              additionalProperties: false
+      responses:
+        '201': { description: Technical recommendation recorded. }
+        '200': { description: Identical idempotent replay. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/TenderNotFound' }
+        '409': { description: Conflicting retry or current recommendation state prevents submission. }
+        '422': { description: Invalid recommendation input or source references. }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/tenders/{tenderId}/technical-recommendations/{recommendationId}/decision:
+    post:
+      operationId: decideTenderTechnicalRecommendation
+      summary: Record the authorized decision for an exact technical recommendation.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/TenderId' }
+        - { name: recommendationId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [package_version, configuration_version, decision, rationale]
+              properties:
+                package_version: { type: integer, minimum: 1 }
+                configuration_version: { type: integer, minimum: 1 }
+                decision: { type: string, enum: [approved, returned, rejected] }
+                rationale: { type: string, minLength: 1, maxLength: 4000 }
+              additionalProperties: false
+      responses:
+        '200': { description: Technical recommendation decision recorded or identical replay. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/TenderNotFound' }
+        '409': { description: 'Stale Tender version, conflicting retry, or recommendation already decided.' }
+        '422': { description: Invalid decision input. }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/tenders/{tenderId}/bids/{bidId}/technical-assessments:
     post:
       operationId: recordTenderTechnicalAssessment

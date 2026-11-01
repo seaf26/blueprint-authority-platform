@@ -22,6 +22,10 @@ paths:
           in: path
           required: true
           schema: { type: string, format: uuid }
+        - name: category
+          in: query
+          required: false
+          schema: { type: string, enum: [assigned, returned, approved, overdue] }
       responses:
         '200':
           description: Current authorized notification inbox
@@ -33,9 +37,13 @@ paths:
                 properties:
                   data:
                     type: object
-                    required: [items, unreadCount]
+                    required: [items, unreadCount, mutedCategories]
                     properties:
                       unreadCount: { type: integer, minimum: 0 }
+                      mutedCategories:
+                        type: array
+                        uniqueItems: true
+                        items: { type: string, enum: [assigned, returned, approved, overdue] }
                       items:
                         type: array
                         maxItems: 50
@@ -73,6 +81,55 @@ paths:
         '200': { description: Notification marked read }
         '401': { description: Unauthenticated }
         '404': { description: Notification or scoped access unavailable }
+  /contracts/{contractId}/site/notifications/commands:read-all:
+    post:
+      operationId: markAllSiteNotificationsRead
+      summary: Mark every currently authorized Site notification as read
+      parameters:
+        - name: contractId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Current visible notifications acknowledged }
+        '404': { description: Contract or scoped access unavailable }
+  /contracts/{contractId}/site/notification-preferences:
+    put:
+      operationId: updateSiteNotificationPreferences
+      summary: Save muted notification categories for the current account and contract
+      parameters:
+        - name: contractId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mutedCategories]
+              properties:
+                mutedCategories:
+                  type: array
+                  uniqueItems: true
+                  items: { type: string, enum: [assigned, returned, approved, overdue] }
+      responses:
+        '200': { description: Current account notification preferences saved }
+        '404': { description: Contract or scoped access unavailable }
+  /contracts/{contractId}/site/notifications/stream:
+    get:
+      operationId: streamSiteNotifications
+      summary: Stream the current authorized Site inbox as server-sent events
+      parameters:
+        - name: contractId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Authenticated text/event-stream; ends when current scope is lost }
+        '404': { description: Contract or scoped access unavailable }
   /site/contractor-drawings:
     post:
       operationId: submitContractorDrawing

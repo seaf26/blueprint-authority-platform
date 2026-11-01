@@ -17,13 +17,19 @@ use Illuminate\Support\Str;
 /** Lists and acknowledges notifications only while the recipient retains the exact Site authority. */
 final readonly class ListSiteNotifications
 {
+    /** @var list<string> */
+    public const CATEGORIES = ['assigned', 'returned', 'approved', 'overdue'];
+
     /** @var array<string,string> */
     private const SITE_PERMISSION_STATES = [
         'site.rfi.receive' => 'routed',
+        'site.rfi.submit' => 'submitted',
         'site.meeting.action.complete' => 'open',
         'site.ir.submit' => 'submitted',
         'site.drawing.submit' => 'draft',
         'site.ncr.respond' => 'open',
+        'site.ncr.raise' => 'open',
+        'site.meeting.issue' => 'issued',
     ];
 
     public function __construct(
@@ -32,19 +38,25 @@ final readonly class ListSiteNotifications
         private SiteContractSourceReader $contracts,
     ) {}
 
-    /** @return array{status:string,items:list<array<string,mixed>>,unreadCount:int} */
-    public function list(User $user, string $contractId): array
+    /** @return array{status:string,items:list<array<string,mixed>>,unreadCount:int,mutedCategories:list<string>} */
+    public function list(User $user, string $contractId, ?string $category = null): array
     {
         $account = $this->authority->customerAccountFor($user);
         $contract = $this->contracts->contractForSite($contractId);
         if ($account === null || ! $this->contractIsAvailable($contract) || ! $this->hasAnySiteAuthority($account, $contract)) {
-            return ['status' => 'inaccessible', 'items' => [], 'unreadCount' => 0];
+            return ['status' => 'inaccessible', 'items' => [], 'unreadCount' => 0, 'mutedCategories' => []];
         }
+
+        if ($category !== null && ! in_array($category, self::CATEGORIES, true)) {
+            return ['status' => 'inaccessible', 'items' => [], 'unreadCount' => 0, 'mutedCategories' => []];
+        }
+        $muted = $this->mutedCategories($account, $contract);
 
         $rows = DB::table('site_notifications')
             ->where('recipient_customer_account_id', $account->id)
             ->where('project_id', $contract->projectId)
             ->where('contract_id', $contract->id)
+            ->when($category !== null, fn ($query) => $query->where('category', $category))
             ->orderByDesc('occurred_at')
             ->orderByDesc('id')
             ->cursor();
@@ -52,7 +64,7 @@ final readonly class ListSiteNotifications
         $visible = [];
         $unreadCount = 0;
         foreach ($rows as $row) {
-            if (! $this->canRead($account, $contract, $row)) {
+            if (in_array($row->category, $muted, true) || ! $this->canRead($account, $contract, $row)) {
                 continue;
             }
             if ($row->read_at === null) {
@@ -71,7 +83,7 @@ final readonly class ListSiteNotifications
             ];
         }
 
-        return ['status' => 'ready', 'items' => $visible, 'unreadCount' => $unreadCount];
+        return ['status' => 'ready', 'items' => $visible, 'unreadCount' => $unreadCount, 'mutedCategories' => $muted];
     }
 
     /** @return array{status:string} */
@@ -97,6 +109,54 @@ final readonly class ListSiteNotifications
         DB::table('site_notifications')->where('id', $row->id)->whereNull('read_at')->update(['read_at' => now(), 'updated_at' => now()]);
 
         return ['status' => 'ready'];
+    }
+
+    /** @return array{status:string,changedCount?:int} */
+    public function markAllRead(User $user, string $contractId): array
+    {
+        $account = $this->authority->customerAccountFor($user);
+        $contract = $this->contracts->contractForSite($contractId);
+        if ($account === null || ! $this->contractIsAvailable($contract) || ! $this->hasAnySiteAuthority($account, $contract)) {
+            return ['status' => 'inaccessible'];
+        }
+        $changed = 0;
+        foreach (DB::table('site_notifications')->where('recipient_customer_account_id', $account->id)->where('project_id', $contract->projectId)->where('contract_id', $contract->id)->whereNull('read_at')->cursor() as $row) {
+            if ($this->canRead($account, $contract, $row)) {
+                $changed += DB::table('site_notifications')->where('id', $row->id)->whereNull('read_at')->update(['read_at' => now(), 'updated_at' => now()]);
+            }
+        }
+
+        return ['status' => 'ready', 'changedCount' => $changed];
+    }
+
+    /** @param list<string> $mutedCategories
+     * @return array{status:string,mutedCategories?:list<string>}
+     */
+    public function updatePreferences(User $user, string $contractId, array $mutedCategories): array
+    {
+        if (count($mutedCategories) !== count(array_unique($mutedCategories)) || array_diff($mutedCategories, self::CATEGORIES) !== []) {
+            return ['status' => 'inaccessible'];
+        }
+        $account = $this->authority->customerAccountFor($user);
+        $contract = $this->contracts->contractForSite($contractId);
+        if ($account === null || ! $this->contractIsAvailable($contract) || ! $this->hasAnySiteAuthority($account, $contract)) {
+            return ['status' => 'inaccessible'];
+        }
+        DB::transaction(function () use ($account, $contract, $mutedCategories): void {
+            DB::table('site_notification_preferences')->where('customer_account_id', $account->id)->where('project_id', $contract->projectId)->where('contract_id', $contract->id)->delete();
+            $at = now();
+            foreach ($mutedCategories as $category) {
+                DB::table('site_notification_preferences')->insert(['customer_account_id' => $account->id, 'project_id' => $contract->projectId, 'contract_id' => $contract->id, 'category' => $category, 'created_at' => $at, 'updated_at' => $at]);
+            }
+        });
+
+        return ['status' => 'ready', 'mutedCategories' => array_values($mutedCategories)];
+    }
+
+    /** @return list<string> */
+    private function mutedCategories(CustomerAccount $account, SiteContractSnapshot $contract): array
+    {
+        return DB::table('site_notification_preferences')->where('customer_account_id', $account->id)->where('project_id', $contract->projectId)->where('contract_id', $contract->id)->orderBy('category')->pluck('category')->filter(fn ($category) => in_array($category, self::CATEGORIES, true))->values()->all();
     }
 
     private function hasAnySiteAuthority(CustomerAccount $account, SiteContractSnapshot $contract): bool

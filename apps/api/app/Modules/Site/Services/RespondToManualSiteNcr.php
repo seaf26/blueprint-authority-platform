@@ -22,7 +22,7 @@ final readonly class RespondToManualSiteNcr
 {
     private const ROLES = ['contractor-site-manager'];
 
-    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private SiteContractSourceReader $contracts, private FileVersionRepository $files, private SiteManualNcrRepository $ncrs) {}
+    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private SiteContractSourceReader $contracts, private FileVersionRepository $files, private SiteManualNcrRepository $ncrs, private RecordSiteNotification $notifications) {}
 
     /** @param array{command_id:string,ncr_id:string,contract_id:string,business_version:int,response_id:string,response_business_version:int,action_taken:string,completed_at:string,evidence_file_version_ids:list<string>} $input
      * @return array{status:string,result?:array<string,mixed>}
@@ -75,6 +75,7 @@ final readonly class RespondToManualSiteNcr
             $result = ['outcome' => 'committed', 'state' => 'open', 'late' => $late, 'recordRef' => $ncrRef, 'responseRef' => $responseRef];
             $this->ncrs->createCommand(['command_id' => $input['command_id'], 'action' => 'respond', 'record_id' => $input['response_id'], 'actor_customer_account_id' => $actor->id, 'command_fingerprint' => $fingerprint, 'result' => json_encode($result, JSON_THROW_ON_ERROR), 'created_at' => $at]);
             $this->ncrs->appendAudit(['id' => (string) Str::uuid(), 'action' => 'site.ncr.respond', 'actor_customer_account_id' => $actor->id, 'company_id' => $actor->company_id, 'project_id' => $contract->projectId, 'record_id' => $input['response_id'], 'metadata' => json_encode(['ncrId' => $ncr->id, 'late' => $late], JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at]);
+            $this->notifications->record('site.ncr.respond:'.$input['response_id'], $ncr->issued_by_customer_account_id, $contract->projectId, $contract->id, 'approved', 'A Contractor response was submitted for your NCR.', '/dashboard/site?projectId='.$contract->projectId.'&contractId='.$contract->id.'#site-ncr-'.$ncr->id, 'site.ncr.raise', true, $ncr->discipline, $at);
             $this->outbox($contract, $actor->id, $actor->company_id, $input['command_id'], $ncrRef, $responseRef, $evidence, $at);
 
             return ['status' => 'responded', 'result' => $result];

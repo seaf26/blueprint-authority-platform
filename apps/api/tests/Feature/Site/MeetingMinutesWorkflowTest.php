@@ -343,6 +343,7 @@ final class MeetingMinutesWorkflowTest extends TestCase
             ->assertJsonMissingPath('data.item.actions.0.objectVersionId');
         self::assertSame(1, DB::table('site_meeting_action_completions')->where('action_id', $actionId)->count());
         self::assertSame(1, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.complete')->count());
+        self::assertSame(1, DB::table('site_notifications')->where('category', 'approved')->where('required_permission_id', 'site.meeting.issue')->count());
         self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $actionId)->where('aggregate_type', 'site.meeting-action')->count());
         $event = json_decode((string) DB::table('outbox_messages')->where('aggregate_id', $actionId)->value('payload'), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('contractor-site-manager', $event['attribution']['roleReference']);

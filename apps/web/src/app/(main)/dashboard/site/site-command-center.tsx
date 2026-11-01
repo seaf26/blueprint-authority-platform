@@ -75,6 +75,7 @@ type NotificationInbox = {
   status: "loading" | "ready" | "unavailable" | "inaccessible";
   items: SiteNotification[];
   unreadCount: number;
+  mutedCategories: SiteNotification["category"][];
 };
 type CenterData = {
   inspections: Queue<Inspection>;
@@ -122,7 +123,13 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
     myInspections: initialQueue(),
   });
   const [refreshing, setRefreshing] = useState(false);
-  const [inbox, setInbox] = useState<NotificationInbox>({ status: "loading", items: [], unreadCount: 0 });
+  const [inbox, setInbox] = useState<NotificationInbox>({
+    status: "loading",
+    items: [],
+    unreadCount: 0,
+    mutedCategories: [],
+  });
+  const [notificationCategory, setNotificationCategory] = useState<"all" | SiteNotification["category"]>("all");
   const requestId = useRef(0);
   const validContext = UUID.test(contractId) && UUID.test(projectId);
   const summary = useMemo(() => deriveSiteCommandCenter(data), [data]);
@@ -146,18 +153,52 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
         }));
         return;
       }
-      setInbox({ status: "ready", items: payload.items as SiteNotification[], unreadCount: payload.unreadCount });
+      setInbox({
+        status: "ready",
+        items: payload.items as SiteNotification[],
+        unreadCount: payload.unreadCount,
+        mutedCategories: Array.isArray(payload.mutedCategories) ? payload.mutedCategories : [],
+      });
     } catch {
       setInbox((current) => ({ ...current, status: "unavailable" }));
     }
   }, [contractId]);
 
+  const reconcileNotificationMutation = (request: Promise<Response>) => {
+    void request
+      .then((response) => {
+        if (!response.ok) void refreshInbox();
+      })
+      .catch(() => void refreshInbox());
+  };
+
   useEffect(() => {
-    setInbox({ status: "loading", items: [], unreadCount: 0 });
+    setInbox({ status: "loading", items: [], unreadCount: 0, mutedCategories: [] });
     void refreshInbox();
-    const timer = window.setInterval(() => void refreshInbox(), 30_000);
-    return () => window.clearInterval(timer);
-  }, [refreshInbox]);
+    const stream = new EventSource(`/api/contracts/${encodeURIComponent(contractId)}/site-notifications/stream`);
+    stream.addEventListener("inbox", (event) => {
+      try {
+        const payload = JSON.parse(event.data) as Partial<NotificationInbox>;
+        const unreadCount = payload.unreadCount;
+        if (Array.isArray(payload.items) && typeof unreadCount === "number" && Number.isInteger(unreadCount))
+          setInbox({
+            status: "ready",
+            items: payload.items as SiteNotification[],
+            unreadCount,
+            mutedCategories: Array.isArray(payload.mutedCategories)
+              ? (payload.mutedCategories as SiteNotification["category"][])
+              : [],
+          });
+      } catch {
+        // A malformed event is discarded; EventSource remains connected for the next authorized snapshot.
+      }
+    });
+    stream.addEventListener("access-revoked", () => {
+      stream.close();
+      setInbox((current) => ({ ...current, status: "inaccessible", items: [], unreadCount: 0 }));
+    });
+    return () => stream.close();
+  }, [contractId, refreshInbox]);
 
   const load = useCallback(async () => {
     if (!UUID.test(contractId) || !UUID.test(projectId)) return;
@@ -439,6 +480,91 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
           </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="sr-only" htmlFor="notification-category-filter">
+              {copy.notificationCategory}
+            </label>
+            <select
+              id="notification-category-filter"
+              value={notificationCategory}
+              onChange={(event) => setNotificationCategory(event.target.value as "all" | SiteNotification["category"])}
+              className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+            >
+              <option value="all">{copy.allNotificationCategories}</option>
+              {(["assigned", "returned", "approved", "overdue"] as const).map((category) => (
+                <option key={category} value={category}>
+                  {
+                    copy[
+                      `alert${category[0].toUpperCase()}${category.slice(1)}` as
+                        | "alertAssigned"
+                        | "alertReturned"
+                        | "alertApproved"
+                        | "alertOverdue"
+                    ]
+                  }
+                </option>
+              ))}
+            </select>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={inbox.unreadCount === 0}
+              onClick={() => {
+                const csrf = document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1];
+                if (!csrf) return;
+                setInbox((current) => ({
+                  ...current,
+                  unreadCount: 0,
+                  items: current.items.map((item) => ({ ...item, readAt: item.readAt ?? new Date().toISOString() })),
+                }));
+                reconcileNotificationMutation(
+                  fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-notifications/commands:read-all`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "X-CSRF-Token": decodeURIComponent(csrf) },
+                    body: "{}",
+                  }),
+                );
+              }}
+            >
+              {copy.markAllNotificationsRead}
+            </Button>
+            <span className="text-muted-foreground text-xs">{copy.notificationPreferences}</span>
+            {(["assigned", "returned", "approved", "overdue"] as const).map((category) => (
+              <Button
+                key={category}
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-pressed={inbox.mutedCategories.includes(category)}
+                onClick={() => {
+                  const mutedCategories = inbox.mutedCategories.includes(category)
+                    ? inbox.mutedCategories.filter((value) => value !== category)
+                    : [...inbox.mutedCategories, category];
+                  const csrf = document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1];
+                  if (!csrf) return;
+                  setInbox((current) => ({ ...current, mutedCategories }));
+                  reconcileNotificationMutation(
+                    fetch(`/api/contracts/${encodeURIComponent(contractId)}/notification-preferences`, {
+                      method: "PUT",
+                      headers: { "Content-Type": "application/json", "X-CSRF-Token": decodeURIComponent(csrf) },
+                      body: JSON.stringify({ mutedCategories }),
+                    }),
+                  );
+                }}
+              >
+                {
+                  copy[
+                    `alert${category[0].toUpperCase()}${category.slice(1)}` as
+                      | "alertAssigned"
+                      | "alertReturned"
+                      | "alertApproved"
+                      | "alertOverdue"
+                  ]
+                }
+              </Button>
+            ))}
+          </div>
           {inbox.status === "loading" ? (
             <p role="status" className="text-muted-foreground text-sm">
               {copy.notificationsLoading}
@@ -455,54 +581,59 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
           {inbox.status === "ready" && inbox.items.length === 0 ? (
             <p className="text-muted-foreground text-sm">{copy.noAlerts}</p>
           ) : null}
-          {inbox.items.slice(0, 20).map((notification) => (
-            <Link
-              key={notification.id}
-              href={notification.targetPath}
-              onClick={() => {
-                if (notification.readAt) return;
-                const csrf = document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1];
-                setInbox((current) => ({
-                  ...current,
-                  unreadCount: Math.max(0, current.unreadCount - 1),
-                  items: current.items.map((item) =>
-                    item.id === notification.id ? { ...item, readAt: new Date().toISOString() } : item,
-                  ),
-                }));
-                if (csrf)
-                  void fetch(
-                    `/api/contracts/${encodeURIComponent(contractId)}/site-notifications/${encodeURIComponent(notification.id)}/read`,
-                    {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json", "X-CSRF-Token": decodeURIComponent(csrf) },
-                      body: "{}",
-                      keepalive: true,
-                    },
+          {inbox.items
+            .filter((notification) => notificationCategory === "all" || notification.category === notificationCategory)
+            .slice(0, 20)
+            .map((notification) => (
+              <Link
+                key={notification.id}
+                href={notification.targetPath}
+                onClick={() => {
+                  if (notification.readAt) return;
+                  const csrf = document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1];
+                  if (!csrf) return;
+                  setInbox((current) => ({
+                    ...current,
+                    unreadCount: Math.max(0, current.unreadCount - 1),
+                    items: current.items.map((item) =>
+                      item.id === notification.id ? { ...item, readAt: new Date().toISOString() } : item,
+                    ),
+                  }));
+                  reconcileNotificationMutation(
+                    fetch(
+                      `/api/contracts/${encodeURIComponent(contractId)}/site-notifications/${encodeURIComponent(notification.id)}/read`,
+                      {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", "X-CSRF-Token": decodeURIComponent(csrf) },
+                        body: "{}",
+                        keepalive: true,
+                      },
+                    ),
                   );
-              }}
-              className="hover:bg-muted/60 rounded-md border px-3 py-2 transition-colors"
-            >
-              <span className="flex items-center justify-between gap-3">
-                <span className="block truncate text-sm font-medium">{notification.title}</span>
-                {!notification.readAt ? (
-                  <span className="bg-primary size-2 shrink-0 rounded-full" aria-hidden="true" />
-                ) : null}
-              </span>
-              <span className="text-muted-foreground block truncate text-xs">
-                {
-                  copy[
-                    `alert${notification.category[0].toUpperCase()}${notification.category.slice(1)}` as
-                      | "alertAssigned"
-                      | "alertReturned"
-                      | "alertApproved"
-                      | "alertOverdue"
-                  ]
-                }{" "}
-                · {formatDate(notification.occurredAt)} ·{" "}
-                {notification.readAt ? copy.notificationRead : copy.notificationUnread}
-              </span>
-            </Link>
-          ))}
+                }}
+                className="hover:bg-muted/60 rounded-md border px-3 py-2 transition-colors"
+              >
+                <span className="flex items-center justify-between gap-3">
+                  <span className="block truncate text-sm font-medium">{notification.title}</span>
+                  {!notification.readAt ? (
+                    <span className="bg-primary size-2 shrink-0 rounded-full" aria-hidden="true" />
+                  ) : null}
+                </span>
+                <span className="text-muted-foreground block truncate text-xs">
+                  {
+                    copy[
+                      `alert${notification.category[0].toUpperCase()}${notification.category.slice(1)}` as
+                        | "alertAssigned"
+                        | "alertReturned"
+                        | "alertApproved"
+                        | "alertOverdue"
+                    ]
+                  }{" "}
+                  · {formatDate(notification.occurredAt)} ·{" "}
+                  {notification.readAt ? copy.notificationRead : copy.notificationUnread}
+                </span>
+              </Link>
+            ))}
           {inbox.items.length > 20 ? <p className="text-muted-foreground text-xs">+{inbox.items.length - 20}</p> : null}
         </CardContent>
       </Card>

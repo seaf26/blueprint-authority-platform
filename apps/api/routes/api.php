@@ -74,8 +74,11 @@ use App\Modules\Site\Http\Controllers\IssueSiteMeetingFollowUpController;
 use App\Modules\Site\Http\Controllers\IssueSiteMeetingMinutesController;
 use App\Modules\Site\Http\Controllers\ListMySiteInspectionRequestsController;
 use App\Modules\Site\Http\Controllers\ListSiteNotificationsController;
+use App\Modules\Site\Http\Controllers\StreamSiteNotificationsController;
+use App\Modules\Site\Http\Controllers\MarkAllSiteNotificationsReadController;
 use App\Modules\Site\Http\Controllers\ListScopedDailyProgressReportsController;
 use App\Modules\Site\Http\Controllers\MarkSiteNotificationReadController;
+use App\Modules\Site\Http\Controllers\UpdateSiteNotificationPreferencesController;
 use App\Modules\Site\Http\Controllers\ListScopedSiteMeetingMinutesController;
 use App\Modules\Site\Http\Controllers\ListScopedSiteNcrsController;
 use App\Modules\Site\Http\Controllers\ListSiteContractorDrawingOptionsController;
@@ -287,8 +290,14 @@ Route::prefix('v1')->group(function (): void {
             ->name('site.daily-reports.history');
         Route::get('contracts/{contractId}/site/notifications', ListSiteNotificationsController::class)
             ->whereUuid('contractId')->name('site.notifications.index');
+        Route::get('contracts/{contractId}/site/notifications/stream', StreamSiteNotificationsController::class)
+            ->whereUuid('contractId')->name('site.notifications.stream');
         Route::post('contracts/{contractId}/site/notifications/{notificationId}/commands:read', MarkSiteNotificationReadController::class)
             ->whereUuid('contractId')->whereUuid('notificationId')->name('site.notifications.read');
+        Route::post('contracts/{contractId}/site/notifications/commands:read-all', MarkAllSiteNotificationsReadController::class)
+            ->whereUuid('contractId')->name('site.notifications.read-all');
+        Route::put('contracts/{contractId}/site/notification-preferences', UpdateSiteNotificationPreferencesController::class)
+            ->whereUuid('contractId')->name('site.notifications.preferences.update');
         Route::get('contracts/{contractId}/site/daily-reports/{reportId}/photos/{fileVersionId}', DownloadDailyProgressReportPhotoController::class)
             ->whereUuid('contractId')->whereUuid('reportId')->whereUuid('fileVersionId')
             ->name('site.daily-reports.photos.download');

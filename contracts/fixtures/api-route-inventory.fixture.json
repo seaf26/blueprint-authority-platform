@@ -58,6 +58,16 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/daily-reports",
+      "name": "site.daily-reports.history"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/daily-reports/{reportId}/photos/{fileVersionId}",
+      "name": "site.daily-reports.photos.download"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}/site/grade-d-ncrs/{ncrId}/responses/{responseId}/evidence/{fileVersionId}",
       "name": "site.grade-d-ncrs.response-evidence.download"
     },
@@ -75,16 +85,6 @@
       "method": "GET",
       "uri": "api/v1/contracts/{contractId}/site/inspections/{inspectionId}/correction-follow-ups/{correctionId}/evidence/{fileVersionId}",
       "name": "site.inspections.correction-evidence.download"
-    },
-    {
-      "method": "GET",
-      "uri": "api/v1/contracts/{contractId}/site/daily-reports",
-      "name": "site.daily-reports.history"
-    },
-    {
-      "method": "GET",
-      "uri": "api/v1/contracts/{contractId}/site/daily-reports/{reportId}/photos/{fileVersionId}",
-      "name": "site.daily-reports.photos.download"
     },
     {
       "method": "GET",
@@ -108,16 +108,6 @@
     },
     {
       "method": "GET",
-      "uri": "api/v1/contracts/{contractId}/site/notifications",
-      "name": "site.notifications.index"
-    },
-    {
-      "method": "POST",
-      "uri": "api/v1/contracts/{contractId}/site/notifications/{notificationId}/commands:read",
-      "name": "site.notifications.read"
-    },
-    {
-      "method": "GET",
       "uri": "api/v1/contracts/{contractId}/site/ncrs",
       "name": "site.ncrs.index"
     },
@@ -125,6 +115,16 @@
       "method": "GET",
       "uri": "api/v1/contracts/{contractId}/site/ncrs/{ncrId}/evidence/{kind}/{fileVersionId}",
       "name": "site.ncrs.evidence.download"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/notifications",
+      "name": "site.notifications.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/notifications/stream",
+      "name": "site.notifications.stream"
     },
     {
       "method": "GET",
@@ -298,6 +298,16 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/tenders/my-technical-review-tenders",
+      "name": "tender.technical-review.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/opportunities",
+      "name": "tender.opportunities.index"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/tenders/{tenderId}/addenda/workspace",
       "name": "tender.addenda.workspace"
     },
@@ -365,6 +375,11 @@
       "method": "GET",
       "uri": "api/v1/tenders/{tenderId}/prequalification/evidence/{fileVersionId}/download",
       "name": "tender.prequalification-evidence.download"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/technical-recommendations",
+      "name": "tender.technical-recommendations.show"
     },
     {
       "method": "GET",
@@ -450,6 +465,16 @@
       "method": "POST",
       "uri": "api/v1/contracts/{contractId}/site/ncrs/{ncrId}/evidence/{kind}/{recordId}",
       "name": "site.ncrs.evidence.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/notifications/commands:read-all",
+      "name": "site.notifications.read-all"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/notifications/{notificationId}/commands:read",
+      "name": "site.notifications.read"
     },
     {
       "method": "POST",
@@ -795,6 +820,21 @@
       "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/registrations/{registrationId}/commands:upload-prequalification-evidence",
       "name": "tender.prequalification-evidence.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/technical-recommendations",
+      "name": "tender.technical-recommendations.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/technical-recommendations/{recommendationId}/decision",
+      "name": "tender.technical-recommendations.decision"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/contracts/{contractId}/site/notification-preferences",
+      "name": "site.notifications.preferences.update"
     },
     {
       "method": "PUT",

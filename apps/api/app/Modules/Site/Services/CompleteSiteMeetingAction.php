@@ -27,6 +27,7 @@ final readonly class CompleteSiteMeetingAction
         private SiteContractSourceReader $contracts,
         private FileVersionRepository $fileVersions,
         private SiteMeetingMinutesRepository $minutes,
+        private RecordSiteNotification $notifications,
     ) {}
 
     /** @param array{command_id:string,minutes_id:string,minutes_business_version:int,action_id:string,action_business_version:int,evidence_file_version_ids:list<string>} $input
@@ -109,6 +110,7 @@ final readonly class CompleteSiteMeetingAction
                 'metadata' => json_encode(['contractId' => $contract->id, 'minutesId' => $minutes->id, 'evidenceFileVersionIds' => $input['evidence_file_version_ids']], JSON_THROW_ON_ERROR),
                 'occurred_at' => $at, 'created_at' => $at,
             ]);
+            $this->notifications->record('site.meeting.action.complete:'.$action->id.':'.$action->business_version, $minutes->issued_by_customer_account_id, $contract->projectId, $contract->id, 'approved', 'A meeting action was completed.', '/dashboard/site?projectId='.$contract->projectId.'&contractId='.$contract->id.'&meetingMinutesId='.$minutes->id.'#site-meeting-minutes', 'site.meeting.issue', false, null, $at);
             $this->minutes->appendOutboxMessage($this->outbox(
                 $eventId, $contract, $account->id, $account->company_id, $input['command_id'], $actionRef, $actionRef,
                 'site.meeting.action.complete', $input['evidence_file_version_ids'], $roles[0], $at,

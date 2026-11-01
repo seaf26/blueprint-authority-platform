@@ -5777,7 +5777,15 @@ export async function loadSiteNotifications(sessionHandle, dependencies, contrac
   if (!result.response.ok) return { status: "unavailable" };
   try {
     const payload = (await result.response.json())?.data;
-    if (!Array.isArray(payload?.items) || !Number.isSafeInteger(payload.unreadCount) || payload.unreadCount < 0) {
+    if (
+      !Array.isArray(payload?.items) ||
+      !Array.isArray(payload.mutedCategories) ||
+      !payload.mutedCategories.every((category) =>
+        ["assigned", "returned", "approved", "overdue"].includes(category),
+      ) ||
+      !Number.isSafeInteger(payload.unreadCount) ||
+      payload.unreadCount < 0
+    ) {
       return { status: "unavailable" };
     }
     const items = payload.items.map((item) => {
@@ -5805,10 +5813,17 @@ export async function loadSiteNotifications(sessionHandle, dependencies, contrac
       };
     });
     if (items.some((item) => item === null)) return { status: "unavailable" };
-    return { status: "ready", items, unreadCount: payload.unreadCount };
+    return { status: "ready", items, unreadCount: payload.unreadCount, mutedCategories: payload.mutedCategories };
   } catch {
     return { status: "unavailable" };
   }
+}
+
+export async function openSiteNotificationStream(sessionHandle, dependencies, contractId) {
+  if (!UUID_PATTERN.test(contractId ?? "")) return { status: "inaccessible" };
+  return requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestSiteNotificationStream(token, contractId),
+  );
 }
 
 export async function markSiteNotificationRead(sessionHandle, dependencies, contractId, notificationId) {
@@ -5822,6 +5837,53 @@ export async function markSiteNotificationRead(sessionHandle, dependencies, cont
   if (result.response.status === 404) return { status: "inaccessible" };
   if (!result.response.ok) return { status: "unavailable" };
   return { status: "ready" };
+}
+
+export async function markAllSiteNotificationsRead(sessionHandle, dependencies, contractId) {
+  if (!UUID_PATTERN.test(contractId ?? "")) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestMarkAllSiteNotificationsRead(token, contractId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const count = (await result.response.json())?.data?.changedCount;
+    return Number.isSafeInteger(count) && count >= 0
+      ? { status: "ready", changedCount: count }
+      : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function updateSiteNotificationPreferences(sessionHandle, dependencies, contractId, mutedCategories) {
+  if (
+    !UUID_PATTERN.test(contractId ?? "") ||
+    !Array.isArray(mutedCategories) ||
+    new Set(mutedCategories).size !== mutedCategories.length ||
+    !mutedCategories.every((category) => ["assigned", "returned", "approved", "overdue"].includes(category))
+  )
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestUpdateSiteNotificationPreferences(token, contractId, mutedCategories),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const categories = (await result.response.json())?.data?.mutedCategories;
+    return Array.isArray(categories) &&
+      categories.every((category) => ["assigned", "returned", "approved", "overdue"].includes(category))
+      ? { status: "ready", mutedCategories: categories }
+      : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
 }
 
 export async function uploadSiteNcrEvidence(sessionHandle, dependencies, input) {

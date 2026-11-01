@@ -25,16 +25,16 @@ final class ApiRouteOpenApiInventoryTest extends TestCase
         self::assertStringNotContainsString($uri, (string) file_get_contents($contractsRoot.'/v1.yaml'));
     }
 
-    public function test_deferred_price_review_and_award_have_no_active_tender_routes(): void
+    public function test_deferred_price_review_award_and_loa_have_no_active_tender_routes(): void
     {
         $tenderRoutes = collect($this->publicApiRoutes())
             ->filter(fn (array $route): bool => str_starts_with($route['uri'], 'api/v1/tenders/'));
-        $deferredRoute = $tenderRoutes->first(fn (array $route): bool => preg_match('/(?:^|[\/.\-_])(?:prices?|financial|recommendations?|award|loa)(?:$|[\/.\-_])/i', $route['uri'].' '.$route['name']) === 1);
+        $deferredRoute = $tenderRoutes->first(fn (array $route): bool => preg_match('/(?:^|[\/.\-_])(?:prices?|financial|award|loa)(?:$|[\/.\-_])/i', $route['uri'].' '.$route['name']) === 1);
 
-        self::assertNull($deferredRoute, 'Deferred price review, recommendation, award, and LOA must not have an active Tender route.');
+        self::assertNull($deferredRoute, 'Deferred price review, award, and LOA must not have an active Tender route.');
 
         $tenderOpenApi = (string) file_get_contents(dirname(base_path(), 2).'/contracts/openapi/phases/tender.yaml');
-        self::assertDoesNotMatchRegularExpression('/^\s{2}\/api\/v1\/tenders\/[^\n]*(?:^|[\/{._:-])(?:prices?|financial|recommendations?|award|loa)(?:$|[}\/. _:-])/mi', $tenderOpenApi);
+        self::assertDoesNotMatchRegularExpression('/^\s{2}\/api\/v1\/tenders\/[^\n]*(?:^|[\/{._:-])(?:prices?|financial|award|loa)(?:$|[}\/. _:-])/mi', $tenderOpenApi);
     }
 
     public function test_tender_and_site_review_operations_are_present_in_openapi(): void

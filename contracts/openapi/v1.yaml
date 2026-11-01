@@ -28,8 +28,12 @@ paths:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1projects~1{projectId}~1documents'
   /api/v1/tenders/my-evaluation-tenders:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1my-evaluation-tenders'
+  /api/v1/tenders/my-technical-review-tenders:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1my-technical-review-tenders'
   /api/v1/tenders/my-registrations:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1my-registrations'
+  /api/v1/tenders/opportunities:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1opportunities'
   /api/v1/tenders/my-openings:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1my-openings'
   /api/v1/tenders/{tenderId}/opening/configurations:
@@ -383,8 +387,14 @@ paths:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1inspections~1queue'
   /api/v1/contracts/{contractId}/site/notifications:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1notifications'
+  /api/v1/contracts/{contractId}/site/notifications/stream:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1notifications~1stream'
+  /api/v1/contracts/{contractId}/site/notifications/commands:read-all:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1notifications~1commands:read-all'
   /api/v1/contracts/{contractId}/site/notifications/{notificationId}/commands:read:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1notifications~1{notificationId}~1commands:read'
+  /api/v1/contracts/{contractId}/site/notification-preferences:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1notification-preferences'
   /api/v1/contracts/{contractId}/site/contractor-drawing-options:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawing-options'
   /api/v1/contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence:
@@ -515,6 +525,10 @@ paths:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1{bidId}~1technical-document'
   /api/v1/tenders/{tenderId}/technical-review:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1technical-review'
+  /api/v1/tenders/{tenderId}/technical-recommendations:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1technical-recommendations'
+  /api/v1/tenders/{tenderId}/technical-recommendations/{recommendationId}/decision:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1technical-recommendations~1{recommendationId}~1decision'
   /api/v1/tenders/{tenderId}/committee-clarifications/{requestId}/responses:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1committee-clarifications~1{requestId}~1responses'
   /api/v1/tenders/{tenderId}/committee-clarifications/mine:

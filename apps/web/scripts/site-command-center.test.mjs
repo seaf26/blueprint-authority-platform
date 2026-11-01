@@ -135,11 +135,22 @@ test("mounts a localized contract-scoped command center above the existing linke
   ])
     assert.ok(source.includes(path), `expected the command center to read ${path}`);
   assert.match(source, /site-notifications/);
-  assert.match(source, /setInterval\(\(\) => void refreshInbox\(\), 30_000\)/);
+  assert.doesNotMatch(source, /setInterval\(\(\) => void refreshInbox\(\), 30_000\)/);
+  assert.match(source, /new EventSource\(/);
+  assert.match(source, /site-notifications\/stream/);
+  assert.match(source, /stream\.close\(\)/);
+  assert.match(source, /notification-category-filter/);
+  assert.match(source, /commands:read-all/);
+  assert.match(source, /notification-preferences/);
+  assert.match(source, /reconcileNotificationMutation/);
+  assert.equal((source.match(/reconcileNotificationMutation\(/g) ?? []).length, 3);
+  assert.match(source, /if \(notification\.readAt\) return;[\s\S]{0,250}if \(!csrf\) return;[\s\S]{0,100}setInbox/);
   assert.match(source, /X-CSRF-Token/);
   assert.match(source, /notification\.readAt/);
   assert.match(locale, /notificationsLoading: "Loading saved notifications/);
   assert.match(locale, /notificationsLoading: "جارٍ تحميل الإشعارات المحفوظة/);
+  assert.match(locale, /markAllNotificationsRead:/);
+  assert.match(locale, /notificationPreferences:/);
   assert.match(source, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(source, /dashboardMessages\[locale\]\.siteCommandCenter/);
   assert.match(page, /<SiteCommandCenter locale=\{locale\}\s*\/>/);

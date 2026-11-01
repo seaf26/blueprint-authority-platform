@@ -113,6 +113,10 @@ export const dashboardMessages = {
       unreadNotifications: "{count} unread",
       notificationRead: "Read",
       notificationUnread: "Unread",
+      markAllNotificationsRead: "Mark all read",
+      notificationPreferences: "Muted categories",
+      notificationCategory: "Notification category",
+      allNotificationCategories: "All categories",
     },
     sitePeriodReport: {
       title: "Daily / weekly Site report",
@@ -616,6 +620,10 @@ export const dashboardMessages = {
       unreadNotifications: "{count} غير مقروء",
       notificationRead: "مقروء",
       notificationUnread: "غير مقروء",
+      markAllNotificationsRead: "تعليم الكل كمقروء",
+      notificationPreferences: "الفئات المكتومة",
+      notificationCategory: "فئة الإشعار",
+      allNotificationCategories: "كل الفئات",
     },
     sitePeriodReport: {
       title: "تقرير الموقع اليومي / الأسبوعي",

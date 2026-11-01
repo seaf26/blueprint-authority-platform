@@ -74,7 +74,9 @@ return new class extends Migration
             DB::unprepared("DROP TRIGGER IF EXISTS {$name}_immutable_update");
             DB::unprepared("DROP TRIGGER IF EXISTS {$name}_immutable_delete");
         }
-        foreach (array_reverse(self::TABLES) as $name) {
+        // TABLES is deliberately child-to-parent for the immutable triggers. MySQL must drop
+        // the referencing decision/item tables before the parent recommendation table.
+        foreach (self::TABLES as $name) {
             Schema::dropIfExists($name);
         }
     }

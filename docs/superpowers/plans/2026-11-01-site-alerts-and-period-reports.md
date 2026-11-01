@@ -83,7 +83,7 @@
 
 ## Delivered Behavior and Limits
 
-- Alerts are a live, role-authorized Site queue summary, not persisted notification records; opening or refreshing the Site command center recomputes them. No email or background delivery is enabled.
+- Site alerts are durable, recipient-scoped notifications with per-user read state. Workflow events are recorded transactionally; overdue records are materialized by the scheduled scanner. Reads and streams re-check current authority. No email or third-party push delivery is enabled.
 - The report is contract-scoped and bilingual. Its date range can be set to a day or week; it can also accept a custom inclusive range. Missing source queues are called out as partial.
 - Daily-report photos stream through a new private, exact-file delivery path and are audited. The printable report links to photos and relevant Site workflows.
 - The API report-summary projection returns all authorized issued report summaries so historical date selection is not silently limited to the newest week.
@@ -93,10 +93,38 @@
 - [x] Add a recipient-scoped notification table with deduplication and per-user read timestamps.
 - [x] Record RFI assignment, meeting-action assignment, inspection approval/return, and contractor drawing approval/return notifications transactionally with each source workflow.
 - [x] Add a scheduled overdue scan for meeting actions, inspections, and open manual NCRs.
-- [x] Add current-grant/appointment checked inbox and read command routes, the session-bound web routes, and a 30-second localized inbox refresh in the command center.
+- [x] Add current-grant/appointment checked inbox, read-all and preference routes, session-bound web routes, and localized English/Arabic controls.
 - [x] Add OpenAPI route documentation and update feature constraints/specification.
-- [x] Verify the web foundation suite (160 passed), typecheck, production build, Biome, PHP syntax, scheduler/route registration, OpenAPI lint, and API route/OpenAPI coverage.
+- [x] Verify the initial web foundation suite (160 passed), typecheck, production build, Biome, PHP syntax, scheduler/route registration, OpenAPI lint, and API route/OpenAPI coverage.
 - [x] Extend the focused Site RFI feature path to assert notification persistence, inbox visibility, and read acknowledgement. Its 13 assertions completed, but PHPUnit reported an existing MySQL migration teardown error because `tender_technical_recommendation_items` still references `tender_technical_recommendations`.
 - [x] Commit and push the implementation to GitHub and the configured local mirror.
 
-Limits: no email or external push channel; background scans require Laravel's scheduler to run. The open inbox scans its selected contract while the page is active.
+Limits: no email or external push channel; background scans require Laravel's scheduler to run.
+
+## Task Brief: Notification Controls and Live Delivery
+
+- **Task ID:** SITE-NOTIFICATIONS-02
+- **Base revision:** `abba584d283e515b7b705230101210a4f53f413f`
+- **Goal:** Expand Site notification events; add inbox filter, mark-all-read, and per-category mute controls; repair PHPUnit migration teardown and prove revoked grants hide old notifications; replace the 30-second browser poll with an authenticated live stream.
+- **Owned scope:** Site notification schema/services/controllers and workflow hooks; web notification inbox/BFF route; Site OpenAPI and route inventory; targeted API/web tests; this plan and Site alert spec.
+- **Required contracts:** Existing Site permission IDs, current scoped grants/appointments, Site workflow event/outbox behavior, session-bound BFF and CSRF conventions, Laravel scheduler contract, `contracts/openapi/phases/site.yaml`.
+- **Required checks:** Focused API feature tests including authorization revocation; web foundation tests; typecheck, Biome, production build; PHP syntax and route/scheduler checks; OpenAPI lint and route coverage; verify the streaming lifecycle and reconnect behavior.
+- **Decision:** Use native SSE after confirming there is no installed Laravel broadcaster, WebSocket runtime, or existing socket client; no provider or package added.
+- **Execution:** One visible implementation worker, followed by a fresh independent verification worker; integrate and resolve findings before accepting.
+
+### SITE-NOTIFICATIONS-02 Delivery
+
+- [x] Added transactional notifications for RFI answers, meeting-action completion, and manual-NCR responses; retained existing assignment, return, approval, and overdue producers.
+- [x] Added category filtering, mark-all-read, and account-and-contract-scoped muted-category preferences, with English/Arabic controls.
+- [x] Repaired tender technical recommendation migration teardown order and added focused tests proving that revoked grant or expired execution appointment prevents persisted notifications from being returned.
+- [x] Replaced browser polling with authenticated native SSE. The session-bound BFF stream rechecks current authorization each tick, emits revocation, ends after 25 seconds, and the browser's EventSource reconnects and closes on unmount.
+- [x] Updated OpenAPI and route inventory for read-all, preferences, and streaming routes.
+- [x] Synchronized the committed public-route inventory to 169 current Laravel routes; updated the outdated Tender deferred-route assertion to allow the existing technical-recommendation workflow while keeping financial/award/LOA paths deferred.
+- [x] Documented the existing technical-recommendation routes in the Tender OpenAPI phase and aggregate API document using technical-only fields; added route-coverage regression tests.
+- [x] Applied the notification preference migration to the local development database.
+
+**RED observed:** `node --test scripts/site-command-center.test.mjs` failed while the old 30-second poll remained; `node --test scripts/dashboard-data.test.mjs` failed before the new control exports existed.
+**GREEN observed:** final verification reported web foundation 163/163, web notification/technical-review tests 128/128, typecheck and production build, feature-file Biome, 38 Laravel feature tests with 378 assertions, OpenAPI tests 40/40, route inventory, PHP syntax/Pint, OpenAPI lint, and route/OpenAPI coverage passing.
+**Verification limits:** full `contracts npm test` is 448/450. Tests 202 and 212 in `validate-pl-01-coverage.test.mjs` detect unreviewed PL-01 accepted-evidence drift after the OpenAPI/route changes; preserve accepted pins pending owner review. A live browser-to-API SSE session was not run. No production migration or deployment was performed.
+- [x] Run the fresh independent verification worker, resolve confirmed findings, and re-check the final route/OpenAPI changes.
+- [x] Commit and push the verified implementation to GitHub and the configured local mirror.

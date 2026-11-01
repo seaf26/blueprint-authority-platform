@@ -3500,6 +3500,7 @@ export function loadSiteNotifications(
   | {
       status: "ready";
       unreadCount: number;
+      mutedCategories: ("assigned" | "returned" | "approved" | "overdue")[];
       items: {
         id: string;
         category: "assigned" | "returned" | "approved" | "overdue";
@@ -3511,6 +3512,13 @@ export function loadSiteNotifications(
     }
   | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
 >;
+export function openSiteNotificationStream(
+  sessionHandle: string | null | undefined,
+  dependencies: SiteMeetingDependencies & {
+    requestSiteNotificationStream: (accessToken: string, contractId: string) => Promise<Response>;
+  },
+  contractId: string,
+): Promise<{ status: "response"; response: Response } | { status: "unauthenticated" | "unavailable" | "inaccessible" }>;
 export function markSiteNotificationRead(
   sessionHandle: string | null | undefined,
   dependencies: SiteMeetingDependencies & {
@@ -3523,3 +3531,27 @@ export function markSiteNotificationRead(
   contractId: string,
   notificationId: string,
 ): Promise<{ status: "ready" } | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }>;
+export function markAllSiteNotificationsRead(
+  sessionHandle: string | null | undefined,
+  dependencies: SiteMeetingDependencies & {
+    requestMarkAllSiteNotificationsRead: (accessToken: string, contractId: string) => Promise<Response>;
+  },
+  contractId: string,
+): Promise<
+  { status: "ready"; changedCount: number } | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
+>;
+export function updateSiteNotificationPreferences(
+  sessionHandle: string | null | undefined,
+  dependencies: SiteMeetingDependencies & {
+    requestUpdateSiteNotificationPreferences: (
+      accessToken: string,
+      contractId: string,
+      categories: string[],
+    ) => Promise<Response>;
+  },
+  contractId: string,
+  mutedCategories: string[],
+): Promise<
+  | { status: "ready"; mutedCategories: string[] }
+  | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
+>;

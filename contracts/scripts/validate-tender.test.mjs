@@ -78,6 +78,36 @@ test("aggregate OpenAPI exposes each Tender review operation declared by the pha
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
+test("phase and aggregate OpenAPI expose the synchronized Tender inventory operations without commercial fields", () => {
+  const directory = mkdtempSync(join(tmpdir(), "tender-route-inventory-contract-"));
+  try {
+    const cli = fileURLToPath(new URL("../node_modules/@redocly/cli/bin/cli.js", import.meta.url));
+    const phaseOutput = join(directory, "tender-phase.json");
+    const aggregateOutput = join(directory, "aggregate.json");
+    const phase = fileURLToPath(new URL("../openapi/phases/tender.yaml", import.meta.url));
+    const aggregate = fileURLToPath(new URL("../openapi/v1.yaml", import.meta.url));
+    assert.equal(spawnSync(process.execPath, [cli, "bundle", phase, "--ext", "json", "--output", phaseOutput], { encoding: "utf8" }).status, 0);
+    assert.equal(spawnSync(process.execPath, [cli, "bundle", aggregate, "--ext", "json", "--output", aggregateOutput], { encoding: "utf8" }).status, 0);
+    const phasePaths = JSON.parse(readFileSync(phaseOutput, "utf8")).paths;
+    const aggregatePaths = JSON.parse(readFileSync(aggregateOutput, "utf8")).paths;
+    const routes = [
+      ["GET", "/api/v1/tenders/{tenderId}/technical-recommendations", "readTenderTechnicalRecommendation"],
+      ["GET", "/api/v1/tenders/my-technical-review-tenders", "listMyTenderTechnicalReviews"],
+      ["GET", "/api/v1/tenders/opportunities", "listTenderOpportunities"],
+      ["POST", "/api/v1/tenders/{tenderId}/technical-recommendations", "createTenderTechnicalRecommendation"],
+      ["POST", "/api/v1/tenders/{tenderId}/technical-recommendations/{recommendationId}/decision", "decideTenderTechnicalRecommendation"],
+    ];
+    for (const [method, path, operationId] of routes) {
+      const key = method.toLowerCase();
+      const operation = phasePaths[path]?.[key];
+      assert.equal(operation?.operationId, operationId, `${method} ${path} phase operation`);
+      assert.deepEqual(operation?.security, [{ BearerAuth: [] }]);
+      assert.equal(aggregatePaths[path]?.[key]?.operationId, operationId, `${method} ${path} aggregate operation`);
+      assert.doesNotMatch(JSON.stringify(operation), /price|financial.envelope|award|letter.of.award/i);
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
 test("unverified clarification email reply ingress is absent from phase and aggregate OpenAPI", () => {
   const directory = mkdtempSync(join(tmpdir(), "tender-email-ingress-security-"));
   try {
