@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -57,6 +57,15 @@ type PeriodReport = {
   unavailableSections: string[];
 };
 const emptyQueue = <T,>(): Queue<T> => ({ status: "loading", items: [] });
+const emptyReportData = (): ReportData => ({
+  reports: emptyQueue(),
+  inspections: emptyQueue(),
+  routingRfis: emptyQueue(),
+  responseRfis: emptyQueue(),
+  ncrs: emptyQueue(),
+  drawings: emptyQueue(),
+  meetingDetails: emptyQueue(),
+});
 const today = () => new Date().toLocaleDateString("en-CA");
 const daysAgo = (days: number) => {
   const date = new Date();
@@ -85,25 +94,26 @@ export function SitePeriodReport({ locale }: { locale: DashboardLocale }) {
   const previewCopy = dashboardMessages[locale].siteInspection;
   const [startDate, setStartDate] = useState(daysAgo(6));
   const [endDate, setEndDate] = useState(today());
-  const [data, setData] = useState<ReportData>({
-    reports: emptyQueue(),
-    inspections: emptyQueue(),
-    routingRfis: emptyQueue(),
-    responseRfis: emptyQueue(),
-    ncrs: emptyQueue(),
-    drawings: emptyQueue(),
-    meetingDetails: emptyQueue(),
-  });
+  const [data, setData] = useState<ReportData>(emptyReportData);
+  const [dataScope, setDataScope] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [detailFailures, setDetailFailures] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const requestRef = useRef(0);
   const validContext = UUID.test(projectId) && UUID.test(contractId);
   const base = `/api/contracts/${encodeURIComponent(contractId)}`;
+  const scope = `${projectId}:${contractId}:${startDate}:${endDate}`;
 
   const load = useCallback(async () => {
-    if (!validContext || startDate > endDate) return;
-    setBusy(true);
+    const requestId = ++requestRef.current;
+    setData(emptyReportData());
+    setDataScope(null);
     setDetailFailures(false);
+    if (!validContext || startDate > endDate) {
+      setBusy(false);
+      return;
+    }
+    setBusy(true);
     const [reports, inspections, routingRfis, responseRfis, ncrs, drawings, meetingDetails] = await Promise.all([
       readQueue<Summary>(`${base}/daily-reports`),
       readQueue<Inspection>(`${base}/site-inspections`),
@@ -139,6 +149,7 @@ export function SitePeriodReport({ locale }: { locale: DashboardLocale }) {
       );
       reportItems.push(...details);
     }
+    if (requestId !== requestRef.current) return;
     setData({
       reports: reports.status === "ready" ? { status: "ready", items: reportItems } : { ...reports, items: [] },
       inspections,
@@ -148,18 +159,23 @@ export function SitePeriodReport({ locale }: { locale: DashboardLocale }) {
       drawings,
       meetingDetails,
     });
+    setDataScope(scope);
     setDetailFailures(failedDetail);
     setBusy(false);
-  }, [base, endDate, projectId, startDate, validContext]);
+  }, [base, endDate, projectId, scope, startDate, validContext]);
 
   useEffect(() => setMounted(true), []);
   useEffect(() => {
     void load();
+    return () => {
+      requestRef.current += 1;
+    };
   }, [load]);
 
+  const currentData = dataScope === scope ? data : emptyReportData();
   const report = useMemo(
-    () => deriveSitePeriodReport(data, startDate, endDate) as PeriodReport,
-    [data, endDate, startDate],
+    () => deriveSitePeriodReport(currentData, startDate, endDate) as PeriodReport,
+    [currentData, endDate, startDate],
   );
   const context = `projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(contractId)}`;
   const formatDate = (value: string) => {
@@ -168,8 +184,8 @@ export function SitePeriodReport({ locale }: { locale: DashboardLocale }) {
       ? value
       : new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium" }).format(date);
   };
-  const status = Object.values(data).some((queue) => queue.status === "loading");
-  const hasPartial = detailFailures || Object.values(data).some((queue) => queue.status !== "ready");
+  const status = Object.values(currentData).some((queue) => queue.status === "loading");
+  const hasPartial = detailFailures || Object.values(currentData).some((queue) => queue.status !== "ready");
   const printPaper = (
     <ReportPaper
       copy={copy}

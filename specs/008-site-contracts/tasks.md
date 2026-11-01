@@ -1,5 +1,16 @@
 # Tasks
 
+### SITE-REPORT-CONTEXT-STALE-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** prevent a Site period report from showing data belonging to a previous project/Contract when context changes or overlapping reads resolve out of order.
+- **Owned files:** `apps/web/src/app/(main)/dashboard/site/report/site-period-report.tsx` and `apps/web/scripts/site-period-report.test.mjs`.
+- **Contract:** retain the existing session-scoped report list/detail reads and current EN/AR states; clear stale data on context change and ignore responses from superseded requests. No API or workflow change.
+- **Checks:** focused report regression (RED then GREEN), changed-file Biome, Web typecheck/build, and `git diff --check`.
+- **Base:** `0fadd18fb67515544bfbb9cf815811afe8ad9192`.
+- **Results:** `cd apps/web && node --test scripts/site-period-report.test.mjs` — 4/4 passed after an expected RED. Changed-file Biome, `npm run typecheck`, and repository `git diff --check` passed. A fresh independent reviewer found no code defect.
+- **Build limitation:** `npm run build` could not acquire the existing Next lock because another active process in this repo was already running the production build. It was left untouched; rerun build after that process exits.
+- The regression checks stale-response guard wiring but does not simulate out-of-order responses in a mounted React component. No authenticated browser walkthrough was performed. No API or workflow policy changed; owner review remains pending.
+
 ### SITE-EVIDENCE-AND-DRAWING-HISTORY-01 local checkpoint (2026-11-02; owner review pending)
 
 - Extended inline previews to existing protected RFI attachments, daily-report photos, and completed meeting-action evidence; added a read-only Contractor history for prior rejected/revise-and-resubmit drawing decisions, including consumed parents.

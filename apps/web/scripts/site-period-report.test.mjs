@@ -58,6 +58,18 @@ test("retains unavailable-source information instead of reporting a false zero",
   assert.deepEqual(report.progressReports, []);
 });
 
+test("clears report data and rejects an old Contract request that resolves last", () => {
+  const page = readFileSync(
+    new URL("../src/app/(main)/dashboard/site/report/site-period-report.tsx", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(page, /const requestRef = useRef\(0\);/);
+  assert.match(page, /const requestId = \+\+requestRef\.current;/);
+  assert.match(page, /setData\(emptyReportData\(\)\);/);
+  assert.match(page, /if \(requestId !== requestRef\.current\) return;/);
+});
+
 test("print view is localized and links back to protected source workflows", () => {
   const page = readFileSync(
     new URL("../src/app/(main)/dashboard/site/report/site-period-report.tsx", import.meta.url),
