@@ -1,5 +1,15 @@
 # Tasks
 
+### SITE-REPORT-RFI-NAV-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** link each period-report RFI to the correct existing routing or response queue item.
+- **Owned files:** `apps/web/src/app/(main)/dashboard/site/site-period-report-model.mjs`, `apps/web/src/app/(main)/dashboard/site/report/site-period-report.tsx`, and focused report regression.
+- **Contract:** retain the existing scoped routing/response reads, project and Contract context, and current EN/AR copy. No API or workflow change.
+- **Checks:** regression for both source queues (RED then GREEN), changed-file Biome, Web typecheck, and `git diff --check`.
+- **Base:** `37f1b79`.
+- **Results:** `node --test scripts/site-period-report.test.mjs` passed 5/5; changed-file Biome passed; `npm run typecheck` passed; `npm run test:foundation` passed 166/166; `git diff --check` passed. Fresh independent review passed without fixes.
+- The combined production build remains unverified because Turbopack was unable to bind a local port in this environment. No API or workflow policy changed; no authenticated browser walkthrough was performed.
+
 ### SITE-RFI-ANSWER-NAV-01 local checkpoint (2026-11-02; owner review pending)
 
 - **Goal:** make the existing Site RFI answer notification link land on the matching Contractor history item.

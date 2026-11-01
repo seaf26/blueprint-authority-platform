@@ -26,6 +26,7 @@ type Meeting = { ref: { recordId: string }; meetingDate: string; meetingType: st
 type Action = { ref: { recordId: string }; title: string; state: string; dueDate: string };
 type Inspection = { id: string; activity: string; state: string; submitted_at: string; due_at: string | null };
 type Rfi = { id: string; subject: string; submittedAt: string };
+type ReportRfi = Rfi & { queue: "routing" | "response" };
 type Ncr = { ref: { recordId: string }; description: string; issuedAt: string; deadlineAt: string; state: string };
 type Drawing = {
   ref: { recordId: string };
@@ -53,7 +54,7 @@ type PeriodReport = {
   inspections: Inspection[];
   actions: Array<Action & { meeting: Meeting }>;
   drawings: Drawing[];
-  rfis: Rfi[];
+  rfis: ReportRfi[];
   unavailableSections: string[];
 };
 const emptyQueue = <T,>(): Queue<T> => ({ status: "loading", items: [] });
@@ -413,7 +414,7 @@ function ReportPaper({
               key={item.id}
               title={item.subject}
               detail={copy.submitted.replace("{date}", formatDate(item.submittedAt))}
-              href={`/dashboard/site?${context}#site-rfi-history`}
+              href={`/dashboard/site?${context}#site-rfi-${item.queue}-${encodeURIComponent(item.id)}`}
               label={copy.openWorkflow}
             />
           ))}

@@ -23,6 +23,8 @@ test("includes both endpoints in the period and groups progress, issues, inspect
         },
       ]),
       inspections: ready([{ id: "i1", activity: "Rebar inspection", submitted_at: "2026-11-01T09:00:00Z" }]),
+      routingRfis: ready([{ id: "route-1", subject: "Route this RFI", submittedAt: "2026-11-01T10:00:00Z" }]),
+      responseRfis: ready([{ id: "response-1", subject: "Answer this RFI", submittedAt: "2026-11-02T10:00:00Z" }]),
       ncrs: ready([{ ref: { recordId: "n1" }, description: "Honeycomb", issuedAt: "2026-11-02T09:00:00Z" }]),
       meetingDetails: ready([
         {
@@ -42,10 +44,26 @@ test("includes both endpoints in the period and groups progress, issues, inspect
     ["r1"],
   );
   assert.deepEqual(report.completedActivities, ["Pouring"]);
-  assert.deepEqual(report.issues, ["Pump delay", "Honeycomb"]);
+  assert.deepEqual(report.issues, ["Pump delay", "Honeycomb", "Route this RFI", "Answer this RFI"]);
   assert.equal(report.inspections.length, 1);
   assert.equal(report.actions.length, 1);
+  assert.deepEqual(
+    report.rfis.map(({ id, queue }) => ({ id, queue })),
+    [
+      { id: "route-1", queue: "routing" },
+      { id: "response-1", queue: "response" },
+    ],
+  );
   assert.deepEqual(report.supportingFiles, [{ reportId: "r1", fileVersionId: "file-1" }]);
+});
+
+test("links routing and response period-report RFIs to their matching queue items", () => {
+  const page = readFileSync(
+    new URL("../src/app/(main)/dashboard/site/report/site-period-report.tsx", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(page, /site-rfi-\$\{item\.queue\}-\$\{encodeURIComponent\(item\.id\)\}/);
 });
 
 test("retains unavailable-source information instead of reporting a false zero", () => {

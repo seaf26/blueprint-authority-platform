@@ -55,8 +55,12 @@ export function deriveSitePeriodReport(data, startDate, endDate) {
   );
   const drawings = values(data.drawings).filter((item) => inWindow(item, ["submittedAt"], startDate, endDate));
   const rfis = [
-    ...values(data.routingRfis).filter((item) => inWindow(item, ["submittedAt"], startDate, endDate)),
-    ...values(data.responseRfis).filter((item) => inWindow(item, ["submittedAt"], startDate, endDate)),
+    ...values(data.routingRfis)
+      .filter((item) => inWindow(item, ["submittedAt"], startDate, endDate))
+      .map((item) => ({ ...item, queue: "routing" })),
+    ...values(data.responseRfis)
+      .filter((item) => inWindow(item, ["submittedAt"], startDate, endDate))
+      .map((item) => ({ ...item, queue: "response" })),
   ];
   const supportingFiles = progressReports.flatMap((report) =>
     textList(report.content?.photoFileVersionIds).map((fileVersionId) => ({
