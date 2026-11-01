@@ -11,6 +11,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+
+import { SiteEvidencePreview } from "./site-evidence-preview";
 
 type Ncr = {
   ref: { recordId: string; businessVersion: number };
@@ -42,15 +45,6 @@ const failureMessage = (status: number, forbidden: string, conflict: string, fal
   if (status === 409) return conflict;
   return fallback;
 };
-const evidenceLabel = (kind: "ncr" | "response" | "decision", index: number) => {
-  const label = {
-    ncr: "Original NCR evidence",
-    response: "Contractor response evidence",
-    decision: "Consultant decision evidence",
-  }[kind];
-  return `${label} ${index + 1}`;
-};
-
 async function upload(
   contractId: string,
   ncrId: string,
@@ -76,7 +70,8 @@ async function upload(
   return response.ok && UUID.test(body?.fileVersionId ?? "") ? (body?.fileVersionId ?? null) : null;
 }
 
-export function SiteNcrWorkflow() {
+export function SiteNcrWorkflow({ locale }: { locale: DashboardLocale }) {
+  const previewCopy = dashboardMessages[locale].siteInspection;
   const search = useSearchParams();
   const contractId = search.get("contractId") ?? "";
   const [state, setState] = useState<"loading" | "ready" | "hidden" | "unavailable">("loading");
@@ -367,13 +362,17 @@ export function SiteNcrWorkflow() {
                 {item.evidence.length > 0 ? (
                   <ul className="mt-1 list-inside list-disc">
                     {item.evidence.map((entry, index) => (
-                      <li key={`${entry.kind}-${entry.fileVersionId}`}>
-                        <a
-                          className="text-primary underline underline-offset-4"
+                      <li key={`${contractId}:${item.ref.recordId}:${entry.kind}:${entry.fileVersionId}`}>
+                        <SiteEvidencePreview
+                          closeLabel={previewCopy.closePreview}
+                          downloadLabel={previewCopy.openOrDownloadFile}
+                          failedLabel={previewCopy.previewFailed}
                           href={`/api/contracts/${encodeURIComponent(contractId)}/site-ncrs/${encodeURIComponent(item.ref.recordId)}/evidence/${entry.kind}/${encodeURIComponent(entry.fileVersionId)}`}
-                        >
-                          {evidenceLabel(entry.kind, index)}
-                        </a>
+                          label={previewCopy.evidenceFor.replace("{number}", String(index + 1))}
+                          loadingLabel={previewCopy.previewLoading}
+                          previewLabel={previewCopy.previewFile}
+                          unsupportedLabel={previewCopy.previewUnsupported}
+                        />
                       </li>
                     ))}
                   </ul>

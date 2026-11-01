@@ -48,7 +48,7 @@ export default async function Page() {
         <SiteRfiHistory />
       </section>
       <section id="site-ncr-workflow">
-        <SiteNcrWorkflow />
+        <SiteNcrWorkflow locale={locale} />
       </section>
       <section id="site-daily-progress-report">
         <DailyProgressReportForm />

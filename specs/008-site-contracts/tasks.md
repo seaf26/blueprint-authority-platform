@@ -1,5 +1,12 @@
 # Tasks
 
+### SITE-EVIDENCE-PREVIEW-01 local implementation checkpoint (2026-11-01; owner review pending)
+
+- **Scope:** Added an in-page Site evidence preview for existing protected inspection, correction-follow-up, NCR, and Contractor-response evidence routes. PDF/JPEG/PNG/WebP previews require matching file signatures; reads are bounded to 20 MiB and protected responses must be same-origin, `no-store`, and `nosniff`. Unsupported or oversized files retain the existing open/download path. English and Arabic labels are supplied through the dashboard locale dictionary.
+- **Checks:** `node --test scripts/site-evidence-preview.test.mjs` — 4 passed; changed-file `npx biome check` — passed; `npm run typecheck` — passed; `npm run build` — passed; `git diff --check` — passed.
+- **Independent verification:** Fresh verification worker reviewed protected-route use, response checks, file sniffing, size bound and object URL cleanup; PASS, no confirmed defect. No authenticated runtime walkthrough was performed.
+- **Still open:** Seaf review and broader Site acceptance. Decision-photo evidence remains ID-only where no existing protected download route is available. No Site story is marked Done.
+
 ### SITE-GRADE-A-B-QUANTITY-01 local implementation checkpoint (2026-10-27; review pending)
 
 - The owner confirmed that cumulative Grade A/B accepted quantity must stay within the signed Contract work-item quantity; above-limit work is blocked until an approved Contract change supplies a new current signed source.

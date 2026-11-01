@@ -1,5 +1,13 @@
 # Site fresh verification and integration handoff
 
+## SITE-EVIDENCE-PREVIEW-01 — protected Site evidence previews (2026-11-01; local, owner review pending)
+
+- Added client-side previews to authorized Site inspection and NCR surfaces, reusing existing session-bound protected evidence routes. The viewer accepts only signature-verified PDF/JPEG/PNG/WebP, requires same-origin responses with `application/octet-stream`, `nosniff` and `no-store`, limits streamed bytes to 20 MiB, and revokes object URLs on close and unmount. Unsupported and oversized files keep an open/download fallback.
+- English and Arabic strings use the dashboard locale dictionaries. No API contract, authorization rule, or protected route changed.
+- `node --test scripts/site-evidence-preview.test.mjs` — 4 passed. Changed-file Biome, `npm run typecheck`, `npm run build`, and `git diff --check` passed.
+- A fresh independent verification worker reviewed the diff and focused checks; PASS with no confirmed issues or fixes. No authenticated runtime/browser walkthrough was performed.
+- Seaf review and aggregate Site acceptance remain open. Existing Grade C/D decision evidence remains ID-only because this slice found no protected download route for those decision-photo pins. No story is marked Done.
+
 ## 2026-10-28 Site records coverage refresh (local; owner review pending)
 
 - Re-ran the current MySQL Site suites on DBngin: `SiteRfiTest.php`, `MeetingMinutesWorkflowTest.php`, and `DailyProgressReportTest.php` — **33 tests / 284 assertions passed**. A focused `ExecutionAppointmentLookupTest.php` daily-report subset passed **9 tests / 78 assertions**.

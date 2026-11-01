@@ -7,6 +7,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { SESSION_COOKIE, siteInspection } from "@/server/auth/bff";
 
+import { SiteEvidencePreview } from "../../site-evidence-preview";
 import { SiteCorrectionResubmissionForm } from "./site-correction-resubmission-form";
 import { SiteGradeDNcrResponseForm } from "./site-grade-d-ncr-response-form";
 import { SiteGradeDNcrReviewForm } from "./site-grade-d-ncr-review-form";
@@ -61,14 +62,18 @@ export default async function Page({
           <div className="flex flex-col gap-1">
             <p>Inspection evidence</p>
             {item.evidenceFileVersionIds.length > 0 ? (
-              item.evidenceFileVersionIds.map((fileVersionId) => (
-                <Link
-                  key={fileVersionId}
+              item.evidenceFileVersionIds.map((fileVersionId, index) => (
+                <SiteEvidencePreview
+                  key={`${contractId}:${inspectionId}:${fileVersionId}`}
+                  closeLabel={copy.closePreview}
+                  downloadLabel={copy.openOrDownloadFile}
+                  failedLabel={copy.previewFailed}
                   href={`/api/contracts/${encodeURIComponent(contractId)}/site-inspections/${encodeURIComponent(inspectionId)}/evidence/${encodeURIComponent(fileVersionId)}`}
-                  prefetch={false}
-                >
-                  View private evidence file
-                </Link>
+                  label={`${copy.evidence} ${index + 1}`}
+                  loadingLabel={copy.previewLoading}
+                  previewLabel={copy.previewFile}
+                  unsupportedLabel={copy.previewUnsupported}
+                />
               ))
             ) : (
               <p>No evidence attached.</p>
@@ -93,16 +98,20 @@ export default async function Page({
               {gradeDResponseId && gradeDNcr.responseEvidenceFileVersionIds.length > 0 ? (
                 <div className="flex flex-col gap-1">
                   <p>Contractor response evidence</p>
-                  {gradeDNcr.responseEvidenceFileVersionIds.map((fileVersionId) => {
+                  {gradeDNcr.responseEvidenceFileVersionIds.map((fileVersionId, index) => {
                     if (!gradeDResponseId) return null;
                     return (
-                      <Link
-                        key={fileVersionId}
+                      <SiteEvidencePreview
+                        key={`${contractId}:${gradeDNcr.ref.recordId}:${gradeDResponseId}:${fileVersionId}`}
+                        closeLabel={copy.closePreview}
+                        downloadLabel={copy.openOrDownloadFile}
+                        failedLabel={copy.previewFailed}
                         href={`/api/contracts/${encodeURIComponent(contractId)}/site-grade-d-ncrs/${encodeURIComponent(gradeDNcr.ref.recordId)}/responses/${encodeURIComponent(gradeDResponseId)}/evidence/${encodeURIComponent(fileVersionId)}`}
-                        prefetch={false}
-                      >
-                        View private evidence file
-                      </Link>
+                        label={`${copy.evidence} ${index + 1}`}
+                        loadingLabel={copy.previewLoading}
+                        previewLabel={copy.previewFile}
+                        unsupportedLabel={copy.previewUnsupported}
+                      />
                     );
                   })}
                 </div>
@@ -178,17 +187,15 @@ export default async function Page({
                           </bdi>
                         </p>
                         <p>{entry.gradeCDecision.reason}</p>
+                        {entry.gradeCDecision.evidenceFileVersionIds.length > 0 ? <p>{copy.evidenceIds}</p> : null}
                         {entry.gradeCDecision.evidenceFileVersionIds.length > 0 ? (
-                          <div>
-                            <p>{copy.evidenceIds}</p>
-                            <ul className="list-inside list-disc">
-                              {entry.gradeCDecision.evidenceFileVersionIds.map((fileVersionId) => (
-                                <li key={fileVersionId}>
-                                  <bdi dir="ltr">{fileVersionId}</bdi>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
+                          <ul className="list-inside list-disc">
+                            {entry.gradeCDecision.evidenceFileVersionIds.map((fileVersionId) => (
+                              <li key={fileVersionId}>
+                                <bdi dir="ltr">{fileVersionId}</bdi>
+                              </li>
+                            ))}
+                          </ul>
                         ) : null}
                       </div>
                     ) : null}
@@ -232,17 +239,15 @@ export default async function Page({
                             {entry.gradeDDecision.linkedNcrRef.businessVersion}
                           </bdi>
                         </p>
+                        {entry.gradeDDecision.evidenceFileVersionIds.length > 0 ? <p>{copy.evidenceIds}</p> : null}
                         {entry.gradeDDecision.evidenceFileVersionIds.length > 0 ? (
-                          <div>
-                            <p>{copy.evidenceIds}</p>
-                            <ul className="list-inside list-disc">
-                              {entry.gradeDDecision.evidenceFileVersionIds.map((fileVersionId) => (
-                                <li key={fileVersionId}>
-                                  <bdi dir="ltr">{fileVersionId}</bdi>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
+                          <ul className="list-inside list-disc">
+                            {entry.gradeDDecision.evidenceFileVersionIds.map((fileVersionId) => (
+                              <li key={fileVersionId}>
+                                <bdi dir="ltr">{fileVersionId}</bdi>
+                              </li>
+                            ))}
+                          </ul>
                         ) : null}
                       </div>
                     ) : null}
@@ -254,14 +259,18 @@ export default async function Page({
           {correctionFollowUp ? (
             <div className="flex flex-col gap-1">
               <p>Correction follow-up: {correctionFollowUp.state}</p>
-              {correctionFollowUp.evidenceFileVersionIds.map((fileVersionId) => (
-                <Link
-                  key={fileVersionId}
+              {correctionFollowUp.evidenceFileVersionIds.map((fileVersionId, index) => (
+                <SiteEvidencePreview
+                  key={`${contractId}:${correctionFollowUp.ref.recordId}:${fileVersionId}`}
+                  closeLabel={copy.closePreview}
+                  downloadLabel={copy.openOrDownloadFile}
+                  failedLabel={copy.previewFailed}
                   href={`/api/contracts/${encodeURIComponent(contractId)}/site-inspections/${encodeURIComponent(inspectionId)}/correction-follow-ups/${encodeURIComponent(correctionFollowUp.ref.recordId)}/evidence/${encodeURIComponent(fileVersionId)}`}
-                  prefetch={false}
-                >
-                  View correction evidence
-                </Link>
+                  label={`${copy.evidence} ${index + 1}`}
+                  loadingLabel={copy.previewLoading}
+                  previewLabel={copy.previewFile}
+                  unsupportedLabel={copy.previewUnsupported}
+                />
               ))}
             </div>
           ) : null}
