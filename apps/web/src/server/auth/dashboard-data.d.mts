@@ -3014,6 +3014,34 @@ export type SiteInspection = {
   linkedNcrRef?: { recordId: string; businessVersion: number };
   linkedRfiAnswerRef?: { recordId: string; businessVersion: number };
   evidenceFileVersionIds: string[];
+  correctionHistory: {
+    ref: { recordId: string; businessVersion: number };
+    predecessorRef: null | { recordId: string; businessVersion: number };
+    state: "submitted" | "claimed" | "accepted" | "correction-required" | "rejected";
+    gradeCDecision: null | {
+      ref: { recordId: string; businessVersion: number };
+      reason: string;
+      evidenceFileVersionIds: string[];
+    };
+    gradeABOutcome: null | {
+      ref: { recordId: string; businessVersion: number };
+      grade: "A" | "B";
+      outcomeState: "accepted" | "accepted-with-conditions";
+      conditionDescription: string | null;
+      conditionStatus: "open" | null;
+      acceptedQuantity: {
+        ref: { recordId: string; businessVersion: number };
+        verifiedQuantity: string;
+        unit: string;
+      };
+    };
+    gradeDDecision: null | {
+      ref: { recordId: string; businessVersion: number };
+      reason: string;
+      evidenceFileVersionIds: string[];
+      linkedNcrRef: { recordId: string; businessVersion: number };
+    };
+  }[];
   claim?: { claimedAt: string; recordVersion: number };
   quantityLimit?: {
     contractedQuantity: string;

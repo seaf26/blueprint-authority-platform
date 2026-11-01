@@ -610,6 +610,59 @@ test("Site inspection detail strips authority fields and fails closed on malform
       linkedNcrRef: { recordType: "ncr", recordId: "00000000-0000-4000-8000-000000000327", businessVersion: 1 },
       linkedRfiAnswerRef: { recordType: "site-rfi-answer", recordId: answerId, businessVersion: 2 },
       evidenceFileVersionIds: ["00000000-0000-4000-8000-000000000326"],
+      correctionHistory: [
+        {
+          ref: {
+            recordType: "inspection-request",
+            recordId: "00000000-0000-4000-8000-000000000320",
+            businessVersion: 3,
+          },
+          predecessorRef: null,
+          state: "correction-required",
+          gradeCDecision: {
+            ref: {
+              recordType: "inspection-grade",
+              recordId: "00000000-0000-4000-8000-000000000319",
+              businessVersion: 1,
+            },
+            reason: "Correct the column reinforcement.",
+            evidenceFileVersionIds: ["00000000-0000-4000-8000-000000000326"],
+          },
+          gradeABOutcome: null,
+          gradeDDecision: null,
+        },
+        {
+          ref: { recordType: "inspection-request", recordId: inspectionId, businessVersion: 2 },
+          predecessorRef: {
+            recordType: "inspection-request",
+            recordId: "00000000-0000-4000-8000-000000000320",
+            businessVersion: 3,
+          },
+          state: "accepted",
+          gradeCDecision: null,
+          gradeABOutcome: {
+            ref: {
+              recordType: "inspection-grade",
+              recordId: "00000000-0000-4000-8000-000000000318",
+              businessVersion: 1,
+            },
+            grade: "B",
+            outcomeState: "accepted-with-conditions",
+            conditionDescription: "Seal the edge before handover.",
+            conditionStatus: "open",
+            acceptedQuantity: {
+              ref: {
+                recordType: "accepted-quantity",
+                recordId: "00000000-0000-4000-8000-000000000317",
+                businessVersion: 1,
+              },
+              verifiedQuantity: "12.500",
+              unit: "m3",
+            },
+          },
+          gradeDDecision: null,
+        },
+      ],
       claim: { claimedAt: "2030-01-01T09:00:00Z", recordVersion: 1, actorId: "must-not-escape" },
       storageKey: "must-not-escape",
     },
@@ -627,6 +680,13 @@ test("Site inspection detail strips authority fields and fails closed on malform
     businessVersion: 1,
   });
   assert.deepEqual(result.inspection.linkedRfiAnswerRef, { recordId: answerId, businessVersion: 2 });
+  assert.equal(result.inspection.correctionHistory[1].ref.recordId, inspectionId);
+  assert.equal(result.inspection.correctionHistory[0].gradeCDecision.reason, "Correct the column reinforcement.");
+  assert.equal(result.inspection.correctionHistory[1].gradeABOutcome.grade, "B");
+  assert.equal(
+    result.inspection.correctionHistory[1].gradeABOutcome.acceptedQuantity.ref.recordId,
+    "00000000-0000-4000-8000-000000000317",
+  );
   assert.equal(JSON.stringify(result).includes("must-not-escape"), false);
 
   const malformed = await loadSiteInspection(
@@ -638,6 +698,27 @@ test("Site inspection detail strips authority fields and fails closed on malform
     { projectId, contractId, inspectionId },
   );
   assert.deepEqual(malformed, { status: "unavailable" });
+
+  const malformedChain = await loadSiteInspection(
+    "opaque-session",
+    {
+      ...dependencies,
+      requestSiteInspection: async () =>
+        projectsResponse(200, {
+          data: {
+            ...response.data,
+            correctionHistory: [
+              {
+                ...response.data.correctionHistory[0],
+                ref: { ...response.data.correctionHistory[0].ref, recordId: "00000000-0000-4000-8000-000000000329" },
+              },
+            ],
+          },
+        }),
+    },
+    { projectId, contractId, inspectionId },
+  );
+  assert.deepEqual(malformedChain, { status: "unavailable" });
 });
 
 test("Site inspection detail preserves the exact signed quantity limit and Grade B condition without private metadata", async () => {
@@ -657,6 +738,16 @@ test("Site inspection detail preserves the exact signed quantity limit and Grade
     dueAt: null,
     drawingRef: { recordType: "shop-drawing", recordId: "00000000-0000-4000-8000-000000000325", businessVersion: 1 },
     evidenceFileVersionIds: [],
+    correctionHistory: [
+      {
+        ref: { recordType: "inspection-request", recordId: inspectionId, businessVersion: 3 },
+        predecessorRef: null,
+        state: "accepted",
+        gradeCDecision: null,
+        gradeABOutcome: null,
+        gradeDDecision: null,
+      },
+    ],
     quantityLimit: {
       contractedQuantity: "100.000000000",
       previouslyAcceptedQuantity: "25.500000000",
@@ -728,6 +819,21 @@ test("Site inspection detail exposes Grade D response capability only from valid
     dueAt: null,
     drawingRef: { recordType: "shop-drawing", recordId: "00000000-0000-4000-8000-000000000337", businessVersion: 1 },
     evidenceFileVersionIds: [],
+    correctionHistory: [
+      {
+        ref: { recordType: "inspection-request", recordId: inspectionId, businessVersion: 1 },
+        predecessorRef: null,
+        state: "rejected",
+        gradeCDecision: null,
+        gradeABOutcome: null,
+        gradeDDecision: {
+          ref: { recordType: "inspection-grade", recordId: "00000000-0000-4000-8000-000000000339", businessVersion: 1 },
+          reason: "Failed inspection requires an NCR.",
+          evidenceFileVersionIds: ["00000000-0000-4000-8000-000000000338"],
+          linkedNcrRef: { recordType: "ncr", recordId: ncrId, businessVersion: 1 },
+        },
+      },
+    ],
     ncr: {
       ref: { recordType: "ncr", recordId: ncrId, businessVersion: 1 },
       reason: "Failed inspection",
@@ -756,6 +862,10 @@ test("Site inspection detail exposes Grade D response capability only from valid
   assert.equal(loaded.status, "ready");
   assert.deepEqual(loaded.inspection.ncr.ref, { recordId: ncrId, businessVersion: 1 });
   assert.equal(loaded.inspection.ncr.canRespond, false);
+  assert.deepEqual(loaded.inspection.correctionHistory[0].gradeDDecision.linkedNcrRef, {
+    recordId: ncrId,
+    businessVersion: 1,
+  });
   assert.deepEqual(loaded.inspection.ncr.responseRef, { recordId: responseId, businessVersion: 1 });
   assert.deepEqual(loaded.inspection.ncr.responseEvidenceFileVersionIds, ["00000000-0000-4000-8000-000000000338"]);
   assert.equal(JSON.stringify(loaded).includes("must-not-escape"), false);
@@ -1078,6 +1188,16 @@ test("Contractor inspection history is session-bound and accepts only exact scop
     dueAt: null,
     drawingRef: { recordType: "shop-drawing", recordId: drawingId, businessVersion: 3 },
     evidenceFileVersionIds: [],
+    correctionHistory: [
+      {
+        ref: { recordType: "inspection-request", recordId: inspectionId, businessVersion: 2 },
+        predecessorRef: null,
+        state: "submitted",
+        gradeCDecision: null,
+        gradeABOutcome: null,
+        gradeDDecision: null,
+      },
+    ],
   };
   const result = await loadMySiteInspectionRequests(
     "opaque-session",

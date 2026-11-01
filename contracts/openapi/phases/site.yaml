@@ -2116,13 +2116,66 @@ components:
         reason: { type: string, minLength: 1 }
         grade: { enum: [A, B, C, D] }
       additionalProperties: false
+    InspectionCorrectionHistoryEntry:
+      type: object
+      required: [ref, predecessorRef, state, gradeCDecision, gradeABOutcome, gradeDDecision]
+      properties:
+        ref: { $ref: '#/components/schemas/SiteRef' }
+        predecessorRef: { oneOf: [{ $ref: '#/components/schemas/SiteRef' }, { type: 'null' }] }
+        state: { enum: [submitted, claimed, accepted, correction-required, rejected] }
+        gradeCDecision:
+          oneOf:
+            - type: object
+              required: [ref, reason, evidenceFileVersionIds]
+              properties:
+                ref: { $ref: '#/components/schemas/SiteRef' }
+                reason: { type: string }
+                evidenceFileVersionIds: { type: array, minItems: 1, uniqueItems: true, items: { type: string, format: uuid } }
+              additionalProperties: false
+            - type: 'null'
+        gradeABOutcome:
+          oneOf:
+            - type: object
+              required: [ref, grade, outcomeState, conditionDescription, conditionStatus, acceptedQuantity]
+              properties:
+                ref: { $ref: '#/components/schemas/SiteRef' }
+                grade: { enum: [A, B] }
+                outcomeState: { enum: [accepted, accepted-with-conditions] }
+                conditionDescription: { type: [string, 'null'] }
+                conditionStatus: { enum: [open, null] }
+                acceptedQuantity:
+                  type: object
+                  required: [ref, verifiedQuantity, unit]
+                  properties:
+                    ref: { $ref: '#/components/schemas/SiteRef' }
+                    verifiedQuantity: { type: string, pattern: '^\\d{1,21}(?:\\.\\d{1,9})?$' }
+                    unit: { type: string }
+                  additionalProperties: false
+              additionalProperties: false
+            - type: 'null'
+        gradeDDecision:
+          oneOf:
+            - type: object
+              required: [ref, reason, evidenceFileVersionIds, linkedNcrRef]
+              properties:
+                ref: { $ref: '#/components/schemas/SiteRef' }
+                reason: { type: string }
+                evidenceFileVersionIds: { type: array, minItems: 1, uniqueItems: true, items: { type: string, format: uuid } }
+                linkedNcrRef:
+                  allOf:
+                    - $ref: '#/components/schemas/SiteRef'
+                    - type: object
+                      properties: { recordType: { const: ncr } }
+              additionalProperties: false
+            - type: 'null'
+      additionalProperties: false
     InspectionRequestRead:
       type: object
       required: [data, meta]
       properties:
         data:
           type: object
-          required: [ref, scope, workItemId, locationGrid, activity, inspectionType, discipline, state, submittedAt, dueAt, drawingRef, evidenceFileVersionIds]
+          required: [ref, scope, workItemId, locationGrid, activity, inspectionType, discipline, state, submittedAt, dueAt, drawingRef, evidenceFileVersionIds, correctionHistory]
           properties:
             ref: { $ref: '#/components/schemas/SiteRef' }
             scope: { $ref: '#/components/schemas/Scope' }
@@ -2146,6 +2199,7 @@ components:
                 - type: object
                   properties: { recordType: { const: site-rfi-answer } }
             evidenceFileVersionIds: { type: array, items: { type: string, format: uuid } }
+            correctionHistory: { type: array, minItems: 1, items: { $ref: '#/components/schemas/InspectionCorrectionHistoryEntry' }, description: Ordered exact predecessor chain ending at the requested inspection. }
             claim:
               type: object
               required: [claimedAt, recordVersion]

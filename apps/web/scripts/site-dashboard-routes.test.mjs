@@ -345,6 +345,17 @@ test("Grade D NCR response BFF uses private session routes, CSRF, and exact resp
   assert.match(detail, /site-grade-d-ncrs\/\$\{encodeURIComponent\(gradeDNcr\.ref\.recordId\)\}\/responses/);
   assert.match(detail, /evidenceFileVersionIds\.map/);
   assert.match(detail, /site-inspections\/\$\{encodeURIComponent\(inspectionId\)\}\/evidence/);
+  assert.match(detail, /correctionHistory\.map/);
+  assert.match(detail, /entry\.gradeCDecision/);
+  assert.match(detail, /entry\.gradeABOutcome/);
+  assert.match(detail, /entry\.gradeDDecision/);
+  assert.match(detail, /dashboardMessages\[locale\]\.siteInspection/);
+  assert.match(detail, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+  const dashboardLocale = await readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8");
+  assert.match(dashboardLocale, /historyTitle: "Inspection correction history"/);
+  assert.match(dashboardLocale, /historyTitle: "سجل تصحيحات الفحص"/);
+  assert.match(dashboardLocale, /"correction-required": "Correction required"/);
+  assert.match(dashboardLocale, /"correction-required": "يتطلب تصحيحًا"/);
   const reviewForm = await readFile(
     new URL(
       "../src/app/(main)/dashboard/site/inspections/[inspectionId]/site-grade-d-ncr-review-form.tsx",

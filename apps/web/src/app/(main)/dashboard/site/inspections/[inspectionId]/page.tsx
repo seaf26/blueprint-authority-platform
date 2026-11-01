@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { SESSION_COOKIE, siteInspection } from "@/server/auth/bff";
 
 import { SiteCorrectionResubmissionForm } from "./site-correction-resubmission-form";
@@ -21,9 +22,12 @@ export default async function Page({
 }) {
   const { inspectionId } = await params;
   const { contractId = "", projectId = "" } = await searchParams;
+  const cookieStore = await cookies();
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].siteInspection;
   if (![inspectionId, contractId, projectId].every((value) => UUID.test(value)))
     return <Status title="Inspection unavailable" detail="A valid project and contract scope is required." />;
-  const handle = (await cookies()).get(SESSION_COOKIE)?.value;
+  const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
   const result = await siteInspection(handle, { inspectionId, contractId, projectId });
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
@@ -130,6 +134,123 @@ export default async function Page({
               ) : null}
             </div>
           ) : null}
+          <section
+            aria-labelledby="site-inspection-correction-history-title"
+            className="mt-4 flex flex-col gap-3"
+            dir={locale === "ar" ? "rtl" : "ltr"}
+            lang={locale}
+          >
+            <h2 className="font-semibold" id="site-inspection-correction-history-title">
+              {copy.historyTitle}
+            </h2>
+            <ol className="flex flex-col gap-3">
+              {item.correctionHistory.map((entry, index) => {
+                const isCurrent = entry.ref.recordId === inspectionId;
+                return (
+                  <li className="rounded-md border p-3" key={entry.ref.recordId}>
+                    <p className="font-medium">
+                      {index === 0 ? copy.original : copy.followUp} · {copy.states[entry.state]} · v
+                      {entry.ref.businessVersion}
+                      {isCurrent ? ` · ${copy.current}` : null}
+                    </p>
+                    {!isCurrent ? (
+                      <Link
+                        className="text-primary text-sm underline underline-offset-4"
+                        href={`/dashboard/site/inspections/${encodeURIComponent(entry.ref.recordId)}?projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(contractId)}`}
+                      >
+                        {copy.openInspection}: <bdi dir="ltr">{entry.ref.recordId}</bdi>
+                      </Link>
+                    ) : null}
+                    {entry.predecessorRef ? (
+                      <p className="text-muted-foreground text-sm">
+                        {copy.predecessor}:{" "}
+                        <bdi dir="ltr">
+                          {entry.predecessorRef.recordId} v{entry.predecessorRef.businessVersion}
+                        </bdi>
+                      </p>
+                    ) : null}
+                    {entry.gradeCDecision ? (
+                      <div className="mt-2 flex flex-col gap-1">
+                        <p>
+                          {copy.grade} C ·{" "}
+                          <bdi dir="ltr">
+                            {entry.gradeCDecision.ref.recordId} v{entry.gradeCDecision.ref.businessVersion}
+                          </bdi>
+                        </p>
+                        <p>{entry.gradeCDecision.reason}</p>
+                        {entry.gradeCDecision.evidenceFileVersionIds.length > 0 ? (
+                          <div>
+                            <p>{copy.evidenceIds}</p>
+                            <ul className="list-inside list-disc">
+                              {entry.gradeCDecision.evidenceFileVersionIds.map((fileVersionId) => (
+                                <li key={fileVersionId}>
+                                  <bdi dir="ltr">{fileVersionId}</bdi>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {entry.gradeABOutcome ? (
+                      <div className="mt-2 flex flex-col gap-1">
+                        <p>
+                          {copy.grade} {entry.gradeABOutcome.grade} ·{" "}
+                          {copy.outcomeStates[entry.gradeABOutcome.outcomeState]} ·{" "}
+                          <bdi dir="ltr">
+                            {entry.gradeABOutcome.ref.recordId} v{entry.gradeABOutcome.ref.businessVersion}
+                          </bdi>
+                        </p>
+                        <p>
+                          {copy.acceptedQuantity}: {entry.gradeABOutcome.acceptedQuantity.verifiedQuantity}{" "}
+                          {entry.gradeABOutcome.acceptedQuantity.unit} ·{" "}
+                          <bdi dir="ltr">
+                            {entry.gradeABOutcome.acceptedQuantity.ref.recordId} v
+                            {entry.gradeABOutcome.acceptedQuantity.ref.businessVersion}
+                          </bdi>
+                        </p>
+                        {entry.gradeABOutcome.conditionDescription ? (
+                          <p>
+                            {copy.condition}: {entry.gradeABOutcome.conditionDescription}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {entry.gradeDDecision ? (
+                      <div className="mt-2 flex flex-col gap-1">
+                        <p>
+                          {copy.grade} D ·{" "}
+                          <bdi dir="ltr">
+                            {entry.gradeDDecision.ref.recordId} v{entry.gradeDDecision.ref.businessVersion}
+                          </bdi>
+                        </p>
+                        <p>{entry.gradeDDecision.reason}</p>
+                        <p>
+                          {copy.ncr}:{" "}
+                          <bdi dir="ltr">
+                            {entry.gradeDDecision.linkedNcrRef.recordId} v
+                            {entry.gradeDDecision.linkedNcrRef.businessVersion}
+                          </bdi>
+                        </p>
+                        {entry.gradeDDecision.evidenceFileVersionIds.length > 0 ? (
+                          <div>
+                            <p>{copy.evidenceIds}</p>
+                            <ul className="list-inside list-disc">
+                              {entry.gradeDDecision.evidenceFileVersionIds.map((fileVersionId) => (
+                                <li key={fileVersionId}>
+                                  <bdi dir="ltr">{fileVersionId}</bdi>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
           {correctionFollowUp ? (
             <div className="flex flex-col gap-1">
               <p>Correction follow-up: {correctionFollowUp.state}</p>

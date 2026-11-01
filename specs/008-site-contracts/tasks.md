@@ -370,3 +370,10 @@
 
 - Replaced the Grade A/B/C/D native controls with the existing theme-managed shared `Input`, `Label`, `Select`, and `Textarea` components. The server-computed remaining quantity is still the only basis for showing A/B; no UI permission or quantity arithmetic was added.
 - Focused Site BFF route tests passed `19/19`; the quantity-projection adapter test passed; changed-file Biome, Next typecheck, and production build passed. This UI alignment does not mark any Site story complete.
+### SITE-IR-HISTORY-CHAIN-01 — Contractor/Consultant correction history (2026-11-01)
+
+- **Status:** implemented and independently reviewed locally; Seaf review pending. No Site story is marked Done.
+- **Brief:** expose the authorized exact chain of inspection requests, Grade C correction decisions, and subsequent supported Grade A/B or Grade D outcomes.
+- **Boundary:** read-only; current Site inspection authorization remains the gate. Links must match exact predecessor/follow-up, Contract, handover, work item, drawing, submitter, claim and immutable business-version refs. Corrupt or cross-scope links fail closed. No grade, dispute, quantity, payment, or permission rule changed.
+- **Files:** scoped inspection read service, Site OpenAPI, dashboard allowlist/types, inspection detail, English/Arabic locale strings, and focused API/web regressions.
+- **Next dependency:** Seaf reviews this exact implementation and its verification; broader Site acceptance remains open.

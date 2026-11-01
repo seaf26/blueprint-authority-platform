@@ -6364,6 +6364,114 @@ function parseSiteInspection(value) {
   const linkedRfiAnswerRef =
     value.linkedRfiAnswerRef === undefined ? null : parseSiteRef(value.linkedRfiAnswerRef, "site-rfi-answer");
   const evidenceFileVersionIds = parseSiteFileIds(value.evidenceFileVersionIds);
+  if (!Array.isArray(value.correctionHistory) || value.correctionHistory.length === 0) return null;
+  const correctionHistory = value.correctionHistory.map((entry) => {
+    if (!isRecord(entry)) return null;
+    const entryRef = parseSiteRef(entry.ref, "inspection-request");
+    const predecessorRef =
+      entry.predecessorRef === null ? null : parseSiteRef(entry.predecessorRef, "inspection-request");
+    let gradeCDecision = null;
+    if (entry.gradeCDecision !== null) {
+      const gradeRef = isRecord(entry.gradeCDecision)
+        ? parseSiteRef(entry.gradeCDecision.ref, "inspection-grade")
+        : null;
+      if (
+        !isRecord(entry.gradeCDecision) ||
+        !gradeRef ||
+        typeof entry.gradeCDecision.reason !== "string" ||
+        !parseSiteFileIds(entry.gradeCDecision.evidenceFileVersionIds) ||
+        entry.gradeCDecision.evidenceFileVersionIds.length === 0 ||
+        new Set(entry.gradeCDecision.evidenceFileVersionIds).size !== entry.gradeCDecision.evidenceFileVersionIds.length
+      )
+        return null;
+      gradeCDecision = {
+        ref: gradeRef,
+        reason: entry.gradeCDecision.reason,
+        evidenceFileVersionIds: entry.gradeCDecision.evidenceFileVersionIds,
+      };
+    }
+    let gradeABOutcome = null;
+    if (entry.gradeABOutcome !== null) {
+      const gradeRef = isRecord(entry.gradeABOutcome)
+        ? parseSiteRef(entry.gradeABOutcome.ref, "inspection-grade")
+        : null;
+      const quantityRef =
+        isRecord(entry.gradeABOutcome) && isRecord(entry.gradeABOutcome.acceptedQuantity)
+          ? parseSiteRef(entry.gradeABOutcome.acceptedQuantity.ref, "accepted-quantity")
+          : null;
+      const conditionDescription = entry.gradeABOutcome?.conditionDescription;
+      const conditionStatus = entry.gradeABOutcome?.conditionStatus;
+      if (
+        !isRecord(entry.gradeABOutcome) ||
+        !gradeRef ||
+        !quantityRef ||
+        !["A", "B"].includes(entry.gradeABOutcome.grade) ||
+        !["accepted", "accepted-with-conditions"].includes(entry.gradeABOutcome.outcomeState) ||
+        (conditionDescription !== null && typeof conditionDescription !== "string") ||
+        (conditionStatus !== null && conditionStatus !== "open") ||
+        !/^\d{1,21}(?:\.\d{1,9})?$/.test(entry.gradeABOutcome.acceptedQuantity.verifiedQuantity ?? "") ||
+        typeof entry.gradeABOutcome.acceptedQuantity.unit !== "string"
+      )
+        return null;
+      gradeABOutcome = {
+        ref: gradeRef,
+        grade: entry.gradeABOutcome.grade,
+        outcomeState: entry.gradeABOutcome.outcomeState,
+        conditionDescription,
+        conditionStatus,
+        acceptedQuantity: {
+          ref: quantityRef,
+          verifiedQuantity: entry.gradeABOutcome.acceptedQuantity.verifiedQuantity,
+          unit: entry.gradeABOutcome.acceptedQuantity.unit,
+        },
+      };
+    }
+    let gradeDDecision = null;
+    if (entry.gradeDDecision !== null) {
+      const gradeRef = isRecord(entry.gradeDDecision)
+        ? parseSiteRef(entry.gradeDDecision.ref, "inspection-grade")
+        : null;
+      const linkedNcrRef = isRecord(entry.gradeDDecision)
+        ? parseSiteRef(entry.gradeDDecision.linkedNcrRef, "ncr")
+        : null;
+      const evidenceFileVersionIds = isRecord(entry.gradeDDecision)
+        ? parseSiteFileIds(entry.gradeDDecision.evidenceFileVersionIds)
+        : null;
+      if (
+        !isRecord(entry.gradeDDecision) ||
+        !gradeRef ||
+        !linkedNcrRef ||
+        typeof entry.gradeDDecision.reason !== "string" ||
+        entry.gradeDDecision.reason.trim() === "" ||
+        !evidenceFileVersionIds ||
+        evidenceFileVersionIds.length === 0 ||
+        new Set(evidenceFileVersionIds).size !== evidenceFileVersionIds.length
+      )
+        return null;
+      gradeDDecision = { ref: gradeRef, reason: entry.gradeDDecision.reason, evidenceFileVersionIds, linkedNcrRef };
+    }
+    if (
+      !entryRef ||
+      (entry.predecessorRef !== null && !predecessorRef) ||
+      !["submitted", "claimed", "accepted", "correction-required", "rejected"].includes(entry.state) ||
+      [gradeCDecision, gradeABOutcome, gradeDDecision].filter((grade) => grade !== null).length > 1
+    )
+      return null;
+    return { ref: entryRef, predecessorRef, state: entry.state, gradeCDecision, gradeABOutcome, gradeDDecision };
+  });
+  if (
+    correctionHistory.some((entry) => entry === null) ||
+    correctionHistory[0].predecessorRef !== null ||
+    correctionHistory.some(
+      (entry, index) =>
+        index > 0 &&
+        (entry.predecessorRef?.recordId !== correctionHistory[index - 1].ref.recordId ||
+          entry.predecessorRef?.businessVersion !== correctionHistory[index - 1].ref.businessVersion ||
+          correctionHistory[index - 1].gradeCDecision === null),
+    ) ||
+    new Set(correctionHistory.map((entry) => entry.ref.recordId)).size !== correctionHistory.length
+  )
+    return null;
   if (
     !ref ||
     !drawingRef ||
@@ -6400,6 +6508,7 @@ function parseSiteInspection(value) {
     dueAt,
     drawingRef,
     evidenceFileVersionIds,
+    correctionHistory,
   };
   if (linkedNcrRef) result.linkedNcrRef = linkedNcrRef;
   if (linkedRfiAnswerRef) result.linkedRfiAnswerRef = linkedRfiAnswerRef;
@@ -6587,6 +6696,8 @@ export async function loadSiteInspection(sessionHandle, dependencies, input) {
   try {
     const data = parseSiteInspection((await result.response.json())?.data);
     return data?.ref.recordId === input.inspectionId &&
+      data.correctionHistory.at(-1)?.ref.recordId === input.inspectionId &&
+      data.correctionHistory.at(-1)?.ref.businessVersion === data.ref.businessVersion &&
       data.scope.projectId === input.projectId &&
       data.scope.contractId === input.contractId
       ? { status: "ready", inspection: data }

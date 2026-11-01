@@ -53,6 +53,11 @@ final readonly class ReadScopedSiteInspection
             return ['status' => 'inaccessible'];
         }
 
+        $correctionHistory = $this->correctionHistory($inspection, $contract);
+        if ($correctionHistory === null) {
+            return ['status' => 'inaccessible'];
+        }
+
         $data = [
             'ref' => $this->ref('inspection-request', $inspection->id, (int) $inspection->business_version),
             'scope' => ['projectId' => $projectId, 'contractId' => $contractId],
@@ -66,6 +71,7 @@ final readonly class ReadScopedSiteInspection
             'dueAt' => $inspection->due_at === null ? null : Carbon::parse($inspection->due_at)->toISOString(),
             'drawingRef' => $this->ref('shop-drawing', $inspection->site_contractor_drawing_id, (int) $inspection->drawing_business_version),
             'evidenceFileVersionIds' => $this->fileIds($inspection->evidence_refs),
+            'correctionHistory' => $correctionHistory,
         ];
         if ($inspection->grade_d_ncr_id !== null) {
             $linkedNcr = $this->gradeDNcrs->ncr($inspection->grade_d_ncr_id);
@@ -146,7 +152,7 @@ final readonly class ReadScopedSiteInspection
                 ],
             ];
         }
-        if (($followUp = $this->followUp($inspection)) !== null) {
+        if (($followUp = $this->followUp($inspection, $contract)) !== null) {
             $followUp['canResubmit'] = $isContractor && $followUp['state'] === 'correction-required';
             $data['correctionFollowUp'] = $followUp;
         }
@@ -155,19 +161,197 @@ final readonly class ReadScopedSiteInspection
     }
 
     /** @return array<string,mixed>|null */
-    private function followUp(object $inspection): ?array
+    private function followUp(object $inspection, object $contract): ?array
     {
         $decision = $this->inspections->gradeCDecisionForInspection($inspection->id);
         if ($decision === null) {
             return null;
         }
         $followUp = $this->inspections->inspection($decision->correction_inspection_request_id);
-        if ($followUp === null) {
-            return null;
+        if ($followUp === null || ! $this->validCorrectionLink($inspection, $followUp, $decision, $contract)) {
+            return [];
         }
         $evidence = $this->inspections->correctionEvidenceForInspection($followUp->id, (int) $followUp->business_version);
 
         return ['ref' => $this->ref('inspection-request', $followUp->id, (int) $followUp->business_version), 'state' => $followUp->state, 'evidenceFileVersionIds' => array_map(static fn (object $row): string => $row->file_version_id, $evidence)];
+    }
+
+    /** @return list<array<string,mixed>>|null */
+    private function correctionHistory(object $inspection, object $contract): ?array
+    {
+        $seen = [];
+        $root = $inspection;
+        while ($root->predecessor_inspection_request_id !== null) {
+            if (isset($seen[$root->id])) {
+                return null;
+            }
+            $seen[$root->id] = true;
+            $predecessor = $this->inspections->inspection($root->predecessor_inspection_request_id);
+            $decision = $predecessor === null ? null : $this->inspections->gradeCDecisionForInspection($predecessor->id);
+            if ($predecessor === null || $decision === null || ! $this->validCorrectionLink($predecessor, $root, $decision, $contract)) {
+                return null;
+            }
+            $root = $predecessor;
+        }
+        if ($this->inspections->gradeCDecisionForCorrection($root->id) !== null) {
+            return null;
+        }
+
+        // The reverse walk has its own cycle set; the forward pass must revisit those nodes once.
+        $seen = [];
+        $history = [];
+        $current = $root;
+        while (true) {
+            if (isset($seen[$current->id])) {
+                return null;
+            }
+            $seen[$current->id] = true;
+            $gradeC = $this->inspections->gradeCDecisionForInspection($current->id);
+            $gradeCEvidence = $gradeC === null ? null : $this->strictFileIds($gradeC->inspection_photo_evidence_refs);
+            $gradeAB = $this->inspections->gradeABDecisionForInspection($current->id);
+            $acceptedQuantity = $this->inspections->acceptedQuantityForInspection($current->id);
+            $gradeD = $this->inspections->gradeDDecisionForInspection($current->id);
+            $gradeDEvidence = $gradeD === null ? null : $this->strictFileIds($gradeD->inspection_photo_evidence_refs);
+            $gradeDNcr = $gradeD === null ? null : $this->inspections->ncrForInspection($current->id);
+            if ((int) $current->business_version < 1 || $current->project_id !== $contract->projectId
+                || $current->contract_id !== $contract->id || (int) $current->contract_business_version !== $contract->businessVersion) {
+                return null;
+            }
+            if (count(array_filter([$gradeC, $gradeAB, $gradeD])) > 1 || (($gradeAB === null) !== ($acceptedQuantity === null))) {
+                return null;
+            }
+            if ($gradeC !== null && ($gradeC->inspection_request_id !== $current->id
+                || $gradeC->project_id !== $current->project_id
+                || $gradeC->contract_id !== $current->contract_id
+                || (int) $gradeC->contract_business_version !== (int) $current->contract_business_version
+                || $gradeC->site_contractor_drawing_id !== $current->site_contractor_drawing_id
+                || (int) $gradeC->drawing_business_version !== (int) $current->drawing_business_version
+                || (int) $gradeC->business_version < 1
+                || $gradeCEvidence === null)) {
+                return null;
+            }
+            if ($gradeAB !== null && ($gradeAB->inspection_request_id !== $current->id
+                || $gradeAB->project_id !== $current->project_id
+                || $gradeAB->contract_id !== $current->contract_id
+                || (int) $gradeAB->contract_business_version !== (int) $current->contract_business_version
+                || $gradeAB->contract_work_item_id !== $current->contract_work_item_id
+                || $gradeAB->site_contractor_drawing_id !== $current->site_contractor_drawing_id
+                || (int) $gradeAB->drawing_business_version !== (int) $current->drawing_business_version
+                || (int) $gradeAB->business_version < 1
+                || ! in_array($gradeAB->grade, ['A', 'B'], true)
+                || ! in_array($gradeAB->outcome_state, ['accepted', 'accepted-with-conditions'], true)
+                || $acceptedQuantity->grade_ab_decision_id !== $gradeAB->id
+                || $acceptedQuantity->inspection_request_id !== $current->id
+                || $acceptedQuantity->project_id !== $current->project_id
+                || $acceptedQuantity->contract_id !== $current->contract_id
+                || (int) $acceptedQuantity->contract_business_version !== (int) $current->contract_business_version
+                || $acceptedQuantity->contract_work_item_id !== $current->contract_work_item_id
+                || (int) $acceptedQuantity->business_version < 1)) {
+                return null;
+            }
+            if ($gradeD !== null && ($gradeD->inspection_request_id !== $current->id
+                || $gradeD->project_id !== $current->project_id
+                || $gradeD->contract_id !== $current->contract_id
+                || (int) $gradeD->contract_business_version !== (int) $current->contract_business_version
+                || $gradeD->site_contractor_drawing_id !== $current->site_contractor_drawing_id
+                || (int) $gradeD->drawing_business_version !== (int) $current->drawing_business_version
+                || (int) $gradeD->business_version < 1
+                || ! is_string($gradeD->reason) || trim($gradeD->reason) === ''
+                || $gradeDEvidence === null
+                || $gradeDNcr === null
+                || $gradeDNcr->grade_d_decision_id !== $gradeD->id
+                || $gradeDNcr->inspection_request_id !== $current->id
+                || $gradeDNcr->project_id !== $current->project_id
+                || $gradeDNcr->contract_id !== $current->contract_id
+                || (int) $gradeDNcr->contract_business_version !== (int) $current->contract_business_version
+                || $gradeDNcr->site_contractor_drawing_id !== $current->site_contractor_drawing_id
+                || (int) $gradeDNcr->drawing_business_version !== (int) $current->drawing_business_version
+                || (int) $gradeDNcr->business_version < 1)) {
+                return null;
+            }
+            $history[] = [
+                'ref' => $this->ref('inspection-request', $current->id, (int) $current->business_version),
+                'predecessorRef' => null,
+                'state' => $current->state,
+                'gradeCDecision' => $gradeC === null ? null : [
+                    'ref' => $this->ref('inspection-grade', $gradeC->id, (int) $gradeC->business_version),
+                    'reason' => $gradeC->reason,
+                    'evidenceFileVersionIds' => $gradeCEvidence,
+                ],
+                'gradeABOutcome' => $gradeAB === null ? null : [
+                    'ref' => $this->ref('inspection-grade', $gradeAB->id, (int) $gradeAB->business_version),
+                    'grade' => $gradeAB->grade,
+                    'outcomeState' => $gradeAB->outcome_state,
+                    'conditionDescription' => $gradeAB->condition_description,
+                    'conditionStatus' => $gradeAB->condition_status,
+                    'acceptedQuantity' => [
+                        'ref' => $this->ref('accepted-quantity', $acceptedQuantity->id, (int) $acceptedQuantity->business_version),
+                        'verifiedQuantity' => (string) $acceptedQuantity->verified_quantity,
+                        'unit' => $acceptedQuantity->unit,
+                    ],
+                ],
+                'gradeDDecision' => $gradeD === null ? null : [
+                    'ref' => $this->ref('inspection-grade', $gradeD->id, (int) $gradeD->business_version),
+                    'reason' => $gradeD->reason,
+                    'evidenceFileVersionIds' => $gradeDEvidence,
+                    'linkedNcrRef' => $this->ref('ncr', $gradeDNcr->id, (int) $gradeDNcr->business_version),
+                ],
+            ];
+            if ($gradeC === null) {
+                if ($this->inspections->gradeCDecisionForCorrection($current->id) !== null && $current->predecessor_inspection_request_id === null) {
+                    return null;
+                }
+                break;
+            }
+            $followUp = $this->inspections->inspection($gradeC->correction_inspection_request_id);
+            if ($followUp === null || ! $this->validCorrectionLink($current, $followUp, $gradeC, $contract)) {
+                return null;
+            }
+            $current = $followUp;
+        }
+
+        foreach ($history as $index => &$entry) {
+            $entry['predecessorRef'] = $index === 0 ? null : $history[$index - 1]['ref'];
+        }
+        unset($entry);
+
+        return $history;
+    }
+
+    private function validCorrectionLink(object $predecessor, object $followUp, object $decision, object $contract): bool
+    {
+        return $decision->inspection_request_id === $predecessor->id
+            && $decision->correction_inspection_request_id === $followUp->id
+            && $followUp->predecessor_inspection_request_id === $predecessor->id
+            && $predecessor->state === 'correction-required'
+            && $predecessor->project_id === $followUp->project_id
+            && $predecessor->contract_id === $followUp->contract_id
+            && (int) $predecessor->contract_business_version === (int) $followUp->contract_business_version
+            && $predecessor->contract_id === $contract->id
+            && $predecessor->project_id === $contract->projectId
+            && (int) $predecessor->contract_business_version === $contract->businessVersion
+            && $predecessor->handover_id === $followUp->handover_id
+            && $predecessor->handover_revision_id === $followUp->handover_revision_id
+            && (int) $predecessor->handover_business_version === (int) $followUp->handover_business_version
+            && $predecessor->contract_work_item_id === $followUp->contract_work_item_id
+            && $predecessor->site_contractor_drawing_id === $followUp->site_contractor_drawing_id
+            && (int) $predecessor->drawing_business_version === (int) $followUp->drawing_business_version
+            && $predecessor->grade_d_ncr_id === $followUp->grade_d_ncr_id
+            && $predecessor->location_grid === $followUp->location_grid
+            && $predecessor->activity === $followUp->activity
+            && $predecessor->discipline === $followUp->discipline
+            && $predecessor->inspection_type === $followUp->inspection_type
+            && $predecessor->submitted_by_customer_account_id === $followUp->submitted_by_customer_account_id
+            && $decision->project_id === $predecessor->project_id
+            && $decision->contract_id === $predecessor->contract_id
+            && (int) $decision->contract_business_version === (int) $predecessor->contract_business_version
+            && $decision->site_contractor_drawing_id === $predecessor->site_contractor_drawing_id
+            && (int) $decision->drawing_business_version === (int) $predecessor->drawing_business_version
+            && ($claim = $this->inspections->claimForRequest($predecessor->id)) !== null
+            && $decision->inspected_by_customer_account_id === $claim->customer_account_id
+            && $decision->consultant_company_id === $claim->consultant_company_id
+            && $decision->execution_appointment_id === $claim->execution_appointment_id
+            && (int) $decision->business_version > 0;
     }
 
     /** @return list<string> */
@@ -179,6 +363,31 @@ final readonly class ReadScopedSiteInspection
         }
 
         return array_values(array_filter(array_map(static fn (mixed $ref): mixed => is_array($ref) ? ($ref['fileVersionId'] ?? null) : null, $refs), 'is_string'));
+    }
+
+    /** @return list<string>|null */
+    private function strictFileIds(mixed $refs): ?array
+    {
+        if (is_string($refs)) {
+            try {
+                $refs = json_decode($refs, true, 512, JSON_THROW_ON_ERROR);
+            } catch (\JsonException) {
+                return null;
+            }
+        }
+        if (! is_array($refs) || ! array_is_list($refs) || $refs === []) {
+            return null;
+        }
+        $ids = [];
+        foreach ($refs as $ref) {
+            $id = is_array($ref) ? ($ref['fileVersionId'] ?? null) : null;
+            if (! is_string($id) || ! preg_match('/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i', $id)) {
+                return null;
+            }
+            $ids[] = $id;
+        }
+
+        return count(array_unique($ids)) === count($ids) ? $ids : null;
     }
 
     /** @return array{recordType:string,recordId:string,businessVersion:int} */

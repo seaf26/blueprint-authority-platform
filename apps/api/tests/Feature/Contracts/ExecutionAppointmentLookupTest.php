@@ -13,7 +13,9 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Site\Repositories\Contracts\SiteGradeDNcrRepository;
+use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
 use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
+use App\Modules\Site\Repositories\Eloquent\EloquentSiteInspectionRepository;
 use App\Modules\Site\Services\ApproveSiteContractorDrawing;
 use App\Modules\Site\Services\ClaimSiteInspection;
 use App\Modules\Site\Services\DownloadGradeCCorrectionEvidence;
@@ -2688,6 +2690,202 @@ final class ExecutionAppointmentLookupTest extends TestCase
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update(['status' => 'revoked', 'revoked_at' => now()]);
         $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001?'.http_build_query($query))
             ->assertNotFound();
+    }
+
+    public function test_scoped_inspection_read_projects_the_exact_grade_c_correction_chain_in_both_directions(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->claimSeededInspection();
+        $this->grantGradeCAuthority();
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000089', '89000000-0000-0000-0000-000000000089');
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades', $this->gradeCPayload('88000000-0000-0000-0000-000000000089', '89000000-0000-0000-0000-000000000089'), $this->gradeCHeaders('grade-c-history-01'))->assertCreated();
+
+        $correction = DB::table('site_inspection_requests')->where('predecessor_inspection_request_id', '81000000-0000-0000-0000-000000000001')->first();
+        self::assertNotNull($correction);
+        $gradedCorrection = clone $correction;
+        $gradedCorrection->state = 'accepted';
+        $gradedCorrection->business_version = 2;
+        $gradeAB = (object) [
+            'id' => '84000000-0000-0000-0000-000000000089',
+            'inspection_request_id' => $correction->id,
+            'project_id' => $correction->project_id,
+            'contract_id' => $correction->contract_id,
+            'contract_business_version' => $correction->contract_business_version,
+            'contract_work_item_id' => $correction->contract_work_item_id,
+            'site_contractor_drawing_id' => $correction->site_contractor_drawing_id,
+            'drawing_business_version' => $correction->drawing_business_version,
+            'business_version' => 1,
+            'grade' => 'B',
+            'outcome_state' => 'accepted-with-conditions',
+            'condition_description' => 'Seal the edge before handover.',
+            'condition_status' => 'open',
+        ];
+        $acceptedQuantity = (object) [
+            'id' => '85000000-0000-0000-0000-000000000089',
+            'grade_ab_decision_id' => $gradeAB->id,
+            'inspection_request_id' => $correction->id,
+            'project_id' => $correction->project_id,
+            'contract_id' => $correction->contract_id,
+            'contract_business_version' => $correction->contract_business_version,
+            'contract_work_item_id' => $correction->contract_work_item_id,
+            'business_version' => 1,
+            'verified_quantity' => '12.500000000',
+            'unit' => 'm3',
+        ];
+        $realRepository = app(EloquentSiteInspectionRepository::class);
+        $repository = \Mockery::mock(SiteInspectionRepository::class)->shouldIgnoreMissing();
+        $repository->shouldReceive('inspection')->andReturnUsing(static function (string $id) use ($correction, $gradedCorrection): ?object {
+            return $id === $correction->id ? $gradedCorrection : DB::table('site_inspection_requests')->where('id', $id)->first();
+        });
+        $repository->shouldReceive('claimForRequest')->andReturnUsing(fn (string $id): ?object => $realRepository->claimForRequest($id));
+        $repository->shouldReceive('gradeCDecisionForInspection')->andReturnUsing(fn (string $id): ?object => $realRepository->gradeCDecisionForInspection($id));
+        $repository->shouldReceive('gradeCDecisionForCorrection')->andReturnUsing(fn (string $id): ?object => $realRepository->gradeCDecisionForCorrection($id));
+        $repository->shouldReceive('correctionEvidenceForInspection')->andReturnUsing(fn (string $id, int $version): array => $realRepository->correctionEvidenceForInspection($id, $version));
+        $repository->shouldReceive('gradeABDecisionForInspection')->andReturnUsing(static fn (string $id): ?object => $id === $correction->id ? $gradeAB : null);
+        $repository->shouldReceive('acceptedQuantityForInspection')->andReturnUsing(static fn (string $id): ?object => $id === $correction->id ? $acceptedQuantity : null);
+        $this->app->instance(SiteInspectionRepository::class, $repository);
+        $query = '?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID;
+        $original = $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001'.$query)->assertOk();
+        $original->assertJsonPath('data.correctionHistory.0.ref.recordId', '81000000-0000-0000-0000-000000000001')
+            ->assertJsonPath('data.correctionHistory.0.ref.businessVersion', 3)
+            ->assertJsonPath('data.correctionHistory.0.gradeCDecision.ref.recordType', 'inspection-grade')
+            ->assertJsonPath('data.correctionHistory.0.gradeCDecision.ref.businessVersion', 1)
+            ->assertJsonPath('data.correctionHistory.0.gradeCDecision.reason', 'Grade C defect requires correction.')
+            ->assertJsonPath('data.correctionHistory.0.gradeCDecision.evidenceFileVersionIds.0', '88000000-0000-0000-0000-000000000089')
+            ->assertJsonPath('data.correctionHistory.1.ref.recordId', $correction->id)
+            ->assertJsonPath('data.correctionHistory.1.ref.businessVersion', 2)
+            ->assertJsonPath('data.correctionHistory.1.state', 'accepted')
+            ->assertJsonPath('data.correctionHistory.1.gradeABOutcome.ref.recordId', $gradeAB->id)
+            ->assertJsonPath('data.correctionHistory.1.gradeABOutcome.ref.businessVersion', 1)
+            ->assertJsonPath('data.correctionHistory.1.gradeABOutcome.grade', 'B')
+            ->assertJsonPath('data.correctionHistory.1.gradeABOutcome.acceptedQuantity.ref.recordId', $acceptedQuantity->id);
+
+        $contractorReader = User::factory()->create();
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => '65000000-0000-0000-0000-000000000005',
+            'user_id' => $contractorReader->id,
+        ]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000089',
+            'customer_account_id' => '65000000-0000-0000-0000-000000000005',
+            'company_id' => self::CONTRACTOR_COMPANY_ID,
+            'role_id' => 'contractor-site-engineer',
+            'permission_ids' => ['site.ir.submit'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['accepted', 'correction-required', 'rejected']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => '2026-10-26 10:00:00',
+            'effective_until' => '2026-10-27 10:00:00',
+            'grantor_customer_account_id' => self::CONSULTANT_ACCOUNT_ID,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        Passport::actingAs($contractorReader);
+        $this->getJson('/api/v1/site/inspection-requests/'.$correction->id.$query)
+            ->assertOk()
+            ->assertJsonPath('data.correctionHistory.0.ref.recordId', '81000000-0000-0000-0000-000000000001')
+            ->assertJsonPath('data.correctionHistory.0.ref.businessVersion', 3)
+            ->assertJsonPath('data.correctionHistory.1.ref.recordId', $correction->id)
+            ->assertJsonPath('data.correctionHistory.1.ref.businessVersion', 2)
+            ->assertJsonPath('data.correctionHistory.1.gradeABOutcome.grade', 'B');
+
+        $gradeDCorrection = clone $correction;
+        $gradeDCorrection->state = 'rejected';
+        $gradeDCorrection->business_version = 3;
+        $gradeD = (object) [
+            'id' => '84000000-0000-0000-0000-000000000090',
+            'inspection_request_id' => $correction->id,
+            'project_id' => $correction->project_id,
+            'contract_id' => $correction->contract_id,
+            'contract_business_version' => $correction->contract_business_version,
+            'site_contractor_drawing_id' => $correction->site_contractor_drawing_id,
+            'drawing_business_version' => $correction->drawing_business_version,
+            'business_version' => 1,
+            'reason' => 'A further defect requires an NCR.',
+            'inspection_photo_evidence_refs' => json_encode([['fileVersionId' => '88000000-0000-0000-0000-000000000090']], JSON_THROW_ON_ERROR),
+        ];
+        $gradeDNcr = (object) [
+            'id' => '85000000-0000-0000-0000-000000000090',
+            'grade_d_decision_id' => $gradeD->id,
+            'inspection_request_id' => $correction->id,
+            'project_id' => $correction->project_id,
+            'contract_id' => $correction->contract_id,
+            'contract_business_version' => $correction->contract_business_version,
+            'site_contractor_drawing_id' => $correction->site_contractor_drawing_id,
+            'drawing_business_version' => $correction->drawing_business_version,
+            'business_version' => 1,
+        ];
+        $gradeDRepository = \Mockery::mock(SiteInspectionRepository::class)->shouldIgnoreMissing();
+        $gradeDRepository->shouldReceive('inspection')->andReturnUsing(static function (string $id) use ($correction, $gradeDCorrection): ?object {
+            return $id === $correction->id ? $gradeDCorrection : DB::table('site_inspection_requests')->where('id', $id)->first();
+        });
+        $gradeDRepository->shouldReceive('claimForRequest')->andReturnUsing(fn (string $id): ?object => $realRepository->claimForRequest($id));
+        $gradeDRepository->shouldReceive('gradeCDecisionForInspection')->andReturnUsing(fn (string $id): ?object => $realRepository->gradeCDecisionForInspection($id));
+        $gradeDRepository->shouldReceive('gradeCDecisionForCorrection')->andReturnUsing(fn (string $id): ?object => $realRepository->gradeCDecisionForCorrection($id));
+        $gradeDRepository->shouldReceive('correctionEvidenceForInspection')->andReturnUsing(fn (string $id, int $version): array => $realRepository->correctionEvidenceForInspection($id, $version));
+        $gradeDRepository->shouldReceive('gradeABDecisionForInspection')->andReturnNull();
+        $gradeDRepository->shouldReceive('acceptedQuantityForInspection')->andReturnNull();
+        $gradeDRepository->shouldReceive('gradeDDecisionForInspection')->andReturnUsing(static fn (string $id): ?object => $id === $correction->id ? $gradeD : null);
+        $gradeDRepository->shouldReceive('ncrForInspection')->andReturnUsing(static fn (string $id): ?object => $id === $correction->id ? $gradeDNcr : null);
+        $this->app->instance(SiteInspectionRepository::class, $gradeDRepository);
+        $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001'.$query)
+            ->assertOk()
+            ->assertJsonPath('data.correctionHistory.1.gradeDDecision.ref.recordId', $gradeD->id)
+            ->assertJsonPath('data.correctionHistory.1.gradeDDecision.evidenceFileVersionIds.0', '88000000-0000-0000-0000-000000000090')
+            ->assertJsonPath('data.correctionHistory.1.gradeDDecision.linkedNcrRef.recordId', $gradeDNcr->id);
+    }
+
+    public function test_scoped_inspection_read_fails_closed_when_grade_c_predecessor_link_is_malformed(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->claimSeededInspection();
+        $this->grantGradeCAuthority();
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000090', '89000000-0000-0000-0000-000000000090');
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades', $this->gradeCPayload('88000000-0000-0000-0000-000000000090', '89000000-0000-0000-0000-000000000090'), $this->gradeCHeaders('grade-c-history-02'))->assertCreated();
+
+        $decision = DB::table('site_inspection_grade_c_decisions')->first();
+        $correctionId = $decision->correction_inspection_request_id;
+        $repository = \Mockery::mock(SiteInspectionRepository::class)->shouldIgnoreMissing();
+        $repository->shouldReceive('inspection')->andReturnUsing(static function (string $id) use ($correctionId): ?object {
+            $inspection = DB::table('site_inspection_requests')->where('id', $id)->first();
+            if ($inspection !== null && $id === $correctionId) {
+                $inspection->predecessor_inspection_request_id = '81000000-0000-0000-0000-000000000099';
+            }
+
+            return $inspection;
+        });
+        $repository->shouldReceive('gradeCDecisionForInspection')->andReturnUsing(static fn (string $id): ?object => $id === $decision->inspection_request_id ? $decision : null);
+        $this->app->instance(SiteInspectionRepository::class, $repository);
+        $query = '?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID;
+        $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001'.$query)->assertNotFound();
+        $this->getJson('/api/v1/site/inspection-requests/'.$correctionId.$query)->assertNotFound();
+
+        $realRepository = app(EloquentSiteInspectionRepository::class);
+        $stateRepository = \Mockery::mock(SiteInspectionRepository::class)->shouldIgnoreMissing();
+        $stateRepository->shouldReceive('inspection')->andReturnUsing(static function (string $id) use ($decision): ?object {
+            $inspection = DB::table('site_inspection_requests')->where('id', $id)->first();
+            if ($inspection !== null && $id === $decision->inspection_request_id) {
+                $inspection->state = 'claimed';
+            }
+
+            return $inspection;
+        });
+        $stateRepository->shouldReceive('claimForRequest')->andReturnUsing(fn (string $id): ?object => $realRepository->claimForRequest($id));
+        $stateRepository->shouldReceive('ncrForInspection')->andReturnUsing(fn (string $id): ?object => $realRepository->ncrForInspection($id));
+        $stateRepository->shouldReceive('gradeCDecisionForInspection')->andReturnUsing(fn (string $id): ?object => $realRepository->gradeCDecisionForInspection($id));
+        $stateRepository->shouldReceive('gradeCDecisionForCorrection')->andReturnUsing(fn (string $id): ?object => $realRepository->gradeCDecisionForCorrection($id));
+        $stateRepository->shouldReceive('gradeABDecisionForInspection')->andReturnUsing(fn (string $id): ?object => $realRepository->gradeABDecisionForInspection($id));
+        $stateRepository->shouldReceive('acceptedQuantityForInspection')->andReturnUsing(fn (string $id): ?object => $realRepository->acceptedQuantityForInspection($id));
+        $stateRepository->shouldReceive('gradeDDecisionForInspection')->andReturnUsing(fn (string $id): ?object => $realRepository->gradeDDecisionForInspection($id));
+        $stateRepository->shouldReceive('correctionEvidenceForInspection')->andReturnUsing(fn (string $id, int $version): array => $realRepository->correctionEvidenceForInspection($id, $version));
+        $this->app->instance(SiteInspectionRepository::class, $stateRepository);
+        $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001'.$query)->assertNotFound();
     }
 
     /** @param list<array<string,mixed>>|null $evidenceRefs */
