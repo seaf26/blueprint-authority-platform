@@ -1,5 +1,15 @@
 # Tasks
 
+### SITE-MEETING-MINUTES-I18N-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** localize meeting minutes issue/history/action forms, validation, and feedback in English and Arabic.
+- **Owned files:** `site-meeting-minutes.tsx`, dashboard locale dictionary, and focused Web localization regression.
+- **Contract:** preserve meeting/action workflows, API/BFF routes and payloads, user-authored content, and existing evidence-preview behavior. No workflow or authorization change.
+- **Checks:** focused localization regression (RED then GREEN), changed-file Biome, Web typecheck, and `git diff --check`.
+- **Base:** `16076d3`.
+- **Results:** `node --test scripts/site-meeting-minutes-routes.test.mjs` passed 3/3; changed-file Biome, `npm run typecheck`, and `git diff --check` passed. Fresh independent review confirmed EN/AR coverage, RTL, locale-aware dates, and preservation of user-authored content and workflow behavior.
+- Build and authenticated browser walkthrough were not run. Owner review remains pending.
+
 ### SITE-NCR-WORKFLOW-I18N-01 local checkpoint (2026-11-02; owner review pending)
 
 - **Goal:** localize the manual Site NCR form, existing NCR history, and Contractor response/Consultant decision feedback in English and Arabic.

@@ -29,6 +29,7 @@ const completeRoute = new URL(
   import.meta.url,
 );
 const dashboard = new URL("../src/app/(main)/dashboard/site/site-meeting-minutes.tsx", import.meta.url);
+const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
 
 test("meeting-minutes BFF keeps API tokens server-side and forwards only documented scoped operations", async () => {
   const source = await readFile(bff, "utf8");
@@ -81,15 +82,66 @@ test("meeting-minutes routes are session-bound, private, and reject browser-owne
   assert.doesNotMatch(history, /companyId|roleId|actorId|storageKey|access_token/);
 });
 
-test("meeting-minutes dashboard displays projected actions and reopens persisted safe history without directory or signature behavior", async () => {
-  const source = await readFile(dashboard, "utf8");
-  assert.match(source, /Issued meeting minutes/);
-  assert.match(source, /Saved meeting history/);
+test("meeting-minutes dashboard localizes projected actions and reopens persisted safe history", async () => {
+  const [source, localeSource] = await Promise.all([readFile(dashboard, "utf8"), readFile(locale, "utf8")]);
+  assert.match(source, /dashboardMessages\[locale\]\.siteMeetingMinutes/);
+  assert.match(source, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+  assert.match(source, /lang=\{locale\}/);
+  assert.match(source, /copy\[action\.state\]/);
+  const copyKeys = [
+    "title",
+    "description",
+    "meetingType",
+    "meetingDate",
+    "attendees",
+    "agenda",
+    "decisions",
+    "actions",
+    "issuedFiles",
+    "requiredSignatures",
+    "followUp",
+    "issue",
+    "issueFollowUp",
+    "saving",
+    "invalid",
+    "issued",
+    "followUpIssued",
+    "issueForbidden",
+    "issueFailed",
+    "recordUnavailable",
+    "recordLoadFailed",
+    "historyTitle",
+    "historyDescription",
+    "historyEmpty",
+    "historyItem",
+    "recordTitle",
+    "recordItem",
+    "recordDecisions",
+    "actionStatus",
+    "actionDetails",
+    "open",
+    "completed",
+    "completionDetails",
+    "uploadEvidence",
+    "recordCompletion",
+    "evidenceRecorded",
+    "actionUnavailable",
+    "evidenceFailed",
+    "completionRecorded",
+    "ownerOnly",
+    "completionFailed",
+  ];
+  const dictionaryBlocks = [
+    ...localeSource.matchAll(/siteMeetingMinutes: \{([\s\S]*?)\n\s{4}\},\n\s{4}siteNcrWorkflow/g),
+  ].map(([, block]) => block);
+  assert.equal(dictionaryBlocks.length, 2, "English and Arabic meeting-minutes dictionaries should exist");
+  for (const key of copyKeys) {
+    if (key !== "open" && key !== "completed") assert.match(source, new RegExp(`copy\\.${key}`));
+    assert.ok(dictionaryBlocks.every((block) => new RegExp(`^      ${key}:`, "m").test(block)));
+  }
   assert.match(source, /historyPath/);
   assert.match(source, /loadHistory/);
   assert.match(source, /meetingMinutesId=/);
-  assert.match(source, /Action status/);
-  assert.match(source, /linked immutable follow-up/i);
   assert.match(source, /completionEvidenceFileVersionIds/);
   assert.match(source, /SiteEvidencePreview/);
   assert.match(source, /site-meeting-minutes/);
