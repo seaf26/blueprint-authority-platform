@@ -10,6 +10,9 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+
+import { SiteEvidencePreview } from "./site-evidence-preview";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const list = (value: string) =>
@@ -64,10 +67,11 @@ function parseActions(value: string) {
   });
 }
 
-export function SiteMeetingMinutes() {
+export function SiteMeetingMinutes({ locale }: { locale: DashboardLocale }) {
   const search = useSearchParams();
   const contractId = search.get("contractId") ?? "";
   const meetingMinutesId = search.get("meetingMinutesId") ?? "";
+  const previewCopy = dashboardMessages[locale].siteInspection;
   const [minutes, setMinutes] = useState<Minutes | null>(null);
   const [history, setHistory] = useState<HistoryMinutes[]>([]);
   const [meetingType, setMeetingType] = useState("");
@@ -374,13 +378,17 @@ export function SiteMeetingMinutes() {
                         version(s).
                       </p>
                       {action.completionEvidenceFileVersionIds.map((fileVersionId, index) => (
-                        <a
-                          className="text-primary underline-offset-4 hover:underline"
+                        <SiteEvidencePreview
+                          closeLabel={previewCopy.closePreview}
+                          downloadLabel={previewCopy.openOrDownloadFile}
+                          failedLabel={previewCopy.previewFailed}
                           href={`/api/contracts/${encodeURIComponent(minutes.contractId)}/site-meeting-minutes/${encodeURIComponent(minutes.ref.recordId)}/actions/${encodeURIComponent(action.ref.recordId)}/evidence/${encodeURIComponent(fileVersionId)}`}
                           key={fileVersionId}
-                        >
-                          Download completion evidence {index + 1}
-                        </a>
+                          label={previewCopy.evidenceFor.replace("{number}", String(index + 1))}
+                          loadingLabel={previewCopy.previewLoading}
+                          previewLabel={previewCopy.previewFile}
+                          unsupportedLabel={previewCopy.previewUnsupported}
+                        />
                       ))}
                     </div>
                   ) : (

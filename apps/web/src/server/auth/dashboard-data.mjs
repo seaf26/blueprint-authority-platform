@@ -4667,6 +4667,43 @@ function parseSiteContractorDrawingResubmissionOption(value) {
   };
 }
 
+function parseSiteContractorDrawingHistoryItem(value) {
+  if (!isRecord(value)) return null;
+  const drawingRef = parseSiteContractorDrawingRef(value.drawingRef, "shop-drawing");
+  const reviewRef = parseSiteContractorDrawingParentReviewRef(value.reviewRef);
+  if (
+    !drawingRef ||
+    !reviewRef ||
+    !SITE_DRAWING_RESUBMISSION_DECISIONS.includes(value.decision) ||
+    typeof value.reason !== "string" ||
+    value.reason.trim().length === 0 ||
+    value.reason.length > 10000 ||
+    !SITE_DRAWING_DISCIPLINES.includes(value.discipline) ||
+    typeof value.drawingNumber !== "string" ||
+    value.drawingNumber.trim().length === 0 ||
+    value.drawingNumber.length > 128 ||
+    typeof value.title !== "string" ||
+    value.title.trim().length === 0 ||
+    value.title.length > 255 ||
+    !Number.isSafeInteger(value.seriesRevision) ||
+    value.seriesRevision < 1 ||
+    typeof value.decidedAt !== "string" ||
+    !Number.isFinite(Date.parse(value.decidedAt))
+  )
+    return null;
+  return {
+    drawingRef,
+    reviewRef,
+    decision: value.decision,
+    reason: value.reason.trim(),
+    discipline: value.discipline,
+    drawingNumber: value.drawingNumber.trim(),
+    title: value.title.trim(),
+    seriesRevision: value.seriesRevision,
+    decidedAt: value.decidedAt,
+  };
+}
+
 export async function loadSiteContractorDrawingOptions(sessionHandle, dependencies, contractId) {
   if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
@@ -4694,6 +4731,25 @@ export async function loadSiteContractorDrawingOptions(sessionHandle, dependenci
     return safeResubmissionOptions.some((item) => item === null)
       ? { status: "unavailable" }
       : { status: "ready", items: safeItems, resubmissionOptions: safeResubmissionOptions };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function loadSiteContractorDrawingHistory(sessionHandle, dependencies, contractId) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestSiteContractorDrawingHistory(token, contractId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403 || result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const items = (await result.response.json())?.data?.items;
+    if (!Array.isArray(items)) return { status: "unavailable" };
+    const safeItems = items.map(parseSiteContractorDrawingHistoryItem);
+    return safeItems.some((item) => item === null) ? { status: "unavailable" } : { status: "ready", items: safeItems };
   } catch {
     return { status: "unavailable" };
   }

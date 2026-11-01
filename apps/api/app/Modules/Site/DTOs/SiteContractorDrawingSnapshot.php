@@ -22,6 +22,7 @@ final readonly class SiteContractorDrawingSnapshot
         public string $evidenceRef,
         public string $discipline,
         public string $drawingNumber,
+        public string $title,
         public string $status,
         public int $businessVersion,
         public int $recordVersion,

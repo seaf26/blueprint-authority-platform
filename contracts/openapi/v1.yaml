@@ -397,6 +397,8 @@ paths:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1notification-preferences'
   /api/v1/contracts/{contractId}/site/contractor-drawing-options:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawing-options'
+  /api/v1/contracts/{contractId}/site/contractor-drawing-history:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawing-history'
   /api/v1/contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawings~1{drawingId}~1evidence'
   /api/v1/contracts/{contractId}/site/contractor-drawings/review-queue:

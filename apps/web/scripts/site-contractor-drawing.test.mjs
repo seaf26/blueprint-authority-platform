@@ -1,6 +1,7 @@
 import {
   approveSiteContractorDrawing,
   loadSiteContractorDrawing,
+  loadSiteContractorDrawingHistory,
   loadSiteContractorDrawingOptions,
   loadSiteContractorDrawingReviewQueue,
   submitSiteContractorDrawing,
@@ -77,6 +78,28 @@ function dependencies(overrides = {}) {
           },
         },
       }),
+    requestSiteContractorDrawingHistory: async () =>
+      response({
+        data: {
+          items: [
+            {
+              drawingRef: { recordType: "shop-drawing", recordId: drawingId, businessVersion: 1 },
+              reviewRef: {
+                recordType: "site-contractor-drawing-review",
+                recordId: "60000000-0000-0000-0000-000000000001",
+                businessVersion: 1,
+              },
+              decision: "revise-and-resubmit",
+              reason: "Update the reinforcement schedule.",
+              discipline: "Structural",
+              drawingNumber: "S-101",
+              title: "Footing layout",
+              seriesRevision: 1,
+              decidedAt: "2026-10-26T10:30:00Z",
+            },
+          ],
+        },
+      }),
     ...overrides,
   };
 }
@@ -129,6 +152,41 @@ test("Site Contractor drawing adapters fail closed for malformed or revoked resp
 
   assert.deepEqual(malformed, { status: "unavailable" });
   assert.deepEqual(revoked, { status: "inaccessible" });
+});
+
+test("Site Contractor drawing history adapter preserves exact immutable review links and fails closed", async () => {
+  const history = await loadSiteContractorDrawingHistory("session", dependencies(), contractId);
+  assert.deepEqual(history, {
+    status: "ready",
+    items: [
+      {
+        drawingRef: { recordType: "shop-drawing", recordId: drawingId, businessVersion: 1 },
+        reviewRef: {
+          recordType: "site-contractor-drawing-review",
+          recordId: "60000000-0000-0000-0000-000000000001",
+          businessVersion: 1,
+        },
+        decision: "revise-and-resubmit",
+        reason: "Update the reinforcement schedule.",
+        discipline: "Structural",
+        drawingNumber: "S-101",
+        title: "Footing layout",
+        seriesRevision: 1,
+        decidedAt: "2026-10-26T10:30:00Z",
+      },
+    ],
+  });
+  assert.deepEqual(
+    await loadSiteContractorDrawingHistory(
+      "session",
+      dependencies({
+        requestSiteContractorDrawingHistory: async () =>
+          response({ data: { items: [{ decision: "approved-for-field" }] } }),
+      }),
+      contractId,
+    ),
+    { status: "unavailable" },
+  );
 });
 
 test("Site Contractor drawing commands accept only documented review decisions and an exact optional parent review", async () => {
@@ -210,6 +268,7 @@ test("Site Contractor drawing commands accept only documented review decisions a
 test("Site Contractor drawing BFF routes require CSRF, exact command payloads, and hide inaccessible reads", async () => {
   const routes = [
     new URL("../src/app/api/contracts/[contractId]/site-contractor-drawing-options/route.ts", import.meta.url),
+    new URL("../src/app/api/contracts/[contractId]/site-contractor-drawing-history/route.ts", import.meta.url),
     new URL("../src/app/api/contracts/[contractId]/site-contractor-drawings/review-queue/route.ts", import.meta.url),
     new URL("../src/app/api/contracts/[contractId]/site-contractor-drawings/[drawingId]/route.ts", import.meta.url),
     new URL(
@@ -223,12 +282,13 @@ test("Site Contractor drawing BFF routes require CSRF, exact command payloads, a
     ),
   ];
   const sources = await Promise.all(routes.map((route) => readFile(route, "utf8")));
-  const [options, queue, detail, upload, submit, approve] = sources;
+  const [options, history, queue, detail, upload, submit, approve] = sources;
 
-  for (const source of [options, queue, detail]) {
+  for (const source of [options, history, queue, detail]) {
     assert.match(source, /Cache-Control.*private, no-store/);
     assert.match(source, /inaccessible: 404/);
   }
+  assert.match(history, /siteContractorDrawingHistory\(handle, contractId\)/);
   for (const source of [upload, submit, approve]) {
     assert.match(source, /requestHasTrustedOrigin\(request\)\s*\|\|\s*!requestHasValidCsrf\(request\)/);
     assert.doesNotMatch(source, /companyId|roleId|actorId|storageKey|objectVersionId|ownerVersion/);
@@ -273,4 +333,18 @@ test("Site Contractor dashboard exposes all review outcomes, exact-parent submis
   assert.match(queue, /Drawing returned for revision and resubmission\./);
   assert.match(queue, /current appointment or access no longer permits this decision/);
   assert.match(queue, /role="status" aria-live="polite"/);
+});
+
+test("Site Contractor drawing history dashboard uses the authenticated read-only BFF and locale copy", async () => {
+  const [history, page, locale] = await Promise.all([
+    readFile(new URL("../src/app/(main)/dashboard/site/site-contractor-drawing-history.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/app/(main)/dashboard/site/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8"),
+  ]);
+  assert.match(history, /site-contractor-drawing-history/);
+  assert.match(history, /cache: "no-store"/);
+  assert.doesNotMatch(history, /method:\s*["']POST/);
+  assert.match(history, /dashboardMessages\[locale\]\.siteDrawingHistory/);
+  assert.match(page, /SiteContractorDrawingHistory locale=\{locale\}/);
+  assert.match(locale, /siteDrawingHistory:/);
 });

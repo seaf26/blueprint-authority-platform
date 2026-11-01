@@ -2888,6 +2888,79 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001'.$query)->assertNotFound();
     }
 
+    public function test_contractor_drawing_history_lists_consumed_negative_reviews_with_exact_versions_and_never_mutates(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $parentDrawingId = '86000000-0000-0000-0000-000000000220';
+        $childDrawingId = '86000000-0000-0000-0000-000000000221';
+        $this->seedContractorDrawingEvidence($parentDrawingId, '88000000-0000-0000-0000-000000000220', 'site-drawing-file-meta-220');
+        $this->seedContractorDrawingEvidence($childDrawingId, '88000000-0000-0000-0000-000000000221', 'site-drawing-file-meta-221');
+        $this->actAsContractorSubmitter();
+
+        $parentPayload = $this->contractorDrawingPayloadForEvidence($parentDrawingId, '88000000-0000-0000-0000-000000000220');
+        $parentPayload['drawingNumber'] = 'SD-220';
+        $this->postJson('/api/v1/site/contractor-drawings', $parentPayload, $this->drawingHeaders('drawing-history-parent-submit-01', 1))->assertCreated();
+
+        Passport::actingAs($this->consultantUser);
+        $this->postJson('/api/v1/site/contractor-drawings/'.$parentDrawingId.'/commands:review', [
+            'target' => ['recordType' => 'shop-drawing', 'recordId' => $parentDrawingId, 'businessVersion' => 1],
+            'decision' => 'revise-and-resubmit',
+            'reason' => 'Revise the reinforcement schedule before resubmission.',
+        ], $this->drawingHeaders('drawing-history-parent-review-01', 1))->assertCreated();
+        $review = DB::table('site_contractor_drawing_reviews')->where('drawing_id', $parentDrawingId)->first();
+
+        Passport::actingAs($this->contractorUser);
+        $childPayload = $this->contractorDrawingRevisionPayload($childDrawingId, '88000000-0000-0000-0000-000000000221', (string) $review->id);
+        $childPayload['drawingNumber'] = 'SD-220';
+        $this->postJson('/api/v1/site/contractor-drawings', $childPayload, $this->drawingHeaders('drawing-history-child-submit-01', 1))->assertCreated();
+
+        $foreignCompanyId = '55000000-0000-0000-0000-000000000004';
+        Company::query()->create(['id' => $foreignCompanyId, 'label' => 'Synthetic Other Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        $foreignDrawingId = '86000000-0000-0000-0000-000000000222';
+        $foreignReviewId = '86100000-0000-0000-0000-000000000222';
+        $foreignDrawing = (array) DB::table('site_contractor_drawings')->where('id', $parentDrawingId)->first();
+        $foreignDrawing = [...$foreignDrawing, 'id' => $foreignDrawingId, 'series_id' => '86200000-0000-0000-0000-000000000222', 'series_revision' => 1, 'parent_review_id' => null, 'contractor_company_id' => $foreignCompanyId, 'drawing_number' => 'SD-OTHER', 'status' => 'rejected', 'review_reason' => 'Other company reason', 'business_version' => 2, 'record_version' => 2];
+        DB::table('site_contractor_drawings')->insert($foreignDrawing);
+        DB::table('site_contractor_drawing_reviews')->insert([
+            'id' => $foreignReviewId, 'drawing_id' => $foreignDrawingId, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID,
+            'contract_business_version' => 1, 'series_id' => $foreignDrawing['series_id'], 'series_revision' => 1, 'submitted_business_version' => 1,
+            'decision' => 'rejected', 'reason' => 'Other company reason', 'reviewer_customer_account_id' => self::CONSULTANT_ACCOUNT_ID,
+            'consultant_company_id' => self::CONSULTANT_COMPANY_ID, 'execution_appointment_id' => '77000000-0000-0000-0000-000000000001',
+            'decided_at' => '2026-10-26 10:30:00', 'business_version' => 1, 'created_at' => '2026-10-26 10:30:00',
+        ]);
+
+        $before = [
+            'drawings' => DB::table('site_contractor_drawings')->count(),
+            'reviews' => DB::table('site_contractor_drawing_reviews')->count(),
+            'commands' => DB::table('site_contractor_drawing_commands')->count(),
+            'audits' => DB::table('site_audits')->count(),
+            'outbox' => DB::table('outbox_messages')->count(),
+        ];
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-history')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.drawingRef', ['recordType' => 'shop-drawing', 'recordId' => $parentDrawingId, 'businessVersion' => 1])
+            ->assertJsonPath('data.items.0.reviewRef', ['recordType' => 'site-contractor-drawing-review', 'recordId' => $review->id, 'businessVersion' => 1])
+            ->assertJsonPath('data.items.0.reason', 'Revise the reinforcement schedule before resubmission.')
+            ->assertJsonPath('data.items.0.seriesRevision', 1)
+            ->assertJsonMissing(['recordId' => $foreignDrawingId])
+            ->assertJsonMissing(['recordId' => $foreignReviewId]);
+        self::assertSame($before, [
+            'drawings' => DB::table('site_contractor_drawings')->count(),
+            'reviews' => DB::table('site_contractor_drawing_reviews')->count(),
+            'commands' => DB::table('site_contractor_drawing_commands')->count(),
+            'audits' => DB::table('site_audits')->count(),
+            'outbox' => DB::table('outbox_messages')->count(),
+        ]);
+
+        $this->getJson('/api/v1/contracts/'.self::FOREIGN_CONTRACT_ID.'/site/contractor-drawing-history')->assertNotFound();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Architectural'], 'recordStates' => ['draft', 'correction-required']],
+        ]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-history')
+            ->assertOk()
+            ->assertJsonPath('data.items', []);
+    }
+
     /** @param list<array<string,mixed>>|null $evidenceRefs */
     private function seedClaimableSiteInspection(?string $contractedQuantity = null, ?array $evidenceRefs = null): void
     {

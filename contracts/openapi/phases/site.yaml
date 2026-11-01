@@ -268,6 +268,18 @@ paths:
           description: Current, Contract-scoped Design revision selectors and unconsumed rejected/revise review parents without evidence storage metadata.
           content: { application/json: { schema: { $ref: '#/components/schemas/SiteContractorDrawingOptions' } } }
         '404': { $ref: '#/components/responses/SafeNotFound' }
+  /contracts/{contractId}/site/contractor-drawing-history:
+    get:
+      operationId: listSiteContractorDrawingHistory
+      summary: List immutable negative Contractor drawing decisions visible to the current awarded Contractor
+      description: The server derives the current awarded Contractor, active Contract and completed current handover, then filters immutable rejected and revise-and-resubmit decisions by the existing drawing-submit discipline scope. Consumed review parents remain visible. The response contains no mutation, appeal, correction, signature, legal, payment, or penalty behavior.
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+      responses:
+        '200':
+          description: Current scoped immutable negative drawing decision history, including consumed parents.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteContractorDrawingHistory' } } }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
   /contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence:
     post:
       operationId: uploadSiteContractorDrawingEvidence
@@ -1569,6 +1581,41 @@ components:
         drawingNumber: { type: string, minLength: 1, maxLength: 128 }
         title: { type: string, minLength: 1, maxLength: 255 }
         seriesRevision: { type: integer, minimum: 1 }
+      additionalProperties: false
+    SiteContractorDrawingHistory:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/SiteContractorDrawingHistoryItem' }
+          additionalProperties: false
+      additionalProperties: false
+    SiteContractorDrawingHistoryItem:
+      type: object
+      required: [drawingRef, reviewRef, decision, reason, discipline, drawingNumber, title, seriesRevision, decidedAt]
+      properties:
+        drawingRef:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: shop-drawing } }
+        reviewRef:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: site-contractor-drawing-review }, businessVersion: { const: 1 } }
+        decision: { enum: [rejected, revise-and-resubmit] }
+        reason: { type: string, minLength: 1, maxLength: 10000 }
+        discipline: { enum: [Architectural, Structural, Mechanical, Electrical, Plumbing] }
+        drawingNumber: { type: string, minLength: 1, maxLength: 128 }
+        title: { type: string, minLength: 1, maxLength: 255 }
+        seriesRevision: { type: integer, minimum: 1 }
+        decidedAt: { type: string, format: date-time }
       additionalProperties: false
     SiteContractorDrawingRead:
       type: object

@@ -7,6 +7,7 @@ import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { DailyProgressReportForm } from "./daily-progress-report-form";
 import { SiteCommandCenter } from "./site-command-center";
 import { SiteContractorDrawingForm } from "./site-contractor-drawing-form";
+import { SiteContractorDrawingHistory } from "./site-contractor-drawing-history";
 import { SiteContractorDrawingReviewQueue } from "./site-contractor-drawing-review-queue";
 import { SiteInspectionHistory } from "./site-inspection-history";
 import { SiteInspectionQueue } from "./site-inspection-queue";
@@ -32,6 +33,9 @@ export default async function Page() {
       <section id="site-drawing-review">
         <SiteContractorDrawingReviewQueue />
       </section>
+      <section id="site-contractor-drawing-history">
+        <SiteContractorDrawingHistory locale={locale} />
+      </section>
       <section id="site-inspection-request">
         <SiteInspectionRequestForm />
       </section>
@@ -45,7 +49,7 @@ export default async function Page() {
         <SiteRfiResponseQueue />
       </section>
       <section id="site-rfi-history">
-        <SiteRfiHistory />
+        <SiteRfiHistory locale={locale} />
       </section>
       <section id="site-ncr-workflow">
         <SiteNcrWorkflow locale={locale} />
@@ -54,7 +58,7 @@ export default async function Page() {
         <DailyProgressReportForm />
       </section>
       <section id="site-meeting-minutes">
-        <SiteMeetingMinutes />
+        <SiteMeetingMinutes locale={locale} />
       </section>
       <section id="site-inspection-queue">
         <SiteInspectionQueue />

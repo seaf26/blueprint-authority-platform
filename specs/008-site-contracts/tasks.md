@@ -1,5 +1,13 @@
 # Tasks
 
+### SITE-EVIDENCE-AND-DRAWING-HISTORY-01 local checkpoint (2026-11-02; owner review pending)
+
+- Extended inline previews to existing protected RFI attachments, daily-report photos, and completed meeting-action evidence; added a read-only Contractor history for prior rejected/revise-and-resubmit drawing decisions, including consumed parents.
+- Drawing history derives current Contractor company, active Site-ready Contract, completed handover, and discipline authority server-side; it returns exact immutable decision references and adds no state mutation or legal/signature effect.
+- Focused API: 1 test / 14 assertions passed. Focused Web: 18/18 passed. Site contract tests: 41/41 passed; Site validator and OpenAPI lint passed. Changed-file Biome/Pint and focused PHPStan passed; Web typecheck/build and git diff --check passed.
+- Fresh independent verification passed, including Contract-switch stale-state and Arabic label fixes. Repository-wide npm run validate still reports four unchanged PL-01 coverage-reference failures. No authenticated browser walkthrough was performed.
+- **Still open:** Seaf review and aggregate Site acceptance. No story is marked Done.
+
 ### SITE-EVIDENCE-PREVIEW-01 local implementation checkpoint (2026-11-01; owner review pending)
 
 - **Scope:** Added an in-page Site evidence preview for existing protected inspection, correction-follow-up, NCR, and Contractor-response evidence routes. PDF/JPEG/PNG/WebP previews require matching file signatures; reads are bounded to 20 MiB and protected responses must be same-origin, `no-store`, and `nosniff`. Unsupported or oversized files retain the existing open/download path. English and Arabic labels are supplied through the dashboard locale dictionary.

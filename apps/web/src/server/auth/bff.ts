@@ -60,6 +60,7 @@ import {
   loadProjectDetails,
   loadProjectDocuments,
   loadSiteContractorDrawing,
+  loadSiteContractorDrawingHistory,
   loadSiteContractorDrawingOptions,
   loadSiteContractorDrawingReviewQueue,
   loadSiteDailyProgressReports,
@@ -2727,6 +2728,31 @@ export async function siteContractorDrawingOptions(handle: string, contractId: s
         fetch(
           new URL(
             `/api/v1/contracts/${encodeURIComponent(id)}/site/contractor-drawing-options`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+  );
+}
+
+export async function siteContractorDrawingHistory(handle: string, contractId: string) {
+  return loadSiteContractorDrawingHistory(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteContractorDrawingHistory: (token: string, id: string) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(id)}/site/contractor-drawing-history`,
             required("IDENTITY_API_BASE_URL"),
           ),
           {

@@ -1,5 +1,15 @@
 # Site fresh verification and integration handoff
 
+## SITE-EVIDENCE-AND-DRAWING-HISTORY-01 — evidence previews and Contractor drawing history (2026-11-02; local)
+
+- Extended SiteEvidencePreview to RFI question/answer attachments, daily-report photos, and completed meeting-action evidence using existing protected BFF routes only. No new file-download route was created.
+- Added a read-only Contractor drawing-series history for exact prior rejected/revise-and-resubmit decisions, including consumed parents, scoped server-side to the current Contractor, active Site-ready Contract, completed handover, and current discipline authority. No mutation or legal/signature meaning was added.
+- apps/api: php artisan test --filter=test_contractor_drawing_history_lists_consumed_negative_reviews_with_exact_versions_and_never_mutates — 1 test / 14 assertions passed.
+- apps/web: node --test scripts/site-contractor-drawing.test.mjs scripts/site-evidence-history-previews.test.mjs scripts/site-evidence-preview.test.mjs scripts/site-meeting-minutes-routes.test.mjs scripts/site-period-report.test.mjs — 18/18 passed; npm run typecheck and npm run build passed.
+- contracts: node --test scripts/validate-site.test.mjs scripts/lint-openapi.test.mjs — 41/41 passed; node scripts/validate-site.mjs and npm run lint:openapi passed.
+- Changed-file Biome (13 Web files), changed-file Pint, focused PHPStan (0 errors), and git diff --check passed. Fresh independent review passed and fixed two presentation issues; affected checks passed after the fixes.
+- contracts npm run validate remains failed on four PL-01 evidence coverage references (stale accepted revision and three stale/fabricated API operation references); these PL-01 files are unchanged from base. No authenticated browser walkthrough was performed. Seaf review and aggregate Site acceptance remain pending.
+
 ## SITE-EVIDENCE-PREVIEW-01 — protected Site evidence previews (2026-11-01; local, owner review pending)
 
 - Added client-side previews to authorized Site inspection and NCR surfaces, reusing existing session-bound protected evidence routes. The viewer accepts only signature-verified PDF/JPEG/PNG/WebP, requires same-origin responses with `application/octet-stream`, `nosniff` and `no-store`, limits streamed bytes to 20 MiB, and revokes object URLs on close and unmount. Unsupported and oversized files keep an open/download fallback.

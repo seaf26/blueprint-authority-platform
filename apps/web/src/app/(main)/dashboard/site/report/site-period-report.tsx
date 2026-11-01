@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
+import { SiteEvidencePreview } from "../site-evidence-preview";
 import { deriveSitePeriodReport } from "../site-period-report-model.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -81,6 +82,7 @@ export function SitePeriodReport({ locale }: { locale: DashboardLocale }) {
   const projectId = search.get("projectId") ?? "";
   const contractId = search.get("contractId") ?? "";
   const copy = dashboardMessages[locale].sitePeriodReport;
+  const previewCopy = dashboardMessages[locale].siteInspection;
   const [startDate, setStartDate] = useState(daysAgo(6));
   const [endDate, setEndDate] = useState(today());
   const [data, setData] = useState<ReportData>({
@@ -171,6 +173,7 @@ export function SitePeriodReport({ locale }: { locale: DashboardLocale }) {
   const printPaper = (
     <ReportPaper
       copy={copy}
+      previewCopy={previewCopy}
       report={report}
       projectId={projectId}
       contractId={contractId}
@@ -263,6 +266,7 @@ export function SitePeriodReport({ locale }: { locale: DashboardLocale }) {
 
 function ReportPaper({
   copy,
+  previewCopy,
   report,
   projectId,
   contractId,
@@ -270,6 +274,7 @@ function ReportPaper({
   formatDate,
 }: {
   copy: (typeof dashboardMessages)[DashboardLocale]["sitePeriodReport"];
+  previewCopy: (typeof dashboardMessages)[DashboardLocale]["siteInspection"];
   report: PeriodReport;
   projectId: string;
   contractId: string;
@@ -314,14 +319,18 @@ function ReportPaper({
               <p className="mt-2 font-medium">{copy.issues}</p>
               <List values={[...list(item.content?.issues), ...list(item.content?.delays)]} empty={copy.noRecords} />
               {list(item.content?.photoFileVersionIds).map((fileVersionId) => (
-                <p key={fileVersionId} className="mt-2 text-sm">
-                  <a
-                    className="underline"
+                <div key={fileVersionId} className="mt-2">
+                  <SiteEvidencePreview
+                    closeLabel={previewCopy.closePreview}
+                    downloadLabel={previewCopy.openOrDownloadFile}
+                    failedLabel={previewCopy.previewFailed}
                     href={`/api/contracts/${encodeURIComponent(contractId)}/daily-reports/${encodeURIComponent(item.ref.recordId)}/photos/${encodeURIComponent(fileVersionId)}`}
-                  >
-                    {copy.evidence} · {fileVersionId.slice(0, 8)}
-                  </a>
-                </p>
+                    label={`${copy.evidence} · ${fileVersionId.slice(0, 8)}`}
+                    loadingLabel={previewCopy.previewLoading}
+                    previewLabel={previewCopy.previewFile}
+                    unsupportedLabel={previewCopy.previewUnsupported}
+                  />
+                </div>
               ))}
               <Link
                 className="mt-2 inline-block text-sm underline"

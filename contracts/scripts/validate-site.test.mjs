@@ -333,6 +333,7 @@ test("Contractor drawing OpenAPI covers private proposal upload, scoped reads, s
     assert.ok(aggregate.paths[aggregateUploadPath]?.post, "proposal-bound PDF upload must be registered with the aggregate /api/v1 prefix");
     for (const path of [
       "/contracts/{contractId}/site/contractor-drawing-options",
+      "/contracts/{contractId}/site/contractor-drawing-history",
       "/contracts/{contractId}/site/contractor-drawings/review-queue",
       "/contracts/{contractId}/site/contractor-drawings/{drawingId}",
       "/site/contractor-drawings",
@@ -401,6 +402,23 @@ test("Contractor drawing OpenAPI covers private proposal upload, scoped reads, s
       }),
       false,
     );
+    const drawingHistory = {
+      data: {
+        items: [{
+          drawingRef: target,
+          reviewRef: parentReviewRef,
+          decision: "revise-and-resubmit",
+          reason: "Update the reinforcement schedule.",
+          discipline: "Structural",
+          drawingNumber: "S-101",
+          title: "Footing layout",
+          seriesRevision: 1,
+          decidedAt: "2026-10-26T10:30:00Z",
+        }],
+      },
+    };
+    assert.equal(validate("SiteContractorDrawingHistory", drawingHistory), true);
+    assert.equal(validate("SiteContractorDrawingHistory", { ...drawingHistory, data: { items: [{ ...drawingHistory.data.items[0], decision: "approved-for-field" }] } }), false);
     const approval = { target, decision: "approved-for-field", reason: "Current source reviewed for field use." };
     assert.equal(validate("ApproveContractorDrawingCommand", approval), true);
     assert.equal(validate("ApproveContractorDrawingCommand", { ...approval, target: negativeTarget, decision: "rejected" }), true);

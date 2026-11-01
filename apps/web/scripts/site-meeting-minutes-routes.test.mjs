@@ -4,7 +4,10 @@ import test from "node:test";
 
 const bff = new URL("../src/server/auth/bff.ts", import.meta.url);
 const issueRoute = new URL("../src/app/api/contracts/[contractId]/site-meeting-minutes/route.ts", import.meta.url);
-const historyRoute = new URL("../src/app/api/contracts/[contractId]/site-meeting-minutes/history/route.ts", import.meta.url);
+const historyRoute = new URL(
+  "../src/app/api/contracts/[contractId]/site-meeting-minutes/history/route.ts",
+  import.meta.url,
+);
 const detailRoute = new URL(
   "../src/app/api/contracts/[contractId]/site-meeting-minutes/[meetingMinutesId]/route.ts",
   import.meta.url,
@@ -65,7 +68,10 @@ test("meeting-minutes routes are session-bound, private, and reject browser-owne
   assert.match(issue, /Object\.keys\(value\)\.sort\(\)\.join\(","\) !== expected\.join\(","\)/);
   assert.match(followUp, /supersedesMinutesRef/);
   assert.match(upload, /entries\.length !== 1 \|\| entries\[0\]\?\.\[0\] !== "file"/);
-  assert.match(download, /downloadSiteMeetingActionEvidence\(handle, contractId, meetingMinutesId, actionId, fileVersionId\)/);
+  assert.match(
+    download,
+    /downloadSiteMeetingActionEvidence\(handle, contractId, meetingMinutesId, actionId, fileVersionId\)/,
+  );
   assert.match(download, /"Cache-Control": "private, no-store, max-age=0"/);
   assert.match(download, /"X-Content-Type-Options": "nosniff"/);
   assert.match(complete, /completionEvidenceFileVersionIds/);
@@ -85,7 +91,7 @@ test("meeting-minutes dashboard displays projected actions and reopens persisted
   assert.match(source, /Action status/);
   assert.match(source, /linked immutable follow-up/i);
   assert.match(source, /completionEvidenceFileVersionIds/);
-  assert.match(source, /Download completion evidence/);
+  assert.match(source, /SiteEvidencePreview/);
   assert.match(source, /site-meeting-minutes/);
   assert.match(source, /blueprint-csrf/);
   assert.doesNotMatch(source, /sample|fixture|legal signature|notification|payment|account options/i);

@@ -2371,6 +2371,30 @@ export type SiteContractorDrawingResubmissionOption = {
   title: string;
   seriesRevision: number;
 };
+export type SiteContractorDrawingHistoryItem = {
+  drawingRef: SiteContractorDrawingRef & { recordType: "shop-drawing" };
+  reviewRef: SiteContractorDrawingParentReviewRef;
+  decision: Exclude<SiteContractorDrawingDecision, "approved-for-field">;
+  reason: string;
+  discipline: SiteContractorDrawingDiscipline;
+  drawingNumber: string;
+  title: string;
+  seriesRevision: number;
+  decidedAt: string;
+};
+export function loadSiteContractorDrawingHistory(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<PassportTokens | null>;
+    rotateSession: (handle: string, expected: string, tokens: PassportTokens) => Promise<boolean>;
+    requestSiteContractorDrawingHistory: (accessToken: string, contractId: string) => Promise<Response>;
+  },
+  contractId: string,
+): Promise<
+  | { status: "ready"; items: SiteContractorDrawingHistoryItem[] }
+  | { status: "unauthenticated" | "inaccessible" | "unavailable" }
+>;
 export function uploadSiteContractorDrawingEvidence(
   sessionHandle: string | null | undefined,
   dependencies: {

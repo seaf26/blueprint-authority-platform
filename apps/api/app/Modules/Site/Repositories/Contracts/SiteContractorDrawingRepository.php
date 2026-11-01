@@ -29,6 +29,9 @@ interface SiteContractorDrawingRepository
     /** @return list<object> Unconsumed rejected/revise reviews for one exact Contractor company and Contract revision. */
     public function resubmissionOptionsForContract(string $contractId, int $contractBusinessVersion, string $contractorCompanyId): array;
 
+    /** @return list<object> Immutable negative drawing decisions for one exact Contractor company and Contract revision, including consumed parents. */
+    public function negativeReviewHistoryForContract(string $contractId, int $contractBusinessVersion, string $contractorCompanyId): array;
+
     public function commandForUpdate(string $commandId): ?object;
 
     /** @param array<string,mixed> $drawing */
