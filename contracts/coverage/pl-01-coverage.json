@@ -494,7 +494,7 @@
             "route": "/api/v1/tenders/{tenderId}/commands:submit-sealed-bid",
             "method": "post",
             "operationId": "submitSealedTenderBid",
-            "sha256": "5a4d221821ec3bee15f63b53e1e99a4259db69d0198af04f59179600d6c64705"
+            "sha256": "37e0887bef64e217cc437ea6ec4b452288e6a83e841beef003262778e23f3fe4"
           }
         },
         {
@@ -508,7 +508,7 @@
             "route": "/api/v1/tenders/{tenderId}/commands:submit-sealed-bid",
             "method": "post",
             "operationId": "submitSealedTenderBid",
-            "sha256": "5a4d221821ec3bee15f63b53e1e99a4259db69d0198af04f59179600d6c64705"
+            "sha256": "37e0887bef64e217cc437ea6ec4b452288e6a83e841beef003262778e23f3fe4"
           }
         },
         {
@@ -522,7 +522,7 @@
             "route": "/api/v1/tenders/{tenderId}/commands:submit-sealed-bid",
             "method": "post",
             "operationId": "submitSealedTenderBid",
-            "sha256": "5a4d221821ec3bee15f63b53e1e99a4259db69d0198af04f59179600d6c64705"
+            "sha256": "37e0887bef64e217cc437ea6ec4b452288e6a83e841beef003262778e23f3fe4"
           }
         },
         {

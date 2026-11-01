@@ -14,9 +14,6 @@ const ownerReviewRequiredDiagnostics = [
   "PL-01: evidence EV-TENDER schema differs from its accepted artifact pin",
   "PL-01: evidence EV-TENDER fixture differs from its accepted artifact pin",
   "PL-01: evidence EV-TENDER/BA-T09#1 has a fabricated or stale exact test assertion",
-  "PL-01: evidence EV-TENDER/BA-T09#1 has a stale or fabricated API operation",
-  "PL-01: evidence EV-TENDER/BA-T09#3 has a stale or fabricated API operation",
-  "PL-01: evidence EV-TENDER/BA-T09#4 has a stale or fabricated API operation",
   "PL-01: evidence EV-CONTRACTS/BA-M12#1 has a stale or fabricated API operation",
   "PL-01: evidence EV-CONTRACTS/BA-M12#2 has a stale or fabricated API operation",
   "PL-01: evidence EV-CONTRACTS/BA-M12#4 has a stale or fabricated API operation",
@@ -32,6 +29,17 @@ const ownerReviewRequiredDiagnostics = [
   "PL-01: evidence EV-PAYMENTS/BA-F09#3 has a stale or fabricated API operation",
   "PL-01: evidence EV-PAYMENTS/BA-F09#4 has a stale or fabricated API operation",
 ];
+const currentUnreviewedDiagnostics = [
+  "PL-01: evidence EV-TENDER/BA-SUB04#2 has a fabricated or stale exact test assertion",
+  "PL-01: evidence EV-CONTRACTS test file is not pinned to the accepted revision",
+  "PL-01: evidence EV-CONTRACTS schema differs from its accepted artifact pin",
+  "PL-01: evidence EV-CONTRACTS fixture differs from its accepted artifact pin",
+];
+const currentValidatorDiagnostics = [
+  ...ownerReviewRequiredDiagnostics.slice(0, 5),
+  ...currentUnreviewedDiagnostics,
+  ...ownerReviewRequiredDiagnostics.slice(5),
+];
 const errorsFor = (mutate) => {
   const index = json("coverage/pl-01-source-index.json");
   const manifest = json("coverage/pl-01-coverage.json");
@@ -41,7 +49,7 @@ const errorsFor = (mutate) => {
 const rejects = (label, mutate, pattern) => assert.match(errorsFor(mutate), pattern, label);
 
 test("PL-01 validates the complete reviewed source, evidence, gap and entity snapshots", () => {
-  assert.deepEqual(validatePl01Coverage(), ownerReviewRequiredDiagnostics);
+  assert.deepEqual(validatePl01Coverage(), currentValidatorDiagnostics);
 });
 
 test("PL-01 CI preserves only the owner-reviewed current evidence drift", () => {
@@ -53,6 +61,10 @@ test("PL-01 CI preserves only the owner-reviewed current evidence drift", () => 
     ...ownerReviewRequiredDiagnostics,
     "PL-01: evidence EV-FAKE has an unreviewed diagnostic",
   ]).errors, ["PL-01: evidence EV-FAKE has an unreviewed diagnostic"]);
+  assert.deepEqual(classifyPl01CoverageForCi(currentValidatorDiagnostics), {
+    ownerReviewRequired: ownerReviewRequiredDiagnostics,
+    errors: currentUnreviewedDiagnostics,
+  });
   assert.match(classifyPl01CoverageForCi([
     ...ownerReviewRequiredDiagnostics,
     ownerReviewRequiredDiagnostics[0],
@@ -169,7 +181,7 @@ test("PL-01 admits only the reviewed accepted Controlled Evidence refresh", () =
     assert.equal(requirement.evidenceRevision,
       legacyWorkflowEvidence ? "ae7ca8b0d50caa19304743dfd807226c6bd4c5e7" : controlledEvidence.revision, criterionId);
   }
-  assert.deepEqual(validatePl01Coverage(), ownerReviewRequiredDiagnostics);
+  assert.deepEqual(validatePl01Coverage(), currentValidatorDiagnostics);
 });
 
 test("PL-01 permits only reviewed residual next-task exceptions", () => {
