@@ -381,6 +381,10 @@ paths:
     $ref: './phases/site.yaml#/paths/~1site~1contractor-drawings~1{drawingId}~1commands:review'
   /api/v1/contracts/{contractId}/site/inspections/queue:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1inspections~1queue'
+  /api/v1/contracts/{contractId}/site/notifications:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1notifications'
+  /api/v1/contracts/{contractId}/site/notifications/{notificationId}/commands:read:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1notifications~1{notificationId}~1commands:read'
   /api/v1/contracts/{contractId}/site/contractor-drawing-options:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawing-options'
   /api/v1/contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence:

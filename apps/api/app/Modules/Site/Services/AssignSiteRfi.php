@@ -23,7 +23,7 @@ final readonly class AssignSiteRfi
 
     private const ASSIGNEE_ROLES = ['execution-site-engineer', 'execution-resident-engineer'];
 
-    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private CustomerAccountRepository $accounts, private SiteContractSourceReader $contracts, private SiteRfiRepository $rfis) {}
+    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private CustomerAccountRepository $accounts, private SiteContractSourceReader $contracts, private SiteRfiRepository $rfis, private RecordSiteNotification $notifications) {}
 
     /** @param array{command_id:string,rfi_id:string,contract_id:string,business_version:int,assigned_account_id:string} $input
      * @return array{status:string,result?:array<string,mixed>}
@@ -74,6 +74,11 @@ final readonly class AssignSiteRfi
             $this->rfis->createCommand(['command_id' => $input['command_id'], 'rfi_id' => $rfi->id, 'action' => 'assign', 'actor_customer_account_id' => $actor->id, 'command_fingerprint' => $fingerprint, 'result' => json_encode($result, JSON_THROW_ON_ERROR), 'created_at' => $at]);
             $this->rfis->appendAudit(['id' => (string) Str::uuid(), 'action' => 'site.rfi.assign', 'actor_customer_account_id' => $actor->id, 'company_id' => $actor->company_id, 'project_id' => $contract->projectId, 'record_id' => $rfi->id, 'metadata' => json_encode(['routeId' => $routeId, 'assignedAccountId' => $assignee->id, 'appointmentId' => $appointmentId], JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at]);
             $this->rfis->appendOutboxMessage($this->outbox($eventId, $contract->projectId, $actor->id, $actor->company_id, $input['command_id'], $rfi->id, $input['business_version'] + 1, 'site.rfi.assign', $at));
+            $this->notifications->record(
+                $eventId, $assignee->id, $contract->projectId, $contract->id, 'assigned', $rfi->subject,
+                '/dashboard/site?projectId='.$contract->projectId.'&contractId='.$contract->id.'#site-rfi-response-'.$rfi->id,
+                'site.rfi.receive', true, null, $at,
+            );
 
             return ['status' => 'routed', 'result' => $result];
         }, 3);

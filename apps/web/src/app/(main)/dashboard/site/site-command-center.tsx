@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
-import { deriveSiteAlerts, deriveSiteCommandCenter } from "./site-command-center-model.mjs";
+import { deriveSiteCommandCenter } from "./site-command-center-model.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Queue<T> = { status: "loading" | "ready" | "inaccessible" | "unavailable"; items: T[] };
@@ -63,6 +63,19 @@ type Summary = {
   reports: Report[];
   pendingActions: (MeetingAction & { meeting: MeetingSummary })[];
 };
+type SiteNotification = {
+  id: string;
+  category: "assigned" | "returned" | "approved" | "overdue";
+  title: string;
+  targetPath: string;
+  readAt: string | null;
+  occurredAt: string;
+};
+type NotificationInbox = {
+  status: "loading" | "ready" | "unavailable" | "inaccessible";
+  items: SiteNotification[];
+  unreadCount: number;
+};
 type CenterData = {
   inspections: Queue<Inspection>;
   routingRfis: Queue<Rfi>;
@@ -109,13 +122,42 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
     myInspections: initialQueue(),
   });
   const [refreshing, setRefreshing] = useState(false);
+  const [inbox, setInbox] = useState<NotificationInbox>({ status: "loading", items: [], unreadCount: 0 });
   const requestId = useRef(0);
   const validContext = UUID.test(contractId) && UUID.test(projectId);
   const summary = useMemo(() => deriveSiteCommandCenter(data), [data]);
-  const alerts = useMemo(
-    () => deriveSiteAlerts({ ...data, returnedDrawings: data.drawingReturns, myInspections: data.myInspections }),
-    [data],
-  );
+
+  const refreshInbox = useCallback(async () => {
+    if (!UUID.test(contractId)) return;
+    try {
+      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-notifications`, {
+        cache: "no-store",
+      });
+      const payload = await response.json().catch(() => null);
+      if (
+        !response.ok ||
+        payload?.status !== "ready" ||
+        !Array.isArray(payload.items) ||
+        !Number.isInteger(payload.unreadCount)
+      ) {
+        setInbox((current) => ({
+          ...current,
+          status: response.status === 403 || response.status === 404 ? "inaccessible" : "unavailable",
+        }));
+        return;
+      }
+      setInbox({ status: "ready", items: payload.items as SiteNotification[], unreadCount: payload.unreadCount });
+    } catch {
+      setInbox((current) => ({ ...current, status: "unavailable" }));
+    }
+  }, [contractId]);
+
+  useEffect(() => {
+    setInbox({ status: "loading", items: [], unreadCount: 0 });
+    void refreshInbox();
+    const timer = window.setInterval(() => void refreshInbox(), 30_000);
+    return () => window.clearInterval(timer);
+  }, [refreshInbox]);
 
   const load = useCallback(async () => {
     if (!UUID.test(contractId) || !UUID.test(projectId)) return;
@@ -386,20 +428,82 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
               <CardTitle className="text-base">{copy.alertsTitle}</CardTitle>
               <CardDescription>{copy.alertsDescription}</CardDescription>
             </div>
-            <Badge variant={alerts.length > 0 ? "default" : "secondary"}>{alerts.length}</Badge>
+            <div className="flex flex-col items-end gap-1">
+              <Badge variant={inbox.unreadCount > 0 ? "default" : "secondary"}>{inbox.unreadCount}</Badge>
+              {inbox.unreadCount > 0 ? (
+                <span className="text-muted-foreground text-xs">
+                  {copy.unreadNotifications.replace("{count}", String(inbox.unreadCount))}
+                </span>
+              ) : null}
+            </div>
           </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
-          {alerts.length === 0 ? <p className="text-muted-foreground text-sm">{copy.noAlerts}</p> : null}
-          {alerts.slice(0, 10).map((alert) => (
-            <ItemLink
-              key={alert.id}
-              href={`/dashboard/site?${context}${alert.href}`}
-              title={alert.title}
-              detail={`${copy[`alert${alert.category[0].toUpperCase()}${alert.category.slice(1)}` as "alertAssigned" | "alertReturned" | "alertApproved" | "alertOverdue"]} · ${formatDate(alert.date)}`}
-            />
+          {inbox.status === "loading" ? (
+            <p role="status" className="text-muted-foreground text-sm">
+              {copy.notificationsLoading}
+            </p>
+          ) : null}
+          {inbox.status === "unavailable" ? (
+            <p role="status" className="text-muted-foreground text-sm">
+              {copy.notificationsUnavailable}
+            </p>
+          ) : null}
+          {inbox.status === "inaccessible" ? (
+            <p className="text-muted-foreground text-sm">{copy.inaccessible}</p>
+          ) : null}
+          {inbox.status === "ready" && inbox.items.length === 0 ? (
+            <p className="text-muted-foreground text-sm">{copy.noAlerts}</p>
+          ) : null}
+          {inbox.items.slice(0, 20).map((notification) => (
+            <Link
+              key={notification.id}
+              href={notification.targetPath}
+              onClick={() => {
+                if (notification.readAt) return;
+                const csrf = document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1];
+                setInbox((current) => ({
+                  ...current,
+                  unreadCount: Math.max(0, current.unreadCount - 1),
+                  items: current.items.map((item) =>
+                    item.id === notification.id ? { ...item, readAt: new Date().toISOString() } : item,
+                  ),
+                }));
+                if (csrf)
+                  void fetch(
+                    `/api/contracts/${encodeURIComponent(contractId)}/site-notifications/${encodeURIComponent(notification.id)}/read`,
+                    {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json", "X-CSRF-Token": decodeURIComponent(csrf) },
+                      body: "{}",
+                      keepalive: true,
+                    },
+                  );
+              }}
+              className="hover:bg-muted/60 rounded-md border px-3 py-2 transition-colors"
+            >
+              <span className="flex items-center justify-between gap-3">
+                <span className="block truncate text-sm font-medium">{notification.title}</span>
+                {!notification.readAt ? (
+                  <span className="bg-primary size-2 shrink-0 rounded-full" aria-hidden="true" />
+                ) : null}
+              </span>
+              <span className="text-muted-foreground block truncate text-xs">
+                {
+                  copy[
+                    `alert${notification.category[0].toUpperCase()}${notification.category.slice(1)}` as
+                      | "alertAssigned"
+                      | "alertReturned"
+                      | "alertApproved"
+                      | "alertOverdue"
+                  ]
+                }{" "}
+                · {formatDate(notification.occurredAt)} ·{" "}
+                {notification.readAt ? copy.notificationRead : copy.notificationUnread}
+              </span>
+            </Link>
           ))}
-          {alerts.length > 10 ? <p className="text-muted-foreground text-xs">+{alerts.length - 10}</p> : null}
+          {inbox.items.length > 20 ? <p className="text-muted-foreground text-xs">+{inbox.items.length - 20}</p> : null}
         </CardContent>
       </Card>
       {!anyAccessible && Object.values(data).every((section) => section.status !== "loading") ? (

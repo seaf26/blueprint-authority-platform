@@ -108,6 +108,16 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/notifications",
+      "name": "site.notifications.index"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/notifications/{notificationId}/commands:read",
+      "name": "site.notifications.read"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}/site/ncrs",
       "name": "site.ncrs.index"
     },

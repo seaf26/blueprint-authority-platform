@@ -134,6 +134,12 @@ test("mounts a localized contract-scoped command center above the existing linke
     "site-meeting-minutes/history",
   ])
     assert.ok(source.includes(path), `expected the command center to read ${path}`);
+  assert.match(source, /site-notifications/);
+  assert.match(source, /setInterval\(\(\) => void refreshInbox\(\), 30_000\)/);
+  assert.match(source, /X-CSRF-Token/);
+  assert.match(source, /notification\.readAt/);
+  assert.match(locale, /notificationsLoading: "Loading saved notifications/);
+  assert.match(locale, /notificationsLoading: "جارٍ تحميل الإشعارات المحفوظة/);
   assert.match(source, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(source, /dashboardMessages\[locale\]\.siteCommandCenter/);
   assert.match(page, /<SiteCommandCenter locale=\{locale\}\s*\/>/);

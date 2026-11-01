@@ -10,6 +10,7 @@ use App\Modules\Design\Repositories\Contracts\ApprovedDesignRevisionReader;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
+use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\DTOs\SiteContractorDrawingSnapshot;
@@ -31,6 +32,8 @@ final readonly class ApproveSiteContractorDrawing
         private FileVersionRepository $fileVersions,
         private SiteContractorDrawingRepository $drawings,
         private SiteContractorDrawingReviewQueueProjectionCache $reviewQueueProjections,
+        private ScopedAccessGrantRepository $grants,
+        private RecordSiteNotification $notifications,
     ) {}
 
     /**
@@ -142,6 +145,16 @@ final readonly class ApproveSiteContractorDrawing
                 'scope_project_id' => $contract->projectId, 'payload' => json_encode($event, JSON_THROW_ON_ERROR),
                 'occurred_at' => $at, 'created_at' => $at, 'updated_at' => $at,
             ]);
+            $category = $input['decision'] === 'approved-for-field' ? 'approved' : 'returned';
+            foreach ($this->grants->activeCandidateCustomerAccountIdsForContractAction(
+                $contract->awardedCompanyId, $contract->projectId, $contract->id, 'site.drawing.submit', ['contractor-site-engineer'], $at,
+            ) as $recipientId) {
+                $this->notifications->record(
+                    $eventId, $recipientId, $contract->projectId, $contract->id, $category, $drawing->title,
+                    '/dashboard/site?projectId='.$contract->projectId.'&contractId='.$contract->id.'#site-contractor-drawing-form',
+                    'site.drawing.submit', false, $drawing->discipline, $at,
+                );
+            }
             DB::afterCommit(fn () => $this->reviewQueueProjections->invalidateContract($contract->id));
 
             return ['status' => $input['decision'] === 'approved-for-field' ? 'approved' : 'reviewed', 'result' => $result];

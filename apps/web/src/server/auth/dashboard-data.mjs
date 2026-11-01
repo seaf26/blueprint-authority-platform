@@ -5765,6 +5765,65 @@ export async function loadSiteDailyProgressReports(sessionHandle, dependencies, 
   }
 }
 
+export async function loadSiteNotifications(sessionHandle, dependencies, contractId) {
+  if (!UUID_PATTERN.test(contractId ?? "")) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestSiteNotifications(token, contractId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const payload = (await result.response.json())?.data;
+    if (!Array.isArray(payload?.items) || !Number.isSafeInteger(payload.unreadCount) || payload.unreadCount < 0) {
+      return { status: "unavailable" };
+    }
+    const items = payload.items.map((item) => {
+      if (
+        !isRecord(item) ||
+        !UUID_PATTERN.test(item.id ?? "") ||
+        !["assigned", "returned", "approved", "overdue"].includes(item.category) ||
+        typeof item.title !== "string" ||
+        item.title.trim().length === 0 ||
+        item.title.length > 255 ||
+        typeof item.targetPath !== "string" ||
+        !item.targetPath.startsWith("/dashboard/site?") ||
+        (item.readAt !== null && (typeof item.readAt !== "string" || Number.isNaN(Date.parse(item.readAt)))) ||
+        typeof item.occurredAt !== "string" ||
+        Number.isNaN(Date.parse(item.occurredAt))
+      )
+        return null;
+      return {
+        id: item.id,
+        category: item.category,
+        title: item.title.trim(),
+        targetPath: item.targetPath,
+        readAt: item.readAt,
+        occurredAt: item.occurredAt,
+      };
+    });
+    if (items.some((item) => item === null)) return { status: "unavailable" };
+    return { status: "ready", items, unreadCount: payload.unreadCount };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function markSiteNotificationRead(sessionHandle, dependencies, contractId, notificationId) {
+  if (![contractId, notificationId].every((value) => UUID_PATTERN.test(value ?? ""))) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestMarkSiteNotificationRead(token, contractId, notificationId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  return { status: "ready" };
+}
+
 export async function uploadSiteNcrEvidence(sessionHandle, dependencies, input) {
   if (
     !input ||

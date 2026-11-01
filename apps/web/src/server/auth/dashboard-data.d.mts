@@ -3490,3 +3490,36 @@ export function loadSiteDailyProgressReports(
     }
   | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
 >;
+export function loadSiteNotifications(
+  sessionHandle: string | null | undefined,
+  dependencies: SiteMeetingDependencies & {
+    requestSiteNotifications: (accessToken: string, contractId: string) => Promise<Response>;
+  },
+  contractId: string,
+): Promise<
+  | {
+      status: "ready";
+      unreadCount: number;
+      items: {
+        id: string;
+        category: "assigned" | "returned" | "approved" | "overdue";
+        title: string;
+        targetPath: string;
+        readAt: string | null;
+        occurredAt: string;
+      }[];
+    }
+  | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
+>;
+export function markSiteNotificationRead(
+  sessionHandle: string | null | undefined,
+  dependencies: SiteMeetingDependencies & {
+    requestMarkSiteNotificationRead: (
+      accessToken: string,
+      contractId: string,
+      notificationId: string,
+    ) => Promise<Response>;
+  },
+  contractId: string,
+  notificationId: string,
+): Promise<{ status: "ready" } | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }>;

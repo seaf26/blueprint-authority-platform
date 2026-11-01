@@ -44,6 +44,8 @@ import {
   loadProjectDetails,
   loadProjectDocuments,
   loadSiteDailyProgressReports,
+  loadSiteNotifications,
+  markSiteNotificationRead,
   loadSiteInspection,
   loadSiteInspectionSubmissionOptions,
   loadSiteMeetingMinutesHistory,
@@ -880,6 +882,45 @@ test("daily report photo download requires exact IDs and private attachment head
     ...ids,
   );
   assert.deepEqual(unsafe, { status: "unavailable" });
+});
+
+test("Site notification inbox validates the current account projection and acknowledges one exact item", async () => {
+  const contractId = "00000000-0000-4000-8000-000000000371";
+  const notificationId = "00000000-0000-4000-8000-000000000372";
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestSiteNotifications: async (token, contract) => {
+      assert.equal(token, "server-access-token");
+      assert.equal(contract, contractId);
+      return projectsResponse(200, {
+        data: {
+          unreadCount: 1,
+          items: [{
+            id: notificationId,
+            category: "assigned",
+            title: "Review an RFI",
+            targetPath: "/dashboard/site?projectId=00000000-0000-4000-8000-000000000373&contractId=00000000-0000-4000-8000-000000000371#site-rfi-response-00000000-0000-4000-8000-000000000374",
+            readAt: null,
+            occurredAt: "2026-11-01T10:00:00.000Z",
+          }],
+        },
+      });
+    },
+    requestMarkSiteNotificationRead: async (token, contract, notification) => {
+      assert.equal(token, "server-access-token");
+      assert.equal(contract, contractId);
+      assert.equal(notification, notificationId);
+      return projectsResponse(200, { data: { status: "read" } });
+    },
+  };
+  const inbox = await loadSiteNotifications("opaque-session", dependencies, contractId);
+  assert.equal(inbox.status, "ready");
+  assert.equal(inbox.unreadCount, 1);
+  assert.equal(inbox.items[0].id, notificationId);
+  assert.deepEqual(await markSiteNotificationRead("opaque-session", dependencies, contractId, notificationId), { status: "ready" });
+  assert.deepEqual(await loadSiteNotifications("opaque-session", dependencies, "invalid"), { status: "inaccessible" });
 });
 
 test("Grade C correction evidence download is bound to its parent and exact private file version", async () => {

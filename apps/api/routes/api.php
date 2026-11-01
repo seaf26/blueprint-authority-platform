@@ -73,7 +73,9 @@ use App\Modules\Site\Http\Controllers\DownloadSiteTeamMemberCvController;
 use App\Modules\Site\Http\Controllers\IssueSiteMeetingFollowUpController;
 use App\Modules\Site\Http\Controllers\IssueSiteMeetingMinutesController;
 use App\Modules\Site\Http\Controllers\ListMySiteInspectionRequestsController;
+use App\Modules\Site\Http\Controllers\ListSiteNotificationsController;
 use App\Modules\Site\Http\Controllers\ListScopedDailyProgressReportsController;
+use App\Modules\Site\Http\Controllers\MarkSiteNotificationReadController;
 use App\Modules\Site\Http\Controllers\ListScopedSiteMeetingMinutesController;
 use App\Modules\Site\Http\Controllers\ListScopedSiteNcrsController;
 use App\Modules\Site\Http\Controllers\ListSiteContractorDrawingOptionsController;
@@ -283,6 +285,10 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}/site/daily-reports', ListScopedDailyProgressReportsController::class)
             ->whereUuid('contractId')
             ->name('site.daily-reports.history');
+        Route::get('contracts/{contractId}/site/notifications', ListSiteNotificationsController::class)
+            ->whereUuid('contractId')->name('site.notifications.index');
+        Route::post('contracts/{contractId}/site/notifications/{notificationId}/commands:read', MarkSiteNotificationReadController::class)
+            ->whereUuid('contractId')->whereUuid('notificationId')->name('site.notifications.read');
         Route::get('contracts/{contractId}/site/daily-reports/{reportId}/photos/{fileVersionId}', DownloadDailyProgressReportPhotoController::class)
             ->whereUuid('contractId')->whereUuid('reportId')->whereUuid('fileVersionId')
             ->name('site.daily-reports.photos.download');

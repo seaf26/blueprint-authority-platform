@@ -87,3 +87,16 @@
 - The report is contract-scoped and bilingual. Its date range can be set to a day or week; it can also accept a custom inclusive range. Missing source queues are called out as partial.
 - Daily-report photos stream through a new private, exact-file delivery path and are audited. The printable report links to photos and relevant Site workflows.
 - The API report-summary projection returns all authorized issued report summaries so historical date selection is not silently limited to the newest week.
+
+## Follow-up: Persistent In-app Notifications
+
+- [x] Add a recipient-scoped notification table with deduplication and per-user read timestamps.
+- [x] Record RFI assignment, meeting-action assignment, inspection approval/return, and contractor drawing approval/return notifications transactionally with each source workflow.
+- [x] Add a scheduled overdue scan for meeting actions, inspections, and open manual NCRs.
+- [x] Add current-grant/appointment checked inbox and read command routes, the session-bound web routes, and a 30-second localized inbox refresh in the command center.
+- [x] Add OpenAPI route documentation and update feature constraints/specification.
+- [x] Verify the web foundation suite (160 passed), typecheck, production build, Biome, PHP syntax, scheduler/route registration, OpenAPI lint, and API route/OpenAPI coverage.
+- [x] Extend the focused Site RFI feature path to assert notification persistence, inbox visibility, and read acknowledgement. Its 13 assertions completed, but PHPUnit reported an existing MySQL migration teardown error because `tender_technical_recommendation_items` still references `tender_technical_recommendations`.
+- [x] Commit and push the implementation to GitHub and the configured local mirror.
+
+Limits: no email or external push channel; background scans require Laravel's scheduler to run. The open inbox scans its selected contract while the page is active.

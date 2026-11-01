@@ -69,6 +69,7 @@ import {
   loadSiteMeetingMinutes,
   loadSiteMeetingMinutesHistory,
   loadSiteNcrs,
+  loadSiteNotifications as loadSiteNotificationsResult,
   loadSiteRfiHistory,
   loadSiteRfiResponseOptions,
   loadSiteRfiRoutingOptions,
@@ -85,6 +86,7 @@ import {
   loadTenderSetupWorkFields,
   loadTenderTechnicalRecommendation,
   loadTenderTechnicalReview,
+  markSiteNotificationRead as markSiteNotificationReadResult,
   publishTenderAddendum as publishTenderAddendumCommand,
   publishTenderPackage as publishTenderPackageCommand,
   raiseManualSiteNcr as raiseManualSiteNcrCommand,
@@ -3249,6 +3251,62 @@ export async function siteDailyProgressReports(handle: string, contractId: strin
         ),
     },
     contractId,
+  );
+}
+
+export async function siteNotifications(handle: string, contractId: string) {
+  return loadSiteNotificationsResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteNotifications: (token, value) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(value)}/site/notifications`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+  );
+}
+
+export async function markSiteNotificationRead(handle: string, contractId: string, notificationId: string) {
+  return markSiteNotificationReadResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestMarkSiteNotificationRead: (token, contract, notification) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(contract)}/site/notifications/${encodeURIComponent(notification)}/commands:read`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: "{}",
+          },
+        ),
+    },
+    contractId,
+    notificationId,
   );
 }
 

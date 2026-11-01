@@ -44,6 +44,8 @@ final class SiteRfiTest extends TestCase
 
     private User $documentControllerUser;
 
+    private User $executionEngineerUser;
+
     private User $designUser;
 
     protected function setUp(): void
@@ -59,7 +61,9 @@ final class SiteRfiTest extends TestCase
         $this->documentControllerUser = User::factory()->create();
         CustomerAccount::query()->create(['id' => self::DOCUMENT_CONTROLLER_ACCOUNT_ID, 'company_id' => self::CONSULTANT_COMPANY_ID, 'label' => 'Synthetic Document Controller', 'status' => 'active', 'record_version' => 1]);
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::DOCUMENT_CONTROLLER_ACCOUNT_ID, 'user_id' => $this->documentControllerUser->id]);
+        $this->executionEngineerUser = User::factory()->create();
         CustomerAccount::query()->create(['id' => self::EXECUTION_ENGINEER_ACCOUNT_ID, 'company_id' => self::CONSULTANT_COMPANY_ID, 'label' => 'Synthetic Execution Engineer', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::EXECUTION_ENGINEER_ACCOUNT_ID, 'user_id' => $this->executionEngineerUser->id]);
         $this->designUser = User::factory()->create();
         CustomerAccount::query()->create(['id' => self::DESIGN_ACCOUNT_ID, 'company_id' => self::CONSULTANT_COMPANY_ID, 'label' => 'Synthetic Design Consultant', 'status' => 'active', 'record_version' => 1]);
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::DESIGN_ACCOUNT_ID, 'user_id' => $this->designUser->id]);
@@ -388,6 +392,17 @@ final class SiteRfiTest extends TestCase
         self::assertSame('routed', DB::table('site_rfis')->where('id', $rfiId)->value('state'));
         self::assertSame(self::EXECUTION_ENGINEER_ACCOUNT_ID, DB::table('site_rfi_routes')->where('rfi_id', $rfiId)->value('assigned_to_customer_account_id'));
         self::assertSame(1, DB::table('site_audits')->where('record_id', $rfiId)->where('action', 'site.rfi.assign')->count());
+        $notification = DB::table('site_notifications')->where('recipient_customer_account_id', self::EXECUTION_ENGINEER_ACCOUNT_ID)->first();
+        self::assertNotNull($notification);
+        self::assertSame('assigned', $notification->category);
+        self::assertSame('Clarification', $notification->title);
+
+        Passport::actingAs($this->executionEngineerUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()->assertJsonPath('data.unreadCount', 1)->assertJsonPath('data.items.0.id', $notification->id);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications/'.$notification->id.'/commands:read', [])
+            ->assertOk();
+        self::assertNotNull(DB::table('site_notifications')->where('id', $notification->id)->value('read_at'));
     }
 
     public function test_document_controller_cannot_route_after_the_current_handover_is_removed(): void
