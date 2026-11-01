@@ -1,5 +1,15 @@
 # Tasks
 
+### SITE-RFI-ANSWER-NAV-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** make the existing Site RFI answer notification link land on the matching Contractor history item.
+- **Owned files:** `apps/api/app/Modules/Site/Services/AnswerSiteRfi.php`, `apps/web/src/app/(main)/dashboard/site/site-rfi-history.tsx`, and focused API/Web regressions.
+- **Contract:** preserve current recipient and authorization checks, project/Contract query IDs, and notification semantics; provide a matching history-item anchor. No API behavior or workflow policy change.
+- **Checks:** focused API notification regression and Web anchor regression, changed-file Pint/Biome, plus `git diff --check`.
+- **Base:** `2dcc1fd`.
+- **Results:** `node --test scripts/site-rfi-answer-navigation.test.mjs` passed (1); from apps/api, `vendor/bin/phpunit tests/Feature/Site/SiteRfiTest.php --filter=test_exact_appointed_design_consultant_issues_an_immutable_answer_against_current_revision --testdox` passed (1 test / 9 assertions); from apps/web, `npm run typecheck` passed. Changed-file Biome, Pint, and `git diff --check` passed.
+- The existing notification path already retained the correct projectId/contractId and RFI ID; the history now renders a matching item anchor. Recipient and authorization checks are unchanged. A broader SiteRfiTest run was interrupted without results. No authenticated browser walkthrough was performed.
+
 ### SITE-NOTIFICATION-SCOPE-STALE-01 local checkpoint (2026-11-02; owner review pending)
 
 - **Goal:** prevent Site notification inbox items from crossing Contract scopes or remaining visible after confirmed loss of read access.

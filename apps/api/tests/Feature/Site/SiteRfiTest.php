@@ -473,7 +473,11 @@ final class SiteRfiTest extends TestCase
         $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => '86000000-0000-0000-0000-000000000001', 'businessVersion' => 1], 'answer' => 'Use the approved revision A detail.', 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-01', 'If-Match' => '"2"'])->assertCreated()->assertJsonPath('data.state', 'answered');
         $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => '86000000-0000-0000-0000-000000000001', 'businessVersion' => 1], 'answer' => 'Use the approved revision A detail.', 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-01', 'If-Match' => '"2"'])->assertOk()->assertJsonPath('data.outcome', 'historical-result');
         self::assertSame(self::DESIGN_ACCOUNT_ID, DB::table('site_rfi_answers')->where('rfi_id', $rfiId)->value('responded_by_customer_account_id'));
-        self::assertSame(1, DB::table('site_notifications')->where('recipient_customer_account_id', self::CONTRACTOR_ACCOUNT_ID)->where('category', 'approved')->where('required_permission_id', 'site.rfi.submit')->count());
+        $notification = DB::table('site_notifications')->where('recipient_customer_account_id', self::CONTRACTOR_ACCOUNT_ID)->where('category', 'approved')->where('required_permission_id', 'site.rfi.submit')->first();
+        self::assertNotNull($notification);
+        self::assertSame(self::PROJECT_ID, $notification->project_id);
+        self::assertSame(self::CONTRACT_ID, $notification->contract_id);
+        self::assertSame('/dashboard/site?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID.'#site-rfi-'.$rfiId, $notification->target_path);
     }
 
     public function test_answer_requires_the_exact_current_design_revision_linked_to_the_rfi_drawing(): void

@@ -82,7 +82,7 @@ export function SiteRfiHistory({ locale }: { locale: DashboardLocale }) {
           <p role="status">You have not submitted a Site question on this Contract.</p>
         ) : null}
         {items.map((item) => (
-          <details key={item.id} className="rounded-md border p-4">
+          <details key={item.id} id={`site-rfi-${item.id}`} className="rounded-md border p-4">
             <summary className="cursor-pointer font-medium">
               {item.subject} · {stateLabel[item.state]}
             </summary>
