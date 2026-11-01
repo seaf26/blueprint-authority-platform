@@ -119,10 +119,10 @@ test("Site grade screen shows the API-computed signed quantity balance and hides
   );
   assert.match(component, /remainingQuantity: string/);
   assert.match(component, /quantityLimit\.remainingQuantity/);
-  assert.match(component, /Remaining:/);
+  assert.match(component, /copy\.gradeForm\.quantityGuidance/);
   assert.match(component, /hasRemainingQuantity \? <SelectItem value="A"/);
   assert.match(component, /hasRemainingQuantity \? <SelectItem value="B"/);
-  assert.match(component, /No signed Contract quantity remains/);
+  assert.match(component, /copy\.gradeForm\.noQuantityRemaining/);
   assert.doesNotMatch(component, /Number\(quantityLimit\.remainingQuantity\)/);
 });
 
@@ -174,6 +174,19 @@ test("Consultant claim reports failed requests and refreshes the queue for a saf
   assert.match(source, /catch \{[\s\S]*setClaimMessage/);
   assert.match(source, /role="status" aria-live="polite"/);
   assert.match(source, /void load\(\)/);
+});
+
+test("Site inspection queue localizes system copy, formats dates, and marks Arabic as RTL", async () => {
+  const page = await readFile(new URL("../src/app/(main)/dashboard/site/page.tsx", import.meta.url), "utf8");
+  const queue = await readFile(inspectionQueue, "utf8");
+  const locale = await readFile(new URL("../src/lib/dashboard-locale.ts", import.meta.url), "utf8");
+
+  assert.match(page, /<SiteInspectionQueue locale=\{locale\} \/>/);
+  assert.match(queue, /export function SiteInspectionQueue\(\{ locale \}: \{ locale: DashboardLocale \}\)/);
+  assert.match(queue, /dashboardMessages|siteInspectionQueueMessages/);
+  assert.match(queue, /toLocaleString\(locale\)/);
+  assert.match(queue, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+  assert.match(locale, /ar:\s*\{[\s\S]*invalidScopeTitle:\s*"اختر عقدًا"/);
 });
 
 test("Contractor RFI BFF uses private source reads and strict authorized mutation payloads", async () => {
@@ -267,8 +280,8 @@ test("Site NCR uploads and transitions require same-origin CSRF and reject calle
     assert.doesNotMatch(source, /companyId|roleId|actorId|storageKey|ownerVersion|uploader/);
   }
   const dashboard = await readFile(ncrDashboard, "utf8");
-  assert.match(dashboard, /NCR remains open until the Consultant records a decision/i);
-  assert.match(dashboard, /does not approve a payable quantity/i);
+  assert.match(dashboard, /copy\.messages\.responseSucceeded/);
+  assert.match(dashboard, /copy\.messages\.reviewClosed/);
   assert.match(dashboard, /site-ncrs\/raise/);
   assert.match(dashboard, /site-ncrs\/\$\{encodeURIComponent\(ncr\.ref\.recordId\)\}\/review/);
 });
@@ -395,8 +408,8 @@ test("Consultant inspection queue shows only persisted submission and deadline f
   );
   assert.match(component, /submitted_at/);
   assert.match(component, /due_at/);
-  assert.match(component, /Deadline not configured/);
-  assert.match(component, /Due /);
+  assert.match(component, /copy\.deadlineNotConfigured/);
+  assert.match(component, /copy\.due/);
   assert.doesNotMatch(component, /slaHours|addHours|breach/);
 });
 

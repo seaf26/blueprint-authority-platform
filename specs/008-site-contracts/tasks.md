@@ -1,5 +1,15 @@
 # Tasks
 
+### SITE-INSPECTION-QUEUE-I18N-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** localize the Site inspection claim queue's scope, loading, empty, unavailable, claim, deadline, and date copy in English and Arabic.
+- **Owned files:** Site page locale wiring, inspection queue component, dashboard locale dictionary, and existing route regression.
+- **Contract:** preserve claim eligibility, payloads, authorization, and queue data. Format dates by active locale; retain user-authored work-item content. No API/workflow change.
+- **Checks:** focused route regression (RED then GREEN), changed-file Biome, Web typecheck, and `git diff --check`.
+- **Base:** `6a7b99e`.
+- **Results:** `node --test scripts/site-dashboard-routes.test.mjs` passed 21/21, including the new queue-localization assertions. Changed-file Biome, `npm run typecheck`, and `git diff --check` passed. Fresh review confirmed EN/AR copy, RTL, locale date formatting, and unchanged claim access/payload.
+- Two stale English-string assertions for already-localized grade/NCR forms were updated. Build and browser walkthrough were not run; owner review remains pending.
+
 ### SITE-INSPECTION-DETAIL-I18N-01 local checkpoint (2026-11-02; owner review pending)
 
 - **Goal:** localize the Site inspection detail shell's summary, fallback, and navigation copy in English and Arabic.

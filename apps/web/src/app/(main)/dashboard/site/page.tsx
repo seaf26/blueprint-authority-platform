@@ -61,7 +61,7 @@ export default async function Page() {
         <SiteMeetingMinutes locale={locale} />
       </section>
       <section id="site-inspection-queue">
-        <SiteInspectionQueue />
+        <SiteInspectionQueue locale={locale} />
       </section>
       <section id="site-inspection-history">
         <SiteInspectionHistory />
