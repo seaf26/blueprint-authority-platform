@@ -4,7 +4,12 @@ import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import {
+  type DashboardLocale,
+  dashboardMessages,
+  interpolate,
+  resolveDashboardLocale,
+} from "@/lib/i18n/dashboard-locale";
 import { SESSION_COOKIE, siteInspection } from "@/server/auth/bff";
 
 import { SiteEvidencePreview } from "../../site-evidence-preview";
@@ -27,15 +32,15 @@ export default async function Page({
   const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   const copy = dashboardMessages[locale].siteInspection;
   if (![inspectionId, contractId, projectId].every((value) => UUID.test(value)))
-    return <Status title="Inspection unavailable" detail="A valid project and contract scope is required." />;
+    return <Status detail={copy.invalidScopeDetail} locale={locale} title={copy.invalidScopeTitle} />;
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
   const result = await siteInspection(handle, { inspectionId, contractId, projectId });
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
+  if (result.status === "inaccessible")
+    return <Status detail={copy.accessDeniedDetail} locale={locale} title={copy.accessDeniedTitle} />;
   if (result.status !== "ready")
-    return (
-      <Status title="Inspection unavailable" detail="This inspection could not be read with your current access." />
-    );
+    return <Status detail={copy.unavailableDetail} locale={locale} title={copy.unavailableTitle} />;
   const item = result.inspection;
   const gradeDNcr = item.ncr;
   const gradeDResponseId = gradeDNcr?.responseRef?.recordId;
@@ -43,24 +48,26 @@ export default async function Page({
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
       <Button asChild variant="outline">
-        <Link href={`/dashboard/site?contractId=${contractId}&projectId=${projectId}`}>Back to Site queue</Link>
+        <Link href={`/dashboard/site?contractId=${contractId}&projectId=${projectId}`}>{copy.backToQueue}</Link>
       </Button>
       <Card>
         <CardHeader>
-          <CardTitle>Inspection {item.state}</CardTitle>
+          <CardTitle>
+            {copy.summaryTitle} {item.state}
+          </CardTitle>
           <CardDescription>
             {item.activity} · {item.locationGrid} · {item.discipline}
           </CardDescription>
           <p>
-            Drawing: {item.drawingRef.recordId} v{item.drawingRef.businessVersion}
+            {copy.drawing}: {item.drawingRef.recordId} v{item.drawingRef.businessVersion}
           </p>
           {item.linkedRfiAnswerRef ? (
             <p>
-              Linked RFI answer: {item.linkedRfiAnswerRef.recordId} v{item.linkedRfiAnswerRef.businessVersion}
+              {copy.linkedRfiAnswer}: {item.linkedRfiAnswerRef.recordId} v{item.linkedRfiAnswerRef.businessVersion}
             </p>
           ) : null}
           <div className="flex flex-col gap-1">
-            <p>Inspection evidence</p>
+            <p>{copy.inspectionEvidence}</p>
             {item.evidenceFileVersionIds.length > 0 ? (
               item.evidenceFileVersionIds.map((fileVersionId, index) => (
                 <SiteEvidencePreview
@@ -76,28 +83,36 @@ export default async function Page({
                 />
               ))
             ) : (
-              <p>No evidence attached.</p>
+              <p>{copy.noEvidenceAttached}</p>
             )}
           </div>
-          {item.decision ? <p>Decision: {item.decision.reason}</p> : null}
+          {item.decision ? (
+            <p>
+              {copy.decision}: {item.decision.reason}
+            </p>
+          ) : null}
           {item.gradeOutcome ? (
             <div className="mt-3 flex flex-col gap-1">
               <p>
-                Accepted Grade {item.gradeOutcome.grade}: {item.gradeOutcome.acceptedQuantity.verifiedQuantity}{" "}
-                {item.gradeOutcome.acceptedQuantity.unit}
+                {interpolate(copy.acceptedGrade, { grade: item.gradeOutcome.grade })}:{" "}
+                {item.gradeOutcome.acceptedQuantity.verifiedQuantity} {item.gradeOutcome.acceptedQuantity.unit}
               </p>
               {item.gradeOutcome.grade === "B" ? (
-                <p>Open Contractor condition: {item.gradeOutcome.conditionDescription}</p>
+                <p>
+                  {copy.openContractorCondition}: {item.gradeOutcome.conditionDescription}
+                </p>
               ) : null}
             </div>
           ) : null}
           {gradeDNcr ? (
             <div className="mt-3 flex flex-col gap-2">
-              <p>NCR: {gradeDNcr.reason}</p>
-              {gradeDNcr.responseRef ? <p>Contractor response received; awaiting Consultant review.</p> : null}
+              <p>
+                {copy.ncr}: {gradeDNcr.reason}
+              </p>
+              {gradeDNcr.responseRef ? <p>{copy.contractorResponseAwaitingReview}</p> : null}
               {gradeDResponseId && gradeDNcr.responseEvidenceFileVersionIds.length > 0 ? (
                 <div className="flex flex-col gap-1">
-                  <p>Contractor response evidence</p>
+                  <p>{copy.contractorResponseEvidence}</p>
                   {gradeDNcr.responseEvidenceFileVersionIds.map((fileVersionId, index) => {
                     if (!gradeDResponseId) return null;
                     return (
@@ -117,7 +132,9 @@ export default async function Page({
                 </div>
               ) : null}
               {gradeDNcr.latestDecision ? (
-                <p>Consultant instruction: {gradeDNcr.latestDecision.furtherInstructions}</p>
+                <p>
+                  {copy.consultantInstruction}: {gradeDNcr.latestDecision.furtherInstructions}
+                </p>
               ) : null}
               {gradeDNcr.canRespond ? (
                 <SiteGradeDNcrResponseForm
@@ -258,7 +275,9 @@ export default async function Page({
           </section>
           {correctionFollowUp ? (
             <div className="flex flex-col gap-1">
-              <p>Correction follow-up: {correctionFollowUp.state}</p>
+              <p>
+                {copy.followUp}: {correctionFollowUp.state}
+              </p>
               {correctionFollowUp.evidenceFileVersionIds.map((fileVersionId, index) => (
                 <SiteEvidencePreview
                   key={`${contractId}:${correctionFollowUp.ref.recordId}:${fileVersionId}`}
@@ -300,9 +319,9 @@ export default async function Page({
     </div>
   );
 }
-function Status({ title, detail }: { title: string; detail: string }) {
+function Status({ detail, locale, title }: { detail: string; locale: DashboardLocale; title: string }) {
   return (
-    <div className="mx-auto w-full max-w-5xl">
+    <div className="mx-auto w-full max-w-5xl" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
       <Card>
         <CardHeader>
           <CardTitle>{title}</CardTitle>

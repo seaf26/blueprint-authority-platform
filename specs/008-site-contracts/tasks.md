@@ -1,5 +1,15 @@
 # Tasks
 
+### SITE-INSPECTION-DETAIL-I18N-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** localize the Site inspection detail shell's summary, fallback, and navigation copy in English and Arabic.
+- **Owned files:** inspection detail page, dashboard locale dictionary, and focused Web route/localization regression.
+- **Contract:** preserve raw user-authored and technical values, exact evidence IDs/links, capability gates, and all read/submit behavior. Presentation-only; no API/workflow change.
+- **Checks:** focused regression (RED then GREEN), changed-file Biome, Web typecheck, and `git diff --check`.
+- **Base:** `57aa282`.
+- **Results:** `node --test scripts/site-inspection-detail-i18n.test.mjs` passed 1/1; changed-file Biome, `npm run typecheck`, and `git diff --check` passed. Fresh review localized two remaining labels and confirmed IDs, evidence links, permissions, and read flow were unchanged.
+- No browser walkthrough or production build was performed. Owner review remains pending.
+
 ### SITE-MEETING-MINUTES-I18N-01 local checkpoint (2026-11-02; owner review pending)
 
 - **Goal:** localize meeting minutes issue/history/action forms, validation, and feedback in English and Arabic.
