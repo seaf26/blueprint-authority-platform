@@ -41,7 +41,7 @@ export default async function Page({
   const gradeDResponseId = gradeDNcr?.responseRef?.recordId;
   const correctionFollowUp = item.correctionFollowUp;
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
       <Button asChild variant="outline">
         <Link href={`/dashboard/site?contractId=${contractId}&projectId=${projectId}`}>Back to Site queue</Link>
       </Button>
@@ -287,9 +287,11 @@ export default async function Page({
             <SiteInspectionGradeForm
               businessVersion={item.ref.businessVersion}
               contractId={contractId}
+              copy={copy}
               drawingBusinessVersion={item.drawingRef.businessVersion}
               drawingId={item.drawingRef.recordId}
               inspectionId={inspectionId}
+              locale={locale}
               quantityLimit={item.quantityLimit ?? null}
             />
           ) : null}

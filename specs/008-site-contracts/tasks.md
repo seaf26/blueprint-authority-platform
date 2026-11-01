@@ -1,5 +1,15 @@
 # Tasks
 
+### SITE-INSPECTION-GRADE-FORM-I18N-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** localize the Site inspection grading form’s labels, grade options, quantity guidance, validation, upload, and submission feedback in English and Arabic.
+- **Owned files:** grading form, inspection detail page, dashboard locale dictionary, and a focused Web regression.
+- **Contract:** preserve server-derived grade/quantity availability, request payloads, evidence handling, and authorization. Presentation-only; no API/workflow change.
+- **Checks:** focused regression (RED then GREEN), changed-file Biome, Web typecheck, and `git diff --check`.
+- **Base:** `3d50389`.
+- **Results:** `node --test scripts/site-inspection-grade-form.test.mjs` passed 1/1; changed-file Biome, `npm run typecheck`, and `git diff --check` passed. Fresh independent review confirmed EN/AR copy and RTL direction; grade availability, quantity checks, authorization, evidence flow, and payload were unchanged.
+- Build was not run because of the known Turbopack port-binding restriction. No authenticated browser walkthrough was performed; owner review remains pending.
+
 ### SITE-CORRECTION-RESUBMISSION-I18N-01 local checkpoint (2026-11-02; owner review pending)
 
 - **Goal:** localize the Contractor correction-resubmission form in English and Arabic.

@@ -9,10 +9,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { type DashboardLocale, type dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 
 type Props = {
   contractId: string;
+  copy: (typeof dashboardMessages)[DashboardLocale]["siteInspection"];
   inspectionId: string;
+  locale: DashboardLocale;
   businessVersion: number;
   drawingId: string;
   drawingBusinessVersion: number;
@@ -39,7 +42,9 @@ function csrfToken(): string | null {
 
 export function SiteInspectionGradeForm({
   contractId,
+  copy,
   inspectionId,
+  locale,
   businessVersion,
   drawingId,
   drawingBusinessVersion,
@@ -60,7 +65,7 @@ export function SiteInspectionGradeForm({
     event.preventDefault();
     const csrf = csrfToken();
     if (!csrf) {
-      setMessage("Refresh the page to restore the secure session.");
+      setMessage(copy.gradeForm.missingCsrf);
       return;
     }
     if (
@@ -70,9 +75,7 @@ export function SiteInspectionGradeForm({
         (!/^\d{1,21}(?:\.\d{1,9})?$/.test(verifiedQuantity) || Number(verifiedQuantity) <= 0)) ||
       files.length === 0
     ) {
-      setMessage(
-        "Enter a positive quantity for Grade A/B, describe any Grade B condition, and attach at least one inspection photo.",
-      );
+      setMessage(copy.gradeForm.invalidSubmission);
       return;
     }
     commandId.current ||= crypto.randomUUID();
@@ -100,11 +103,7 @@ export function SiteInspectionGradeForm({
             : null;
         if (!response.ok || !fileVersionId) {
           if ([403, 404, 409, 422].includes(response.status)) uploadCommandIds.current[index] = "";
-          setMessage(
-            response.status === 403
-              ? "Your current assignment can no longer add inspection photos."
-              : "The inspection photo was not confirmed. Keep this page open and retry.",
-          );
+          setMessage(response.status === 403 ? copy.gradeForm.uploadDenied : copy.gradeForm.uploadFailed);
           return;
         }
         photoIds.push(fileVersionId);
@@ -133,28 +132,24 @@ export function SiteInspectionGradeForm({
         body && typeof body === "object" && "status" in body && typeof body.status === "string" ? body.status : "";
       if (!response.ok || status !== "committed") {
         if ([403, 404, 409, 422].includes(response.status)) commandId.current = "";
-        setMessage(
-          response.status === 409
-            ? "The accepted quantity exceeds the signed Contract amount, or this inspection changed. Refresh and check the remaining quantity."
-            : "The grade was not confirmed. Keep this page open and retry.",
-        );
+        setMessage(response.status === 409 ? copy.gradeForm.quantityConflict : copy.gradeForm.submissionFailed);
         return;
       }
       commandId.current = "";
       uploadCommandIds.current = [];
-      setMessage(`Grade ${grade} recorded. Refreshing the current inspection.`);
+      setMessage(interpolate(copy.gradeForm.recorded, { grade }));
       router.refresh();
     } catch {
-      setMessage("The result is not confirmed. Keep this page open and retry with the same command.");
+      setMessage(copy.gradeForm.submissionUnconfirmed);
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <form className="grid gap-3" onSubmit={submit}>
+    <form className="grid gap-3" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale} onSubmit={submit}>
       <div className="grid gap-2">
-        <Label htmlFor="site-grade">Grade</Label>
+        <Label htmlFor="site-grade">{copy.gradeForm.gradeLabel}</Label>
         <Select
           disabled={pending}
           value={grade}
@@ -167,16 +162,16 @@ export function SiteInspectionGradeForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {hasRemainingQuantity ? <SelectItem value="A">Grade A — accepted</SelectItem> : null}
-            {hasRemainingQuantity ? <SelectItem value="B">Grade B — accepted with an open condition</SelectItem> : null}
-            <SelectItem value="C">Grade C — correction required</SelectItem>
-            <SelectItem value="D">Grade D — NCR</SelectItem>
+            {hasRemainingQuantity ? <SelectItem value="A">{copy.gradeForm.options.A}</SelectItem> : null}
+            {hasRemainingQuantity ? <SelectItem value="B">{copy.gradeForm.options.B}</SelectItem> : null}
+            <SelectItem value="C">{copy.gradeForm.options.C}</SelectItem>
+            <SelectItem value="D">{copy.gradeForm.options.D}</SelectItem>
           </SelectContent>
         </Select>
       </div>
       {(grade === "A" || grade === "B") && hasRemainingQuantity ? (
         <div className="grid gap-2">
-          <Label htmlFor="verified-quantity">Verified quantity</Label>
+          <Label htmlFor="verified-quantity">{copy.gradeForm.verifiedQuantity}</Label>
           <Input
             id="verified-quantity"
             disabled={pending}
@@ -188,21 +183,23 @@ export function SiteInspectionGradeForm({
             }}
           />
           <span className="text-muted-foreground">
-            Signed Contract total: {quantityLimit?.contractedQuantity ?? "unavailable"} {quantityLimit?.unit ?? ""}.
-            Accepted so far: {quantityLimit?.previouslyAcceptedQuantity ?? "unavailable"} {quantityLimit?.unit ?? ""}.
-            Remaining: {quantityLimit?.remainingQuantity ?? "unavailable"} {quantityLimit?.unit ?? ""}. The API checks
-            the remaining amount again before saving.
+            {interpolate(copy.gradeForm.quantityGuidance, {
+              contractedQuantity: quantityLimit?.contractedQuantity ?? copy.gradeForm.unavailable,
+              previouslyAcceptedQuantity: quantityLimit?.previouslyAcceptedQuantity ?? copy.gradeForm.unavailable,
+              remainingQuantity: quantityLimit?.remainingQuantity ?? copy.gradeForm.unavailable,
+              unit: quantityLimit?.unit ?? "",
+            })}
           </span>
         </div>
       ) : null}
       {!hasRemainingQuantity ? (
-        <p className="text-muted-foreground text-sm">
-          No signed Contract quantity remains, so Grade A/B cannot accept more work.
-        </p>
+        <p className="text-muted-foreground text-sm">{copy.gradeForm.noQuantityRemaining}</p>
       ) : null}
       {grade !== "A" ? (
         <div className="grid gap-2">
-          <Label htmlFor="site-grade-reason">{grade === "B" ? "Open condition" : "Reason"}</Label>
+          <Label htmlFor="site-grade-reason">
+            {grade === "B" ? copy.gradeForm.openCondition : copy.gradeForm.reason}
+          </Label>
           <Textarea
             id="site-grade-reason"
             disabled={pending}
@@ -216,7 +213,7 @@ export function SiteInspectionGradeForm({
         </div>
       ) : null}
       <div className="grid gap-2">
-        <Label htmlFor="site-inspection-photos">Inspection photos</Label>
+        <Label htmlFor="site-inspection-photos">{copy.gradeForm.photos}</Label>
         <Input
           id="site-inspection-photos"
           accept="image/jpeg,image/png,image/webp"
@@ -231,7 +228,7 @@ export function SiteInspectionGradeForm({
         />
       </div>
       <Button disabled={pending} type="submit">
-        {pending ? "Recording…" : `Record Grade ${grade}`}
+        {pending ? copy.gradeForm.recording : interpolate(copy.gradeForm.record, { grade })}
       </Button>
       {message ? (
         <p className="text-muted-foreground text-sm" role="status">
