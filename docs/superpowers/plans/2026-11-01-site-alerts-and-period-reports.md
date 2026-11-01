@@ -122,10 +122,10 @@ Limits: no email or external push channel; background scans require Laravel's sc
 - [x] Synchronized the committed public-route inventory to 169 current Laravel routes; updated the outdated Tender deferred-route assertion to allow the existing technical-recommendation workflow while keeping financial/award/LOA paths deferred.
 - [x] Documented the existing technical-recommendation routes in the Tender OpenAPI phase and aggregate API document using technical-only fields; added route-coverage regression tests.
 - [x] Applied the notification preference migration to the local development database.
-- [x] After owner approval, refreshed the three Tender OpenAPI evidence hashes in PL-01 and its catalog fingerprint; kept unrelated evidence pins unchanged.
+- [x] After owner approval, refreshed the full eleven-record PL-01 legacy evidence baseline at `d450b14`; preserved `EV-CONTROLLED` and source/coverage/gap semantics.
 
 **RED observed:** `node --test scripts/site-command-center.test.mjs` failed while the old 30-second poll remained; `node --test scripts/dashboard-data.test.mjs` failed before the new control exports existed.
 **GREEN observed:** final verification reported web foundation 163/163, web notification/technical-review tests 128/128, typecheck and production build, feature-file Biome, 38 Laravel feature tests with 378 assertions, OpenAPI tests 40/40, route inventory, PHP syntax/Pint, OpenAPI lint, and route/OpenAPI coverage passing.
-**Verification limits:** focused PL-01 tests pass 13/13; the full `contracts npm test` passed 450/450 on the required Node 22 runtime. `contracts npm run validate` still exits 1 on four pre-existing, unreviewed evidence findings (Tender SUB04 assertion and the Contracts test/schema/fixture); it separately reports 19 accepted review-required drift warnings. Those pins remain unchanged. The Site evidence still names an outdated inspection operation. A live browser-to-API SSE session was not run. No production migration or deployment was performed.
+**Verification limits:** PL-01 reconciliation is 35/35 unchanged; the focused PL-01 tests pass 13/13, the raw and master validators pass, and the full `contracts npm test` passes 450/450 on Node 22. A live browser-to-API SSE session was not run. No production migration or deployment was performed.
 - [x] Run the fresh independent verification worker, resolve confirmed findings, and re-check the final route/OpenAPI changes.
 - [x] Commit and push the verified implementation to GitHub and the configured local mirror.
