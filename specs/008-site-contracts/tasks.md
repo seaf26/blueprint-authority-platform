@@ -1,5 +1,15 @@
 # Tasks
 
+### SITE-NCR-WORKFLOW-I18N-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** localize the manual Site NCR form, existing NCR history, and Contractor response/Consultant decision feedback in English and Arabic.
+- **Owned files:** `site-ncr-workflow.tsx`, dashboard page only if locale wiring/direction needs it, dashboard locale dictionary, and focused Web regression.
+- **Contract:** preserve BFF routes, actor/Contract scoping, validation rules, upload semantics, and state transitions. Presentation-only; no notification/decision authority changes.
+- **Checks:** focused localization regression (RED then GREEN), changed-file Biome, Web typecheck, and `git diff --check`.
+- **Base:** `2ed96a3`.
+- **Results:** `node --test scripts/site-ncr-workflow-i18n.test.mjs` passed 1/1; changed-file Biome, `npm run typecheck`, and `git diff --check` passed. Fresh independent review confirmed EN/AR copy and RTL direction; routes, authorization, payloads, uploads, validation, and state transitions are unchanged.
+- Build and authenticated browser walkthrough were not run. Owner review remains pending.
+
 ### SITE-INSPECTION-GRADE-FORM-I18N-01 local checkpoint (2026-11-02; owner review pending)
 
 - **Goal:** localize the Site inspection grading form’s labels, grade options, quantity guidance, validation, upload, and submission feedback in English and Arabic.
