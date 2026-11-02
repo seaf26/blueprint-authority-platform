@@ -280,13 +280,21 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}/site/team-changes/{changeId}/cv', DownloadSiteTeamMemberCvController::class)
             ->whereUuid('contractId')->whereUuid('changeId')->name('site.team-changes.cv.download');
         Route::post('contracts/{contractId}/site/team-changes', RequestSiteTeamMemberChangeController::class)
-            ->whereUuid('contractId')->name('site.team-changes.request');
+            ->whereUuid('contractId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('site.team-changes.request');
         Route::post('contracts/{contractId}/site/team-members/{memberId}/cv', UploadSiteTeamMemberCvController::class)
-            ->whereUuid('contractId')->whereUuid('memberId')->name('site.team-members.cv.upload');
+            ->whereUuid('contractId')->whereUuid('memberId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('site.team-members.cv.upload');
         Route::post('site/team-changes/{changeId}/commands:review', ReviewSiteTeamMemberChangeController::class)
-            ->whereUuid('changeId')->name('site.team-changes.review');
+            ->whereUuid('changeId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('site.team-changes.review');
         Route::post('contracts/{contractId}/site/team-members/{memberId}/commands:commence', RecordSiteTeamMemberCommencementController::class)
-            ->whereUuid('contractId')->whereUuid('memberId')->name('site.team-members.commence');
+            ->whereUuid('contractId')->whereUuid('memberId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('site.team-members.commence');
         Route::get('contracts/{contractId}/site/my-inspection-requests', ListMySiteInspectionRequestsController::class)
             ->whereUuid('contractId')
             ->name('site.inspections.mine');
@@ -301,11 +309,17 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}/site/notifications/stream', StreamSiteNotificationsController::class)
             ->whereUuid('contractId')->name('site.notifications.stream');
         Route::post('contracts/{contractId}/site/notifications/{notificationId}/commands:read', MarkSiteNotificationReadController::class)
-            ->whereUuid('contractId')->whereUuid('notificationId')->name('site.notifications.read');
+            ->whereUuid('contractId')->whereUuid('notificationId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('site.notifications.read');
         Route::post('contracts/{contractId}/site/notifications/commands:read-all', MarkAllSiteNotificationsReadController::class)
-            ->whereUuid('contractId')->name('site.notifications.read-all');
+            ->whereUuid('contractId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('site.notifications.read-all');
         Route::put('contracts/{contractId}/site/notification-preferences', UpdateSiteNotificationPreferencesController::class)
-            ->whereUuid('contractId')->name('site.notifications.preferences.update');
+            ->whereUuid('contractId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('site.notifications.preferences.update');
         Route::get('contracts/{contractId}/site/daily-reports/{reportId}/photos/{fileVersionId}', DownloadDailyProgressReportPhotoController::class)
             ->whereUuid('contractId')->whereUuid('reportId')->whereUuid('fileVersionId')
             ->name('site.daily-reports.photos.download');

@@ -43,6 +43,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/contractor-drawing-history",
+      "name": "site.contractor-drawings.history"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}/site/contractor-drawing-options",
       "name": "site.contractor-drawings.submission-options"
     },
@@ -260,6 +265,11 @@
       "method": "GET",
       "uri": "api/v1/site/inspection-requests/{inspectionRequestId}",
       "name": "site.inspections.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/site/inspection-requests/{inspectionRequestId}/dispute-context",
+      "name": "site.inspections.grade-dispute-context"
     },
     {
       "method": "GET",
@@ -500,6 +510,16 @@
       "method": "POST",
       "uri": "api/v1/contracts/{contractId}/site/team-members/{memberId}/cv",
       "name": "site.team-members.cv.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/platform/tender-setup-authorities",
+      "name": "identity-access.platform-tender-setup-authorities.issue"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/platform/tender-setup-authorities/{grantId}:revoke",
+      "name": "identity-access.platform-tender-setup-authorities.revoke"
     },
     {
       "method": "POST",

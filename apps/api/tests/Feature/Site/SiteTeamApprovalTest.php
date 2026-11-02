@@ -61,6 +61,7 @@ final class SiteTeamApprovalTest extends TestCase
             CustomerAccount::query()->create(['id' => $accountId, 'company_id' => $companyId, 'label' => 'Synthetic account', 'status' => 'active', 'record_version' => 1]);
             CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $accountId, 'user_id' => $user->id]);
         }
+        $this->seedActiveCompanySubscriptions();
         Project::query()->create(['id' => self::PROJECT, 'label' => 'Synthetic Site Team', 'owner_company_id' => self::OWNER, 'creator_customer_user_id' => $owner->id, 'status' => 'active', 'record_version' => 1, 'business_revision' => 1, 'settings_version' => 1, 'timezone' => 'Africa/Cairo', 'currency' => 'EGP', 'settings_source_refs' => ['fixture:site-team:v1']]);
         DB::table('contracts')->insert(['id' => self::CONTRACT, 'project_id' => self::PROJECT, 'owner_company_id' => self::OWNER, 'awarded_company_id' => self::CONTRACTOR, 'tender_package_id' => (string) Str::uuid(), 'tender_business_version' => 1, 'accepted_loa_ref' => json_encode(['recordType' => 'letter-of-award', 'recordId' => (string) Str::uuid(), 'businessVersion' => 1], JSON_THROW_ON_ERROR), 'terms_file_version_id' => (string) Str::uuid(), 'state' => 'Active', 'programme_status' => 'BaselineLocked', 'site_activation' => 'Available', 'required_handover_ref' => null, 'business_version' => 1, 'record_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
         DB::table('site_contract_team_rosters')->insert([
@@ -437,5 +438,84 @@ final class SiteTeamApprovalTest extends TestCase
     private function grant(string $account, string $company, string $role, array $permissions): void
     {
         ScopedAccessGrant::query()->create(['id' => (string) Str::uuid(), 'customer_account_id' => $account, 'company_id' => $company, 'role_id' => $role, 'permission_ids' => $permissions, 'context' => [], 'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['Active']], 'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT, 'scope_tender_id' => null, 'scope_contract_id' => self::CONTRACT, 'grant_version' => 1, 'record_version' => 1, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addDays(10), 'grantor_customer_account_id' => self::OWNER_ACCOUNT, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    private function seedActiveCompanySubscriptions(): void
+    {
+        $planId = 'b1000000-0000-4000-8000-000000000011';
+        $planVersionId = 'b1000000-0000-4000-8000-000000000012';
+
+        DB::table('platform_plans')->insert([
+            'id' => $planId,
+            'code' => 'synthetic-site-operational-plan',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('platform_plan_versions')->insert([
+            'id' => $planVersionId,
+            'platform_plan_id' => $planId,
+            'version' => 1,
+            'amount_minor' => 100,
+            'currency' => 'EGP',
+            'interval_count' => 1,
+            'interval_unit' => 'month',
+            'entitlements' => json_encode([], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        foreach ([
+            [self::CONTRACTOR, self::CONTRACTOR_ACCOUNT, '13', '15', '17', '19'],
+            [self::CONSULTANT, self::CONSULTANT_ACCOUNT, '14', '16', '18', '20'],
+        ] as [$companyId, $accountId, $subscriptionSuffix, $acceptanceSuffix, $checkoutSuffix, $periodSuffix]) {
+            $subscriptionId = 'b1000000-0000-4000-8000-0000000000'.$subscriptionSuffix;
+            $checkoutId = 'b1000000-0000-4000-8000-0000000000'.$checkoutSuffix;
+
+            DB::table('company_subscriptions')->insert([
+                'id' => $subscriptionId,
+                'company_id' => $companyId,
+                'current_plan_version_id' => $planVersionId,
+                'state' => 'active',
+                'business_version' => 1,
+                'record_version' => 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('company_subscription_acceptances')->insert([
+                'id' => 'b1000000-0000-4000-8000-0000000000'.$acceptanceSuffix,
+                'company_subscription_id' => $subscriptionId,
+                'platform_plan_version_id' => $planVersionId,
+                'accepted_by_customer_account_id' => $accountId,
+                'accepted_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('company_subscription_checkout_requests')->insert([
+                'id' => $checkoutId,
+                'company_id' => $companyId,
+                'company_subscription_id' => $subscriptionId,
+                'platform_plan_version_id' => $planVersionId,
+                'idempotency_key' => 'synthetic-site-checkout-'.$companyId,
+                'provider_key' => 'paymob',
+                'provider_order_reference' => 'synthetic-site-order-'.$companyId,
+                'amount_minor' => 100,
+                'currency' => 'EGP',
+                'requested_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('company_subscription_periods')->insert([
+                'id' => 'b1000000-0000-4000-8000-0000000000'.$periodSuffix,
+                'company_subscription_id' => $subscriptionId,
+                'platform_plan_version_id' => $planVersionId,
+                'checkout_request_id' => $checkoutId,
+                'starts_at' => now()->subDay(),
+                'ends_at' => now()->addDays(30),
+                'state' => 'verified',
+                'record_version' => 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
     }
 }
