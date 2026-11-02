@@ -95,3 +95,10 @@ independent approval issuance, duty separation, current disclosure, or replay.
 An eventual operator must supply an existing exact customer-account UUID, owner
 approval reference, reason, and explicit future effective-until value; no real
 account name, authority, or grant was supplied or created by this task.
+
+## Superseding owner decision — 2026-10-28
+
+The owner later approved the exact protected Platform issue/revoke API for the
+existing Tender catalog/criteria grant. That later implementation and evidence
+are tracked in `specs/100-protected-platform-tender-setup-admin/`. This does
+not authorize execution of the one-time bootstrap or change its exact scope.

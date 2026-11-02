@@ -33,3 +33,11 @@
 - **Remaining decision:** no protected later grant/revoke API or dashboard is
   safe until production fresh-authentication, independent approval issuance,
   actor/duty-separation, and replay/disclosure semantics are approved.
+
+## Superseding owner decision — 2026-10-28
+
+The later owner decision supersedes only the prior pending no-API boundary for
+the catalog/criteria grant. The protected issue/revoke API is tracked separately
+in `specs/100-protected-platform-tender-setup-admin/`; the bootstrap command,
+its one-time receipt, and its unexecuted status are unchanged. Fresh-auth
+challenge and final-administrator recovery remain unresolved boundaries.

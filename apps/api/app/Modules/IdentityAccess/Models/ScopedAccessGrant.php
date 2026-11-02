@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property array<string, mixed>|null $restrictions
  * @property CarbonInterface $effective_from
  * @property CarbonInterface $effective_until
+ * @property CarbonInterface|null $revoked_at
  */
 final class ScopedAccessGrant extends Model
 {

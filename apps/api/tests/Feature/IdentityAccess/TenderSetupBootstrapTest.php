@@ -133,6 +133,7 @@ class TenderSetupBootstrapTest extends TestCase
             'effective_from' => Carbon::now()->subMinute(),
             'effective_until' => Carbon::now()->addYear(),
             'grantor_customer_account_id' => self::PLATFORM_ACCOUNT_ID,
+            'issuance_kind' => 'platform-protected-admin',
             'grant_version' => 1,
             'record_version' => 1,
             'status' => 'active',

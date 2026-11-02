@@ -171,7 +171,7 @@ final class TenderSetupAdministrationTest extends TestCase
         foreach ([
             ['status' => 'revoked'],
             ['role_id' => 'platform-operations-reader'],
-            ['scope_company_id' => self::PROJECT_COMPANY_ID],
+            ['role_id' => 'platform-operations-reader', 'scope_company_id' => self::PROJECT_COMPANY_ID],
         ] as $index => $overrides) {
             $this->grantSetupAuthority($overrides);
             $this->getJson('/api/v1/tender-setup/work-fields')
@@ -285,7 +285,7 @@ final class TenderSetupAdministrationTest extends TestCase
             ['effective_until' => now()->subMinute()],
             ['status' => 'revoked'],
             ['role_id' => 'platform-operations-reader'],
-            ['scope_company_id' => self::PROJECT_COMPANY_ID],
+            ['role_id' => 'platform-operations-reader', 'scope_company_id' => self::PROJECT_COMPANY_ID],
         ] as $overrides) {
             if ($overrides !== []) {
                 $this->grantSetupAuthority($overrides);
@@ -302,11 +302,12 @@ final class TenderSetupAdministrationTest extends TestCase
     public function test_exact_tender_setup_grant_from_a_non_platform_company_is_denied_without_writes(): void
     {
         Company::query()->whereKey(self::PLATFORM_COMPANY_ID)->update(['company_types' => ['Client']]);
-        $this->grantSetupAuthority();
-
-        $this->postJson('/api/v1/tender-work-fields', ['code' => 'forbidden-client', 'label' => 'Must not persist'], $this->idempotency('forbidden-client-company'))
-            ->assertForbidden()
-            ->assertJsonPath('error.code', 'FORBIDDEN');
+        try {
+            $this->grantSetupAuthority();
+            $this->fail('MySQL accepted Tender setup authority for a non-Platform company.');
+        } catch (QueryException) {
+            $this->addToAssertionCount(1);
+        }
 
         $this->assertDatabaseCount('tender_work_fields', 0);
         $this->assertDatabaseCount('tender_setup_commands', 0);
@@ -365,7 +366,9 @@ final class TenderSetupAdministrationTest extends TestCase
             'customer_account_id' => self::PLATFORM_ACCOUNT_ID,
             'company_id' => self::PLATFORM_COMPANY_ID,
             'role_id' => $overrides['role_id'] ?? 'platform-tender-operations',
-            'permission_ids' => ['tender.setup.manage'],
+            'permission_ids' => ($overrides['role_id'] ?? 'platform-tender-operations') === 'platform-tender-operations'
+                ? ['tender.setup.manage']
+                : ['platform.read'],
             'context' => [],
             'restrictions' => ['phases' => ['Tender'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
             'scope_kind' => 'company',
@@ -376,6 +379,7 @@ final class TenderSetupAdministrationTest extends TestCase
             'effective_from' => now()->subMinute(),
             'effective_until' => $overrides['effective_until'] ?? now()->addHour(),
             'grantor_customer_account_id' => self::PLATFORM_ACCOUNT_ID,
+            'issuance_kind' => 'platform-protected-admin',
             'grant_version' => 1,
             'record_version' => 1,
             'status' => $overrides['status'] ?? 'active',

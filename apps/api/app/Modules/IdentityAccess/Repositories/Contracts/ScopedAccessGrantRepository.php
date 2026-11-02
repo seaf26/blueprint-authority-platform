@@ -12,6 +12,10 @@ interface ScopedAccessGrantRepository
 
     public function hasTenderSetupAuthorityForBootstrapForUpdate(string $customerAccountId, string $companyId, string $roleId, string $permissionId): bool;
 
+    public function findCurrentPlatformTenderSetupAuthorityForUpdate(string $customerAccountId, string $platformCompanyId, Carbon $at): ?ScopedAccessGrant;
+
+    public function hasCurrentPlatformTenderSetupGrantForUpdate(string $customerAccountId, string $platformCompanyId, Carbon $at): bool;
+
     /** @return Collection<int, ScopedAccessGrant> */
     public function activeForCustomerAccountAt(string $customerAccountId, Carbon $at): Collection;
 

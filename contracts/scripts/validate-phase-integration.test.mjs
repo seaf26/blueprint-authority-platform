@@ -78,6 +78,8 @@ test("aggregate comparison fails a deliberately missing phase operation or dupli
     "/api/v1/projects/{projectId}": { get: operation("getPermittedProject") },
     "/api/v1/billing/subscription": { get: operation("readCompanySubscription") },
     "/api/v1/billing/subscription/paymob/callback": { post: operation("receivePaymobCompanySubscriptionCallback", []) },
+    "/api/v1/platform/tender-setup-authorities": { post: operation("issuePlatformTenderSetupAuthority") },
+    "/api/v1/platform/tender-setup-authorities/{grantId}:revoke": { post: operation("revokePlatformTenderSetupAuthority") },
     "/api/v1/site/inspection-requests": { post: operation("submitInspectionRequest") },
   } };
   const phase = { paths: { "/site/inspection-requests": { post: operation("submitInspectionRequest") } } };
@@ -98,6 +100,8 @@ test("aggregate registers the public Paymob HMAC callback without requiring a us
     "/api/v1/projects/{projectId}": { get: operation("getPermittedProject") },
     "/api/v1/billing/subscription": { get: operation("readCompanySubscription") },
     "/api/v1/billing/subscription/paymob/callback": { post: operation("receivePaymobCompanySubscriptionCallback", []) },
+    "/api/v1/platform/tender-setup-authorities": { post: operation("issuePlatformTenderSetupAuthority") },
+    "/api/v1/platform/tender-setup-authorities/{grantId}:revoke": { post: operation("revokePlatformTenderSetupAuthority") },
     "/api/v1/site/inspection-requests": { post: operation("submitInspectionRequest") },
   } };
   const phase = { paths: { "/site/inspection-requests": { post: operation("submitInspectionRequest") } } };

@@ -47,8 +47,10 @@ use App\Modules\IdentityAccess\Http\Controllers\BffAuthorizationTransactionContr
 use App\Modules\IdentityAccess\Http\Controllers\BffSessionController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentCustomerController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentPassportSessionController;
+use App\Modules\IdentityAccess\Http\Controllers\IssuePlatformTenderSetupAuthorityController;
 use App\Modules\IdentityAccess\Http\Controllers\PermittedProjectController;
 use App\Modules\IdentityAccess\Http\Controllers\PermittedProjectListController;
+use App\Modules\IdentityAccess\Http\Controllers\RevokePlatformTenderSetupAuthorityController;
 use App\Modules\IdentityAccess\Http\Middleware\RequireBffSharedSecret;
 use App\Modules\Payments\Http\Controllers\CertifyIpcByResidentEngineerController;
 use App\Modules\Payments\Http\Controllers\CertifyIpcQuantityController;
@@ -150,6 +152,10 @@ Route::prefix('v1')->group(function (): void {
         ->name('company-subscriptions.paymob.callback');
 
     Route::middleware('auth:api')->group(function (): void {
+        Route::post('platform/tender-setup-authorities', IssuePlatformTenderSetupAuthorityController::class)
+            ->name('identity-access.platform-tender-setup-authorities.issue');
+        Route::post('platform/tender-setup-authorities/{grantId}:revoke', RevokePlatformTenderSetupAuthorityController::class)
+            ->whereUuid('grantId')->name('identity-access.platform-tender-setup-authorities.revoke');
         Route::get('contracts/{contractId}/payment-ipc-claim-options', ReadIpcClaimOptionsController::class)
             ->whereUuid('contractId')
             ->name('payments.ipc-claims.options');

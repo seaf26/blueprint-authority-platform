@@ -83,7 +83,7 @@ export function compareOpenApiDocuments(documents) {
         else if (joined.operationId !== operation.operationId || JSON.stringify(joined.requestBody || null) !== JSON.stringify(operation.requestBody || null) || JSON.stringify(joined.responses || {}) !== JSON.stringify(operation.responses || {})) errors.push(`integration/openapi: aggregate operation differs ${key} from ${file}`);
       }
     }
-    const expectedCount = [...documents.entries()].filter(([file]) => file !== openApiFiles[0]).reduce((count, [, document]) => count + Object.values(document.paths || {}).reduce((n, item) => n + methods.filter((method) => item[method]).length, 0), 6);
+    const expectedCount = [...documents.entries()].filter(([file]) => file !== openApiFiles[0]).reduce((count, [, document]) => count + Object.values(document.paths || {}).reduce((n, item) => n + methods.filter((method) => item[method]).length, 0), 8);
     if (aggregateOps.size !== expectedCount) errors.push(`integration/openapi: expected ${expectedCount} aggregate operations, found ${aggregateOps.size}`);
     const exposed = JSON.stringify([...aggregateOps.values()]);
     for (const forbidden of ['"objectVersionId":', '"checksumSha256":', '"objectKey":', '"bucket":', '"eventV2":']) if (exposed.includes(forbidden)) errors.push(`integration/openapi: public operation exposes ${forbidden}`);
