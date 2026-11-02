@@ -93,9 +93,83 @@ final readonly class EloquentFileVersionRepository implements FileVersionReposit
         ]);
     }
 
-    public function appendReplacement(FileVersionMetadata $metadata): void
+    public function findReplacementReceipt(string $commandId, ScopedFileVersionLookup $scope): ?array
+    {
+        $receipt = DB::table('controlled_file_replacement_receipts as receipt')
+            ->join('controlled_file_versions as version', 'version.file_version_id', '=', 'receipt.file_version_id')
+            ->where('receipt.command_id', $commandId)
+            ->where('version.project_id', $scope->projectId)
+            ->where('version.uploader_actor_id', $scope->uploaderActorId)
+            ->where('version.uploader_company_id', $scope->uploaderCompanyId)
+            ->where('version.owning_record_type', $scope->owningRecordType)
+            ->where('version.owning_record_id', $scope->owningRecordId)
+            ->where('version.owning_business_version', $scope->businessVersion)
+            ->where('version.lifecycle', 'replacement')
+            ->whereNotNull('version.replaces_file_version_id')
+            ->when($scope->scopeCompanyId === null,
+                static fn ($query) => $query->whereNull('version.scope_company_id'),
+                static fn ($query) => $query->where(static function ($query) use ($scope): void {
+                    $query->whereNull('version.scope_company_id')->orWhere('version.scope_company_id', $scope->scopeCompanyId);
+                }))
+            ->when($scope->scopeContractId === null,
+                static fn ($query) => $query->whereNull('version.scope_contract_id'),
+                static fn ($query) => $query->where(static function ($query) use ($scope): void {
+                    $query->whereNull('version.scope_contract_id')->orWhere('version.scope_contract_id', $scope->scopeContractId);
+                }))
+            ->select(['receipt.command_fingerprint', 'receipt.file_version_id'])
+            ->first();
+
+        return $receipt === null ? null : [
+            'command_fingerprint' => (string) $receipt->command_fingerprint,
+            'file_version_id' => (string) $receipt->file_version_id,
+        ];
+    }
+
+    public function replacementCommandIdExists(string $commandId): bool
+    {
+        return DB::table('controlled_file_replacement_receipts')->where('command_id', $commandId)->exists();
+    }
+
+    public function findReplacementByFileVersionId(
+        string $fileVersionId,
+        string $originalFileVersionId,
+        ScopedFileVersionLookup $scope,
+    ): ?FileVersionMetadata {
+        $version = FileVersion::query()
+            ->where('file_version_id', $fileVersionId)
+            ->where('project_id', $scope->projectId)
+            ->where('uploader_actor_id', $scope->uploaderActorId)
+            ->where('uploader_company_id', $scope->uploaderCompanyId)
+            ->where('owning_record_type', $scope->owningRecordType)
+            ->where('owning_record_id', $scope->owningRecordId)
+            ->where('owning_business_version', $scope->businessVersion)
+            ->where('lifecycle', 'replacement')
+            ->where('replaces_file_version_id', $originalFileVersionId)
+            ->when($scope->scopeCompanyId === null,
+                static fn ($query) => $query->whereNull('scope_company_id'),
+                static fn ($query) => $query->where(static function ($query) use ($scope): void {
+                    $query->whereNull('scope_company_id')->orWhere('scope_company_id', $scope->scopeCompanyId);
+                }))
+            ->when($scope->scopeContractId === null,
+                static fn ($query) => $query->whereNull('scope_contract_id'),
+                static fn ($query) => $query->where(static function ($query) use ($scope): void {
+                    $query->whereNull('scope_contract_id')->orWhere('scope_contract_id', $scope->scopeContractId);
+                }))
+            ->first();
+
+        return $version === null ? null : $this->metadata($version);
+    }
+
+    public function appendReplacement(FileVersionMetadata $metadata, string $commandId, string $commandFingerprint): void
     {
         $this->append($metadata);
+
+        DB::table('controlled_file_replacement_receipts')->insert([
+            'command_id' => $commandId,
+            'command_fingerprint' => $commandFingerprint,
+            'file_version_id' => $metadata->id,
+            'created_at' => now(),
+        ]);
     }
 
     private function append(FileVersionMetadata $metadata): void
@@ -172,6 +246,7 @@ final readonly class EloquentFileVersionRepository implements FileVersionReposit
         string $owningRecordId,
         int $businessVersion,
         ?string $contractId = null,
+        bool $forUpdate = false,
     ): ?FileVersionMetadata {
         $version = FileVersion::query()
             ->where('file_version_id', $fileVersionId)
@@ -192,6 +267,7 @@ final readonly class EloquentFileVersionRepository implements FileVersionReposit
             ->where('owning_business_version', $businessVersion)
             ->where('lifecycle', 'original')
             ->whereNull('replaces_file_version_id')
+            ->when($forUpdate, static fn ($query) => $query->lockForUpdate())
             ->first();
 
         return $version === null ? null : $this->metadata($version);

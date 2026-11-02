@@ -24,8 +24,21 @@ interface FileVersionRepository
     /** Append exact version metadata and its immutable idempotency receipt in the caller's transaction. */
     public function appendUpload(FileVersionMetadata $metadata, string $commandId, string $commandFingerprint): void;
 
-    /** Append a linked correction version without altering the earlier immutable version. */
-    public function appendReplacement(FileVersionMetadata $metadata): void;
+    /** @return array{command_fingerprint:string,file_version_id:string}|null */
+    public function findReplacementReceipt(string $commandId, ScopedFileVersionLookup $scope): ?array;
+
+    /** Check global replacement-command uniqueness without returning the owning scope or file identity. */
+    public function replacementCommandIdExists(string $commandId): bool;
+
+    /** Resolve one exact replacement result within the caller's current owner and contract scope. */
+    public function findReplacementByFileVersionId(
+        string $fileVersionId,
+        string $originalFileVersionId,
+        ScopedFileVersionLookup $scope,
+    ): ?FileVersionMetadata;
+
+    /** Append a linked correction version and its immutable idempotency receipt in one transaction. */
+    public function appendReplacement(FileVersionMetadata $metadata, string $commandId, string $commandFingerprint): void;
 
     /** Resolve an original Design revision version only inside the exact project, company and business-record scope. */
     public function findOriginalDesignRevisionVersion(
@@ -44,6 +57,7 @@ interface FileVersionRepository
         string $owningRecordId,
         int $businessVersion,
         ?string $contractId = null,
+        bool $forUpdate = false,
     ): ?FileVersionMetadata;
 
     /** Resolve one immutable original only in the exact owner company and Contract scope. */

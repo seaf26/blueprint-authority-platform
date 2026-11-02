@@ -23,9 +23,16 @@ final readonly class LocalPrivateEvidenceObjectStore implements PrivateEvidenceO
         }
 
         $disk = Storage::disk('local');
-        $storedPath = $disk->putFileAs(self::DIRECTORY, $file, $objectVersionId);
+        $storedPath = $disk->putFileAs(self::DIRECTORY, $file, $objectVersionId, [
+            'visibility' => 'private',
+        ]);
         if (! is_string($storedPath)) {
             throw new RuntimeException('The private evidence file could not be stored.');
+        }
+
+        if (! $disk->setVisibility($storedPath, 'private') || $disk->getVisibility($storedPath) !== 'private') {
+            $disk->delete($storedPath);
+            throw new RuntimeException('The stored evidence file could not be kept private.');
         }
 
         $storedAbsolutePath = $disk->path($storedPath);
