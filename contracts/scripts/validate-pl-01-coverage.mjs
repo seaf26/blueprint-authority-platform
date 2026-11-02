@@ -27,8 +27,8 @@ const reviewedResidualNextTasks = new Map([
 const reviewed = {
   source: "dddadea350d11486b21e5bbcceca8e7de221f12258dc88cab26705fc7b1f03b4",
   diagram: "5b53402f5e3242cb9541d7dd25f7beee9f2636a03a38963763b8570d0949178e",
-  evidence: "e4875da134dbc65f205bfb306891756de6a2ea4b8f52db5a87b8687084a9338c",
-  catalog: "b59a0fde3d3ae5ad0929df2cf7571d39c6df9ebdf38fae5fd21d0c7b80f6002a",
+  evidence: "04be9daa27bf786fc98d21b1d709ae971ecc9cedcdc3ac005a191783de7a71ae",
+  catalog: "9e5dc9ae11b82130ca923d7885afe5a6592c7b02271f215e32f24d62b9d19cc6",
   decisions: "8946d3a68ff812d99fd5a9d0673e83871c22390dbef15f4740716606626eb776",
   coverage: "a2d1b34324f7afe4fe51d16dce76d8e61852b799eb0779c171e44e74967bc2ec",
   gaps: "7f5651ec8be87c729c1550ed7dae57fd10371d01eb4c451d0c79f03400f63fac",

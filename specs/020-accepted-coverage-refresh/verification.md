@@ -97,3 +97,22 @@ Seaf approved refreshing the remaining PL-01 legacy evidence against the pushed 
 - Left `EV-CONTROLLED` and its independent revision unchanged. Source index, decision mappings, requirement dispositions and ownership, coverage and gaps, diagrams, and proof boundaries remain unchanged.
 - The reconciliation report now contains 35/35 `unchanged` entries. `node scripts/validate-pl-01-coverage.mjs` exits 0; `npm run validate` passes; focused PL-01 tests pass **13/13**; `PATH=/opt/homebrew/opt/node@22/bin:$PATH npm test` passes **450/450**.
 - Future evidence drift remains fail-closed: unrecognized stale evidence diagnostics are errors. The refresh records only synthetic contract artifacts and does not prove runtime, product, or owner acceptance.
+
+## EV-SITE accepted-reference refresh — 2026-11-02
+
+The owner requested a review and refresh of the four stale EV-SITE references against merged revision `92ef48e609e298ef37657be981390db49913af07`. Before editing, the reconciliation report showed exactly four changed entries: the EV-SITE test-file hash and the Site OpenAPI document hash referenced by `BA-E06#1`, `BA-E06#3`, and `BA-E07#1`. The referenced `recordGradeOutcome` operation and the three exact test assertion blocks remain present and unchanged. The EV-SITE fixture, schema, all assertion hashes, and every non-EV-SITE entry were unchanged.
+
+The manifest now pins the current Site test-file SHA-256 `8a683d36e0a240b0818edc0af1b0f5d029b2889fa8677d5992ff104e2178c5d3` and current Site OpenAPI SHA-256 `5885e4f0530926892e3422bfa083207f581df9d7cdbd9b64930b012e3875b6da` for those three operations. The validator's self-pinned legacy-evidence and full-catalog digests were updated to `04be9daa27bf786fc98d21b1d709ae971ecc9cedcdc3ac005a191783de7a71ae` and `9e5dc9ae11b82130ca923d7885afe5a6592c7b02271f215e32f24d62b9d19cc6`. The existing evidence revision marker remains `d450b14b4294a822b3c4404dd0a2be9ccf6a0218`; the independent `EV-CONTROLLED` pin is unchanged.
+
+| Exact command (from `contracts/`, with Node 22.23.2 first on `PATH`) | Result |
+| --- | --- |
+| `node scripts/reconcile-pl-01-evidence.mjs` | Exit 0; 35/35 entries `unchanged`. |
+| `node --test scripts/reconcile-pl-01-evidence.test.mjs scripts/validate-pl-01-coverage.test.mjs` | Exit 0; 17 passed, 0 failed. |
+| `node scripts/validate-pl-01-coverage.mjs` | Exit 0; PL-01 source-pinned coverage inventory valid. |
+| `npm test` | Exit 0; 450 passed, 0 failed. |
+| `npm run validate` | Exit 0; aggregate contract validation passed. |
+| `node scripts/validate-phase-integration.mjs` | Exit 0; phase integration fixture passed. |
+| `npm run lint:openapi` | Exit 0; all nine public documents passed with existing health-response and unused Tender component warnings. |
+| `git diff --check` | Exit 0. |
+
+Only the four requested EV-SITE artifact references and the two derived validator digests changed in the evidence catalog/validator. Existing requirement status, proof boundaries, source-index snapshot, non-Site evidence, fixture, and test assertion hashes remain unchanged. Synthetic contract evidence only; runtime behavior and overall PL-01 completion remain unverified.

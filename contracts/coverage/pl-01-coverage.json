@@ -617,7 +617,7 @@
       },
       "test": {
         "path": "contracts/scripts/validate-site.test.mjs",
-        "acceptedFileSha256": "8bfbbd524741cbbb193cf4a8952f17dff92e858adf18b11ba4edcc523e430df9"
+        "acceptedFileSha256": "8a683d36e0a240b0818edc0af1b0f5d029b2889fa8677d5992ff104e2178c5d3"
       },
       "assertions": [
         {
@@ -638,7 +638,7 @@
             "route": "/site/inspection-requests/{inspectionRequestId}/grades",
             "method": "post",
             "operationId": "recordGradeOutcome",
-            "sha256": "4e493eb5e966f933c5271a66635034eef515b052e75e918861c771419a0692b0"
+            "sha256": "5885e4f0530926892e3422bfa083207f581df9d7cdbd9b64930b012e3875b6da"
           },
           "eventIdentifier": {
             "field": "transition",
@@ -656,7 +656,7 @@
             "route": "/site/inspection-requests/{inspectionRequestId}/grades",
             "method": "post",
             "operationId": "recordGradeOutcome",
-            "sha256": "4e493eb5e966f933c5271a66635034eef515b052e75e918861c771419a0692b0"
+            "sha256": "5885e4f0530926892e3422bfa083207f581df9d7cdbd9b64930b012e3875b6da"
           },
           "eventIdentifier": {
             "field": "transition",
@@ -674,7 +674,7 @@
             "route": "/site/inspection-requests/{inspectionRequestId}/grades",
             "method": "post",
             "operationId": "recordGradeOutcome",
-            "sha256": "4e493eb5e966f933c5271a66635034eef515b052e75e918861c771419a0692b0"
+            "sha256": "5885e4f0530926892e3422bfa083207f581df9d7cdbd9b64930b012e3875b6da"
           },
           "eventIdentifier": {
             "field": "transition",
