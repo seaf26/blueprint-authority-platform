@@ -10,12 +10,13 @@ import {
   interpolate,
   resolveDashboardLocale,
 } from "@/lib/i18n/dashboard-locale";
-import { SESSION_COOKIE, siteInspection } from "@/server/auth/bff";
+import { SESSION_COOKIE, siteGradeDisputeContext, siteInspection } from "@/server/auth/bff";
 
 import { SiteEvidencePreview } from "../../site-evidence-preview";
 import { SiteCorrectionResubmissionForm } from "./site-correction-resubmission-form";
 import { SiteGradeDNcrResponseForm } from "./site-grade-d-ncr-response-form";
 import { SiteGradeDNcrReviewForm } from "./site-grade-d-ncr-review-form";
+import { SiteGradeDisputeForm } from "./site-grade-dispute-form";
 import { SiteInspectionGradeForm } from "./site-inspection-grade-form";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -35,8 +36,22 @@ export default async function Page({
     return <Status detail={copy.invalidScopeDetail} locale={locale} title={copy.invalidScopeTitle} />;
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
-  const result = await siteInspection(handle, { inspectionId, contractId, projectId });
+  const [result, disputeContext] = await Promise.all([
+    siteInspection(handle, { inspectionId, contractId, projectId }),
+    siteGradeDisputeContext(handle, { inspectionId, contractId, projectId }),
+  ]);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
+  if (result.status === "inaccessible" && disputeContext.status === "ready")
+    return (
+      <RestrictedDisputeView
+        context={disputeContext.context}
+        contractId={contractId}
+        copy={copy}
+        inspectionId={inspectionId}
+        locale={locale}
+        projectId={projectId}
+      />
+    );
   if (result.status === "inaccessible")
     return <Status detail={copy.accessDeniedDetail} locale={locale} title={copy.accessDeniedTitle} />;
   if (result.status !== "ready")
@@ -90,6 +105,26 @@ export default async function Page({
             <p>
               {copy.decision}: {item.decision.reason}
             </p>
+          ) : null}
+          {disputeContext.status === "ready" ? (
+            <section aria-labelledby="site-grade-dispute-title" className="mt-4 flex flex-col gap-2">
+              <h2 className="font-semibold" id="site-grade-dispute-title">
+                {copy.dispute.title}
+              </h2>
+              <p>
+                {copy.dispute.decision}: {disputeContext.context.decision.grade} ·{" "}
+                {disputeContext.context.decision.reason}
+              </p>
+              <SiteGradeDisputeForm
+                contractId={contractId}
+                copy={copy}
+                decision={disputeContext.context.decision}
+                evidenceFileVersionIds={disputeContext.context.evidenceFileVersionIds}
+                inspectionId={inspectionId}
+                locale={locale}
+                target={disputeContext.context.ref}
+              />
+            </section>
           ) : null}
           {item.gradeOutcome ? (
             <div className="mt-3 flex flex-col gap-1">
@@ -319,6 +354,58 @@ export default async function Page({
     </div>
   );
 }
+
+function RestrictedDisputeView({
+  context,
+  contractId,
+  copy,
+  inspectionId,
+  locale,
+  projectId,
+}: {
+  context: {
+    ref: { recordId: string; businessVersion: number };
+    discipline: string;
+    state: string;
+    decision: { ref: { recordId: string; businessVersion: number }; grade: "C" | "D"; reason: string };
+    evidenceFileVersionIds: string[];
+  };
+  contractId: string;
+  copy: (typeof dashboardMessages)[DashboardLocale]["siteInspection"];
+  inspectionId: string;
+  locale: DashboardLocale;
+  projectId: string;
+}) {
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
+      <Button asChild variant="outline">
+        <Link href={`/dashboard/site?contractId=${contractId}&projectId=${projectId}`}>{copy.backToQueue}</Link>
+      </Button>
+      <Card>
+        <CardHeader>
+          <CardTitle>{copy.dispute.restrictedDispute}</CardTitle>
+          <CardDescription>{copy.dispute.restrictedDescription}</CardDescription>
+          <p>
+            {context.discipline} · {context.state}
+          </p>
+          <p>
+            {copy.dispute.decision}: {context.decision.grade} · {context.decision.reason}
+          </p>
+          <SiteGradeDisputeForm
+            contractId={contractId}
+            copy={copy}
+            decision={context.decision}
+            evidenceFileVersionIds={context.evidenceFileVersionIds}
+            inspectionId={inspectionId}
+            locale={locale}
+            target={context.ref}
+          />
+        </CardHeader>
+      </Card>
+    </div>
+  );
+}
+
 function Status({ detail, locale, title }: { detail: string; locale: DashboardLocale; title: string }) {
   return (
     <div className="mx-auto w-full max-w-5xl" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>

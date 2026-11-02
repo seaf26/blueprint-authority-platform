@@ -3114,6 +3114,63 @@ export type SiteInspection = {
 export type SiteInspectionResult =
   | { status: "ready"; inspection: SiteInspection }
   | { status: "unauthenticated" | "inaccessible" | "unavailable" };
+export type SiteGradeDisputeContext = {
+  ref: { recordId: string; businessVersion: number };
+  scope: { projectId: string; contractId: string };
+  discipline: string;
+  state: string;
+  decision: {
+    ref: { recordId: string; businessVersion: number };
+    grade: "C" | "D";
+    reason: string;
+  };
+  evidenceFileVersionIds: string[];
+};
+export type SiteGradeDisputeContextResult =
+  | { status: "ready"; context: SiteGradeDisputeContext }
+  | { status: "unauthenticated" | "inaccessible" | "unavailable" };
+export function loadSiteGradeDisputeContext(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<PassportTokens | null>;
+    rotateSession: (handle: string, expected: string, tokens: PassportTokens) => Promise<boolean>;
+    requestSiteGradeDisputeContext: (
+      accessToken: string,
+      input: { projectId: string; contractId: string; inspectionId: string },
+    ) => Promise<Response>;
+  },
+  input: { projectId: string; contractId: string; inspectionId: string },
+): Promise<SiteGradeDisputeContextResult>;
+export function disputeSiteInspectionGrade(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<PassportTokens | null>;
+    rotateSession: (handle: string, expected: string, tokens: PassportTokens) => Promise<boolean>;
+    requestSiteGradeDispute: (
+      accessToken: string,
+      input: {
+        contractId: string;
+        inspectionId: string;
+        commandId: string;
+        target: { recordType: "inspection-request"; recordId: string; businessVersion: number };
+        originalDecisionRef: { recordType: "inspection-grade"; recordId: string; businessVersion: number };
+        reason: string;
+        evidenceFileVersionIds: string[];
+      },
+    ) => Promise<Response>;
+  },
+  input: {
+    contractId: string;
+    inspectionId: string;
+    commandId: string;
+    target: { recordType: "inspection-request"; recordId: string; businessVersion: number };
+    originalDecisionRef: { recordType: "inspection-grade"; recordId: string; businessVersion: number };
+    reason: string;
+    evidenceFileVersionIds: string[];
+  },
+): Promise<{ status: string }>;
 export function loadSiteInspection(
   sessionHandle: string | null | undefined,
   dependencies: {

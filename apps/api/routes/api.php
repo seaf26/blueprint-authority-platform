@@ -95,6 +95,7 @@ use App\Modules\Site\Http\Controllers\ReadScopedSiteContractorDrawingController;
 use App\Modules\Site\Http\Controllers\ReadScopedSiteInspectionController;
 use App\Modules\Site\Http\Controllers\ReadScopedSiteMeetingMinutesController;
 use App\Modules\Site\Http\Controllers\ReadScopedSiteRfiController;
+use App\Modules\Site\Http\Controllers\ReadSiteGradeDisputeContextController;
 use App\Modules\Site\Http\Controllers\RecordGradeCCorrectionController;
 use App\Modules\Site\Http\Controllers\RecordSiteTeamMemberCommencementController;
 use App\Modules\Site\Http\Controllers\RequestSiteTeamMemberChangeController;
@@ -394,6 +395,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('site/inspection-requests/{inspectionRequestId}', ReadScopedSiteInspectionController::class)
             ->whereUuid('inspectionRequestId')
             ->name('site.inspections.show');
+        Route::get('site/inspection-requests/{inspectionRequestId}/dispute-context', ReadSiteGradeDisputeContextController::class)
+            ->whereUuid('inspectionRequestId')
+            ->name('site.inspections.grade-dispute-context');
         Route::post('site/inspection-requests/{inspectionRequestId}/grades', RecordGradeCCorrectionController::class)
             ->whereUuid('inspectionRequestId')
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.grade-c');

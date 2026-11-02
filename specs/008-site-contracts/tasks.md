@@ -1,5 +1,15 @@
 # Tasks
 
+### SITE-GRADE-DISPUTE-CONTEXT-AND-UI-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** enable an authorized Contractor Site Manager to submit a Grade C/D dispute from the inspection workspace.
+- **Owned files:** API-only narrow dispute-context read/service/controller/route and regressions; Web BFF/routes/form/detail page and regressions; Site OpenAPI and this task record.
+- **Contract:** `site.ir.dispute` permits only exact Active/Available Contract + IR + immutable Grade C/D decision + verified original Contractor evidence pinned to that IR. The context projection must not include Consultant evidence, storage metadata, correction history, or NCR data. Preserve the existing dispute command and its immutable audit/outbox behavior. No adjudication, notifications, NCR, payment, or grade outcome change.
+- **Checks:** focused real-MySQL API tests, Web dispute/BFF regressions, changed-file Pint/Biome, Web typecheck, OpenAPI lint/route coverage, and `git diff --check`.
+- **Base:** `819bd2a`.
+- **Results:** dedicated dispute-context API regression passed 1/1 with 13 assertions; scoped Contractor evidence download regression passed 1/1 with 22 assertions. Web dispute/BFF tests passed 4/4; changed-file Pint/Biome, PHP syntax, Web typecheck, OpenAPI lint (9 documents), route/OpenAPI coverage, and `git diff --check` passed. Independent review found no in-scope defect.
+- A later combined API rerun passed 7 tests but 3 failed during parallel MySQL test-schema setup (missing `migrations`/`failed_jobs` tables and pre-existing `cache`); those failures occurred before assertions and are consistent with two PHPUnit processes sharing the test database. Build and authenticated browser walkthrough were not run. Owner review remains pending.
+
 ### SITE-DAILY-REPORT-FORM-I18N-AND-RETRY-01 local checkpoint (2026-11-02; owner review pending)
 
 - **Goal:** localize Site daily progress report submission/correction in English and Arabic, and recover the form after network failures.

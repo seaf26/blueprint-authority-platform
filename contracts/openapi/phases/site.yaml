@@ -565,6 +565,22 @@ paths:
               schema: { $ref: '#/components/schemas/InspectionRequestRead' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
+  /site/inspection-requests/{inspectionRequestId}/dispute-context:
+    get:
+      operationId: getGradeDisputeSubmissionContext
+      summary: Read only exact Grade C/D dispute facts and verified Contractor evidence for an authorised Site Manager
+      description: This separate projection is limited to the exact IR, current immutable Grade C/D decision, and the original Contractor FileVersions pinned to that IR. It never returns Consultant evidence, storage metadata, correction history, NCR data, or other Site records.
+      parameters:
+        - $ref: '#/components/parameters/InspectionRequestId'
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/ContractId'
+      responses:
+        '200':
+          description: Current exact Grade C/D context available to submit a dispute.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteGradeDisputeContextRead' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
   /site/inspection-requests:
     post:
       operationId: submitInspectionRequest
@@ -2325,6 +2341,44 @@ components:
           type: object
           required: [projection_version]
           properties: { projection_version: { type: integer, minimum: 1 } }
+          additionalProperties: false
+      additionalProperties: false
+    SiteGradeDisputeContextRead:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [ref, scope, discipline, state, decision, evidenceFileVersionIds]
+          properties:
+            ref:
+              allOf:
+                - $ref: '#/components/schemas/SiteRef'
+                - type: object
+                  properties: { recordType: { const: inspection-request } }
+            scope: { $ref: '#/components/schemas/Scope' }
+            discipline: { type: string }
+            state: { enum: [correction-required, rejected] }
+            decision:
+              type: object
+              required: [ref, grade, reason]
+              properties:
+                ref:
+                  allOf:
+                    - $ref: '#/components/schemas/SiteRef'
+                    - type: object
+                      properties: { recordType: { const: inspection-grade } }
+                grade: { enum: [C, D] }
+                reason: { type: string, minLength: 1 }
+              additionalProperties: false
+            evidenceFileVersionIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+          additionalProperties: false
+        meta:
+          type: object
+          required: [projection_version, data_as_of]
+          properties:
+            projection_version: { type: integer, const: 1 }
+            data_as_of: { type: string, format: date-time }
           additionalProperties: false
       additionalProperties: false
     SiteInspectionRequestHistory:

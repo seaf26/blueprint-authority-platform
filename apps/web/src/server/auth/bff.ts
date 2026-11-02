@@ -17,6 +17,7 @@ import {
   createTenderCommitteeClarificationRequest as createTenderCommitteeClarificationRequestCommand,
   createTenderTechnicalRecommendation as createTenderTechnicalRecommendationCommand,
   decideTenderTechnicalRecommendation as decideTenderTechnicalRecommendationCommand,
+  disputeSiteInspectionGrade as disputeSiteInspectionGradeCommand,
   downloadDailyProgressReportPhoto as downloadDailyProgressReportPhotoResult,
   downloadGradeCCorrectionEvidence as downloadGradeCCorrectionEvidenceResult,
   downloadGradeDSiteNcrResponseEvidence as downloadGradeDSiteNcrResponseEvidenceResult,
@@ -64,6 +65,7 @@ import {
   loadSiteContractorDrawingOptions,
   loadSiteContractorDrawingReviewQueue,
   loadSiteDailyProgressReports,
+  loadSiteGradeDisputeContext,
   loadSiteInspection,
   loadSiteInspectionQueue,
   loadSiteInspectionSubmissionOptions,
@@ -4745,6 +4747,82 @@ export async function siteInspection(
             cache: "no-store",
             redirect: "error",
             headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function siteGradeDisputeContext(
+  handle: string,
+  input: { projectId: string; contractId: string; inspectionId: string },
+) {
+  return loadSiteGradeDisputeContext(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteGradeDisputeContext: (token: string, value: typeof input) =>
+        fetch(
+          new URL(
+            `/api/v1/site/inspection-requests/${encodeURIComponent(value.inspectionId)}/dispute-context?projectId=${encodeURIComponent(value.projectId)}&contractId=${encodeURIComponent(value.contractId)}`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function disputeSiteInspectionGrade(
+  handle: string,
+  input: {
+    contractId: string;
+    inspectionId: string;
+    commandId: string;
+    target: { recordType: "inspection-request"; recordId: string; businessVersion: number };
+    originalDecisionRef: { recordType: "inspection-grade"; recordId: string; businessVersion: number };
+    reason: string;
+    evidenceFileVersionIds: string[];
+  },
+) {
+  return disputeSiteInspectionGradeCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteGradeDispute: (token: string, value: typeof input) =>
+        fetch(
+          new URL(
+            `/api/v1/site/inspection-requests/${encodeURIComponent(value.inspectionId)}/commands:dispute-grade`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+              "Idempotency-Key": value.commandId,
+            },
+            body: JSON.stringify({
+              target: value.target,
+              contractId: value.contractId,
+              originalDecisionRef: value.originalDecisionRef,
+              reason: value.reason,
+              evidenceFileVersionIds: value.evidenceFileVersionIds,
+            }),
           },
         ),
     },

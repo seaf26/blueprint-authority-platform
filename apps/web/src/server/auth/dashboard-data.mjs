@@ -6763,6 +6763,105 @@ export async function loadSiteInspection(sessionHandle, dependencies, input) {
   }
 }
 
+function parseSiteGradeDisputeContext(value) {
+  if (!isRecord(value)) return null;
+  const ref = parseSiteRef(value.ref, "inspection-request");
+  const decision = isRecord(value.decision) ? value.decision : null;
+  const decisionRef = decision ? parseSiteRef(decision.ref, "inspection-grade") : null;
+  const evidenceFileVersionIds = parseSiteFileIds(value.evidenceFileVersionIds);
+  if (
+    !ref ||
+    !decision ||
+    !decisionRef ||
+    !isRecord(value.scope) ||
+    !UUID_PATTERN.test(value.scope.projectId ?? "") ||
+    !UUID_PATTERN.test(value.scope.contractId ?? "") ||
+    typeof value.discipline !== "string" ||
+    !value.discipline.trim() ||
+    typeof value.state !== "string" ||
+    !value.state.trim() ||
+    !["C", "D"].includes(decision.grade) ||
+    typeof decision.reason !== "string" ||
+    !decision.reason.trim() ||
+    !evidenceFileVersionIds ||
+    evidenceFileVersionIds.length === 0 ||
+    new Set(evidenceFileVersionIds).size !== evidenceFileVersionIds.length
+  )
+    return null;
+  return {
+    ref,
+    scope: { projectId: value.scope.projectId, contractId: value.scope.contractId },
+    discipline: value.discipline,
+    state: value.state,
+    decision: { ref: decisionRef, grade: decision.grade, reason: decision.reason },
+    evidenceFileVersionIds,
+  };
+}
+
+export async function loadSiteGradeDisputeContext(sessionHandle, dependencies, input) {
+  if (
+    !input ||
+    !UUID_PATTERN.test(input.projectId ?? "") ||
+    !UUID_PATTERN.test(input.contractId ?? "") ||
+    !UUID_PATTERN.test(input.inspectionId ?? "")
+  )
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestSiteGradeDisputeContext(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403 || result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const context = parseSiteGradeDisputeContext((await result.response.json())?.data);
+    return context?.ref.recordId === input.inspectionId &&
+      context.scope.projectId === input.projectId &&
+      context.scope.contractId === input.contractId
+      ? { status: "ready", context }
+      : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function disputeSiteInspectionGrade(sessionHandle, dependencies, input) {
+  if (
+    !input ||
+    !UUID_PATTERN.test(input.contractId ?? "") ||
+    !UUID_PATTERN.test(input.inspectionId ?? "") ||
+    !UUID_PATTERN.test(input.commandId ?? "") ||
+    !isRecord(input.target) ||
+    input.target.recordType !== "inspection-request" ||
+    input.target.recordId !== input.inspectionId ||
+    !Number.isSafeInteger(input.target.businessVersion) ||
+    input.target.businessVersion < 1 ||
+    !isRecord(input.originalDecisionRef) ||
+    input.originalDecisionRef.recordType !== "inspection-grade" ||
+    !UUID_PATTERN.test(input.originalDecisionRef.recordId ?? "") ||
+    !Number.isSafeInteger(input.originalDecisionRef.businessVersion) ||
+    input.originalDecisionRef.businessVersion < 1 ||
+    typeof input.reason !== "string" ||
+    !input.reason.trim() ||
+    input.reason.length > 10000 ||
+    !Array.isArray(input.evidenceFileVersionIds) ||
+    input.evidenceFileVersionIds.length === 0 ||
+    !input.evidenceFileVersionIds.every((id) => UUID_PATTERN.test(id)) ||
+    new Set(input.evidenceFileVersionIds).size !== input.evidenceFileVersionIds.length
+  )
+    return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestSiteGradeDispute(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 400 || result.response.status === 422) return { status: "invalid" };
+  return result.response.ok ? { status: "submitted" } : { status: "unavailable" };
+}
+
 export async function claimSiteInspection(sessionHandle, dependencies, input) {
   if (
     !input ||

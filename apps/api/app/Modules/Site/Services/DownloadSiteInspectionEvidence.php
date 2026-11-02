@@ -19,6 +19,7 @@ final readonly class DownloadSiteInspectionEvidence
         private SiteContractSourceReader $contracts,
         private SiteInspectionRepository $inspections,
         private ReadScopedSiteInspection $scopedRead,
+        private ReadSiteGradeDisputeContext $disputeContextRead,
         private FileVersionRepository $versions,
         private PrivateEvidenceDeliveryRepository $privateFiles,
         private PrivateEvidenceObjectStore $objects,
@@ -39,7 +40,13 @@ final readonly class DownloadSiteInspectionEvidence
         }
 
         $read = $this->scopedRead->read($user, $contract->projectId, $contract->id, $inspectionId);
-        if ($read['status'] !== 'ready' || ! in_array($fileVersionId, $read['data']['evidenceFileVersionIds'], true)) {
+        $readableEvidence = $read['status'] === 'ready' && in_array($fileVersionId, $read['data']['evidenceFileVersionIds'], true);
+        if (! $readableEvidence) {
+            $disputeContext = $this->disputeContextRead->read($user, $contract->projectId, $contract->id, $inspectionId);
+            $readableEvidence = $disputeContext['status'] === 'ready'
+                && in_array($fileVersionId, $disputeContext['context']['evidenceFileVersionIds'], true);
+        }
+        if (! $readableEvidence) {
             return ['status' => 'inaccessible'];
         }
         $businessVersion = $this->evidenceBusinessVersion($inspection->evidence_refs, $inspectionId, $fileVersionId);

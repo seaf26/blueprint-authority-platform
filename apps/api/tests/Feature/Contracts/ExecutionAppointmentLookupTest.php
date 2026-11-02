@@ -620,10 +620,27 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.ir.evidence.download.started')->where('record_id', $inspectionId)->count());
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.ir.evidence.download.completed')->where('record_id', $inspectionId)->count());
 
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000158', '89000000-0000-0000-0000-000000000158', inspectionId: $inspectionId);
+        $gradePayload = $this->gradeCPayload('88000000-0000-0000-0000-000000000158', '89000000-0000-0000-0000-000000000158');
+        $gradePayload['target']['recordId'] = $inspectionId;
+        $this->postJson('/api/v1/site/inspection-requests/'.$inspectionId.'/grades', $gradePayload, $this->gradeCHeaders('site-ir-download-grade-c-01'))->assertCreated();
+
+        Passport::actingAs($this->contractorUser);
+        $this->grantGradeDisputeAuthority();
+        $this->getJson('/api/v1/site/inspection-requests/'.$inspectionId.'/dispute-context?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertOk()
+            ->assertJsonPath('data.evidenceFileVersionIds.0', $fileVersionId);
+        $disputeManagerDownload = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/evidence/'.$fileVersionId);
+        $disputeManagerDownload->assertOk();
+        self::assertSame($expectedBytes, $disputeManagerDownload->streamedContent());
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/evidence/88000000-0000-0000-0000-000000000158')->assertNotFound();
+        self::assertSame(2, DB::table('site_audits')->where('action', 'site.ir.evidence.download.started')->where('record_id', $inspectionId)->count());
+
+        Passport::actingAs($this->consultantUser);
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update(['status' => 'revoked', 'revoked_at' => now()]);
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/evidence/'.$fileVersionId)->assertNotFound();
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/evidence/79000000-0000-0000-0000-000000000002')->assertNotFound();
-        self::assertSame(1, DB::table('site_audits')->where('action', 'site.ir.evidence.download.started')->where('record_id', $inspectionId)->count());
+        self::assertSame(2, DB::table('site_audits')->where('action', 'site.ir.evidence.download.started')->where('record_id', $inspectionId)->count());
     }
 
     public function test_grade_c_correction_evidence_download_is_bound_to_the_exact_follow_up_and_current_reader(): void
@@ -1674,6 +1691,45 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame('rejected', DB::table('site_inspection_requests')->where('id', '81000000-0000-0000-0000-000000000001')->value('state'));
         self::assertSame($ncrId, DB::table('site_ncrs')->value('id'));
         self::assertSame(1, DB::table('site_ncrs')->count());
+    }
+
+    public function test_site_grade_dispute_context_grant_reads_only_the_exact_contractor_inspection_decision_and_evidence(): void
+    {
+        $evidence = [
+            'fileVersionId' => '88000000-0000-0000-0000-000000000155',
+            'fileId' => '88000000-0000-0000-0000-000000000015',
+            'objectVersionId' => 'site-ir-evidence-v1',
+            'checksumSha256' => str_repeat('5', 64),
+            'scope' => ['projectId' => self::PROJECT_ID, 'companyId' => self::CONTRACTOR_COMPANY_ID, 'contractId' => self::CONTRACT_ID],
+            'owningBusinessVersion' => ['recordType' => 'inspection-request', 'recordId' => '81000000-0000-0000-0000-000000000001', 'businessVersion' => 1],
+        ];
+        $this->seedSubmissionEvidence('81000000-0000-0000-0000-000000000001', '88000000-0000-0000-0000-000000000155', 'grade-dispute-context-evidence-meta');
+        $this->seedClaimableSiteInspection(null, [$evidence]);
+        $this->claimSeededInspection();
+        $this->grantGradeCAuthority();
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000157', '89000000-0000-0000-0000-000000000157');
+        $this->postJson(
+            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
+            $this->gradeCPayload('88000000-0000-0000-0000-000000000157', '89000000-0000-0000-0000-000000000157'),
+            $this->gradeCHeaders('grade-dispute-context-grade-c-01'),
+        )->assertCreated();
+        $decisionId = (string) DB::table('site_inspection_grade_c_decisions')->value('id');
+        $this->actAsContractorSubmitter();
+        $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/dispute-context?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertNotFound();
+        $this->grantGradeDisputeAuthority();
+
+        $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertNotFound();
+        $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/dispute-context?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertOk()
+            ->assertJsonPath('data.ref.recordId', '81000000-0000-0000-0000-000000000001')
+            ->assertJsonPath('data.decision.ref.recordId', $decisionId)
+            ->assertJsonPath('data.decision.grade', 'C')
+            ->assertJsonPath('data.evidenceFileVersionIds.0', '88000000-0000-0000-0000-000000000155')
+            ->assertJsonMissingPath('data.ncr')
+            ->assertJsonMissingPath('data.correctionHistory')
+            ->assertHeader('Cache-Control', 'no-store, private');
     }
 
     public function test_grade_dispute_rejects_foreign_evidence_without_creating_a_receipt_audit_or_outbox_message(): void
