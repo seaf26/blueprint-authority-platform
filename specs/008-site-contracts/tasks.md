@@ -1,5 +1,15 @@
 # Tasks
 
+### SITE-DAILY-REPORT-FORM-I18N-AND-RETRY-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** localize Site daily progress report submission/correction in English and Arabic, and recover the form after network failures.
+- **Owned files:** daily report form, Site page locale wiring, dashboard locale dictionary, and focused Web regressions.
+- **Contract:** preserve existing BFF routes, actor/Contract scope, payloads, idempotency/retry semantics, evidence behavior, and report state transitions. Keep form inputs fixed across ambiguous retries; allow editing after a definitive incomplete response, preserving draft/report/photo identity.
+- **Checks:** focused localization/retry regressions (RED then GREEN), changed-file Biome, Web typecheck, and `git diff --check`.
+- **Base:** `19b200a`.
+- **Results:** `node --test scripts/site-daily-report-routes.test.mjs` passed 7/7; changed-file Biome, `npm run typecheck`, and `git diff --check` passed. Fresh independent review confirmed stable payload retries, safe incomplete-draft recovery, EN/AR copy, and that photo changes after an incomplete draft reset the prior upload identity.
+- Build and authenticated browser walkthrough were not run. Owner review remains pending.
+
 ### SITE-INSPECTION-QUEUE-I18N-01 local checkpoint (2026-11-02; owner review pending)
 
 - **Goal:** localize the Site inspection claim queue's scope, loading, empty, unavailable, claim, deadline, and date copy in English and Arabic.

@@ -13,6 +13,8 @@ const reviseRoute = new URL(
   import.meta.url,
 );
 const form = new URL("../src/app/(main)/dashboard/site/daily-progress-report-form.tsx", import.meta.url);
+const page = new URL("../src/app/(main)/dashboard/site/page.tsx", import.meta.url);
+const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
 
 test("daily-report submission BFF requires CSRF, exact report facts, and no browser authority fields", async () => {
   const source = await readFile(submitRoute, "utf8");
@@ -41,7 +43,7 @@ test("daily-report read conceals malformed or out-of-scope report requests and i
 
 test("daily-report dashboard form sends only report facts and keeps the issued result as local history", async () => {
   const source = await readFile(form, "utf8");
-  assert.match(source, /Daily progress report/);
+  assert.match(source, /siteDailyProgressReport/);
   assert.match(source, /completedActivities/);
   assert.match(source, /ongoingActivities/);
   assert.match(source, /photoFileVersionIds/);
@@ -65,7 +67,31 @@ test("daily-report dashboard uploads correction images before a stable retryable
   assert.match(source, /correctionReportId/);
   assert.match(source, /correctionUploadCommandId/);
   assert.match(source, /correctionCommandId/);
-  assert.match(source, /Revise issued report/);
+  assert.match(source, /copy\.revise/);
   assert.match(source, /daily-reports.*revise/);
   assert.match(source, /!correctionReason\.trim\(\)/);
+});
+
+test("daily-report dashboard localizes system copy and recovers from rejected requests", async () => {
+  const [formSource, pageSource, localeSource] = await Promise.all([
+    readFile(form, "utf8"),
+    readFile(page, "utf8"),
+    readFile(locale, "utf8"),
+  ]);
+
+  assert.match(localeSource, /siteDailyProgressReport:/);
+  assert.match(localeSource, /Daily progress report/);
+  assert.match(localeSource, /تقرير التقدم اليومي/);
+  assert.match(formSource, /\{ locale \}: \{ locale: DashboardLocale \}/);
+  assert.match(formSource, /dashboardMessages\[locale\]\.siteDailyProgressReport/);
+  assert.match(pageSource, /<DailyProgressReportForm locale=\{locale\} \/>/);
+  assert.match(formSource, /catch \{\s*setBusy\(false\);\s*setMessage\(copy\.messages\.submitInterrupted\);/);
+  assert.match(formSource, /catch \{\s*setBusy\(false\);\s*setMessage\(copy\.messages\.correctionInterrupted\);/);
+  assert.match(formSource, /disabled=\{Boolean\(history\.length\) \|\| Boolean\(submitCommandId\)\}/);
+  assert.match(formSource, /setSubmitCommandId\(""\);\s*const missing/);
+  assert.match(
+    formSource,
+    /setPhoto\(event\.target\.files\?\.\[0\] \?\? null\);\s*setUploadCommandId\(""\);\s*setPhotoFileVersionIds\(\[\]\);/,
+  );
+  assert.match(formSource, /disabled=\{busy \|\| Boolean\(correctionCommandId\)\}/);
 });

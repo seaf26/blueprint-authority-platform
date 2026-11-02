@@ -55,7 +55,7 @@ export default async function Page() {
         <SiteNcrWorkflow locale={locale} />
       </section>
       <section id="site-daily-progress-report">
-        <DailyProgressReportForm />
+        <DailyProgressReportForm locale={locale} />
       </section>
       <section id="site-meeting-minutes">
         <SiteMeetingMinutes locale={locale} />
