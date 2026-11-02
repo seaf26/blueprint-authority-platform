@@ -86,8 +86,12 @@ paths:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1projects~1{projectId}~1documents'
   /api/v1/tenders/my-evaluation-tenders:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1my-evaluation-tenders'
+  /api/v1/tenders/my-technical-review-tenders:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1my-technical-review-tenders'
   /api/v1/tenders/my-registrations:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1my-registrations'
+  /api/v1/tenders/opportunities:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1opportunities'
   /api/v1/tenders/my-openings:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1my-openings'
   /api/v1/tenders/{tenderId}/opening/configurations:
@@ -439,8 +443,20 @@ paths:
     $ref: './phases/site.yaml#/paths/~1site~1contractor-drawings~1{drawingId}~1commands:review'
   /api/v1/contracts/{contractId}/site/inspections/queue:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1inspections~1queue'
+  /api/v1/contracts/{contractId}/site/notifications:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1notifications'
+  /api/v1/contracts/{contractId}/site/notifications/stream:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1notifications~1stream'
+  /api/v1/contracts/{contractId}/site/notifications/commands:read-all:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1notifications~1commands:read-all'
+  /api/v1/contracts/{contractId}/site/notifications/{notificationId}/commands:read:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1notifications~1{notificationId}~1commands:read'
+  /api/v1/contracts/{contractId}/site/notification-preferences:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1notification-preferences'
   /api/v1/contracts/{contractId}/site/contractor-drawing-options:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawing-options'
+  /api/v1/contracts/{contractId}/site/contractor-drawing-history:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawing-history'
   /api/v1/contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawings~1{drawingId}~1evidence'
   /api/v1/contracts/{contractId}/site/contractor-drawings/review-queue:
@@ -501,6 +517,16 @@ paths:
     $ref: './phases/site.yaml#/paths/~1site~1grade-d-ncrs~1{ncrId}~1commands:respond'
   /api/v1/site/grade-d-ncrs/{ncrId}/commands:review:
     $ref: './phases/site.yaml#/paths/~1site~1grade-d-ncrs~1{ncrId}~1commands:review'
+  /api/v1/contracts/{contractId}/site/team-changes:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1team-changes'
+  /api/v1/contracts/{contractId}/site/team-changes/{changeId}/cv:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1team-changes~1{changeId}~1cv'
+  /api/v1/contracts/{contractId}/site/team-members/{memberId}/cv:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1team-members~1{memberId}~1cv'
+  /api/v1/site/team-changes/{changeId}/commands:review:
+    $ref: './phases/site.yaml#/paths/~1site~1team-changes~1{changeId}~1commands:review'
+  /api/v1/contracts/{contractId}/site/team-members/{memberId}/commands:commence:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1team-members~1{memberId}~1commands:commence'
   /api/v1/contracts/{contractId}/site/grade-d-ncrs/{ncrId}/evidence/response/{responseId}:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1grade-d-ncrs~1{ncrId}~1evidence~1response~1{responseId}'
   /api/v1/contracts/{contractId}/site/grade-d-ncrs/{ncrId}/responses/{responseId}/evidence/{fileVersionId}:
@@ -527,6 +553,10 @@ paths:
     $ref: './phases/site.yaml#/paths/~1site~1daily-reports~1{dailyReportId}~1commands:revise'
   /api/v1/contracts/{contractId}/site/daily-reports/{dailyReportId}/photos:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1daily-reports~1{dailyReportId}~1photos'
+  /api/v1/contracts/{contractId}/site/daily-reports:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1daily-reports'
+  /api/v1/contracts/{contractId}/site/daily-reports/{reportId}/photos/{fileVersionId}:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1daily-reports~1{reportId}~1photos~1{fileVersionId}'
   /api/v1/tenders/{tenderId}:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}'
   /api/v1/tenders/{tenderId}/documents:
@@ -537,6 +567,34 @@ paths:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1status'
   /api/v1/tenders/{tenderId}/commands:publish:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1commands:publish'
+  /api/v1/tenders/{tenderId}/evaluation-configurations:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1evaluation-configurations'
+  /api/v1/tenders/{tenderId}/evaluation-configurations/commands:amend:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1evaluation-configurations~1commands:amend'
+  /api/v1/tenders/{tenderId}/bid-revisions:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bid-revisions'
+  /api/v1/tenders/{tenderId}/commands:extend-deadline:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1commands:extend-deadline'
+  /api/v1/tenders/{tenderId}/bids/{bidId}/committee-clarifications:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1{bidId}~1committee-clarifications'
+  /api/v1/tenders/{tenderId}/bids/{bidId}/technical-assessments:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1{bidId}~1technical-assessments'
+  /api/v1/tenders/{tenderId}/bids/{bidId}/team-members/{memberId}/cv:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1{bidId}~1team-members~1{memberId}~1cv'
+  /api/v1/tenders/{tenderId}/bids/{bidId}/technical-document:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1{bidId}~1technical-document'
+  /api/v1/tenders/{tenderId}/technical-review:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1technical-review'
+  /api/v1/tenders/{tenderId}/technical-recommendations:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1technical-recommendations'
+  /api/v1/tenders/{tenderId}/technical-recommendations/{recommendationId}/decision:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1technical-recommendations~1{recommendationId}~1decision'
+  /api/v1/tenders/{tenderId}/committee-clarifications/{requestId}/responses:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1committee-clarifications~1{requestId}~1responses'
+  /api/v1/tenders/{tenderId}/committee-clarifications/mine:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1committee-clarifications~1mine'
+  /api/v1/tenders/{tenderId}/committee-clarifications/history:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1committee-clarifications~1history'
   /api/v1/tenders/{tenderId}/commands:register:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1commands:register'
   /api/v1/tenders/{tenderId}/registrations/{registrationId}/commands:upload-prequalification-evidence:
@@ -571,12 +629,6 @@ paths:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1my'
   /api/v1/tenders/{tenderId}/commands:open:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1commands:open'
-  /api/v1/tenders/{tenderId}/commands:recommend-award:
-    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1commands:recommend-award'
-  /api/v1/tenders/{tenderId}/commands:approve-award:
-    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1commands:approve-award'
-  /api/v1/tenders/{tenderId}/loa/commands:accept:
-    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1loa~1commands:accept'
 components:
   securitySchemes:
     BearerAuth:

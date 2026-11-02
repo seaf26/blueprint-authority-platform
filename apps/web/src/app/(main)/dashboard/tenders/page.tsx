@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { myTenderRegistrations, SESSION_COOKIE } from "@/server/auth/bff";
 
 export const metadata: Metadata = {
@@ -16,7 +17,10 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const handle = (await cookies()).get(SESSION_COOKIE)?.value;
+  const cookieStore = await cookies();
+  const handle = cookieStore.get(SESSION_COOKIE)?.value;
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].opportunities;
   if (!handle) redirect("/auth/v2/login");
   const result = await myTenderRegistrations(handle);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
@@ -26,10 +30,8 @@ export default async function Page() {
     tenderContent = (
       <Card>
         <CardHeader>
-          <CardTitle>No Tender registrations available</CardTitle>
-          <CardDescription>
-            There are no published Tender registrations available to your current company and role.
-          </CardDescription>
+          <CardTitle>{copy.noRegistrationsTitle}</CardTitle>
+          <CardDescription>{copy.noRegistrationsDescription}</CardDescription>
         </CardHeader>
       </Card>
     );
@@ -41,20 +43,27 @@ export default async function Page() {
             <CardHeader>
               <CardTitle>{registration.packageNumber}</CardTitle>
               <CardDescription>
-                Prequalification submission due {new Date(registration.initialDeadline).toLocaleString()}
+                {interpolate(copy.initialDue, {
+                  date: new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  }).format(new Date(registration.initialDeadline)),
+                })}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-muted-foreground text-xs">Tender {registration.tenderId}</p>
+              <p className="text-muted-foreground text-xs">
+                {interpolate(copy.tenderLabel, { id: registration.tenderId })}
+              </p>
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="outline">
                   <Link href={`/dashboard/tenders/${encodeURIComponent(registration.tenderId)}/prequalification`}>
-                    Open requirements
+                    {copy.openRequirements}
                   </Link>
                 </Button>
                 <Button asChild>
                   <Link href={`/dashboard/tenders/${encodeURIComponent(registration.tenderId)}/documents`}>
-                    Issued documents
+                    {copy.issuedDocuments}
                   </Link>
                 </Button>
               </div>
@@ -67,13 +76,9 @@ export default async function Page() {
     tenderContent = (
       <Card>
         <CardHeader>
-          <CardTitle>
-            {result.status === "denied" ? "Contractor access required" : "Tenders could not be loaded"}
-          </CardTitle>
+          <CardTitle>{result.status === "denied" ? copy.contractorRequiredTitle : copy.loadErrorTitle}</CardTitle>
           <CardDescription>
-            {result.status === "denied"
-              ? "This workspace is available to Contractor accounts with current Tender registration authority."
-              : "Refresh the page to try again."}
+            {result.status === "denied" ? copy.contractorRequiredDescription : copy.loadErrorDescription}
           </CardDescription>
         </CardHeader>
       </Card>
@@ -82,11 +87,14 @@ export default async function Page() {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">My Tenders</h1>
-        <p className="text-muted-foreground text-sm">
-          Only registrations your current Contractor account can manage are listed.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{dashboardMessages[locale].nav.myTenders}</h1>
+          <p className="text-muted-foreground text-sm">{copy.myRegistrationsIntro}</p>
+        </div>
+        <Button asChild variant="outline">
+          <Link href="/dashboard/tenders/browse">{copy.title}</Link>
+        </Button>
       </div>
 
       {tenderContent}

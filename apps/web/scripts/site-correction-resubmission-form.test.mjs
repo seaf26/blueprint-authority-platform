@@ -7,6 +7,7 @@ const form = new URL(
   "../src/app/(main)/dashboard/site/inspections/[inspectionId]/site-correction-resubmission-form.tsx",
   import.meta.url,
 );
+const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
 
 test("shows Contractor correction resubmission only from the server-derived follow-up capability", async () => {
   const [pageSource, formSource] = await Promise.all([readFile(page, "utf8"), readFile(form, "utf8")]);
@@ -31,6 +32,37 @@ test("uploads opaque correction evidence before resubmission and gives safe retr
   assert.match(source, /correction-resubmission/);
   assert.match(source, /fileVersionId/);
   assert.match(source, /businessVersion/);
-  assert.match(source, /This correction follow-up changed\. Refresh and review the current version\./);
-  assert.match(source, /Refresh the page to restore the secure session\./);
+  assert.match(source, /copy\.resubmissionStale/);
+  assert.match(source, /copy\.resubmissionMissingCsrf/);
+});
+
+test("localizes correction resubmission labels and feedback for the active dashboard locale", async () => {
+  const [pageSource, formSource, localeSource] = await Promise.all([
+    readFile(page, "utf8"),
+    readFile(form, "utf8"),
+    readFile(locale, "utf8"),
+  ]);
+
+  assert.match(pageSource, /<SiteCorrectionResubmissionForm[\s\S]*?copy=\{copy\}[\s\S]*?locale=\{locale\}/);
+  assert.match(formSource, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+  assert.match(formSource, /lang=\{locale\}/);
+  for (const key of [
+    "resubmissionEvidenceLabel",
+    "resubmissionAction",
+    "resubmitting",
+    "resubmissionMissingCsrf",
+    "resubmissionMissingEvidence",
+    "resubmissionUploadDenied",
+    "resubmissionUploadFailed",
+    "resubmissionStale",
+    "resubmissionAccessExpired",
+    "resubmissionFailed",
+    "resubmissionSucceeded",
+    "resubmissionUnconfirmed",
+  ]) {
+    assert.match(formSource, new RegExp(`copy\\.${key}`));
+    assert.match(localeSource, new RegExp(`${key}:`));
+  }
+  assert.match(localeSource, /resubmissionAction: "Upload and resubmit correction"/);
+  assert.match(localeSource, /resubmissionAction: "رفع وإعادة تقديم التصحيح"/);
 });

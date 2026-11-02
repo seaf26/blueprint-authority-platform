@@ -277,6 +277,132 @@ final class TenderIssuedDocumentsReadTest extends TestCase
             ->assertJsonMissingPath('data.receipt.storage_key');
     }
 
+    public function test_sealed_bid_retains_named_team_members_and_exact_tender_scoped_cv_versions(): void
+    {
+        ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)
+            ->update(['permission_ids' => ['tender.documents.read', 'tender.bid.submit']]);
+        $technical = $this->uploadBidEvidence('technical', 'team-bid-technical-001');
+        $financial = $this->uploadBidEvidence('financial', 'team-bid-financial-001');
+        $member = (string) Str::uuid();
+        $cv = $this->uploadBidTeamCv($member, 'team-bid-cv-001');
+        $this->assertDatabaseHas('controlled_file_versions', ['file_version_id' => $cv, 'project_id' => self::PROJECT, 'scope_company_id' => self::CONTRACTOR, 'scope_tender_id' => self::TENDER, 'evidence_kind' => 'tender-bid-team-cv']);
+        $this->assertDatabaseHas('tender_bid_draft_team_members', ['id' => $member, 'name' => 'Synthetic Site Manager', 'role' => 'Site Manager', 'cv_file_version_id' => $cv, 'cv_version' => 1]);
+        $this->assertDatabaseHas('tender_package_audits', ['action' => 'tender.bid.team-cv-upload', 'tender_package_id' => self::TENDER]);
+        $this->assertDatabaseCount('outbox_messages', 3);
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/bids/my')->assertOk()
+            ->assertJsonPath('data.draft_team_members.0.member_id', $member)
+            ->assertJsonPath('data.draft_team_members.0.cv_file_version_id', $cv)
+            ->assertJsonMissingPath('data.draft_team_members.0.storage_key');
+        $input = ['expected_concurrency_version' => 1, 'business_version' => 1, 'technical_file_version_id' => $technical, 'financial_envelope_id' => $financial, 'team_members' => [['member_id' => $member, 'name' => 'Synthetic Site Manager', 'role' => 'Site Manager', 'cv_file_version_id' => $cv, 'cv_version' => 1]]];
+
+        $mismatched = $input;
+        $mismatched['team_members'][0]['cv_file_version_id'] = (string) Str::uuid();
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/commands:submit-sealed-bid', $mismatched, ['Idempotency-Key' => 'team-bid-wrong-cv-001'])->assertUnprocessable()->assertJsonPath('error.code', 'BID_EVIDENCE_INVALID');
+        $this->assertDatabaseCount('tender_sealed_bids', 0);
+        $this->assertDatabaseMissing('tender_package_audits', ['action' => 'tender.bid.submit', 'tender_package_id' => self::TENDER]);
+
+        $response = $this->postJson('/api/v1/tenders/'.self::TENDER.'/commands:submit-sealed-bid', $input, ['Idempotency-Key' => 'team-bid-submit-001'])
+            ->assertAccepted()->assertJsonPath('data.record_type', 'tender.bid');
+        $bid = $response->json('data.record_id');
+        $this->assertDatabaseHas('tender_bid_team_members', ['id' => $member, 'sealed_bid_id' => $bid, 'bid_version' => 1, 'name' => 'Synthetic Site Manager', 'cv_file_version_id' => $cv, 'cv_version' => 1]);
+        $submitEvent = DB::table('outbox_messages')->where('aggregate_type', 'tender.bid')->where('aggregate_id', $bid)->first();
+        $eventPayload = json_decode((string) $submitEvent?->payload, true, flags: JSON_THROW_ON_ERROR);
+        self::assertContains($cv, array_column($eventPayload['payload']['evidenceRefs'], 'fileVersionId'));
+        $submitAudit = DB::table('tender_package_audits')->where('action', 'tender.bid.submit')->first();
+        $auditMetadata = json_decode((string) $submitAudit?->metadata, true, flags: JSON_THROW_ON_ERROR);
+        self::assertEqualsCanonicalizing([['memberId' => $member, 'bidVersion' => 1, 'cvFileVersionId' => $cv, 'cvVersion' => 1]], $auditMetadata['teamMemberRefs']);
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/bids/my')->assertOk()
+            ->assertJsonPath('data.team_members.0.member_id', $member)
+            ->assertJsonPath('data.team_members.0.bid_id', $bid)
+            ->assertJsonPath('data.team_members.0.cv_file_version_id', $cv);
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/commands:submit-sealed-bid', $input, ['Idempotency-Key' => 'team-bid-submit-001'])
+            ->assertOk()->assertJsonPath('data.record_id', $bid);
+        $this->assertDatabaseCount('tender_bid_team_members', 1);
+    }
+
+    public function test_assigned_committee_records_an_exact_version_weighted_technical_assessment_only(): void
+    {
+        ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)->update(['permission_ids' => ['tender.documents.read', 'tender.bid.submit']]);
+        $technical = $this->uploadBidEvidence('technical', 'technical-assessment-file-001');
+        $financial = $this->uploadBidEvidence('financial', 'technical-assessment-financial-001');
+        $memberId = (string) Str::uuid();
+        $cv = $this->uploadBidTeamCv($memberId, 'technical-assessment-team-cv-001');
+        $bid = $this->postJson('/api/v1/tenders/'.self::TENDER.'/commands:submit-sealed-bid', ['expected_concurrency_version' => 1, 'business_version' => 1, 'technical_file_version_id' => $technical, 'financial_envelope_id' => $financial, 'team_members' => [['member_id' => $memberId, 'name' => 'Synthetic Site Manager', 'role' => 'Site Manager', 'cv_file_version_id' => $cv, 'cv_version' => 1]]], ['Idempotency-Key' => 'technical-assessment-bid-submit-001'])->assertAccepted()->json('data.record_id');
+        $evaluatorUser = User::factory()->create();
+        $evaluatorId = 'a1000000-0000-4000-8000-000000000020';
+        $consultantCompanyId = 'a1000000-0000-4000-8000-000000000022';
+        Company::query()->create(['id' => $consultantCompanyId, 'label' => 'Synthetic Consultant', 'company_types' => ['Consultant'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $evaluatorId, 'company_id' => $consultantCompanyId, 'label' => 'Synthetic Consultant Evaluator', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $evaluatorId, 'user_id' => $evaluatorUser->id]);
+        ScopedAccessGrant::query()->create(['id' => (string) Str::uuid(), 'customer_account_id' => $evaluatorId, 'company_id' => $consultantCompanyId, 'role_id' => 'design-project-director', 'permission_ids' => ['tender.evaluation.score'], 'context' => [], 'restrictions' => ['phases' => ['Tender'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['published']], 'scope_kind' => 'tender', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT, 'scope_tender_id' => self::TENDER, 'scope_contract_id' => null, 'grant_version' => 1, 'record_version' => 1, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addDay(), 'grantor_customer_account_id' => self::OWNER_ACCOUNT, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        $configurationId = (string) Str::uuid();
+        DB::table('tender_evaluation_configurations')->insert(['id' => $configurationId, 'tender_package_id' => self::TENDER, 'business_version' => 1, 'package_business_version' => 1, 'amendment_allowed' => false, 'criteria_addendum_id' => null, 'command_id' => 'technical-assessment-config-001', 'command_fingerprint' => hash('sha256', 'technical-assessment-config-001'), 'configured_by_customer_account_id' => self::OWNER_ACCOUNT, 'configured_by_role_reference' => 'owner-procurement-manager', 'created_at' => now()]);
+        foreach ([['technical-capacity', 60], ['technical-safety', 40]] as [$key, $weight]) {
+            DB::table('tender_evaluation_criteria')->insert(['id' => (string) Str::uuid(), 'configuration_id' => $configurationId, 'criterion_key' => $key, 'category' => 'technical', 'label' => $key, 'weight' => $weight, 'minimum_score' => 0, 'maximum_score' => 5, 'evidence_required' => true, 'created_at' => now()]);
+        }
+        DB::table('tender_evaluation_committee_members')->insert(['id' => (string) Str::uuid(), 'configuration_id' => $configurationId, 'customer_account_id' => $evaluatorId, 'role_reference' => 'design-project-director', 'created_at' => now()]);
+        Passport::actingAs($evaluatorUser);
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/technical-review')->assertOk()->assertJsonPath('data.bids.0.bid_id', $bid)->assertJsonPath('data.bids.0.technical_file_version_id', $technical)->assertJsonPath('data.bids.0.team_members.0.cv_file_version_id', $cv)->assertJsonMissingPath('data.bids.0.financial_envelope_id');
+        $this->get('/api/v1/tenders/'.self::TENDER.'/bids/'.$bid.'/technical-document')->assertOk()->assertStreamed()->assertStreamedContent('private technical bid evidence');
+        $this->get('/api/v1/tenders/'.self::TENDER.'/bids/'.$bid.'/team-members/'.$memberId.'/cv')->assertOk()->assertStreamed()->assertStreamedContent('Synthetic CV evidence.');
+        $input = ['package_version' => 1, 'configuration_version' => 1, 'bid_version' => 1, 'scores' => [
+            ['criterion_id' => 'technical-capacity', 'score' => 4, 'evidence_file_version_id' => $technical, 'rationale' => 'Relevant project delivery evidence.'],
+            ['criterion_id' => 'technical-safety', 'score' => 3, 'evidence_file_version_id' => $technical, 'rationale' => 'Safety plan reviewed.'],
+        ]];
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.$bid.'/technical-assessments', $input, ['Idempotency-Key' => 'technical-assessment-record-001'])->assertCreated()->assertJsonPath('data.assessment_version', 1)->assertJsonPath('data.weighted_score_percentage', 72);
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.$bid.'/technical-assessments', $input, ['Idempotency-Key' => 'technical-assessment-record-001'])->assertOk()->assertJsonPath('data.weighted_score_percentage', 72);
+        $assessmentId = DB::table('tender_technical_assessments')->value('id');
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/technical-review')->assertOk()
+            ->assertJsonPath('data.bids.0.assessment_id', $assessmentId)->assertJsonPath('data.bids.0.assessment_version', 1);
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.$bid.'/technical-assessments', $input + ['financial_scores' => ['lowest-price' => 100]], ['Idempotency-Key' => 'technical-assessment-financial-rejected'])->assertUnprocessable();
+        $this->assertDatabaseCount('tender_technical_assessments', 1);
+        $this->assertDatabaseCount('tender_technical_assessment_scores', 2);
+        $this->assertDatabaseHas('tender_package_audits', ['action' => 'tender.technical-assessment.record', 'tender_package_id' => self::TENDER]);
+        $recommendationInput = ['package_version' => 1, 'configuration_version' => 1, 'items' => [[
+            'bid_id' => $bid,
+            'bid_version' => 1,
+            'assessment_id' => $assessmentId,
+            'assessment_version' => 1,
+            'position' => 1,
+            'disposition' => 'preferred',
+            'rationale' => 'Strong documented technical capacity.',
+        ]]];
+        $recommendation = $this->postJson('/api/v1/tenders/'.self::TENDER.'/technical-recommendations', $recommendationInput, ['Idempotency-Key' => 'technical-recommendation-create-001'])
+            ->assertCreated()->assertJsonPath('data.status', 'pending-approval')->assertJsonPath('data.items.0.disposition', 'preferred')
+            ->assertJsonMissingPath('data.items.0.financial_envelope_id')->json('data.recommendation_id');
+        CustomerAccount::query()->create(['id' => 'a1000000-0000-4000-8000-000000000021', 'company_id' => self::OWNER, 'label' => 'Synthetic Recommendation Approver', 'status' => 'active', 'record_version' => 1]);
+        $approverUser = User::factory()->create();
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => 'a1000000-0000-4000-8000-000000000021', 'user_id' => $approverUser->id]);
+        ScopedAccessGrant::query()->create(['id' => (string) Str::uuid(), 'customer_account_id' => 'a1000000-0000-4000-8000-000000000021', 'company_id' => self::OWNER, 'role_id' => 'owner-procurement-manager', 'permission_ids' => ['tender.award.approve'], 'context' => [], 'restrictions' => ['phases' => ['Tender'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['published']], 'scope_kind' => 'tender', 'scope_company_id' => self::OWNER, 'scope_project_id' => self::PROJECT, 'scope_tender_id' => self::TENDER, 'scope_contract_id' => null, 'grant_version' => 1, 'record_version' => 1, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addDay(), 'grantor_customer_account_id' => self::OWNER_ACCOUNT, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('tender_evaluation_approval_members')->insert(['id' => (string) Str::uuid(), 'configuration_id' => $configurationId, 'customer_account_id' => 'a1000000-0000-4000-8000-000000000021', 'role_reference' => 'owner-procurement-manager', 'created_at' => now()]);
+        $decisionInput = ['package_version' => 1, 'configuration_version' => 1, 'decision' => 'approved', 'rationale' => 'Approved as a technical recommendation.'];
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/technical-recommendations/'.$recommendation.'/decision', $decisionInput, ['Idempotency-Key' => 'technical-recommendation-self-approve-001'])
+            ->assertForbidden()->assertJsonPath('error.code', 'SEPARATION_OF_DUTIES_REQUIRED');
+        Passport::actingAs($approverUser);
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/technical-recommendations/'.$recommendation.'/decision', $decisionInput, ['Idempotency-Key' => 'technical-recommendation-approve-001'])
+            ->assertOk()->assertJsonPath('data.status', 'approved')->assertJsonPath('data.award_created', false);
+        $this->assertDatabaseHas('tender_technical_recommendation_decisions', ['recommendation_id' => $recommendation, 'decision' => 'approved', 'decided_by_customer_account_id' => 'a1000000-0000-4000-8000-000000000021']);
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/technical-recommendations')->assertOk()
+            ->assertJsonPath('data.recommendation.recommendation_id', $recommendation)
+            ->assertJsonPath('data.recommendation.status', 'approved')
+            ->assertJsonPath('data.recommendation.award_created', false)
+            ->assertJsonMissingPath('data.recommendation.items.0.financial_envelope_id');
+        Passport::actingAs($evaluatorUser);
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.$bid.'/committee-clarifications', [
+            'expected_concurrency_version' => 1,
+            'business_version' => 1,
+            'bid_version' => 1,
+            'recipient' => $this->bidder->email,
+            'content' => 'Please clarify the proposed site sequencing.',
+            'confirm_dispatch' => true,
+            'response_deadline' => now()->addDay()->toIso8601String(),
+        ], ['Idempotency-Key' => 'technical-assessment-clarification-001'])->assertAccepted();
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/committee-clarifications/history')
+            ->assertOk()->assertJsonPath('data.0.bid_id', $bid)
+            ->assertJsonPath('data.0.content', 'Please clarify the proposed site sequencing.')
+            ->assertJsonMissingPath('data.0.correlation_token');
+    }
+
     public function test_sealed_bid_receipt_immutably_binds_the_exact_financial_envelope(): void
     {
         ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)
@@ -642,6 +768,8 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         $this->assertDatabaseHas('tender_addenda', ['tender_package_id' => self::TENDER, 'number' => 1, 'source_clarification_id' => $clarificationId]);
         $this->assertDatabaseHas('tender_addendum_file_versions', ['file_version_id' => $changedVersion]);
         $this->assertDatabaseHas('outbox_messages', ['aggregate_type' => 'tender.addendum']);
+        $event = json_decode((string) DB::table('outbox_messages')->where('aggregate_type', 'tender.addendum')->value('payload'), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame([self::CONTRACTOR], $event['payload']['audienceCompanyIds']);
     }
 
     public function test_owner_addendum_workspace_reads_current_project_documents_and_pending_scope_changes(): void
@@ -755,6 +883,14 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         ], ['Idempotency-Key' => $commandId])->assertCreated();
 
         return $response->json($envelope === 'financial' ? 'data.financial_envelope_id' : 'data.file_version_id');
+    }
+
+    private function uploadBidTeamCv(string $memberId, string $commandId): string
+    {
+        return $this->post('/api/v1/tenders/'.self::TENDER.'/bids/draft/evidence', [
+            'envelope' => 'team_cv', 'member_id' => $memberId, 'name' => 'Synthetic Site Manager', 'role' => 'Site Manager',
+            'file' => UploadedFile::fake()->createWithContent('synthetic-cv.pdf', 'Synthetic CV evidence.'),
+        ], ['Idempotency-Key' => $commandId])->assertCreated()->json('data.cv_file_version_id');
     }
 
     /** @param array{recordType:string,recordId:string,businessVersion:int} $source */

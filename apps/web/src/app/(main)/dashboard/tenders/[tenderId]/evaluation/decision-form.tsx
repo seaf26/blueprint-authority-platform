@@ -42,7 +42,7 @@ export function TenderPrequalificationDecisionForm({
   criteria,
 }: Props) {
   const router = useRouter();
-  const [decision, setDecision] = useState<"Pass" | "Fail">("Pass");
+  const [decision, setDecision] = useState<"" | "Pass" | "Fail">("");
   const [score, setScore] = useState("");
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
@@ -59,6 +59,7 @@ export function TenderPrequalificationDecisionForm({
       return;
     }
     if (
+      decision === "" ||
       !Number.isSafeInteger(numericScore) ||
       numericScore < 0 ||
       (decision === "Fail" && reason.trim().length === 0)
@@ -129,9 +130,13 @@ export function TenderPrequalificationDecisionForm({
                 className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 h-9 rounded-md border px-3 text-sm shadow-xs outline-none focus-visible:ring-[3px]"
                 disabled={pending}
                 id={`decision-${attemptId}`}
-                onChange={(event) => setDecision(event.target.value as "Pass" | "Fail")}
+                onChange={(event) => setDecision(event.target.value as "" | "Pass" | "Fail")}
+                required
                 value={decision}
               >
+                <option value="" disabled>
+                  Choose a decision
+                </option>
                 <option value="Pass">Pass</option>
                 <option value="Fail">Fail</option>
               </select>

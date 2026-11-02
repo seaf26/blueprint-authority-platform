@@ -1,5 +1,142 @@
 # Tasks
 
+### SITE-GRADE-DISPUTE-CONTEXT-AND-UI-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** enable an authorized Contractor Site Manager to submit a Grade C/D dispute from the inspection workspace.
+- **Owned files:** API-only narrow dispute-context read/service/controller/route and regressions; Web BFF/routes/form/detail page and regressions; Site OpenAPI and this task record.
+- **Contract:** `site.ir.dispute` permits only exact Active/Available Contract + IR + immutable Grade C/D decision + verified original Contractor evidence pinned to that IR. The context projection must not include Consultant evidence, storage metadata, correction history, or NCR data. Preserve the existing dispute command and its immutable audit/outbox behavior. No adjudication, notifications, NCR, payment, or grade outcome change.
+- **Checks:** focused real-MySQL API tests, Web dispute/BFF regressions, changed-file Pint/Biome, Web typecheck, OpenAPI lint/route coverage, and `git diff --check`.
+- **Base:** `819bd2a`.
+- **Results:** dedicated dispute-context API regression passed 1/1 with 13 assertions; scoped Contractor evidence download regression passed 1/1 with 22 assertions. Web dispute/BFF tests passed 4/4; changed-file Pint/Biome, PHP syntax, Web typecheck, OpenAPI lint (9 documents), route/OpenAPI coverage, and `git diff --check` passed. Independent review found no in-scope defect.
+- A later combined API rerun passed 7 tests but 3 failed during parallel MySQL test-schema setup (missing `migrations`/`failed_jobs` tables and pre-existing `cache`); those failures occurred before assertions and are consistent with two PHPUnit processes sharing the test database. Build and authenticated browser walkthrough were not run. Owner review remains pending.
+
+### SITE-DAILY-REPORT-FORM-I18N-AND-RETRY-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** localize Site daily progress report submission/correction in English and Arabic, and recover the form after network failures.
+- **Owned files:** daily report form, Site page locale wiring, dashboard locale dictionary, and focused Web regressions.
+- **Contract:** preserve existing BFF routes, actor/Contract scope, payloads, idempotency/retry semantics, evidence behavior, and report state transitions. Keep form inputs fixed across ambiguous retries; allow editing after a definitive incomplete response, preserving draft/report/photo identity.
+- **Checks:** focused localization/retry regressions (RED then GREEN), changed-file Biome, Web typecheck, and `git diff --check`.
+- **Base:** `19b200a`.
+- **Results:** `node --test scripts/site-daily-report-routes.test.mjs` passed 7/7; changed-file Biome, `npm run typecheck`, and `git diff --check` passed. Fresh independent review confirmed stable payload retries, safe incomplete-draft recovery, EN/AR copy, and that photo changes after an incomplete draft reset the prior upload identity.
+- Build and authenticated browser walkthrough were not run. Owner review remains pending.
+
+### SITE-INSPECTION-QUEUE-I18N-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** localize the Site inspection claim queue's scope, loading, empty, unavailable, claim, deadline, and date copy in English and Arabic.
+- **Owned files:** Site page locale wiring, inspection queue component, dashboard locale dictionary, and existing route regression.
+- **Contract:** preserve claim eligibility, payloads, authorization, and queue data. Format dates by active locale; retain user-authored work-item content. No API/workflow change.
+- **Checks:** focused route regression (RED then GREEN), changed-file Biome, Web typecheck, and `git diff --check`.
+- **Base:** `6a7b99e`.
+- **Results:** `node --test scripts/site-dashboard-routes.test.mjs` passed 21/21, including the new queue-localization assertions. Changed-file Biome, `npm run typecheck`, and `git diff --check` passed. Fresh review confirmed EN/AR copy, RTL, locale date formatting, and unchanged claim access/payload.
+- Two stale English-string assertions for already-localized grade/NCR forms were updated. Build and browser walkthrough were not run; owner review remains pending.
+
+### SITE-INSPECTION-DETAIL-I18N-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** localize the Site inspection detail shell's summary, fallback, and navigation copy in English and Arabic.
+- **Owned files:** inspection detail page, dashboard locale dictionary, and focused Web route/localization regression.
+- **Contract:** preserve raw user-authored and technical values, exact evidence IDs/links, capability gates, and all read/submit behavior. Presentation-only; no API/workflow change.
+- **Checks:** focused regression (RED then GREEN), changed-file Biome, Web typecheck, and `git diff --check`.
+- **Base:** `57aa282`.
+- **Results:** `node --test scripts/site-inspection-detail-i18n.test.mjs` passed 1/1; changed-file Biome, `npm run typecheck`, and `git diff --check` passed. Fresh review localized two remaining labels and confirmed IDs, evidence links, permissions, and read flow were unchanged.
+- No browser walkthrough or production build was performed. Owner review remains pending.
+
+### SITE-MEETING-MINUTES-I18N-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** localize meeting minutes issue/history/action forms, validation, and feedback in English and Arabic.
+- **Owned files:** `site-meeting-minutes.tsx`, dashboard locale dictionary, and focused Web localization regression.
+- **Contract:** preserve meeting/action workflows, API/BFF routes and payloads, user-authored content, and existing evidence-preview behavior. No workflow or authorization change.
+- **Checks:** focused localization regression (RED then GREEN), changed-file Biome, Web typecheck, and `git diff --check`.
+- **Base:** `16076d3`.
+- **Results:** `node --test scripts/site-meeting-minutes-routes.test.mjs` passed 3/3; changed-file Biome, `npm run typecheck`, and `git diff --check` passed. Fresh independent review confirmed EN/AR coverage, RTL, locale-aware dates, and preservation of user-authored content and workflow behavior.
+- Build and authenticated browser walkthrough were not run. Owner review remains pending.
+
+### SITE-NCR-WORKFLOW-I18N-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** localize the manual Site NCR form, existing NCR history, and Contractor response/Consultant decision feedback in English and Arabic.
+- **Owned files:** `site-ncr-workflow.tsx`, dashboard page only if locale wiring/direction needs it, dashboard locale dictionary, and focused Web regression.
+- **Contract:** preserve BFF routes, actor/Contract scoping, validation rules, upload semantics, and state transitions. Presentation-only; no notification/decision authority changes.
+- **Checks:** focused localization regression (RED then GREEN), changed-file Biome, Web typecheck, and `git diff --check`.
+- **Base:** `2ed96a3`.
+- **Results:** `node --test scripts/site-ncr-workflow-i18n.test.mjs` passed 1/1; changed-file Biome, `npm run typecheck`, and `git diff --check` passed. Fresh independent review confirmed EN/AR copy and RTL direction; routes, authorization, payloads, uploads, validation, and state transitions are unchanged.
+- Build and authenticated browser walkthrough were not run. Owner review remains pending.
+
+### SITE-INSPECTION-GRADE-FORM-I18N-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** localize the Site inspection grading form’s labels, grade options, quantity guidance, validation, upload, and submission feedback in English and Arabic.
+- **Owned files:** grading form, inspection detail page, dashboard locale dictionary, and a focused Web regression.
+- **Contract:** preserve server-derived grade/quantity availability, request payloads, evidence handling, and authorization. Presentation-only; no API/workflow change.
+- **Checks:** focused regression (RED then GREEN), changed-file Biome, Web typecheck, and `git diff --check`.
+- **Base:** `3d50389`.
+- **Results:** `node --test scripts/site-inspection-grade-form.test.mjs` passed 1/1; changed-file Biome, `npm run typecheck`, and `git diff --check` passed. Fresh independent review confirmed EN/AR copy and RTL direction; grade availability, quantity checks, authorization, evidence flow, and payload were unchanged.
+- Build was not run because of the known Turbopack port-binding restriction. No authenticated browser walkthrough was performed; owner review remains pending.
+
+### SITE-CORRECTION-RESUBMISSION-I18N-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** localize the Contractor correction-resubmission form in English and Arabic.
+- **Owned files:** the resubmission form, inspection detail page, dashboard locale dictionary, and its focused Web regression.
+- **Contract:** preserve the existing server-derived capability gate, request payload, authorization, retry semantics, and file evidence flow. Use existing locale/RTL behavior; no API/workflow change.
+- **Checks:** focused form regression, changed-file Biome, Web typecheck, and `git diff --check`.
+- **Base:** `9d4182f`.
+- **Results:** `node --test scripts/site-correction-resubmission-form.test.mjs` passed 4/4; changed-file Biome, `npm run typecheck`, and `git diff --check` passed. Fresh independent review confirmed EN/AR labels and RTL direction and found no changes to the capability gate, auth, payload, retry, or upload behavior.
+- The production build remains blocked because Turbopack cannot bind a local port in this environment. No authenticated browser walkthrough was performed; owner review remains pending.
+
+### SITE-REPORT-RFI-NAV-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** link each period-report RFI to the correct existing routing or response queue item.
+- **Owned files:** `apps/web/src/app/(main)/dashboard/site/site-period-report-model.mjs`, `apps/web/src/app/(main)/dashboard/site/report/site-period-report.tsx`, and focused report regression.
+- **Contract:** retain the existing scoped routing/response reads, project and Contract context, and current EN/AR copy. No API or workflow change.
+- **Checks:** regression for both source queues (RED then GREEN), changed-file Biome, Web typecheck, and `git diff --check`.
+- **Base:** `37f1b79`.
+- **Results:** `node --test scripts/site-period-report.test.mjs` passed 5/5; changed-file Biome passed; `npm run typecheck` passed; `npm run test:foundation` passed 166/166; `git diff --check` passed. Fresh independent review passed without fixes.
+- The combined production build remains unverified because Turbopack was unable to bind a local port in this environment. No API or workflow policy changed; no authenticated browser walkthrough was performed.
+
+### SITE-RFI-ANSWER-NAV-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** make the existing Site RFI answer notification link land on the matching Contractor history item.
+- **Owned files:** `apps/api/app/Modules/Site/Services/AnswerSiteRfi.php`, `apps/web/src/app/(main)/dashboard/site/site-rfi-history.tsx`, and focused API/Web regressions.
+- **Contract:** preserve current recipient and authorization checks, project/Contract query IDs, and notification semantics; provide a matching history-item anchor. No API behavior or workflow policy change.
+- **Checks:** focused API notification regression and Web anchor regression, changed-file Pint/Biome, plus `git diff --check`.
+- **Base:** `2dcc1fd`.
+- **Results:** `node --test scripts/site-rfi-answer-navigation.test.mjs` passed (1); from apps/api, `vendor/bin/phpunit tests/Feature/Site/SiteRfiTest.php --filter=test_exact_appointed_design_consultant_issues_an_immutable_answer_against_current_revision --testdox` passed (1 test / 9 assertions); from apps/web, `npm run typecheck` passed. Changed-file Biome, Pint, and `git diff --check` passed.
+- The existing notification path already retained the correct projectId/contractId and RFI ID; the history now renders a matching item anchor. Recipient and authorization checks are unchanged. A broader SiteRfiTest run was interrupted without results. No authenticated browser walkthrough was performed.
+
+### SITE-NOTIFICATION-SCOPE-STALE-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** prevent Site notification inbox items from crossing Contract scopes or remaining visible after confirmed loss of read access.
+- **Owned files:** `apps/web/src/app/(main)/dashboard/site/site-command-center.tsx` and `apps/web/scripts/site-command-center.test.mjs`.
+- **Contract:** keep the existing session-scoped inbox API, SSE and notification behavior. Ignore superseded responses; clear items/unread count for current 401/404 access outcomes; keep transient failures distinct from an empty inbox. No API/policy change.
+- **Checks:** focused inbox regressions (RED then GREEN), changed-file Biome, Web typecheck/build, and `git diff --check`.
+- **Base:** `ef50f7840c87fe8c206afe8d5f18d57a073e23bc`.
+- **Results:** from apps/web, `node --test scripts/site-command-center.test.mjs` passed 6/6; changed-file Biome, `npm run typecheck`, and `npm run test:foundation` passed (165/165); repository `git diff --check` passed. Fresh independent review passed with no fixes.
+- **Build limitation:** `npm run build` remains unavailable because an unrelated active project build holds the Next `.next/lock`; that process was not interrupted.
+- The focused regression checks guard wiring rather than mounting React to simulate a delayed response. Existing SSE and EN/AR states were preserved. No API or workflow policy changed; owner review remains pending.
+
+### SITE-REPORT-CONTEXT-STALE-01 local checkpoint (2026-11-02; owner review pending)
+
+- **Goal:** prevent a Site period report from showing data belonging to a previous project/Contract when context changes or overlapping reads resolve out of order.
+- **Owned files:** `apps/web/src/app/(main)/dashboard/site/report/site-period-report.tsx` and `apps/web/scripts/site-period-report.test.mjs`.
+- **Contract:** retain the existing session-scoped report list/detail reads and current EN/AR states; clear stale data on context change and ignore responses from superseded requests. No API or workflow change.
+- **Checks:** focused report regression (RED then GREEN), changed-file Biome, Web typecheck/build, and `git diff --check`.
+- **Base:** `0fadd18fb67515544bfbb9cf815811afe8ad9192`.
+- **Results:** `cd apps/web && node --test scripts/site-period-report.test.mjs` — 4/4 passed after an expected RED. Changed-file Biome, `npm run typecheck`, and repository `git diff --check` passed. A fresh independent reviewer found no code defect.
+- **Build limitation:** `npm run build` could not acquire the existing Next lock because another active process in this repo was already running the production build. It was left untouched; rerun build after that process exits.
+- The regression checks stale-response guard wiring but does not simulate out-of-order responses in a mounted React component. No authenticated browser walkthrough was performed. No API or workflow policy changed; owner review remains pending.
+
+### SITE-EVIDENCE-AND-DRAWING-HISTORY-01 local checkpoint (2026-11-02; owner review pending)
+
+- Extended inline previews to existing protected RFI attachments, daily-report photos, and completed meeting-action evidence; added a read-only Contractor history for prior rejected/revise-and-resubmit drawing decisions, including consumed parents.
+- Drawing history derives current Contractor company, active Site-ready Contract, completed handover, and discipline authority server-side; it returns exact immutable decision references and adds no state mutation or legal/signature effect.
+- Focused API: 1 test / 14 assertions passed. Focused Web: 18/18 passed. Site contract tests: 41/41 passed; Site validator and OpenAPI lint passed. Changed-file Biome/Pint and focused PHPStan passed; Web typecheck/build and git diff --check passed.
+- Fresh independent verification passed, including Contract-switch stale-state and Arabic label fixes. Repository-wide npm run validate still reports four unchanged PL-01 coverage-reference failures. No authenticated browser walkthrough was performed.
+- **Still open:** Seaf review and aggregate Site acceptance. No story is marked Done.
+
+### SITE-EVIDENCE-PREVIEW-01 local implementation checkpoint (2026-11-01; owner review pending)
+
+- **Scope:** Added an in-page Site evidence preview for existing protected inspection, correction-follow-up, NCR, and Contractor-response evidence routes. PDF/JPEG/PNG/WebP previews require matching file signatures; reads are bounded to 20 MiB and protected responses must be same-origin, `no-store`, and `nosniff`. Unsupported or oversized files retain the existing open/download path. English and Arabic labels are supplied through the dashboard locale dictionary.
+- **Checks:** `node --test scripts/site-evidence-preview.test.mjs` — 4 passed; changed-file `npx biome check` — passed; `npm run typecheck` — passed; `npm run build` — passed; `git diff --check` — passed.
+- **Independent verification:** Fresh verification worker reviewed protected-route use, response checks, file sniffing, size bound and object URL cleanup; PASS, no confirmed defect. No authenticated runtime walkthrough was performed.
+- **Still open:** Seaf review and broader Site acceptance. Decision-photo evidence remains ID-only where no existing protected download route is available. No Site story is marked Done.
+
 ### SITE-GRADE-A-B-QUANTITY-01 local implementation checkpoint (2026-10-27; review pending)
 
 - The owner confirmed that cumulative Grade A/B accepted quantity must stay within the signed Contract work-item quantity; above-limit work is blocked until an approved Contract change supplies a new current signed source.
@@ -370,3 +507,10 @@
 
 - Replaced the Grade A/B/C/D native controls with the existing theme-managed shared `Input`, `Label`, `Select`, and `Textarea` components. The server-computed remaining quantity is still the only basis for showing A/B; no UI permission or quantity arithmetic was added.
 - Focused Site BFF route tests passed `19/19`; the quantity-projection adapter test passed; changed-file Biome, Next typecheck, and production build passed. This UI alignment does not mark any Site story complete.
+### SITE-IR-HISTORY-CHAIN-01 — Contractor/Consultant correction history (2026-11-01)
+
+- **Status:** implemented and independently reviewed locally; Seaf review pending. No Site story is marked Done.
+- **Brief:** expose the authorized exact chain of inspection requests, Grade C correction decisions, and subsequent supported Grade A/B or Grade D outcomes.
+- **Boundary:** read-only; current Site inspection authorization remains the gate. Links must match exact predecessor/follow-up, Contract, handover, work item, drawing, submitter, claim and immutable business-version refs. Corrupt or cross-scope links fail closed. No grade, dispute, quantity, payment, or permission rule changed.
+- **Files:** scoped inspection read service, Site OpenAPI, dashboard allowlist/types, inspection detail, English/Arabic locale strings, and focused API/web regressions.
+- **Next dependency:** Seaf reviews this exact implementation and its verification; broader Site acceptance remains open.

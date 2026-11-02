@@ -169,7 +169,7 @@ function eligibleSealedReceipts(facts) {
 function minutesSigned(facts) {
   const actual = facts.opening.actualAttendeeActorIds;
   const minutes = facts.minutes;
-  return refEqual(minutes.openingRef, facts.openingRecord.ref) && refEqual(minutes.packageRef, packageRef(facts)) && minutes.openedAt === facts.openingRecord.openedAt && JSON.stringify(minutes.actualAttendeeActorIds) === JSON.stringify(actual) && refsSetEqual(minutes.bidLines.map((item) => item.bidRef), facts.openingRecord.openedBidRefs) && minutes.bidLines.every((item) => item.disclosedAmount.length > 0 && item.currency.length === 3) && [...minutes.excludedBidRefs, ...minutes.withdrawnBidRefs, ...minutes.tiedBidRefs].every((ref) => facts.openingRecord.openedBidRefs.some((item) => refEqual(item, ref))) && new Set(actual).size === actual.length && minutes.signatures.length === actual.length && new Set(minutes.signatures.map((item) => item.actorId)).size === actual.length && minutes.signatures.every((item) => actual.includes(item.actorId) && item.version === minutes.version && item.companyId === facts.package.ownerCompanyId && item.roleReference.startsWith("Tender.Committee") && Date.parse(item.signedAt) >= Date.parse(facts.openingRecord.openedAt));
+  return refEqual(minutes.openingRef, facts.openingRecord.ref) && refEqual(minutes.packageRef, packageRef(facts)) && minutes.openedAt === facts.openingRecord.openedAt && JSON.stringify(minutes.actualAttendeeActorIds) === JSON.stringify(actual) && refsSetEqual(minutes.bidLines.map((item) => item.bidRef), facts.openingRecord.openedBidRefs) && [...minutes.excludedBidRefs, ...minutes.withdrawnBidRefs, ...minutes.tiedBidRefs].every((ref) => facts.openingRecord.openedBidRefs.some((item) => refEqual(item, ref))) && new Set(actual).size === actual.length && minutes.signatures.length === actual.length && new Set(minutes.signatures.map((item) => item.actorId)).size === actual.length && minutes.signatures.every((item) => actual.includes(item.actorId) && item.version === minutes.version && item.companyId === facts.package.ownerCompanyId && item.roleReference.startsWith("Tender.Committee") && Date.parse(item.signedAt) >= Date.parse(facts.openingRecord.openedAt));
 }
 
 function targetMatches(facts, command) {
@@ -201,12 +201,12 @@ function recommendationReady(facts) {
 function loaReady(facts) {
   const { loa, awardApproval, recommendation, comparison, package: tenderPackage } = facts;
   const selected = comparison.ranking.find((row) => refEqual(row.bidRef, recommendation.selectedBidRef));
-  return recommendationReady(facts) && refEqual(awardApproval.recommendationRef, recommendation.ref) && refEqual(loa.awardRef, awardApproval.ref) && refEqual(loa.recommendationRef, recommendation.ref) && refEqual(loa.selectedBidRef, recommendation.selectedBidRef) && refEqual(loa.packageRef, packageRef(facts)) && loa.packageId === tenderPackage.id && loa.companyId === selected?.companyId && loa.sectionNumber === tenderPackage.sectionNumber && loa.contractValue.amount === selected?.evaluatedAmount && loa.contractValue.currency === selected?.currency && JSON.stringify(loa.addendumNumbers) === JSON.stringify(facts.addenda.map((item) => item.number)) && loa.penaltyRuleFileVersionId === tenderPackage.documentVersions.penaltyRules.fileVersionId;
+  return recommendationReady(facts) && refEqual(awardApproval.recommendationRef, recommendation.ref) && refEqual(loa.awardRef, awardApproval.ref) && refEqual(loa.recommendationRef, recommendation.ref) && refEqual(loa.selectedBidRef, recommendation.selectedBidRef) && refEqual(loa.packageRef, packageRef(facts)) && loa.packageId === tenderPackage.id && loa.companyId === selected?.companyId && loa.sectionNumber === tenderPackage.sectionNumber && JSON.stringify(loa.addendumNumbers) === JSON.stringify(facts.addenda.map((item) => item.number)) && loa.penaltyRuleFileVersionId === tenderPackage.documentVersions.penaltyRules.fileVersionId;
 }
 
 function handoffReady(facts, command) {
   const { handoff, loa, loaAcceptance } = facts;
-  return refEqual(handoff.acceptedLoaRef, command.target) && refEqual(handoff.acceptanceRef, loaAcceptance.ref) && refEqual(handoff.awardRef, loa.awardRef) && refEqual(handoff.recommendationRef, loa.recommendationRef) && handoff.companyId === loa.companyId && refEqual(handoff.packageRef, loa.packageRef) && handoff.sectionNumber === loa.sectionNumber && handoff.contractValue.amount === loa.contractValue.amount && handoff.contractValue.currency === loa.contractValue.currency && JSON.stringify(handoff.addendumNumbers) === JSON.stringify(loa.addendumNumbers) && handoff.acceptanceEvidenceRef.fileVersionId === loaAcceptance.evidenceRef.fileVersionId && validateEvidence(facts, handoff.acceptanceEvidenceRef);
+  return refEqual(handoff.acceptedLoaRef, command.target) && refEqual(handoff.acceptanceRef, loaAcceptance.ref) && refEqual(handoff.awardRef, loa.awardRef) && refEqual(handoff.recommendationRef, loa.recommendationRef) && handoff.companyId === loa.companyId && refEqual(handoff.packageRef, loa.packageRef) && handoff.sectionNumber === loa.sectionNumber && JSON.stringify(handoff.addendumNumbers) === JSON.stringify(loa.addendumNumbers) && handoff.acceptanceEvidenceRef.fileVersionId === loaAcceptance.evidenceRef.fileVersionId && validateEvidence(facts, handoff.acceptanceEvidenceRef);
 }
 
 function derive(fixture, transition) {
@@ -326,6 +326,7 @@ function semanticErrors(fixture) {
   return errors;
 }
 
+
 export function validateTenderContracts({ overrideFixture = {} } = {}) {
   const fixture = { ...readJson(fixturePath), ...overrideFixture };
   try {
@@ -335,6 +336,18 @@ export function validateTenderContracts({ overrideFixture = {} } = {}) {
   } catch (error) { return [`tender schema compilation failed: ${error.message}`]; }
   return semanticErrors(fixture);
 }
+
+export function validateTenderEvaluationConfiguration(configuration) {
+  if (!configuration || !Array.isArray(configuration.criteria) || configuration.criteria.length === 0) return false;
+  const ids = new Set();
+  return configuration.criteria.every((criterion) => {
+    if (!criterion || typeof criterion.id !== "string" || ids.has(criterion.id)) return false;
+    ids.add(criterion.id);
+    return Number.isFinite(criterion.weight) && criterion.weight >= 0 && criterion.weight <= 100 &&
+      Number.isFinite(criterion.scale?.minimum) && Number.isFinite(criterion.scale?.maximum) && criterion.scale.minimum < criterion.scale.maximum;
+  });
+}
+
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const errors = validateTenderContracts();

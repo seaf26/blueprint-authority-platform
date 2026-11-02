@@ -11,6 +11,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+
+import { SiteEvidencePreview } from "./site-evidence-preview";
 
 type Ncr = {
   ref: { recordId: string; businessVersion: number };
@@ -33,7 +36,8 @@ type Ncr = {
 };
 type ListResult = { status: string; items?: Ncr[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const disciplines = ["Architectural", "Structural", "Mechanical", "Electrical", "Plumbing"];
+const disciplines = ["Architectural", "Structural", "Mechanical", "Electrical", "Plumbing"] as const;
+type Discipline = (typeof disciplines)[number];
 const csrf = () =>
   typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
 const isoOffset = (value: string) => new Date(value).toISOString().replace(/\.000Z$/, "+00:00");
@@ -42,15 +46,6 @@ const failureMessage = (status: number, forbidden: string, conflict: string, fal
   if (status === 409) return conflict;
   return fallback;
 };
-const evidenceLabel = (kind: "ncr" | "response" | "decision", index: number) => {
-  const label = {
-    ncr: "Original NCR evidence",
-    response: "Contractor response evidence",
-    decision: "Consultant decision evidence",
-  }[kind];
-  return `${label} ${index + 1}`;
-};
-
 async function upload(
   contractId: string,
   ncrId: string,
@@ -76,7 +71,9 @@ async function upload(
   return response.ok && UUID.test(body?.fileVersionId ?? "") ? (body?.fileVersionId ?? null) : null;
 }
 
-export function SiteNcrWorkflow() {
+export function SiteNcrWorkflow({ locale }: { locale: DashboardLocale }) {
+  const copy = dashboardMessages[locale].siteNcrWorkflow;
+  const previewCopy = dashboardMessages[locale].siteInspection;
   const search = useSearchParams();
   const contractId = search.get("contractId") ?? "";
   const [state, setState] = useState<"loading" | "ready" | "hidden" | "unavailable">("loading");
@@ -87,7 +84,7 @@ export function SiteNcrWorkflow() {
   const [raiseCommandId, setRaiseCommandId] = useState("");
   const [raiseUploadCommandId, setRaiseUploadCommandId] = useState("");
   const [raiseFileVersionId, setRaiseFileVersionId] = useState("");
-  const [discipline, setDiscipline] = useState("Structural");
+  const [discipline, setDiscipline] = useState<Discipline>("Structural");
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
   const [severity, setSeverity] = useState("");
@@ -139,7 +136,7 @@ export function SiteNcrWorkflow() {
       if (!fileVersionId) {
         fileVersionId = (await upload(contractId, id, "ncr", id, observationFile, uploadKey, discipline)) ?? "";
         if (!fileVersionId) {
-          setMessage("The observation evidence was not confirmed. Keep this draft open and retry with the same file.");
+          setMessage(copy.messages.raiseEvidenceUnconfirmed);
           return;
         }
         setRaiseFileVersionId(fileVersionId);
@@ -163,14 +160,14 @@ export function SiteNcrWorkflow() {
         setMessage(
           failureMessage(
             response.status,
-            "Your current role cannot raise an NCR on this Contract.",
-            "The NCR or evidence version changed. Keep the draft open and review before retrying.",
-            "The NCR was not confirmed. Keep this draft unchanged and retry.",
+            copy.messages.raiseForbidden,
+            copy.messages.raiseConflict,
+            copy.messages.raiseFailed,
           ),
         );
         return;
       }
-      setMessage("NCR issued and saved. It is now visible to authorised Contract participants.");
+      setMessage(copy.messages.raiseSucceeded);
       setNcrId("");
       setRaiseCommandId("");
       setRaiseUploadCommandId("");
@@ -183,7 +180,7 @@ export function SiteNcrWorkflow() {
       setDeadline("");
       await refresh();
     } catch {
-      setMessage("The connection was interrupted. Keep this draft open and retry with the same details.");
+      setMessage(copy.messages.raiseInterrupted);
     } finally {
       setBusy(false);
     }
@@ -203,7 +200,7 @@ export function SiteNcrWorkflow() {
     try {
       const fileVersionId = await upload(contractId, ncr.ref.recordId, "response", responseId, file, uploadId);
       if (!fileVersionId) {
-        setMessage("Response evidence could not be uploaded. Check your Contractor Site Manager access and retry.");
+        setMessage(copy.messages.responseEvidenceFailed);
         return;
       }
       const response = await fetch(
@@ -226,17 +223,17 @@ export function SiteNcrWorkflow() {
         setMessage(
           failureMessage(
             response.status,
-            "Your current role cannot submit this NCR response.",
-            "The NCR changed. Refresh the list before responding.",
-            "The response was not confirmed. Refresh and retry.",
+            copy.messages.responseForbidden,
+            copy.messages.responseConflict,
+            copy.messages.responseFailed,
           ),
         );
         return;
       }
-      setMessage("Response submitted. The NCR remains open until the Consultant records a decision.");
+      setMessage(copy.messages.responseSucceeded);
       await refresh();
     } catch {
-      setMessage("The connection was interrupted. Check the NCR before retrying.");
+      setMessage(copy.messages.responseInterrupted);
     } finally {
       setBusy(false);
     }
@@ -251,15 +248,15 @@ export function SiteNcrWorkflow() {
     const furtherInstructions = String(form.get("furtherInstructions") ?? "").trim();
     const file = form.get("evidence") as File | null;
     if (!reason) {
-      setMessage("Add a reason before recording the Consultant decision.");
+      setMessage(copy.messages.reviewReasonRequired);
       return;
     }
     if (decision === "closed" && !file) {
-      setMessage("Closure requires supporting evidence.");
+      setMessage(copy.messages.closureEvidenceRequired);
       return;
     }
     if (decision === "further-instructions" && !furtherInstructions) {
-      setMessage("Add the follow-up instructions before leaving this NCR open.");
+      setMessage(copy.messages.furtherInstructionsRequired);
       return;
     }
     setBusy(true);
@@ -278,7 +275,7 @@ export function SiteNcrWorkflow() {
           crypto.randomUUID(),
         );
         if (!fileVersionId) {
-          setMessage("Decision evidence could not be uploaded. Keep this review open and retry.");
+          setMessage(copy.messages.decisionEvidenceFailed);
           return;
         }
         evidenceFileVersionIds = [fileVersionId];
@@ -305,21 +302,17 @@ export function SiteNcrWorkflow() {
         setMessage(
           failureMessage(
             response.status,
-            "Your current role cannot review this NCR.",
-            "The response or NCR version changed. Refresh before deciding.",
-            "The decision was not confirmed. Refresh and retry.",
+            copy.messages.reviewForbidden,
+            copy.messages.reviewConflict,
+            copy.messages.reviewFailed,
           ),
         );
         return;
       }
-      setMessage(
-        decision === "closed"
-          ? "NCR closed with a reason and evidence. This does not approve a payable quantity."
-          : "Further instructions recorded. The NCR remains open.",
-      );
+      setMessage(decision === "closed" ? copy.messages.reviewClosed : copy.messages.reviewFurtherInstructions);
       await refresh();
     } catch {
-      setMessage("The connection was interrupted. Check the current NCR status before retrying.");
+      setMessage(copy.messages.reviewInterrupted);
     } finally {
       setBusy(false);
     }
@@ -327,48 +320,61 @@ export function SiteNcrWorkflow() {
 
   if (state === "hidden") return null;
   return (
-    <Card>
+    <Card lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <CardHeader>
-        <CardTitle>Non-conformance reports</CardTitle>
-        <CardDescription>
-          Track Site issues against this Contract. A Contractor response does not close the issue; only a separate
-          Consultant decision can close a manual NCR.
-        </CardDescription>
+        <CardTitle>{copy.title}</CardTitle>
+        <CardDescription>{copy.description}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
-        {state === "loading" ? <p role="status">Loading authorised NCR summaries…</p> : null}
-        {state === "unavailable" ? (
-          <p role="status">NCR summaries are temporarily unavailable. Refresh to try again.</p>
-        ) : null}
-        {state === "ready" && items.length === 0 ? (
-          <p role="status">No NCRs are available for this Contract under your current access.</p>
-        ) : null}
+        {state === "loading" ? <p role="status">{copy.loading}</p> : null}
+        {state === "unavailable" ? <p role="status">{copy.unavailable}</p> : null}
+        {state === "ready" && items.length === 0 ? <p role="status">{copy.history.empty}</p> : null}
         {items.map((item) => (
-          <details key={item.ref.recordId} className="rounded-md border p-4" open={item.state === "open"}>
+          <details
+            key={item.ref.recordId}
+            id={`site-ncr-${item.ref.recordId}`}
+            className="rounded-md border p-4"
+            open={item.state === "open"}
+          >
             <summary className="cursor-pointer font-medium">
-              {item.severity} · {item.state === "open" ? "Open" : "Closed"} · {item.location}
+              {item.severity} · {copy.history.states[item.state]} · {item.location}
             </summary>
             <div className="mt-3 flex flex-col gap-2 text-sm">
               <p>{item.description}</p>
-              <p>Required action: {item.correctiveAction ?? "See the original NCR"}</p>
+              <p>
+                {interpolate(copy.history.requiredAction, {
+                  action: item.correctiveAction ?? copy.history.noCorrectiveAction,
+                })}
+              </p>
               <p className="text-muted-foreground">
-                {item.discipline} · issued {new Date(item.issuedAt).toLocaleString()} · {item.ageHours} hours old · due{" "}
-                {new Date(item.deadlineAt).toLocaleString()}
+                {interpolate(copy.history.metadata, {
+                  discipline: copy.raise.disciplines[item.discipline as Discipline] ?? item.discipline,
+                  issuedAt: new Date(item.issuedAt).toLocaleString(locale),
+                  ageHours: new Intl.NumberFormat(locale).format(item.ageHours),
+                  deadlineAt: new Date(item.deadlineAt).toLocaleString(locale),
+                })}
               </p>
               <div>
                 <p className="text-muted-foreground">
-                  {item.evidenceCount} exact-version evidence file(s) · Contract {item.contractId}
+                  {interpolate(copy.history.evidenceCount, {
+                    count: new Intl.NumberFormat(locale).format(item.evidenceCount),
+                    contractId: item.contractId,
+                  })}
                 </p>
                 {item.evidence.length > 0 ? (
                   <ul className="mt-1 list-inside list-disc">
                     {item.evidence.map((entry, index) => (
-                      <li key={`${entry.kind}-${entry.fileVersionId}`}>
-                        <a
-                          className="text-primary underline underline-offset-4"
+                      <li key={`${contractId}:${item.ref.recordId}:${entry.kind}:${entry.fileVersionId}`}>
+                        <SiteEvidencePreview
+                          closeLabel={previewCopy.closePreview}
+                          downloadLabel={previewCopy.openOrDownloadFile}
+                          failedLabel={previewCopy.previewFailed}
                           href={`/api/contracts/${encodeURIComponent(contractId)}/site-ncrs/${encodeURIComponent(item.ref.recordId)}/evidence/${entry.kind}/${encodeURIComponent(entry.fileVersionId)}`}
-                        >
-                          {evidenceLabel(entry.kind, index)}
-                        </a>
+                          label={previewCopy.evidenceFor.replace("{number}", String(index + 1))}
+                          loadingLabel={previewCopy.previewLoading}
+                          previewLabel={previewCopy.previewFile}
+                          unsupportedLabel={previewCopy.previewUnsupported}
+                        />
                       </li>
                     ))}
                   </ul>
@@ -377,43 +383,43 @@ export function SiteNcrWorkflow() {
               {item.state === "open" ? (
                 <div className="grid gap-4 border-t pt-4 md:grid-cols-2">
                   <form className="flex flex-col gap-3" onSubmit={(event) => void respond(item, event)}>
-                    <h3 className="font-medium">Contractor response</h3>
+                    <h3 className="font-medium">{copy.response.title}</h3>
                     <Label>
-                      Action taken
+                      {copy.response.actionTaken}
                       <Textarea name="actionTaken" required maxLength={10000} />
                     </Label>
                     <Label>
-                      Completion evidence
+                      {copy.response.evidence}
                       <Input name="evidence" type="file" required />
                     </Label>
                     <Button type="submit" disabled={busy}>
-                      Submit response
+                      {copy.response.submit}
                     </Button>
                   </form>
                   {item.latestResponseRef ? (
                     <form className="flex flex-col gap-3" onSubmit={(event) => void review(item, event)}>
-                      <h3 className="font-medium">Consultant review</h3>
+                      <h3 className="font-medium">{copy.review.title}</h3>
                       <Label>
-                        Decision
+                        {copy.review.decision}
                         <NativeSelect name="decision" defaultValue="further-instructions">
-                          <option value="further-instructions">Give further instructions</option>
-                          <option value="closed">Close NCR</option>
+                          <option value="further-instructions">{copy.review.furtherInstructionsOption}</option>
+                          <option value="closed">{copy.review.closeOption}</option>
                         </NativeSelect>
                       </Label>
                       <Label>
-                        Reason
+                        {copy.review.reason}
                         <Textarea name="reason" required maxLength={10000} />
                       </Label>
                       <Label>
-                        Further instructions
+                        {copy.review.furtherInstructions}
                         <Textarea name="furtherInstructions" maxLength={10000} />
                       </Label>
                       <Label>
-                        Closure evidence (required to close)
+                        {copy.review.closureEvidence}
                         <Input name="evidence" type="file" />
                       </Label>
                       <Button type="submit" disabled={busy}>
-                        Record Consultant decision
+                        {copy.review.record}
                       </Button>
                     </form>
                   ) : null}
@@ -423,29 +429,29 @@ export function SiteNcrWorkflow() {
           </details>
         ))}
         <form className="flex flex-col gap-3 border-t pt-5" onSubmit={(event) => void raise(event)}>
-          <h3 className="font-medium">Raise a manual NCR</h3>
-          <p className="text-muted-foreground text-sm">
-            For an observed problem that does not come from a Grade D inspection.
-          </p>
+          <h3 className="font-medium">{copy.raise.title}</h3>
+          <p className="text-muted-foreground text-sm">{copy.raise.description}</p>
           <div className="grid gap-3 md:grid-cols-2">
             <Label>
-              Discipline
-              <NativeSelect value={discipline} onChange={(event) => setDiscipline(event.target.value)}>
+              {copy.raise.discipline}
+              <NativeSelect value={discipline} onChange={(event) => setDiscipline(event.target.value as Discipline)}>
                 {disciplines.map((value) => (
-                  <option key={value}>{value}</option>
+                  <option key={value} value={value}>
+                    {copy.raise.disciplines[value]}
+                  </option>
                 ))}
               </NativeSelect>
             </Label>
             <Label>
-              Severity
+              {copy.raise.severity}
               <Input value={severity} onChange={(event) => setSeverity(event.target.value)} maxLength={32} required />
             </Label>
             <Label>
-              Location
+              {copy.raise.location}
               <Input value={location} onChange={(event) => setLocation(event.target.value)} maxLength={255} required />
             </Label>
             <Label>
-              Corrective action deadline
+              {copy.raise.deadline}
               <Input
                 type="datetime-local"
                 value={deadline}
@@ -455,7 +461,7 @@ export function SiteNcrWorkflow() {
             </Label>
           </div>
           <Label>
-            Description
+            {copy.raise.descriptionLabel}
             <Textarea
               value={description}
               onChange={(event) => setDescription(event.target.value)}
@@ -464,7 +470,7 @@ export function SiteNcrWorkflow() {
             />
           </Label>
           <Label>
-            Required corrective action
+            {copy.raise.correctiveAction}
             <Textarea
               value={correctiveAction}
               onChange={(event) => setCorrectiveAction(event.target.value)}
@@ -473,16 +479,16 @@ export function SiteNcrWorkflow() {
             />
           </Label>
           <Label>
-            Observation evidence
+            {copy.raise.observationEvidence}
             <Input type="file" required onChange={(event) => setObservationFile(event.target.files?.[0] ?? null)} />
           </Label>
           <Button type="submit" disabled={busy || state !== "ready"}>
-            {busy ? "Saving…" : "Raise NCR"}
+            {busy ? copy.raise.saving : copy.raise.submit}
           </Button>
         </form>
         <div className="flex items-center gap-3">
           <Button type="button" variant="outline" disabled={busy} onClick={() => void refresh()}>
-            Refresh NCRs
+            {copy.raise.refresh}
           </Button>
           {message ? (
             <p role="status" aria-live="polite" className="text-sm">

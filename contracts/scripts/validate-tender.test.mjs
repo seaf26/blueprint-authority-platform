@@ -8,7 +8,7 @@ import test from "node:test";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 
-import { projectIssuedTenderDocuments, projectTenderStatus, publicationBlockers, validateTenderContracts } from "./validate-tender.mjs";
+import { projectIssuedTenderDocuments, projectTenderStatus, publicationBlockers, validateTenderContracts, validateTenderEvaluationConfiguration } from "./validate-tender.mjs";
 
 function fixture() {
   return JSON.parse(readFileSync(new URL("../fixtures/tender.fixture.json", import.meta.url), "utf8"));
@@ -53,6 +53,100 @@ test("Tender setup read operations are protected and return exact administrative
     assert.equal(aggregateBundle.status, 0, aggregateBundle.stderr || aggregateBundle.stdout);
     const aggregate = JSON.parse(readFileSync(aggregateOutput, "utf8"));
     assert.equal(aggregate.paths["/api/v1/tender-setup/work-fields"]?.get?.operationId, "listTenderSetupWorkFields");
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("aggregate OpenAPI exposes each Tender review operation declared by the phase", () => {
+  const directory = mkdtempSync(join(tmpdir(), "tender-review-aggregate-"));
+  try {
+    const cli = fileURLToPath(new URL("../node_modules/@redocly/cli/bin/cli.js", import.meta.url));
+    const phaseOutput = join(directory, "tender-phase.json");
+    const aggregateOutput = join(directory, "aggregate.json");
+    const phase = fileURLToPath(new URL("../openapi/phases/tender.yaml", import.meta.url));
+    const aggregate = fileURLToPath(new URL("../openapi/v1.yaml", import.meta.url));
+    assert.equal(spawnSync(process.execPath, [cli, "bundle", phase, "--ext", "json", "--output", phaseOutput], { encoding: "utf8" }).status, 0);
+    assert.equal(spawnSync(process.execPath, [cli, "bundle", aggregate, "--ext", "json", "--output", aggregateOutput], { encoding: "utf8" }).status, 0);
+    const phasePaths = JSON.parse(readFileSync(phaseOutput, "utf8")).paths;
+    const aggregatePaths = JSON.parse(readFileSync(aggregateOutput, "utf8")).paths;
+    for (const [path, operationId] of [
+      ["/api/v1/tenders/{tenderId}/evaluation-configurations/commands:amend", "amendTenderEvaluationCriteria"],
+      ["/api/v1/tenders/{tenderId}/commands:extend-deadline", "extendTenderBidDeadline"]
+    ]) {
+      assert.equal(phasePaths[path]?.post?.operationId, operationId);
+      assert.equal(aggregatePaths[path]?.post?.operationId, operationId);
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("phase and aggregate OpenAPI expose the synchronized Tender inventory operations without commercial fields", () => {
+  const directory = mkdtempSync(join(tmpdir(), "tender-route-inventory-contract-"));
+  try {
+    const cli = fileURLToPath(new URL("../node_modules/@redocly/cli/bin/cli.js", import.meta.url));
+    const phaseOutput = join(directory, "tender-phase.json");
+    const aggregateOutput = join(directory, "aggregate.json");
+    const phase = fileURLToPath(new URL("../openapi/phases/tender.yaml", import.meta.url));
+    const aggregate = fileURLToPath(new URL("../openapi/v1.yaml", import.meta.url));
+    assert.equal(spawnSync(process.execPath, [cli, "bundle", phase, "--ext", "json", "--output", phaseOutput], { encoding: "utf8" }).status, 0);
+    assert.equal(spawnSync(process.execPath, [cli, "bundle", aggregate, "--ext", "json", "--output", aggregateOutput], { encoding: "utf8" }).status, 0);
+    const phasePaths = JSON.parse(readFileSync(phaseOutput, "utf8")).paths;
+    const aggregatePaths = JSON.parse(readFileSync(aggregateOutput, "utf8")).paths;
+    const routes = [
+      ["GET", "/api/v1/tenders/{tenderId}/technical-recommendations", "readTenderTechnicalRecommendation"],
+      ["GET", "/api/v1/tenders/my-technical-review-tenders", "listMyTenderTechnicalReviews"],
+      ["GET", "/api/v1/tenders/opportunities", "listTenderOpportunities"],
+      ["POST", "/api/v1/tenders/{tenderId}/technical-recommendations", "createTenderTechnicalRecommendation"],
+      ["POST", "/api/v1/tenders/{tenderId}/technical-recommendations/{recommendationId}/decision", "decideTenderTechnicalRecommendation"],
+    ];
+    for (const [method, path, operationId] of routes) {
+      const key = method.toLowerCase();
+      const operation = phasePaths[path]?.[key];
+      assert.equal(operation?.operationId, operationId, `${method} ${path} phase operation`);
+      assert.deepEqual(operation?.security, [{ BearerAuth: [] }]);
+      assert.equal(aggregatePaths[path]?.[key]?.operationId, operationId, `${method} ${path} aggregate operation`);
+      assert.doesNotMatch(JSON.stringify(operation), /price|financial.envelope|award|letter.of.award/i);
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("unverified clarification email reply ingress is absent from phase and aggregate OpenAPI", () => {
+  const directory = mkdtempSync(join(tmpdir(), "tender-email-ingress-security-"));
+  try {
+    const cli = fileURLToPath(new URL("../node_modules/@redocly/cli/bin/cli.js", import.meta.url));
+    const phaseOutput = join(directory, "tender-phase.json");
+    const aggregateOutput = join(directory, "aggregate.json");
+    const phase = fileURLToPath(new URL("../openapi/phases/tender.yaml", import.meta.url));
+    const aggregate = fileURLToPath(new URL("../openapi/v1.yaml", import.meta.url));
+    assert.equal(spawnSync(process.execPath, [cli, "bundle", phase, "--ext", "json", "--output", phaseOutput], { encoding: "utf8" }).status, 0);
+    assert.equal(spawnSync(process.execPath, [cli, "bundle", aggregate, "--ext", "json", "--output", aggregateOutput], { encoding: "utf8" }).status, 0);
+    const hasOperation = (path, file) => Boolean(JSON.parse(readFileSync(file, "utf8")).paths[path]?.post);
+    for (const file of [phaseOutput, aggregateOutput]) {
+      assert.equal(hasOperation("/api/v1/tender-clarification-email-replies", file), false);
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("public Tender contract excludes sealed BOQ prices, financial scoring, deferred review operations, and inbound email ingress", () => {
+  const directory = mkdtempSync(join(tmpdir(), "tender-deferred-contract-surface-"));
+  try {
+    const cli = fileURLToPath(new URL("../node_modules/@redocly/cli/bin/cli.js", import.meta.url));
+    const phaseOutput = join(directory, "tender-phase.json");
+    const phase = fileURLToPath(new URL("../openapi/phases/tender.yaml", import.meta.url));
+    assert.equal(spawnSync(process.execPath, [cli, "bundle", phase, "--ext", "json", "--output", phaseOutput], { encoding: "utf8" }).status, 0);
+    const api = JSON.parse(readFileSync(phaseOutput, "utf8"));
+    const serialized = JSON.stringify(api);
+    assert.equal(serialized.includes("base_line_prices"), false);
+    assert.equal(serialized.includes("unit_price_minor"), false);
+    assert.equal(serialized.includes("financial_scores"), false);
+    assert.equal(serialized.includes("recordTenderBidEvaluation"), false);
+    assert.equal(serialized.includes("ingestTenderClarificationEmailReply"), false);
+    assert.equal(serialized.includes("recommendTenderAward"), false);
+    assert.equal(serialized.includes("approveTenderAward"), false);
+    assert.equal(serialized.includes("acceptTenderLetterOfAward"), false);
+    const command = api.components.schemas.SealedBidCommand;
+    assert.ok(command.properties.financial_envelope_id, "financial envelope selection remains public");
+    assert.equal(command.properties.base_line_prices, undefined);
+    assert.equal(api.components.schemas.TenderBidLinePrice, undefined);
+    assert.deepEqual(api.components.schemas.TenderEvaluationCriterion.properties.category, { const: "technical" });
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
@@ -302,10 +396,25 @@ test("BA-T16/SUB04: selected Director acceptance binds issued LOA and private Co
     (d) => { d.facts.loa.state = "declined"; },
     (d) => { d.facts.loa.deadline = "2026-10-23T10:35:00+03:00"; },
     (d) => { d.facts.loa.addendumNumbers = []; },
-    (d) => { d.facts.handoff.contractValue.amount = "999999.00"; },
     (d) => { d.facts.loaAcceptance.actorId = "10000000-0000-0000-0000-000000000099"; }
   ]) denial("TN-LOA-ACCEPT-ALLOWED", mutate);
   denial("TN-LOA-ACCEPT-ALLOWED", (d) => { d.facts.loa.concurrencyVersion = 2; });
+});
+
+test("deferred Tender award examples carry no price fields", () => {
+  const schema = JSON.parse(readFileSync(new URL("../schemas/tender-fixture.schema.json", import.meta.url), "utf8"));
+  const names = new Set(["disclosedAmount", "evaluatedAmount", "contractValue", "baseValueMinor", "base_value_minor", "price", "unitPrice"]);
+  const visit = (value, found = []) => {
+    if (Array.isArray(value)) for (const item of value) visit(item, found);
+    else if (value && typeof value === "object") for (const [key, child] of Object.entries(value)) {
+      if (names.has(key)) found.push(key);
+      visit(child, found);
+    }
+    return found;
+  };
+  assert.deepEqual(visit(schema), []);
+  assert.deepEqual(visit(fixture()), []);
+  assert.ok(fixture().unresolvedDependencies.some((item) => item.includes("remain deferred")));
 });
 
 test("retry checks current authority, exact command facts, original result and new stale command", () => {
@@ -460,9 +569,17 @@ test("standalone OpenAPI examples and public projections validate; privileged fi
     assert.equal(validateMyOpening(myOpening), true, JSON.stringify(validateMyOpening.errors));
     assert.equal(validateMyOpening({ ...myOpening, sealed_bid_prices: ["private"] }), false);
     const validateBid = validator("SealedBidCommand");
-    const bid = { expected_concurrency_version: 1, business_version: 2, technical_file_version_id: fixture().facts.bidFiles.technical.fileVersionId, financial_envelope_id: fixture().facts.financialEnvelopes[0].id };
+    const bid = { expected_concurrency_version: 1, business_version: 2, technical_file_version_id: fixture().facts.bidFiles.technical.fileVersionId, financial_envelope_id: fixture().facts.financialEnvelopes[0].id, package_version: 2 };
     assert.equal(validateBid(bid), true, JSON.stringify(validateBid.errors));
     assert.equal(validateBid({ ...bid, financial_file_version_id: bid.financial_envelope_id }), false);
+    assert.equal(validateBid({ ...bid, base_line_prices: [] }), false, "closed price fields are rejected");
     for (const field of ["company_id", "server_time", "object_version_id", "price", "amount", "approval"]) assert.equal(validateBid({ ...bid, [field]: "forged" }), false, field);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
+
+
+function mutateFixture(mutate) {
+  const candidate = fixture();
+  mutate(candidate);
+  return candidate;
+}

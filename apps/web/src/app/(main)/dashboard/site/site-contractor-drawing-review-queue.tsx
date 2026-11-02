@@ -169,7 +169,7 @@ export function SiteContractorDrawingReviewQueue() {
           <p role="status">No Contractor drawings are waiting for review.</p>
         ) : null}
         {items.map((item) => (
-          <article key={item.ref.recordId} className="rounded-md border p-4">
+          <article key={item.ref.recordId} id={`site-drawing-${item.ref.recordId}`} className="rounded-md border p-4">
             <h3 className="font-medium">
               {item.drawingNumber} · {item.title}
             </h3>

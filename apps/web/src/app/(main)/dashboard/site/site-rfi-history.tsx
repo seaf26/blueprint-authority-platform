@@ -6,6 +6,9 @@ import { useSearchParams } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+
+import { SiteEvidencePreview } from "./site-evidence-preview";
 
 type Answer = {
   text: string;
@@ -28,9 +31,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const stateLabel = { submitted: "Waiting to be routed", routed: "Routed for review", answered: "Answered" } as const;
 
-export function SiteRfiHistory() {
+export function SiteRfiHistory({ locale }: { locale: DashboardLocale }) {
   const search = useSearchParams();
   const contractId = search.get("contractId");
+  const previewCopy = dashboardMessages[locale].siteInspection;
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "hidden">("loading");
   const [items, setItems] = useState<HistoryItem[]>([]);
 
@@ -78,7 +82,7 @@ export function SiteRfiHistory() {
           <p role="status">You have not submitted a Site question on this Contract.</p>
         ) : null}
         {items.map((item) => (
-          <details key={item.id} className="rounded-md border p-4">
+          <details key={item.id} id={`site-rfi-${item.id}`} className="rounded-md border p-4">
             <summary className="cursor-pointer font-medium">
               {item.subject} · {stateLabel[item.state]}
             </summary>
@@ -87,13 +91,17 @@ export function SiteRfiHistory() {
               <div className="mt-3 flex flex-col gap-1 text-sm">
                 <span className="font-medium">Question files</span>
                 {item.attachments.map((file) => (
-                  <a
+                  <SiteEvidencePreview
                     key={file.fileVersionId}
-                    className="text-primary underline underline-offset-4"
                     href={`/api/contracts/${encodeURIComponent(contractId ?? "")}/site-rfis/${encodeURIComponent(item.id)}/attachments/question/${encodeURIComponent(file.fileVersionId)}`}
-                  >
-                    {file.filename}
-                  </a>
+                    label={file.filename}
+                    previewLabel={previewCopy.previewFile}
+                    closeLabel={previewCopy.closePreview}
+                    downloadLabel={previewCopy.openOrDownloadFile}
+                    loadingLabel={previewCopy.previewLoading}
+                    unsupportedLabel={previewCopy.previewUnsupported}
+                    failedLabel={previewCopy.previewFailed}
+                  />
                 ))}
               </div>
             ) : null}
@@ -112,13 +120,17 @@ export function SiteRfiHistory() {
                   <div className="mt-3 flex flex-col gap-1 text-sm">
                     <span className="font-medium">Answer files</span>
                     {item.answer.attachments.map((file) => (
-                      <a
+                      <SiteEvidencePreview
                         key={file.fileVersionId}
-                        className="text-primary underline underline-offset-4"
                         href={`/api/contracts/${encodeURIComponent(contractId ?? "")}/site-rfis/${encodeURIComponent(item.id)}/attachments/answer/${encodeURIComponent(file.fileVersionId)}`}
-                      >
-                        {file.filename}
-                      </a>
+                        label={file.filename}
+                        previewLabel={previewCopy.previewFile}
+                        closeLabel={previewCopy.closePreview}
+                        downloadLabel={previewCopy.openOrDownloadFile}
+                        loadingLabel={previewCopy.previewLoading}
+                        unsupportedLabel={previewCopy.previewUnsupported}
+                        failedLabel={previewCopy.previewFailed}
+                      />
                     ))}
                   </div>
                 ) : null}

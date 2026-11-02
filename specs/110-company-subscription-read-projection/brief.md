@@ -1,9 +1,10 @@
-# PL-14 slice: company-scoped subscription read projection
+# PL-14 completion slice: scoped read projections
 
-- **Owned files:** CompanySubscriptions read service/cache, Paymob callback service, focused API tests, this brief and verification note.
-- **Required contracts:** PL-14 (MySQL authoritative, scoped cache projection, after-commit invalidation); the approved Paymob callback rule (only verified matching success activates one exact company/plan period).
-- **Scope:** Cache only the authenticated Billing Admin's company subscription read projection. Recheck active account/company and Billing Admin authority from MySQL before every cache lookup. Use a company-scoped Redis key/tag; Redis failure falls back to the existing MySQL read. Invalidate only after a successful subscription activation commits. No cache is used for mutation authorization.
-- **Exclusions:** No project/contract queue caching, entitlement decision caching, provider setup, prices, redirects, notifications, or changes to API response shape.
-- **Checks:** focused read/cache and Paymob callback tests, relevant CompanySubscriptions suite, Pint, PHPStan, contract/OpenAPI validation, `git diff --check`.
-- **Starting revision:** `a00d098aad5c5ffef992f99b71a29e4615972f8d` on `feature/company-entitlement-resolver`.
-- **Next dependency:** PL-14 still needs queue projections and invalidation for grant, subscription and workflow updates; owner review remains open.
+- **Owned files:** Existing CompanySubscriptions, Site, Design, and Tender projection tests plus this brief and verification note. No endpoint, shared-contract, UI, migration, or dependency change is authorized by this slice.
+- **Required contracts:** PL-14 (MySQL authoritative, scope/version-safe Redis projections, after-commit invalidation); the approved Paymob callback rule (only verified matching success activates one exact company/plan period).
+- **Scope:** The approved PL-14 coverage is the authenticated Billing Admin company-subscription read, Site contract drawing-review queue, Design project transmittal-review queue, and Tender evaluator queue. Each projection is only a short-lived candidate/read optimization: the current account, company, scope, grants/appointment where applicable, source rows, and entitlement source version are re-read from MySQL on every request. Keys include the current actor, company, route scope, source version, and live-authority fingerprint. Redis failures fall back to MySQL; no projection is used for mutation authorization.
+- **Invalidation:** Subscription activation, Site submit/review, Design receipt, and Tender submission/evaluation invalidate their scoped projections only after their database transaction commits. Grant changes make old queue keys unreachable through the fresh MySQL authority fingerprint; existing Identity permitted-project projection invalidation remains owned by Identity Access.
+- **Exclusions:** No new screens, project/contract queue variants beyond the approved Site drawing queue, entitlement-decision caching, provider setup, prices, redirects, notifications, or API-response-shape changes.
+- **Checks:** focused cache/read/callback and queue tests, relevant MySQL API suites, Pint, PHPStan, contract/OpenAPI validation, and `git diff --check`.
+- **Starting revision:** `ba199989f5564b3affff28b9ca0a43195392791f` from GitHub `main`, in isolated branch `codex/pl14-completion`.
+- **Next dependency:** Owner review remains open. The 22 PL-01 evidence-drift findings remain visible and are not rewritten or suppressed here.

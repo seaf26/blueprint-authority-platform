@@ -31,6 +31,7 @@ final readonly class RecordGradeCCorrection
         private ApprovedDesignRevisionReader $designRevisions,
         private FileVersionRepository $fileVersions,
         private SiteInspectionRepository $inspections,
+        private RecordSiteNotification $notifications,
     ) {}
 
     /**
@@ -151,6 +152,11 @@ final readonly class RecordGradeCCorrection
                 'aggregate_type' => 'site.inspection-grade', 'aggregate_id' => $decisionId, 'scope_company_id' => $account->company_id,
                 'scope_project_id' => $contract->projectId, 'payload' => json_encode($event, JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at, 'updated_at' => $at,
             ]);
+            $this->notifications->record(
+                $eventId, $inspection->submitted_by_customer_account_id, $contract->projectId, $contract->id, 'returned', $inspection->activity,
+                '/dashboard/site?projectId='.$contract->projectId.'&contractId='.$contract->id.'#site-inspection-history',
+                'site.ir.submit', false, $inspection->discipline, $at,
+            );
 
             return ['status' => 'committed', 'result' => $result];
         }, 3);

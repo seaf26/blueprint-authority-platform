@@ -58,6 +58,16 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/daily-reports",
+      "name": "site.daily-reports.history"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/daily-reports/{reportId}/photos/{fileVersionId}",
+      "name": "site.daily-reports.photos.download"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}/site/grade-d-ncrs/{ncrId}/responses/{responseId}/evidence/{fileVersionId}",
       "name": "site.grade-d-ncrs.response-evidence.download"
     },
@@ -108,6 +118,16 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/notifications",
+      "name": "site.notifications.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/notifications/stream",
+      "name": "site.notifications.stream"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/contracts/{contractId}/site/rfi-history",
       "name": "site.rfis.history"
     },
@@ -130,6 +150,16 @@
       "method": "GET",
       "uri": "api/v1/contracts/{contractId}/site/rfis/{rfiId}/attachments/{kind}/{fileVersionId}",
       "name": "site.rfis.attachments.download"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/team-changes",
+      "name": "site.team-changes.list"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/site/team-changes/{changeId}/cv",
+      "name": "site.team-changes.cv.download"
     },
     {
       "method": "GET",
@@ -268,6 +298,16 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/tenders/my-technical-review-tenders",
+      "name": "tender.technical-review.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/opportunities",
+      "name": "tender.opportunities.index"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/tenders/{tenderId}/addenda/workspace",
       "name": "tender.addenda.workspace"
     },
@@ -278,6 +318,16 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/team-members/{memberId}/cv",
+      "name": "tender.bid-team.cv.download"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/technical-document",
+      "name": "tender.technical-bid.download"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/tenders/{tenderId}/clarifications",
       "name": "tender.clarifications.index"
     },
@@ -285,6 +335,16 @@
       "method": "GET",
       "uri": "api/v1/tenders/{tenderId}/clarifications/{clarificationId}",
       "name": "tender.clarifications.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/committee-clarifications/history",
+      "name": "tender.bidder-clarifications.history"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/committee-clarifications/mine",
+      "name": "tender.bidder-clarifications.mine"
     },
     {
       "method": "GET",
@@ -315,6 +375,16 @@
       "method": "GET",
       "uri": "api/v1/tenders/{tenderId}/prequalification/evidence/{fileVersionId}/download",
       "name": "tender.prequalification-evidence.download"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/technical-recommendations",
+      "name": "tender.technical-recommendations.show"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/tenders/{tenderId}/technical-review",
+      "name": "tender.technical-review.show"
     },
     {
       "method": "PATCH",
@@ -398,6 +468,16 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/notifications/commands:read-all",
+      "name": "site.notifications.read-all"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/notifications/{notificationId}/commands:read",
+      "name": "site.notifications.read"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/contracts/{contractId}/site/rfis/{rfiId}/answers/{answerId}/attachments",
       "name": "site.rfis.answer-attachments.upload"
     },
@@ -405,6 +485,21 @@
       "method": "POST",
       "uri": "api/v1/contracts/{contractId}/site/rfis/{rfiId}/question-attachments",
       "name": "site.rfis.question-attachments.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/team-changes",
+      "name": "site.team-changes.request"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/team-members/{memberId}/commands:commence",
+      "name": "site.team-members.commence"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/team-members/{memberId}/cv",
+      "name": "site.team-members.cv.upload"
     },
     {
       "method": "POST",
@@ -623,6 +718,11 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/site/team-changes/{changeId}/commands:review",
+      "name": "site.team-changes.review"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/tender-work-fields",
       "name": "tender.work-fields.create"
     },
@@ -638,8 +738,23 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/bid-revisions",
+      "name": "tender.bids.revise"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/bids/draft/evidence",
       "name": "tender.bids.evidence.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/committee-clarifications",
+      "name": "tender.bidder-clarifications.request"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/bids/{bidId}/technical-assessments",
+      "name": "tender.technical-assessments.store"
     },
     {
       "method": "POST",
@@ -653,6 +768,11 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/commands:extend-deadline",
+      "name": "tender.deadline.extend"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/commands:register",
       "name": "tender.registration.store"
     },
@@ -660,6 +780,21 @@
       "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/commands:submit-sealed-bid",
       "name": "tender.bids.submit"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/committee-clarifications/{requestId}/responses",
+      "name": "tender.bidder-clarifications.responses.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/evaluation-configurations",
+      "name": "tender.evaluation.configure"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/evaluation-configurations/commands:amend",
+      "name": "tender.evaluation.criteria-amend"
     },
     {
       "method": "POST",
@@ -685,6 +820,21 @@
       "method": "POST",
       "uri": "api/v1/tenders/{tenderId}/registrations/{registrationId}/commands:upload-prequalification-evidence",
       "name": "tender.prequalification-evidence.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/technical-recommendations",
+      "name": "tender.technical-recommendations.store"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/tenders/{tenderId}/technical-recommendations/{recommendationId}/decision",
+      "name": "tender.technical-recommendations.decision"
+    },
+    {
+      "method": "PUT",
+      "uri": "api/v1/contracts/{contractId}/site/notification-preferences",
+      "name": "site.notifications.preferences.update"
     },
     {
       "method": "PUT",

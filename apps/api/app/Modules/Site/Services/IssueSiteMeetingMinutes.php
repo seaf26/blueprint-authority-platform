@@ -27,6 +27,7 @@ final readonly class IssueSiteMeetingMinutes
         private SiteContractSourceReader $contracts,
         private FileVersionRepository $fileVersions,
         private SiteMeetingMinutesRepository $minutes,
+        private RecordSiteNotification $notifications,
     ) {}
 
     /** @param array<string,mixed> $input
@@ -118,6 +119,13 @@ final readonly class IssueSiteMeetingMinutes
                 $eventId, $contract, $account->id, $account->company_id, $input['command_id'],
                 $supersedesRef ?? $result['ref'], $result['ref'], $commandType, $at,
             ));
+            foreach ($input['actions'] as $action) {
+                $this->notifications->record(
+                    $eventId, $action['owner_account_id'], $contract->projectId, $contract->id, 'assigned', $action['title'],
+                    '/dashboard/site?projectId='.$contract->projectId.'&contractId='.$contract->id.'#site-meeting-action-'.$action['id'],
+                    'site.meeting.action.complete', false, null, $at,
+                );
+            }
 
             return ['status' => 'issued', 'result' => $result];
         }, 3);

@@ -11,6 +11,7 @@ final class DesignTransmittalReviewQueueProjectionCacheTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['cache.stores.redis' => ['driver' => 'array', 'serialize' => false]]);
         Cache::forgetDriver('redis');
         Cache::store('redis')->flush();
     }

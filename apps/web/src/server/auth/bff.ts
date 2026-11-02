@@ -14,6 +14,11 @@ import {
   completeSiteMeetingAction as completeSiteMeetingActionCommand,
   configureTenderOpening as configureTenderOpeningCommand,
   createContractSiteHandover as createContractSiteHandoverCommand,
+  createTenderCommitteeClarificationRequest as createTenderCommitteeClarificationRequestCommand,
+  createTenderTechnicalRecommendation as createTenderTechnicalRecommendationCommand,
+  decideTenderTechnicalRecommendation as decideTenderTechnicalRecommendationCommand,
+  disputeSiteInspectionGrade as disputeSiteInspectionGradeCommand,
+  downloadDailyProgressReportPhoto as downloadDailyProgressReportPhotoResult,
   downloadGradeCCorrectionEvidence as downloadGradeCCorrectionEvidenceResult,
   downloadGradeDSiteNcrResponseEvidence as downloadGradeDSiteNcrResponseEvidenceResult,
   downloadIssuedTenderDocument,
@@ -21,6 +26,8 @@ import {
   downloadSiteInspectionEvidence as downloadSiteInspectionEvidenceResult,
   downloadSiteMeetingActionEvidence as downloadSiteMeetingActionEvidenceResult,
   downloadSiteRfiAttachment as downloadSiteRfiAttachmentResult,
+  downloadTenderBidTeamCv as downloadTenderBidTeamCvResult,
+  downloadTenderTechnicalBid as downloadTenderTechnicalBidResult,
   evaluateTenderPrequalification as evaluateTenderPrequalificationCommand,
   gradeSiteInspection as gradeSiteInspectionCommand,
   issueSiteMeetingFollowUp as issueSiteMeetingFollowUpCommand,
@@ -54,28 +61,42 @@ import {
   loadProjectDetails,
   loadProjectDocuments,
   loadSiteContractorDrawing,
+  loadSiteContractorDrawingHistory,
   loadSiteContractorDrawingOptions,
   loadSiteContractorDrawingReviewQueue,
+  loadSiteDailyProgressReports,
+  loadSiteGradeDisputeContext,
   loadSiteInspection,
   loadSiteInspectionQueue,
   loadSiteInspectionSubmissionOptions,
   loadSiteMeetingMinutes,
   loadSiteMeetingMinutesHistory,
   loadSiteNcrs,
+  loadSiteNotifications as loadSiteNotificationsResult,
   loadSiteRfiHistory,
   loadSiteRfiResponseOptions,
   loadSiteRfiRoutingOptions,
   loadSiteRfiSubmissionOptions,
   loadTenderAddendumWorkspace,
   loadTenderClarifications,
+  loadTenderCommitteeClarificationHistory,
+  loadTenderCommitteeClarifications,
   loadTenderEvaluationQueue,
   loadTenderOpeningWorkspace,
+  loadTenderOpportunities,
   loadTenderPrequalification,
   loadTenderSetupCriteriaVersions,
   loadTenderSetupWorkFields,
+  loadTenderTechnicalRecommendation,
+  loadTenderTechnicalReview,
+  markAllSiteNotificationsRead as markAllSiteNotificationsReadResult,
+  markSiteNotificationRead as markSiteNotificationReadResult,
+  openSiteNotificationStream,
   publishTenderAddendum as publishTenderAddendumCommand,
   publishTenderPackage as publishTenderPackageCommand,
   raiseManualSiteNcr as raiseManualSiteNcrCommand,
+  recordTenderTechnicalAssessment as recordTenderTechnicalAssessmentCommand,
+  registerTenderInterest as registerTenderInterestCommand,
   respondToGradeDSiteNcr as respondToGradeDSiteNcrCommand,
   respondToManualSiteNcr as respondToManualSiteNcrCommand,
   resubmitSiteCorrection as resubmitSiteCorrectionCommand,
@@ -98,8 +119,10 @@ import {
   submitSiteInspection as submitSiteInspectionCommand,
   submitSiteRfiQuestion as submitSiteRfiQuestionCommand,
   submitTenderClarification as submitTenderClarificationCommand,
+  submitTenderCommitteeClarificationResponse as submitTenderCommitteeClarificationResponseCommand,
   submitTenderPrequalification as submitTenderPrequalificationCommand,
   submitTenderSetupCommand,
+  updateSiteNotificationPreferences as updateSiteNotificationPreferencesResult,
   uploadContractSiteHandoverAttachment as uploadContractSiteHandoverAttachmentCommand,
   uploadDailyProgressReportPhoto as uploadDailyProgressReportPhotoCommand,
   uploadGradeDSiteNcrResponseEvidence as uploadGradeDSiteNcrResponseEvidenceCommand,
@@ -482,6 +505,58 @@ export async function myTenderRegistrations(handle: string) {
   });
 }
 
+export async function tenderOpportunities(handle: string) {
+  return loadTenderOpportunities(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestTenderOpportunities: async (accessToken) =>
+      fetch(new URL("/api/v1/tenders/opportunities", required("IDENTITY_API_BASE_URL")), {
+        method: "GET",
+        cache: "no-store",
+        redirect: "error",
+        headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+      }),
+  });
+}
+
+export async function registerTenderInterest(
+  handle: string,
+  input: { tenderId: string; commandId: string; expectedConcurrencyVersion: number; businessVersion: number },
+) {
+  return registerTenderInterestCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestRegisterTenderInterest: async (accessToken, command) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(command.tenderId)}/commands:register`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+              "Idempotency-Key": command.commandId,
+            },
+            body: JSON.stringify({
+              expected_concurrency_version: command.expectedConcurrencyVersion,
+              business_version: command.businessVersion,
+            }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
 export async function issuedTenderDocuments(handle: string, tenderId: string) {
   return loadIssuedTenderDocuments(
     handle,
@@ -515,6 +590,31 @@ export async function tenderClarifications(handle: string, tenderId: string) {
           redirect: "error",
           headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
         }),
+    },
+    tenderId,
+  );
+}
+
+export async function tenderCommitteeClarifications(handle: string, tenderId: string) {
+  return loadTenderCommitteeClarifications(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestTenderCommitteeClarifications: async (accessToken, id) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(id)}/committee-clarifications/mine`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
     },
     tenderId,
   );
@@ -735,6 +835,40 @@ export async function submitTenderClarification(
   );
 }
 
+export async function submitTenderCommitteeClarificationResponse(
+  handle: string,
+  input: { tenderId: string; requestId: string; commandId: string; responseText: string },
+) {
+  return submitTenderCommitteeClarificationResponseCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSubmitTenderCommitteeClarificationResponse: async (accessToken, command) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(command.tenderId)}/committee-clarifications/${encodeURIComponent(command.requestId)}/responses`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Idempotency-Key": command.commandId,
+            },
+            body: JSON.stringify({ response_text: command.responseText }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
 export async function answerTenderClarification(
   handle: string,
   input: Parameters<typeof answerTenderClarificationCommand>[2],
@@ -840,9 +974,264 @@ export async function mySealedTenderBid(handle: string, tenderId: string) {
   );
 }
 
+export async function tenderTechnicalReview(handle: string, tenderId: string) {
+  return loadTenderTechnicalReview(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestTenderTechnicalReview: async (accessToken, id) =>
+        fetch(
+          new URL(`/api/v1/tenders/${encodeURIComponent(id)}/technical-review`, required("IDENTITY_API_BASE_URL")),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
+    },
+    tenderId,
+  );
+}
+
+export async function tenderTechnicalRecommendation(handle: string, tenderId: string) {
+  return loadTenderTechnicalRecommendation(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestTenderTechnicalRecommendation: async (accessToken, id) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(id)}/technical-recommendations`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
+    },
+    tenderId,
+  );
+}
+
+export async function createTenderTechnicalRecommendation(handle: string, input: Record<string, unknown>) {
+  return createTenderTechnicalRecommendationCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestCreateTenderTechnicalRecommendation: async (accessToken, command) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(String(command.tenderId))}/technical-recommendations`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+              "Idempotency-Key": String(command.commandId),
+            },
+            body: JSON.stringify({
+              package_version: command.packageVersion,
+              configuration_version: command.configurationVersion,
+              items: command.items,
+            }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function decideTenderTechnicalRecommendation(handle: string, input: Record<string, unknown>) {
+  return decideTenderTechnicalRecommendationCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestDecideTenderTechnicalRecommendation: async (accessToken, command) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(String(command.tenderId))}/technical-recommendations/${encodeURIComponent(String(command.recommendationId))}/decision`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+              "Idempotency-Key": String(command.commandId),
+            },
+            body: JSON.stringify({
+              package_version: command.packageVersion,
+              configuration_version: command.configurationVersion,
+              decision: command.decision,
+              rationale: command.rationale,
+            }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function tenderCommitteeClarificationHistory(handle: string, tenderId: string) {
+  return loadTenderCommitteeClarificationHistory(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestTenderCommitteeClarificationHistory: async (accessToken, id) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(id)}/committee-clarifications/history`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
+    },
+    tenderId,
+  );
+}
+
+export async function createTenderCommitteeClarificationRequest(
+  handle: string,
+  input: {
+    tenderId: string;
+    bidId: string;
+    commandId: string;
+    expectedConcurrencyVersion: number;
+    packageVersion: number;
+    bidVersion: number;
+    recipient: string;
+    content: string;
+    responseDeadline: string | null;
+  },
+) {
+  return createTenderCommitteeClarificationRequestCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestCreateTenderCommitteeClarification: async (accessToken, command) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(command.tenderId)}/bids/${encodeURIComponent(command.bidId)}/committee-clarifications`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+              "Idempotency-Key": command.commandId,
+            },
+            body: JSON.stringify({
+              expected_concurrency_version: command.expectedConcurrencyVersion,
+              business_version: command.packageVersion,
+              bid_version: command.bidVersion,
+              recipient: command.recipient,
+              content: command.content,
+              confirm_dispatch: true,
+              response_deadline: command.responseDeadline,
+            }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function recordTenderTechnicalAssessment(
+  handle: string,
+  input: {
+    tenderId: string;
+    bidId: string;
+    commandId: string;
+    packageVersion: number;
+    configurationVersion: number;
+    bidVersion: number;
+    scores: Array<{
+      criterion_id: string;
+      score: number;
+      evidence_file_version_id: string | null;
+      rationale: string | null;
+    }>;
+  },
+) {
+  return recordTenderTechnicalAssessmentCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestRecordTenderTechnicalAssessment: async (accessToken, command) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(command.tenderId)}/bids/${encodeURIComponent(command.bidId)}/technical-assessments`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+              "Idempotency-Key": command.commandId,
+            },
+            body: JSON.stringify({
+              package_version: command.packageVersion,
+              configuration_version: command.configurationVersion,
+              bid_version: command.bidVersion,
+              scores: command.scores,
+            }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
 export async function uploadSealedTenderBidEvidence(
   handle: string,
-  input: { tenderId: string; commandId: string; envelope: "technical" | "financial"; file: Blob },
+  input: {
+    tenderId: string;
+    commandId: string;
+    envelope: "technical" | "financial" | "team_cv";
+    file: Blob;
+    memberId?: string;
+    name?: string;
+    role?: string;
+  },
 ) {
   return uploadSealedTenderBidEvidenceCommand(
     handle,
@@ -854,6 +1243,11 @@ export async function uploadSealedTenderBidEvidence(
         const form = new FormData();
         form.set("envelope", command.envelope);
         form.set("file", command.file);
+        if (command.envelope === "team_cv") {
+          form.set("member_id", command.memberId ?? "");
+          form.set("name", command.name ?? "");
+          form.set("role", command.role ?? "");
+        }
         return fetch(
           new URL(
             `/api/v1/tenders/${encodeURIComponent(command.tenderId)}/bids/draft/evidence`,
@@ -886,6 +1280,7 @@ export async function submitSealedTenderBid(
     businessVersion: number;
     technicalFileVersionId: string;
     financialEnvelopeId: string;
+    teamMembers?: Array<{ member_id: string; name: string; role: string; cv_file_version_id: string; cv_version: 1 }>;
   },
 ) {
   return submitSealedTenderBidCommand(
@@ -915,6 +1310,7 @@ export async function submitSealedTenderBid(
               business_version: command.businessVersion,
               technical_file_version_id: command.technicalFileVersionId,
               financial_envelope_id: command.financialEnvelopeId,
+              team_members: command.teamMembers ?? [],
             }),
           },
         ),
@@ -946,6 +1342,59 @@ export async function downloadTenderDocument(handle: string, tenderId: string, f
     },
     tenderId,
     fileVersionId,
+  );
+}
+
+export async function downloadTenderBidTeamCv(handle: string, tenderId: string, bidId: string, memberId: string) {
+  return downloadTenderBidTeamCvResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestTenderBidTeamCv: async (accessToken, tender, bid, member) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(tender)}/bids/${encodeURIComponent(bid)}/team-members/${encodeURIComponent(member)}/cv`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
+    },
+    tenderId,
+    bidId,
+    memberId,
+  );
+}
+
+export async function downloadTenderTechnicalBid(handle: string, tenderId: string, bidId: string) {
+  return downloadTenderTechnicalBidResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestTenderTechnicalBid: async (accessToken, tender, bid) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(tender)}/bids/${encodeURIComponent(bid)}/technical-document`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
+    },
+    tenderId,
+    bidId,
   );
 }
 
@@ -1102,6 +1551,21 @@ export async function myTenderEvaluations(handle: string) {
     rotateSession,
     requestMyTenderEvaluations: async (accessToken) =>
       fetch(new URL("/api/v1/tenders/my-evaluation-tenders", required("IDENTITY_API_BASE_URL")), {
+        method: "GET",
+        cache: "no-store",
+        redirect: "error",
+        headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+      }),
+  });
+}
+
+export async function myTenderTechnicalReviews(handle: string) {
+  return loadMyTenderEvaluations(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestMyTenderEvaluations: async (accessToken) =>
+      fetch(new URL("/api/v1/tenders/my-technical-review-tenders", required("IDENTITY_API_BASE_URL")), {
         method: "GET",
         cache: "no-store",
         redirect: "error",
@@ -1902,6 +2366,309 @@ export async function siteInspectionQueue(handle: string, contractId: string) {
   );
 }
 
+const SITE_TEAM_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export type SiteTeamChange = {
+  id: string;
+  member_id: string;
+  team_version: number;
+  name: string;
+  role: string;
+  cv_file_version_id: string;
+  cv_version: number;
+  change_type: "addition" | "replacement";
+  replaces_member_id: string | null;
+  reason: string;
+  state: string;
+  created_at: string;
+  approval_id: string | null;
+  approval_version: number | null;
+  decision: string | null;
+  review_reason: string | null;
+  reviewed_at: string | null;
+};
+
+export type SiteTeamRosterMember = {
+  member_id: string;
+  team_version: number;
+  name: string;
+  role: string;
+  qualification: string | null;
+  professional_body: string | null;
+  registration_no: string | null;
+  years_experience: number | null;
+  project_experience: Array<{
+    project: string;
+    scope: string;
+    role: string;
+    completed_year: number;
+  }>;
+};
+
+async function siteTeamRequest(handle: string, path: string, init: RequestInit = {}) {
+  let credentials = await getSessionCredentials(handle);
+  if (!credentials) return { status: "unauthenticated" as const };
+  const send = (token: string) =>
+    fetch(new URL(path, required("IDENTITY_API_BASE_URL")), {
+      ...init,
+      cache: "no-store",
+      redirect: "error",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}`, ...init.headers },
+    });
+  let response: Response;
+  try {
+    response = await send(credentials.access_token);
+  } catch {
+    return { status: "unavailable" as const };
+  }
+  if (response.status === 401) {
+    const refreshed = await refreshTokens(credentials.refresh_token);
+    if (!refreshed || !(await rotateSession(handle, credentials.refresh_token, refreshed)))
+      return { status: "unauthenticated" as const };
+    credentials = { ...credentials, ...refreshed };
+    try {
+      response = await send(credentials.access_token);
+    } catch {
+      return { status: "unavailable" as const };
+    }
+  }
+  if (response.status === 401) return { status: "unauthenticated" as const };
+  if (response.status === 403) return { status: "denied" as const };
+  if (response.status === 404) return { status: "inaccessible" as const };
+  if (response.status === 409) return { status: "conflict" as const };
+  if (response.status === 422) return { status: "invalid" as const };
+  if (!response.ok) return { status: "unavailable" as const };
+  try {
+    return { status: "ready" as const, body: (await response.json()) as Record<string, unknown> };
+  } catch {
+    return { status: "unavailable" as const };
+  }
+}
+
+export async function siteTeamContractSummary(handle: string, contractId: string) {
+  if (!SITE_TEAM_UUID.test(contractId)) return { status: "inaccessible" as const };
+  const result = await siteTeamRequest(handle, `/api/v1/contracts/${encodeURIComponent(contractId)}`);
+  if (result.status !== "ready") return result;
+  const data = result.body.data as
+    | {
+        contract_id?: unknown;
+        business_version?: unknown;
+        state?: unknown;
+        programme_status?: unknown;
+        site_activation?: unknown;
+      }
+    | undefined;
+  if (
+    data?.contract_id !== contractId ||
+    !Number.isSafeInteger(data.business_version) ||
+    typeof data.state !== "string" ||
+    typeof data.programme_status !== "string" ||
+    typeof data.site_activation !== "string"
+  )
+    return { status: "unavailable" as const };
+
+  return {
+    status: "ready" as const,
+    contract: {
+      id: data.contract_id,
+      businessVersion: data.business_version as number,
+    },
+  };
+}
+
+export async function siteTeamChanges(handle: string, contractId: string) {
+  if (!SITE_TEAM_UUID.test(contractId)) return { status: "inaccessible" as const };
+  const result = await siteTeamRequest(handle, `/api/v1/contracts/${encodeURIComponent(contractId)}/site/team-changes`);
+  if (result.status !== "ready") return result;
+  const data = result.body.data as
+    | { items?: unknown; current_team?: unknown; capabilities?: { can_request?: unknown; can_review?: unknown } }
+    | undefined;
+  const items = data?.items;
+  const currentTeam = data?.current_team;
+  if (
+    !Array.isArray(items) ||
+    !items.every((item) => item && typeof item === "object" && SITE_TEAM_UUID.test((item as SiteTeamChange).id))
+  )
+    return { status: "unavailable" as const };
+  if (
+    !Array.isArray(currentTeam) ||
+    !currentTeam.every((item) => {
+      if (!item || typeof item !== "object") return false;
+      const member = item as SiteTeamRosterMember;
+      return (
+        SITE_TEAM_UUID.test(member.member_id) &&
+        Number.isSafeInteger(member.team_version) &&
+        typeof member.name === "string" &&
+        typeof member.role === "string" &&
+        (member.qualification === null || typeof member.qualification === "string") &&
+        (member.professional_body === null || typeof member.professional_body === "string") &&
+        (member.registration_no === null || typeof member.registration_no === "string") &&
+        (member.years_experience === null || Number.isSafeInteger(member.years_experience)) &&
+        Array.isArray(member.project_experience) &&
+        member.project_experience.every(
+          (experience) =>
+            experience &&
+            typeof experience.project === "string" &&
+            typeof experience.scope === "string" &&
+            typeof experience.role === "string" &&
+            Number.isSafeInteger(experience.completed_year),
+        )
+      );
+    })
+  )
+    return { status: "unavailable" as const };
+  if (typeof data?.capabilities?.can_request !== "boolean" || typeof data.capabilities.can_review !== "boolean")
+    return { status: "unavailable" as const };
+  return {
+    status: "ready" as const,
+    items: items as SiteTeamChange[],
+    currentTeam: currentTeam as SiteTeamRosterMember[],
+    capabilities: { canRequest: data.capabilities.can_request, canReview: data.capabilities.can_review },
+  };
+}
+
+export async function downloadSiteTeamCv(handle: string, contractId: string, changeId: string) {
+  if (!SITE_TEAM_UUID.test(contractId) || !SITE_TEAM_UUID.test(changeId)) return { status: "inaccessible" as const };
+  let credentials = await getSessionCredentials(handle);
+  if (!credentials) return { status: "unauthenticated" as const };
+  const url = new URL(
+    `/api/v1/contracts/${encodeURIComponent(contractId)}/site/team-changes/${encodeURIComponent(changeId)}/cv`,
+    required("IDENTITY_API_BASE_URL"),
+  );
+  const send = (token: string) =>
+    fetch(url, { method: "GET", cache: "no-store", redirect: "error", headers: { Authorization: `Bearer ${token}` } });
+  let response: Response;
+  try {
+    response = await send(credentials.access_token);
+  } catch {
+    return { status: "unavailable" as const };
+  }
+  if (response.status === 401) {
+    const refreshed = await refreshTokens(credentials.refresh_token);
+    if (!refreshed || !(await rotateSession(handle, credentials.refresh_token, refreshed)))
+      return { status: "unauthenticated" as const };
+    credentials = { ...credentials, ...refreshed };
+    try {
+      response = await send(credentials.access_token);
+    } catch {
+      return { status: "unavailable" as const };
+    }
+  }
+  if (response.status === 401) return { status: "unauthenticated" as const };
+  if (response.status === 403) return { status: "denied" as const };
+  if (response.status === 404) return { status: "inaccessible" as const };
+  if (!response.ok) return { status: "unavailable" as const };
+  return {
+    status: "ready" as const,
+    bytes: await response.arrayBuffer(),
+    contentDisposition: response.headers.get("content-disposition") ?? "attachment; filename=team-cv",
+    contentType: response.headers.get("content-type") ?? "application/octet-stream",
+  };
+}
+
+export async function uploadSiteTeamMemberCv(
+  handle: string,
+  input: { contractId: string; memberId: string; teamVersion: number; commandId: string; file: File },
+) {
+  if (
+    !SITE_TEAM_UUID.test(input.contractId) ||
+    !SITE_TEAM_UUID.test(input.memberId) ||
+    !SITE_TEAM_UUID.test(input.commandId) ||
+    !Number.isSafeInteger(input.teamVersion) ||
+    input.teamVersion < 1
+  )
+    return { status: "invalid" as const };
+  const form = new FormData();
+  form.set("team_version", String(input.teamVersion));
+  form.set("file", input.file);
+  const result = await siteTeamRequest(
+    handle,
+    `/api/v1/contracts/${encodeURIComponent(input.contractId)}/site/team-members/${encodeURIComponent(input.memberId)}/cv`,
+    { method: "POST", headers: { "Idempotency-Key": input.commandId }, body: form },
+  );
+  if (result.status !== "ready") return result;
+  return { status: "uploaded" as const, data: result.body.data };
+}
+
+export async function requestSiteTeamChange(
+  handle: string,
+  input: {
+    contractId: string;
+    commandId: string;
+    memberId: string;
+    teamVersion: number;
+    name: string;
+    role: string;
+    cvFileVersionId: string;
+    cvVersion: number;
+    reason: string;
+    changeType: "addition" | "replacement";
+    replacesMemberId: string | null;
+  },
+) {
+  for (const id of [input.contractId, input.commandId, input.memberId, input.cvFileVersionId])
+    if (!SITE_TEAM_UUID.test(id)) return { status: "invalid" as const };
+  if (
+    !["addition", "replacement"].includes(input.changeType) ||
+    (input.changeType === "addition" && input.replacesMemberId !== null) ||
+    (input.changeType === "replacement" &&
+      (!input.replacesMemberId ||
+        !SITE_TEAM_UUID.test(input.replacesMemberId) ||
+        input.replacesMemberId === input.memberId))
+  )
+    return { status: "invalid" as const };
+  const body = {
+    member_id: input.memberId,
+    team_version: input.teamVersion,
+    name: input.name,
+    role: input.role,
+    cv_file_version_id: input.cvFileVersionId,
+    cv_version: input.cvVersion,
+    change_type: input.changeType,
+    replaces_member_id: input.replacesMemberId,
+    reason: input.reason,
+  };
+  const result = await siteTeamRequest(
+    handle,
+    `/api/v1/contracts/${encodeURIComponent(input.contractId)}/site/team-changes`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": input.commandId },
+      body: JSON.stringify(body),
+    },
+  );
+  return result.status === "ready" ? { status: "created" as const } : result;
+}
+
+export async function reviewSiteTeamChange(
+  handle: string,
+  input: {
+    changeId: string;
+    commandId: string;
+    teamVersion: number;
+    cvVersion: number;
+    decision: "approved" | "rejected";
+    reason: string;
+  },
+) {
+  if (!SITE_TEAM_UUID.test(input.changeId) || !SITE_TEAM_UUID.test(input.commandId))
+    return { status: "invalid" as const };
+  const result = await siteTeamRequest(
+    handle,
+    `/api/v1/site/team-changes/${encodeURIComponent(input.changeId)}/commands:review`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": input.commandId },
+      body: JSON.stringify({
+        team_version: input.teamVersion,
+        cv_version: input.cvVersion,
+        decision: input.decision,
+        reason: input.reason,
+      }),
+    },
+  );
+  return result.status === "ready" ? { status: "recorded" as const } : result;
+}
+
 export async function mySiteInspectionRequests(handle: string, contractId: string) {
   return loadMySiteInspectionRequests(
     handle,
@@ -1963,6 +2730,31 @@ export async function siteContractorDrawingOptions(handle: string, contractId: s
         fetch(
           new URL(
             `/api/v1/contracts/${encodeURIComponent(id)}/site/contractor-drawing-options`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+  );
+}
+
+export async function siteContractorDrawingHistory(handle: string, contractId: string) {
+  return loadSiteContractorDrawingHistory(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteContractorDrawingHistory: (token: string, id: string) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(id)}/site/contractor-drawing-history`,
             required("IDENTITY_API_BASE_URL"),
           ),
           {
@@ -2468,6 +3260,171 @@ export async function siteNcrs(handle: string, contractId: string) {
         }),
     },
     contractId,
+  );
+}
+
+export async function siteDailyProgressReports(handle: string, contractId: string) {
+  return loadSiteDailyProgressReports(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestDailyReports: (token: string, id: string) =>
+        fetch(
+          new URL(`/api/v1/contracts/${encodeURIComponent(id)}/site/daily-reports`, required("IDENTITY_API_BASE_URL")),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+  );
+}
+
+export async function siteNotifications(handle: string, contractId: string) {
+  return loadSiteNotificationsResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteNotifications: (token, value) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(value)}/site/notifications`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+  );
+}
+
+export async function siteNotificationStream(handle: string, contractId: string): Promise<Response | null> {
+  const result = await openSiteNotificationStream(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteNotificationStream: (token, contract) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(contract)}/site/notifications/stream`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "text/event-stream", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+  );
+  return result.status === "response" && result.response.ok && result.response.body ? result.response : null;
+}
+
+export async function markSiteNotificationRead(handle: string, contractId: string, notificationId: string) {
+  return markSiteNotificationReadResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestMarkSiteNotificationRead: (token, contract, notification) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(contract)}/site/notifications/${encodeURIComponent(notification)}/commands:read`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: "{}",
+          },
+        ),
+    },
+    contractId,
+    notificationId,
+  );
+}
+
+export async function markAllSiteNotificationsRead(handle: string, contractId: string) {
+  return markAllSiteNotificationsReadResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestMarkAllSiteNotificationsRead: (token, contract) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(contract)}/site/notifications/commands:read-all`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: "{}",
+          },
+        ),
+    },
+    contractId,
+  );
+}
+
+export async function updateSiteNotificationPreferences(handle: string, contractId: string, mutedCategories: string[]) {
+  return updateSiteNotificationPreferencesResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestUpdateSiteNotificationPreferences: (token, contract, categories) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(contract)}/site/notification-preferences`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "PUT",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ mutedCategories: categories }),
+          },
+        ),
+    },
+    contractId,
+    mutedCategories,
   );
 }
 
@@ -3797,6 +4754,82 @@ export async function siteInspection(
   );
 }
 
+export async function siteGradeDisputeContext(
+  handle: string,
+  input: { projectId: string; contractId: string; inspectionId: string },
+) {
+  return loadSiteGradeDisputeContext(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteGradeDisputeContext: (token: string, value: typeof input) =>
+        fetch(
+          new URL(
+            `/api/v1/site/inspection-requests/${encodeURIComponent(value.inspectionId)}/dispute-context?projectId=${encodeURIComponent(value.projectId)}&contractId=${encodeURIComponent(value.contractId)}`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function disputeSiteInspectionGrade(
+  handle: string,
+  input: {
+    contractId: string;
+    inspectionId: string;
+    commandId: string;
+    target: { recordType: "inspection-request"; recordId: string; businessVersion: number };
+    originalDecisionRef: { recordType: "inspection-grade"; recordId: string; businessVersion: number };
+    reason: string;
+    evidenceFileVersionIds: string[];
+  },
+) {
+  return disputeSiteInspectionGradeCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteGradeDispute: (token: string, value: typeof input) =>
+        fetch(
+          new URL(
+            `/api/v1/site/inspection-requests/${encodeURIComponent(value.inspectionId)}/commands:dispute-grade`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+              "Idempotency-Key": value.commandId,
+            },
+            body: JSON.stringify({
+              target: value.target,
+              contractId: value.contractId,
+              originalDecisionRef: value.originalDecisionRef,
+              reason: value.reason,
+              evidenceFileVersionIds: value.evidenceFileVersionIds,
+            }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
 export async function downloadSiteInspectionEvidence(
   handle: string,
   contractId: string,
@@ -3825,6 +4858,38 @@ export async function downloadSiteInspectionEvidence(
     },
     contractId,
     inspectionId,
+    fileVersionId,
+  );
+}
+
+export async function downloadDailyProgressReportPhoto(
+  handle: string,
+  contractId: string,
+  reportId: string,
+  fileVersionId: string,
+) {
+  return downloadDailyProgressReportPhotoResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestDailyProgressReportPhoto: (token, contract, report, version) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(contract)}/site/daily-reports/${encodeURIComponent(report)}/photos/${encodeURIComponent(version)}`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/octet-stream", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+    reportId,
     fileVersionId,
   );
 }

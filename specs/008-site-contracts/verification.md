@@ -1,5 +1,23 @@
 # Site fresh verification and integration handoff
 
+## SITE-EVIDENCE-AND-DRAWING-HISTORY-01 — evidence previews and Contractor drawing history (2026-11-02; local)
+
+- Extended SiteEvidencePreview to RFI question/answer attachments, daily-report photos, and completed meeting-action evidence using existing protected BFF routes only. No new file-download route was created.
+- Added a read-only Contractor drawing-series history for exact prior rejected/revise-and-resubmit decisions, including consumed parents, scoped server-side to the current Contractor, active Site-ready Contract, completed handover, and current discipline authority. No mutation or legal/signature meaning was added.
+- apps/api: php artisan test --filter=test_contractor_drawing_history_lists_consumed_negative_reviews_with_exact_versions_and_never_mutates — 1 test / 14 assertions passed.
+- apps/web: node --test scripts/site-contractor-drawing.test.mjs scripts/site-evidence-history-previews.test.mjs scripts/site-evidence-preview.test.mjs scripts/site-meeting-minutes-routes.test.mjs scripts/site-period-report.test.mjs — 18/18 passed; npm run typecheck and npm run build passed.
+- contracts: node --test scripts/validate-site.test.mjs scripts/lint-openapi.test.mjs — 41/41 passed; node scripts/validate-site.mjs and npm run lint:openapi passed.
+- Changed-file Biome (13 Web files), changed-file Pint, focused PHPStan (0 errors), and git diff --check passed. Fresh independent review passed and fixed two presentation issues; affected checks passed after the fixes.
+- contracts npm run validate remains failed on four PL-01 evidence coverage references (stale accepted revision and three stale/fabricated API operation references); these PL-01 files are unchanged from base. No authenticated browser walkthrough was performed. Seaf review and aggregate Site acceptance remain pending.
+
+## SITE-EVIDENCE-PREVIEW-01 — protected Site evidence previews (2026-11-01; local, owner review pending)
+
+- Added client-side previews to authorized Site inspection and NCR surfaces, reusing existing session-bound protected evidence routes. The viewer accepts only signature-verified PDF/JPEG/PNG/WebP, requires same-origin responses with `application/octet-stream`, `nosniff` and `no-store`, limits streamed bytes to 20 MiB, and revokes object URLs on close and unmount. Unsupported and oversized files keep an open/download fallback.
+- English and Arabic strings use the dashboard locale dictionaries. No API contract, authorization rule, or protected route changed.
+- `node --test scripts/site-evidence-preview.test.mjs` — 4 passed. Changed-file Biome, `npm run typecheck`, `npm run build`, and `git diff --check` passed.
+- A fresh independent verification worker reviewed the diff and focused checks; PASS with no confirmed issues or fixes. No authenticated runtime/browser walkthrough was performed.
+- Seaf review and aggregate Site acceptance remain open. Existing Grade C/D decision evidence remains ID-only because this slice found no protected download route for those decision-photo pins. No story is marked Done.
+
 ## 2026-10-28 Site records coverage refresh (local; owner review pending)
 
 - Re-ran the current MySQL Site suites on DBngin: `SiteRfiTest.php`, `MeetingMinutesWorkflowTest.php`, and `DailyProgressReportTest.php` — **33 tests / 284 assertions passed**. A focused `ExecutionAppointmentLookupTest.php` daily-report subset passed **9 tests / 78 assertions**.
@@ -472,3 +490,12 @@ This is local implementation evidence only. It does not mark `SITE-DRAWING-COMMA
 - The Site grade form now uses the existing theme-managed `Input`, `Label`, `Select`, and `Textarea` components. This keeps the accepted quantity workflow on the shared dashboard system and avoids another set of native input styles.
 - `node --test scripts/site-dashboard-routes.test.mjs`: passed `19/19`. The focused Site inspection projection test passed; changed-file Biome, `npm run typecheck`, and `npm run build` passed. `git diff --check` passed.
 - No API authorization or quantity rule changed in this UI-only follow-up. Site browser walkthrough and story-level acceptance remain open.
+## SITE-IR-HISTORY-CHAIN-01 — exact inspection correction history (2026-11-01; local verification, pending owner review)
+
+- Added an authorization-scoped, read-only history projection for the exact linked inspection chain. It includes immutable request/decision/quantity refs, current business versions, Grade C reasons and evidence IDs, supported Grade A/B outcomes, and linked Grade D state/results. The client does not choose chain membership; missing, cyclic, malformed, stale, cross-Contract, or inconsistent predecessor/follow-up links fail closed.
+- The inspection detail renders the ordered chain in English and Arabic and links only to records in the returned authorized chain. No workflow, authority, grade, dispute, quantity, payment, email, or deployment behavior changed.
+- **Focused API:** `php artisan test --filter='test_scoped_inspection_read_'` — passed, 3 tests / 42 assertions.
+- **Web:** `node --test scripts/dashboard-data.test.mjs` — 121 passed; `node --test scripts/site-dashboard-routes.test.mjs` — 20 passed; focused Biome, `npm run typecheck`, and `npm run build` passed.
+- **Contracts/API quality:** `node scripts/lint-openapi.mjs` — all 9 documents validated (existing warnings: health 4xx, unused Tender component, Node 20 deprecation); focused Site fixture tests — 40/40; Pint passed; focused PHPStan reported 0 errors; `git diff --check` passed.
+- **Independent review:** PASS against base `88e97dedfd47c690b7c8ae530af19cd8b587fc32`. The reviewer added regressions and fixed two confirmed issues: history now includes later Grade A/B and Grade D outcomes, and a correction predecessor must still have `correction-required` state. Final focused API result includes those fixes.
+- **Limits:** no full API/contract suite or signed-in browser walkthrough was run in this slice. Existing unrelated OpenAPI warnings remain. Seaf review and aggregate Site acceptance remain open; no story is marked Done.

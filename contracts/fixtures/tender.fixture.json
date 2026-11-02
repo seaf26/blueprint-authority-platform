@@ -1134,18 +1134,14 @@
             "recordType": "tender.bid",
             "recordId": "42000000-0000-0000-0000-000000000002",
             "businessVersion": 1
-          },
-          "disclosedAmount": "125000.00",
-          "currency": "EGP"
+          }
         },
         {
           "bidRef": {
             "recordType": "tender.bid",
             "recordId": "42000000-0000-0000-0000-000000000183",
             "businessVersion": 1
-          },
-          "disclosedAmount": "130000.00",
-          "currency": "EGP"
+          }
         }
       ],
       "excludedBidRefs": [],
@@ -1183,9 +1179,7 @@
             "businessVersion": 2
           },
           "technicalStatus": "Pass",
-          "rank": 1,
-          "evaluatedAmount": "125000.00",
-          "currency": "EGP"
+          "rank": 1
         }
       ],
       "committeeDecisionRef": {
@@ -1252,10 +1246,6 @@
         "businessVersion": 2
       },
       "sectionNumber": "S1",
-      "contractValue": {
-        "amount": "125000.00",
-        "currency": "EGP"
-      },
       "addendumNumbers": [
         1
       ],
@@ -2202,10 +2192,6 @@
         "businessVersion": 2
       },
       "sectionNumber": "S1",
-      "contractValue": {
-        "amount": "125000.00",
-        "currency": "EGP"
-      },
       "addendumNumbers": [
         1
       ],
@@ -5354,6 +5340,7 @@
   "unresolvedDependencies": [
     "Production encryption and key management are not proved by this contract.",
     "Signature protocol and Egyptian legal effect require review.",
-    "Quarantined invitation/deadline/cancellation/re-tender policies require an approved decision before implementation."
+    "Quarantined invitation/deadline/cancellation/re-tender policies require an approved decision before implementation.",
+    "Price comparison, recommendation values, award values and financial review remain deferred; no price fields or operational price routes are defined."
   ]
 }

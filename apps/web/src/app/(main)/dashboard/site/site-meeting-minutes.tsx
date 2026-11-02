@@ -10,6 +10,9 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+
+import { SiteEvidencePreview } from "./site-evidence-preview";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const list = (value: string) =>
@@ -64,10 +67,19 @@ function parseActions(value: string) {
   });
 }
 
-export function SiteMeetingMinutes() {
+function formatDate(value: string, locale: DashboardLocale, withTime = true) {
+  const options = withTime
+    ? ({ dateStyle: "medium", timeStyle: "short" } as const)
+    : ({ dateStyle: "medium" } as const);
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", options).format(new Date(value));
+}
+
+export function SiteMeetingMinutes({ locale }: { locale: DashboardLocale }) {
   const search = useSearchParams();
   const contractId = search.get("contractId") ?? "";
   const meetingMinutesId = search.get("meetingMinutesId") ?? "";
+  const copy = dashboardMessages[locale].siteMeetingMinutes;
+  const previewCopy = dashboardMessages[locale].siteInspection;
   const [minutes, setMinutes] = useState<Minutes | null>(null);
   const [history, setHistory] = useState<HistoryMinutes[]>([]);
   const [meetingType, setMeetingType] = useState("");
@@ -116,12 +128,8 @@ export function SiteMeetingMinutes() {
       return;
     }
     setMinutes(null);
-    setMessage(
-      response.status === 404
-        ? "This meeting record is unavailable in the current Contract scope."
-        : "The meeting record could not be loaded.",
-    );
-  }, [contractId, meetingMinutesId, recordPath]);
+    setMessage(response.status === 404 ? copy.recordUnavailable : copy.recordLoadFailed);
+  }, [contractId, meetingMinutesId, recordPath, copy]);
 
   useEffect(() => {
     void load();
@@ -146,7 +154,7 @@ export function SiteMeetingMinutes() {
         (action) => action.title && UUID.test(action.ownerAccountId) && /^\d{4}-\d{2}-\d{2}$/.test(action.dueDate),
       )
     ) {
-      setMessage("Enter complete exact IDs and action lines in the documented format.");
+      setMessage(copy.invalid);
       return;
     }
     setBusy(true);
@@ -183,15 +191,11 @@ export function SiteMeetingMinutes() {
     });
     setBusy(false);
     if (response.ok) {
-      setMessage(sourceId ? "Linked immutable follow-up issued." : "Meeting minutes issued as an immutable record.");
+      setMessage(sourceId ? copy.followUpIssued : copy.issued);
       void loadHistory();
       return;
     }
-    setMessage(
-      response.status === 403
-        ? "The current account cannot issue this record."
-        : "The minutes were not confirmed. Retry only after reviewing the current Contract scope.",
-    );
+    setMessage(response.status === 403 ? copy.issueForbidden : copy.issueFailed);
   }
 
   async function upload(action: Action) {
@@ -215,14 +219,10 @@ export function SiteMeetingMinutes() {
         ...current,
         [action.ref.recordId]: [...(current[action.ref.recordId] ?? []), result.fileVersionId],
       }));
-      setMessage("Exact evidence was recorded. Complete the action when all required evidence is attached.");
+      setMessage(copy.evidenceRecorded);
       return;
     }
-    setMessage(
-      response.status === 403 || response.status === 404
-        ? "This action is unavailable to the current account."
-        : "Evidence was not confirmed. Keep the same file and retry.",
-    );
+    setMessage(response.status === 403 || response.status === 404 ? copy.actionUnavailable : copy.evidenceFailed);
   }
 
   async function complete(action: Action) {
@@ -245,68 +245,61 @@ export function SiteMeetingMinutes() {
     });
     setBusy(false);
     if (response.ok) {
-      setMessage("Action completion recorded with its exact evidence.");
+      setMessage(copy.completionRecorded);
       void load();
       return;
     }
-    setMessage(
-      response.status === 403 || response.status === 404
-        ? "Only the assigned current owner can complete this action."
-        : "Action completion was not confirmed. Review the record and retry.",
-    );
+    setMessage(response.status === 403 || response.status === 404 ? copy.ownerOnly : copy.completionFailed);
   }
 
   if (!UUID.test(contractId)) return null;
-  let issueLabel = "Issue meeting minutes";
-  if (followUp) issueLabel = "Issue follow-up";
-  if (busy) issueLabel = "Saving…";
+  let issueLabel: string = copy.issue;
+  if (followUp) issueLabel = copy.issueFollowUp;
+  if (busy) issueLabel = copy.saving;
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
       <Card>
         <CardHeader>
-          <CardTitle>Site meeting minutes</CardTitle>
-          <CardDescription>
-            Use exact Contract, account, and FileVersion IDs when issuing. Saved history returns only scoped meeting
-            summaries and exact meeting references.
-          </CardDescription>
+          <CardTitle>{copy.title}</CardTitle>
+          <CardDescription>{copy.description}</CardDescription>
         </CardHeader>
         <form className="flex flex-col gap-4 px-6 pb-6" onSubmit={issue}>
           <Label>
-            Meeting type
+            {copy.meetingType}
             <Input value={meetingType} onChange={(event) => setMeetingType(event.target.value)} required />
           </Label>
           <Label>
-            Meeting date
+            {copy.meetingDate}
             <Input type="date" value={meetingDate} onChange={(event) => setMeetingDate(event.target.value)} required />
           </Label>
           <Label>
-            Attendee account IDs (one per line)
+            {copy.attendees}
             <Textarea value={attendees} onChange={(event) => setAttendees(event.target.value)} required />
           </Label>
           <Label>
-            Agenda
+            {copy.agenda}
             <Textarea value={agenda} onChange={(event) => setAgenda(event.target.value)} required />
           </Label>
           <Label>
-            Decisions (one per line)
+            {copy.decisions}
             <Textarea value={decisions} onChange={(event) => setDecisions(event.target.value)} />
           </Label>
           <Label>
-            Actions — title | owner account UUID | due date (one per line)
+            {copy.actions}
             <Textarea value={actions} onChange={(event) => setActions(event.target.value)} />
           </Label>
           <Label>
-            Issued FileVersion IDs (one per line)
+            {copy.issuedFiles}
             <Textarea value={issuedFiles} onChange={(event) => setIssuedFiles(event.target.value)} />
           </Label>
           <Label>
-            Required signature account IDs (opaque references; no legal validity is asserted)
+            {copy.requiredSignatures}
             <Textarea value={requiredSignatures} onChange={(event) => setRequiredSignatures(event.target.value)} />
           </Label>
           {minutes ? (
             <Label className="flex items-center gap-2">
-              <Input type="checkbox" checked={followUp} onChange={(event) => setFollowUp(event.target.checked)} /> Issue
-              linked immutable follow-up to this loaded record
+              <Input type="checkbox" checked={followUp} onChange={(event) => setFollowUp(event.target.checked)} />{" "}
+              {copy.followUp}
             </Label>
           ) : null}
           <Button type="submit" disabled={busy}>
@@ -316,8 +309,8 @@ export function SiteMeetingMinutes() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Saved meeting history</CardTitle>
-          <CardDescription>Only meeting summaries visible in the current Contract scope are listed.</CardDescription>
+          <CardTitle>{copy.historyTitle}</CardTitle>
+          <CardDescription>{copy.historyDescription}</CardDescription>
         </CardHeader>
         <div className="flex flex-col gap-2 px-6 pb-6 text-sm">
           {history.length ? (
@@ -327,26 +320,34 @@ export function SiteMeetingMinutes() {
                 href={`/dashboard/site?contractId=${encodeURIComponent(contractId)}&meetingMinutesId=${encodeURIComponent(item.ref.recordId)}`}
                 key={item.ref.recordId}
               >
-                {item.meetingType} · {item.meetingDate} · issued {item.issuedAt}
+                {interpolate(copy.historyItem, {
+                  meetingType: item.meetingType,
+                  meetingDate: formatDate(item.meetingDate, locale, false),
+                  issuedAt: formatDate(item.issuedAt, locale),
+                })}
               </a>
             ))
           ) : (
-            <p className="text-muted-foreground">No saved meeting minutes are available in the current Contract scope.</p>
+            <p className="text-muted-foreground">{copy.historyEmpty}</p>
           )}
         </div>
       </Card>
       {minutes ? (
         <Card>
           <CardHeader>
-            <CardTitle>Issued meeting minutes</CardTitle>
+            <CardTitle>{copy.recordTitle}</CardTitle>
             <CardDescription>
-              {minutes.meetingType} · {minutes.meetingDate} · issued {minutes.issuedAt}
+              {interpolate(copy.recordItem, {
+                meetingType: minutes.meetingType,
+                meetingDate: formatDate(minutes.meetingDate, locale, false),
+                issuedAt: formatDate(minutes.issuedAt, locale),
+              })}
             </CardDescription>
           </CardHeader>
           <div className="flex flex-col gap-4 px-6 pb-6">
             <p>{minutes.agenda}</p>
             <div>
-              <p className="font-medium">Decisions</p>
+              <p className="font-medium">{copy.recordDecisions}</p>
               {minutes.decisions.map((decision) => (
                 <p className="text-muted-foreground text-sm" key={decision}>
                   {decision}
@@ -354,27 +355,41 @@ export function SiteMeetingMinutes() {
               ))}
             </div>
             <div>
-              <p className="font-medium">Action status</p>
+              <p className="font-medium">{copy.actionStatus}</p>
               {minutes.actions.map((action) => (
-                <div className="mt-3 rounded-md border p-3" key={action.ref.recordId}>
+                <div
+                  className="mt-3 rounded-md border p-3"
+                  key={action.ref.recordId}
+                  id={`site-meeting-action-${action.ref.recordId}`}
+                >
                   <p className="font-medium">{action.title}</p>
                   <p className="text-muted-foreground text-sm">
-                    Owner {action.ownerAccountId} · due {action.dueDate} · {action.state}
+                    {interpolate(copy.actionDetails, {
+                      ownerAccountId: action.ownerAccountId,
+                      dueDate: formatDate(action.dueDate, locale, false),
+                      state: copy[action.state],
+                    })}
                   </p>
                   {action.state === "completed" ? (
                     <div className="flex flex-col gap-1 text-sm">
                       <p className="text-muted-foreground">
-                        Completed {action.completedAt} with {action.completionEvidenceFileVersionIds.length} evidence
-                        version(s).
+                        {interpolate(copy.completionDetails, {
+                          completedAt: action.completedAt ? formatDate(action.completedAt, locale) : "—",
+                          count: action.completionEvidenceFileVersionIds.length,
+                        })}
                       </p>
                       {action.completionEvidenceFileVersionIds.map((fileVersionId, index) => (
-                        <a
-                          className="text-primary underline-offset-4 hover:underline"
+                        <SiteEvidencePreview
+                          closeLabel={previewCopy.closePreview}
+                          downloadLabel={previewCopy.openOrDownloadFile}
+                          failedLabel={previewCopy.previewFailed}
                           href={`/api/contracts/${encodeURIComponent(minutes.contractId)}/site-meeting-minutes/${encodeURIComponent(minutes.ref.recordId)}/actions/${encodeURIComponent(action.ref.recordId)}/evidence/${encodeURIComponent(fileVersionId)}`}
                           key={fileVersionId}
-                        >
-                          Download completion evidence {index + 1}
-                        </a>
+                          label={previewCopy.evidenceFor.replace("{number}", String(index + 1))}
+                          loadingLabel={previewCopy.previewLoading}
+                          previewLabel={previewCopy.previewFile}
+                          unsupportedLabel={previewCopy.previewUnsupported}
+                        />
                       ))}
                     </div>
                   ) : (
@@ -393,7 +408,7 @@ export function SiteMeetingMinutes() {
                         disabled={busy || !files[action.ref.recordId]}
                         onClick={() => void upload(action)}
                       >
-                        Upload exact evidence
+                        {copy.uploadEvidence}
                       </Button>
                       <Button
                         type="button"
@@ -401,7 +416,7 @@ export function SiteMeetingMinutes() {
                         disabled={busy || !evidence[action.ref.recordId]?.length}
                         onClick={() => void complete(action)}
                       >
-                        Record completion
+                        {copy.recordCompletion}
                       </Button>
                     </div>
                   )}

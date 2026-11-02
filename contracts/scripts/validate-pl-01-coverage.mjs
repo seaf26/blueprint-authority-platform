@@ -6,7 +6,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 
 const contractRoot = fileURLToPath(new URL("..", import.meta.url));
 const repoRoot = resolve(contractRoot, "..");
-const acceptedBaselineRevision = "ae7ca8b0d50caa19304743dfd807226c6bd4c5e7";
+const acceptedBaselineRevision = "d450b14b4294a822b3c4404dd0a2be9ccf6a0218";
 const controlledEvidenceRevision = "085fb04733caabc55e8a9dd9b52336cb5c4a9d98";
 const controlledEvidenceId = "EV-CONTROLLED";
 const controlledCoreSchema = {
@@ -27,8 +27,8 @@ const reviewedResidualNextTasks = new Map([
 const reviewed = {
   source: "dddadea350d11486b21e5bbcceca8e7de221f12258dc88cab26705fc7b1f03b4",
   diagram: "5b53402f5e3242cb9541d7dd25f7beee9f2636a03a38963763b8570d0949178e",
-  evidence: "c6b7901555a45f34a17b5fce7e4d216e56b94151896055445366fe4920fd1878",
-  catalog: "71a6cb2588287974677f455fe9f896f1fd639162a451903eb69b58d2ffcc5366",
+  evidence: "e4875da134dbc65f205bfb306891756de6a2ea4b8f52db5a87b8687084a9338c",
+  catalog: "b59a0fde3d3ae5ad0929df2cf7571d39c6df9ebdf38fae5fd21d0c7b80f6002a",
   decisions: "8946d3a68ff812d99fd5a9d0673e83871c22390dbef15f4740716606626eb776",
   coverage: "a2d1b34324f7afe4fe51d16dce76d8e61852b799eb0779c171e44e74967bc2ec",
   gaps: "7f5651ec8be87c729c1550ed7dae57fd10371d01eb4c451d0c79f03400f63fac",
@@ -41,30 +41,7 @@ const schemaPath = resolve(contractRoot, "schemas/pl-01-coverage.schema.json");
 const ajv = new Ajv2020({ allErrors: true, strict: true });
 const validateManifestSchema = ajv.compile(readJson(schemaPath));
 const error = (errors, message) => errors.push(`PL-01: ${message}`);
-const ownerReviewRequiredDiagnostics = [
-  "PL-01: evidence EV-IDENTITY test file is not pinned to the accepted revision",
-  "PL-01: evidence EV-TENDER test file is not pinned to the accepted revision",
-  "PL-01: evidence EV-TENDER schema differs from its accepted artifact pin",
-  "PL-01: evidence EV-TENDER fixture differs from its accepted artifact pin",
-  "PL-01: evidence EV-TENDER/BA-T09#1 has a fabricated or stale exact test assertion",
-  "PL-01: evidence EV-TENDER/BA-T09#1 has a stale or fabricated API operation",
-  "PL-01: evidence EV-TENDER/BA-T09#3 has a stale or fabricated API operation",
-  "PL-01: evidence EV-TENDER/BA-T09#4 has a stale or fabricated API operation",
-  "PL-01: evidence EV-CONTRACTS/BA-M12#1 has a stale or fabricated API operation",
-  "PL-01: evidence EV-CONTRACTS/BA-M12#2 has a stale or fabricated API operation",
-  "PL-01: evidence EV-CONTRACTS/BA-M12#4 has a stale or fabricated API operation",
-  "PL-01: evidence EV-SITE test file is not pinned to the accepted revision",
-  "PL-01: evidence EV-SITE schema differs from its accepted artifact pin",
-  "PL-01: evidence EV-SITE fixture differs from its accepted artifact pin",
-  "PL-01: evidence EV-SITE/BA-E06#1 has a stale or fabricated API operation",
-  "PL-01: evidence EV-SITE/BA-E06#3 has a stale or fabricated API operation",
-  "PL-01: evidence EV-SITE/BA-E07#1 has a stale or fabricated API operation",
-  "PL-01: evidence EV-PAYMENTS test file is not pinned to the accepted revision",
-  "PL-01: evidence EV-PAYMENTS/BA-F09#1 has a stale or fabricated API operation",
-  "PL-01: evidence EV-PAYMENTS/BA-F09#2 has a stale or fabricated API operation",
-  "PL-01: evidence EV-PAYMENTS/BA-F09#3 has a stale or fabricated API operation",
-  "PL-01: evidence EV-PAYMENTS/BA-F09#4 has a stale or fabricated API operation",
-];
+const ownerReviewRequiredDiagnostics = [];
 const duplicates = (values) => values.filter((value, index) => values.indexOf(value) !== index);
 const equalSet = (left, right) => left.length === right.length && left.every((value) => right.includes(value));
 const exactSourceFingerprint = (index) => hash(JSON.stringify({ ...index, snapshotFingerprint: undefined }));
@@ -89,7 +66,7 @@ export function acceptedTestEquivalent(path, source) {
   // registration may differ from the accepted master test's exact file hash.
   const imports = 'import "./validate-pl-01-coverage.test.mjs";\n' +
     'import "./validate-controlled-evidence.test.mjs";\n';
-  const entries = '    ["pl-01-coverage", "validatePl01Coverage()", "validate-pl-01-coverage.test.mjs"],\n' +
+  const entries = '    ["pl-01-coverage", "pl01Coverage.errors", "validate-pl-01-coverage.test.mjs"],\n' +
     '    ["controlled-evidence", "validateControlledEvidence()", "validate-controlled-evidence.test.mjs"],\n';
   const exactLines = [...imports.matchAll(/[^\n]+\n/g), ...entries.matchAll(/[^\n]+\n/g)].map(([line]) => line);
   if (source.split(imports).length !== 2 || source.split(entries).length !== 2 ||

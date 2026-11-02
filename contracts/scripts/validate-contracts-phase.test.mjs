@@ -28,6 +28,31 @@ test("contracts phase exposes a deterministic validator", async () => {
   assert.equal(typeof validator.validateContractsPhase, "function");
 });
 
+test("deferred Tender award handoff is not an active Contracts API schema", () => {
+  const contractSchema = JSON.parse(readFileSync(new URL("../schemas/contracts-phase-contracts.schema.json", import.meta.url), "utf8"));
+  const handoffSchema = contractSchema.$defs.TenderAwardHandoff;
+  const openApi = readFileSync(new URL("../openapi/phases/contracts-phase.yaml", import.meta.url), "utf8");
+
+  assert.ok(handoffSchema);
+  assert.equal(handoffSchema.properties.base_value_minor, undefined);
+  assert.equal(handoffSchema.required.includes("base_value_minor"), false);
+  assert.doesNotMatch(openApi, /TenderAwardHandoff|tender-award-handoff/i);
+});
+
+test("Contracts fixture preserves exact Tender award and team references without replacing the base bid", () => {
+  assert.deepEqual(validateContractsPhase(), []);
+  for (const mutate of [
+    (f) => { f.facts.tenderAwardHandoffs[0].bidVersion += 1; },
+    (f) => { f.facts.tenderAwardHandoffs[0].packageVersion += 1; },
+    (f) => { f.facts.tenderAwardHandoffs[0].teamMembers[0].cvVersion += 1; },
+    (f) => { delete f.facts.tenderAwardHandoffs[0].alternativeId; },
+  ]) assert.notDeepEqual(errorsFor(mutate), []);
+  const base = fixture().facts.tenderAwardHandoffs[0];
+  assert.equal(base.optionType, "alternative");
+  assert.equal(base.bidVersion, base.baseBidVersion);
+  assert.equal(Object.hasOwn(base, "baseValueMinor"), false);
+});
+
 test("contracts phase accepts the supplied authoritative candidate", () => {
   assert.deepEqual(validateContractsPhase(), []);
 });

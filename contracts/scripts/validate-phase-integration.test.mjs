@@ -151,3 +151,12 @@ test("aggregate integration gate runs the Contracts phase validator", () => {
   const errors = validatePhaseIntegration({ overrideContractsSource: { fixtureId: null } });
   assert.match(errors.join("\n"), /integration\/contracts-phase:.*fixtureId/);
 });
+
+test("Tender to Contracts handoff preserves the exact awarded bid option and team evidence", () => {
+  for (const mutate of [
+    (f) => { f.contract.awardHandoff.bidRef.businessVersion += 1; },
+    (f) => { f.contract.awardHandoff.teamMembers[0].cvFileVersionId = "foreign-cv-version"; },
+  ]) {
+    assert.match(errorsFor(mutate).join("\n"), /integration\/contracts: exact awarded Tender bid and team handoff/);
+  }
+});

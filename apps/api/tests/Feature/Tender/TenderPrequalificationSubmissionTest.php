@@ -52,6 +52,7 @@ final class TenderPrequalificationSubmissionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['cache.stores.redis' => ['driver' => 'array', 'serialize' => false]]);
         Cache::forgetDriver('redis');
         Cache::store('redis')->flush();
         Company::query()->create(['id' => self::OWNER_COMPANY_ID, 'label' => 'Synthetic Owner', 'company_types' => ['Client'], 'status' => 'active', 'record_version' => 1]);

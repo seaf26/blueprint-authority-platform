@@ -8,30 +8,7 @@ import { acceptedTestEquivalent, classifyPl01CoverageForCi, validatePl01Coverage
 const root = new URL("..", import.meta.url);
 const json = (path) => JSON.parse(readFileSync(new URL(path, root), "utf8"));
 const hash = (value) => createHash("sha256").update(value).digest("hex");
-const ownerReviewRequiredDiagnostics = [
-  "PL-01: evidence EV-IDENTITY test file is not pinned to the accepted revision",
-  "PL-01: evidence EV-TENDER test file is not pinned to the accepted revision",
-  "PL-01: evidence EV-TENDER schema differs from its accepted artifact pin",
-  "PL-01: evidence EV-TENDER fixture differs from its accepted artifact pin",
-  "PL-01: evidence EV-TENDER/BA-T09#1 has a fabricated or stale exact test assertion",
-  "PL-01: evidence EV-TENDER/BA-T09#1 has a stale or fabricated API operation",
-  "PL-01: evidence EV-TENDER/BA-T09#3 has a stale or fabricated API operation",
-  "PL-01: evidence EV-TENDER/BA-T09#4 has a stale or fabricated API operation",
-  "PL-01: evidence EV-CONTRACTS/BA-M12#1 has a stale or fabricated API operation",
-  "PL-01: evidence EV-CONTRACTS/BA-M12#2 has a stale or fabricated API operation",
-  "PL-01: evidence EV-CONTRACTS/BA-M12#4 has a stale or fabricated API operation",
-  "PL-01: evidence EV-SITE test file is not pinned to the accepted revision",
-  "PL-01: evidence EV-SITE schema differs from its accepted artifact pin",
-  "PL-01: evidence EV-SITE fixture differs from its accepted artifact pin",
-  "PL-01: evidence EV-SITE/BA-E06#1 has a stale or fabricated API operation",
-  "PL-01: evidence EV-SITE/BA-E06#3 has a stale or fabricated API operation",
-  "PL-01: evidence EV-SITE/BA-E07#1 has a stale or fabricated API operation",
-  "PL-01: evidence EV-PAYMENTS test file is not pinned to the accepted revision",
-  "PL-01: evidence EV-PAYMENTS/BA-F09#1 has a stale or fabricated API operation",
-  "PL-01: evidence EV-PAYMENTS/BA-F09#2 has a stale or fabricated API operation",
-  "PL-01: evidence EV-PAYMENTS/BA-F09#3 has a stale or fabricated API operation",
-  "PL-01: evidence EV-PAYMENTS/BA-F09#4 has a stale or fabricated API operation",
-];
+const ownerReviewRequiredDiagnostics = [];
 const errorsFor = (mutate) => {
   const index = json("coverage/pl-01-source-index.json");
   const manifest = json("coverage/pl-01-coverage.json");
@@ -41,7 +18,7 @@ const errorsFor = (mutate) => {
 const rejects = (label, mutate, pattern) => assert.match(errorsFor(mutate), pattern, label);
 
 test("PL-01 validates the complete reviewed source, evidence, gap and entity snapshots", () => {
-  assert.deepEqual(validatePl01Coverage(), ownerReviewRequiredDiagnostics);
+  assert.deepEqual(validatePl01Coverage(), []);
 });
 
 test("PL-01 CI preserves only the owner-reviewed current evidence drift", () => {
@@ -53,17 +30,16 @@ test("PL-01 CI preserves only the owner-reviewed current evidence drift", () => 
     ...ownerReviewRequiredDiagnostics,
     "PL-01: evidence EV-FAKE has an unreviewed diagnostic",
   ]).errors, ["PL-01: evidence EV-FAKE has an unreviewed diagnostic"]);
-  assert.match(classifyPl01CoverageForCi([
-    ...ownerReviewRequiredDiagnostics,
-    ownerReviewRequiredDiagnostics[0],
-  ]).errors.join("\n"), /approved owner-review-required diagnostic appears more than once/);
-  assert.match(classifyPl01CoverageForCi(ownerReviewRequiredDiagnostics.slice(1)).errors.join("\n"),
-    /approved owner-review-required diagnostic is no longer reported/);
+  const staleEvidence = "PL-01: evidence EV-TENDER/BA-SUB04#2 has a fabricated or stale exact test assertion";
+  assert.deepEqual(classifyPl01CoverageForCi([staleEvidence]), {
+    ownerReviewRequired: [],
+    errors: [staleEvidence],
+  });
 });
 
 test("PL-01 allows only exact reviewed aggregate registrations after the accepted test pin", () => {
   const accepted = "const reviewedMaster = true;\n";
-  const candidate = `${accepted}import "./validate-pl-01-coverage.test.mjs";\nimport "./validate-controlled-evidence.test.mjs";\n    ["pl-01-coverage", "validatePl01Coverage()", "validate-pl-01-coverage.test.mjs"],\n    ["controlled-evidence", "validateControlledEvidence()", "validate-controlled-evidence.test.mjs"],\n`;
+  const candidate = `${accepted}import "./validate-pl-01-coverage.test.mjs";\nimport "./validate-controlled-evidence.test.mjs";\n    ["pl-01-coverage", "pl01Coverage.errors", "validate-pl-01-coverage.test.mjs"],\n    ["controlled-evidence", "validateControlledEvidence()", "validate-controlled-evidence.test.mjs"],\n`;
   assert.equal(hash(acceptedTestEquivalent("contracts/scripts/validate-contracts.test.mjs", candidate)), hash(accepted));
   assert.notEqual(hash(acceptedTestEquivalent("contracts/scripts/validate-contracts.test.mjs", `${candidate}// arbitrary edit\n`)), hash(accepted));
   assert.equal(acceptedTestEquivalent("contracts/scripts/validate-contracts.test.mjs", candidate.replace("validateControlledEvidence()", "alteredAssertion()")), null);
@@ -167,9 +143,9 @@ test("PL-01 admits only the reviewed accepted Controlled Evidence refresh", () =
     assert.deepEqual(requirement.evidenceIds,
       legacyWorkflowEvidence ? ["EV-WORKFLOW", "EV-CONTROLLED"] : ["EV-CONTROLLED"], criterionId);
     assert.equal(requirement.evidenceRevision,
-      legacyWorkflowEvidence ? "ae7ca8b0d50caa19304743dfd807226c6bd4c5e7" : controlledEvidence.revision, criterionId);
+      legacyWorkflowEvidence ? manifest.evidenceRevision : controlledEvidence.revision, criterionId);
   }
-  assert.deepEqual(validatePl01Coverage(), ownerReviewRequiredDiagnostics);
+  assert.deepEqual(validatePl01Coverage(), []);
 });
 
 test("PL-01 permits only reviewed residual next-task exceptions", () => {

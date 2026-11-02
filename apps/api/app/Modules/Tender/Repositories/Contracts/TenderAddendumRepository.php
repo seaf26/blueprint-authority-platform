@@ -30,6 +30,8 @@ interface TenderAddendumRepository
     /** @return array<string,mixed>|null */
     public function acknowledgementForCompany(string $addendumId, string $companyId): ?array;
 
+    public function hasUnacknowledgedRecipientAddenda(string $tenderId, string $companyId): bool;
+
     public function responseAlreadyIssued(string $clarificationId, int $responseVersion): bool;
 
     /** @return array<string,mixed>|null */

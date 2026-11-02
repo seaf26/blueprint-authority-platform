@@ -88,3 +88,12 @@ The stale-pin failures were not “fixed” by editing accepted baseline evidenc
 - `PATH=/opt/homebrew/opt/node@22/bin:$PATH npm test` ran **409 tests: 407 passed, 2 failed**. The only failures were the two PL-01 accepted-evidence tests. `validate-pl-01-coverage.test.mjs` plus `validate-controlled-evidence.test.mjs` ran 20 tests, **18 passed / 2 failed**, and enumerated 20 stale or mismatched assertions, file/schema/fixture pins, or operation locators across EV-TENDER, EV-CONTRACTS, EV-SITE, and EV-PAYMENTS.
 - Tender and Payments aggregate OpenAPI path-registration gaps found during local integration work were corrected in the API document, and `validate-phase-integration.mjs` now passes. This did not alter any accepted evidence pins.
 - Do not refresh the pins until the owner reviews and establishes the exact new acceptance baseline.
+
+## Owner-approved full evidence refresh — 2026-11-01
+
+Seaf approved refreshing the remaining PL-01 legacy evidence against the pushed current tree at `d450b14b4294a822b3c4404dd0a2be9ccf6a0218`. The refresh used existing contract sources only. It did not alter product behavior or production data.
+
+- Re-pinned all eleven legacy evidence records to the current baseline: 33 schema/fixture/test-file fingerprints, 54 exact test assertion fingerprints, and 13 OpenAPI operation locators. Updated the changed Tender test title and the Site operation ID to the values present in source.
+- Left `EV-CONTROLLED` and its independent revision unchanged. Source index, decision mappings, requirement dispositions and ownership, coverage and gaps, diagrams, and proof boundaries remain unchanged.
+- The reconciliation report now contains 35/35 `unchanged` entries. `node scripts/validate-pl-01-coverage.mjs` exits 0; `npm run validate` passes; focused PL-01 tests pass **13/13**; `PATH=/opt/homebrew/opt/node@22/bin:$PATH npm test` passes **450/450**.
+- Future evidence drift remains fail-closed: unrecognized stale evidence diagnostics are errors. The refresh records only synthetic contract artifacts and does not prove runtime, product, or owner acceptance.

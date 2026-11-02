@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { type DashboardLocale, dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { permittedProjectDetails, projectContracts, SESSION_COOKIE } from "@/server/auth/bff";
 
 export const metadata: Metadata = {
@@ -23,6 +24,7 @@ type PageProps = {
 export default async function Page({ params, searchParams }: PageProps) {
   const cookieStore = await cookies();
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   const { projectId } = await params;
   const query = await searchParams;
   const phase = query.phase;
@@ -66,7 +68,12 @@ export default async function Page({ params, searchParams }: PageProps) {
         </Button>
       </div>
 
-      <ProjectOverviewContent result={result} contractsResult={contractsResult} scopeQuery={scopeQuery} />
+      <ProjectOverviewContent
+        result={result}
+        contractsResult={contractsResult}
+        scopeQuery={scopeQuery}
+        locale={locale}
+      />
     </div>
   );
 }
@@ -75,10 +82,12 @@ function ProjectOverviewContent({
   result,
   contractsResult,
   scopeQuery,
+  locale,
 }: {
   result: Awaited<ReturnType<typeof permittedProjectDetails>>;
   contractsResult: Awaited<ReturnType<typeof projectContracts>>;
   scopeQuery: string;
+  locale: DashboardLocale;
 }) {
   if (result.status === "inaccessible") {
     return (
@@ -207,9 +216,27 @@ function ProjectOverviewContent({
                   {contract.state === "Active" && contract.siteActivation === "Available" ? (
                     <Button asChild size="sm" variant="outline">
                       <Link
+                        href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/team`}
+                      >
+                        {dashboardMessages[locale].nav.contractTeam}
+                      </Link>
+                    </Button>
+                  ) : null}
+                  {contract.state === "Active" && contract.siteActivation === "Available" ? (
+                    <Button asChild size="sm" variant="outline">
+                      <Link
                         href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/payments`}
                       >
                         Quantity claim
+                      </Link>
+                    </Button>
+                  ) : null}
+                  {contract.state === "Active" && contract.siteActivation === "Available" ? (
+                    <Button asChild size="sm" variant="outline">
+                      <Link
+                        href={`/dashboard/site?contractId=${encodeURIComponent(contract.id)}&projectId=${encodeURIComponent(result.project.id)}`}
+                      >
+                        {dashboardMessages[locale].nav.siteCommandCenter}
                       </Link>
                     </Button>
                   ) : null}

@@ -23,7 +23,7 @@ final readonly class AnswerSiteRfi
 {
     private const RESPONDER_ROLES = ['consultant-discipline-engineer'];
 
-    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private SiteContractSourceReader $contracts, private ApprovedDesignRevisionReader $design, private FileVersionRepository $files, private SiteRfiRepository $rfis) {}
+    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private SiteContractSourceReader $contracts, private ApprovedDesignRevisionReader $design, private FileVersionRepository $files, private SiteRfiRepository $rfis, private RecordSiteNotification $notifications) {}
 
     /** @param array{command_id:string,rfi_id:string,contract_id:string,business_version:int,answer_id:string,answer:string,attachment_file_version_ids:list<string>} $input
      * @return array{status:string,result?:array<string,mixed>}
@@ -85,6 +85,7 @@ final readonly class AnswerSiteRfi
             $result = ['outcome' => 'committed', 'state' => 'answered', 'record_ref' => ['recordType' => 'site-rfi', 'recordId' => $rfi->id, 'businessVersion' => $input['business_version'] + 1], 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => $input['answer_id'], 'businessVersion' => 1]];
             $this->rfis->createCommand(['command_id' => $input['command_id'], 'rfi_id' => $rfi->id, 'action' => 'answer', 'actor_customer_account_id' => $actor->id, 'command_fingerprint' => $fingerprint, 'result' => json_encode($result, JSON_THROW_ON_ERROR), 'created_at' => $at]);
             $this->rfis->appendAudit(['id' => (string) Str::uuid(), 'action' => 'site.rfi.answer', 'actor_customer_account_id' => $actor->id, 'company_id' => $actor->company_id, 'project_id' => $contract->projectId, 'record_id' => $input['answer_id'], 'metadata' => json_encode(['rfiId' => $rfi->id, 'designRevisionId' => $revision->revisionId, 'designRevisionBusinessVersion' => $revision->businessVersion], JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at]);
+            $this->notifications->record('site.rfi.answer:'.$input['answer_id'], $rfi->submitted_by_customer_account_id, $contract->projectId, $contract->id, 'approved', 'A response was issued for your Site RFI.', '/dashboard/site?projectId='.$contract->projectId.'&contractId='.$contract->id.'#site-rfi-'.$rfi->id, 'site.rfi.submit', false, $drawing->discipline, $at);
             $this->rfis->appendOutboxMessage($this->outbox($eventId, $contract->projectId, $actor->id, $actor->company_id, $input['command_id'], $rfi->id, $input['business_version'] + 1, $at));
 
             return ['status' => 'answered', 'result' => $result];

@@ -25,6 +25,10 @@ final readonly class EloquentTenderAddendumRepository implements TenderAddendumR
 
     public function bidDeadline(string $tenderId): ?string
     {
+        $extended = DB::table('tender_bid_deadline_versions')->where('tender_package_id', $tenderId)->orderByDesc('business_version')->value('deadline_at');
+        if (is_string($extended)) {
+            return $extended;
+        }
         $value = DB::table('tender_prequalification_configurations')->where('tender_package_id', $tenderId)->value('bid_deadline');
 
         return is_string($value) ? $value : null;
@@ -82,6 +86,18 @@ final readonly class EloquentTenderAddendumRepository implements TenderAddendumR
         return $row === null ? null : (array) $row;
     }
 
+    public function hasUnacknowledgedRecipientAddenda(string $tenderId, string $companyId): bool
+    {
+        return DB::table('tender_addendum_recipients as recipient')
+            ->where('recipient.tender_package_id', $tenderId)
+            ->where('recipient.company_id', $companyId)
+            ->whereNotExists(static fn ($query) => $query->selectRaw('1')
+                ->from('tender_addendum_acknowledgements as acknowledgement')
+                ->whereColumn('acknowledgement.addendum_id', 'recipient.addendum_id')
+                ->where('acknowledgement.company_id', $companyId))
+            ->exists();
+    }
+
     public function responseAlreadyIssued(string $clarificationId, int $responseVersion): bool
     {
         return DB::table('tender_addenda')->where('source_clarification_id', $clarificationId)->where('source_response_version', $responseVersion)->exists();
@@ -122,13 +138,19 @@ final readonly class EloquentTenderAddendumRepository implements TenderAddendumR
                 ], JSON_THROW_ON_ERROR), 'created_at' => $at,
             ]);
         }
+        foreach (array_values(array_unique($facts['audience_company_ids'] ?? [])) as $companyId) {
+            DB::table('tender_addendum_recipients')->insert([
+                'id' => (string) Str::uuid(), 'addendum_id' => $id, 'tender_package_id' => $facts['tender_id'],
+                'project_id' => $facts['project_id'], 'company_id' => $companyId, 'created_at' => $at,
+            ]);
+        }
         $result = $record + ['number' => $facts['number'], 'package_business_version' => $facts['package_business_version'],
             'source_clarification_id' => $facts['clarification_id'], 'source_response_id' => $facts['response_id'],
             'source_response_version' => $facts['response_version'], 'changed_file_version_ids' => array_column($fileVersions, 'file_version_id'), 'issued_at' => $at->toISOString()];
         DB::table('tender_package_audits')->insert([
             'id' => (string) Str::uuid(), 'action' => 'tender.addendum.publish', 'actor_customer_account_id' => $facts['actor_id'],
             'company_id' => $facts['company_id'], 'project_id' => $facts['project_id'], 'tender_package_id' => $facts['tender_id'],
-            'metadata' => json_encode(['addendum_ref' => $record, 'number' => $facts['number'], 'source_clarification_id' => $facts['clarification_id'], 'source_response_ref' => ['recordType' => 'tender.clarification-response', 'recordId' => $facts['response_id'], 'businessVersion' => $facts['response_version']], 'changed_file_version_ids' => $result['changed_file_version_ids']], JSON_THROW_ON_ERROR),
+            'metadata' => json_encode(['addendum_ref' => $record, 'number' => $facts['number'], 'source_clarification_id' => $facts['clarification_id'], 'source_response_ref' => ['recordType' => 'tender.clarification-response', 'recordId' => $facts['response_id'], 'businessVersion' => $facts['response_version']], 'changed_file_version_ids' => $result['changed_file_version_ids'], 'audience_company_ids' => $facts['audience_company_ids'] ?? []], JSON_THROW_ON_ERROR),
             'occurred_at' => $at, 'created_at' => $at,
         ]);
         $event = $this->event($eventId, $facts, 'tender.addendum.publish', $record, $result, $fileVersions, $at);
@@ -204,7 +226,7 @@ final readonly class EloquentTenderAddendumRepository implements TenderAddendumR
             'occurredAt' => $at->toISOString(), 'recordedAt' => $at->toISOString(),
             'attribution' => ['actorId' => $facts['actor_id'], 'organisationId' => $facts['company_id'], 'roleReference' => $facts['role_reference']],
             'correlationId' => (string) Str::uuid(), 'causationId' => $facts['command_id'],
-            'payload' => ['kind' => 'workflow-transition', 'transition' => $transition, 'result' => $result,
+            'payload' => ['kind' => 'workflow-transition', 'transition' => $transition, 'result' => $result, 'audienceCompanyIds' => $facts['audience_company_ids'] ?? [],
                 'evidenceRefs' => array_map(static fn (array $file): array => ['fileVersionId' => $file['file_version_id'], 'sourceRef' => ['recordType' => $file['owning_record_type'], 'recordId' => $file['owning_record_id'], 'businessVersion' => (int) $file['owning_business_version']], 'scope' => ['projectId' => $facts['project_id'], 'tenderId' => $facts['tender_id']]], $fileVersions)],
         ];
     }

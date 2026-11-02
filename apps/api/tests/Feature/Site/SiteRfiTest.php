@@ -44,6 +44,8 @@ final class SiteRfiTest extends TestCase
 
     private User $documentControllerUser;
 
+    private User $executionEngineerUser;
+
     private User $designUser;
 
     protected function setUp(): void
@@ -59,7 +61,9 @@ final class SiteRfiTest extends TestCase
         $this->documentControllerUser = User::factory()->create();
         CustomerAccount::query()->create(['id' => self::DOCUMENT_CONTROLLER_ACCOUNT_ID, 'company_id' => self::CONSULTANT_COMPANY_ID, 'label' => 'Synthetic Document Controller', 'status' => 'active', 'record_version' => 1]);
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::DOCUMENT_CONTROLLER_ACCOUNT_ID, 'user_id' => $this->documentControllerUser->id]);
+        $this->executionEngineerUser = User::factory()->create();
         CustomerAccount::query()->create(['id' => self::EXECUTION_ENGINEER_ACCOUNT_ID, 'company_id' => self::CONSULTANT_COMPANY_ID, 'label' => 'Synthetic Execution Engineer', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::EXECUTION_ENGINEER_ACCOUNT_ID, 'user_id' => $this->executionEngineerUser->id]);
         $this->designUser = User::factory()->create();
         CustomerAccount::query()->create(['id' => self::DESIGN_ACCOUNT_ID, 'company_id' => self::CONSULTANT_COMPANY_ID, 'label' => 'Synthetic Design Consultant', 'status' => 'active', 'record_version' => 1]);
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::DESIGN_ACCOUNT_ID, 'user_id' => $this->designUser->id]);
@@ -149,6 +153,7 @@ final class SiteRfiTest extends TestCase
         $responseFileId = $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs/81000000-0000-0000-0000-000000000010/evidence/response/'.$responseId, ['file' => UploadedFile::fake()->create('repair-evidence.jpg', 8, 'image/jpeg')], ['Idempotency-Key' => 'manual-ncr-response-evidence-001'])->assertCreated()->json('data.file_version_id');
         $this->postJson('/api/v1/site/ncrs/81000000-0000-0000-0000-000000000010/commands:respond', ['target' => ['recordType' => 'ncr', 'recordId' => '81000000-0000-0000-0000-000000000010', 'businessVersion' => 1], 'contractId' => self::CONTRACT_ID, 'responseRef' => ['recordType' => 'ncr-response', 'recordId' => $responseId, 'businessVersion' => 1], 'actionTaken' => 'Completed the specified repair.', 'completedAt' => now()->subMinute()->format('Y-m-d\TH:i:sP'), 'evidenceFileVersionIds' => [$responseFileId]], ['Idempotency-Key' => 'manual-ncr-response-001', 'If-Match' => '"1"'])
             ->assertCreated()->assertJsonPath('data.state', 'open')->assertJsonPath('data.late', false)->assertJsonPath('data.responseRef.recordType', 'ncr-response');
+        self::assertSame(1, DB::table('site_notifications')->where('recipient_customer_account_id', $residentId)->where('category', 'approved')->where('required_permission_id', 'site.ncr.raise')->where('requires_execution_appointment', true)->count());
         $responseRecord = DB::table('site_manual_ncr_responses')->where('id', $responseId)->first();
         $responseEvidenceRef = json_decode((string) $responseRecord->evidence_refs, true, 512, JSON_THROW_ON_ERROR)[0];
         self::assertSame($responseFileId, $responseEvidenceRef['fileVersionId']);
@@ -160,8 +165,7 @@ final class SiteRfiTest extends TestCase
         self::assertSame(1, DB::table('site_manual_ncr_responses')->where('ncr_id', '81000000-0000-0000-0000-000000000010')->count());
         self::assertSame('open', DB::table('site_manual_ncrs')->where('id', '81000000-0000-0000-0000-000000000010')->value('state'));
 
-        $consultantEngineerUser = User::factory()->create();
-        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::EXECUTION_ENGINEER_ACCOUNT_ID, 'user_id' => $consultantEngineerUser->id]);
+        $consultantEngineerUser = $this->executionEngineerUser;
         ScopedAccessGrant::query()->whereKey('80000000-0000-0000-0000-000000000003')->update(['permission_ids' => ['site.rfi.receive', 'site.ncr.close', 'site.ncr.read'], 'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['open', 'closed']]]);
         $firstDecisionId = '81000000-0000-0000-0000-000000000016';
         Passport::actingAs($consultantEngineerUser);
@@ -388,6 +392,28 @@ final class SiteRfiTest extends TestCase
         self::assertSame('routed', DB::table('site_rfis')->where('id', $rfiId)->value('state'));
         self::assertSame(self::EXECUTION_ENGINEER_ACCOUNT_ID, DB::table('site_rfi_routes')->where('rfi_id', $rfiId)->value('assigned_to_customer_account_id'));
         self::assertSame(1, DB::table('site_audits')->where('record_id', $rfiId)->where('action', 'site.rfi.assign')->count());
+        $notification = DB::table('site_notifications')->where('recipient_customer_account_id', self::EXECUTION_ENGINEER_ACCOUNT_ID)->first();
+        self::assertNotNull($notification);
+        self::assertSame('assigned', $notification->category);
+        self::assertSame('Clarification', $notification->title);
+
+        Passport::actingAs($this->executionEngineerUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()->assertJsonPath('data.unreadCount', 1)->assertJsonPath('data.items.0.id', $notification->id);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications?category=assigned')
+            ->assertOk()->assertJsonPath('data.items.0.id', $notification->id);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications?category=not-a-category')->assertNotFound();
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications/'.$notification->id.'/commands:read', [])
+            ->assertOk();
+        self::assertNotNull(DB::table('site_notifications')->where('id', $notification->id)->value('read_at'));
+
+        DB::table('scoped_access_grants')->where('id', '80000000-0000-0000-0000-000000000003')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')->assertNotFound();
+
+        DB::table('scoped_access_grants')->where('id', '80000000-0000-0000-0000-000000000003')->update(['status' => 'active', 'revoked_at' => null]);
+        DB::table('execution_appointments')->where('id', '82000000-0000-0000-0000-000000000001')->update(['effective_until' => now()->subSecond()]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()->assertJsonPath('data.unreadCount', 0)->assertJsonCount(0, 'data.items');
     }
 
     public function test_document_controller_cannot_route_after_the_current_handover_is_removed(): void
@@ -447,6 +473,11 @@ final class SiteRfiTest extends TestCase
         $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => '86000000-0000-0000-0000-000000000001', 'businessVersion' => 1], 'answer' => 'Use the approved revision A detail.', 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-01', 'If-Match' => '"2"'])->assertCreated()->assertJsonPath('data.state', 'answered');
         $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => '86000000-0000-0000-0000-000000000001', 'businessVersion' => 1], 'answer' => 'Use the approved revision A detail.', 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-01', 'If-Match' => '"2"'])->assertOk()->assertJsonPath('data.outcome', 'historical-result');
         self::assertSame(self::DESIGN_ACCOUNT_ID, DB::table('site_rfi_answers')->where('rfi_id', $rfiId)->value('responded_by_customer_account_id'));
+        $notification = DB::table('site_notifications')->where('recipient_customer_account_id', self::CONTRACTOR_ACCOUNT_ID)->where('category', 'approved')->where('required_permission_id', 'site.rfi.submit')->first();
+        self::assertNotNull($notification);
+        self::assertSame(self::PROJECT_ID, $notification->project_id);
+        self::assertSame(self::CONTRACT_ID, $notification->contract_id);
+        self::assertSame('/dashboard/site?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID.'#site-rfi-'.$rfiId, $notification->target_path);
     }
 
     public function test_answer_requires_the_exact_current_design_revision_linked_to_the_rfi_drawing(): void

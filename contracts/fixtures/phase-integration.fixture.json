@@ -345,10 +345,6 @@
       "businessVersion": 1
     },
     "sectionNumber": "S1",
-    "contractValue": {
-      "amount": "125000.00",
-      "currency": "EGP"
-    },
     "addendumRefs": [
       {
         "recordType": "tender.addendum",
@@ -370,6 +366,41 @@
         "recordId": "40000000-0000-0000-0000-000000000001",
         "businessVersion": 2
       }
+    },
+    "awardHandoff": {
+      "tenderRef": {
+        "recordType": "tender",
+        "recordId": "40000000-0000-0000-0000-000000000001",
+        "businessVersion": 2
+      },
+      "packageRef": {
+        "recordType": "tender.package",
+        "recordId": "40000000-0000-0000-0000-000000000001",
+        "businessVersion": 2
+      },
+      "bidRef": {
+        "recordType": "tender.bid",
+        "recordId": "42000000-0000-0000-0000-000000000002",
+        "businessVersion": 2
+      },
+      "bidVersion": 2,
+      "baseBidVersion": 2,
+      "optionType": "alternative",
+      "alternativeId": "alternative-synthetic-01",
+      "alternativeVersion": 1,
+      "baseScopeRef": {
+        "recordType": "tender.bid-scope",
+        "recordId": "42000000-0000-0000-0000-000000000002",
+        "businessVersion": 2
+      },
+      "teamMembers": [
+        {
+          "memberId": "member-synthetic-01",
+          "teamVersion": 2,
+          "cvFileVersionId": "50000000-0000-0000-0000-000000000202",
+          "cvVersion": 1
+        }
+      ]
     }
   },
   "contract": {
@@ -515,6 +546,41 @@
           "actorId": "90000000-0000-0000-0000-000000000005",
           "companyId": "30000000-0000-4000-8000-000000000001",
           "businessVersion": 1
+        }
+      ]
+    },
+    "awardHandoff": {
+      "tenderRef": {
+        "recordType": "tender",
+        "recordId": "40000000-0000-0000-0000-000000000001",
+        "businessVersion": 2
+      },
+      "packageRef": {
+        "recordType": "tender.package",
+        "recordId": "40000000-0000-0000-0000-000000000001",
+        "businessVersion": 2
+      },
+      "bidRef": {
+        "recordType": "tender.bid",
+        "recordId": "42000000-0000-0000-0000-000000000002",
+        "businessVersion": 2
+      },
+      "bidVersion": 2,
+      "baseBidVersion": 2,
+      "optionType": "alternative",
+      "alternativeId": "alternative-synthetic-01",
+      "alternativeVersion": 1,
+      "baseScopeRef": {
+        "recordType": "tender.bid-scope",
+        "recordId": "42000000-0000-0000-0000-000000000002",
+        "businessVersion": 2
+      },
+      "teamMembers": [
+        {
+          "memberId": "member-synthetic-01",
+          "teamVersion": 2,
+          "cvFileVersionId": "50000000-0000-0000-0000-000000000202",
+          "cvVersion": 1
         }
       ]
     }

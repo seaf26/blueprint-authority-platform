@@ -10,6 +10,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const values = (value: string) =>
@@ -20,9 +21,17 @@ const values = (value: string) =>
 
 type Submission = { reportId: string; reportDate: string; submittedAt: string; businessVersion: number };
 
-export function DailyProgressReportForm() {
+function formatSubmittedAt(locale: DashboardLocale) {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date());
+}
+
+export function DailyProgressReportForm({ locale }: { locale: DashboardLocale }) {
   const search = useSearchParams();
   const contractId = search.get("contractId") ?? "";
+  const copy = dashboardMessages[locale].siteDailyProgressReport;
   const [reportDate, setReportDate] = useState(new Date().toISOString().slice(0, 10));
   const [weather, setWeather] = useState("");
   const [labourCount, setLabourCount] = useState("");
@@ -59,71 +68,86 @@ export function DailyProgressReportForm() {
     setReportId(nextReportId);
     setUploadCommandId(nextUploadCommandId);
     setSubmitCommandId(nextSubmitCommandId);
-    let nextPhotos = photoFileVersionIds;
-    if (!nextPhotos.length && photo) {
-      const body = new FormData();
-      body.append("file", photo, photo.name);
-      body.append("businessVersion", "1");
-      const response = await fetch(
-        `/api/contracts/${encodeURIComponent(contractId)}/daily-reports/${nextReportId}/photos`,
-        {
-          method: "POST",
-          headers: { "X-CSRF-Token": csrf, "Idempotency-Key": nextUploadCommandId },
-          body,
-        },
-      );
-      const uploaded = await response.json().catch(() => null);
-      if (!response.ok || !UUID.test(uploaded?.fileVersionId ?? "")) {
-        setBusy(false);
-        setMessage("The photograph could not be saved. Keep this page open and retry with the same file.");
+    try {
+      let nextPhotos = photoFileVersionIds;
+      if (!nextPhotos.length && photo) {
+        const body = new FormData();
+        body.append("file", photo, photo.name);
+        body.append("businessVersion", "1");
+        const response = await fetch(
+          `/api/contracts/${encodeURIComponent(contractId)}/daily-reports/${nextReportId}/photos`,
+          {
+            method: "POST",
+            headers: { "X-CSRF-Token": csrf, "Idempotency-Key": nextUploadCommandId },
+            body,
+          },
+        );
+        const uploaded = await response.json().catch(() => null);
+        if (!response.ok || !UUID.test(uploaded?.fileVersionId ?? "")) {
+          setBusy(false);
+          setMessage(copy.messages.photoUploadFailed);
+          return;
+        }
+        nextPhotos = [uploaded.fileVersionId];
+        setPhotoFileVersionIds(nextPhotos);
+      }
+      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/daily-reports/submit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+        body: JSON.stringify({
+          reportId: nextReportId,
+          commandId: nextSubmitCommandId,
+          reportDate,
+          weather: weather.trim(),
+          labourCount: labourCount.trim() === "" ? null : Number(labourCount),
+          equipment: values(equipment),
+          completedActivities: values(completedActivities),
+          ongoingActivities: values(ongoingActivities),
+          issues: values(issues),
+          delays: values(delays),
+          photoFileVersionIds: nextPhotos,
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      setBusy(false);
+      if (response.ok) {
+        setHistory((current) => [
+          { reportId: nextReportId, reportDate, submittedAt: formatSubmittedAt(locale), businessVersion: 1 },
+          ...current,
+        ]);
+        setMessage(copy.messages.submitSucceeded);
         return;
       }
-      nextPhotos = [uploaded.fileVersionId];
-      setPhotoFileVersionIds(nextPhotos);
+      if (result?.status === "incomplete" || Array.isArray(result?.missing)) {
+        // The API persists an editable draft but does not persist the command
+        // for this definitive validation response, so the user may fix facts.
+        setSubmitCommandId("");
+        const missing = Array.isArray(result?.missing)
+          ? result.missing
+              .map((field: unknown) => {
+                const key = typeof field === "string" ? field : "";
+                return copy.fields[key as keyof typeof copy.fields] ?? key;
+              })
+              .filter(Boolean)
+              .join(", ")
+          : copy.messages.requiredFacts;
+        setMessage(interpolate(copy.messages.incomplete, { missing: missing || copy.messages.requiredFacts }));
+        return;
+      }
+      setMessage(response.status === 409 ? copy.messages.submitConflict : copy.messages.submitFailed);
+    } catch {
+      setBusy(false);
+      setMessage(copy.messages.submitInterrupted);
     }
-    const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/daily-reports/submit`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-      body: JSON.stringify({
-        reportId: nextReportId,
-        commandId: nextSubmitCommandId,
-        reportDate,
-        weather: weather.trim(),
-        labourCount: labourCount.trim() === "" ? null : Number(labourCount),
-        equipment: values(equipment),
-        completedActivities: values(completedActivities),
-        ongoingActivities: values(ongoingActivities),
-        issues: values(issues),
-        delays: values(delays),
-        photoFileVersionIds: nextPhotos,
-      }),
-    });
-    const result = await response.json().catch(() => null);
-    setBusy(false);
-    if (response.ok) {
-      setHistory((current) => [
-        { reportId: nextReportId, reportDate, submittedAt: new Date().toLocaleString(), businessVersion: 1 },
-        ...current,
-      ]);
-      setMessage("Daily report issued and retained as an immutable version.");
-      return;
-    }
-    if (result?.status === "incomplete" || Array.isArray(result?.missing)) {
-      setMessage(
-        `DAILY_REPORT_INCOMPLETE: ${Array.isArray(result?.missing) ? result.missing.join(", ") : "complete the required facts"}.`,
-      );
-      return;
-    }
-    setMessage(
-      response.status === 409
-        ? "The report source changed. Review the current Contract state before retrying."
-        : "The report was not confirmed. Keep this page open and retry with the same report.",
-    );
   }
 
   async function revise() {
     const source = history[0];
-    if (!source || !correctionReason.trim() || !UUID.test(contractId)) return;
+    if (!source || !UUID.test(contractId)) return;
+    if (!correctionReason.trim()) {
+      setMessage(copy.messages.correctionReasonRequired);
+      return;
+    }
     setBusy(true);
     setMessage("");
     const nextReportId = correctionReportId || crypto.randomUUID();
@@ -132,171 +156,181 @@ export function DailyProgressReportForm() {
     setCorrectionReportId(nextReportId);
     setCorrectionUploadCommandId(nextUploadCommandId);
     setCorrectionCommandId(nextCommandId);
-    let nextPhotos = correctionPhotoFileVersionIds;
-    if (!nextPhotos.length && correctionPhoto) {
-      const body = new FormData();
-      body.append("file", correctionPhoto, correctionPhoto.name);
-      body.append("businessVersion", String(source.businessVersion + 1));
-      const uploadedResponse = await fetch(
-        `/api/contracts/${encodeURIComponent(contractId)}/daily-reports/${nextReportId}/photos`,
+    try {
+      let nextPhotos = correctionPhotoFileVersionIds;
+      if (!nextPhotos.length && correctionPhoto) {
+        const body = new FormData();
+        body.append("file", correctionPhoto, correctionPhoto.name);
+        body.append("businessVersion", String(source.businessVersion + 1));
+        const uploadedResponse = await fetch(
+          `/api/contracts/${encodeURIComponent(contractId)}/daily-reports/${nextReportId}/photos`,
+          {
+            method: "POST",
+            headers: { "X-CSRF-Token": csrf, "Idempotency-Key": nextUploadCommandId },
+            body,
+          },
+        );
+        const uploaded = await uploadedResponse.json().catch(() => null);
+        if (!uploadedResponse.ok || !UUID.test(uploaded?.fileVersionId ?? "")) {
+          setBusy(false);
+          setMessage(copy.messages.correctionPhotoUploadFailed);
+          return;
+        }
+        nextPhotos = [uploaded.fileVersionId];
+        setCorrectionPhotoFileVersionIds(nextPhotos);
+      }
+      const response = await fetch(
+        `/api/contracts/${encodeURIComponent(contractId)}/daily-reports/${source.reportId}/revise`,
         {
           method: "POST",
-          headers: { "X-CSRF-Token": csrf, "Idempotency-Key": nextUploadCommandId },
-          body,
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+          body: JSON.stringify({
+            reportId: nextReportId,
+            commandId: nextCommandId,
+            reportDate,
+            weather: weather.trim(),
+            labourCount: Number(labourCount),
+            equipment: values(equipment),
+            completedActivities: values(completedActivities),
+            ongoingActivities: values(ongoingActivities),
+            issues: values(issues),
+            delays: values(delays),
+            photoFileVersionIds: nextPhotos,
+            correctionReason: correctionReason.trim(),
+          }),
         },
       );
-      const uploaded = await uploadedResponse.json().catch(() => null);
-      if (!uploadedResponse.ok || !UUID.test(uploaded?.fileVersionId ?? "")) {
-        setBusy(false);
-        setMessage("The correction photograph could not be saved. Keep this page open and retry with the same file.");
+      const result = await response.json().catch(() => null);
+      setBusy(false);
+      if (response.ok) {
+        const revisedId = result?.recordRef?.recordId;
+        const revisedVersion = result?.recordRef?.businessVersion;
+        if (UUID.test(revisedId ?? "") && Number.isSafeInteger(revisedVersion))
+          setHistory((current) => [
+            {
+              reportId: revisedId,
+              reportDate,
+              submittedAt: formatSubmittedAt(locale),
+              businessVersion: revisedVersion,
+            },
+            ...current,
+          ]);
+        setCorrectionReason("");
+        setCorrectionPhoto(null);
+        setCorrectionReportId("");
+        setCorrectionUploadCommandId("");
+        setCorrectionCommandId("");
+        setCorrectionPhotoFileVersionIds([]);
+        setMessage(copy.messages.correctionSucceeded);
         return;
       }
-      nextPhotos = [uploaded.fileVersionId];
-      setCorrectionPhotoFileVersionIds(nextPhotos);
+      setMessage(response.status === 409 ? copy.messages.correctionConflict : copy.messages.correctionFailed);
+    } catch {
+      setBusy(false);
+      setMessage(copy.messages.correctionInterrupted);
     }
-    const response = await fetch(
-      `/api/contracts/${encodeURIComponent(contractId)}/daily-reports/${source.reportId}/revise`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-        body: JSON.stringify({
-          reportId: nextReportId,
-          commandId: nextCommandId,
-          reportDate,
-          weather: weather.trim(),
-          labourCount: Number(labourCount),
-          equipment: values(equipment),
-          completedActivities: values(completedActivities),
-          ongoingActivities: values(ongoingActivities),
-          issues: values(issues),
-          delays: values(delays),
-          photoFileVersionIds: nextPhotos,
-          correctionReason: correctionReason.trim(),
-        }),
-      },
-    );
-    const result = await response.json().catch(() => null);
-    setBusy(false);
-    if (response.ok) {
-      const revisedId = result?.recordRef?.recordId;
-      const revisedVersion = result?.recordRef?.businessVersion;
-      if (UUID.test(revisedId ?? "") && Number.isSafeInteger(revisedVersion))
-        setHistory((current) => [
-          {
-            reportId: revisedId,
-            reportDate,
-            submittedAt: new Date().toLocaleString(),
-            businessVersion: revisedVersion,
-          },
-          ...current,
-        ]);
-      setCorrectionReason("");
-      setCorrectionPhoto(null);
-      setCorrectionReportId("");
-      setCorrectionUploadCommandId("");
-      setCorrectionCommandId("");
-      setCorrectionPhotoFileVersionIds([]);
-      setMessage("Correction issued as a linked immutable version.");
-      return;
-    }
-    setMessage(
-      response.status === 409
-        ? "The issued source changed. Refresh and use the latest version before correcting it."
-        : "The correction was not confirmed. Check the reason and current permission before retrying.",
-    );
   }
 
-  if (!UUID.test(contractId)) return null;
+  if (!UUID.test(contractId))
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{copy.invalidScopeTitle}</CardTitle>
+          <CardDescription>{copy.invalidScopeDetail}</CardDescription>
+        </CardHeader>
+      </Card>
+    );
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Daily progress report</CardTitle>
-        <CardDescription>
-          Record the current site day against this exact Contract. Lists may be left empty when there is nothing to
-          report.
-        </CardDescription>
+        <CardTitle>{copy.title}</CardTitle>
+        <CardDescription>{copy.description}</CardDescription>
       </CardHeader>
       <form className="flex flex-col gap-4 px-6 pb-6" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Label>
-            Report date
+            {copy.reportDate}
             <Input
               type="date"
               value={reportDate}
-              disabled={Boolean(history.length)}
+              disabled={Boolean(history.length) || Boolean(submitCommandId)}
               onChange={(event) => setReportDate(event.target.value)}
               required
             />
           </Label>
           <Label>
-            Weather
+            {copy.weather}
             <Input
               value={weather}
-              disabled={Boolean(history.length)}
+              disabled={Boolean(history.length) || Boolean(submitCommandId)}
               onChange={(event) => setWeather(event.target.value)}
             />
           </Label>
           <Label>
-            Labour count
+            {copy.labourCount}
             <Input
               type="number"
               value={labourCount}
-              disabled={Boolean(history.length)}
+              disabled={Boolean(history.length) || Boolean(submitCommandId)}
               onChange={(event) => setLabourCount(event.target.value)}
             />
           </Label>
           <Label>
-            Equipment (one per line)
+            {copy.equipment}
             <Textarea
               value={equipment}
-              disabled={Boolean(history.length)}
+              disabled={Boolean(history.length) || Boolean(submitCommandId)}
               onChange={(event) => setEquipment(event.target.value)}
             />
           </Label>
         </div>
         <Label>
-          Completed activities (one per line)
+          {copy.completedActivities}
           <Textarea
             value={completedActivities}
-            disabled={Boolean(history.length)}
+            disabled={Boolean(history.length) || Boolean(submitCommandId)}
             onChange={(event) => setCompletedActivities(event.target.value)}
           />
         </Label>
         <Label>
-          Ongoing activities (one per line)
+          {copy.ongoingActivities}
           <Textarea
             value={ongoingActivities}
-            disabled={Boolean(history.length)}
+            disabled={Boolean(history.length) || Boolean(submitCommandId)}
             onChange={(event) => setOngoingActivities(event.target.value)}
           />
         </Label>
         <Label>
-          Issues (one per line)
+          {copy.issues}
           <Textarea
             value={issues}
-            disabled={Boolean(history.length)}
+            disabled={Boolean(history.length) || Boolean(submitCommandId)}
             onChange={(event) => setIssues(event.target.value)}
           />
         </Label>
         <Label>
-          Delays (one per line)
+          {copy.delays}
           <Textarea
             value={delays}
-            disabled={Boolean(history.length)}
+            disabled={Boolean(history.length) || Boolean(submitCommandId)}
             onChange={(event) => setDelays(event.target.value)}
           />
         </Label>
         <Label>
-          Photograph (optional)
+          {copy.photograph}
           <Input
             type="file"
             accept="image/jpeg,image/png,image/webp"
-            disabled={Boolean(history.length)}
-            onChange={(event) => setPhoto(event.target.files?.[0] ?? null)}
+            disabled={Boolean(history.length) || Boolean(submitCommandId)}
+            onChange={(event) => {
+              setPhoto(event.target.files?.[0] ?? null);
+              setUploadCommandId("");
+              setPhotoFileVersionIds([]);
+            }}
           />
         </Label>
         <Button type="submit" disabled={busy || Boolean(history.length)}>
-          {busy ? "Issuing report…" : "Issue daily report"}
+          {busy ? copy.issuing : copy.issue}
         </Button>
         {message ? (
           <p role="status" className="text-sm">
@@ -306,24 +340,34 @@ export function DailyProgressReportForm() {
       </form>
       {history.length ? (
         <div className="border-t px-6 py-4">
-          <p className="font-medium">Issued this session</p>
+          <p className="font-medium">{copy.historyTitle}</p>
           {history.map((item) => (
             <p className="text-muted-foreground text-sm" key={item.reportId}>
-              {item.reportDate} · version {item.businessVersion} · {item.submittedAt}
+              {interpolate(copy.historyItem, {
+                reportDate: item.reportDate,
+                businessVersion: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(
+                  item.businessVersion,
+                ),
+                submittedAt: item.submittedAt,
+              })}
             </p>
           ))}
           <div className="mt-4 flex flex-col gap-2">
             <Label>
-              Correction reason
-              <Textarea value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} />
+              {copy.correctionReason}
+              <Textarea
+                value={correctionReason}
+                disabled={busy || Boolean(correctionCommandId)}
+                onChange={(event) => setCorrectionReason(event.target.value)}
+              />
             </Label>
             <Label>
-              Correction photograph (optional)
+              {copy.correctionPhotograph}
               <Input
                 key={correctionReportId || "new-correction"}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                disabled={busy}
+                disabled={busy || Boolean(correctionCommandId)}
                 onChange={(event) => {
                   setCorrectionPhoto(event.target.files?.[0] ?? null);
                   setCorrectionUploadCommandId("");
@@ -333,7 +377,7 @@ export function DailyProgressReportForm() {
               />
             </Label>
             <Button type="button" disabled={busy || !correctionReason.trim()} onClick={revise}>
-              Revise issued report
+              {copy.revise}
             </Button>
           </div>
         </div>

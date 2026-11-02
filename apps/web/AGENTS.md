@@ -12,6 +12,13 @@ The adopted `next-shadcn-admin-dashboard` shell is the visual authority: reuse i
 
 There is no complete JWT/account/session implementation. Never present sample data, login/register screens, or fixtures as real accounts or live project data; samples must be labelled. The Next.js server boundary and typed API client will follow accepted identity/project contracts. Do not retain a handler that displays submitted credentials. Analytics and unauthorised tracking are excluded.
 
+## Localization
+
+- Dashboard features must support English (`en`) and Arabic (`ar`) at minimum. Keep user-facing copy in locale dictionaries; do not add new hard-coded English-only UI strings.
+- Arabic layouts must set `lang="ar"` and `dir="rtl"`, use logical spacing/alignment, and keep identifiers, email addresses, and technical values readable in their natural direction.
+- Format dates and numbers with the active locale. Preserve user-authored and tender-configured content as entered unless a translated value is explicitly available.
+- Include a visible language switch and verify both locales, including mobile layout and keyboard-accessible controls, when implementing dashboard surfaces.
+
 ## Checks and delivery
 
 Keep strict TypeScript and Biome conventions. Run lint, type check, and production build for relevant changes. No frontend screen completes a workflow without authenticated live API evidence; no deployment, remote publishing, or production configuration change is allowed here.

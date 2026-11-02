@@ -79,6 +79,38 @@ final readonly class EloquentSiteContractorDrawingRepository implements SiteCont
             ->all();
     }
 
+    public function negativeReviewHistoryForContract(string $contractId, int $contractBusinessVersion, string $contractorCompanyId): array
+    {
+        return DB::table('site_contractor_drawing_reviews as review')
+            ->join('site_contractor_drawings as drawing', 'drawing.id', '=', 'review.drawing_id')
+            ->where('review.contract_id', $contractId)
+            ->where('review.contract_business_version', $contractBusinessVersion)
+            ->whereIn('review.decision', ['rejected', 'revise-and-resubmit'])
+            ->where('drawing.contract_id', $contractId)
+            ->where('drawing.contract_business_version', $contractBusinessVersion)
+            ->where('drawing.contractor_company_id', $contractorCompanyId)
+            ->whereColumn('drawing.project_id', 'review.project_id')
+            ->whereColumn('drawing.series_id', 'review.series_id')
+            ->whereColumn('drawing.series_revision', 'review.series_revision')
+            ->whereColumn('drawing.status', 'review.decision')
+            ->orderBy('review.decided_at')
+            ->orderBy('review.id')
+            ->get([
+                'drawing.id as drawing_id',
+                'review.submitted_business_version as drawing_business_version',
+                'review.id as review_id',
+                'review.business_version as review_business_version',
+                'review.decision',
+                'review.reason',
+                'review.series_revision',
+                'review.decided_at',
+                'drawing.discipline',
+                'drawing.drawing_number',
+                'drawing.title',
+            ])
+            ->all();
+    }
+
     public function drawingForUpdate(string $drawingId): ?SiteContractorDrawingSnapshot
     {
         $drawing = DB::table('site_contractor_drawings')->where('id', $drawingId)->lockForUpdate()->first();
@@ -100,6 +132,7 @@ final readonly class EloquentSiteContractorDrawingRepository implements SiteCont
             $drawing->evidence_ref,
             $drawing->discipline,
             $drawing->drawing_number,
+            $drawing->title,
             $drawing->status,
             (int) $drawing->business_version,
             (int) $drawing->record_version,

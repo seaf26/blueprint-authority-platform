@@ -8,6 +8,8 @@ import { useSearchParams } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { siteInspectionQueueMessages } from "@/lib/dashboard-locale";
+import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Item = {
@@ -20,7 +22,8 @@ type Item = {
   work_item: { code: string; description: string; discipline: string };
 };
 
-export function SiteInspectionQueue() {
+export function SiteInspectionQueue({ locale }: { locale: DashboardLocale }) {
+  const copy = siteInspectionQueueMessages[locale];
   const search = useSearchParams();
   const contractId = search.get("contractId");
   const projectId = search.get("projectId");
@@ -58,48 +61,35 @@ export function SiteInspectionQueue() {
         body: JSON.stringify({ commandId: crypto.randomUUID() }),
       });
       if (response.ok) {
-        setClaimMessage("Inspection claimed. The queue has been refreshed.");
+        setClaimMessage(copy.claimSucceeded);
       } else if (response.status === 403) {
-        setClaimMessage("Your current access does not allow this claim. The queue has been refreshed.");
+        setClaimMessage(copy.claimForbidden);
       } else if (response.status === 404 || response.status === 409) {
-        setClaimMessage("This inspection is no longer available to claim. The queue has been refreshed.");
+        setClaimMessage(copy.claimUnavailable);
       } else {
-        setClaimMessage("The claim was not confirmed. The queue has been refreshed; retry if it remains available.");
+        setClaimMessage(copy.claimFailed);
       }
     } catch {
-      setClaimMessage(
-        "The claim result could not be confirmed. The queue has been refreshed; retry if it remains available.",
-      );
+      setClaimMessage(copy.claimInterrupted);
     } finally {
       setClaiming(null);
       await load();
     }
   };
   if (!contractId || !UUID.test(contractId))
-    return (
-      <Status title="Select a contract" detail="Open this page with a permitted contractId from a project contract." />
-    );
+    return <Status locale={locale} title={copy.invalidScopeTitle} detail={copy.invalidScopeDetail} />;
   if (state === "hidden") return null;
   if (state === "loading" || state === "idle")
-    return <Status title="Loading site inspections" detail="Checking your current contract access." />;
+    return <Status locale={locale} title={copy.loadingTitle} detail={copy.loadingDetail} />;
   if (state === "unavailable")
-    return (
-      <Status title="Site inspections unavailable" detail="Your queue could not be loaded with your current access." />
-    );
+    return <Status locale={locale} title={copy.unavailableTitle} detail={copy.unavailableDetail} />;
   if (!items.length)
-    return (
-      <Status
-        title="No open inspections"
-        detail={claimMessage || "There are no current Site inspection requests you can claim."}
-      />
-    );
+    return <Status locale={locale} title={copy.emptyTitle} detail={claimMessage || copy.emptyDetail} />;
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Site inspections</h1>
-        <p className="text-muted-foreground text-sm">
-          Claim only inspections available to your current appointment and grant.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
+        <p className="text-muted-foreground text-sm">{copy.description}</p>
         {claimMessage ? (
           <p className="text-muted-foreground text-sm" role="status" aria-live="polite">
             {claimMessage}
@@ -107,32 +97,34 @@ export function SiteInspectionQueue() {
         ) : null}
       </div>
       {items.map((item) => (
-        <Card key={item.id}>
+        <Card key={item.id} id={`site-inspection-${item.id}`}>
           <CardHeader>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <CardTitle>
-                  {item.work_item.code}: {item.activity}
+                  <bdi dir="ltr">{item.work_item.code}</bdi>: {item.activity}
                 </CardTitle>
                 <CardDescription>
                   {item.work_item.description} · {item.location_grid} · {item.inspection_type}
                 </CardDescription>
                 <p className="text-muted-foreground text-sm">
-                  Submitted {new Date(item.submitted_at).toLocaleString()}
+                  {copy.submitted} {new Date(item.submitted_at).toLocaleString(locale)}
                 </p>
                 <p className="text-muted-foreground text-sm">
-                  {item.due_at ? `Due ${new Date(item.due_at).toLocaleString()}` : "Deadline not configured"}
+                  {item.due_at
+                    ? `${copy.due} ${new Date(item.due_at).toLocaleString(locale)}`
+                    : copy.deadlineNotConfigured}
                 </p>
               </div>
               <Badge>{item.work_item.discipline}</Badge>
             </div>
             <Button disabled={claiming === item.id} onClick={() => void claim(item.id)}>
-              {claiming === item.id ? "Claiming…" : "Claim inspection"}
+              {claiming === item.id ? copy.claiming : copy.claimInspection}
             </Button>
             {projectId && UUID.test(projectId) ? (
               <Button asChild variant="outline">
                 <Link href={`/dashboard/site/inspections/${item.id}?contractId=${contractId}&projectId=${projectId}`}>
-                  View details
+                  {copy.viewDetails}
                 </Link>
               </Button>
             ) : null}
@@ -142,9 +134,9 @@ export function SiteInspectionQueue() {
     </div>
   );
 }
-function Status({ title, detail }: { title: string; detail: string }) {
+function Status({ detail, locale, title }: { detail: string; locale: DashboardLocale; title: string }) {
   return (
-    <div className="mx-auto w-full max-w-5xl">
+    <div className="mx-auto w-full max-w-5xl" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <Card>
         <CardHeader>
           <CardTitle>{title}</CardTitle>

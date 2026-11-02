@@ -13,6 +13,123 @@ servers:
 security:
   - currentScopedSession: []
 paths:
+  /contracts/{contractId}/site/notifications:
+    get:
+      operationId: listSiteNotifications
+      summary: List persisted notifications still visible under the recipient's current Site authority
+      parameters:
+        - name: contractId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: category
+          in: query
+          required: false
+          schema: { type: string, enum: [assigned, returned, approved, overdue] }
+      responses:
+        '200':
+          description: Current authorized notification inbox
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [items, unreadCount, mutedCategories]
+                    properties:
+                      unreadCount: { type: integer, minimum: 0 }
+                      mutedCategories:
+                        type: array
+                        uniqueItems: true
+                        items: { type: string, enum: [assigned, returned, approved, overdue] }
+                      items:
+                        type: array
+                        maxItems: 50
+                        items:
+                          type: object
+                          required: [id, category, title, targetPath, readAt, occurredAt]
+                          properties:
+                            id: { type: string, format: uuid }
+                            category: { type: string, enum: [assigned, returned, approved, overdue] }
+                            title: { type: string, maxLength: 255 }
+                            targetPath: { type: string, minLength: 1, maxLength: 2048 }
+                            readAt: { type: [string, 'null'], format: date-time }
+                            occurredAt: { type: string, format: date-time }
+        '401': { description: Unauthenticated }
+        '404': { description: Contract or scoped access unavailable }
+  /contracts/{contractId}/site/notifications/{notificationId}/commands:read:
+    post:
+      operationId: markSiteNotificationRead
+      summary: Mark one currently authorized Site notification as read
+      parameters:
+        - name: contractId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: notificationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, maxProperties: 0 }
+      responses:
+        '200': { description: Notification marked read }
+        '401': { description: Unauthenticated }
+        '404': { description: Notification or scoped access unavailable }
+  /contracts/{contractId}/site/notifications/commands:read-all:
+    post:
+      operationId: markAllSiteNotificationsRead
+      summary: Mark every currently authorized Site notification as read
+      parameters:
+        - name: contractId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Current visible notifications acknowledged }
+        '404': { description: Contract or scoped access unavailable }
+  /contracts/{contractId}/site/notification-preferences:
+    put:
+      operationId: updateSiteNotificationPreferences
+      summary: Save muted notification categories for the current account and contract
+      parameters:
+        - name: contractId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mutedCategories]
+              properties:
+                mutedCategories:
+                  type: array
+                  uniqueItems: true
+                  items: { type: string, enum: [assigned, returned, approved, overdue] }
+      responses:
+        '200': { description: Current account notification preferences saved }
+        '404': { description: Contract or scoped access unavailable }
+  /contracts/{contractId}/site/notifications/stream:
+    get:
+      operationId: streamSiteNotifications
+      summary: Stream the current authorized Site inbox as server-sent events
+      parameters:
+        - name: contractId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Authenticated text/event-stream; ends when current scope is lost }
+        '404': { description: Contract or scoped access unavailable }
   /site/contractor-drawings:
     post:
       operationId: submitContractorDrawing
@@ -150,6 +267,18 @@ paths:
         '200':
           description: Current, Contract-scoped Design revision selectors and unconsumed rejected/revise review parents without evidence storage metadata.
           content: { application/json: { schema: { $ref: '#/components/schemas/SiteContractorDrawingOptions' } } }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+  /contracts/{contractId}/site/contractor-drawing-history:
+    get:
+      operationId: listSiteContractorDrawingHistory
+      summary: List immutable negative Contractor drawing decisions visible to the current awarded Contractor
+      description: The server derives the current awarded Contractor, active Contract and completed current handover, then filters immutable rejected and revise-and-resubmit decisions by the existing drawing-submit discipline scope. Consumed review parents remain visible. The response contains no mutation, appeal, correction, signature, legal, payment, or penalty behavior.
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+      responses:
+        '200':
+          description: Current scoped immutable negative drawing decision history, including consumed parents.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteContractorDrawingHistory' } } }
         '404': { $ref: '#/components/responses/SafeNotFound' }
   /contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence:
     post:
@@ -436,6 +565,22 @@ paths:
               schema: { $ref: '#/components/schemas/InspectionRequestRead' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
+  /site/inspection-requests/{inspectionRequestId}/dispute-context:
+    get:
+      operationId: getGradeDisputeSubmissionContext
+      summary: Read only exact Grade C/D dispute facts and verified Contractor evidence for an authorised Site Manager
+      description: This separate projection is limited to the exact IR, current immutable Grade C/D decision, and the original Contractor FileVersions pinned to that IR. It never returns Consultant evidence, storage metadata, correction history, NCR data, or other Site records.
+      parameters:
+        - $ref: '#/components/parameters/InspectionRequestId'
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/ContractId'
+      responses:
+        '200':
+          description: Current exact Grade C/D context available to submit a dispute.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteGradeDisputeContextRead' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
   /site/inspection-requests:
     post:
       operationId: submitInspectionRequest
@@ -1033,6 +1178,19 @@ paths:
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /contracts/{contractId}/site/daily-reports:
+    get:
+      operationId: listScopedDailyProgressReports
+      summary: List issued daily-report metadata for a current Owner or appointed Execution Consultant in one Contract scope
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+      responses:
+        '200':
+          description: Issued report summaries; report content and evidence are not included.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DailyProgressReportHistory' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
   /site/daily-reports/{dailyReportId}:
     get:
       operationId: getScopedDailyProgressReport
@@ -1092,6 +1250,33 @@ paths:
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /contracts/{contractId}/site/daily-reports/{reportId}/photos/{fileVersionId}:
+    get:
+      operationId: downloadDailyProgressReportPhoto
+      summary: Stream one exact private photo attached to an authorized issued Site daily report
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+        - name: reportId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: fileVersionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Exact private photo stream after current contract, grant, report membership and file ownership checks; delivery is audited and not cached
+          headers:
+            Content-Disposition: { schema: { type: string } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503':
+          description: Private object is temporarily unavailable
   /contracts/{contractId}/site/grade-d-ncrs/{ncrId}/responses/{responseId}/evidence/{fileVersionId}:
     get:
       operationId: downloadGradeDSiteNcrResponseEvidence
@@ -1120,6 +1305,135 @@ paths:
         '503':
           description: The private evidence store is temporarily unavailable; no bytes are returned.
 
+  /contracts/{contractId}/site/team-changes:
+    get:
+      operationId: listSiteTeamChanges
+      summary: List contract-scoped proposed team changes for the awarded Contractor or assigned Consultant
+      parameters: [{ $ref: '#/components/parameters/PathContractId' }]
+      responses:
+        '200':
+          description: Team change requests, current accepted roster and capabilities.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [items, current_team, capabilities]
+                    properties:
+                      items: { type: array, items: { type: object } }
+                      current_team: { type: array, items: { $ref: '#/components/schemas/SiteTeamRosterMember' } }
+                      capabilities:
+                        type: object
+                        required: [can_request, can_review]
+                        properties:
+                          can_request: { type: boolean }
+                          can_review: { type: boolean }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+    post:
+      operationId: requestSiteTeamMemberChange
+      summary: Record a proposed named team member and exact CV evidence version for Consultant review
+      parameters: [{ $ref: '#/components/parameters/PathContractId' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteTeamChangeRequest' } } }
+      responses:
+        '201': { description: Team change request recorded as pending Consultant review. }
+        '422':
+          description: Request validation, CV evidence scope, or current team roster consistency failed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: object
+                    required: [code, message, retryable]
+                    properties:
+                      code: { type: string, enum: [VALIDATION_FAILED, TEAM_CV_INVALID, TEAM_MEMBER_NOT_CURRENT, TEAM_MEMBER_ALREADY_CURRENT] }
+                      message: { type: string }
+                      retryable: { type: boolean, const: false }
+                    additionalProperties: false
+                additionalProperties: false
+        '409':
+          description: A conflicting request already exists, including a pending replacement of the selected current member.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: object
+                    required: [code, message, retryable]
+                    properties:
+                      code: { type: string, enum: [IDEMPOTENCY_CONFLICT, TEAM_MEMBER_REPLACEMENT_PENDING] }
+                      message: { type: string }
+                      retryable: { type: boolean, const: true }
+                    additionalProperties: false
+                additionalProperties: false
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+  /contracts/{contractId}/site/team-members/{memberId}/cv:
+    post:
+      operationId: uploadSiteTeamMemberCv
+      summary: Store one private CV FileVersion for a proposed post-award team member
+      description: Requires the awarded Contractor's current contract-scoped Site Manager grant. The CV FileVersion is pinned to this Contract, company, member and exact team version; the response returns no storage locator or byte metadata.
+      parameters:
+        - { $ref: '#/components/parameters/PathContractId' }
+        - { name: memberId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content: { multipart/form-data: { schema: { type: object, required: [team_version, file], properties: { team_version: { type: integer, minimum: 1 }, file: { type: string, format: binary } }, additionalProperties: false } } }
+      responses:
+        '201': { description: Exact private CV FileVersion created for the team member and team version. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+  /contracts/{contractId}/site/team-changes/{changeId}/cv:
+    get:
+      operationId: downloadSiteTeamMemberCv
+      summary: Download the exact proposed team member CV for an assigned Consultant review
+      parameters:
+        - { $ref: '#/components/parameters/PathContractId' }
+        - { name: changeId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: "Exact private CV FileVersion; delivery is audited." }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { description: The private evidence store is unavailable. }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+  /site/team-changes/{changeId}/commands:review:
+    post:
+      operationId: reviewSiteTeamMemberChange
+      summary: Append a Consultant decision to an exact proposed person and CV version
+      parameters:
+        - { name: changeId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteTeamMemberReviewCommand' } } }
+      responses:
+        '200': { description: Review decision recorded. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+  /contracts/{contractId}/site/team-members/{memberId}/commands:commence:
+    post:
+      operationId: recordSiteTeamMemberCommencement
+      summary: Record commencement only against current Consultant approval for the exact member and version
+      parameters:
+        - { $ref: '#/components/parameters/PathContractId' }
+        - { name: memberId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SiteTeamCommencementCommand' } } }
+      responses:
+        '201': { description: Commencement recorded against the supplied current approval. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '422': { description: The exact member/version has no current Consultant approval; commencement is denied. }
 components:
   parameters:
     PathContractId:
@@ -1188,6 +1502,64 @@ components:
       required: true
       schema: { type: string, pattern: '^"1"$' }
   schemas:
+    SiteTeamChangeRequest:
+      type: object
+      required: [contract_id, member_id, team_version, name, role, cv_file_version_id, cv_version, change_type, replaces_member_id, reason]
+      properties:
+        contract_id: { type: string, format: uuid }
+        member_id: { type: string, format: uuid }
+        team_version: { type: integer, minimum: 1 }
+        name: { type: string, minLength: 1, maxLength: 240 }
+        role: { type: string, minLength: 1, maxLength: 120 }
+        cv_file_version_id: { type: string, format: uuid }
+        cv_version: { type: integer, minimum: 1 }
+        change_type: { enum: [addition, replacement] }
+        replaces_member_id: { type: [string, 'null'], format: uuid }
+        reason: { type: string, minLength: 1, maxLength: 4000 }
+      additionalProperties: false
+      description: For addition, replaces_member_id must be null. For replacement, it must identify a current member of this Contract's accepted team roster.
+    SiteTeamRosterMember:
+      type: object
+      required: [member_id, team_version, name, role, qualification, professional_body, registration_no, years_experience, project_experience]
+      properties:
+        member_id: { type: string, format: uuid }
+        team_version: { type: integer, minimum: 1 }
+        name: { type: string }
+        role: { type: string }
+        qualification: { type: [string, 'null'] }
+        professional_body: { type: [string, 'null'] }
+        registration_no: { type: [string, 'null'] }
+        years_experience: { type: [integer, 'null'], minimum: 0 }
+        project_experience:
+          type: array
+          items:
+            type: object
+            required: [project, scope, role, completed_year]
+            properties:
+              project: { type: string }
+              scope: { type: string }
+              role: { type: string }
+              completed_year: { type: integer }
+            additionalProperties: false
+      additionalProperties: false
+    SiteTeamMemberReviewCommand:
+      type: object
+      required: [team_version, cv_version, decision, reason]
+      properties:
+        team_version: { type: integer, minimum: 1 }
+        cv_version: { type: integer, minimum: 1 }
+        decision: { enum: [approved, rejected] }
+        reason: { type: string, minLength: 1, maxLength: 4000 }
+      additionalProperties: false
+    SiteTeamCommencementCommand:
+      type: object
+      required: [member_id, team_version, approval_id, approval_version]
+      properties:
+        member_id: { type: string, format: uuid }
+        team_version: { type: integer, minimum: 1 }
+        approval_id: { type: string, format: uuid }
+        approval_version: { type: integer, minimum: 1 }
+      additionalProperties: false
     SiteContractorDrawingOptions:
       type: object
       required: [data]
@@ -1225,6 +1597,41 @@ components:
         drawingNumber: { type: string, minLength: 1, maxLength: 128 }
         title: { type: string, minLength: 1, maxLength: 255 }
         seriesRevision: { type: integer, minimum: 1 }
+      additionalProperties: false
+    SiteContractorDrawingHistory:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/SiteContractorDrawingHistoryItem' }
+          additionalProperties: false
+      additionalProperties: false
+    SiteContractorDrawingHistoryItem:
+      type: object
+      required: [drawingRef, reviewRef, decision, reason, discipline, drawingNumber, title, seriesRevision, decidedAt]
+      properties:
+        drawingRef:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: shop-drawing } }
+        reviewRef:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: site-contractor-drawing-review }, businessVersion: { const: 1 } }
+        decision: { enum: [rejected, revise-and-resubmit] }
+        reason: { type: string, minLength: 1, maxLength: 10000 }
+        discipline: { enum: [Architectural, Structural, Mechanical, Electrical, Plumbing] }
+        drawingNumber: { type: string, minLength: 1, maxLength: 128 }
+        title: { type: string, minLength: 1, maxLength: 255 }
+        seriesRevision: { type: integer, minimum: 1 }
+        decidedAt: { type: string, format: date-time }
       additionalProperties: false
     SiteContractorDrawingRead:
       type: object
@@ -1772,13 +2179,66 @@ components:
         reason: { type: string, minLength: 1 }
         grade: { enum: [A, B, C, D] }
       additionalProperties: false
+    InspectionCorrectionHistoryEntry:
+      type: object
+      required: [ref, predecessorRef, state, gradeCDecision, gradeABOutcome, gradeDDecision]
+      properties:
+        ref: { $ref: '#/components/schemas/SiteRef' }
+        predecessorRef: { oneOf: [{ $ref: '#/components/schemas/SiteRef' }, { type: 'null' }] }
+        state: { enum: [submitted, claimed, accepted, correction-required, rejected] }
+        gradeCDecision:
+          oneOf:
+            - type: object
+              required: [ref, reason, evidenceFileVersionIds]
+              properties:
+                ref: { $ref: '#/components/schemas/SiteRef' }
+                reason: { type: string }
+                evidenceFileVersionIds: { type: array, minItems: 1, uniqueItems: true, items: { type: string, format: uuid } }
+              additionalProperties: false
+            - type: 'null'
+        gradeABOutcome:
+          oneOf:
+            - type: object
+              required: [ref, grade, outcomeState, conditionDescription, conditionStatus, acceptedQuantity]
+              properties:
+                ref: { $ref: '#/components/schemas/SiteRef' }
+                grade: { enum: [A, B] }
+                outcomeState: { enum: [accepted, accepted-with-conditions] }
+                conditionDescription: { type: [string, 'null'] }
+                conditionStatus: { enum: [open, null] }
+                acceptedQuantity:
+                  type: object
+                  required: [ref, verifiedQuantity, unit]
+                  properties:
+                    ref: { $ref: '#/components/schemas/SiteRef' }
+                    verifiedQuantity: { type: string, pattern: '^\\d{1,21}(?:\\.\\d{1,9})?$' }
+                    unit: { type: string }
+                  additionalProperties: false
+              additionalProperties: false
+            - type: 'null'
+        gradeDDecision:
+          oneOf:
+            - type: object
+              required: [ref, reason, evidenceFileVersionIds, linkedNcrRef]
+              properties:
+                ref: { $ref: '#/components/schemas/SiteRef' }
+                reason: { type: string }
+                evidenceFileVersionIds: { type: array, minItems: 1, uniqueItems: true, items: { type: string, format: uuid } }
+                linkedNcrRef:
+                  allOf:
+                    - $ref: '#/components/schemas/SiteRef'
+                    - type: object
+                      properties: { recordType: { const: ncr } }
+              additionalProperties: false
+            - type: 'null'
+      additionalProperties: false
     InspectionRequestRead:
       type: object
       required: [data, meta]
       properties:
         data:
           type: object
-          required: [ref, scope, workItemId, locationGrid, activity, inspectionType, discipline, state, submittedAt, dueAt, drawingRef, evidenceFileVersionIds]
+          required: [ref, scope, workItemId, locationGrid, activity, inspectionType, discipline, state, submittedAt, dueAt, drawingRef, evidenceFileVersionIds, correctionHistory]
           properties:
             ref: { $ref: '#/components/schemas/SiteRef' }
             scope: { $ref: '#/components/schemas/Scope' }
@@ -1802,6 +2262,7 @@ components:
                 - type: object
                   properties: { recordType: { const: site-rfi-answer } }
             evidenceFileVersionIds: { type: array, items: { type: string, format: uuid } }
+            correctionHistory: { type: array, minItems: 1, items: { $ref: '#/components/schemas/InspectionCorrectionHistoryEntry' }, description: Ordered exact predecessor chain ending at the requested inspection. }
             claim:
               type: object
               required: [claimedAt, recordVersion]
@@ -1880,6 +2341,44 @@ components:
           type: object
           required: [projection_version]
           properties: { projection_version: { type: integer, minimum: 1 } }
+          additionalProperties: false
+      additionalProperties: false
+    SiteGradeDisputeContextRead:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [ref, scope, discipline, state, decision, evidenceFileVersionIds]
+          properties:
+            ref:
+              allOf:
+                - $ref: '#/components/schemas/SiteRef'
+                - type: object
+                  properties: { recordType: { const: inspection-request } }
+            scope: { $ref: '#/components/schemas/Scope' }
+            discipline: { type: string }
+            state: { enum: [correction-required, rejected] }
+            decision:
+              type: object
+              required: [ref, grade, reason]
+              properties:
+                ref:
+                  allOf:
+                    - $ref: '#/components/schemas/SiteRef'
+                    - type: object
+                      properties: { recordType: { const: inspection-grade } }
+                grade: { enum: [C, D] }
+                reason: { type: string, minLength: 1 }
+              additionalProperties: false
+            evidenceFileVersionIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+          additionalProperties: false
+        meta:
+          type: object
+          required: [projection_version, data_as_of]
+          properties:
+            projection_version: { type: integer, const: 1 }
+            data_as_of: { type: string, format: date-time }
           additionalProperties: false
       additionalProperties: false
     SiteInspectionRequestHistory:
@@ -2058,7 +2557,7 @@ components:
       additionalProperties: false
     SiteMeetingMinutesSummary:
       type: object
-      required: [ref, contractId, meetingType, meetingDate, issuedAt, supersedesMinutesRef]
+      required: [ref, contractId, meetingType, meetingDate, issuedAt, openActions, supersedesMinutesRef]
       properties:
         ref:
           allOf:
@@ -2069,6 +2568,9 @@ components:
         meetingType: { type: string, minLength: 1 }
         meetingDate: { type: string, format: date }
         issuedAt: { type: string, format: date-time }
+        openActions:
+          type: array
+          items: { $ref: '#/components/schemas/SiteMeetingOpenActionSummary' }
         supersedesMinutesRef:
           anyOf:
             - allOf:
@@ -2076,6 +2578,20 @@ components:
                 - type: object
                   properties: { recordType: { const: site-meeting-minutes } }
             - type: 'null'
+      additionalProperties: false
+    SiteMeetingOpenActionSummary:
+      type: object
+      required: [ref, title, ownerAccountId, dueDate, state]
+      properties:
+        ref:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: site-meeting-action } }
+        title: { type: string, minLength: 1 }
+        ownerAccountId: { type: string, format: uuid }
+        dueDate: { type: string, format: date }
+        state: { const: open }
       additionalProperties: false
     SiteMeetingMinutesProjection:
       type: object
@@ -2127,6 +2643,39 @@ components:
           then: { properties: { completionEvidenceFileVersionIds: { type: array, maxItems: 0 }, completedAt: { type: 'null' } } }
         - if: { properties: { state: { const: completed } }, required: [state] }
           then: { properties: { completionEvidenceFileVersionIds: { type: array, minItems: 1 }, completedAt: { type: string, format: date-time } } }
+      additionalProperties: false
+    DailyProgressReportHistory:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/DailyProgressReportSummary' }
+          additionalProperties: false
+        meta:
+          type: object
+          required: [projection_version, data_as_of]
+          properties:
+            projection_version: { type: integer, const: 1 }
+            data_as_of: { type: string, format: date-time }
+          additionalProperties: false
+      additionalProperties: false
+    DailyProgressReportSummary:
+      type: object
+      required: [ref, reportDate, state, submittedAt]
+      properties:
+        ref:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: daily-report } }
+        reportDate: { type: string, format: date }
+        state: { const: issued }
+        submittedAt: { type: string, format: date-time }
       additionalProperties: false
     DailyProgressReportCommand:
       type: object
@@ -2639,6 +3188,9 @@ components:
           additionalProperties: false
       additionalProperties: false
   responses:
+    Unauthenticated:
+      description: Authentication is required.
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     SiteRfiSubmissionAccepted:
       description: Immutable Site question committed, or the exact prior idempotent result.
       content: { application/json: { schema: { $ref: '#/components/schemas/SiteRfiSubmissionResult' } } }

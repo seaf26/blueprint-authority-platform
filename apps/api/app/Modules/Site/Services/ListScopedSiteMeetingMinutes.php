@@ -41,6 +41,17 @@ final readonly class ListScopedSiteMeetingMinutes
             return ['status' => 'inaccessible', 'items' => []];
         }
 
+        $openActionsByMinutes = [];
+        foreach ($this->minutes->openActionSummariesForContract($contract->id, $contract->businessVersion) as $action) {
+            $openActionsByMinutes[$action->meeting_minutes_id][] = [
+                'ref' => ['recordType' => 'site-meeting-action', 'recordId' => $action->id, 'businessVersion' => (int) $action->business_version],
+                'title' => $action->title,
+                'ownerAccountId' => $action->owner_customer_account_id,
+                'dueDate' => $action->due_date,
+                'state' => 'open',
+            ];
+        }
+
         $items = [];
         foreach ($this->minutes->summariesForContract($contract->id) as $minutes) {
             if ((int) $minutes->contract_business_version !== $contract->businessVersion) {
@@ -52,6 +63,7 @@ final readonly class ListScopedSiteMeetingMinutes
                 'meetingType' => $minutes->meeting_type,
                 'meetingDate' => $minutes->meeting_date,
                 'issuedAt' => Carbon::parse($minutes->issued_at)->toISOString(),
+                'openActions' => $openActionsByMinutes[$minutes->id] ?? [],
                 'supersedesMinutesRef' => $minutes->supersedes_minutes_id === null ? null : [
                     'recordType' => 'site-meeting-minutes',
                     'recordId' => $minutes->supersedes_minutes_id,

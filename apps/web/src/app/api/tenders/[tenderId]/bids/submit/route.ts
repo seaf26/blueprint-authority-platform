@@ -37,6 +37,7 @@ export async function POST(request: Request, { params }: RouteContext) {
           "business_version",
           "technical_file_version_id",
           "financial_envelope_id",
+          "team_members",
         ].includes(key),
     ) ||
     !Number.isSafeInteger(input.expected_concurrency_version) ||
@@ -47,7 +48,27 @@ export async function POST(request: Request, { params }: RouteContext) {
     !UUID.test(input.technical_file_version_id) ||
     typeof input.financial_envelope_id !== "string" ||
     !UUID.test(input.financial_envelope_id) ||
-    input.technical_file_version_id === input.financial_envelope_id
+    input.technical_file_version_id === input.financial_envelope_id ||
+    (input.team_members !== undefined &&
+      (!Array.isArray(input.team_members) ||
+        input.team_members.some(
+          (member) =>
+            !member ||
+            typeof member !== "object" ||
+            Array.isArray(member) ||
+            Object.keys(member).some(
+              (key) => !["member_id", "name", "role", "cv_file_version_id", "cv_version"].includes(key),
+            ) ||
+            typeof member.member_id !== "string" ||
+            !UUID.test(member.member_id) ||
+            typeof member.name !== "string" ||
+            !member.name.trim() ||
+            typeof member.role !== "string" ||
+            !member.role.trim() ||
+            typeof member.cv_file_version_id !== "string" ||
+            !UUID.test(member.cv_file_version_id) ||
+            member.cv_version !== 1,
+        )))
   )
     return NextResponse.json({ status: "invalid" }, { status: 422 });
   const commandId = request.headers.get("Idempotency-Key");
@@ -60,6 +81,13 @@ export async function POST(request: Request, { params }: RouteContext) {
     businessVersion: input.business_version as number,
     technicalFileVersionId: input.technical_file_version_id,
     financialEnvelopeId: input.financial_envelope_id,
+    teamMembers: (input.team_members ?? []) as Array<{
+      member_id: string;
+      name: string;
+      role: string;
+      cv_file_version_id: string;
+      cv_version: 1;
+    }>,
   });
   const status =
     {

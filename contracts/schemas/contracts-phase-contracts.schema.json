@@ -23,6 +23,107 @@
         "ExecutionDocumentController"
       ]
     },
+    "TenderAwardHandoff": {
+      "type": "object",
+      "required": [
+        "tender_id",
+        "package_version",
+        "bid_id",
+        "bid_version",
+        "option_type",
+        "base_bid_version",
+        "base_scope_ref",
+        "team_members"
+      ],
+      "properties": {
+        "tender_id": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "package_version": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+        },
+        "bid_id": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "bid_version": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+        },
+        "option_type": {
+          "enum": [
+            "base",
+            "alternative"
+          ]
+        },
+        "alternative_id": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "alternative_version": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+        },
+        "base_bid_version": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+        },
+        "base_scope_ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "team_members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "member_id",
+              "team_version",
+              "cv_file_version_id",
+              "cv_version"
+            ],
+            "properties": {
+              "member_id": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "team_version": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+              },
+              "cv_file_version_id": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "cv_version": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "option_type": {
+                "const": "alternative"
+              }
+            },
+            "required": [
+              "option_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "alternative_id": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+              },
+              "alternative_version": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+              }
+            },
+            "required": [
+              "alternative_id",
+              "alternative_version"
+            ]
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
     "Signature": {
       "type": "object",
       "required": [
@@ -94,6 +195,9 @@
         },
         "acceptedTender": {
           "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "tenderAwardHandoff": {
+          "$ref": "#/$defs/TenderAwardHandoff"
         },
         "acceptedAddenda": {
           "type": "array",

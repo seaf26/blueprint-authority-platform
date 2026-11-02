@@ -1,0 +1,9 @@
+# Site Command Center Design
+
+- **Intent:** Give project participants one bilingual, read-only overview of Site work that needs attention and the latest progress, with links into the existing Site workflows.
+- **Scope:** For the selected project/contract context, summarize overdue inspections, unanswered/unrouted RFIs, open NCRs, contractor drawings awaiting review, recent daily progress reports, and incomplete meeting actions. Respect each existing endpoint's authorization; hide inaccessible sections and show partial-load errors without blocking other sections.
+- **Approach:** Add a summary at the top of the existing Site page and compose its data from existing contract-scoped read APIs. Add the missing scoped daily-report list projection, and load details for recent meeting minutes to identify their open actions. Keep mutations inside the existing workflows.
+- **Alternatives considered:** A new cross-module aggregate API would reduce browser requests but duplicate authorization/data projections across workflows; a separate dashboard page would split the current Site workspace. The existing Site page plus scoped read APIs keeps module ownership and navigation intact.
+- **Localization and navigation:** English and Arabic with RTL support. Summary links target existing sections and record detail views. Do not create email, notifications, signing, or workflow mutations.
+- **Safety constraints:** Contract-scoped data only; no caller-provided project identifier may widen access. No writes, migrations, or changes to another module's data ownership.
+- **Implementation call:** Keep the existing `contractId`/`projectId` route context. If either is absent or invalid, show a clear prompt to open Site from a project contract. All counts and overdue indicators are derived from authorized response data at page load.

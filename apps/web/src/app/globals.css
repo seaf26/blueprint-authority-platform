@@ -9,6 +9,10 @@
 
 @custom-variant dark (&:is(.dark *));
 
+html[lang="ar"] body {
+  font-family: "Geeza Pro", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+}
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -259,6 +263,10 @@ html:has([data-landing-page]) {
   display: none;
 }
 
+[data-site-print-root] {
+  display: none;
+}
+
 @media print {
   @page {
     size: Letter;
@@ -273,7 +281,7 @@ html:has([data-landing-page]) {
     overflow: hidden !important;
   }
 
-  body > *:not([data-print-root]) {
+  body > *:not([data-print-root]):not([data-site-print-root]) {
     display: none !important;
   }
 
@@ -297,5 +305,52 @@ html:has([data-landing-page]) {
   [data-print-root] [data-print-paper] * {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
+  }
+}
+
+@media print {
+  html:has([data-site-print-root]),
+  body:has([data-site-print-root]) {
+    width: auto !important;
+    height: auto !important;
+    min-height: auto !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  body:has([data-site-print-root]) > *:not([data-site-print-root]) {
+    display: none !important;
+  }
+
+  [data-site-print-root] {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: auto !important;
+    margin: 0 !important;
+    padding: 12mm !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+
+  [data-site-print-root] [data-print-paper] {
+    width: auto !important;
+    height: auto !important;
+    min-height: auto !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+  }
+
+  [data-site-print-root] section,
+  [data-site-print-root] article > div {
+    break-inside: avoid;
+  }
+
+  [data-site-print-root] a {
+    color: black !important;
+    text-decoration: underline !important;
   }
 }
