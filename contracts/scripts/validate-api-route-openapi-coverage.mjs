@@ -6,7 +6,8 @@ import { join, resolve } from "node:path";
 
 const contractRoot = fileURLToPath(new URL("..", import.meta.url));
 const redocly = join(contractRoot, "node_modules", "@redocly", "cli", "bin", "cli.js");
-const approvedPhaseFiles = [
+const approvedContractFiles = [
+  "openapi/access-delegation.yaml",
   "openapi/phases/design.yaml",
   "openapi/phases/tender.yaml",
   "openapi/phases/contracts-phase.yaml",
@@ -96,17 +97,18 @@ export function readAcceptedRouteOpenApiGaps() {
 export function auditApiRouteOpenApiCoverage({
   routeList = readCommittedRouteInventory(),
   aggregateDocument = bundledOpenApi("openapi/v1.yaml"),
-  approvedPhaseDocuments = new Map(approvedPhaseFiles.map((file) => [file, bundledOpenApi(file)])),
+  approvedContractDocuments = new Map(approvedContractFiles.map((file) => [file, bundledOpenApi(file)])),
 } = {}) {
   const issues = [];
   for (const route of filterPublicApiRouteOperations(routeList)) {
     const aggregateOperation = operationAt(aggregateDocument, route.method, route.path);
     if (!aggregateOperation) issues.push({ ...route, code: "missing from aggregate OpenAPI" });
 
-    const phaseMatches = [...approvedPhaseDocuments.entries()]
+    const phaseMatches = [...approvedContractDocuments.entries()]
       .map(([file, document]) => ({ file, operation: phaseOperationAt(document, route.method, route.path) }))
       .filter((match) => match.operation);
     if (phaseMatches.length === 0) {
+      // The unresolved-gap registry keys this legacy diagnostic; keep its stable value.
       issues.push({ ...route, code: "no matching operation in an approved phase document" });
       continue;
     }

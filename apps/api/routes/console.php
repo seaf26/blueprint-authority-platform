@@ -1,8 +1,9 @@
 <?php
 
+use App\Modules\Site\Services\ScanSiteNotificationDeadlines;
+use Database\Seeders\LocalSiteAcceptancePreviewSeeder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
-use App\Modules\Site\Services\ScanSiteNotificationDeadlines;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -12,3 +13,11 @@ Artisan::command('site:notifications:scan-overdue', function (ScanSiteNotificati
     $contracts = $scan->scanActiveContracts();
     $this->info("Scanned {$contracts} active Site contract(s) for overdue items.");
 })->purpose('Create deduplicated in-app notifications for overdue Site work');
+
+Artisan::command('site:preview-seed {--accounts-only : Create only the local preview accounts and scoped grants}', function (LocalSiteAcceptancePreviewSeeder $seeder): void {
+    $accountsOnly = (bool) $this->option('accounts-only');
+    $seeder->run($accountsOnly);
+    $this->info($accountsOnly
+        ? 'Synthetic local Site preview accounts and scoped grants are ready.'
+        : 'Synthetic local Site acceptance preview data is ready.');
+})->purpose('Seed guarded synthetic local Site preview accounts and, by default, Site workflow fixtures');

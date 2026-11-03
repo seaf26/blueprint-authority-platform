@@ -308,30 +308,37 @@ test("Site Contractor drawing BFF routes require CSRF, exact command payloads, a
 });
 
 test("Site Contractor dashboard exposes all review outcomes, exact-parent submission, and retry-safe visible states", async () => {
-  const form = await readFile(
-    new URL("../src/app/(main)/dashboard/site/site-contractor-drawing-form.tsx", import.meta.url),
-    "utf8",
-  );
-  const queue = await readFile(
-    new URL("../src/app/(main)/dashboard/site/site-contractor-drawing-review-queue.tsx", import.meta.url),
-    "utf8",
-  );
+  const [form, queue, locale] = await Promise.all([
+    readFile(new URL("../src/app/(main)/dashboard/site/site-contractor-drawing-form.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/app/(main)/dashboard/site/site-contractor-drawing-review-queue.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8"),
+  ]);
   assert.match(form, /uploadCommandId \|\| crypto\.randomUUID\(\)/);
   assert.match(form, /submitCommandId \|\| crypto\.randomUUID\(\)/);
   assert.match(form, /accept="application\/pdf"/);
   assert.match(form, /blueprint-csrf/);
   assert.match(form, /parentReviewRef/);
-  assert.match(form, /Submission type/);
-  assert.match(form, /Resubmission is linked to the exact/);
+  assert.match(form, /copy\.submissionType/);
+  assert.match(form, /copy\.resubmissionLinked/);
+  assert.match(locale, /submissionType: "Submission type"/);
+  assert.match(locale, /submissionType: "نوع التقديم"/);
+  assert.match(locale, /resubmissionLinked: "This resubmission is linked to the exact/);
+  assert.match(locale, /resubmissionLinked: "يرتبط هذا التقديم بالمراجعة المحددة/);
   assert.match(form, /selectedParent \? \{ parentReviewRef: selectedParent\.parentReviewRef \} : \{\}/);
   assert.match(queue, /approved-for-field/);
   assert.match(queue, /rejected/);
   assert.match(queue, /revise-and-resubmit/);
   assert.match(queue, /reviewCommands\[item\.ref\.recordId\]/);
   assert.match(queue, /htmlFor={`contractor-drawing-decision-\$\{item\.ref\.recordId\}`}/);
-  assert.match(queue, /Drawing rejected\./);
-  assert.match(queue, /Drawing returned for revision and resubmission\./);
-  assert.match(queue, /current appointment or access no longer permits this decision/);
+  assert.match(queue, /copy\.rejected/);
+  assert.match(queue, /copy\.returned/);
+  assert.match(queue, /copy\.accessChanged/);
+  assert.match(locale, /rejected: "Drawing rejected\."/);
+  assert.match(locale, /returned: "Drawing returned for revision and resubmission\."/);
+  assert.match(locale, /accessChanged: "Your current appointment or access no longer permits this decision/);
+  assert.match(locale, /rejected: "تم رفض الرسم\."/);
+  assert.match(locale, /returned: "أُعيد الرسم للتعديل وإعادة التقديم\."/);
+  assert.match(locale, /accessChanged: "لم يعد التكليف أو الوصول الحالي يسمح بهذا القرار/);
   assert.match(queue, /role="status" aria-live="polite"/);
 });
 

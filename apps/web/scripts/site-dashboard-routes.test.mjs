@@ -383,19 +383,20 @@ test("Grade D NCR response BFF uses private session routes, CSRF, and exact resp
 });
 
 test("Contractor inspection history uses the private BFF route and displays only the server-projected stored deadline", async () => {
-  const route = await readFile(
-    new URL("../src/app/api/contracts/[contractId]/site-my-inspection-requests/route.ts", import.meta.url),
-    "utf8",
-  );
+  const [route, component, locale] = await Promise.all([
+    readFile(new URL("../src/app/api/contracts/[contractId]/site-my-inspection-requests/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../src/app/(main)/dashboard/site/site-inspection-history.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8"),
+  ]);
   assert.match(route, /mySiteInspectionRequests\(handle, contractId\)/);
   assert.match(route, /Cache-Control.*private, no-store/);
   assert.doesNotMatch(route, /companyId|actorId|roleId/);
-  const component = await readFile(
-    new URL("../src/app/(main)/dashboard/site/site-inspection-history.tsx", import.meta.url),
-    "utf8",
-  );
-  assert.match(component, /My inspection requests/);
-  assert.match(component, /Deadline not set/);
+  assert.match(component, /copy\.title/);
+  assert.match(component, /copy\.noDeadline/);
+  assert.match(locale, /title: "My inspection requests"/);
+  assert.match(locale, /title: "طلبات الفحص الخاصة بي"/);
+  assert.match(locale, /noDeadline: "Deadline not set"/);
+  assert.match(locale, /noDeadline: "لم يُحدد موعد نهائي"/);
   assert.match(component, /dueAt/);
   assert.match(component, /dashboard\/site\/inspections/);
   assert.doesNotMatch(component, /site\.ir\.submit|site\.ir\.grade|customerAccountId/);

@@ -7,6 +7,10 @@ const contextRoute = new URL(
   "../src/app/api/contracts/[contractId]/site-inspections/[inspectionId]/dispute-context/route.ts",
   import.meta.url,
 );
+const receiptRoute = new URL(
+  "../src/app/api/contracts/[contractId]/site-inspections/[inspectionId]/dispute-receipts/route.ts",
+  import.meta.url,
+);
 const disputeRoute = new URL(
   "../src/app/api/contracts/[contractId]/site-inspections/[inspectionId]/dispute/route.ts",
   import.meta.url,
@@ -19,9 +23,10 @@ const form = new URL(
 const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
 
 test("site grade dispute BFF exposes only the scoped dispute context and exact opaque command", async () => {
-  const [bffSource, contextSource, disputeSource] = await Promise.all([
+  const [bffSource, contextSource, receiptSource, disputeSource] = await Promise.all([
     readFile(bff, "utf8"),
     readFile(contextRoute, "utf8"),
+    readFile(receiptRoute, "utf8"),
     readFile(disputeRoute, "utf8"),
   ]);
 
@@ -39,12 +44,19 @@ test("site grade dispute BFF exposes only the scoped dispute context and exact o
   );
   assert.match(contextSource, /siteGradeDisputeContext\(handle, \{ projectId, contractId, inspectionId \}\)/);
   assert.match(contextSource, /Cache-Control": "private, no-store"/);
+  assert.match(bffSource, /export async function siteGradeDisputeReceipts/);
+  assert.match(
+    bffSource,
+    /inspection-requests\/\$\{encodeURIComponent\(value\.inspectionId\)\}\/dispute-receipts\?projectId=/,
+  );
+  assert.match(receiptSource, /siteGradeDisputeReceipts\(handle, \{ projectId, contractId, inspectionId \}\)/);
+  assert.match(receiptSource, /Cache-Control": "private, no-store"/);
   assert.match(disputeSource, /requestHasTrustedOrigin\(request\)\s*\|\|\s*!requestHasValidCsrf\(request\)/);
   assert.match(disputeSource, /Object\.keys\(value\)\.sort\(\)\.join\(","\) !== keys\.join\(","\)/);
   assert.match(disputeSource, /target\.recordType !== "inspection-request"/);
   assert.match(disputeSource, /originalDecisionRef\.recordType !== "inspection-grade"/);
   assert.doesNotMatch(
-    `${bffSource}\n${contextSource}\n${disputeSource}`,
+    `${bffSource}\n${contextSource}\n${receiptSource}\n${disputeSource}`,
     /storageKey|ownerVersion|uploader|companyId|actorId/,
   );
 });
@@ -56,14 +68,33 @@ test("site grade dispute view accepts only Grade C or D contexts and requires se
     readFile(locale, "utf8"),
   ]);
 
-  assert.match(pageSource, /Promise\.all\(\[\s*siteInspection\([\s\S]*?siteGradeDisputeContext\(/);
-  assert.match(pageSource, /result\.status === "inaccessible" && disputeContext\.status === "ready"/);
+  assert.match(
+    pageSource,
+    /Promise\.all\(\[\s*siteInspection\([\s\S]*?siteGradeDisputeContext\([\s\S]*?siteGradeDisputeReceipts\(/,
+  );
+  assert.match(
+    pageSource,
+    /result\.status === "inaccessible" && \(disputeContext\.status === "ready" \|\| disputeHistory\.status === "ready"\)/,
+  );
+  assert.match(pageSource, /receiptOnly/);
+  assert.match(pageSource, /copy\.dispute\.receiptOnly/);
   assert.match(formSource, /decision\.grade !== "C" && decision\.grade !== "D"/);
   assert.match(formSource, /selectedEvidenceFileVersionIds\.length === 0/);
   assert.match(formSource, /evidenceFileVersionIds: selectedEvidenceFileVersionIds/);
   assert.match(formSource, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(formSource, /lang=\{locale\}/);
-  for (const key of ["dispute", "restrictedDispute", "invalidGrade", "selectEvidence", "reason", "submit"]) {
+  for (const key of [
+    "dispute",
+    "restrictedDispute",
+    "invalidGrade",
+    "selectEvidence",
+    "reason",
+    "submit",
+    "historyTitle",
+    "receiptOnly",
+    "historyUnavailable",
+    "originalDecisionReference",
+  ]) {
     assert.match(localeSource, new RegExp(`dispute:\\s*\\{[\\s\\S]*?${key}:`));
   }
 });

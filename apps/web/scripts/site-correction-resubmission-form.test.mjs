@@ -19,11 +19,13 @@ test("shows Contractor correction resubmission only from the server-derived foll
 });
 
 test("shows the exact linked issued RFI answer on the inspection detail", async () => {
-  const source = await readFile(page, "utf8");
+  const [source, localeSource] = await Promise.all([readFile(page, "utf8"), readFile(locale, "utf8")]);
   assert.match(source, /item\.linkedRfiAnswerRef/);
-  assert.match(source, /Linked RFI answer/);
+  assert.match(source, /copy\.linkedRfiAnswer/);
   assert.match(source, /linkedRfiAnswerRef\.recordId/);
   assert.match(source, /linkedRfiAnswerRef\.businessVersion/);
+  assert.match(localeSource, /linkedRfiAnswer: "Linked RFI answer"/);
+  assert.match(localeSource, /linkedRfiAnswer: "إجابة طلب المعلومات المرتبط"/);
 });
 
 test("uploads opaque correction evidence before resubmission and gives safe retry guidance", async () => {

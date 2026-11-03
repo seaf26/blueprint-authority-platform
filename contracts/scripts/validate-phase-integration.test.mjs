@@ -83,7 +83,11 @@ test("aggregate comparison fails a deliberately missing phase operation or dupli
     "/api/v1/site/inspection-requests": { post: operation("submitInspectionRequest") },
   } };
   const phase = { paths: { "/site/inspection-requests": { post: operation("submitInspectionRequest") } } };
-  const documents = new Map([["openapi/v1.yaml", root], ["openapi/phases/site.yaml", phase]]);
+  const accessDelegation = { paths: {
+    "/api/v1/platform/tender-setup-authorities": { post: operation("issuePlatformTenderSetupAuthority") },
+    "/api/v1/platform/tender-setup-authorities/{grantId}:revoke": { post: operation("revokePlatformTenderSetupAuthority") },
+  } };
+  const documents = new Map([["openapi/v1.yaml", root], ["openapi/access-delegation.yaml", accessDelegation], ["openapi/phases/site.yaml", phase]]);
   assert.deepEqual(compareOpenApiDocuments(documents), []);
   delete root.paths["/api/v1/site/inspection-requests"];
   assert.match(compareOpenApiDocuments(documents).join("\n"), /aggregate missing POST \/api\/v1\/site\/inspection-requests/);
@@ -105,7 +109,11 @@ test("aggregate registers the public Paymob HMAC callback without requiring a us
     "/api/v1/site/inspection-requests": { post: operation("submitInspectionRequest") },
   } };
   const phase = { paths: { "/site/inspection-requests": { post: operation("submitInspectionRequest") } } };
-  const documents = new Map([["openapi/v1.yaml", root], ["openapi/phases/site.yaml", phase]]);
+  const accessDelegation = { paths: {
+    "/api/v1/platform/tender-setup-authorities": { post: operation("issuePlatformTenderSetupAuthority") },
+    "/api/v1/platform/tender-setup-authorities/{grantId}:revoke": { post: operation("revokePlatformTenderSetupAuthority") },
+  } };
+  const documents = new Map([["openapi/v1.yaml", root], ["openapi/access-delegation.yaml", accessDelegation], ["openapi/phases/site.yaml", phase]]);
 
   assert.deepEqual(compareOpenApiDocuments(documents), []);
 

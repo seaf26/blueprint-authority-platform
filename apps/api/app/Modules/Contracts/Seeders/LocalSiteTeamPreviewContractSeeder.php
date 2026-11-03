@@ -32,8 +32,42 @@ final class LocalSiteTeamPreviewContractSeeder extends Seeder
 
         $existing = DB::table('contracts')->where('id', self::CONTRACT_ID)->first();
         if ($existing !== null) {
-            if ($existing->project_id !== self::PROJECT_ID || $existing->awarded_company_id !== self::CONTRACTOR_COMPANY_ID) {
+            $acceptedLoa = $existing->accepted_loa_ref === null
+                ? null
+                : json_decode((string) $existing->accepted_loa_ref, true, flags: JSON_THROW_ON_ERROR);
+            $expectedLoa = [
+                'recordType' => 'synthetic.local-preview-award',
+                'recordId' => 'c2000000-0000-4000-8000-000000000003',
+                'businessVersion' => 1,
+                'synthetic' => true,
+            ];
+            $requiredHandover = $existing->required_handover_ref === null
+                ? null
+                : json_decode((string) $existing->required_handover_ref, true, flags: JSON_THROW_ON_ERROR);
+            $expectedPreviewHandover = ['recordType' => 'site-handover', 'recordId' => 'c3000000-0000-4000-8000-000000000011', 'businessVersion' => 1];
+            if (is_array($acceptedLoa)) {
+                ksort($acceptedLoa);
+            }
+            ksort($expectedLoa);
+            if (is_array($requiredHandover)) {
+                ksort($requiredHandover);
+            }
+            ksort($expectedPreviewHandover);
+
+            if ($existing->project_id !== self::PROJECT_ID || $existing->owner_company_id !== self::OWNER_COMPANY_ID
+                || $existing->awarded_company_id !== self::CONTRACTOR_COMPANY_ID || $existing->state !== 'Active'
+                || $existing->terms_file_version_id !== 'c2000000-0000-4000-8000-000000000004'
+                || $acceptedLoa !== $expectedLoa || ! in_array($existing->site_activation, ['Locked', 'Available'], true)
+                || ($requiredHandover !== null && $requiredHandover !== $expectedPreviewHandover)) {
                 throw new RuntimeException('The deterministic local Site team preview Contract ID is already used by another record.');
+            }
+
+            if ($existing->site_activation !== 'Locked' || $requiredHandover !== null) {
+                DB::table('contracts')->where('id', self::CONTRACT_ID)->update([
+                    'site_activation' => 'Locked',
+                    'required_handover_ref' => null,
+                    'updated_at' => now(),
+                ]);
             }
 
             return;
@@ -56,7 +90,7 @@ final class LocalSiteTeamPreviewContractSeeder extends Seeder
             'terms_file_version_id' => 'c2000000-0000-4000-8000-000000000004',
             'state' => 'Active',
             'programme_status' => 'BaselineLocked',
-            'site_activation' => 'Available',
+            'site_activation' => 'Locked',
             'required_handover_ref' => null,
             'business_version' => 1,
             'record_version' => 1,

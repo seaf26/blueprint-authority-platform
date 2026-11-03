@@ -21,10 +21,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function Page({ params }: Props) {
   const { projectId, contractId } = await params;
-  if (!UUID.test(projectId) || !UUID.test(contractId)) return <Unavailable locale="en" />;
   const cookieStore = await cookies();
   const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   const copy = dashboardMessages[locale].siteTeam;
+  if (!UUID.test(projectId) || !UUID.test(contractId)) return <Unavailable locale={locale} />;
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
   const contractResult = await siteTeamContractSummary(handle, contractId);
@@ -58,7 +58,7 @@ export default async function Page({ params }: Props) {
 function Unavailable({ locale }: { locale: "en" | "ar" }) {
   const copy = dashboardMessages[locale].siteTeam;
   return (
-    <Card className="mx-auto mt-8 w-full max-w-3xl">
+    <Card lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto mt-8 w-full max-w-3xl">
       <CardHeader>
         <CardTitle>{copy.unavailableContract}</CardTitle>
         <CardDescription>{copy.notAvailable}</CardDescription>

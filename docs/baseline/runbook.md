@@ -2,6 +2,10 @@
 
 All commands run from the repository root unless stated otherwise. Use synthetic configuration only. The web lockfile requires Node 22 or later; make the local Node 22 installation active before web commands.
 
+### Local Site acceptance preview
+
+From `apps/api`, set a private `SITE_PREVIEW_PASSWORD` without placing it in shell history (for example, read it with `read -s` and export it). Run `php artisan site:preview-seed --accounts-only` to create only `preview.consultant@example.test` and `preview.contractor@example.test`, their customer-account links and scoped grants, and the synthetic Consultant company needed by that grant. This mode reads the expected local project/contract to scope the grants, but does not change the Contract or insert Site workflow records. Run `php artisan site:preview-seed` without the option only when the full local workflow-fixture setup is intended; that mode also creates Site workflow records and sets the synthetic Contract's `site_activation` to `Available` with its Site handover reference. It does not create submitted inspection requests: those submissions require immutable evidence pins owned by each exact request, and the preview seeder does not emulate file uploads or submission-service actions. Both modes accept writes only with `APP_ENV=local` and the loopback MySQL database `blueprint_authority_platform_local`, and neither changes an existing user password. The handover fixture has no signature records; no handover signatures are created or emulated, and any workflow requiring the complete signed handover remains unavailable. The command does not enable or configure browser authentication. Unset the password variable when finished. These commands are for the local preview database only; do not point them at staging or production.
+
 ```sh
 composer install --working-dir=apps/api
 composer validate --strict --working-dir=apps/api

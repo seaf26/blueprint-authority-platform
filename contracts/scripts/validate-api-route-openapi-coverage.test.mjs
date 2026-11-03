@@ -32,11 +32,11 @@ test("public Laravel inventory keeps only API v1 methods and drops HEAD", () => 
   ]);
 });
 
-test("aggregate route coverage requires the approved phase operation", () => {
+test("aggregate route coverage requires an approved contract operation", () => {
   const errors = validateApiRouteOpenApiCoverage({
     routeList,
     aggregateDocument: structuredClone(phaseDocument),
-    approvedPhaseDocuments: new Map([["site", phaseDocument]]),
+    approvedContractDocuments: new Map([["site", phaseDocument]]),
   });
 
   assert.deepEqual(errors, []);
@@ -47,7 +47,7 @@ test("unverified Tender email reply ingress is absent from the committed public 
   assert.equal(inventory.routes.some(({ uri }) => uri === "api/v1/tender-clarification-email-replies"), false);
 });
 
-test("aggregate route coverage reports a route absent from aggregate and approved phases", () => {
+test("aggregate route coverage reports a route absent from aggregate and approved contracts", () => {
   const aggregateDocument = structuredClone(phaseDocument);
   delete aggregateDocument.paths["/api/v1/projects/{projectId}/drawings"].post;
   const phaseWithoutCommand = structuredClone(phaseDocument);
@@ -56,7 +56,7 @@ test("aggregate route coverage reports a route absent from aggregate and approve
   const errors = validateApiRouteOpenApiCoverage({
     routeList,
     aggregateDocument,
-    approvedPhaseDocuments: new Map([["site", phaseWithoutCommand]]),
+    approvedContractDocuments: new Map([["site", phaseWithoutCommand]]),
   });
 
   assert.ok(errors.includes("POST /api/v1/projects/{projectId}/drawings [drawings.store]: missing from aggregate OpenAPI"));
@@ -73,8 +73,8 @@ test("a versioned exception permits only the exact known route gap", () => {
     { method: "POST", path: "/api/v1/projects/{projectId}/drawings", name: "drawings.store", code: "no matching operation in an approved phase document", reason: "The approved phase operation is intentionally pending." },
   ];
 
-  assert.deepEqual(validateApiRouteOpenApiCoverage({ routeList, aggregateDocument, approvedPhaseDocuments: new Map([["site", phaseWithoutCommand]]), acceptedGaps }), []);
-  assert.match(validateApiRouteOpenApiCoverage({ routeList, aggregateDocument, approvedPhaseDocuments: new Map([["site", phaseWithoutCommand]]), acceptedGaps: acceptedGaps.slice(0, 1) }).join("\n"), /no matching operation/);
+  assert.deepEqual(validateApiRouteOpenApiCoverage({ routeList, aggregateDocument, approvedContractDocuments: new Map([["site", phaseWithoutCommand]]), acceptedGaps }), []);
+  assert.match(validateApiRouteOpenApiCoverage({ routeList, aggregateDocument, approvedContractDocuments: new Map([["site", phaseWithoutCommand]]), acceptedGaps: acceptedGaps.slice(0, 1) }).join("\n"), /no matching operation/);
 });
 
 test("the exception registry rejects duplicate and unexplained entries", () => {
@@ -93,7 +93,7 @@ test("the exception registry rejects duplicate and unexplained entries", () => {
   const errors = validateApiRouteOpenApiCoverage({
     routeList,
     aggregateDocument,
-    approvedPhaseDocuments: new Map([["site", phaseWithoutCommand]]),
+    approvedContractDocuments: new Map([["site", phaseWithoutCommand]]),
     acceptedGaps: [missingAggregate, { ...missingAggregate, reason: "" }],
   });
 

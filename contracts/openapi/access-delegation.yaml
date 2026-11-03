@@ -69,6 +69,64 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/GuardFailed' }
+  /api/v1/platform/tender-setup-authorities:
+    post:
+      operationId: issuePlatformTenderSetupAuthority
+      summary: Assign the exact Tender catalog and criteria management grant to another Platform account.
+      description: >-
+        Requires an active Platform-company account with a current exact
+        platform-tender-operations / tender.setup.manage grant. Target identity
+        and Platform company are resolved by the server. The only issued grant
+        contains tender.setup.manage and is scoped to that same Platform company;
+        project, tender, contract, customer-company, Tender lifecycle, award, and
+        bid-opening authority cannot be requested. Self-issuance is denied.
+      security: [ { BearerAuth: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './v1.yaml#/components/schemas/PlatformTenderSetupAuthorityIssueRequest' }
+      responses:
+        '201':
+          description: Exact Platform Tender setup grant committed with audit, history, and outbox.
+          content:
+            application/json:
+              schema: { $ref: './v1.yaml#/components/schemas/PlatformTenderSetupAuthorityEnvelope' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: './v1.yaml#/components/responses/UnsupportedPrincipal' }
+        '404': { description: Target account is not active in the current Platform company. }
+        '409': { description: Target already has a current exact Tender setup grant. }
+        '422': { $ref: './v1.yaml#/components/responses/InvalidRequest' }
+  /api/v1/platform/tender-setup-authorities/{grantId}:revoke:
+    post:
+      operationId: revokePlatformTenderSetupAuthority
+      summary: Revoke another account's exact Tender catalog and criteria management grant.
+      description: >-
+        Rechecks the current Platform-company authority on every request. Only an
+        active exact catalog/criteria grant in the same Platform company can be
+        revoked. Self-revocation is denied. The grant, append-only audit/history,
+        and outbox event commit in one MySQL transaction.
+      security: [ { BearerAuth: [] } ]
+      parameters:
+        - name: grantId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './v1.yaml#/components/schemas/PlatformTenderSetupAuthorityRevokeRequest' }
+      responses:
+        '200':
+          description: Exact Platform Tender setup grant revoked with audit, history, and outbox.
+          content:
+            application/json:
+              schema: { $ref: './v1.yaml#/components/schemas/PlatformTenderSetupAuthorityEnvelope' }
+        '401': { $ref: './v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: './v1.yaml#/components/responses/UnsupportedPrincipal' }
+        '404': { description: Active exact Tender setup grant is not in the current Platform company. }
+        '422': { $ref: './v1.yaml#/components/responses/InvalidRequest' }
 components:
   securitySchemes: { BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT } }
   parameters:
