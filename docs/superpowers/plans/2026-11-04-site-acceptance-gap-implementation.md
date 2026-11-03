@@ -24,7 +24,7 @@ Owned files: the existing Grade A/B and NCR API feature tests, plus the Site ver
 
 Make the Consultant explicitly indicate when an issued RFI answer affects completed work and requires a new inspection request. Persist this choice on the immutable answer version and expose it in the scoped answer/history projection. For an answer flagged as requiring reinspection, the Contractor's follow-up inspection request must reference that exact issued answer version; preserve the existing optional RFI reference behavior for unrelated inspections. Show the required follow-up clearly in the Contractor Site UI in English and Arabic, with an exact answer link and a “required” state until a linked inspection request exists, then a “request submitted” state. Do not imply the inspection itself is complete, and do not change Grade, payment, or handover authority.
 
-Owned files: current RFI answer service/repository/controller/request/response, relevant migration, Site OpenAPI/schema/fixture only if required, current inspection submission validation, the corresponding Site UI/BFF/localization, and focused tests. Follow existing versioning, authorization, and idempotency patterns.
+Owned files: current RFI answer service/repository/controller/request/response, relevant migration, Site OpenAPI/schema/fixture only if required, current inspection submission validation, the corresponding Site UI/BFF/localization, focused tests, and the existing `specs/071-site-rfis/tasks.md` or verification record for the acceptance checkpoint. Follow existing versioning, authorization, and idempotency patterns.
 
 ## Verification
 
