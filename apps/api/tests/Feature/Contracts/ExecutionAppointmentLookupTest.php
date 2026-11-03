@@ -961,8 +961,26 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('data.accepted_quantity_ref.recordType', 'accepted-quantity');
 
         self::assertSame('accepted', DB::table('site_inspection_requests')->where('id', '81000000-0000-0000-0000-000000000001')->value('state'));
-        self::assertSame('60.250000001', DB::table('site_accepted_quantities')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->value('verified_quantity'));
-        self::assertSame($response->json('data.accepted_quantity_ref.recordId'), DB::table('site_accepted_quantities')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->value('id'));
+        $decision = DB::table('site_inspection_grade_ab_decisions')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->first();
+        self::assertNotNull($decision);
+        self::assertNull($decision->reason);
+        self::assertSame(1, $decision->business_version);
+        $quantity = DB::table('site_accepted_quantities')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->first();
+        self::assertNotNull($quantity);
+        self::assertSame('60.250000001', $quantity->verified_quantity);
+        self::assertSame(1, $quantity->business_version);
+        self::assertSame($response->json('data.accepted_quantity_ref.recordId'), $quantity->id);
+
+        try {
+            DB::table('site_inspection_grade_ab_decisions')->where('id', $decision->id)->update(['reason' => 'A Grade A decision must remain unchanged.']);
+            self::fail('A persisted Grade A decision must reject mutation.');
+        } catch (QueryException) {
+        }
+        try {
+            DB::table('site_accepted_quantities')->where('id', $quantity->id)->update(['verified_quantity' => '60.250000000']);
+            self::fail('An accepted Grade A quantity must reject mutation.');
+        } catch (QueryException) {
+        }
     }
 
     public function test_grade_a_blocks_quantity_that_would_push_cumulative_acceptance_over_the_signed_contract_total(): void
@@ -1071,9 +1089,14 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $decision = DB::table('site_inspection_grade_ab_decisions')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->first();
         self::assertNotNull($decision);
         self::assertSame('B', $decision->grade);
+        self::assertSame('Minor edge repair remains open', $decision->reason);
+        self::assertSame(1, $decision->business_version);
         self::assertSame(self::CONTRACTOR_COMPANY_ID, $decision->condition_responsible_company_id);
         self::assertSame('open', $decision->condition_status);
-        self::assertSame('25.500000000', DB::table('site_accepted_quantities')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->value('verified_quantity'));
+        $quantity = DB::table('site_accepted_quantities')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->first();
+        self::assertNotNull($quantity);
+        self::assertSame('25.500000000', $quantity->verified_quantity);
+        self::assertSame(1, $quantity->business_version);
         $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
             ->assertOk()
             ->assertJsonPath('data.gradeOutcome.grade', 'B')
@@ -1082,6 +1105,17 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('data.gradeOutcome.acceptedQuantity.verifiedQuantity', '25.500000000')
             ->assertJsonPath('data.quantityLimit.contractedQuantity', '100.000000000')
             ->assertJsonPath('data.quantityLimit.previouslyAcceptedQuantity', '25.500000000');
+
+        try {
+            DB::table('site_inspection_grade_ab_decisions')->where('id', $decision->id)->update(['reason' => 'A Grade B condition must remain unchanged.']);
+            self::fail('A persisted Grade B decision must reject mutation.');
+        } catch (QueryException) {
+        }
+        try {
+            DB::table('site_accepted_quantities')->where('id', $quantity->id)->update(['verified_quantity' => '25.499999999']);
+            self::fail('An accepted Grade B quantity must reject mutation.');
+        } catch (QueryException) {
+        }
     }
 
     public function test_grade_b_cannot_push_cumulative_accepted_quantity_over_the_signed_contract_total(): void

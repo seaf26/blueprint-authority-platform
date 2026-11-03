@@ -133,6 +133,8 @@ final class SubmitIpcClaimTest extends TestCase
             ->assertJsonMissingPath('items.0.objectVersionId');
         $this->postJson('/api/v1/contracts/'.$contractId.'/payment-ipc-claims', $body, ['Idempotency-Key' => 'payment-claim-exact-001'])
             ->assertCreated()->assertJsonPath('data.state', 'submitted')->assertJsonPath('data.lines.0.grade', 'A')
+            ->assertJsonPath('data.lines.0.acceptedQuantity', '10.000000000')
+            ->assertJsonPath('data.lines.0.claimedQuantity', '4.500000000')
             ->assertJsonPath('data.lines.0.evidenceFileVersionIds.0', '99600000-0000-0000-0000-000000000001')
             ->assertJsonPath('data.lines.1.grade', 'B')->assertJsonPath('data.lines.1.conditions.0.status', 'open')
             ->assertJsonMissingPath('data.amount')->assertJsonMissingPath('data.paymentStatus');
@@ -155,6 +157,7 @@ final class SubmitIpcClaimTest extends TestCase
         self::assertSame(1, DB::table('payment_ipc_claims')->count());
         self::assertSame(1, DB::table('payment_ipc_audits')->count());
         self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-claim')->count());
+        self::assertSame('4.500000000', DB::table('payment_ipc_claim_lines')->where('site_accepted_quantity_id', '99500000-0000-0000-0000-000000000001')->sum('claimed_quantity'));
 
         $this->postJson('/api/v1/contracts/'.$contractId.'/payment-ipc-claims', $body, ['Idempotency-Key' => 'payment-claim-exact-001'])
             ->assertOk()->assertJsonPath('data.outcome', 'historical-result');

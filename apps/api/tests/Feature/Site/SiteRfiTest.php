@@ -12,6 +12,7 @@ use App\Modules\Projects\Models\Project;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -125,11 +126,13 @@ final class SiteRfiTest extends TestCase
         Passport::actingAs($residentUser);
         Storage::fake('local');
         $manualEvidence = $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs/81000000-0000-0000-0000-000000000010/evidence/ncr/81000000-0000-0000-0000-000000000010?discipline=Structural', ['file' => UploadedFile::fake()->create('ncr-evidence.jpg', 8, 'image/jpeg')], ['Idempotency-Key' => 'manual-ncr-evidence-001'])->assertCreated()->json('data.file_version_id');
-        $body = ['target' => ['recordType' => 'ncr', 'recordId' => '81000000-0000-0000-0000-000000000010', 'businessVersion' => 1], 'contractId' => self::CONTRACT_ID, 'discipline' => 'Structural', 'location' => 'Grid B-4, Level 2', 'description' => 'Observed concrete honeycombing.', 'severity' => 'major', 'correctiveAction' => 'Submit a repair method and complete the patch repair.', 'deadlineAt' => now()->addDays(3)->format('Y-m-d\TH:i:sP'), 'evidenceFileVersionIds' => [$manualEvidence]];
+        $deadlineAt = now()->addMinute()->format('Y-m-d\TH:i:sP');
+        $body = ['target' => ['recordType' => 'ncr', 'recordId' => '81000000-0000-0000-0000-000000000010', 'businessVersion' => 1], 'contractId' => self::CONTRACT_ID, 'discipline' => 'Structural', 'location' => 'Grid B-4, Level 2', 'description' => 'Observed concrete honeycombing.', 'severity' => 'major', 'correctiveAction' => 'Submit a repair method and complete the patch repair.', 'deadlineAt' => $deadlineAt, 'evidenceFileVersionIds' => [$manualEvidence]];
 
         $response = $this->postJson('/api/v1/site/ncrs', $body, ['Idempotency-Key' => 'manual-ncr-raise-001']);
         $response->assertCreated()->assertJsonPath('data.state', 'open')->assertJsonPath('data.origin', 'manual')->assertJsonPath('data.recordRef.recordType', 'ncr');
         self::assertSame(1, DB::table('site_manual_ncrs')->where('id', '81000000-0000-0000-0000-000000000010')->count());
+        self::assertSame(Carbon::parse($deadlineAt)->toISOString(), Carbon::parse((string) DB::table('site_manual_ncrs')->where('id', '81000000-0000-0000-0000-000000000010')->value('deadline_at'))->toISOString());
         self::assertSame(0, DB::table('site_ncrs')->count(), 'A manual NCR must not be represented as a Grade D NCR.');
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.ncr.raise')->count());
         self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'site.ncr')->count());
@@ -148,7 +151,7 @@ final class SiteRfiTest extends TestCase
         Passport::actingAs(User::factory()->create());
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs')->assertNotFound();
         Passport::actingAs($contractorManagerUser);
-        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs')->assertOk()->assertJsonPath('data.items.0.state', 'open')->assertJsonPath('data.items.0.severity', 'major')->assertJsonPath('data.items.0.responsibleCompanyId', self::CONTRACTOR_COMPANY_ID)->assertJsonMissingPath('data.items.0.storageLocation');
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs')->assertOk()->assertJsonPath('data.items.0.state', 'open')->assertJsonPath('data.items.0.severity', 'major')->assertJsonPath('data.items.0.responsibleCompanyId', self::CONTRACTOR_COMPANY_ID)->assertJsonPath('data.items.0.deadlineAt', Carbon::parse($deadlineAt)->toISOString())->assertJsonMissingPath('data.items.0.storageLocation');
         $responseId = '81000000-0000-0000-0000-000000000014';
         $responseFileId = $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs/81000000-0000-0000-0000-000000000010/evidence/response/'.$responseId, ['file' => UploadedFile::fake()->create('repair-evidence.jpg', 8, 'image/jpeg')], ['Idempotency-Key' => 'manual-ncr-response-evidence-001'])->assertCreated()->json('data.file_version_id');
         $this->postJson('/api/v1/site/ncrs/81000000-0000-0000-0000-000000000010/commands:respond', ['target' => ['recordType' => 'ncr', 'recordId' => '81000000-0000-0000-0000-000000000010', 'businessVersion' => 1], 'contractId' => self::CONTRACT_ID, 'responseRef' => ['recordType' => 'ncr-response', 'recordId' => $responseId, 'businessVersion' => 1], 'actionTaken' => 'Completed the specified repair.', 'completedAt' => now()->subMinute()->format('Y-m-d\TH:i:sP'), 'evidenceFileVersionIds' => [$responseFileId]], ['Idempotency-Key' => 'manual-ncr-response-001', 'If-Match' => '"1"'])
@@ -176,8 +179,13 @@ final class SiteRfiTest extends TestCase
         $secondResponseFileId = '81000000-0000-0000-0000-000000000018';
         Passport::actingAs($contractorManagerUser);
         $secondResponseFileId = $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs/81000000-0000-0000-0000-000000000010/evidence/response/'.$secondResponseId, ['file' => UploadedFile::fake()->create('repair-followup.jpg', 8, 'image/jpeg')], ['Idempotency-Key' => 'manual-ncr-response-evidence-002'])->assertCreated()->json('data.file_version_id');
-        $this->postJson('/api/v1/site/ncrs/81000000-0000-0000-0000-000000000010/commands:respond', ['target' => ['recordType' => 'ncr', 'recordId' => '81000000-0000-0000-0000-000000000010', 'businessVersion' => 3], 'contractId' => self::CONTRACT_ID, 'responseRef' => ['recordType' => 'ncr-response', 'recordId' => $secondResponseId, 'businessVersion' => 2], 'actionTaken' => 'Added requested photo and material record.', 'completedAt' => now()->subMinute()->format('Y-m-d\TH:i:sP'), 'evidenceFileVersionIds' => [$secondResponseFileId]], ['Idempotency-Key' => 'manual-ncr-response-002', 'If-Match' => '"3"'])
-            ->assertCreated()->assertJsonPath('data.state', 'open');
+        Carbon::setTestNow(now()->addMinutes(2));
+        try {
+            $lateResponse = $this->postJson('/api/v1/site/ncrs/81000000-0000-0000-0000-000000000010/commands:respond', ['target' => ['recordType' => 'ncr', 'recordId' => '81000000-0000-0000-0000-000000000010', 'businessVersion' => 3], 'contractId' => self::CONTRACT_ID, 'responseRef' => ['recordType' => 'ncr-response', 'recordId' => $secondResponseId, 'businessVersion' => 2], 'actionTaken' => 'Added requested photo and material record.', 'completedAt' => now()->subMinute()->format('Y-m-d\TH:i:sP'), 'evidenceFileVersionIds' => [$secondResponseFileId]], ['Idempotency-Key' => 'manual-ncr-response-002', 'If-Match' => '"3"']);
+        } finally {
+            Carbon::setTestNow();
+        }
+        $lateResponse->assertCreated()->assertJsonPath('data.state', 'open')->assertJsonPath('data.late', true);
 
         $finalDecisionId = '81000000-0000-0000-0000-000000000019';
         $finalDecisionFileId = '81000000-0000-0000-0000-000000000020';
