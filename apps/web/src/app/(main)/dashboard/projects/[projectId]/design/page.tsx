@@ -7,8 +7,10 @@ import type { Metadata } from "next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { type DashboardLocale, dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { projectDesignDrawings, projectDesignTenderReadiness, SESSION_COOKIE } from "@/server/auth/bff";
 
+import { WorkspaceHeader } from "../../../_components/workspace-header";
 import { DisciplineReadiness } from "./discipline-readiness";
 
 export const metadata: Metadata = {
@@ -24,6 +26,8 @@ type PageProps = {
 export default async function Page({ params, searchParams }: PageProps) {
   const cookieStore = await cookies();
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].workspace.design;
   const { projectId } = await params;
   const query = await searchParams;
   const scopeQuery =
@@ -40,26 +44,27 @@ export default async function Page({ params, searchParams }: PageProps) {
   if (readiness.status === "unauthenticated") redirect("/auth/v2/login");
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Design drawing register</h1>
-          <p className="text-muted-foreground text-sm">Project {projectId}</p>
-        </div>
-        <Button asChild variant="outline">
-          <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}${scopeQuery}`}>Project overview</Link>
-        </Button>
-      </div>
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <WorkspaceHeader
+        locale={locale}
+        title={copy.title}
+        description={interpolate(copy.projectReference, { projectId })}
+        action={
+          <Button asChild variant="outline">
+            <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}${scopeQuery}`}>
+              {dashboardMessages[locale].workspace.projectOverview.action}
+            </Link>
+          </Button>
+        }
+      />
 
       <Card>
         <CardHeader>
-          <CardTitle>Registered drawings</CardTitle>
-          <CardDescription>
-            Current project access is checked by the API. This list shows drawing registration metadata only.
-          </CardDescription>
+          <CardTitle>{copy.registeredDrawings}</CardTitle>
+          <CardDescription>{copy.registeredDrawingsDescription}</CardDescription>
         </CardHeader>
         <CardContent>
-          <DrawingListContent result={result} projectId={projectId} scopeQuery={scopeQuery} />
+          <DrawingListContent locale={locale} result={result} projectId={projectId} scopeQuery={scopeQuery} />
         </CardContent>
       </Card>
 
@@ -67,15 +72,13 @@ export default async function Page({ params, searchParams }: PageProps) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Transmittal review</CardTitle>
-          <CardDescription>
-            Owner receipt assignment and the exact packages currently assigned for your review.
-          </CardDescription>
+          <CardTitle>{copy.transmittalReview}</CardTitle>
+          <CardDescription>{copy.transmittalReviewDescription}</CardDescription>
         </CardHeader>
         <CardContent>
           <Button asChild variant="outline">
             <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/review${scopeQuery}`}>
-              Open review workspace
+              {copy.openReviewWorkspace}
             </Link>
           </Button>
         </CardContent>
@@ -83,15 +86,13 @@ export default async function Page({ params, searchParams }: PageProps) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Design review comments</CardTitle>
-          <CardDescription>
-            Open comments assigned to your account or visible through your current discipline access.
-          </CardDescription>
+          <CardTitle>{copy.reviewComments}</CardTitle>
+          <CardDescription>{copy.reviewCommentsDescription}</CardDescription>
         </CardHeader>
         <CardContent>
           <Button asChild variant="outline">
             <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/comments`}>
-              Open comment inbox
+              {copy.openCommentInbox}
             </Link>
           </Button>
         </CardContent>
@@ -101,41 +102,44 @@ export default async function Page({ params, searchParams }: PageProps) {
 }
 
 function DrawingListContent({
+  locale,
   result,
   projectId,
   scopeQuery,
 }: {
+  locale: DashboardLocale;
   result: Awaited<ReturnType<typeof projectDesignDrawings>>;
   projectId: string;
   scopeQuery: string;
 }) {
+  const copy = dashboardMessages[locale].workspace.design;
   if (result.status === "unauthenticated") {
     return (
       <p role="status" className="text-muted-foreground text-sm">
-        Your session has expired. Sign in again to continue.
+        {copy.sessionExpired}
       </p>
     );
   }
   if (result.status === "inaccessible") {
     return (
       <p role="status" className="text-muted-foreground text-sm">
-        This project or its Design register is unavailable to your account.
+        {copy.unavailable}
       </p>
     );
   }
   if (result.status === "unavailable") {
     return (
       <p role="status" className="text-muted-foreground text-sm">
-        The drawing register could not be loaded. Refresh the page to try again.
+        {copy.loadFailed}
       </p>
     );
   }
   if (result.drawings.length === 0) {
     return (
       <div className="rounded-lg border border-dashed p-8 text-center">
-        <p className="font-medium">No drawings are registered for this project yet.</p>
+        <p className="font-medium">{copy.emptyTitle}</p>
         <p className="text-muted-foreground mt-1 text-sm">
-          A project Design lead can add drawing records when the register is configured.
+          {copy.emptyDescription}
         </p>
       </div>
     );
@@ -145,20 +149,20 @@ function DrawingListContent({
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-muted-foreground border-b text-left">
-            <th className="py-3 pr-4 font-medium">Number</th>
-            <th className="py-3 pr-4 font-medium">Title</th>
-            <th className="py-3 pr-4 font-medium">Discipline</th>
-            <th className="py-3 pr-4 font-medium">Type</th>
-            <th className="py-3 pr-4 font-medium">Scale</th>
-            <th className="py-3 pr-4 font-medium">State</th>
-            <th className="py-3 font-medium">Record</th>
+          <tr className="text-muted-foreground border-b text-start">
+            <th className="py-3 pe-4 font-medium">{copy.table.number}</th>
+            <th className="py-3 pe-4 font-medium">{copy.table.title}</th>
+            <th className="py-3 pe-4 font-medium">{copy.table.discipline}</th>
+            <th className="py-3 pe-4 font-medium">{copy.table.type}</th>
+            <th className="py-3 pe-4 font-medium">{copy.table.scale}</th>
+            <th className="py-3 pe-4 font-medium">{copy.table.state}</th>
+            <th className="py-3 font-medium">{copy.table.record}</th>
           </tr>
         </thead>
         <tbody>
           {result.drawings.map((drawing) => (
             <tr className="border-b last:border-0" key={drawing.id}>
-              <td className="py-3 pr-4 font-medium">
+              <td className="py-3 pe-4 font-medium">
                 <Link
                   className="underline-offset-4 hover:underline"
                   href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/drawings/${encodeURIComponent(drawing.id)}/revisions${scopeQuery}`}
@@ -166,11 +170,11 @@ function DrawingListContent({
                   {drawing.drawingNumber}
                 </Link>
               </td>
-              <td className="py-3 pr-4">{drawing.title}</td>
-              <td className="py-3 pr-4 capitalize">{drawing.discipline.replaceAll("-", " ")}</td>
-              <td className="py-3 pr-4">{drawing.drawingType}</td>
-              <td className="py-3 pr-4">{drawing.scale ?? "—"}</td>
-              <td className="py-3 pr-4">
+              <td className="py-3 pe-4">{drawing.title}</td>
+              <td className="py-3 pe-4 capitalize">{drawing.discipline.replaceAll("-", " ")}</td>
+              <td className="py-3 pe-4">{drawing.drawingType}</td>
+              <td className="py-3 pe-4">{drawing.scale ?? "—"}</td>
+              <td className="py-3 pe-4">
                 <Badge variant="secondary">{drawing.status}</Badge>
               </td>
               <td className="py-3">v{drawing.recordVersion}</td>

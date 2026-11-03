@@ -4,9 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { cn } from "cn";
-import { ChevronRight, MailIcon, PlusCircleIcon } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   DropdownMenu,
@@ -28,8 +27,6 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
-import { dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import type {
   NavBadge,
   NavGroup,
@@ -40,7 +37,6 @@ import type {
 
 interface NavMainProps {
   readonly items: readonly NavGroup[];
-  readonly locale: DashboardLocale;
 }
 interface NavItemProps {
   readonly item: NavMainItem;
@@ -75,7 +71,7 @@ interface NavCollapsibleItemProps {
 
 function CollapsedIconFallback({ title }: { title: string }) {
   return (
-    <span className="flex size-4 shrink-0 items-center justify-center rounded-xs font-medium text-[10px] outline">
+    <span className="flex size-4 shrink-0 items-center justify-center rounded-xs text-[10px] font-medium outline">
       {title.slice(0, 1)}
     </span>
   );
@@ -85,16 +81,29 @@ function hasSubItems(item: NavMainItem): item is NavMainParentItem {
   return Boolean(item.subItems?.length);
 }
 
-export function NavMain({ items, locale }: NavMainProps) {
+function routeMatchesItem(id: string, path: string) {
+  if (id === "projects") return path === "/dashboard/default" || path.startsWith("/dashboard/projects/");
+  if (id === "site-command-center") return path.startsWith("/dashboard/site");
+  if (id === "tender-setup")
+    return path === "/dashboard/tenders/setup" || /\/dashboard\/projects\/[^/]+\/tenders\/new/.test(path);
+  if (id === "tender-reviews")
+    return path === "/dashboard/tenders/review" || /\/dashboard\/tenders\/[^/]+\/prequalification/.test(path);
+  if (id === "tender-technical-reviews")
+    return path === "/dashboard/tenders/technical-review" || /\/dashboard\/tenders\/[^/]+\/evaluation\//.test(path);
+  if (id === "tender-openings")
+    return path === "/dashboard/tenders/openings" || /\/dashboard\/tenders\/[^/]+\/opening/.test(path);
+  return false;
+}
+
+export function NavMain({ items }: NavMainProps) {
   const path = usePathname();
-  const messages = dashboardMessages[locale].nav;
 
   const isItemActive = (item: NavMainItem) => {
     if (hasSubItems(item)) {
       return item.subItems.some((sub) => path.startsWith(sub.url));
     }
 
-    return path === item.url;
+    return path === item.url || routeMatchesItem(item.id, path);
   };
 
   const isSubItemActive = (url: string) => {
@@ -107,29 +116,6 @@ export function NavMain({ items, locale }: NavMainProps) {
 
   return (
     <>
-      <SidebarGroup>
-        <SidebarGroupContent className="flex flex-col gap-2">
-          <SidebarMenu>
-            <SidebarMenuItem className="flex items-center gap-2">
-              <SidebarMenuButton
-                tooltip={messages.quickCreate}
-                className="min-w-8 bg-primary text-primary-foreground duration-200 ease-linear hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
-              >
-                <PlusCircleIcon />
-                <span>{messages.quickCreate}</span>
-              </SidebarMenuButton>
-              <Button
-                size="icon"
-                className="h-9 w-9 shrink-0 group-data-[collapsible=icon]:opacity-0"
-                variant="outline"
-              >
-                <MailIcon />
-                <span className="sr-only">{messages.inbox}</span>
-              </Button>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarGroupContent>
-      </SidebarGroup>
       {items.map((group) => (
         <SidebarGroup key={group.id}>
           {group.label && (

@@ -7,8 +7,15 @@ import type { Metadata } from "next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { type DashboardLocale, dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import {
+  type DashboardLocale,
+  dashboardMessages,
+  interpolate,
+  resolveDashboardLocale,
+} from "@/lib/i18n/dashboard-locale";
 import { permittedProjectDetails, projectContracts, SESSION_COOKIE } from "@/server/auth/bff";
+
+import { WorkspaceHeader } from "../../_components/workspace-header";
 
 export const metadata: Metadata = {
   title: "Project overview | Blueprint Authority",
@@ -25,6 +32,7 @@ export default async function Page({ params, searchParams }: PageProps) {
   const cookieStore = await cookies();
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
   const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].workspace.projectOverview;
   const { projectId } = await params;
   const query = await searchParams;
   const phase = query.phase;
@@ -35,10 +43,7 @@ export default async function Page({ params, searchParams }: PageProps) {
     (phase === "Design" &&
       typeof discipline === "string" &&
       supportedDisciplines.includes(discipline as ProjectDiscipline));
-  if (!validScope)
-    return (
-      <ProjectOverviewStatus message="This project access filter is invalid. Return to the project list and choose a Design discipline." />
-    );
+  if (!validScope) return <ProjectOverviewStatus locale={locale} message={copy.invalidFilter} />;
   const selectors =
     phase === "Design" && typeof discipline === "string"
       ? { phase: "Design" as const, designDiscipline: discipline as ProjectDiscipline }
@@ -55,18 +60,17 @@ export default async function Page({ params, searchParams }: PageProps) {
   if (contractsResult.status === "unauthenticated") redirect("/auth/v2/login");
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Project overview</h1>
-          <p className="text-muted-foreground text-sm">
-            Project information is limited to what your current access allows.
-          </p>
-        </div>
-        <Button asChild variant="outline">
-          <Link href={`/dashboard/default${scopeQuery}`}>Back to projects</Link>
-        </Button>
-      </div>
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <WorkspaceHeader
+        locale={locale}
+        title={copy.title}
+        description={copy.description}
+        action={
+          <Button asChild variant="outline">
+            <Link href={`/dashboard/default${scopeQuery}`}>{copy.action}</Link>
+          </Button>
+        }
+      />
 
       <ProjectOverviewContent
         result={result}
@@ -89,12 +93,13 @@ function ProjectOverviewContent({
   scopeQuery: string;
   locale: DashboardLocale;
 }) {
+  const copy = dashboardMessages[locale].workspace.projectOverview;
   if (result.status === "inaccessible") {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Project unavailable</CardTitle>
-          <CardDescription>This project is missing or is not available to your account.</CardDescription>
+          <CardTitle>{copy.unavailable}</CardTitle>
+          <CardDescription>{copy.unavailableDescription}</CardDescription>
         </CardHeader>
       </Card>
     );
@@ -103,8 +108,8 @@ function ProjectOverviewContent({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Project could not be loaded</CardTitle>
-          <CardDescription>Refresh the page to try again.</CardDescription>
+          <CardTitle>{copy.loadFailed}</CardTitle>
+          <CardDescription>{copy.refresh}</CardDescription>
         </CardHeader>
       </Card>
     );
@@ -113,8 +118,8 @@ function ProjectOverviewContent({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Sign in required</CardTitle>
-          <CardDescription>Your session has expired. Sign in again to continue.</CardDescription>
+          <CardTitle>{copy.signIn}</CardTitle>
+          <CardDescription>{copy.sessionExpired}</CardDescription>
         </CardHeader>
       </Card>
     );
@@ -125,15 +130,17 @@ function ProjectOverviewContent({
       <Card>
         <CardHeader>
           <CardTitle>{result.project.label}</CardTitle>
-          <CardDescription>Current permitted project reference</CardDescription>
+          <CardDescription>{copy.currentReference}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1">
-            <p className="text-muted-foreground text-xs">Project ID</p>
-            <p className="text-sm font-medium break-all">{result.project.id}</p>
+            <p className="text-muted-foreground text-xs">{copy.projectId}</p>
+            <p className="text-sm font-medium break-all" dir="ltr">
+              {result.project.id}
+            </p>
           </div>
           <div className="space-y-1">
-            <p className="text-muted-foreground text-xs">Record version</p>
+            <p className="text-muted-foreground text-xs">{copy.recordVersion}</p>
             <Badge variant="secondary">v{result.project.recordVersion}</Badge>
           </div>
         </CardContent>
@@ -141,15 +148,13 @@ function ProjectOverviewContent({
 
       <Card>
         <CardHeader>
-          <CardTitle>Design</CardTitle>
-          <CardDescription>
-            View the registered drawing metadata available to your current Design access.
-          </CardDescription>
+          <CardTitle>{copy.design}</CardTitle>
+          <CardDescription>{copy.designDescription}</CardDescription>
         </CardHeader>
         <CardContent>
           <Button asChild>
             <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/design${scopeQuery}`}>
-              Open drawing register
+              {copy.openDrawings}
             </Link>
           </Button>
         </CardContent>
@@ -157,21 +162,18 @@ function ProjectOverviewContent({
 
       <Card>
         <CardHeader>
-          <CardTitle>Tender</CardTitle>
-          <CardDescription>
-            Prepare a project Tender package with an active platform work field and exact document versions. The API
-            blocks publication until all five Design disciplines are frozen.
-          </CardDescription>
+          <CardTitle>{copy.tender}</CardTitle>
+          <CardDescription>{copy.tenderDescription}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
           <Button asChild variant="outline">
             <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/tenders/new`}>
-              Prepare Tender package
+              {copy.prepareTender}
             </Link>
           </Button>
           <Button asChild variant="outline">
             <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/documents`}>
-              Manage project documents
+              {copy.manageDocuments}
             </Link>
           </Button>
         </CardContent>
@@ -179,15 +181,12 @@ function ProjectOverviewContent({
 
       <Card>
         <CardHeader>
-          <CardTitle>Contracts and site handover</CardTitle>
-          <CardDescription>
-            Contract access is checked separately for each record. Site access unlocks only after all three parties sign
-            the current handover.
-          </CardDescription>
+          <CardTitle>{copy.contracts}</CardTitle>
+          <CardDescription>{copy.contractsDescription}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {contractsResult.status === "ready" && contractsResult.contracts.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No contracts are visible for this project.</p>
+            <p className="text-muted-foreground text-sm">{copy.noContracts}</p>
           ) : null}
           {contractsResult.status === "ready"
             ? contractsResult.contracts.map((contract) => (
@@ -197,20 +196,20 @@ function ProjectOverviewContent({
                 >
                   <div className="space-y-1">
                     <p className="font-medium">
-                      Contract {contract.id.slice(0, 8)} · v{contract.businessVersion}
+                      {interpolate(copy.contract, { id: contract.id.slice(0, 8), version: contract.businessVersion })}
                     </p>
-                    <p className="text-muted-foreground text-xs">
-                      {contract.state} · Programme: {contract.programmeStatus}
+                    <p className="text-muted-foreground text-xs" dir="auto">
+                      {interpolate(copy.programme, { state: contract.state, status: contract.programmeStatus })}
                     </p>
                   </div>
                   <Badge variant={contract.siteActivation === "Available" ? "default" : "secondary"}>
-                    Site {contract.siteActivation === "Available" ? "available" : "locked"}
+                    {`${copy.site} ${contract.siteActivation === "Available" ? copy.siteAvailable : copy.siteLocked}`}
                   </Badge>
                   <Button asChild size="sm" variant="outline">
                     <Link
                       href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/handover`}
                     >
-                      View handover
+                      {copy.handover}
                     </Link>
                   </Button>
                   {contract.state === "Active" && contract.siteActivation === "Available" ? (
@@ -227,7 +226,7 @@ function ProjectOverviewContent({
                       <Link
                         href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/payments`}
                       >
-                        Quantity claim
+                        {copy.quantityClaim}
                       </Link>
                     </Button>
                   ) : null}
@@ -244,34 +243,31 @@ function ProjectOverviewContent({
               ))
             : null}
           {contractsResult.status === "denied" || contractsResult.status === "inaccessible" ? (
-            <p className="text-muted-foreground text-sm">You do not have project-level access to list contracts.</p>
+            <p className="text-muted-foreground text-sm">{copy.contractAccessDenied}</p>
           ) : null}
           {contractsResult.status === "unavailable" ? (
-            <p className="text-muted-foreground text-sm">
-              Contract information could not be loaded. Refresh to try again.
-            </p>
+            <p className="text-muted-foreground text-sm">{copy.contractLoadFailed}</p>
           ) : null}
         </CardContent>
       </Card>
 
-      <p className="text-muted-foreground text-sm">
-        Other phase workspaces will appear as their approved workflows are connected.
-      </p>
+      <p className="text-muted-foreground text-sm">{copy.otherPhases}</p>
     </>
   );
 }
 
-function ProjectOverviewStatus({ message }: { message: string }) {
+function ProjectOverviewStatus({ message, locale }: { message: string; locale: DashboardLocale }) {
+  const copy = dashboardMessages[locale].workspace.projectOverview;
   return (
-    <div className="mx-auto w-full max-w-5xl">
+    <div className="mx-auto w-full max-w-5xl" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <Card>
         <CardHeader>
-          <CardTitle>Project overview</CardTitle>
+          <CardTitle>{copy.title}</CardTitle>
           <CardDescription>{message}</CardDescription>
         </CardHeader>
         <CardContent>
           <Button asChild variant="outline">
-            <Link href="/dashboard/default">Back to projects</Link>
+            <Link href="/dashboard/default">{copy.action}</Link>
           </Button>
         </CardContent>
       </Card>

@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { myTenderOpenings, SESSION_COOKIE } from "@/server/auth/bff";
 
 export const metadata: Metadata = {
@@ -15,14 +16,16 @@ export const metadata: Metadata = {
   description: "Opening workspaces available to your current Owner account.",
 };
 
-const ROLE_LABELS: Record<string, string> = {
-  "owner-procurement-manager": "Procurement Manager",
-  "owner-tender-committee-chair": "Committee Chair",
-  "owner-tender-committee-member": "Committee Member",
-};
-
 export default async function Page() {
-  const handle = (await cookies()).get(SESSION_COOKIE)?.value;
+  const cookieStore = await cookies();
+  const handle = cookieStore.get(SESSION_COOKIE)?.value;
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].tenderOpenings;
+  const roles = {
+    "owner-procurement-manager": copy.roles.procurementManager,
+    "owner-tender-committee-chair": copy.roles.committeeChair,
+    "owner-tender-committee-member": copy.roles.committeeMember,
+  };
   if (!handle) redirect("/auth/v2/login");
   const result = await myTenderOpenings(handle);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
@@ -32,11 +35,8 @@ export default async function Page() {
     openingContent = (
       <Card>
         <CardHeader>
-          <CardTitle>No opening workspaces available</CardTitle>
-          <CardDescription>
-            This account has no current Tender-scoped opening grants. Ask your company administrator to check your
-            access.
-          </CardDescription>
+          <CardTitle>{copy.emptyTitle}</CardTitle>
+          <CardDescription>{copy.emptyDescription}</CardDescription>
         </CardHeader>
       </Card>
     );
@@ -48,16 +48,21 @@ export default async function Page() {
             <CardHeader>
               <CardTitle>{opening.packageNumber}</CardTitle>
               <CardDescription>
-                Scheduled opening {new Date(opening.openingAt).toLocaleString()} ·{" "}
-                {ROLE_LABELS[opening.viewerRole] ?? "Tender committee"}
+                {interpolate(copy.scheduled, {
+                  date: new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  }).format(new Date(opening.openingAt)),
+                  role: roles[opening.viewerRole as keyof typeof roles] ?? copy.roles.committee,
+                })}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-muted-foreground text-xs">Tender {opening.tenderId}</p>
+              <p className="text-muted-foreground text-xs" dir="ltr">
+                {interpolate(copy.tender, { id: opening.tenderId })}
+              </p>
               <Button asChild>
-                <Link href={`/dashboard/tenders/${encodeURIComponent(opening.tenderId)}/opening`}>
-                  Open readiness workspace
-                </Link>
+                <Link href={`/dashboard/tenders/${encodeURIComponent(opening.tenderId)}/opening`}>{copy.open}</Link>
               </Button>
             </CardContent>
           </Card>
@@ -68,27 +73,18 @@ export default async function Page() {
     openingContent = (
       <Card>
         <CardHeader>
-          <CardTitle>
-            {result.status === "denied" ? "Owner account required" : "Tender openings could not be loaded"}
-          </CardTitle>
-          <CardDescription>
-            {result.status === "denied"
-              ? "This list is available to active Owner accounts."
-              : "Refresh the page to try again."}
-          </CardDescription>
+          <CardTitle>{result.status === "denied" ? copy.ownerRequired : copy.unavailable}</CardTitle>
+          <CardDescription>{result.status === "denied" ? copy.ownerDescription : copy.refresh}</CardDescription>
         </CardHeader>
       </Card>
     );
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Tender openings</h1>
-        <p className="text-muted-foreground text-sm">
-          Only published Tenders your current Owner account can configure or attend appear here. Bid files and amounts
-          are never shown.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{copy.title}</h1>
+        <p className="text-muted-foreground max-w-3xl text-sm leading-6">{copy.description}</p>
       </div>
       {openingContent}
     </div>

@@ -21,7 +21,6 @@ import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
 import { NavMain } from "./nav-main";
 import { NavUser } from "./nav-user";
-import { SupportCard } from "./support-card";
 
 export function AppSidebar({
   user,
@@ -44,7 +43,7 @@ export function AppSidebar({
   const items = sidebarItemsFor(locale);
 
   return (
-    <Sidebar {...props} variant={variant} collapsible={collapsible}>
+    <Sidebar {...props} side={locale === "ar" ? "right" : "left"} variant={variant} collapsible={collapsible}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -58,10 +57,9 @@ export function AppSidebar({
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={items} locale={locale} />
+        <NavMain items={items} />
       </SidebarContent>
       <SidebarFooter>
-        <SupportCard locale={locale} />
         <NavUser user={user} />
       </SidebarFooter>
     </Sidebar>

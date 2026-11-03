@@ -6,11 +6,13 @@ import type { Metadata } from "next";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { projectContracts, SESSION_COOKIE } from "@/server/auth/bff";
 
+import { WorkspaceHeader } from "../../../../../_components/workspace-header";
 import { ContractorIpcClaims } from "./contractor-ipc-claims";
-import { ReIpcCertificationQueue } from "./re-ipc-certification-queue";
 import { QsIpcCertificationQueue } from "./qs-ipc-certification-queue";
+import { ReIpcCertificationQueue } from "./re-ipc-certification-queue";
 
 export const metadata: Metadata = {
   title: "Payment quantity claim | Blueprint Authority",
@@ -22,31 +24,35 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function Page({ params }: Props) {
   const { projectId, contractId } = await params;
-  if (!UUID.test(projectId) || !UUID.test(contractId)) return <Unavailable />;
-  const handle = (await cookies()).get(SESSION_COOKIE)?.value;
+  const cookieStore = await cookies();
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].workspace.payments;
+  if (!UUID.test(projectId) || !UUID.test(contractId)) return <Unavailable locale={locale} />;
+  const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
   const contracts = await projectContracts(handle, projectId);
   if (contracts.status === "unauthenticated") redirect("/auth/v2/login");
   const contract = contracts.status === "ready" ? contracts.contracts.find((item) => item.id === contractId) : null;
-  if (!contract) return <Unavailable />;
+  if (!contract) return <Unavailable locale={locale} />;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Contract quantity claims</h1>
-          <p className="text-muted-foreground text-sm">
-            Choose accepted Site quantities from this Contract. Grade B conditions stay visible. This step does not calculate money or mark anything paid.
-          </p>
-        </div>
-        <Button asChild variant="outline">
-          <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>Project overview</Link>
-        </Button>
-      </div>
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <WorkspaceHeader
+        locale={locale}
+        title={dashboardMessages[locale].workspace.payments.title}
+        description={dashboardMessages[locale].workspace.payments.description}
+        action={
+          <Button asChild variant="outline">
+            <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>
+              {dashboardMessages[locale].workspace.projectOverview.action}
+            </Link>
+          </Button>
+        }
+      />
       <Card>
         <CardHeader>
-          <CardTitle>Contract {contract.id.slice(0, 8)}</CardTitle>
-          <CardDescription>Current Contract version {contract.businessVersion}</CardDescription>
+          <CardTitle>{interpolate(copy.contract, { id: contract.id.slice(0, 8) })}</CardTitle>
+          <CardDescription>{interpolate(copy.contractVersion, { version: contract.businessVersion })}</CardDescription>
         </CardHeader>
       </Card>
       <ContractorIpcClaims contractId={contractId} />
@@ -56,12 +62,13 @@ export default async function Page({ params }: Props) {
   );
 }
 
-function Unavailable() {
+function Unavailable({ locale }: { locale: "en" | "ar" }) {
+  const copy = dashboardMessages[locale].workspace.payments;
   return (
-    <Card className="mx-auto mt-8 w-full max-w-3xl">
+    <Card lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto mt-8 w-full max-w-3xl">
       <CardHeader>
-        <CardTitle>Contract unavailable</CardTitle>
-        <CardDescription>This Contract is not listed in your current project access.</CardDescription>
+        <CardTitle>{copy.unavailable}</CardTitle>
+        <CardDescription>{copy.unavailableDescription}</CardDescription>
       </CardHeader>
     </Card>
   );

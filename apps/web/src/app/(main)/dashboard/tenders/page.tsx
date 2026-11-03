@@ -11,6 +11,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { myTenderRegistrations, SESSION_COOKIE } from "@/server/auth/bff";
 
+import { WorkspaceHeader } from "../_components/workspace-header";
+
 export const metadata: Metadata = {
   title: "My Tenders | Blueprint Authority",
   description: "Tender registrations available to your current Contractor account.",
@@ -86,16 +88,17 @@ export default async function Page() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{dashboardMessages[locale].nav.myTenders}</h1>
-          <p className="text-muted-foreground text-sm">{copy.myRegistrationsIntro}</p>
-        </div>
-        <Button asChild variant="outline">
-          <Link href="/dashboard/tenders/browse">{copy.title}</Link>
-        </Button>
-      </div>
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <WorkspaceHeader
+        locale={locale}
+        title={dashboardMessages[locale].nav.myTenders}
+        description={copy.myRegistrationsIntro}
+        action={
+          <Button asChild variant="outline">
+            <Link href="/dashboard/tenders/browse">{copy.title}</Link>
+          </Button>
+        }
+      />
 
       {tenderContent}
     </div>

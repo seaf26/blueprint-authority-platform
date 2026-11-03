@@ -479,7 +479,7 @@ export function TenderTechnicalReviewWorkspace({
                     <div>
                       <h2 className="font-semibold">{copy.scoring}</h2>
                       <p className="text-muted-foreground text-xs">
-                        {workspace.criteria.length} {locale === "ar" ? "معايير مطلوبة" : "criteria to complete"}
+                        {interpolate(copy.criteriaRequired, { count: workspace.criteria.length })}
                       </p>
                     </div>
                     <div className="text-sm" aria-live="polite">
@@ -490,13 +490,16 @@ export function TenderTechnicalReviewWorkspace({
                     </div>
                   </div>
 
-                  {workspace.criteria.map((criterion) => {
+                  {workspace.criteria.map((criterion, index) => {
                     const label = criterionLabel(criterion.criterionId, criterion.label, locale);
                     const draft = scores[selectedBid.bidId]?.[criterion.criterionId] ?? {
                       value: "",
                       evidence: "",
                       rationale: "",
                     };
+                    const hasScore = draft.value.trim() !== "";
+                    const hasEvidence = !criterion.evidenceRequired || draft.evidence !== "";
+                    const complete = hasScore && hasEvidence;
                     const evidence = [
                       { id: selectedBid.technicalFileVersionId, label: copy.technicalProposal },
                       ...selectedBid.teamMembers.map((member) => ({
@@ -505,83 +508,97 @@ export function TenderTechnicalReviewWorkspace({
                       })),
                     ];
                     return (
-                      <fieldset className="grid gap-3 rounded-xl border p-4" key={criterion.criterionId}>
-                        <legend className="px-1 text-sm font-semibold">{label}</legend>
-                        <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                          <span>{interpolate(copy.weight, { weight: criterion.weight })}</span>
-                          <span>
-                            {interpolate(copy.range, { min: criterion.minimumScore, max: criterion.maximumScore })}
+                      <details
+                        className="rounded-xl border"
+                        open={index === 0 || hasScore || draft.evidence !== ""}
+                        key={`${selectedBid.bidId}:${criterion.criterionId}`}
+                      >
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 marker:hidden [&::-webkit-details-marker]:hidden">
+                          <span className="grid min-w-0 gap-1">
+                            <span className="truncate text-sm font-semibold">{label}</span>
+                            <span className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                              <span>{interpolate(copy.weight, { weight: criterion.weight })}</span>
+                              <span>
+                                {interpolate(copy.range, { min: criterion.minimumScore, max: criterion.maximumScore })}
+                              </span>
+                            </span>
                           </span>
-                        </div>
-                        <div className="grid gap-3 md:grid-cols-2">
-                          <Label className="grid gap-1.5 text-sm">
-                            {copy.score}
-                            <Input
-                              aria-label={`${label} — ${copy.score}`}
-                              inputMode="decimal"
-                              max={criterion.maximumScore}
-                              min={criterion.minimumScore}
+                          <Badge className="shrink-0" variant={complete ? "outline" : "secondary"}>
+                            {complete ? copy.criterionComplete : copy.criterionNeedsInput}
+                          </Badge>
+                        </summary>
+                        <fieldset className="grid gap-3 border-t p-4">
+                          <legend className="sr-only">{label}</legend>
+                          <div className="grid gap-3 md:grid-cols-2">
+                            <Label className="grid gap-1.5 text-sm">
+                              {copy.score}
+                              <Input
+                                aria-label={`${label} — ${copy.score}`}
+                                inputMode="decimal"
+                                max={criterion.maximumScore}
+                                min={criterion.minimumScore}
+                                onChange={(event) =>
+                                  setScores((state) => ({
+                                    ...state,
+                                    [selectedBid.bidId]: {
+                                      ...state[selectedBid.bidId],
+                                      [criterion.criterionId]: { ...draft, value: event.target.value },
+                                    },
+                                  }))
+                                }
+                                step="any"
+                                type="number"
+                                value={draft.value}
+                              />
+                            </Label>
+                            <Label className="grid gap-1.5 text-sm">
+                              {copy.evidence}
+                              {criterion.evidenceRequired ? " *" : ""}
+                              <select
+                                aria-label={`${label} — ${copy.evidence}`}
+                                className="bg-background h-9 rounded-md border px-3 text-sm"
+                                onChange={(event) =>
+                                  setScores((state) => ({
+                                    ...state,
+                                    [selectedBid.bidId]: {
+                                      ...state[selectedBid.bidId],
+                                      [criterion.criterionId]: { ...draft, evidence: event.target.value },
+                                    },
+                                  }))
+                                }
+                                value={draft.evidence}
+                              >
+                                <option value="">{copy.chooseEvidence}</option>
+                                {evidence.map((item) => (
+                                  <option key={item.id} value={item.id}>
+                                    {item.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </Label>
+                          </div>
+                          <details className="group">
+                            <summary className="text-muted-foreground hover:text-foreground w-fit cursor-pointer text-xs underline-offset-4 hover:underline">
+                              {copy.rationale}
+                            </summary>
+                            <textarea
+                              aria-label={`${label} — ${copy.rationale}`}
+                              className="bg-background mt-2 min-h-20 w-full rounded-md border p-3 text-sm"
                               onChange={(event) =>
                                 setScores((state) => ({
                                   ...state,
                                   [selectedBid.bidId]: {
                                     ...state[selectedBid.bidId],
-                                    [criterion.criterionId]: { ...draft, value: event.target.value },
+                                    [criterion.criterionId]: { ...draft, rationale: event.target.value },
                                   },
                                 }))
                               }
-                              step="any"
-                              type="number"
-                              value={draft.value}
+                              placeholder={copy.rationalePlaceholder}
+                              value={draft.rationale}
                             />
-                          </Label>
-                          <Label className="grid gap-1.5 text-sm">
-                            {copy.evidence}
-                            {criterion.evidenceRequired ? " *" : ""}
-                            <select
-                              aria-label={`${label} — ${copy.evidence}`}
-                              className="bg-background h-9 rounded-md border px-3 text-sm"
-                              onChange={(event) =>
-                                setScores((state) => ({
-                                  ...state,
-                                  [selectedBid.bidId]: {
-                                    ...state[selectedBid.bidId],
-                                    [criterion.criterionId]: { ...draft, evidence: event.target.value },
-                                  },
-                                }))
-                              }
-                              value={draft.evidence}
-                            >
-                              <option value="">{copy.chooseEvidence}</option>
-                              {evidence.map((item) => (
-                                <option key={item.id} value={item.id}>
-                                  {item.label}
-                                </option>
-                              ))}
-                            </select>
-                          </Label>
-                        </div>
-                        <details className="group">
-                          <summary className="text-muted-foreground hover:text-foreground w-fit cursor-pointer text-xs underline-offset-4 hover:underline">
-                            {copy.rationale}
-                          </summary>
-                          <textarea
-                            aria-label={`${label} — ${copy.rationale}`}
-                            className="bg-background mt-2 min-h-20 w-full rounded-md border p-3 text-sm"
-                            onChange={(event) =>
-                              setScores((state) => ({
-                                ...state,
-                                [selectedBid.bidId]: {
-                                  ...state[selectedBid.bidId],
-                                  [criterion.criterionId]: { ...draft, rationale: event.target.value },
-                                },
-                              }))
-                            }
-                            placeholder={copy.rationalePlaceholder}
-                            value={draft.rationale}
-                          />
-                        </details>
-                      </fieldset>
+                          </details>
+                        </fieldset>
+                      </details>
                     );
                   })}
 

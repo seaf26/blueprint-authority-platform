@@ -4,10 +4,11 @@ import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { permittedProjects, SESSION_COOKIE } from "@/server/auth/bff";
 
 export const metadata: Metadata = {
@@ -18,13 +19,7 @@ export const metadata: Metadata = {
   },
 };
 
-const designDisciplines = [
-  ["architectural", "Architecture"],
-  ["structural", "Structure"],
-  ["mep", "MEP"],
-  ["low-current", "Low current"],
-  ["civil", "Civil"],
-] as const;
+const designDisciplines = ["architectural", "structural", "mep", "low-current", "civil"] as const;
 
 type PageProps = {
   searchParams: Promise<{
@@ -37,6 +32,8 @@ type PageProps = {
 
 export default async function Page({ searchParams }: PageProps) {
   const cookieStore = await cookies();
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].workspace.projectList;
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
   const params = await searchParams;
   const showTemplateNotice = params.notice === "template-route";
@@ -47,7 +44,7 @@ export default async function Page({ searchParams }: PageProps) {
   const selectedDiscipline =
     phaseValue === "Design" &&
     typeof disciplineValue === "string" &&
-    designDisciplines.some(([code]) => code === disciplineValue)
+    designDisciplines.some((code) => code === disciplineValue)
       ? disciplineValue
       : null;
   const validScope =
@@ -60,13 +57,11 @@ export default async function Page({ searchParams }: PageProps) {
       /^c1_[A-Za-z0-9_-]+\.[a-f0-9]{64}$/.test(cursorValue));
 
   if (!handle) redirect("/auth/v2/login");
-  if (!validCursor)
-    return <ProjectStatus message="This page link is invalid. Go back to the project list and try again." />;
-  if (!validScope)
-    return <ProjectStatus message="This Design filter is invalid. Choose a discipline from the project list." />;
+  if (!validCursor) return <ProjectStatus locale={locale} message={copy.invalidLink} />;
+  if (!validScope) return <ProjectStatus locale={locale} message={copy.invalidFilter} />;
 
   const selectors = selectedDiscipline
-    ? { phase: "Design" as const, designDiscipline: selectedDiscipline as (typeof designDisciplines)[number][0] }
+    ? { phase: "Design" as const, designDiscipline: selectedDiscipline as (typeof designDisciplines)[number] }
     : {};
   const scopeQuery = selectedDiscipline
     ? `?phase=Design&design_discipline=${encodeURIComponent(selectedDiscipline)}`
@@ -74,49 +69,49 @@ export default async function Page({ searchParams }: PageProps) {
   const result = await permittedProjects(handle, cursor, selectors);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
   if (result.status === "unsupported") {
-    return <ProjectStatus message="This account is not set up for project access yet." />;
+    return <ProjectStatus locale={locale} message={copy.unsupported} />;
   }
   if (result.status === "unavailable") {
-    return <ProjectStatus message="Projects could not be loaded right now. Refresh the page to try again." />;
+    return <ProjectStatus locale={locale} message={copy.unavailable} />;
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
-        <p className="text-muted-foreground text-sm">Projects available to your account right now.</p>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{copy.title}</h1>
+        <p className="text-muted-foreground max-w-3xl text-sm leading-6">{copy.description}</p>
       </div>
 
       {showTemplateNotice ? (
         <Alert>
-          <AlertTitle>Template page unavailable</AlertTitle>
-          <AlertDescription>This template page is not available in Blueprint Authority.</AlertDescription>
+          <AlertTitle>{copy.templateNoticeTitle}</AlertTitle>
+          <AlertDescription>{copy.templateNoticeDescription}</AlertDescription>
         </Alert>
       ) : null}
 
-      <nav className="flex flex-wrap items-center gap-2" aria-label="Filter projects by Design discipline">
+      <nav className="flex flex-wrap items-center gap-2" aria-label={copy.filterLabel}>
         <Button asChild size="sm" variant={selectedDiscipline === null ? "default" : "outline"}>
-          <Link href="/dashboard/default">All project access</Link>
+          <Link href="/dashboard/default">{copy.allAccess}</Link>
         </Button>
-        {designDisciplines.map(([code, label]) => (
+        {designDisciplines.map((code) => (
           <Button asChild key={code} size="sm" variant={selectedDiscipline === code ? "default" : "outline"}>
-            <Link href={`/dashboard/default?phase=Design&design_discipline=${encodeURIComponent(code)}`}>{label}</Link>
+            <Link href={`/dashboard/default?phase=Design&design_discipline=${encodeURIComponent(code)}`}>
+              {copy.disciplines[code]}
+            </Link>
           </Button>
         ))}
       </nav>
 
       <Card>
         <CardHeader>
-          <CardTitle>Your projects</CardTitle>
-          <CardDescription>Access is checked from your current company and project permissions.</CardDescription>
+          <CardTitle>{copy.yourProjects}</CardTitle>
+          <CardDescription>{copy.accessDescription}</CardDescription>
         </CardHeader>
         <CardContent>
           {result.projects.length === 0 ? (
             <div className="rounded-lg border border-dashed p-8 text-center">
-              <p className="font-medium">No projects are available to this account yet.</p>
-              <p className="text-muted-foreground mt-1 text-sm">
-                Ask your company administrator to check your project access.
-              </p>
+              <p className="font-medium">{copy.noProjects}</p>
+              <p className="text-muted-foreground mt-1 text-sm">{copy.noProjectsHelp}</p>
             </div>
           ) : (
             <ul className="divide-y">
@@ -130,10 +125,15 @@ export default async function Page({ searchParams }: PageProps) {
                     <p className="text-muted-foreground mt-1 truncate text-xs">{project.id}</p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <Badge variant="secondary">Record v{project.recordVersion}</Badge>
+                    <Badge variant="secondary">
+                      {dashboardMessages[locale].workspace.projectList.recordVersion.replace(
+                        "{version}",
+                        String(project.recordVersion),
+                      )}
+                    </Badge>
                     <Button asChild size="sm" variant="outline">
                       <Link href={`/dashboard/projects/${encodeURIComponent(project.id)}${scopeQuery}`}>
-                        Open project
+                        {copy.open}
                       </Link>
                     </Button>
                   </div>
@@ -150,7 +150,7 @@ export default async function Page({ searchParams }: PageProps) {
             <Link
               href={`/dashboard/default${scopeQuery ? `${scopeQuery}&` : "?"}cursor=${encodeURIComponent(result.nextCursor)}`}
             >
-              Next projects
+              {copy.next}
             </Link>
           </Button>
         </div>
@@ -159,17 +159,18 @@ export default async function Page({ searchParams }: PageProps) {
   );
 }
 
-function ProjectStatus({ message }: { message: string }) {
+function ProjectStatus({ message, locale }: { message: string; locale: "en" | "ar" }) {
+  const copy = dashboardMessages[locale].workspace.projectList;
   return (
-    <div className="mx-auto w-full max-w-5xl">
+    <div className="mx-auto w-full max-w-5xl" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <Card>
         <CardHeader>
-          <CardTitle>Projects</CardTitle>
+          <CardTitle>{copy.title}</CardTitle>
           <CardDescription>{message}</CardDescription>
         </CardHeader>
         <CardContent>
           <Button asChild variant="outline">
-            <Link href="/dashboard/default">Reload projects</Link>
+            <Link href="/dashboard/default">{copy.reloadProjects}</Link>
           </Button>
         </CardContent>
       </Card>

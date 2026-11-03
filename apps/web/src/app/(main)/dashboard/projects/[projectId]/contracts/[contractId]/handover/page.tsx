@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import {
   contractFieldDocuments,
   contractSiteHandover,
@@ -15,6 +16,7 @@ import {
   SESSION_COOKIE,
 } from "@/server/auth/bff";
 
+import { WorkspaceHeader } from "../../../../../_components/workspace-header";
 import { SiteHandoverPanel } from "./site-handover-panel";
 
 export const metadata: Metadata = {
@@ -27,9 +29,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function Page({ params }: Props) {
   const { projectId, contractId } = await params;
+  const cookieStore = await cookies();
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].workspace.handover;
   if (!UUID.test(projectId) || !UUID.test(contractId))
-    return <HandoverStatus title="Contract unavailable" detail="Return to the project and open a listed contract." />;
-  const handle = (await cookies()).get(SESSION_COOKIE)?.value;
+    return <HandoverStatus locale={locale} title={copy.contractUnavailable} detail={copy.invalidContract} />;
+  const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
 
   const contracts = await projectContracts(handle, projectId);
@@ -37,8 +42,9 @@ export default async function Page({ params }: Props) {
   if (contracts.status !== "ready" || !contracts.contracts.some((contract) => contract.id === contractId))
     return (
       <HandoverStatus
-        title="Contract unavailable"
-        detail="This contract is not listed in your current project access."
+        locale={locale}
+        title={copy.contractUnavailable}
+        detail={copy.unavailableContract}
       />
     );
 
@@ -46,8 +52,9 @@ export default async function Page({ params }: Props) {
   if (!contract)
     return (
       <HandoverStatus
-        title="Contract unavailable"
-        detail="This contract is not listed in your current project access."
+        locale={locale}
+        title={copy.contractUnavailable}
+        detail={copy.unavailableContract}
       />
     );
   const [result, customer, eligibleSigners, fieldDocuments] = await Promise.all([
@@ -66,8 +73,9 @@ export default async function Page({ params }: Props) {
   if (result.status !== "ready")
     return (
       <HandoverStatus
-        title="Handover could not be loaded"
-        detail="Refresh the page to check your current contract access."
+        locale={locale}
+        title={copy.loadFailed}
+        detail={copy.loadFailedDescription}
       />
     );
 
@@ -79,18 +87,19 @@ export default async function Page({ params }: Props) {
   else if (handover && accountId === handover.designatedResidentEngineerId) signerRole = "execution-resident-engineer";
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Contract site handover</h1>
-          <p className="text-muted-foreground text-sm">
-            Review and sign the exact handover version assigned to your account.
-          </p>
-        </div>
-        <Button asChild variant="outline">
-          <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>Project overview</Link>
-        </Button>
-      </div>
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <WorkspaceHeader
+        locale={locale}
+        title={dashboardMessages[locale].workspace.handover.title}
+        description={dashboardMessages[locale].workspace.handover.description}
+        action={
+          <Button asChild variant="outline">
+            <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>
+              {dashboardMessages[locale].workspace.projectOverview.action}
+            </Link>
+          </Button>
+        }
+      />
       <SiteHandoverPanel
         result={result}
         signerRole={signerRole}
@@ -100,23 +109,35 @@ export default async function Page({ params }: Props) {
       />
       <Card>
         <CardHeader>
-          <CardTitle>Field-ready drawings</CardTitle>
-          <CardDescription>Only current Site-approved drawing versions are listed.</CardDescription>
+          <CardTitle>{copy.fieldDrawings}</CardTitle>
+          <CardDescription>{copy.fieldDrawingsDescription}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
           {fieldDocuments.status === "ready" && fieldDocuments.documents.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No field-ready drawings are currently available.</p>
+            <p className="text-muted-foreground text-sm">{copy.noFieldDrawings}</p>
           ) : null}
           {fieldDocuments.status === "ready"
             ? fieldDocuments.documents.map((document) => (
                 <div key={document.shopDrawingId} className="rounded-md border p-3 text-sm">
-                  <p className="font-medium">{document.discipline} · shop drawing v{document.shopDrawingBusinessVersion}</p>
-                  <p className="text-muted-foreground text-xs">Design revision v{document.designRevisionBusinessVersion} · File {document.fileVersionId.slice(0, 8)}</p>
+                  <p className="font-medium">
+                    {interpolate(copy.fieldDrawing, {
+                      discipline: document.discipline,
+                      version: document.shopDrawingBusinessVersion,
+                    })}
+                  </p>
+                  <p className="text-muted-foreground text-xs">
+                    {interpolate(copy.fieldRevision, {
+                      version: document.designRevisionBusinessVersion,
+                      file: document.fileVersionId.slice(0, 8),
+                    })}
+                  </p>
                 </div>
               ))
             : null}
           {fieldDocuments.status !== "ready" ? (
-            <p className="text-muted-foreground text-sm">Field-document references are unavailable for this contract.</p>
+            <p className="text-muted-foreground text-sm">
+              {copy.fieldDocumentsUnavailable}
+            </p>
           ) : null}
         </CardContent>
       </Card>
@@ -124,9 +145,9 @@ export default async function Page({ params }: Props) {
   );
 }
 
-function HandoverStatus({ title, detail }: { title: string; detail: string }) {
+function HandoverStatus({ locale, title, detail }: { locale: "en" | "ar"; title: string; detail: string }) {
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-4">
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto w-full max-w-5xl space-y-4">
       <Card>
         <CardHeader>
           <CardTitle>{title}</CardTitle>
@@ -134,7 +155,7 @@ function HandoverStatus({ title, detail }: { title: string; detail: string }) {
         </CardHeader>
       </Card>
       <Button asChild variant="outline">
-        <Link href="/dashboard/default">Back to projects</Link>
+        <Link href="/dashboard/default">{dashboardMessages[locale].workspace.projectOverview.action}</Link>
       </Button>
     </div>
   );

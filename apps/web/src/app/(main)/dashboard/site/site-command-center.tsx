@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
+import { WorkspaceHeader } from "../_components/workspace-header";
 import { deriveSiteCommandCenter } from "./site-command-center-model.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -275,6 +276,45 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    const revealHashTarget = () => {
+      const encodedId = window.location.hash.slice(1);
+      if (!encodedId) return false;
+
+      let id: string;
+      try {
+        id = decodeURIComponent(encodedId);
+      } catch {
+        return false;
+      }
+
+      const target = document.getElementById(id);
+      if (!target) return false;
+
+      const disclosure = target.closest("details");
+      if (disclosure && !disclosure.open) {
+        disclosure.open = true;
+        window.requestAnimationFrame(() => target.scrollIntoView({ block: "start" }));
+      }
+      return true;
+    };
+
+    const observer = new MutationObserver(() => {
+      if (revealHashTarget()) observer.disconnect();
+    });
+    const onHashChange = () => {
+      if (revealHashTarget()) observer.disconnect();
+      else observer.observe(document.body, { childList: true, subtree: true });
+    };
+
+    if (!revealHashTarget()) observer.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("hashchange", onHashChange);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("hashchange", onHashChange);
+    };
+  }, []);
+
   if (!validContext) {
     return (
       <Card id="site-command-center" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
@@ -415,21 +455,26 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
       lang={locale}
       className="flex flex-col gap-5"
     >
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
-          <p className="text-muted-foreground mt-1 text-sm">{copy.description}</p>
-          <p className="text-muted-foreground mt-1 text-xs">{copy.contract.replace("{id}", contractId.slice(0, 8))}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link href={`/dashboard/site/report?${context}`}>{copy.openReport}</Link>
-          </Button>
-          <Button type="button" variant="outline" onClick={() => void load()} disabled={refreshing}>
-            {refreshing ? copy.refreshing : copy.refresh}
-          </Button>
-        </div>
-      </div>
+      <WorkspaceHeader
+        locale={locale}
+        title={copy.title}
+        description={
+          <>
+            <p>{copy.description}</p>
+            <p className="mt-1 text-xs">{copy.contract.replace("{id}", contractId.slice(0, 8))}</p>
+          </>
+        }
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/site/report?${context}`}>{copy.openReport}</Link>
+            </Button>
+            <Button type="button" variant="outline" onClick={() => void load()} disabled={refreshing}>
+              {refreshing ? copy.refreshing : copy.refresh}
+            </Button>
+          </div>
+        }
+      />
       {anyUnavailable ? (
         <p role="status" className="text-muted-foreground text-sm">
           {copy.partial}

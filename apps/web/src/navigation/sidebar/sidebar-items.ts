@@ -52,11 +52,17 @@ export const sidebarItems: NavGroup[] = [
         icon: FolderOpen,
       },
       {
-        id: "site-inspections",
-        title: "Site inspections",
+        id: "site-command-center",
+        title: "Site command center",
         url: "/dashboard/site",
         icon: ClipboardCheck,
       },
+    ],
+  },
+  {
+    id: 2,
+    label: "Procurement",
+    items: [
       {
         id: "tenders",
         title: "My Tenders",
@@ -93,6 +99,12 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/tenders/openings",
         icon: ClipboardList,
       },
+    ],
+  },
+  {
+    id: 3,
+    label: "Account",
+    items: [
       {
         id: "billing",
         title: "Company billing",
@@ -105,9 +117,14 @@ export const sidebarItems: NavGroup[] = [
 
 export function sidebarItemsFor(locale: DashboardLocale): NavGroup[] {
   const messages = dashboardMessages[locale].nav;
+  const groupLabels: Record<string, string> = {
+    Workspace: messages.workspace,
+    Procurement: messages.procurement,
+    Account: messages.account,
+  };
   const titles: Record<string, string> = {
     projects: messages.projects,
-    "site-inspections": messages.inspections,
+    "site-command-center": messages.siteCommandCenter,
     tenders: messages.myTenders,
     "browse-tenders": messages.browseTenders,
     "tender-setup": messages.setup,
@@ -118,7 +135,7 @@ export function sidebarItemsFor(locale: DashboardLocale): NavGroup[] {
   };
   return sidebarItems.map((group) => ({
     ...group,
-    label: group.label ? messages.workspace : undefined,
+    label: group.label ? groupLabels[group.label] : undefined,
     items: group.items.map((item) => ({ ...item, title: titles[item.id] ?? item.title })),
   }));
 }

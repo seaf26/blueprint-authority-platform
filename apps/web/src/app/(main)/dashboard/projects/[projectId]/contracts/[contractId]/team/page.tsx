@@ -9,6 +9,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { SESSION_COOKIE, siteTeamContractSummary } from "@/server/auth/bff";
 
+import { WorkspaceHeader } from "../../../../../_components/workspace-header";
 import { SiteTeamWorkspace } from "./site-team-workspace";
 
 export const metadata: Metadata = {
@@ -33,15 +34,16 @@ export default async function Page({ params }: Props) {
 
   return (
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
-          <p className="text-muted-foreground text-sm">{copy.description}</p>
-        </div>
-        <Button asChild variant="outline">
-          <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>{copy.projectOverview}</Link>
-        </Button>
-      </div>
+      <WorkspaceHeader
+        locale={locale}
+        title={copy.title}
+        description={copy.description}
+        action={
+          <Button asChild variant="outline">
+            <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>{copy.projectOverview}</Link>
+          </Button>
+        }
+      />
       <Card>
         <CardHeader>
           <CardTitle>{interpolate(copy.contract, { id: contract.id.slice(0, 8) })}</CardTitle>
