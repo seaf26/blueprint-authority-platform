@@ -34,7 +34,7 @@ export default async function Page() {
         </summary>
         <div className="grid gap-6 pt-5">
           <section id="site-contractor-drawing-form">
-            <SiteContractorDrawingForm />
+            <SiteContractorDrawingForm locale={locale} />
           </section>
           <section id="site-inspection-request">
             <SiteInspectionRequestForm />
@@ -56,7 +56,7 @@ export default async function Page() {
         </summary>
         <div className="grid gap-6 pt-5">
           <section id="site-drawing-review">
-            <SiteContractorDrawingReviewQueue />
+            <SiteContractorDrawingReviewQueue locale={locale} />
           </section>
           <section id="site-rfi-routing">
             <SiteRfiRoutingQueue />
@@ -84,7 +84,7 @@ export default async function Page() {
             <SiteRfiHistory locale={locale} />
           </section>
           <section id="site-inspection-history">
-            <SiteInspectionHistory />
+            <SiteInspectionHistory locale={locale} />
           </section>
         </div>
       </details>

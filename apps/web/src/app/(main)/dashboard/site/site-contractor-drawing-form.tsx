@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 
 type Discipline = "Architectural" | "Structural" | "Mechanical" | "Electrical" | "Plumbing";
 type Source = {
@@ -45,16 +46,22 @@ function sourceKey(source: Source): string {
   return `${source.designRevisionRef.recordId}:${source.designRevisionRef.businessVersion}`;
 }
 
-function submitButtonLabel(isBusy: boolean, isSubmitted: boolean, isRetry: boolean): string {
-  if (isBusy) return "Submitting drawing…";
-  if (isSubmitted) return "Drawing submitted";
-  if (isRetry) return "Retry submission";
-  return "Submit drawing";
+function submitButtonLabel(
+  isBusy: boolean,
+  isSubmitted: boolean,
+  isRetry: boolean,
+  copy: { submitting: string; submitted: string; retry: string; submit: string },
+): string {
+  if (isBusy) return copy.submitting;
+  if (isSubmitted) return copy.submitted;
+  if (isRetry) return copy.retry;
+  return copy.submit;
 }
 
-export function SiteContractorDrawingForm() {
+export function SiteContractorDrawingForm({ locale }: { locale: DashboardLocale }) {
   const search = useSearchParams();
   const contractId = search.get("contractId");
+  const copy = dashboardMessages[locale].siteContractorDrawings;
   const [state, setState] = useState<"loading" | "ready" | "inaccessible" | "unavailable">("loading");
   const [sources, setSources] = useState<Source[]>([]);
   const [resubmissionOptions, setResubmissionOptions] = useState<ResubmissionOption[]>([]);
@@ -74,7 +81,7 @@ export function SiteContractorDrawingForm() {
   const availableParents = resubmissionOptions.filter((option) => option.discipline === selected?.discipline);
   const selectedParent =
     availableParents.find((option) => option.parentReviewRef.recordId === selectedParentReviewId) ?? null;
-  const submitLabel = submitButtonLabel(busy, submitted, Boolean(drawingId));
+  const submitLabel = submitButtonLabel(busy, submitted, Boolean(drawingId), copy);
 
   useEffect(() => {
     let alive = true;
@@ -138,7 +145,7 @@ export function SiteContractorDrawingForm() {
     if (!contractId || !selected || !file || !drawingNumber.trim() || !title.trim()) return;
     const csrf = csrfToken();
     if (!csrf) {
-      setMessage("Refresh the page to restore the secure session.");
+      setMessage(copy.refreshSession);
       return;
     }
     const targetId = drawingId || crypto.randomUUID();
@@ -168,7 +175,7 @@ export function SiteContractorDrawingForm() {
         );
         const uploaded = await upload.json().catch(() => null);
         if (!upload.ok || !UUID.test(uploaded?.fileVersionId ?? "")) {
-          setMessage("The PDF was not confirmed. Keep this form open and retry with the same file.");
+          setMessage(copy.pdfNotConfirmed);
           return;
         }
         uploadedFileVersionId = uploaded.fileVersionId;
@@ -192,59 +199,44 @@ export function SiteContractorDrawingForm() {
       });
       if (response.ok) {
         setSubmitted(true);
-        setMessage("Drawing submitted for Consultant review.");
+        setMessage(copy.submittedForReview);
       } else if (response.status === 409) {
-        setMessage("The Design source is stale or the drawing changed. Reload current sources before retrying.");
+        setMessage(copy.sourceChanged);
       } else if (response.status === 403 || response.status === 404) {
-        setMessage("Your current access no longer permits this submission. Reload the page.");
+        setMessage(copy.accessChanged);
       } else {
-        setMessage("The submission was not confirmed. Retry with the same request to keep it safe.");
+        setMessage(copy.submissionNotConfirmed);
       }
     } catch {
-      setMessage("The connection was interrupted. Retry with the same request to keep it safe.");
+      setMessage(copy.connectionInterrupted);
     } finally {
       setBusy(false);
     }
   }
 
   if (state === "loading") {
-    return <DrawingCard title="Contractor drawings" description="Loading current approved Design sources…" />;
+    return <DrawingCard title={copy.title} description={copy.loading} />;
   }
   if (state === "inaccessible") {
-    return (
-      <DrawingCard
-        title="Contractor drawings"
-        description="Current drawing sources are not available for this Contract."
-      />
-    );
+    return <DrawingCard title={copy.title} description={copy.inaccessible} />;
   }
   if (state === "unavailable") {
-    return (
-      <DrawingCard
-        title="Contractor drawings"
-        description="Drawing sources are temporarily unavailable. Refresh to try again."
-      />
-    );
+    return <DrawingCard title={copy.title} description={copy.unavailable} />;
   }
   if (sources.length === 0) {
-    return (
-      <DrawingCard
-        title="Contractor drawings"
-        description="No current approved Design source is available to submit against."
-      />
-    );
+    return <DrawingCard title={copy.title} description={copy.noSources} />;
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Submit a Contractor drawing</CardTitle>
-        <CardDescription>Upload one PDF against a current approved Design revision for this Contract.</CardDescription>
+        <CardTitle>{copy.submitTitle}</CardTitle>
+        <CardDescription>{copy.submitDescription}</CardDescription>
       </CardHeader>
       <CardContent>
         <form className="flex flex-col gap-4" onSubmit={submit}>
           <Label>
-            Current Design source
+            {copy.currentSource}
             <NativeSelect
               disabled={busy || Boolean(drawingId)}
               value={selectedKey}
@@ -252,13 +244,14 @@ export function SiteContractorDrawingForm() {
             >
               {sources.map((source) => (
                 <option key={sourceKey(source)} value={sourceKey(source)}>
-                  {source.discipline} · Design revision {source.designRevisionRef.businessVersion}
+                  {copy.disciplines[source.discipline]} · {copy.designRevision}{" "}
+                  <bdi dir="ltr">{source.designRevisionRef.businessVersion}</bdi>
                 </option>
               ))}
             </NativeSelect>
           </Label>
           <Label>
-            Drawing number
+            {copy.drawingNumber}
             <Input
               disabled={busy || submitted || Boolean(selectedParent)}
               value={drawingNumber}
@@ -269,17 +262,17 @@ export function SiteContractorDrawingForm() {
           </Label>
           {availableParents.length > 0 ? (
             <Label>
-              Submission type
+              {copy.submissionType}
               <NativeSelect
                 disabled={busy || submitted || Boolean(drawingId)}
                 value={selectedParentReviewId}
                 onChange={(event) => selectParentReview(event.target.value)}
               >
-                <option value="">New drawing</option>
+                <option value="">{copy.newDrawing}</option>
                 {availableParents.map((option) => (
                   <option key={option.parentReviewRef.recordId} value={option.parentReviewRef.recordId}>
-                    Revise {option.drawingNumber} ·{" "}
-                    {option.decision === "rejected" ? "Rejected" : "Revise and resubmit"}
+                    {interpolate(copy.reviseDrawing, { drawingNumber: option.drawingNumber })} ·{" "}
+                    {option.decision === "rejected" ? copy.rejected : copy.reviseAndResubmit}
                   </option>
                 ))}
               </NativeSelect>
@@ -287,12 +280,14 @@ export function SiteContractorDrawingForm() {
           ) : null}
           {selectedParent ? (
             <p className="text-muted-foreground text-sm">
-              Resubmission is linked to the exact {selectedParent.decision} review for series revision{" "}
-              {selectedParent.seriesRevision}.
+              {interpolate(copy.resubmissionLinked, {
+                decision: selectedParent.decision === "rejected" ? copy.rejected : copy.reviseAndResubmit,
+                revision: String(selectedParent.seriesRevision),
+              })}
             </p>
           ) : null}
           <Label>
-            Drawing title
+            {copy.drawingTitle}
             <Input
               disabled={busy || submitted}
               value={title}
@@ -302,7 +297,7 @@ export function SiteContractorDrawingForm() {
             />
           </Label>
           <Label>
-            Proposed drawing PDF
+            {copy.proposedPdf}
             <Input
               disabled={busy || submitted || Boolean(fileVersionId)}
               type="file"
@@ -311,9 +306,7 @@ export function SiteContractorDrawingForm() {
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             />
           </Label>
-          {fileVersionId ? (
-            <p className="text-muted-foreground text-sm">The PDF is securely staged for this submission.</p>
-          ) : null}
+          {fileVersionId ? <p className="text-muted-foreground text-sm">{copy.stagedPdf}</p> : null}
           <Button
             type="submit"
             disabled={busy || submitted || !selected || !file || !drawingNumber.trim() || !title.trim()}
