@@ -84,6 +84,7 @@ use App\Modules\Site\Http\Controllers\ListSiteContractorDrawingReviewQueueContro
 use App\Modules\Site\Http\Controllers\ListSiteInspectionQueueController;
 use App\Modules\Site\Http\Controllers\ListSiteInspectionSubmissionOptionsController;
 use App\Modules\Site\Http\Controllers\ListSiteNotificationsController;
+use App\Modules\Site\Http\Controllers\ListSiteGradeDisputeReceiptsController;
 use App\Modules\Site\Http\Controllers\ListSiteRfiHistoryController;
 use App\Modules\Site\Http\Controllers\ListSiteRfiResponseOptionsController;
 use App\Modules\Site\Http\Controllers\ListSiteRfiRoutingOptionsController;
@@ -418,6 +419,9 @@ Route::prefix('v1')->group(function (): void {
         Route::get('site/inspection-requests/{inspectionRequestId}/dispute-context', ReadSiteGradeDisputeContextController::class)
             ->whereUuid('inspectionRequestId')
             ->name('site.inspections.grade-dispute-context');
+        Route::get('site/inspection-requests/{inspectionRequestId}/dispute-receipts', ListSiteGradeDisputeReceiptsController::class)
+            ->whereUuid('inspectionRequestId')
+            ->name('site.inspections.grade-dispute-receipts');
         Route::post('site/inspection-requests/{inspectionRequestId}/grades', RecordGradeCCorrectionController::class)
             ->whereUuid('inspectionRequestId')
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.grade-c');

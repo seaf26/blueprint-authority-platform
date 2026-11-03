@@ -3129,6 +3129,20 @@ export type SiteGradeDisputeContext = {
 export type SiteGradeDisputeContextResult =
   | { status: "ready"; context: SiteGradeDisputeContext }
   | { status: "unauthenticated" | "inaccessible" | "unavailable" };
+export type SiteGradeDisputeReceiptHistory = {
+  inspectionRef: { recordId: string; businessVersion: number };
+  scope: { projectId: string; contractId: string };
+  items: Array<{
+    ref: { recordId: string; businessVersion: number };
+    status: "submitted";
+    submittedAt: string;
+    originalGrade: "C" | "D";
+    originalDecisionRef: { recordId: string; businessVersion: number };
+  }>;
+};
+export type SiteGradeDisputeReceiptHistoryResult =
+  | { status: "ready"; history: SiteGradeDisputeReceiptHistory }
+  | { status: "unauthenticated" | "inaccessible" | "unavailable" };
 export function loadSiteGradeDisputeContext(
   sessionHandle: string | null | undefined,
   dependencies: {
@@ -3142,6 +3156,19 @@ export function loadSiteGradeDisputeContext(
   },
   input: { projectId: string; contractId: string; inspectionId: string },
 ): Promise<SiteGradeDisputeContextResult>;
+export function loadSiteGradeDisputeReceipts(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<PassportTokens | null>;
+    rotateSession: (handle: string, expected: string, tokens: PassportTokens) => Promise<boolean>;
+    requestSiteGradeDisputeReceipts: (
+      accessToken: string,
+      input: { projectId: string; contractId: string; inspectionId: string },
+    ) => Promise<Response>;
+  },
+  input: { projectId: string; contractId: string; inspectionId: string },
+): Promise<SiteGradeDisputeReceiptHistoryResult>;
 export function disputeSiteInspectionGrade(
   sessionHandle: string | null | undefined,
   dependencies: {

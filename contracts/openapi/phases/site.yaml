@@ -581,6 +581,22 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SiteGradeDisputeContextRead' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
+  /site/inspection-requests/{inspectionRequestId}/dispute-receipts:
+    get:
+      operationId: listMyGradeDisputeReceipts
+      summary: List immutable Grade C/D dispute receipts submitted by the current awarded Contractor company
+      description: The current Contractor Site Manager and site.ir.dispute grant are rechecked for the exact active Contract, Project, and Inspection Request. The projection contains only the company's own submission receipt, submitted state/time, and original decision reference. It does not expose dispute evidence or reason, assign a reviewer, decide the dispute, change the original grade or payment state, or send a notification.
+      parameters:
+        - $ref: '#/components/parameters/InspectionRequestId'
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/ContractId'
+      responses:
+        '200':
+          description: Current Contractor company's immutable dispute receipts for this inspection.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteGradeDisputeReceiptHistory' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
   /site/inspection-requests:
     post:
       operationId: submitInspectionRequest
@@ -2381,6 +2397,46 @@ components:
             data_as_of: { type: string, format: date-time }
           additionalProperties: false
       additionalProperties: false
+    SiteGradeDisputeReceiptHistory:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [inspectionRef, scope, items]
+          properties:
+            inspectionRef: { $ref: '#/components/schemas/SiteRef' }
+            scope: { $ref: '#/components/schemas/Scope' }
+            items:
+              type: array
+              maxItems: 50
+              items:
+                type: object
+                additionalProperties: false
+                required: [ref, status, submittedAt, originalGrade, originalDecisionRef]
+                properties:
+                  ref:
+                    allOf:
+                      - $ref: '#/components/schemas/SiteRef'
+                      - type: object
+                        properties: { recordType: { const: grade-dispute }, businessVersion: { const: 1 } }
+                  status: { const: submitted }
+                  submittedAt: { type: string, format: date-time }
+                  originalGrade: { type: string, enum: [C, D] }
+                  originalDecisionRef:
+                    allOf:
+                      - $ref: '#/components/schemas/SiteRef'
+                      - type: object
+                        properties: { recordType: { const: inspection-grade }, businessVersion: { const: 1 } }
+        meta:
+          type: object
+          additionalProperties: false
+          required: [projection_version, data_as_of]
+          properties:
+            projection_version: { const: 1 }
+            data_as_of: { type: string, format: date-time }
     SiteInspectionRequestHistory:
       type: object
       required: [data, meta]

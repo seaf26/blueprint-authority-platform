@@ -273,6 +273,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/site/inspection-requests/{inspectionRequestId}/dispute-receipts",
+      "name": "site.inspections.grade-dispute-receipts"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/site/meeting-minutes/{meetingMinutesId}",
       "name": "site.meeting-minutes.show"
     },

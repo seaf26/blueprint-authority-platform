@@ -6825,6 +6825,79 @@ export async function loadSiteGradeDisputeContext(sessionHandle, dependencies, i
   }
 }
 
+function parseSiteGradeDisputeReceiptHistory(value) {
+  if (!isRecord(value)) return null;
+  const inspectionRef = parseSiteRef(value.inspectionRef, "inspection-request");
+  if (
+    !inspectionRef ||
+    !isRecord(value.scope) ||
+    !UUID_PATTERN.test(value.scope.projectId ?? "") ||
+    !UUID_PATTERN.test(value.scope.contractId ?? "") ||
+    !Array.isArray(value.items) ||
+    value.items.length > 50
+  )
+    return null;
+  const ids = new Set();
+  const items = [];
+  for (const item of value.items) {
+    if (!isRecord(item)) return null;
+    const ref = parseSiteRef(item.ref, "grade-dispute");
+    const originalDecisionRef = parseSiteRef(item.originalDecisionRef, "inspection-grade");
+    if (
+      !ref ||
+      !originalDecisionRef ||
+      ref.businessVersion !== 1 ||
+      originalDecisionRef.businessVersion !== 1 ||
+      ids.has(ref.recordId) ||
+      item.status !== "submitted" ||
+      !["C", "D"].includes(item.originalGrade) ||
+      typeof item.submittedAt !== "string" ||
+      !Number.isFinite(Date.parse(item.submittedAt))
+    )
+      return null;
+    ids.add(ref.recordId);
+    items.push({
+      ref,
+      status: "submitted",
+      submittedAt: item.submittedAt,
+      originalGrade: item.originalGrade,
+      originalDecisionRef,
+    });
+  }
+  return {
+    inspectionRef,
+    scope: { projectId: value.scope.projectId, contractId: value.scope.contractId },
+    items,
+  };
+}
+
+export async function loadSiteGradeDisputeReceipts(sessionHandle, dependencies, input) {
+  if (
+    !input ||
+    !UUID_PATTERN.test(input.projectId ?? "") ||
+    !UUID_PATTERN.test(input.contractId ?? "") ||
+    !UUID_PATTERN.test(input.inspectionId ?? "")
+  )
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestSiteGradeDisputeReceipts(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403 || result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const history = parseSiteGradeDisputeReceiptHistory((await result.response.json())?.data);
+    return history?.inspectionRef.recordId === input.inspectionId &&
+      history.scope.projectId === input.projectId &&
+      history.scope.contractId === input.contractId
+      ? { status: "ready", history }
+      : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
 export async function disputeSiteInspectionGrade(sessionHandle, dependencies, input) {
   if (
     !input ||

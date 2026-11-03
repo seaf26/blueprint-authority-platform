@@ -10,7 +10,8 @@ import {
   interpolate,
   resolveDashboardLocale,
 } from "@/lib/i18n/dashboard-locale";
-import { SESSION_COOKIE, siteGradeDisputeContext, siteInspection } from "@/server/auth/bff";
+import { SESSION_COOKIE, siteGradeDisputeContext, siteGradeDisputeReceipts, siteInspection } from "@/server/auth/bff";
+import type { SiteGradeDisputeReceiptHistoryResult } from "@/server/auth/dashboard-data.mjs";
 
 import { SiteEvidencePreview } from "../../site-evidence-preview";
 import { SiteCorrectionResubmissionForm } from "./site-correction-resubmission-form";
@@ -36,17 +37,19 @@ export default async function Page({
     return <Status detail={copy.invalidScopeDetail} locale={locale} title={copy.invalidScopeTitle} />;
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
-  const [result, disputeContext] = await Promise.all([
+  const [result, disputeContext, disputeHistory] = await Promise.all([
     siteInspection(handle, { inspectionId, contractId, projectId }),
     siteGradeDisputeContext(handle, { inspectionId, contractId, projectId }),
+    siteGradeDisputeReceipts(handle, { inspectionId, contractId, projectId }),
   ]);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
-  if (result.status === "inaccessible" && disputeContext.status === "ready")
+  if (result.status === "inaccessible" && (disputeContext.status === "ready" || disputeHistory.status === "ready"))
     return (
       <RestrictedDisputeView
-        context={disputeContext.context}
+        context={disputeContext.status === "ready" ? disputeContext.context : null}
         contractId={contractId}
         copy={copy}
+        history={disputeHistory}
         inspectionId={inspectionId}
         locale={locale}
         projectId={projectId}
@@ -106,6 +109,7 @@ export default async function Page({
               {copy.decision}: {item.decision.reason}
             </p>
           ) : null}
+          <DisputeReceiptHistory copy={copy} history={disputeHistory} locale={locale} />
           {disputeContext.status === "ready" ? (
             <section aria-labelledby="site-grade-dispute-title" className="mt-4 flex flex-col gap-2">
               <h2 className="font-semibold" id="site-grade-dispute-title">
@@ -359,6 +363,7 @@ function RestrictedDisputeView({
   context,
   contractId,
   copy,
+  history,
   inspectionId,
   locale,
   projectId,
@@ -369,9 +374,10 @@ function RestrictedDisputeView({
     state: string;
     decision: { ref: { recordId: string; businessVersion: number }; grade: "C" | "D"; reason: string };
     evidenceFileVersionIds: string[];
-  };
+  } | null;
   contractId: string;
   copy: (typeof dashboardMessages)[DashboardLocale]["siteInspection"];
+  history: SiteGradeDisputeReceiptHistoryResult;
   inspectionId: string;
   locale: DashboardLocale;
   projectId: string;
@@ -385,24 +391,81 @@ function RestrictedDisputeView({
         <CardHeader>
           <CardTitle>{copy.dispute.restrictedDispute}</CardTitle>
           <CardDescription>{copy.dispute.restrictedDescription}</CardDescription>
-          <p>
-            {context.discipline} · {context.state}
-          </p>
-          <p>
-            {copy.dispute.decision}: {context.decision.grade} · {context.decision.reason}
-          </p>
-          <SiteGradeDisputeForm
-            contractId={contractId}
-            copy={copy}
-            decision={context.decision}
-            evidenceFileVersionIds={context.evidenceFileVersionIds}
-            inspectionId={inspectionId}
-            locale={locale}
-            target={context.ref}
-          />
+          {context ? (
+            <>
+              <p>
+                {context.discipline} · {context.state}
+              </p>
+              <p>
+                {copy.dispute.decision}: {context.decision.grade} · {context.decision.reason}
+              </p>
+              <SiteGradeDisputeForm
+                contractId={contractId}
+                copy={copy}
+                decision={context.decision}
+                evidenceFileVersionIds={context.evidenceFileVersionIds}
+                inspectionId={inspectionId}
+                locale={locale}
+                target={context.ref}
+              />
+            </>
+          ) : null}
+          <DisputeReceiptHistory copy={copy} history={history} locale={locale} />
         </CardHeader>
       </Card>
     </div>
+  );
+}
+
+function DisputeReceiptHistory({
+  copy,
+  history,
+  locale,
+}: {
+  copy: (typeof dashboardMessages)[DashboardLocale]["siteInspection"];
+  history: SiteGradeDisputeReceiptHistoryResult;
+  locale: DashboardLocale;
+}) {
+  if (history.status === "unavailable")
+    return (
+      <p className="text-muted-foreground text-sm" role="status">
+        {copy.dispute.historyUnavailable}
+      </p>
+    );
+  if (history.status !== "ready") return null;
+  return (
+    <section aria-labelledby="site-grade-dispute-history-title" className="mt-4 flex flex-col gap-2">
+      <h2 className="font-semibold" id="site-grade-dispute-history-title">
+        {copy.dispute.historyTitle}
+      </h2>
+      <p className="text-muted-foreground text-sm">{copy.dispute.receiptOnly}</p>
+      {history.history.items.length === 0 ? (
+        <p className="text-muted-foreground text-sm">{copy.dispute.noHistory}</p>
+      ) : (
+        <ul className="grid gap-2">
+          {history.history.items.map((item) => {
+            const date = new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
+              dateStyle: "medium",
+              timeStyle: "short",
+              timeZone: "UTC",
+            }).format(new Date(item.submittedAt));
+            return (
+              <li className="rounded-md border p-3" key={item.ref.recordId}>
+                <p className="font-medium">{copy.dispute.submittedStatus}</p>
+                <p>{interpolate(copy.dispute.submittedAt, { date })}</p>
+                <p>{interpolate(copy.dispute.originalGrade, { grade: item.originalGrade })}</p>
+                <p>
+                  {copy.dispute.originalDecisionReference}:{" "}
+                  <bdi dir="ltr">
+                    {item.originalDecisionRef.recordId} · v{item.originalDecisionRef.businessVersion}
+                  </bdi>
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 

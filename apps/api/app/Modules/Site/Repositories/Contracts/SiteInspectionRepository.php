@@ -51,6 +51,9 @@ interface SiteInspectionRepository
 
     public function gradeDisputeCommandForUpdate(string $commandId): ?object;
 
+    /** @return list<object> */
+    public function gradeDisputesForInspection(string $projectId, string $contractId, string $inspectionId, string $companyId): array;
+
     public function correctionResubmissionCommandForUpdate(string $commandId): ?object;
 
     public function gradeCDecisionForCorrection(string $inspectionRequestId): ?object;

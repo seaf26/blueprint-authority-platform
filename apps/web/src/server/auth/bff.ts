@@ -66,6 +66,7 @@ import {
   loadSiteContractorDrawingReviewQueue,
   loadSiteDailyProgressReports,
   loadSiteGradeDisputeContext,
+  loadSiteGradeDisputeReceipts,
   loadSiteInspection,
   loadSiteInspectionQueue,
   loadSiteInspectionSubmissionOptions,
@@ -4768,6 +4769,34 @@ export async function siteGradeDisputeContext(
         fetch(
           new URL(
             `/api/v1/site/inspection-requests/${encodeURIComponent(value.inspectionId)}/dispute-context?projectId=${encodeURIComponent(value.projectId)}&contractId=${encodeURIComponent(value.contractId)}`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function siteGradeDisputeReceipts(
+  handle: string,
+  input: { projectId: string; contractId: string; inspectionId: string },
+) {
+  return loadSiteGradeDisputeReceipts(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteGradeDisputeReceipts: (token: string, value: typeof input) =>
+        fetch(
+          new URL(
+            `/api/v1/site/inspection-requests/${encodeURIComponent(value.inspectionId)}/dispute-receipts?projectId=${encodeURIComponent(value.projectId)}&contractId=${encodeURIComponent(value.contractId)}`,
             required("IDENTITY_API_BASE_URL"),
           ),
           {

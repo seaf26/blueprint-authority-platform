@@ -136,6 +136,20 @@ final readonly class EloquentSiteInspectionRepository implements SiteInspectionR
         return DB::table('site_grade_dispute_commands')->where('command_id', $commandId)->lockForUpdate()->first();
     }
 
+    public function gradeDisputesForInspection(string $projectId, string $contractId, string $inspectionId, string $companyId): array
+    {
+        return DB::table('site_grade_disputes')
+            ->where('project_id', $projectId)
+            ->where('contract_id', $contractId)
+            ->where('inspection_request_id', $inspectionId)
+            ->where('submitted_by_company_id', $companyId)
+            ->orderByDesc('submitted_at')
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get()
+            ->all();
+    }
+
     public function correctionResubmissionCommandForUpdate(string $commandId): ?object
     {
         return DB::table('site_inspection_correction_commands')->where('command_id', $commandId)->lockForUpdate()->first();
