@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
 type ResponseItem = {
   id: string;
@@ -36,7 +37,7 @@ function answerButtonLabel(isBusy: boolean, hasPending: boolean) {
   return "Issue answer";
 }
 
-export function SiteRfiResponseQueue() {
+export function SiteRfiResponseQueue({ locale }: { locale: DashboardLocale }) {
   const search = useSearchParams();
   const contractId = search.get("contractId");
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "hidden">("loading");
@@ -47,6 +48,7 @@ export function SiteRfiResponseQueue() {
   const [pending, setPending] = useState<Record<string, PendingAnswer>>({});
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const reinspectionCopy = dashboardMessages[locale].siteInspection.reinspection;
   const csrf =
     typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
 
@@ -83,7 +85,7 @@ export function SiteRfiResponseQueue() {
     const pendingAnswer = pending[item.id];
     const requiresReinspection = pendingAnswer?.requiresReinspection ?? reinspectionChoices[item.id];
     if (typeof requiresReinspection !== "boolean") {
-      setMessage("Choose whether this answer requires a new inspection request before issuing it.");
+      setMessage(reinspectionCopy.consultantChoice);
       return;
     }
     let value = pendingAnswer ?? {
@@ -205,7 +207,7 @@ export function SiteRfiResponseQueue() {
                   onChange={(event) => setDrafts((previous) => ({ ...previous, [item.id]: event.target.value }))}
                 />
                 <fieldset className="flex flex-col gap-2" disabled={busy === item.id || Boolean(pending[item.id])}>
-                  <legend className="text-sm font-medium">Does this answer require a new inspection request?</legend>
+                  <legend className="text-sm font-medium">{reinspectionCopy.consultantChoice}</legend>
                   <label htmlFor={`site-rfi-reinspection-yes-${item.id}`} className="flex items-center gap-2 text-sm">
                     <Input
                       id={`site-rfi-reinspection-yes-${item.id}`}
@@ -214,7 +216,7 @@ export function SiteRfiResponseQueue() {
                       checked={reinspectionChoices[item.id] === true}
                       onChange={() => setReinspectionChoices((previous) => ({ ...previous, [item.id]: true }))}
                     />
-                    Yes — completed work changed and must be reinspected
+                    {reinspectionCopy.yes}
                   </label>
                   <label htmlFor={`site-rfi-reinspection-no-${item.id}`} className="flex items-center gap-2 text-sm">
                     <Input
@@ -224,7 +226,7 @@ export function SiteRfiResponseQueue() {
                       checked={reinspectionChoices[item.id] === false}
                       onChange={() => setReinspectionChoices((previous) => ({ ...previous, [item.id]: false }))}
                     />
-                    No — no new inspection request is required
+                    {reinspectionCopy.no}
                   </label>
                 </fieldset>
                 <label htmlFor={`site-rfi-answer-attachment-${item.id}`} className="text-sm font-medium">

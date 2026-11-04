@@ -4235,6 +4235,85 @@ export async function submitSiteInspection(
   );
 }
 
+export async function submitSiteRfiReinspection(
+  handle: string,
+  input: {
+    contractId: string;
+    inspectionId: string;
+    commandId: string;
+    workItemId: string;
+    drawingId: string;
+    drawingBusinessVersion: number;
+    evidenceFileVersionIds: string[];
+    locationGrid: string;
+    activity: string;
+    discipline: string;
+    inspectionType: "standard" | "complex";
+    ncrRef?: { id: string; businessVersion: number };
+    rfiAnswerRef: { id: string; businessVersion: number };
+  },
+) {
+  return submitSiteInspectionCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteSubmit: (token, value) => {
+        if (!value.rfiAnswerRef) throw new TypeError("An exact RFI answer is required for a reinspection follow-up.");
+        return fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(value.contractId)}/site/rfi-answers/${encodeURIComponent(value.rfiAnswerRef.id)}/commands:submit-reinspection`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+              "Idempotency-Key": value.commandId,
+              "If-Match": '"1"',
+            },
+            body: JSON.stringify({
+              target: { recordType: "inspection-request", recordId: value.inspectionId, businessVersion: 1 },
+              contractId: value.contractId,
+              evidenceFileVersionIds: value.evidenceFileVersionIds,
+              workItemRef: value.workItemId,
+              locationGrid: value.locationGrid,
+              activity: value.activity,
+              discipline: value.discipline,
+              inspectionType: value.inspectionType,
+              drawingRef: {
+                recordType: "shop-drawing",
+                recordId: value.drawingId,
+                businessVersion: value.drawingBusinessVersion,
+              },
+              ...(value.ncrRef
+                ? {
+                    ncrRef: {
+                      recordType: "ncr",
+                      recordId: value.ncrRef.id,
+                      businessVersion: value.ncrRef.businessVersion,
+                    },
+                  }
+                : {}),
+              rfiAnswerRef: {
+                recordType: "site-rfi-answer",
+                recordId: value.rfiAnswerRef.id,
+                businessVersion: value.rfiAnswerRef.businessVersion,
+              },
+            }),
+          },
+        );
+      },
+    },
+    input,
+  );
+}
+
 export async function uploadSiteInspectionEvidence(
   handle: string,
   input: {

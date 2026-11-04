@@ -5115,7 +5115,11 @@ test("Site RFI history adapter exposes the submitter's formal answer without pri
                 drawingRefs: [{ recordType: "shop-drawing", recordId: drawingId, businessVersion: 1 }],
                 attachments: [],
                 answer: {
-                  answerRef: { recordType: "site-rfi-answer", recordId: "00000000-0000-4000-8000-000000000135", businessVersion: 1 },
+                  answerRef: {
+                    recordType: "site-rfi-answer",
+                    recordId: "00000000-0000-4000-8000-000000000135",
+                    businessVersion: 1,
+                  },
                   text: "Use Revision A",
                   requiresReinspection: true,
                   reinspectionStatus: "required",

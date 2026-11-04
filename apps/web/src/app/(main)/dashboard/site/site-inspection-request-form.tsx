@@ -161,38 +161,43 @@ export function SiteInspectionRequestForm({ locale }: { locale: DashboardLocale 
       evidenceId = uploaded.fileVersionId;
       setFileVersionId(evidenceId);
     }
-    const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-inspections/submit`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-      body: JSON.stringify({
-        inspectionId: targetId,
-        commandId,
-        workItemId: item.id,
-        drawingId: drawing.id,
-        drawingBusinessVersion: drawing.businessVersion,
-        evidenceFileVersionIds: [evidenceId],
-        locationGrid: locationGrid.trim(),
-        activity: activity.trim(),
-        discipline: item.discipline,
-        inspectionType,
-        ...(selectedNcr
-          ? {
-              ncrRef: {
-                id: selectedNcr.id,
-                businessVersion: selectedNcr.businessVersion,
-              },
-            }
-          : {}),
-        ...(selectedRfiAnswer
-          ? {
-              rfiAnswerRef: {
-                id: selectedRfiAnswer.answerRef.recordId,
-                businessVersion: selectedRfiAnswer.answerRef.businessVersion,
-              },
-            }
-          : {}),
-      }),
-    });
+    const response = await fetch(
+      requiresExactRfiAnswer
+        ? `/api/contracts/${encodeURIComponent(contractId)}/site-inspections/follow-up/${encodeURIComponent(requiredRfiAnswerId ?? "")}`
+        : `/api/contracts/${encodeURIComponent(contractId)}/site-inspections/submit`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+        body: JSON.stringify({
+          inspectionId: targetId,
+          commandId,
+          workItemId: item.id,
+          drawingId: drawing.id,
+          drawingBusinessVersion: drawing.businessVersion,
+          evidenceFileVersionIds: [evidenceId],
+          locationGrid: locationGrid.trim(),
+          activity: activity.trim(),
+          discipline: item.discipline,
+          inspectionType,
+          ...(selectedNcr
+            ? {
+                ncrRef: {
+                  id: selectedNcr.id,
+                  businessVersion: selectedNcr.businessVersion,
+                },
+              }
+            : {}),
+          ...(selectedRfiAnswer
+            ? {
+                rfiAnswerRef: {
+                  id: selectedRfiAnswer.answerRef.recordId,
+                  businessVersion: selectedRfiAnswer.answerRef.businessVersion,
+                },
+              }
+            : {}),
+        }),
+      },
+    );
     setBusy(false);
     if (response.ok) {
       setSubmitted(true);

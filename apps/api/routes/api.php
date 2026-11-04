@@ -81,10 +81,10 @@ use App\Modules\Site\Http\Controllers\ListScopedSiteNcrsController;
 use App\Modules\Site\Http\Controllers\ListSiteContractorDrawingHistoryController;
 use App\Modules\Site\Http\Controllers\ListSiteContractorDrawingOptionsController;
 use App\Modules\Site\Http\Controllers\ListSiteContractorDrawingReviewQueueController;
+use App\Modules\Site\Http\Controllers\ListSiteGradeDisputeReceiptsController;
 use App\Modules\Site\Http\Controllers\ListSiteInspectionQueueController;
 use App\Modules\Site\Http\Controllers\ListSiteInspectionSubmissionOptionsController;
 use App\Modules\Site\Http\Controllers\ListSiteNotificationsController;
-use App\Modules\Site\Http\Controllers\ListSiteGradeDisputeReceiptsController;
 use App\Modules\Site\Http\Controllers\ListSiteRfiHistoryController;
 use App\Modules\Site\Http\Controllers\ListSiteRfiResponseOptionsController;
 use App\Modules\Site\Http\Controllers\ListSiteRfiRoutingOptionsController;
@@ -115,6 +115,7 @@ use App\Modules\Site\Http\Controllers\SubmitSiteContractorDrawingController;
 use App\Modules\Site\Http\Controllers\SubmitSiteGradeDisputeController;
 use App\Modules\Site\Http\Controllers\SubmitSiteInspectionController;
 use App\Modules\Site\Http\Controllers\SubmitSiteRfiController;
+use App\Modules\Site\Http\Controllers\SubmitSiteRfiReinspectionController;
 use App\Modules\Site\Http\Controllers\UpdateSiteNotificationPreferencesController;
 use App\Modules\Site\Http\Controllers\UploadClaimedInspectionPhotoController;
 use App\Modules\Site\Http\Controllers\UploadDailyProgressReportPhotoController;
@@ -368,6 +369,9 @@ Route::prefix('v1')->group(function (): void {
             ->name('site.rfis.attachments.download');
         Route::post('site/inspection-requests', SubmitSiteInspectionController::class)
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.submit');
+        Route::post('contracts/{contractId}/site/rfi-answers/{answerId}/commands:submit-reinspection', SubmitSiteRfiReinspectionController::class)
+            ->whereUuid('contractId')->whereUuid('answerId')
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.rfis.reinspection.submit');
         Route::post('site/daily-reports', SubmitDailyProgressReportController::class)
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.daily-reports.submit');
         Route::post('site/meeting-minutes', IssueSiteMeetingMinutesController::class)

@@ -62,7 +62,7 @@ export default async function Page() {
             <SiteRfiRoutingQueue />
           </section>
           <section id="site-rfi-response">
-            <SiteRfiResponseQueue />
+            <SiteRfiResponseQueue locale={locale} />
           </section>
           <section id="site-ncr-workflow">
             <SiteNcrWorkflow locale={locale} />

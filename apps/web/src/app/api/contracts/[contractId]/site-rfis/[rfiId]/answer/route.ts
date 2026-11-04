@@ -25,7 +25,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ con
   if (!UUID.test(contractId) || !UUID.test(rfiId) || !body || typeof body !== "object" || Array.isArray(body))
     return NextResponse.json({ status: "invalid" }, { status: 422 });
   const value = body as Record<string, unknown>;
-  const expected = ["answer", "answerId", "attachmentFileVersionIds", "businessVersion", "commandId", "requiresReinspection"];
+  const expected = [
+    "answer",
+    "answerId",
+    "attachmentFileVersionIds",
+    "businessVersion",
+    "commandId",
+    "requiresReinspection",
+  ];
   if (
     Object.keys(value).sort().join(",") !== expected.join(",") ||
     typeof value.commandId !== "string" ||

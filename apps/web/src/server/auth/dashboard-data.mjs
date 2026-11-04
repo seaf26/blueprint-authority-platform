@@ -4583,7 +4583,12 @@ export async function loadSiteInspectionSubmissionOptions(sessionHandle, depende
       )
         return { status: "unavailable" };
       if (typeof answer.requiresReinspection !== "boolean") return { status: "unavailable" };
-      safeRfiAnswers.push({ answerRef, subject: answer.subject, issuedAt: answer.issuedAt, requiresReinspection: answer.requiresReinspection });
+      safeRfiAnswers.push({
+        answerRef,
+        subject: answer.subject,
+        issuedAt: answer.issuedAt,
+        requiresReinspection: answer.requiresReinspection,
+      });
     }
     return { status: "ready", items: safeItems, redoNcrs: safeRedoNcrs, rfiAnswers: safeRfiAnswers };
   } catch {
@@ -5062,7 +5067,14 @@ export async function loadSiteRfiHistory(sessionHandle, dependencies, contractId
           typeof item.answer.requiresReinspection !== "boolean" ||
           !["not-required", "required", "request-submitted"].includes(item.answer.reinspectionStatus) ||
           item.answer.requiresReinspection !== (item.answer.reinspectionStatus !== "not-required") ||
-          !(followUpInspectionRef === null || (isRecord(followUpInspectionRef) && followUpInspectionRef.recordType === "inspection-request" && UUID_PATTERN.test(followUpInspectionRef.recordId ?? "") && Number.isSafeInteger(followUpInspectionRef.businessVersion) && followUpInspectionRef.businessVersion >= 1)) ||
+          !(
+            followUpInspectionRef === null ||
+            (isRecord(followUpInspectionRef) &&
+              followUpInspectionRef.recordType === "inspection-request" &&
+              UUID_PATTERN.test(followUpInspectionRef.recordId ?? "") &&
+              Number.isSafeInteger(followUpInspectionRef.businessVersion) &&
+              followUpInspectionRef.businessVersion >= 1)
+          ) ||
           (item.answer.reinspectionStatus === "request-submitted") !== (followUpInspectionRef !== null) ||
           !isRecord(ref) ||
           ref.recordType !== "design-drawing-revision" ||
@@ -5078,7 +5090,10 @@ export async function loadSiteRfiHistory(sessionHandle, dependencies, contractId
           text: item.answer.text,
           requiresReinspection: item.answer.requiresReinspection,
           reinspectionStatus: item.answer.reinspectionStatus,
-          followUpInspectionRef: followUpInspectionRef === null ? null : { recordId: followUpInspectionRef.recordId, businessVersion: followUpInspectionRef.businessVersion },
+          followUpInspectionRef:
+            followUpInspectionRef === null
+              ? null
+              : { recordId: followUpInspectionRef.recordId, businessVersion: followUpInspectionRef.businessVersion },
           issuedAt: item.answer.issuedAt,
           designRevisionRef: { recordId: ref.recordId, businessVersion: ref.businessVersion },
           attachments: answerAttachments,

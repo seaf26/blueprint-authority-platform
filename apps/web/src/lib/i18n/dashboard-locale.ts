@@ -218,8 +218,10 @@ export const dashboardMessages = {
         requestSubmitted: "Request submitted",
         answerReference: "Exact answer reference",
         requestFollowUp: "Request reinspection",
-        requestSubmittedDetail: "A linked inspection request was submitted. It has not been inspected or graded yet.",
-        requiredDetail: "Submit a new inspection request linked to this exact issued answer. This does not approve work or payment.",
+        requestSubmittedDetail:
+          "A linked inspection request was submitted. Its inspection outcome is recorded separately.",
+        requiredDetail:
+          "Submit a new inspection request linked to this exact issued answer. This does not approve work or payment.",
       },
       inspectionEvidence: "Inspection evidence",
       noEvidenceAttached: "No evidence attached.",
@@ -1270,7 +1272,7 @@ export const dashboardMessages = {
         requestSubmitted: "تم تقديم طلب الفحص",
         answerReference: "مرجع الإجابة الدقيق",
         requestFollowUp: "طلب إعادة الفحص",
-        requestSubmittedDetail: "تم تقديم طلب فحص مرتبط. لم يُفحص أو يُقيَّم بعد.",
+        requestSubmittedDetail: "تم تقديم طلب فحص مرتبط. تُسجَّل نتيجة الفحص بشكل منفصل.",
         requiredDetail: "قدّم طلب فحص جديد مرتبطًا بهذه الإجابة الصادرة تحديدًا. لا يوافق ذلك على العمل أو الدفعة.",
       },
       inspectionEvidence: "أدلة الفحص",

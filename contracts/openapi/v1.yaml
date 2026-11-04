@@ -431,6 +431,8 @@ paths:
     $ref: './phases/site.yaml#/paths/~1site~1inspection-requests~1{inspectionRequestId}'
   /api/v1/site/inspection-requests:
     $ref: './phases/site.yaml#/paths/~1site~1inspection-requests'
+  /api/v1/contracts/{contractId}/site/rfi-answers/{answerId}/commands:submit-reinspection:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1rfi-answers~1{answerId}~1commands:submit-reinspection'
   /api/v1/site/inspection-requests/{inspectionRequestId}/grades:
     $ref: './phases/site.yaml#/paths/~1site~1inspection-requests~1{inspectionRequestId}~1grades'
   /api/v1/site/inspection-requests/{inspectionRequestId}/dispute-context:

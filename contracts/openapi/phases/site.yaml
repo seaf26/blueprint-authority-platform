@@ -621,8 +621,37 @@ paths:
                   discipline: Structural
                   inspectionType: standard
                   drawingRef: { recordType: shop-drawing, recordId: 20000000-0000-0000-0000-000000000001, businessVersion: 2 }
-              syntheticRfiLinkedSubmit:
-                summary: New inspection request that records the exact issued answer guiding corrected work
+      responses:
+        '201': { $ref: '#/components/responses/CommandAccepted' }
+        '200': { $ref: '#/components/responses/CommandAccepted' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+  /contracts/{contractId}/site/rfi-answers/{answerId}/commands:submit-reinspection:
+    post:
+      operationId: submitSiteRfiReinspection
+      summary: Submit the required follow-up IR for one exact issued RFI answer
+      description: The route and required answer reference must identify the same current issued answer, originally submitted by the current Contractor account, that explicitly requires reinspection. Ordinary inspection submission remains available without an RFI answer and never completes this follow-up.
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+        - name: answerId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/SubmitInspectionRequestCommand'
+                - type: object
+                  required: [rfiAnswerRef]
+            examples:
+              syntheticFollowUp:
                 value:
                   target: { recordType: inspection-request, recordId: 30000000-0000-0000-0000-000000000002, businessVersion: 1 }
                   contractId: 10000000-0000-0000-0000-000000000001

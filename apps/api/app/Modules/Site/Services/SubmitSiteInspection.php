@@ -38,7 +38,7 @@ final readonly class SubmitSiteInspection
     ) {}
 
     /**
-     * @param  array{command_id:string,target_id:string,target_business_version:int,contract_id:string,evidence_file_version_ids:list<string>,work_item_id:string,location_grid:string,activity:string,discipline:string,inspection_type:string,drawing_id:string,drawing_business_version:int,ncr_id:?string,ncr_business_version:?int,rfi_answer_id:?string,rfi_answer_business_version:?int}  $input
+     * @param  array{command_id:string,target_id:string,target_business_version:int,contract_id:string,evidence_file_version_ids:list<string>,work_item_id:string,location_grid:string,activity:string,discipline:string,inspection_type:string,drawing_id:string,drawing_business_version:int,ncr_id:?string,ncr_business_version:?int,rfi_answer_id:?string,rfi_answer_business_version:?int,rfi_reinspection_follow_up:bool}  $input
      * @return array{status:string,result?:array<string,mixed>}
      */
     public function execute(User $user, array $input): array
@@ -238,7 +238,7 @@ final readonly class SubmitSiteInspection
     private function rfiAnswerLinkIsCurrent(string $accountId, SiteContractSnapshot $contract, array $input): bool
     {
         if ($input['rfi_answer_id'] === null) {
-            return $input['rfi_answer_business_version'] === null;
+            return $input['rfi_answer_business_version'] === null && ! $input['rfi_reinspection_follow_up'];
         }
         if (! is_int($input['rfi_answer_business_version'])
             || ! $this->access->allows(new ScopedAccessRequest(
@@ -254,14 +254,21 @@ final readonly class SubmitSiteInspection
             return false;
         }
 
-        return $this->rfis->answerForSubmitterInContract(
+        $answer = $this->rfis->answerForSubmitterInContract(
             $input['rfi_answer_id'],
             $input['rfi_answer_business_version'],
             $contract->projectId,
             $contract->id,
             $contract->businessVersion,
             $accountId,
-        ) !== null;
+        );
+        if ($answer === null) {
+            return false;
+        }
+
+        return $input['rfi_reinspection_follow_up']
+            ? (bool) $answer->requires_reinspection
+            : ! (bool) $answer->requires_reinspection;
     }
 
     /**

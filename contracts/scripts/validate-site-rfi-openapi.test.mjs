@@ -101,5 +101,15 @@ test("Site RFI answers require an explicit reinspection choice and expose the ex
     assert.ok(answerShape.required.includes("requiresReinspection"));
     assert.ok(answerShape.required.includes("reinspectionStatus"));
     assert.ok(answerShape.required.includes("followUpInspectionRef"));
+
+    const followUpPath = document === phase
+      ? "/contracts/{contractId}/site/rfi-answers/{answerId}/commands:submit-reinspection"
+      : "/api/v1/contracts/{contractId}/site/rfi-answers/{answerId}/commands:submit-reinspection";
+    const followUp = operation(document, followUpPath, "post");
+    assert.equal(followUp.operationId, "submitSiteRfiReinspection");
+    assert.deepEqual(followUp.parameters.map(({ name, in: location }) => [name, location]), [
+      ["contractId", "path"], ["answerId", "path"], ["Idempotency-Key", "header"], ["If-Match", "header"],
+    ]);
+    assert.match(JSON.stringify(followUp.requestBody.content["application/json"].schema), /rfiAnswerRef/);
   }
 });
