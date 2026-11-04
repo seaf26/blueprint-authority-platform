@@ -7,6 +7,7 @@ use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\Projects\Models\Project;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -30,6 +31,12 @@ final class PlatformTenderSetupAuthorityTest extends TestCase
     private const PLATFORM_TARGET_TWO_ID = 'd2000000-0000-0000-0000-000000000003';
 
     private const COMPANY_ID = 'd1000000-0000-0000-0000-000000000002';
+
+    private const OWNER_COMPANY_ID = 'd1000000-0000-0000-0000-000000000003';
+
+    private const UNRELATED_PROJECT_ID = 'd4000000-0000-0000-0000-000000000001';
+
+    private const MISSING_PROJECT_ID = 'd4000000-0000-0000-0000-000000000002';
 
     private const COMPANY_ADMIN_ID = 'd2000000-0000-0000-0000-000000000004';
 
@@ -167,6 +174,61 @@ final class PlatformTenderSetupAuthorityTest extends TestCase
             'scope_company_id' => self::PLATFORM_COMPANY_ID,
             'scope_project_id' => null,
         ]);
+    }
+
+    public function test_platform_tender_setup_authority_cannot_list_or_read_unrelated_owner_project(): void
+    {
+        $operator = $this->bootstrapAndMapOperator();
+        $grant = ScopedAccessGrant::query()
+            ->where('customer_account_id', self::PLATFORM_OPERATOR_ID)
+            ->sole();
+
+        $this->assertSame('active', $grant->status);
+        $this->assertSame(['tender.setup.manage'], $grant->permission_ids);
+        $this->assertSame('company', $grant->scope_kind);
+        $this->assertSame(self::PLATFORM_COMPANY_ID, $grant->scope_company_id);
+        $this->assertSame(0, ScopedAccessGrant::query()
+            ->where('customer_account_id', self::PLATFORM_OPERATOR_ID)
+            ->where('scope_kind', 'project')
+            ->count());
+
+        Company::query()->create([
+            'id' => self::OWNER_COMPANY_ID,
+            'label' => 'Synthetic Owner',
+            'company_types' => ['Client'],
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        $projectCreator = User::factory()->create();
+        Project::query()->create([
+            'id' => self::UNRELATED_PROJECT_ID,
+            'label' => 'Synthetic unrelated Owner project',
+            'owner_company_id' => self::OWNER_COMPANY_ID,
+            'creator_customer_user_id' => $projectCreator->id,
+            'status' => 'fixture-active',
+            'record_version' => 1,
+            'business_revision' => 1,
+            'settings_version' => 1,
+            'timezone' => 'Africa/Cairo',
+            'currency' => 'EGP',
+            'settings_source_refs' => ['fixture:project-settings:v1'],
+        ]);
+        $this->assertDatabaseHas('projects', [
+            'id' => self::UNRELATED_PROJECT_ID,
+            'owner_company_id' => self::OWNER_COMPANY_ID,
+        ]);
+
+        Passport::actingAs($operator);
+
+        $this->getJson('/api/v1/projects')
+            ->assertOk()
+            ->assertJsonPath('data', [])
+            ->assertJsonPath('page.item_count', 0);
+
+        $inaccessible = $this->getJson('/api/v1/projects/'.self::UNRELATED_PROJECT_ID)->assertNotFound();
+        $missing = $this->getJson('/api/v1/projects/'.self::MISSING_PROJECT_ID)->assertNotFound();
+
+        $this->assertSame($missing->json('error'), $inaccessible->json('error'));
     }
 
     public function test_ordinary_company_administrator_cannot_manage_platform_catalog_authority(): void

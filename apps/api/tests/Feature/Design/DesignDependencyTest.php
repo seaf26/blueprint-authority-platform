@@ -111,6 +111,38 @@ final class DesignDependencyTest extends TestCase
         $this->assertDatabaseCount('outbox_messages', 1);
     }
 
+    public function test_revoked_project_grant_denies_an_identical_dependency_command_replay_without_new_effects(): void
+    {
+        $director = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.dependency.record']);
+        $this->grant(self::RESPONSIBLE_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.workspace.read']);
+        $this->createConsultantAppointment();
+        Passport::actingAs($director);
+        $payload = $this->payload();
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $payload)->assertCreated();
+
+        $grantId = ScopedAccessGrant::query()
+            ->where('customer_account_id', self::DIRECTOR_ACCOUNT_ID)
+            ->where('scope_kind', 'project')
+            ->where('scope_project_id', self::PROJECT_ID)
+            ->where('status', 'active')
+            ->value('id');
+        self::assertNotNull($grantId);
+        DB::table('scoped_access_grants')->where('id', $grantId)->update([
+            'status' => 'revoked',
+            'revoked_at' => now(),
+        ]);
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $payload)
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'PROJECT_NOT_FOUND');
+
+        $this->assertDatabaseCount('design_dependencies', 1);
+        $this->assertDatabaseCount('design_dependency_commands', 1);
+        $this->assertDatabaseCount('design_audits', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+    }
+
     public function test_grant_revoked_after_design_precheck_is_rejected_by_current_action_guard_before_writes(): void
     {
         $director = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.dependency.record']);
