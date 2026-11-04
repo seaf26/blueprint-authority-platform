@@ -84,8 +84,9 @@ export function compareOpenApiDocuments(documents) {
       }
     }
     // Two operations previously counted among aggregate-only routes now live in
-    // access-delegation.yaml, so the remaining aggregate-only allowance is six.
-    const expectedCount = [...documents.entries()].filter(([file]) => file !== openApiFiles[0]).reduce((count, [, document]) => count + Object.values(document.paths || {}).reduce((n, item) => n + methods.filter((method) => item[method]).length, 0), 6);
+    // access-delegation.yaml; current-account password changes are aggregate-only.
+    const aggregateOnlyAllowance = 6 + Number(aggregateOps.has("POST /api/v1/me/password"));
+    const expectedCount = [...documents.entries()].filter(([file]) => file !== openApiFiles[0]).reduce((count, [, document]) => count + Object.values(document.paths || {}).reduce((n, item) => n + methods.filter((method) => item[method]).length, 0), aggregateOnlyAllowance);
     if (aggregateOps.size !== expectedCount) errors.push(`integration/openapi: expected ${expectedCount} aggregate operations, found ${aggregateOps.size}`);
     const exposed = JSON.stringify([...aggregateOps.values()]);
     for (const forbidden of ['"objectVersionId":', '"checksumSha256":', '"objectKey":', '"bucket":', '"eventV2":']) if (exposed.includes(forbidden)) errors.push(`integration/openapi: public operation exposes ${forbidden}`);

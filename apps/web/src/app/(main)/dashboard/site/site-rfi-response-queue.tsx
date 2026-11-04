@@ -31,12 +31,6 @@ type PendingAnswer = {
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function answerButtonLabel(isBusy: boolean, hasPending: boolean) {
-  if (isBusy) return "Issuing…";
-  if (hasPending) return "Retry answer";
-  return "Issue answer";
-}
-
 export function SiteRfiResponseQueue({ locale }: { locale: DashboardLocale }) {
   const search = useSearchParams();
   const contractId = search.get("contractId");
@@ -49,6 +43,8 @@ export function SiteRfiResponseQueue({ locale }: { locale: DashboardLocale }) {
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const reinspectionCopy = dashboardMessages[locale].siteInspection.reinspection;
+  const responseCopy = dashboardMessages[locale].siteInspection.rfiResponse;
+  const numberFormatter = new Intl.NumberFormat(locale);
   const csrf =
     typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
 
@@ -97,7 +93,7 @@ export function SiteRfiResponseQueue({ locale }: { locale: DashboardLocale }) {
       attachmentFileVersionIds: [],
     };
     if (!value.answer.trim()) {
-      setMessage("Write an answer before issuing it.");
+      setMessage(responseCopy.missingAnswer);
       return;
     }
     setPending((previous) => ({ ...previous, [item.id]: value }));
@@ -118,7 +114,7 @@ export function SiteRfiResponseQueue({ locale }: { locale: DashboardLocale }) {
         );
         const uploaded = await upload.json().catch(() => null);
         if (!upload.ok || !UUID.test(uploaded?.fileVersionId ?? "")) {
-          setMessage("The answer file was not confirmed. Retry with the same file and keep this answer open.");
+          setMessage(responseCopy.uploadUnconfirmed);
           return;
         }
         value = { ...value, attachmentFileVersionIds: [uploaded.fileVersionId] };
@@ -151,19 +147,19 @@ export function SiteRfiResponseQueue({ locale }: { locale: DashboardLocale }) {
           return next;
         });
         setFiles((previous) => ({ ...previous, [item.id]: null }));
-        setMessage("Answer issued against the current Design revision.");
+        setMessage(responseCopy.issued);
         await refresh(contractId);
       } else if (response.status === 409) {
-        setMessage("The question or Design source changed. Refresh the inbox before issuing an answer.");
+        setMessage(responseCopy.stale);
         await refresh(contractId);
       } else if (response.status === 403 || response.status === 404) {
-        setMessage("Your current access does not allow this answer. Refresh the inbox.");
+        setMessage(responseCopy.accessDenied);
         await refresh(contractId);
       } else {
-        setMessage("The answer was not confirmed. Retry with the same text to keep the request safe.");
+        setMessage(responseCopy.notConfirmed);
       }
     } catch {
-      setMessage("The connection was interrupted. Retry with the same text to keep the request safe.");
+      setMessage(responseCopy.interrupted);
     } finally {
       setBusy("");
     }
@@ -173,30 +169,25 @@ export function SiteRfiResponseQueue({ locale }: { locale: DashboardLocale }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Questions for Design review</CardTitle>
-        <CardDescription>
-          Issue a formal response to a routed Site question using its exact current approved Design revision.
-        </CardDescription>
+        <CardTitle>{responseCopy.title}</CardTitle>
+        <CardDescription>{responseCopy.description}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {state === "loading" ? <p role="status">Loading routed questions…</p> : null}
-        {state === "unavailable" ? (
-          <p role="status">The response inbox is temporarily unavailable. Refresh to try again.</p>
-        ) : null}
-        {state === "ready" && items.length === 0 ? (
-          <p role="status">No routed questions are waiting for a Design response.</p>
-        ) : null}
+        {state === "loading" ? <p role="status">{responseCopy.loading}</p> : null}
+        {state === "unavailable" ? <p role="status">{responseCopy.unavailable}</p> : null}
+        {state === "ready" && items.length === 0 ? <p role="status">{responseCopy.empty}</p> : null}
         {items.map((item) => (
           <article key={item.id} id={`site-rfi-response-${item.id}`} className="rounded-md border p-4">
             <h3 className="font-medium">{item.subject}</h3>
             <p className="text-muted-foreground mt-2 text-sm whitespace-pre-wrap">{item.question}</p>
             <p className="text-muted-foreground mt-2 text-xs">
-              {item.discipline} · Design revision {item.designRevisionRef.businessVersion}
+              {item.discipline} · Design revision{" "}
+              <bdi dir="ltr">{numberFormatter.format(item.designRevisionRef.businessVersion)}</bdi>
             </p>
             {item.canAnswer ? (
               <div className="mt-3 flex flex-col gap-3">
                 <label htmlFor={`site-rfi-answer-${item.id}`} className="text-sm font-medium">
-                  Formal answer
+                  {responseCopy.answer}
                 </label>
                 <Textarea
                   id={`site-rfi-answer-${item.id}`}
@@ -230,7 +221,7 @@ export function SiteRfiResponseQueue({ locale }: { locale: DashboardLocale }) {
                   </label>
                 </fieldset>
                 <label htmlFor={`site-rfi-answer-attachment-${item.id}`} className="text-sm font-medium">
-                  Supporting file (optional)
+                  {responseCopy.supportingFile}
                 </label>
                 <Input
                   id={`site-rfi-answer-attachment-${item.id}`}
@@ -246,16 +237,20 @@ export function SiteRfiResponseQueue({ locale }: { locale: DashboardLocale }) {
                     disabled={busy === item.id || !(pending[item.id]?.answer ?? drafts[item.id] ?? "").trim()}
                     onClick={() => void answer(item)}
                   >
-                    {answerButtonLabel(busy === item.id, Boolean(pending[item.id]))}
+                    {busy === item.id
+                      ? responseCopy.answerButtonLabels.issuing
+                      : pending[item.id]
+                        ? responseCopy.answerButtonLabels.retry
+                        : responseCopy.answerButtonLabels.issue}
                   </Button>
                   {pending[item.id] ? (
-                    <span className="text-muted-foreground text-xs">Retry preserves the same answer request.</span>
+                    <span className="text-muted-foreground text-xs">{responseCopy.pendingRetry}</span>
                   ) : null}
                 </div>
               </div>
             ) : (
               <p role="status" className="mt-3 text-sm text-amber-700">
-                The linked Design source is no longer current. This question is read-only until its source is corrected.
+                {responseCopy.sourceOutdated}
               </p>
             )}
           </article>

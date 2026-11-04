@@ -1,4 +1,4 @@
-import { ClipboardCheck, ClipboardList, CreditCard, FolderOpen, type LucideIcon } from "lucide-react";
+import { ClipboardCheck, ClipboardList, CreditCard, FolderOpen, type LucideIcon, Settings } from "lucide-react";
 
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
@@ -106,6 +106,12 @@ export const sidebarItems: NavGroup[] = [
     label: "Account",
     items: [
       {
+        id: "account-settings",
+        title: "Account settings",
+        url: "/dashboard/account",
+        icon: Settings,
+      },
+      {
         id: "billing",
         title: "Company billing",
         url: "/dashboard/billing",
@@ -131,6 +137,7 @@ export function sidebarItemsFor(locale: DashboardLocale): NavGroup[] {
     "tender-reviews": messages.prequalification,
     "tender-technical-reviews": messages.technicalReview,
     "tender-openings": messages.openings,
+    "account-settings": messages.accountSettings,
     billing: messages.billing,
   };
   return sidebarItems.map((group) => ({

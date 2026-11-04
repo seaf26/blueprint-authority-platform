@@ -63,7 +63,10 @@ final readonly class TenderTechnicalAssessmentWorkspace
         return ['status' => 'ready', 'data' => ['tender_id' => $tenderId, 'package_version' => (int) $package->business_version, 'package_record_version' => (int) $package->record_version, 'configuration_version' => (int) $configuration->business_version, 'criteria' => $criteria, 'bids' => $records]];
     }
 
-    /** @param array<string,mixed> $input @return array<string,mixed> */
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
     public function record(User $user, string $tenderId, string $bidId, string $commandId, array $input): array
     {
         $actor = $this->authority->customerAccountFor($user);

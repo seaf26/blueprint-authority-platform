@@ -344,7 +344,13 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         Passport::actingAs($evaluatorUser);
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/technical-review')->assertOk()->assertJsonPath('data.bids.0.bid_id', $bid)->assertJsonPath('data.bids.0.technical_file_version_id', $technical)->assertJsonPath('data.bids.0.team_members.0.cv_file_version_id', $cv)->assertJsonMissingPath('data.bids.0.financial_envelope_id');
         $this->get('/api/v1/tenders/'.self::TENDER.'/bids/'.$bid.'/technical-document')->assertOk()->assertStreamed()->assertStreamedContent('private technical bid evidence');
+        $technicalDownloadAudit = DB::table('tender_package_audits')->where('action', 'tender.technical-bid.download.completed')->latest('created_at')->first();
+        $technicalDownloadMetadata = json_decode((string) $technicalDownloadAudit?->metadata, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame(strlen('private technical bid evidence'), $technicalDownloadMetadata['bytesSent']);
         $this->get('/api/v1/tenders/'.self::TENDER.'/bids/'.$bid.'/team-members/'.$memberId.'/cv')->assertOk()->assertStreamed()->assertStreamedContent('Synthetic CV evidence.');
+        $cvDownloadAudit = DB::table('tender_package_audits')->where('action', 'tender.bid-team-cv.download.completed')->latest('created_at')->first();
+        $cvDownloadMetadata = json_decode((string) $cvDownloadAudit?->metadata, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame(strlen('Synthetic CV evidence.'), $cvDownloadMetadata['bytesSent']);
         $input = ['package_version' => 1, 'configuration_version' => 1, 'bid_version' => 1, 'scores' => [
             ['criterion_id' => 'technical-capacity', 'score' => 4, 'evidence_file_version_id' => $technical, 'rationale' => 'Relevant project delivery evidence.'],
             ['criterion_id' => 'technical-safety', 'score' => 3, 'evidence_file_version_id' => $technical, 'rationale' => 'Safety plan reviewed.'],
@@ -367,9 +373,17 @@ final class TenderIssuedDocumentsReadTest extends TestCase
             'disposition' => 'preferred',
             'rationale' => 'Strong documented technical capacity.',
         ]]];
-        $recommendation = $this->postJson('/api/v1/tenders/'.self::TENDER.'/technical-recommendations', $recommendationInput, ['Idempotency-Key' => 'technical-recommendation-create-001'])
+        $associativeItemsInput = $recommendationInput;
+        $associativeItemsInput['items'] = ['first' => $recommendationInput['items'][0]];
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/technical-recommendations', $associativeItemsInput, ['Idempotency-Key' => 'technical-recommendation-invalid-list'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'INVALID_REQUEST');
+        $stringVersionRecommendationInput = array_replace_recursive($recommendationInput, ['package_version' => '1', 'configuration_version' => '1', 'items' => [['bid_version' => '1', 'assessment_version' => '1', 'position' => '1']]]);
+        $recommendationResponse = $this->postJson('/api/v1/tenders/'.self::TENDER.'/technical-recommendations', $stringVersionRecommendationInput, ['Idempotency-Key' => 'technical-recommendation-create-001'])
             ->assertCreated()->assertJsonPath('data.status', 'pending-approval')->assertJsonPath('data.items.0.disposition', 'preferred')
-            ->assertJsonMissingPath('data.items.0.financial_envelope_id')->json('data.recommendation_id');
+            ->assertJsonMissingPath('data.items.0.financial_envelope_id');
+        $recommendation = $recommendationResponse->json('data.recommendation_id');
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/technical-recommendations', $recommendationInput, ['Idempotency-Key' => 'technical-recommendation-create-001'])
+            ->assertOk()->assertJsonPath('data.recommendation_id', $recommendation);
         CustomerAccount::query()->create(['id' => 'a1000000-0000-4000-8000-000000000021', 'company_id' => self::OWNER, 'label' => 'Synthetic Recommendation Approver', 'status' => 'active', 'record_version' => 1]);
         $approverUser = User::factory()->create();
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => 'a1000000-0000-4000-8000-000000000021', 'user_id' => $approverUser->id]);

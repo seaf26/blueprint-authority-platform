@@ -15,7 +15,7 @@ import { PREFERENCE_REGISTRY } from "@/lib/preferences/preferences-config";
 import { THEME_PRESET_OPTIONS } from "@/lib/preferences/theme";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
-export function LayoutControls({ locale }: { locale: DashboardLocale }) {
+export function LayoutControls({ locale, showLabel = false }: { locale: DashboardLocale; showLabel?: boolean }) {
   const copy = dashboardMessages[locale].preferences;
   const { values, resolvedThemeMode, setPreference, resetPreferences } = usePreferencesStore(
     useShallow((state) => ({
@@ -81,8 +81,9 @@ export function LayoutControls({ locale }: { locale: DashboardLocale }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button aria-label={copy.title} size="icon">
+        <Button aria-label={copy.title} size={showLabel ? "sm" : "icon"} variant={showLabel ? "outline" : "default"}>
           <Settings />
+          {showLabel ? copy.title : null}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end">
@@ -96,7 +97,7 @@ export function LayoutControls({ locale }: { locale: DashboardLocale }) {
               <Label className="font-medium text-xs">{copy.preset}</Label>
               <Select value={themePreset} onValueChange={onThemePresetChange}>
                 <SelectTrigger size="sm" className="w-full text-xs">
-                  <SelectValue placeholder="Preset" />
+                  <SelectValue placeholder={copy.preset} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>

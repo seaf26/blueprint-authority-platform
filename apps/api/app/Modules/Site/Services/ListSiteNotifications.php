@@ -38,7 +38,11 @@ final readonly class ListSiteNotifications
         private SiteContractSourceReader $contracts,
     ) {}
 
-    /** @return array{status:string,items:list<array<string,mixed>>,unreadCount:int,mutedCategories:list<string>} */
+    /**
+     * @return array{status:string,items:list<array<string,mixed>>,unreadCount:int,mutedCategories:list<string>}
+     *
+     * @phpstan-impure
+     */
     public function list(User $user, string $contractId, ?string $category = null): array
     {
         $account = $this->authority->customerAccountFor($user);
@@ -150,7 +154,7 @@ final readonly class ListSiteNotifications
             }
         });
 
-        return ['status' => 'ready', 'mutedCategories' => array_values($mutedCategories)];
+        return ['status' => 'ready', 'mutedCategories' => $mutedCategories];
     }
 
     /** @return list<string> */

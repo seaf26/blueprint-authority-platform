@@ -315,6 +315,51 @@ export async function currentCustomer(handle: string) {
   });
 }
 
+export async function changeCurrentPassword(
+  handle: string,
+  currentPassword: string,
+  newPassword: string,
+  confirmPassword: string,
+): Promise<"updated" | "unauthenticated" | "current_password_invalid" | "password_invalid" | "unavailable"> {
+  const session = await getSessionCredentials(handle);
+  if (!session) return "unauthenticated";
+
+  let accessToken = session.access_token;
+  const expiresAt = Date.parse(session.access_token_expires_at);
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() + 30_000) {
+    const refreshed = await refreshTokens(session.refresh_token);
+    if (!refreshed || !(await rotateSession(handle, session.refresh_token, refreshed))) return "unauthenticated";
+    accessToken = refreshed.access_token;
+  }
+
+  const response = await fetch(new URL("/api/v1/me/password", required("IDENTITY_API_BASE_URL")), {
+    method: "POST",
+    cache: "no-store",
+    redirect: "error",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      current_password: currentPassword,
+      password: newPassword,
+      password_confirmation: confirmPassword,
+    }),
+  });
+
+  if (response.status === 401) return "unauthenticated";
+  if (response.status === 422) {
+    const result = (await response.json().catch(() => null)) as {
+      errors?: Record<string, unknown>;
+    } | null;
+    if (result?.errors && Object.hasOwn(result.errors, "current_password")) return "current_password_invalid";
+    if (result?.errors && Object.hasOwn(result.errors, "password")) return "password_invalid";
+    return "password_invalid";
+  }
+  return response.ok ? "updated" : "unavailable";
+}
+
 export async function companySubscription(handle: string) {
   return loadCompanySubscription(handle, {
     getSessionCredentials,

@@ -45,6 +45,7 @@ use App\Modules\Design\Http\Controllers\UploadDesignTransmittalCoverLetterContro
 use App\Modules\Foundation\Http\Controllers\HealthController;
 use App\Modules\IdentityAccess\Http\Controllers\BffAuthorizationTransactionController;
 use App\Modules\IdentityAccess\Http\Controllers\BffSessionController;
+use App\Modules\IdentityAccess\Http\Controllers\ChangeCurrentUserPasswordController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentCustomerController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentPassportSessionController;
 use App\Modules\IdentityAccess\Http\Controllers\IssuePlatformTenderSetupAuthorityController;
@@ -211,6 +212,9 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')
             ->name('payments.ipc-claims.re-queue');
         Route::get('me', CurrentCustomerController::class)->name('identity-access.me');
+        Route::post('me/password', ChangeCurrentUserPasswordController::class)
+            ->middleware('throttle:5,1')
+            ->name('identity-access.me.password.update');
         Route::get('tenders/my-registrations', ListMyTenderRegistrationsController::class)->name('tender.prequalification.my-registrations');
         Route::get('tenders/opportunities', ListTenderOpportunitiesController::class)->name('tender.opportunities.index');
         Route::get('tenders/my-openings', ListMyTenderOpeningsController::class)->name('tender.opening.my-openings');

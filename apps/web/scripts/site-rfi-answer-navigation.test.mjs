@@ -31,3 +31,29 @@ test("RFI answer notification fragments resolve to their matching Contractor his
     assert.match(locale, new RegExp(label));
   }
 });
+
+test("RFI history and response panels localize copy and dates for English and Arabic", async () => {
+  const [history, responseQueue, locale] = await Promise.all([
+    readFile(new URL("../src/app/(main)/dashboard/site/site-rfi-history.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/app/(main)/dashboard/site/site-rfi-response-queue.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(history, /dashboardMessages\[locale\]\.siteInspection\.rfiHistory/);
+  assert.match(history, /new Intl\.DateTimeFormat\(locale/);
+  assert.match(history, /historyCopy\.stateLabels\[item\.state\]/);
+  assert.match(responseQueue, /dashboardMessages\[locale\]\.siteInspection\.rfiResponse/);
+  assert.match(responseQueue, /responseCopy\.answerButtonLabels/);
+  for (const label of [
+    "My Site questions",
+    "أسئلتي بالموقع",
+    "Waiting to be routed",
+    "بانتظار التوجيه",
+    "Questions for Design review",
+    "أسئلة بانتظار مراجعة التصميم",
+    "Write an answer before issuing it.",
+    "اكتب الإجابة قبل إصدارها.",
+  ]) {
+    assert.ok(locale.includes(label), `missing localized RFI copy: ${label}`);
+  }
+});

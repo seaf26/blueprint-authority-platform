@@ -493,6 +493,11 @@
     },
     {
       "method": "POST",
+      "uri": "api/v1/contracts/{contractId}/site/rfi-answers/{answerId}/commands:submit-reinspection",
+      "name": "site.rfis.reinspection.submit"
+    },
+    {
+      "method": "POST",
       "uri": "api/v1/contracts/{contractId}/site/rfis/{rfiId}/answers/{answerId}/attachments",
       "name": "site.rfis.answer-attachments.upload"
     },
@@ -515,6 +520,11 @@
       "method": "POST",
       "uri": "api/v1/contracts/{contractId}/site/team-members/{memberId}/cv",
       "name": "site.team-members.cv.upload"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/me/password",
+      "name": "identity-access.me.password.update"
     },
     {
       "method": "POST",

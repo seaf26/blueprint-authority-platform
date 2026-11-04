@@ -3712,6 +3712,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'ncr_business_version' => null,
             'rfi_answer_id' => null,
             'rfi_answer_business_version' => null,
+            'rfi_reinspection_follow_up' => false,
         ];
     }
 

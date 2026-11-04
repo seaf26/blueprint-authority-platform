@@ -48,7 +48,10 @@ final readonly class TenderTechnicalRecommendationWorkflow
         ]];
     }
 
-    /** @param array<string,mixed> $input @return array<string,mixed> */
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
     public function create(User $user, string $tenderId, string $commandId, array $input): array
     {
         $actor = $this->authority->customerAccountFor($user);
@@ -106,7 +109,10 @@ final readonly class TenderTechnicalRecommendationWorkflow
         }, 3);
     }
 
-    /** @param array<string,mixed> $input @return array<string,mixed> */
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
     public function decide(User $user, string $tenderId, string $recommendationId, string $commandId, array $input): array
     {
         $actor = $this->authority->customerAccountFor($user);
@@ -162,7 +168,10 @@ final readonly class TenderTechnicalRecommendationWorkflow
         }, 3);
     }
 
-    /** @return array<string,mixed>|null */
+    /**
+     * @param  list<array{bid_id:string,bid_version:int,assessment_id:string,assessment_version:int,position:int,disposition:string,rationale:string}>  $items
+     * @return list<array<string, mixed>>|null
+     */
     private function resolveItems(string $accountId, string $tenderId, string $configurationId, int $packageVersion, array $items): ?array
     {
         if ($items === [] || count(array_filter($items, static fn (array $item): bool => $item['disposition'] === 'preferred')) !== 1) {
@@ -232,13 +241,13 @@ final readonly class TenderTechnicalRecommendationWorkflow
             'recommendation_id' => $id, 'recommendation_version' => (int) $recommendation->recommendation_version,
             'package_version' => (int) $recommendation->package_business_version,
             'configuration_version' => (int) $recommendation->configuration_business_version,
-            'status' => $decision?->decision ?? 'pending-approval', 'items' => $items,
+            'status' => $decision->decision ?? 'pending-approval', 'items' => $items,
             'decision_rationale' => $decision?->rationale, 'decided_at' => $decision?->created_at,
             'award_created' => false,
         ];
     }
 
-    /** @param object $package @param array<string,mixed> $metadata */
+    /** @param array<string, mixed> $metadata */
     private function audit(object $package, string $actorId, string $action, array $metadata): void
     {
         DB::table('tender_package_audits')->insert([
