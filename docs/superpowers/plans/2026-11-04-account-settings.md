@@ -26,3 +26,10 @@
 - Web production build — passed in an isolated copy using Node.js 22.23.4; output includes `/dashboard/account` and `/api/auth/password`. The build includes TypeScript validation. Biome check of all 12 changed web files and `git diff --check` passed; Biome reports one non-blocking nested-ternary warning and nine Tailwind class-order suggestions.
 - The local browser was signed out: `/dashboard/account` redirected to `/auth/v2/login` (307), so authenticated visual walkthrough remains pending sign-in.
 - No commit, push, or deployment was performed.
+
+## Sidebar discoverability follow-up — 2026-11-04
+
+- The account page and its password, sign-out, language, and appearance controls already existed. The sidebar footer profile link now visibly says **Account settings**, includes a settings icon, and highlights while `/dashboard/account` is active. Text comes from the existing English/Arabic locale dictionaries; the RTL sidebar placement is unchanged.
+- Node 22 `tsc --noEmit`, Biome on `nav-user.tsx`, `git diff --check`, and `impeccable detect --json` on the account page and sidebar user link passed.
+- `/dashboard/account` returns the expected sign-in redirect while the local browser is signed out; authenticated visual verification remains pending.
+- An isolated production build compiled the application but could not finish writing build diagnostics because the machine ran out of disk space (`ENOSPC`). The temporary build copy was removed. No retry was attempted while less than 1 GiB remained free.
