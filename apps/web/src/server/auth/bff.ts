@@ -3954,6 +3954,7 @@ export async function answerSiteRfi(
     answerId: string;
     businessVersion: number;
     answer: string;
+    requiresReinspection: boolean;
     attachmentFileVersionIds: string[];
   },
 ) {
@@ -3985,6 +3986,7 @@ export async function answerSiteRfi(
               contractId: value.contractId,
               answerRef: { recordType: "site-rfi-answer", recordId: value.answerId, businessVersion: 1 },
               answer: value.answer,
+              requiresReinspection: value.requiresReinspection,
               attachmentFileVersionIds: value.attachmentFileVersionIds,
             }),
           },

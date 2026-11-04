@@ -130,7 +130,7 @@ final readonly class SiteInspectionSubmissionOptions
         return ['status' => 'ready', 'items' => $items, 'redo_ncrs' => $redoNcrs, 'rfi_answers' => $this->rfiAnswerOptions($account->id, $contract->projectId, $contract->id, $contract->businessVersion)];
     }
 
-    /** @return list<array{answerRef:array{recordType:string,recordId:string,businessVersion:int},subject:string,issuedAt:string}> */
+    /** @return list<array{answerRef:array{recordType:string,recordId:string,businessVersion:int},subject:string,issuedAt:string,requiresReinspection:bool}> */
     private function rfiAnswerOptions(string $accountId, string $projectId, string $contractId, int $contractBusinessVersion): array
     {
         if (! $this->access->allows(new ScopedAccessRequest(
@@ -159,6 +159,7 @@ final readonly class SiteInspectionSubmissionOptions
                 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => $answer->id, 'businessVersion' => (int) $answer->business_version],
                 'subject' => $rfi->subject,
                 'issuedAt' => Carbon::parse($answer->issued_at)->toISOString(),
+                'requiresReinspection' => (bool) $answer->requires_reinspection,
             ];
         }
 

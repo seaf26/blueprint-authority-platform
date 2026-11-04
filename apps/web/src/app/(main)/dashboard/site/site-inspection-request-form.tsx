@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
 type Drawing = { id: string; businessVersion: number; drawingNumber: string; title: string; discipline: string };
 type WorkItem = {
@@ -30,13 +31,25 @@ type RedoNcr = {
   locationGrid: string;
   reason: string;
 };
-type RfiAnswer = { answerRef: { recordId: string; businessVersion: number }; subject: string; issuedAt: string };
+type RfiAnswer = {
+  answerRef: { recordId: string; businessVersion: number };
+  subject: string;
+  issuedAt: string;
+  requiresReinspection: boolean;
+};
 type OptionsResponse = { status: string; items?: WorkItem[]; redoNcrs?: RedoNcr[]; rfiAnswers?: RfiAnswer[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function SiteInspectionRequestForm() {
+export function SiteInspectionRequestForm({ locale }: { locale: DashboardLocale }) {
   const search = useSearchParams();
   const contractId = search.get("contractId");
+  const requiredRfiAnswerId = search.get("rfiAnswerId");
+  const requiredRfiAnswerVersion = Number(search.get("rfiAnswerVersion"));
+  const requiresExactRfiAnswer =
+    Boolean(requiredRfiAnswerId && UUID.test(requiredRfiAnswerId)) &&
+    Number.isSafeInteger(requiredRfiAnswerVersion) &&
+    requiredRfiAnswerVersion > 0;
+  const reinspectionCopy = dashboardMessages[locale].siteInspection.reinspection;
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "hidden">("loading");
   const [items, setItems] = useState<WorkItem[]>([]);
   const [redoNcrs, setRedoNcrs] = useState<RedoNcr[]>([]);
@@ -59,6 +72,10 @@ export function SiteInspectionRequestForm() {
   const item = useMemo(() => items.find((candidate) => candidate.id === workItemId) ?? null, [items, workItemId]);
   const drawings = item?.drawings ?? [];
   const drawing = drawings.find((candidate) => candidate.id === drawingId) ?? null;
+  const selectedRfiAnswer = useMemo(
+    () => rfiAnswers.find((candidate) => candidate.answerRef.recordId === rfiAnswerId) ?? null,
+    [rfiAnswers, rfiAnswerId],
+  );
   const staged = Boolean(requestId);
   let submitLabel = "Send inspection request";
   if (staged) submitLabel = "Retry request";
@@ -85,6 +102,13 @@ export function SiteInspectionRequestForm() {
         setItems(body.items);
         setRedoNcrs(Array.isArray(body.redoNcrs) ? body.redoNcrs : []);
         setRfiAnswers(Array.isArray(body.rfiAnswers) ? body.rfiAnswers : []);
+        const requestedAnswer = body.rfiAnswers?.find(
+          (answer) =>
+            answer.answerRef.recordId === requiredRfiAnswerId &&
+            answer.answerRef.businessVersion === requiredRfiAnswerVersion &&
+            answer.requiresReinspection,
+        );
+        setRfiAnswerId(requestedAnswer?.answerRef.recordId ?? "");
         setWorkItemId(body.items[0]?.id ?? "");
         setDrawingId(body.items[0]?.drawings[0]?.id ?? "");
         setLocationGrid(body.items[0]?.location ?? "");
@@ -94,7 +118,7 @@ export function SiteInspectionRequestForm() {
     return () => {
       alive = false;
     };
-  }, [contractId]);
+  }, [contractId, requiredRfiAnswerId, requiredRfiAnswerVersion]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -106,7 +130,10 @@ export function SiteInspectionRequestForm() {
     const uploadId = uploadCommandId || crypto.randomUUID();
     const commandId = submitCommandId || crypto.randomUUID();
     const selectedNcr = redoNcrs.find((candidate) => candidate.id === redoNcrId) ?? null;
-    const selectedRfiAnswer = rfiAnswers.find((candidate) => candidate.answerRef.recordId === rfiAnswerId) ?? null;
+    if (requiresExactRfiAnswer && !selectedRfiAnswer) {
+      setMessage("The required RFI answer is no longer available. Refresh and review the current answer history.");
+      return;
+    }
     setRequestId(targetId);
     setUploadCommandId(uploadId);
     setSubmitCommandId(commandId);
@@ -249,11 +276,11 @@ export function SiteInspectionRequestForm() {
           <Label>
             Official answer related to this work (optional)
             <NativeSelect
-              disabled={staged}
+              disabled={staged || requiresExactRfiAnswer}
               value={rfiAnswerId}
               onChange={(event) => setRfiAnswerId(event.target.value)}
             >
-              <option value="">No related answer</option>
+              {!requiresExactRfiAnswer ? <option value="">No related answer</option> : null}
               {rfiAnswers.map((answer) => (
                 <option
                   key={`${answer.answerRef.recordId}:${answer.answerRef.businessVersion}`}
@@ -267,7 +294,9 @@ export function SiteInspectionRequestForm() {
         ) : null}
         {rfiAnswerId ? (
           <p className="text-muted-foreground text-sm">
-            This records which official answer guided the work. It does not approve the inspection or authorize payment.
+            {selectedRfiAnswer?.requiresReinspection
+              ? reinspectionCopy.requiredDetail
+              : "This records which official answer guided the work. It does not approve the inspection or authorize payment."}
           </p>
         ) : null}
         <Label>

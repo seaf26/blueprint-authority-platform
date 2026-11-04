@@ -2268,6 +2268,7 @@ export type SiteInspectionRfiAnswer = {
   answerRef: { recordId: string; businessVersion: number };
   subject: string;
   issuedAt: string;
+  requiresReinspection: boolean;
 };
 export type SiteInspectionSubmissionItem = {
   id: string;
@@ -2539,7 +2540,11 @@ export type SiteRfiHistoryItem = {
   drawingRefs: { recordId: string; businessVersion: number }[];
   attachments: SiteRfiAttachment[];
   answer: null | {
+    answerRef: { recordId: string; businessVersion: number };
     text: string;
+    requiresReinspection: boolean;
+    reinspectionStatus: "not-required" | "required" | "request-submitted";
+    followUpInspectionRef: null | { recordId: string; businessVersion: number };
     issuedAt: string;
     designRevisionRef: { recordId: string; businessVersion: number };
     attachments: SiteRfiAttachment[];
@@ -2879,6 +2884,7 @@ export function answerSiteRfi(
         answerId: string;
         businessVersion: number;
         answer: string;
+        requiresReinspection: boolean;
         attachmentFileVersionIds: string[];
       },
     ) => Promise<Response>;
@@ -2890,6 +2896,7 @@ export function answerSiteRfi(
     answerId: string;
     businessVersion: number;
     answer: string;
+    requiresReinspection: boolean;
     attachmentFileVersionIds: string[];
   },
 ): Promise<{ status: string }>;

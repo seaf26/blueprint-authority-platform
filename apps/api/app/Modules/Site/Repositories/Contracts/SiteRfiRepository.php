@@ -28,6 +28,8 @@ interface SiteRfiRepository
 
     public function answerForSubmitterInContract(string $answerId, int $answerBusinessVersion, string $projectId, string $contractId, int $contractBusinessVersion, string $customerAccountId): ?object;
 
+    public function submittedInspectionForAnswer(string $answerId, int $answerBusinessVersion, string $projectId, string $contractId, string $customerAccountId): ?object;
+
     public function contractorDrawing(string $drawingId): ?object;
 
     /** @param array<string,mixed> $route */

@@ -37,7 +37,7 @@ export default async function Page() {
             <SiteContractorDrawingForm locale={locale} />
           </section>
           <section id="site-inspection-request">
-            <SiteInspectionRequestForm />
+            <SiteInspectionRequestForm locale={locale} />
           </section>
           <section id="site-rfi-form">
             <SiteRfiForm />

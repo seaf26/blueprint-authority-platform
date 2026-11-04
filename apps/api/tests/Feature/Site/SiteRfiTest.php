@@ -113,6 +113,7 @@ final class SiteRfiTest extends TestCase
         self::assertTrue(Schema::hasTable('site_rfis'));
         self::assertTrue(Schema::hasTable('site_rfi_routes'));
         self::assertTrue(Schema::hasTable('site_rfi_answers'));
+        self::assertTrue(Schema::hasColumn('site_rfi_answers', 'requires_reinspection'));
         self::assertTrue(Schema::hasTable('site_rfi_commands'));
     }
 
@@ -439,7 +440,7 @@ final class SiteRfiTest extends TestCase
         DB::table('site_rfis')->insert(['id' => $rfiId, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1, 'subject' => 'Handover gate', 'question' => 'Must remain blocked.', 'drawing_refs' => '[]', 'attachment_refs' => '[]', 'state' => 'routed', 'submitted_by_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID, 'submitted_by_company_id' => self::CONTRACTOR_COMPANY_ID, 'submitted_at' => now(), 'business_version' => 2, 'record_version' => 2, 'created_at' => now(), 'updated_at' => now()]);
         DB::table('contracts')->where('id', self::CONTRACT_ID)->update(['required_handover_ref' => null]);
         Passport::actingAs($this->designUser);
-        $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => '86000000-0000-0000-0000-000000000021', 'businessVersion' => 1], 'answer' => 'Use the approved current revision.', 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-no-handover', 'If-Match' => '"2"'])->assertNotFound();
+        $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => '86000000-0000-0000-0000-000000000021', 'businessVersion' => 1], 'answer' => 'Use the approved current revision.', 'requiresReinspection' => false, 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-no-handover', 'If-Match' => '"2"'])->assertNotFound();
     }
 
     public function test_document_controller_can_list_submitted_questions_and_only_current_eligible_assignees(): void
@@ -478,9 +479,14 @@ final class SiteRfiTest extends TestCase
         $rfiId = '81000000-0000-0000-0000-000000000004';
         DB::table('site_rfis')->insert(['id' => $rfiId, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1, 'subject' => 'Clarification', 'question' => 'Question.', 'drawing_refs' => json_encode([['recordType' => 'shop-drawing', 'recordId' => '77000000-0000-0000-0000-000000000001', 'businessVersion' => 1]], JSON_THROW_ON_ERROR), 'attachment_refs' => '[]', 'state' => 'routed', 'submitted_by_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID, 'submitted_by_company_id' => self::CONTRACTOR_COMPANY_ID, 'submitted_at' => now(), 'business_version' => 2, 'record_version' => 2, 'created_at' => now(), 'updated_at' => now()]);
         Passport::actingAs($this->designUser);
-        $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => '86000000-0000-0000-0000-000000000001', 'businessVersion' => 1], 'answer' => 'Use the approved revision A detail.', 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-01', 'If-Match' => '"2"'])->assertCreated()->assertJsonPath('data.state', 'answered');
-        $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => '86000000-0000-0000-0000-000000000001', 'businessVersion' => 1], 'answer' => 'Use the approved revision A detail.', 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-01', 'If-Match' => '"2"'])->assertOk()->assertJsonPath('data.outcome', 'historical-result');
+        $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => '86000000-0000-0000-0000-000000000001', 'businessVersion' => 1], 'answer' => 'Use the approved revision A detail.', 'requiresReinspection' => true, 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-01', 'If-Match' => '"2"'])->assertCreated()->assertJsonPath('data.state', 'answered');
+        $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => '86000000-0000-0000-0000-000000000001', 'businessVersion' => 1], 'answer' => 'Use the approved revision A detail.', 'requiresReinspection' => true, 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-01', 'If-Match' => '"2"'])->assertOk()->assertJsonPath('data.outcome', 'historical-result');
         self::assertSame(self::DESIGN_ACCOUNT_ID, DB::table('site_rfi_answers')->where('rfi_id', $rfiId)->value('responded_by_customer_account_id'));
+        self::assertTrue((bool) DB::table('site_rfi_answers')->where('rfi_id', $rfiId)->value('requires_reinspection'));
+        ScopedAccessGrant::query()->whereKey('80000000-0000-0000-0000-000000000004')->update(['permission_ids' => ['site.rfi.respond', 'site.rfi.read'], 'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['answered']]]);
+        $this->getJson('/api/v1/site/rfis/'.$rfiId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertOk()
+            ->assertJsonPath('data.answer.requiresReinspection', true);
         $notification = DB::table('site_notifications')->where('recipient_customer_account_id', self::CONTRACTOR_ACCOUNT_ID)->where('category', 'approved')->where('required_permission_id', 'site.rfi.submit')->first();
         self::assertNotNull($notification);
         self::assertSame(self::PROJECT_ID, $notification->project_id);
@@ -494,7 +500,7 @@ final class SiteRfiTest extends TestCase
         DB::table('site_rfis')->insert(['id' => $rfiId, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1, 'subject' => 'Wrong drawing source', 'question' => 'Question.', 'drawing_refs' => json_encode([['recordType' => 'shop-drawing', 'recordId' => '77000000-0000-0000-0000-000000000099', 'businessVersion' => 1]], JSON_THROW_ON_ERROR), 'attachment_refs' => '[]', 'state' => 'routed', 'submitted_by_customer_account_id' => self::CONTRACTOR_ACCOUNT_ID, 'submitted_by_company_id' => self::CONTRACTOR_COMPANY_ID, 'submitted_at' => now(), 'business_version' => 2, 'record_version' => 2, 'created_at' => now(), 'updated_at' => now()]);
         Passport::actingAs($this->designUser);
 
-        $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => '86000000-0000-0000-0000-000000000026', 'businessVersion' => 1], 'answer' => 'Use the approved revision.', 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-wrong-drawing', 'If-Match' => '"2"'])->assertConflict();
+        $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => '86000000-0000-0000-0000-000000000026', 'businessVersion' => 1], 'answer' => 'Use the approved revision.', 'requiresReinspection' => false, 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-wrong-drawing', 'If-Match' => '"2"'])->assertConflict();
     }
 
     public function test_answer_attachment_upload_requires_the_rfi_exact_current_drawing_and_discipline(): void
@@ -515,7 +521,7 @@ final class SiteRfiTest extends TestCase
         ScopedAccessGrant::query()->whereKey('80000000-0000-0000-0000-000000000004')->update(['restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Electrical'], 'recordStates' => ['routed']]]);
         Passport::actingAs($this->designUser);
 
-        $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => '86000000-0000-0000-0000-000000000024', 'businessVersion' => 1], 'answer' => 'Answer.', 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-wrong-discipline', 'If-Match' => '"2"'])->assertForbidden();
+        $this->postJson('/api/v1/site/rfis/'.$rfiId.'/commands:answer', ['target' => ['recordType' => 'site-rfi', 'recordId' => $rfiId, 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => '86000000-0000-0000-0000-000000000024', 'businessVersion' => 1], 'answer' => 'Answer.', 'requiresReinspection' => false, 'attachmentFileVersionIds' => []], ['Idempotency-Key' => 'site-rfi-answer-wrong-discipline', 'If-Match' => '"2"'])->assertForbidden();
     }
 
     public function test_design_response_options_show_only_routed_questions_and_their_exact_current_design_source(): void

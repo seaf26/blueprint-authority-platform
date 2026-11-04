@@ -25,6 +25,7 @@ type PendingAnswer = {
   answerId: string;
   uploadCommandId: string;
   answer: string;
+  requiresReinspection: boolean;
   attachmentFileVersionIds: string[];
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,6 +42,7 @@ export function SiteRfiResponseQueue() {
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "hidden">("loading");
   const [items, setItems] = useState<ResponseItem[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [reinspectionChoices, setReinspectionChoices] = useState<Record<string, boolean | undefined>>({});
   const [files, setFiles] = useState<Record<string, File | null>>({});
   const [pending, setPending] = useState<Record<string, PendingAnswer>>({});
   const [busy, setBusy] = useState("");
@@ -78,11 +80,18 @@ export function SiteRfiResponseQueue() {
 
   async function answer(item: ResponseItem) {
     if (!contractId || !item.canAnswer) return;
-    let value = pending[item.id] ?? {
+    const pendingAnswer = pending[item.id];
+    const requiresReinspection = pendingAnswer?.requiresReinspection ?? reinspectionChoices[item.id];
+    if (typeof requiresReinspection !== "boolean") {
+      setMessage("Choose whether this answer requires a new inspection request before issuing it.");
+      return;
+    }
+    let value = pendingAnswer ?? {
       commandId: crypto.randomUUID(),
       answerId: crypto.randomUUID(),
       uploadCommandId: crypto.randomUUID(),
       answer: drafts[item.id] ?? "",
+      requiresReinspection,
       attachmentFileVersionIds: [],
     };
     if (!value.answer.trim()) {
@@ -122,6 +131,7 @@ export function SiteRfiResponseQueue() {
             commandId: value.commandId,
             answerId: value.answerId,
             answer: value.answer,
+            requiresReinspection: value.requiresReinspection,
             attachmentFileVersionIds: value.attachmentFileVersionIds,
             businessVersion: item.businessVersion,
           }),
@@ -194,6 +204,29 @@ export function SiteRfiResponseQueue() {
                   value={pending[item.id]?.answer ?? drafts[item.id] ?? ""}
                   onChange={(event) => setDrafts((previous) => ({ ...previous, [item.id]: event.target.value }))}
                 />
+                <fieldset className="flex flex-col gap-2" disabled={busy === item.id || Boolean(pending[item.id])}>
+                  <legend className="text-sm font-medium">Does this answer require a new inspection request?</legend>
+                  <label htmlFor={`site-rfi-reinspection-yes-${item.id}`} className="flex items-center gap-2 text-sm">
+                    <Input
+                      id={`site-rfi-reinspection-yes-${item.id}`}
+                      type="radio"
+                      name={`site-rfi-reinspection-${item.id}`}
+                      checked={reinspectionChoices[item.id] === true}
+                      onChange={() => setReinspectionChoices((previous) => ({ ...previous, [item.id]: true }))}
+                    />
+                    Yes — completed work changed and must be reinspected
+                  </label>
+                  <label htmlFor={`site-rfi-reinspection-no-${item.id}`} className="flex items-center gap-2 text-sm">
+                    <Input
+                      id={`site-rfi-reinspection-no-${item.id}`}
+                      type="radio"
+                      name={`site-rfi-reinspection-${item.id}`}
+                      checked={reinspectionChoices[item.id] === false}
+                      onChange={() => setReinspectionChoices((previous) => ({ ...previous, [item.id]: false }))}
+                    />
+                    No — no new inspection request is required
+                  </label>
+                </fieldset>
                 <label htmlFor={`site-rfi-answer-attachment-${item.id}`} className="text-sm font-medium">
                   Supporting file (optional)
                 </label>

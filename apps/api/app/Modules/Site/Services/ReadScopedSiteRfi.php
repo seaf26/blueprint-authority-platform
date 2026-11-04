@@ -43,6 +43,7 @@ final readonly class ReadScopedSiteRfi
             'answer' => $answer === null ? null : [
                 'ref' => ['recordType' => 'site-rfi-answer', 'recordId' => $answer->id, 'businessVersion' => (int) $answer->business_version],
                 'answer' => $answer->answer,
+                'requiresReinspection' => (bool) $answer->requires_reinspection,
                 'drawingRef' => ['recordType' => 'design-drawing-revision', 'recordId' => $answer->design_revision_id, 'businessVersion' => (int) $answer->design_revision_business_version],
                 'attachmentRefs' => $this->attachments($answer->attachment_refs, $projectId, $contractId, $answer->responded_by_company_id, 'site-rfi-answer', $answer->id, (int) $answer->business_version),
             ],

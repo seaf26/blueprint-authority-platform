@@ -363,13 +363,18 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $readGrant->save();
         $rfiId = '89000000-0000-0000-0000-000000000001';
         $answerId = '89000000-0000-0000-0000-000000000002';
-        $this->seedInspectionLinkedRfiAnswer($rfiId, $answerId);
+        $this->seedInspectionLinkedRfiAnswer($rfiId, $answerId, requiresReinspection: true);
         self::assertNotNull(app(SiteRfiRepository::class)->answerForSubmitterInContract($answerId, 1, self::PROJECT_ID, self::CONTRACT_ID, 1, '65000000-0000-0000-0000-000000000007'));
         self::assertTrue(app(ScopedAccessPolicy::class)->allows(new ScopedAccessRequest(
             '65000000-0000-0000-0000-000000000007', 'site.rfi.read', ScopedGrantScope::contract(self::PROJECT_ID, self::CONTRACT_ID),
             AppointmentRequirement::None, Carbon::parse('2026-10-26 10:30:00'), ['contractor-site-engineer'],
             phase: 'Execution', recordState: 'answered',
         )));
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/rfi-history')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.answer.answerRef.recordId', $answerId)
+            ->assertJsonPath('data.items.0.answer.reinspectionStatus', 'required')
+            ->assertJsonPath('data.items.0.answer.followUpInspectionRef', null);
 
         $inspectionId = '81000000-0000-0000-0000-000000000022';
         $this->seedSubmissionEvidence($inspectionId, '88000000-0000-0000-0000-000000000022', 'site-ir-evidence-meta-22');
@@ -385,6 +390,12 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('data.linked_rfi_answer_ref.businessVersion', 1);
 
         $this->assertDatabaseHas('site_inspection_requests', ['id' => $inspectionId, 'linked_rfi_answer_id' => $answerId]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/rfi-history')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.answer.answerRef.recordId', $answerId)
+            ->assertJsonPath('data.items.0.answer.reinspectionStatus', 'request-submitted')
+            ->assertJsonPath('data.items.0.answer.followUpInspectionRef.recordId', $inspectionId)
+            ->assertJsonMissingPath('data.items.0.answer.followUpInspectionRef.grade');
         $audit = json_decode((string) DB::table('site_audits')->where('record_id', $inspectionId)->where('action', 'site.ir.submit')->value('metadata'), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame($answerId, $audit['rfiAnswerId']);
         $event = json_decode((string) DB::table('outbox_messages')->where('aggregate_id', $inspectionId)->value('payload'), true, 512, JSON_THROW_ON_ERROR);
@@ -456,7 +467,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $grant->permission_ids = ['site.ir.submit', 'site.drawing.submit', 'site.rfi.read'];
         $grant->restrictions = ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['draft', 'correction-required', 'answered']];
         $grant->save();
-        $this->seedInspectionLinkedRfiAnswer('89000000-0000-0000-0000-000000000011', '89000000-0000-0000-0000-000000000012');
+        $this->seedInspectionLinkedRfiAnswer('89000000-0000-0000-0000-000000000011', '89000000-0000-0000-0000-000000000012', requiresReinspection: true);
         $this->seedInspectionLinkedRfiAnswer('89000000-0000-0000-0000-000000000019', '89000000-0000-0000-0000-000000000020', '65000000-0000-0000-0000-000000000007', self::FOREIGN_CONTRACT_ID);
 
         $options = $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspection-options')
@@ -464,6 +475,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('data.rfiAnswers.0.answerRef.recordType', 'site-rfi-answer')
             ->assertJsonPath('data.rfiAnswers.0.answerRef.recordId', '89000000-0000-0000-0000-000000000012')
             ->assertJsonPath('data.rfiAnswers.0.answerRef.businessVersion', 1)
+            ->assertJsonPath('data.rfiAnswers.0.requiresReinspection', true)
             ->assertJsonPath('data.rfiAnswers.0.subject', 'Clarify corrected column work');
         self::assertCount(1, $options->json('data.rfiAnswers'));
 
@@ -3589,7 +3601,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         ]);
     }
 
-    private function seedInspectionLinkedRfiAnswer(string $rfiId, string $answerId, string $submitterId = '65000000-0000-0000-0000-000000000007', string $contractId = self::CONTRACT_ID): void
+    private function seedInspectionLinkedRfiAnswer(string $rfiId, string $answerId, string $submitterId = '65000000-0000-0000-0000-000000000007', string $contractId = self::CONTRACT_ID, bool $requiresReinspection = false): void
     {
         DB::table('site_rfis')->insert([
             'id' => $rfiId, 'project_id' => self::PROJECT_ID, 'contract_id' => $contractId, 'contract_business_version' => 1,
@@ -3599,7 +3611,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'created_at' => '2026-10-26 10:00:00', 'updated_at' => '2026-10-26 10:30:00',
         ]);
         DB::table('site_rfi_answers')->insert([
-            'id' => $answerId, 'rfi_id' => $rfiId, 'answer' => 'Correct the reinforcement and offer the work for inspection.',
+            'id' => $answerId, 'rfi_id' => $rfiId, 'answer' => 'Correct the reinforcement and offer the work for inspection.', 'requires_reinspection' => $requiresReinspection,
             'design_drawing_id' => '87000000-0000-0000-0000-000000000001', 'design_revision_id' => '87000000-0000-0000-0000-000000000002',
             'design_revision_business_version' => 2, 'design_file_version_id' => '88000000-0000-0000-0000-000000000001', 'attachment_refs' => '[]',
             'responded_by_customer_account_id' => self::CONSULTANT_ACCOUNT_ID, 'responded_by_company_id' => self::CONSULTANT_COMPANY_ID,

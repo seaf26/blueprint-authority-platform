@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Validator;
 
 final class AnswerSiteRfiController extends Controller
 {
-    private const KEYS = ['target', 'contractId', 'answerRef', 'answer', 'attachmentFileVersionIds'];
+    private const KEYS = ['target', 'contractId', 'answerRef', 'answer', 'requiresReinspection', 'attachmentFileVersionIds'];
 
     public function __invoke(Request $request, string $rfiId, AnswerSiteRfi $answer): JsonResponse
     {
@@ -30,7 +30,7 @@ final class AnswerSiteRfiController extends Controller
         $validator = Validator::make($input, [
             'target' => ['required', 'array:recordType,recordId,businessVersion'], 'target.recordType' => ['required', 'in:site-rfi'], 'target.recordId' => ['required', 'uuid', 'in:'.$rfiId], 'target.businessVersion' => ['required', 'integer', 'min:1'],
             'contractId' => ['required', 'uuid'], 'answerRef' => ['required', 'array:recordType,recordId,businessVersion'], 'answerRef.recordType' => ['required', 'in:site-rfi-answer'], 'answerRef.recordId' => ['required', 'uuid'], 'answerRef.businessVersion' => ['required', 'integer', 'in:1'],
-            'answer' => ['required', 'string', 'min:1', 'max:10000'],
+            'answer' => ['required', 'string', 'min:1', 'max:10000'], 'requiresReinspection' => ['required', 'boolean'],
             'attachmentFileVersionIds' => ['array'], 'attachmentFileVersionIds.*' => ['required', 'uuid', 'distinct'],
         ]);
         $commandId = $request->header('Idempotency-Key');
@@ -38,7 +38,7 @@ final class AnswerSiteRfiController extends Controller
         if ($validator->fails() || ! is_string($commandId) || mb_strlen($commandId) < 3 || mb_strlen($commandId) > 128 || ! is_string($ifMatch) || preg_match('/^"([1-9][0-9]*)"$/', $ifMatch, $matches) !== 1 || (int) $matches[1] !== (int) $input['target']['businessVersion']) {
             return $this->error('VALIDATION_FAILED', 'The request body, Idempotency-Key, or exact If-Match business version is invalid.', 400);
         }
-        $result = $answer->execute($user, ['command_id' => $commandId, 'rfi_id' => $rfiId, 'contract_id' => $input['contractId'], 'business_version' => (int) $input['target']['businessVersion'], 'answer_id' => $input['answerRef']['recordId'], 'answer' => $input['answer'], 'attachment_file_version_ids' => array_values($input['attachmentFileVersionIds'])]);
+        $result = $answer->execute($user, ['command_id' => $commandId, 'rfi_id' => $rfiId, 'contract_id' => $input['contractId'], 'business_version' => (int) $input['target']['businessVersion'], 'answer_id' => $input['answerRef']['recordId'], 'answer' => $input['answer'], 'requires_reinspection' => (bool) $input['requiresReinspection'], 'attachment_file_version_ids' => array_values($input['attachmentFileVersionIds'])]);
 
         return match ($result['status']) {
             'answered' => response()->json(['data' => $result['result']], 201), 'replayed' => response()->json(['data' => $result['result']], 200), 'denied' => $this->error('FORBIDDEN', 'A current appointed Design Consultant grant is required.', 403), 'source-changed', 'retry-conflict' => $this->error('VERSION_CONFLICT', 'The RFI, Design revision, attachment, or idempotency key changed.', 409), default => $this->error('NOT_FOUND', 'The requested Site RFI cannot be answered.', 404)

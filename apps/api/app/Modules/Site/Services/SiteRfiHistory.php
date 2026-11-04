@@ -59,6 +59,8 @@ final readonly class SiteRfiHistory
             }
             $questionAttachments = $this->attachments($rfi->attachment_refs, $contract->projectId, $contract->id, $rfi->submitted_by_company_id, 'site-rfi-question', $rfi->id, 1);
             $answerAttachments = $answer === null ? [] : $this->attachments($answer->attachment_refs, $contract->projectId, $contract->id, $answer->responded_by_company_id, 'site-rfi-answer', $answer->id, (int) $answer->business_version);
+            $requiresReinspection = $answer !== null && (bool) $answer->requires_reinspection;
+            $followUpInspection = $requiresReinspection ? $this->rfis->submittedInspectionForAnswer($answer->id, (int) $answer->business_version, $contract->projectId, $contract->id, $actor->id) : null;
             $items[] = [
                 'id' => $rfi->id,
                 'businessVersion' => (int) $rfi->business_version,
@@ -69,7 +71,11 @@ final readonly class SiteRfiHistory
                 'attachments' => $questionAttachments,
                 'submittedAt' => (string) $rfi->submitted_at,
                 'answer' => $answer === null ? null : [
+                    'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => $answer->id, 'businessVersion' => (int) $answer->business_version],
                     'text' => $answer->answer,
+                    'requiresReinspection' => $requiresReinspection,
+                    'reinspectionStatus' => $requiresReinspection ? ($followUpInspection === null ? 'required' : 'request-submitted') : 'not-required',
+                    'followUpInspectionRef' => $followUpInspection === null ? null : ['recordType' => 'inspection-request', 'recordId' => $followUpInspection->id, 'businessVersion' => (int) $followUpInspection->business_version],
                     'designRevisionRef' => ['recordType' => 'design-drawing-revision', 'recordId' => $answer->design_revision_id, 'businessVersion' => (int) $answer->design_revision_business_version],
                     'issuedAt' => (string) $answer->issued_at,
                     'attachments' => $answerAttachments,

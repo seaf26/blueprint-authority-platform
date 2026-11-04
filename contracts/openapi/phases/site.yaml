@@ -1795,7 +1795,7 @@ components:
               anyOf:
                 - type: 'null'
                 - type: object
-                  required: [ref, answer, drawingRef, attachmentRefs]
+                  required: [ref, answer, requiresReinspection, drawingRef, attachmentRefs]
                   properties:
                     ref:
                       allOf:
@@ -1803,6 +1803,7 @@ components:
                         - type: object
                           properties: { recordType: { const: site-rfi-answer } }
                     answer: { type: string, minLength: 1, maxLength: 10000 }
+                    requiresReinspection: { type: boolean }
                     drawingRef:
                       allOf:
                         - $ref: '#/components/schemas/SiteRef'
@@ -1858,7 +1859,7 @@ components:
       additionalProperties: false
     AnswerSiteRfiCommand:
       type: object
-      required: [target, contractId, answerRef, answer, attachmentFileVersionIds]
+      required: [target, contractId, answerRef, answer, requiresReinspection, attachmentFileVersionIds]
       properties:
         target:
           allOf:
@@ -1875,6 +1876,7 @@ components:
             businessVersion: { const: 1 }
           additionalProperties: false
         answer: { type: string, minLength: 1, maxLength: 10000 }
+        requiresReinspection: { type: boolean }
         attachmentFileVersionIds:
           type: array
           items: { type: string, format: uuid }
@@ -1999,9 +2001,23 @@ components:
                     anyOf:
                       - type: 'null'
                       - type: object
-                        required: [text, designRevisionRef, issuedAt, attachments]
+                        required: [answerRef, text, requiresReinspection, reinspectionStatus, followUpInspectionRef, designRevisionRef, issuedAt, attachments]
                         properties:
+                          answerRef:
+                            allOf:
+                              - $ref: '#/components/schemas/SiteRef'
+                              - type: object
+                                properties: { recordType: { const: site-rfi-answer } }
                           text: { type: string }
+                          requiresReinspection: { type: boolean }
+                          reinspectionStatus: { enum: [not-required, required, request-submitted] }
+                          followUpInspectionRef:
+                            anyOf:
+                              - type: 'null'
+                              - allOf:
+                                  - $ref: '#/components/schemas/SiteRef'
+                                  - type: object
+                                    properties: { recordType: { const: inspection-request } }
                           designRevisionRef:
                             type: object
                             required: [recordType, recordId, businessVersion]
@@ -2077,7 +2093,7 @@ components:
               description: Issued answers to RFIs submitted by the current Contractor account in this exact Contract version. An answer reference only records context; it never accepts work or authorizes payment.
               items:
                 type: object
-                required: [answerRef, subject, issuedAt]
+                required: [answerRef, subject, issuedAt, requiresReinspection]
                 properties:
                   answerRef:
                     allOf:
@@ -2086,6 +2102,7 @@ components:
                         properties: { recordType: { const: site-rfi-answer } }
                   subject: { type: string }
                   issuedAt: { type: string, format: date-time }
+                  requiresReinspection: { type: boolean }
                 additionalProperties: false
           additionalProperties: false
       additionalProperties: false

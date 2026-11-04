@@ -11,8 +11,12 @@ import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-lo
 import { SiteEvidencePreview } from "./site-evidence-preview";
 
 type Answer = {
+  answerRef: { recordId: string; businessVersion: number };
   text: string;
   issuedAt: string;
+  requiresReinspection: boolean;
+  reinspectionStatus: "not-required" | "required" | "request-submitted";
+  followUpInspectionRef: { recordId: string; businessVersion: number } | null;
   designRevisionRef: { recordId: string; businessVersion: number };
   attachments: { fileVersionId: string; filename: string }[];
 } | null;
@@ -35,6 +39,7 @@ export function SiteRfiHistory({ locale }: { locale: DashboardLocale }) {
   const search = useSearchParams();
   const contractId = search.get("contractId");
   const previewCopy = dashboardMessages[locale].siteInspection;
+  const reinspectionCopy = previewCopy.reinspection;
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "hidden">("loading");
   const [items, setItems] = useState<HistoryItem[]>([]);
 
@@ -116,6 +121,32 @@ export function SiteRfiHistory({ locale }: { locale: DashboardLocale }) {
                   Issued {new Date(item.answer.issuedAt).toLocaleString()} · linked to Design revision v
                   {item.answer.designRevisionRef.businessVersion}
                 </p>
+                {item.answer.requiresReinspection ? (
+                  <div className="mt-3 rounded-md border border-amber-500/40 bg-amber-50 p-3 text-sm dark:bg-amber-950/20">
+                    <p className="font-medium" role="status">
+                      {item.answer.reinspectionStatus === "required"
+                        ? reinspectionCopy.required
+                        : reinspectionCopy.requestSubmitted}
+                    </p>
+                    <p className="mt-1 text-xs">
+                      {reinspectionCopy.answerReference}: {item.answer.answerRef.recordId} v
+                      {item.answer.answerRef.businessVersion}
+                    </p>
+                    {item.answer.reinspectionStatus === "required" ? (
+                      <>
+                        <p className="mt-2 text-xs">{reinspectionCopy.requiredDetail}</p>
+                        <a
+                          className="mt-2 inline-flex font-medium underline"
+                          href={`/dashboard/site?contractId=${encodeURIComponent(contractId ?? "")}&rfiAnswerId=${encodeURIComponent(item.answer.answerRef.recordId)}&rfiAnswerVersion=${item.answer.answerRef.businessVersion}#site-inspection-request`}
+                        >
+                          {reinspectionCopy.requestFollowUp}
+                        </a>
+                      </>
+                    ) : (
+                      <p className="mt-2 text-xs">{reinspectionCopy.requestSubmittedDetail}</p>
+                    )}
+                  </div>
+                ) : null}
                 {item.answer.attachments.length > 0 ? (
                   <div className="mt-3 flex flex-col gap-1 text-sm">
                     <span className="font-medium">Answer files</span>
