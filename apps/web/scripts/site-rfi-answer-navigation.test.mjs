@@ -44,6 +44,33 @@ test("RFI history and response panels localize copy and dates for English and Ar
   assert.match(history, /historyCopy\.stateLabels\[item\.state\]/);
   assert.match(responseQueue, /dashboardMessages\[locale\]\.siteInspection\.rfiResponse/);
   assert.match(responseQueue, /responseCopy\.answerButtonLabels/);
+  const responseCopyBlock = (localeKey) => {
+    const match = locale.match(
+      new RegExp(
+        `\\n\\s*${localeKey}: \\{[\\s\\S]*?\\n\\s*rfiResponse: \\{([\\s\\S]*?)\\n\\s*\\},\\n\\s*inspectionEvidence:`,
+      ),
+    );
+    assert.ok(match, `missing ${localeKey}.siteInspection.rfiResponse dictionary`);
+    return match[1];
+  };
+  const englishResponseCopy = responseCopyBlock("en");
+  const arabicResponseCopy = responseCopyBlock("ar");
+  for (const [key, english, arabic] of [
+    ["pendingRetry", "Retry preserves the same answer request.", "تحافظ إعادة المحاولة على طلب الإجابة نفسه."],
+    [
+      "notConfirmed",
+      "The answer was not confirmed. Retry with the same text to keep the request safe.",
+      "لم يتم تأكيد الإجابة. أعد المحاولة بالنص نفسه للحفاظ على الطلب.",
+    ],
+    [
+      "interrupted",
+      "The connection was interrupted. Retry with the same text to keep the request safe.",
+      "انقطع الاتصال. أعد المحاولة بالنص نفسه للحفاظ على الطلب.",
+    ],
+  ]) {
+    assert.ok(englishResponseCopy.includes(`${key}: "${english}"`), `missing English ${key} RFI response copy`);
+    assert.ok(arabicResponseCopy.includes(`${key}: "${arabic}"`), `missing Arabic ${key} RFI response copy`);
+  }
   for (const label of [
     "My Site questions",
     "أسئلتي بالموقع",

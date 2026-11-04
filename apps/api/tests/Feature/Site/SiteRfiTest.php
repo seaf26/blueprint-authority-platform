@@ -9,6 +9,7 @@ use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Http\UploadedFile;
@@ -196,6 +197,11 @@ final class SiteRfiTest extends TestCase
             ->assertCreated()->assertJsonPath('data.state', 'closed')->assertJsonPath('data.acceptedQuantityRef', null);
         $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs/81000000-0000-0000-0000-000000000010/evidence/decision/'.$finalDecisionFileId)->assertOk();
         self::assertSame('closed', DB::table('site_manual_ncrs')->where('id', '81000000-0000-0000-0000-000000000010')->value('state'));
+        self::assertSame(
+            [],
+            app(SiteAcceptedQuantityForPaymentReader::class)->listAcceptedQuantities(self::CONTRACT_ID, 1),
+            'Closing a manual NCR alone must not create a claimable Site accepted quantity.',
+        );
     }
 
     public function test_manual_ncr_evidence_download_requires_exact_record_membership_and_current_read_grant(): void

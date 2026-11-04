@@ -418,6 +418,45 @@ final class ContractSiteHandoverTest extends TestCase
         $this->assertDatabaseHas('contracts', ['id' => self::CONTRACT, 'site_activation' => 'Locked']);
     }
 
+    public function test_revoked_handover_signer_is_forbidden_without_command_or_signature_side_effects(): void
+    {
+        $this->setUpAuthorities();
+        Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
+        $handoverId = $this->withHeader('Idempotency-Key', 'revoked-sign-handover-create')
+            ->postJson('/api/v1/contracts/'.self::CONTRACT.'/site-handovers', $this->handoverRequest())
+            ->assertCreated()
+            ->json('data.ref.record_id');
+        $revisionId = DB::table('contract_site_handover_revisions')
+            ->where('handover_id', $handoverId)
+            ->where('business_version', 1)
+            ->value('id');
+
+        $signatureCount = DB::table('contract_site_handover_signatures')->where('handover_revision_id', $revisionId)->count();
+        $auditCount = DB::table('contract_site_handover_audits')->where('record_id', $handoverId)->count();
+        $outboxCount = DB::table('outbox_messages')->where('aggregate_id', $handoverId)->count();
+        $contractRecordVersion = DB::table('contracts')->where('id', self::CONTRACT)->value('record_version');
+
+        self::assertSame(1, DB::table('scoped_access_grants')
+            ->where('customer_account_id', self::OWNER_PM)
+            ->where('scope_kind', 'contract')
+            ->where('scope_contract_id', self::CONTRACT)
+            ->update(['status' => 'revoked', 'revoked_at' => now()]));
+
+        Passport::actingAs($this->users[self::OWNER_PM]);
+        $this->withHeader('Idempotency-Key', 'revoked-owner-sign-1')
+            ->postJson('/api/v1/contracts/'.self::CONTRACT.'/site-handovers/'.$handoverId.'/commands:sign', [
+                'expected_handover_version' => 1,
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('contract_site_handover_commands', ['command_id' => 'revoked-owner-sign-1']);
+        self::assertSame($signatureCount, DB::table('contract_site_handover_signatures')->where('handover_revision_id', $revisionId)->count());
+        self::assertSame($auditCount, DB::table('contract_site_handover_audits')->where('record_id', $handoverId)->count());
+        self::assertSame($outboxCount, DB::table('outbox_messages')->where('aggregate_id', $handoverId)->count());
+        self::assertSame($contractRecordVersion, DB::table('contracts')->where('id', self::CONTRACT)->value('record_version'));
+        $this->assertDatabaseHas('contracts', ['id' => self::CONTRACT, 'site_activation' => 'Locked']);
+    }
+
     public function test_resident_engineer_uploads_exact_contract_scoped_handover_attachment_idempotently(): void
     {
         Storage::fake('local');

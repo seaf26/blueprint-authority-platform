@@ -13,5 +13,7 @@ final readonly class ApprovedDesignRevisionSnapshot
         public string $discipline,
         public string $fileVersionId,
         public array $evidenceRef,
+        public ?string $designSignerCustomerAccountId,
+        public string $ceoDecisionCustomerAccountId,
     ) {}
 }

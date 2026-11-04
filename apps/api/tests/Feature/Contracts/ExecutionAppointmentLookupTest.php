@@ -1784,10 +1784,24 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('data.status', 'submitted')
             ->assertJsonPath('data.original_decision_ref.recordId', $decisionId);
 
-        self::assertSame('D', DB::table('site_grade_disputes')->value('original_grade'));
+        $dispute = DB::table('site_grade_disputes')->first();
+        self::assertNotNull($dispute);
+        self::assertSame('D', $dispute->original_grade);
+        self::assertSame($decisionId, $dispute->original_decision_id);
         self::assertSame('rejected', DB::table('site_inspection_requests')->where('id', '81000000-0000-0000-0000-000000000001')->value('state'));
         self::assertSame($ncrId, DB::table('site_ncrs')->value('id'));
         self::assertSame(1, DB::table('site_ncrs')->count());
+
+        try {
+            DB::table('site_grade_disputes')->where('id', $dispute->id)->update(['original_grade' => 'C']);
+            self::fail('A persisted Grade D dispute must reject changes to its original grade.');
+        } catch (QueryException) {
+        }
+        try {
+            DB::table('site_grade_disputes')->where('id', $dispute->id)->delete();
+            self::fail('A persisted Grade D dispute must reject deletion.');
+        } catch (QueryException) {
+        }
     }
 
     public function test_site_grade_dispute_context_grant_reads_only_the_exact_contractor_inspection_decision_and_evidence(): void
@@ -2447,6 +2461,157 @@ final class ExecutionAppointmentLookupTest extends TestCase
             $this->postJson('/api/v1/site/contractor-drawings/'.$reviewOutboxId.'/commands:review', $this->reviewPayload($reviewOutboxId), $this->drawingHeaders('rollback-review-outbox', 1))->assertStatus(500);
         });
         $this->assertNoDrawingReviewCommandState($reviewOutboxId, 'rollback-review-outbox');
+    }
+
+    public function test_design_decision_actors_with_site_reviewer_authority_cannot_approve_their_dependent_shop_drawing(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $ownerAccountId = '65000000-0000-0000-0000-000000000004';
+        $this->seedCompanyOperationalSubscription(self::OWNER_COMPANY_ID, $ownerAccountId);
+        DB::table('design_revision_signoffs')->insert([
+            'id' => '87000000-0000-0000-0000-000000000010',
+            'project_id' => self::PROJECT_ID,
+            'drawing_id' => '87000000-0000-0000-0000-000000000001',
+            'revision_id' => '87000000-0000-0000-0000-000000000002',
+            'owner_company_id' => self::OWNER_COMPANY_ID,
+            'signed_by_customer_account_id' => self::CONSULTANT_ACCOUNT_ID,
+            'source_business_version' => 1,
+            'result_business_version' => 2,
+            'result_record_version' => 2,
+            'command_id' => '87000000-0000-0000-0000-000000000011',
+            'command_fingerprint' => str_repeat('a', 64),
+            'result' => json_encode([], JSON_THROW_ON_ERROR),
+            'recorded_at' => '2026-10-26 09:15:00',
+            'created_at' => '2026-10-26 09:15:00',
+            'updated_at' => '2026-10-26 09:15:00',
+        ]);
+
+        $ownerReviewerUser = User::factory()->create();
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => $ownerAccountId,
+            'user_id' => $ownerReviewerUser->id,
+        ]);
+        DB::table('execution_appointments')->insert([
+            'id' => '77000000-0000-0000-0000-000000000002',
+            'project_id' => self::PROJECT_ID,
+            'contract_id' => self::CONTRACT_ID,
+            'company_id' => self::OWNER_COMPANY_ID,
+            'effective_from' => '2026-10-26 10:00:00',
+            'effective_until' => '2026-10-26 11:00:00',
+            'status' => 'active',
+            'record_version' => 1,
+            'created_at' => '2026-10-26 10:00:00',
+            'updated_at' => '2026-10-26 10:00:00',
+        ]);
+
+        $unrelatedReviewerAccountId = '65000000-0000-0000-0000-000000000008';
+        $unrelatedReviewerUser = User::factory()->create();
+        CustomerAccount::query()->create([
+            'id' => $unrelatedReviewerAccountId,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic Independent Site Reviewer',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => $unrelatedReviewerAccountId,
+            'user_id' => $unrelatedReviewerUser->id,
+        ]);
+
+        foreach ([
+            ['id' => '95000000-0000-0000-0000-000000000008', 'account_id' => $ownerAccountId, 'company_id' => self::OWNER_COMPANY_ID],
+            ['id' => '95000000-0000-0000-0000-000000000009', 'account_id' => $unrelatedReviewerAccountId, 'company_id' => self::CONSULTANT_COMPANY_ID],
+        ] as $reviewerGrant) {
+            ScopedAccessGrant::query()->create([
+                'id' => $reviewerGrant['id'],
+                'customer_account_id' => $reviewerGrant['account_id'],
+                'company_id' => $reviewerGrant['company_id'],
+                'role_id' => 'execution-site-engineer',
+                'permission_ids' => ['site.drawing.review'],
+                'context' => [],
+                'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['submitted']],
+                'scope_kind' => 'contract',
+                'scope_company_id' => null,
+                'scope_project_id' => self::PROJECT_ID,
+                'scope_tender_id' => null,
+                'scope_contract_id' => self::CONTRACT_ID,
+                'effective_from' => '2026-10-26 10:00:00',
+                'effective_until' => '2026-10-26 11:00:00',
+                'grantor_customer_account_id' => self::CONSULTANT_ACCOUNT_ID,
+                'grant_version' => 1,
+                'record_version' => 1,
+                'status' => 'active',
+                'revoked_at' => null,
+            ]);
+        }
+
+        $access = $this->app->make(ScopedAccessPolicy::class);
+        foreach ([self::CONSULTANT_ACCOUNT_ID, $ownerAccountId, $unrelatedReviewerAccountId] as $reviewerAccountId) {
+            self::assertTrue($access->allows(new ScopedAccessRequest(
+                $reviewerAccountId,
+                'site.drawing.review',
+                ScopedGrantScope::contract(self::PROJECT_ID, self::CONTRACT_ID),
+                AppointmentRequirement::Execution,
+                now(),
+                ['execution-site-engineer'],
+                phase: 'Execution',
+                discipline: 'Structural',
+                recordState: 'submitted',
+            )));
+        }
+
+        $drawingId = '86000000-0000-0000-0000-000000000230';
+        $this->seedContractorDrawingEvidence($drawingId, '88000000-0000-0000-0000-000000000230', 'site-drawing-file-meta-230');
+        $this->actAsContractorSubmitter();
+        $this->postJson('/api/v1/site/contractor-drawings', $this->contractorDrawingPayloadForEvidence($drawingId, '88000000-0000-0000-0000-000000000230'), $this->drawingHeaders('design-actor-shop-submit-01', 1))
+            ->assertCreated();
+
+        Passport::actingAs($this->consultantUser);
+        $this->postJson('/api/v1/site/contractor-drawings/'.$drawingId.'/commands:review', $this->reviewPayload($drawingId), $this->drawingHeaders('design-signer-shop-review-01', 1))
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'FORBIDDEN');
+        $this->assertNoDrawingReviewCommandState($drawingId, 'design-signer-shop-review-01');
+        self::assertSame(0, DB::table('site_contractor_drawing_reviews')->where('drawing_id', $drawingId)->count());
+
+        Passport::actingAs($ownerReviewerUser);
+        $this->postJson('/api/v1/site/contractor-drawings/'.$drawingId.'/commands:review', $this->reviewPayload($drawingId), $this->drawingHeaders('design-ceo-shop-review-01', 1))
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'FORBIDDEN');
+        $this->assertNoDrawingReviewCommandState($drawingId, 'design-ceo-shop-review-01');
+        self::assertSame(0, DB::table('site_contractor_drawing_reviews')->where('drawing_id', $drawingId)->count());
+
+        Passport::actingAs($unrelatedReviewerUser);
+        $this->postJson('/api/v1/site/contractor-drawings/'.$drawingId.'/commands:review', $this->reviewPayload($drawingId), $this->drawingHeaders('independent-shop-review-01', 1))
+            ->assertCreated()
+            ->assertJsonPath('data.outcome', 'committed');
+
+        $this->assertDatabaseHas('site_contractor_drawing_reviews', [
+            'drawing_id' => $drawingId,
+            'reviewer_customer_account_id' => $unrelatedReviewerAccountId,
+            'decision' => 'approved-for-field',
+        ]);
+        self::assertSame('approved-for-field', DB::table('site_contractor_drawings')->where('id', $drawingId)->value('status'));
+        self::assertSame(1, DB::table('site_contractor_drawing_commands')->where('command_id', 'independent-shop-review-01')->count());
+    }
+
+    public function test_contractor_drawing_submit_is_forbidden_after_grant_revocation_without_side_effects(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $drawingId = '86000000-0000-0000-0000-000000000240';
+        $fileVersionId = '88000000-0000-0000-0000-000000000240';
+        $commandId = 'drawing-submit-revoked-01';
+        $this->seedContractorDrawingEvidence($drawingId, $fileVersionId, 'site-drawing-file-meta-240');
+        $this->actAsContractorSubmitter();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'status' => 'revoked',
+            'revoked_at' => now(),
+        ]);
+
+        $this->postJson('/api/v1/site/contractor-drawings', $this->contractorDrawingPayloadForEvidence($drawingId, $fileVersionId), $this->drawingHeaders($commandId, 1))
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'FORBIDDEN');
+
+        $this->assertNoDrawingSubmitCommandState($drawingId, $commandId);
     }
 
     public function test_contractor_submits_and_an_appointed_consultant_approves_the_exact_drawing_consumed_by_inspection_submission(): void

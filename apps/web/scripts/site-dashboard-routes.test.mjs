@@ -251,7 +251,9 @@ test("Design Consultant RFI response flow uses a private queue and exact CSRF-pr
   assert.match(attachment, /uploadSiteRfiAnswerAttachment\(/);
   const queue = await readFile(rfiResponseQueue, "utf8");
   assert.match(queue, /canAnswer/);
-  assert.match(queue, /Response pending|connection was interrupted|not confirmed/i);
+  assert.match(queue, /responseCopy\.pendingRetry/);
+  assert.match(queue, /responseCopy\.notConfirmed/);
+  assert.match(queue, /responseCopy\.interrupted/);
   assert.match(queue, /designRevisionRef/);
 });
 
@@ -384,7 +386,10 @@ test("Grade D NCR response BFF uses private session routes, CSRF, and exact resp
 
 test("Contractor inspection history uses the private BFF route and displays only the server-projected stored deadline", async () => {
   const [route, component, locale] = await Promise.all([
-    readFile(new URL("../src/app/api/contracts/[contractId]/site-my-inspection-requests/route.ts", import.meta.url), "utf8"),
+    readFile(
+      new URL("../src/app/api/contracts/[contractId]/site-my-inspection-requests/route.ts", import.meta.url),
+      "utf8",
+    ),
     readFile(new URL("../src/app/(main)/dashboard/site/site-inspection-history.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8"),
   ]);

@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Contracts\DTOs\SiteContractSnapshot;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
+use App\Modules\Design\DTOs\ApprovedDesignRevisionSnapshot;
 use App\Modules\Design\Repositories\Contracts\ApprovedDesignRevisionReader;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
@@ -65,8 +66,12 @@ final readonly class ApproveSiteContractorDrawing
             if ($appointmentId === null || ! $this->authorized($account->id, $contract, $drawing->discipline)) {
                 return ['status' => 'denied'];
             }
-            if (! $this->designStillCurrent($drawing, $contract) || ! $this->evidenceStillExact($drawing, $contract)) {
+            $design = $this->currentApprovedDesign($drawing, $contract);
+            if ($design === null || ! $this->evidenceStillExact($drawing, $contract)) {
                 return ['status' => 'source-changed'];
+            }
+            if ($account->id === $design->designSignerCustomerAccountId || $account->id === $design->ceoDecisionCustomerAccountId) {
+                return ['status' => 'denied'];
             }
 
             if (! in_array($input['decision'], ['approved-for-field', 'rejected', 'revise-and-resubmit'], true)) {
@@ -188,7 +193,7 @@ final readonly class ApproveSiteContractorDrawing
         ));
     }
 
-    private function designStillCurrent(SiteContractorDrawingSnapshot $drawing, SiteContractSnapshot $contract): bool
+    private function currentApprovedDesign(SiteContractorDrawingSnapshot $drawing, SiteContractSnapshot $contract): ?ApprovedDesignRevisionSnapshot
     {
         $design = $this->designRevisions->findCurrentApproved(
             $contract->projectId,
@@ -198,7 +203,7 @@ final readonly class ApproveSiteContractorDrawing
             $drawing->designFileVersionId,
         );
 
-        return $design !== null && $design->discipline === $drawing->discipline;
+        return $design !== null && $design->discipline === $drawing->discipline ? $design : null;
     }
 
     private function evidenceStillExact(SiteContractorDrawingSnapshot $drawing, SiteContractSnapshot $contract): bool
