@@ -55,8 +55,7 @@ final readonly class ListScopedDailyProgressReports
                 'submittedAt' => Carbon::parse($report->submitted_at)->toISOString(),
             ];
         }
-        usort($items, static fn (array $left, array $right): int =>
-            [$right['reportDate'], $right['submittedAt']] <=> [$left['reportDate'], $left['submittedAt']]
+        usort($items, static fn (array $left, array $right): int => [$right['reportDate'], $right['submittedAt']] <=> [$left['reportDate'], $left['submittedAt']]
         );
 
         return ['status' => 'ready', 'items' => $items];
