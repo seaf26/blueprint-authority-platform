@@ -852,14 +852,27 @@
     },
     "SiteMeetingMinutesSummary": {
       "type": "object",
-      "required": ["ref", "contractId", "meetingType", "meetingDate", "issuedAt", "supersedesMinutesRef"],
+      "required": ["ref", "contractId", "meetingType", "meetingDate", "issuedAt", "openActions", "supersedesMinutesRef"],
       "properties": {
         "ref": {"allOf": [{"$ref": "#/$defs/BusinessRef"}, {"type": "object", "properties": {"recordType": {"const": "site-meeting-minutes"}}, "required": ["recordType"]}]},
         "contractId": {"$ref": "#/$defs/Uuid"},
         "meetingType": {"type": "string", "minLength": 1},
         "meetingDate": {"type": "string", "format": "date"},
         "issuedAt": {"type": "string", "format": "date-time"},
+        "openActions": {"type": "array", "items": {"$ref": "#/$defs/SiteMeetingOpenActionSummary"}},
         "supersedesMinutesRef": {"anyOf": [{"allOf": [{"$ref": "#/$defs/BusinessRef"}, {"type": "object", "properties": {"recordType": {"const": "site-meeting-minutes"}}, "required": ["recordType"]}]}, {"type": "null"}]}
+      },
+      "additionalProperties": false
+    },
+    "SiteMeetingOpenActionSummary": {
+      "type": "object",
+      "required": ["ref", "title", "ownerAccountId", "dueDate", "state"],
+      "properties": {
+        "ref": {"allOf": [{"$ref": "#/$defs/BusinessRef"}, {"type": "object", "properties": {"recordType": {"const": "site-meeting-action"}}, "required": ["recordType"]}]},
+        "title": {"type": "string", "minLength": 1},
+        "ownerAccountId": {"$ref": "#/$defs/Uuid"},
+        "dueDate": {"type": "string", "format": "date"},
+        "state": {"const": "open"}
       },
       "additionalProperties": false
     },

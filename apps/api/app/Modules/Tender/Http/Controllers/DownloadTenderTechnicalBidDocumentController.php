@@ -30,8 +30,12 @@ final class DownloadTenderTechnicalBidDocumentController extends Controller
 
         return response()->streamDownload(function () use ($delivery, $download): void {
             try {
+                $streamStat = fstat($delivery['stream']);
+                $expectedBytes = is_array($streamStat)
+                    ? $streamStat[7]
+                    : null;
                 $sent = fpassthru($delivery['stream']);
-                if (! connection_aborted() && is_int($sent)) {
+                if ($expectedBytes !== null && $sent === $expectedBytes && ! connection_aborted()) {
                     $download->completed($delivery, $sent);
                 }
             } finally {

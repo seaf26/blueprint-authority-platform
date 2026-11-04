@@ -53,11 +53,13 @@ final readonly class DownloadTenderTechnicalBidDocument
         return ['status' => 'ready', 'delivery' => ['file_version_id' => $fileId, 'filename' => $metadata['filename'], 'stream' => $stream, 'context' => $context]];
     }
 
+    /** @param array{context:array<string, mixed>} $delivery */
     public function completed(array $delivery, int $bytes): void
     {
         $this->audit($delivery['context'], 'tender.technical-bid.download.completed', $bytes);
     }
 
+    /** @param array<string, mixed> $context */
     private function audit(array $context, string $action, ?int $bytes = null): void
     {
         DB::table('tender_package_audits')->insert(['id' => (string) Str::uuid(), 'action' => $action, 'actor_customer_account_id' => $context['actor'], 'company_id' => $context['company'], 'project_id' => $context['project'], 'tender_package_id' => $context['tender'], 'metadata' => json_encode(['bidId' => $context['bid'], 'fileVersionId' => $context['file'], 'deliveryId' => $context['delivery'], 'userId' => $context['user'], 'bytesSent' => $bytes], JSON_THROW_ON_ERROR), 'occurred_at' => now(), 'created_at' => now()]);

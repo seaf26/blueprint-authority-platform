@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteManualNcrRepository;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -71,7 +72,7 @@ final readonly class RaiseManualSiteNcr
                 'id' => $input['ncr_id'], 'project_id' => $contract->projectId, 'contract_id' => $contract->id,
                 'contract_business_version' => $contract->businessVersion, 'discipline' => $input['discipline'], 'location' => $input['location'],
                 'description' => $input['description'], 'severity' => $input['severity'], 'required_corrective_action' => $input['corrective_action'],
-                'deadline_at' => $input['deadline'], 'evidence_refs' => json_encode($evidence, JSON_THROW_ON_ERROR), 'origin' => 'manual', 'state' => 'open',
+                'deadline_at' => Carbon::parse($input['deadline'])->utc(), 'evidence_refs' => json_encode($evidence, JSON_THROW_ON_ERROR), 'origin' => 'manual', 'state' => 'open',
                 'issued_by_customer_account_id' => $actor->id, 'issuer_company_id' => $actor->company_id, 'issued_at' => $at,
                 'business_version' => 1, 'created_at' => $at, 'updated_at' => $at,
             ]);

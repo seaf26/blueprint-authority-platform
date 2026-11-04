@@ -136,6 +136,35 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/UnsupportedPrincipal' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/me/password:
+    post:
+      operationId: changeCurrentUserPassword
+      summary: Change the current user's password and revoke all existing sign-in sessions.
+      description: >-
+        The authenticated actor is resolved from the current bearer token. The caller cannot
+        select a user or company. The current password is required; the new password must be
+        at least 12 characters, confirmed, and different from the current password. A successful
+        change revokes the actor's active OAuth access and refresh tokens, so the actor must sign
+        in again with the new password. Password values are never returned.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [current_password, password, password_confirmation]
+              properties:
+                current_password: { type: string, minLength: 1, maxLength: 256 }
+                password: { type: string, minLength: 12, maxLength: 256 }
+                password_confirmation: { type: string, minLength: 12, maxLength: 256 }
+      responses:
+        '204': { description: Password updated; all active sessions are revoked. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { description: The current password is incorrect or the new password is invalid or unconfirmed. }
+        '429': { description: Too many password-change attempts. }
   /api/v1/billing/subscription:
     get:
       operationId: getCurrentCompanySubscription
@@ -431,6 +460,8 @@ paths:
     $ref: './phases/site.yaml#/paths/~1site~1inspection-requests~1{inspectionRequestId}'
   /api/v1/site/inspection-requests:
     $ref: './phases/site.yaml#/paths/~1site~1inspection-requests'
+  /api/v1/contracts/{contractId}/site/rfi-answers/{answerId}/commands:submit-reinspection:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1rfi-answers~1{answerId}~1commands:submit-reinspection'
   /api/v1/site/inspection-requests/{inspectionRequestId}/grades:
     $ref: './phases/site.yaml#/paths/~1site~1inspection-requests~1{inspectionRequestId}~1grades'
   /api/v1/site/inspection-requests/{inspectionRequestId}/dispute-context:

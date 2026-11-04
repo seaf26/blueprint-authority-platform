@@ -27,10 +27,20 @@ final class CreateTenderTechnicalRecommendationController extends Controller
             'items.*.disposition' => ['required', 'in:preferred,alternative,clarification_required'],
             'items.*.rationale' => ['required', 'string', 'min:1', 'max:4000'],
         ]);
+        if (! array_is_list($input['items'])) {
+            return response()->json(['error' => ['code' => 'INVALID_REQUEST']], 422);
+        }
         foreach ($input['items'] as $item) {
             if (array_diff(array_keys($item), ['bid_id', 'bid_version', 'assessment_id', 'assessment_version', 'position', 'disposition', 'rationale']) !== []) {
                 return response()->json(['error' => ['code' => 'INVALID_REQUEST']], 422);
             }
+        }
+        $input['package_version'] = (int) $input['package_version'];
+        $input['configuration_version'] = (int) $input['configuration_version'];
+        foreach ($input['items'] as $index => $item) {
+            $input['items'][$index]['bid_version'] = (int) $item['bid_version'];
+            $input['items'][$index]['assessment_version'] = (int) $item['assessment_version'];
+            $input['items'][$index]['position'] = (int) $item['position'];
         }
         $user = $request->user();
         $commandId = $request->header('Idempotency-Key');

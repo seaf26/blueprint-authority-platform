@@ -55,8 +55,7 @@ final readonly class ListScopedDailyProgressReports
                 'submittedAt' => Carbon::parse($report->submitted_at)->toISOString(),
             ];
         }
-        usort($items, static fn (array $left, array $right): int => [$right['reportDate'], $right['submittedAt']] <=> [$left['reportDate'], $left['submittedAt']]
-        );
+        $items = $this->sortItems($items);
 
         return ['status' => 'ready', 'items' => $items];
     }
@@ -77,5 +76,16 @@ final readonly class ListScopedDailyProgressReports
     private function siteIsAvailable(?SiteContractSnapshot $contract): bool
     {
         return $contract !== null && $contract->state === 'Active' && $contract->siteActivation === 'Available';
+    }
+
+    /**
+     * @param  list<array{ref:array{recordType:string,recordId:string,businessVersion:int},reportDate:string,state:string,submittedAt:string}>  $items
+     * @return list<array{ref:array{recordType:string,recordId:string,businessVersion:int},reportDate:string,state:string,submittedAt:string}>
+     */
+    private function sortItems(array $items): array
+    {
+        usort($items, static fn (array $left, array $right): int => [$right['reportDate'], $right['submittedAt']] <=> [$left['reportDate'], $left['submittedAt']]);
+
+        return $items;
     }
 }

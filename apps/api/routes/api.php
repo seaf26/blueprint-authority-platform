@@ -45,6 +45,7 @@ use App\Modules\Design\Http\Controllers\UploadDesignTransmittalCoverLetterContro
 use App\Modules\Foundation\Http\Controllers\HealthController;
 use App\Modules\IdentityAccess\Http\Controllers\BffAuthorizationTransactionController;
 use App\Modules\IdentityAccess\Http\Controllers\BffSessionController;
+use App\Modules\IdentityAccess\Http\Controllers\ChangeCurrentUserPasswordController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentCustomerController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentPassportSessionController;
 use App\Modules\IdentityAccess\Http\Controllers\IssuePlatformTenderSetupAuthorityController;
@@ -115,6 +116,7 @@ use App\Modules\Site\Http\Controllers\SubmitSiteContractorDrawingController;
 use App\Modules\Site\Http\Controllers\SubmitSiteGradeDisputeController;
 use App\Modules\Site\Http\Controllers\SubmitSiteInspectionController;
 use App\Modules\Site\Http\Controllers\SubmitSiteRfiController;
+use App\Modules\Site\Http\Controllers\SubmitSiteRfiReinspectionController;
 use App\Modules\Site\Http\Controllers\UpdateSiteNotificationPreferencesController;
 use App\Modules\Site\Http\Controllers\UploadClaimedInspectionPhotoController;
 use App\Modules\Site\Http\Controllers\UploadDailyProgressReportPhotoController;
@@ -210,6 +212,9 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')
             ->name('payments.ipc-claims.re-queue');
         Route::get('me', CurrentCustomerController::class)->name('identity-access.me');
+        Route::post('me/password', ChangeCurrentUserPasswordController::class)
+            ->middleware('throttle:5,1')
+            ->name('identity-access.me.password.update');
         Route::get('tenders/my-registrations', ListMyTenderRegistrationsController::class)->name('tender.prequalification.my-registrations');
         Route::get('tenders/opportunities', ListTenderOpportunitiesController::class)->name('tender.opportunities.index');
         Route::get('tenders/my-openings', ListMyTenderOpeningsController::class)->name('tender.opening.my-openings');
@@ -368,6 +373,9 @@ Route::prefix('v1')->group(function (): void {
             ->name('site.rfis.attachments.download');
         Route::post('site/inspection-requests', SubmitSiteInspectionController::class)
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.submit');
+        Route::post('contracts/{contractId}/site/rfi-answers/{answerId}/commands:submit-reinspection', SubmitSiteRfiReinspectionController::class)
+            ->whereUuid('contractId')->whereUuid('answerId')
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.rfis.reinspection.submit');
         Route::post('site/daily-reports', SubmitDailyProgressReportController::class)
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.daily-reports.submit');
         Route::post('site/meeting-minutes', IssueSiteMeetingMinutesController::class)

@@ -13,7 +13,7 @@ final class UpdateSiteNotificationPreferencesController extends Controller
     public function __invoke(Request $request, string $contractId, ListSiteNotifications $notifications): JsonResponse
     {
         $body = $request->json()->all();
-        $categories = is_array($body) && array_keys($body) === ['mutedCategories'] && is_array($body['mutedCategories']) ? $body['mutedCategories'] : null;
+        $categories = array_keys($body) === ['mutedCategories'] && is_array($body['mutedCategories']) ? $body['mutedCategories'] : null;
         if ($categories === null || ! array_is_list($categories) || ! collect($categories)->every(fn ($value) => is_string($value))) {
             return response()->json(['error' => ['code' => 'VALIDATION_FAILED']], 422);
         }

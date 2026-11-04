@@ -134,14 +134,14 @@ final readonly class ReadSiteGradeDisputeContext
         return array_values(array_unique($ids));
     }
 
-    /** @param array<string,mixed> $value */
+    /** @param array<array-key,mixed> $value */
     private function canonicalJson(array $value): string
     {
         return json_encode($this->sortKeys($value), JSON_THROW_ON_ERROR);
     }
 
-    /** @param array<string,mixed> $value
-     * @return array<string,mixed>
+    /** @param array<array-key,mixed> $value
+     * @return array<array-key,mixed>
      */
     private function sortKeys(array $value): array
     {

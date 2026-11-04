@@ -61,6 +61,9 @@ test("Site RFI detail requires both scope selectors and exposes only safe eviden
     const attachment = data.properties.attachmentRefs.items;
     assert.deepEqual(attachment.required, ["fileVersionId", "filename"]);
     assert.deepEqual(Object.keys(attachment.properties).sort(), ["fileVersionId", "filename"]);
+    const answer = data.properties.answer.anyOf[1];
+    assert.ok(answer.required.includes("requiresReinspection"));
+    assert.deepEqual(answer.properties.requiresReinspection, { type: "boolean" });
     assert.ok(get.responses["404"]);
   }
 });
@@ -80,5 +83,33 @@ test("Site RFI question attachment contract is one idempotent multipart file upl
     assert.equal(upload.properties.file.format, "binary");
     assert.ok(post.responses["201"] && post.responses["200"] && post.responses["404"] && post.responses["409"] && post.responses["422"]);
     assert.deepEqual(post.responses["201"].content["application/json"].schema.properties.data.required, ["file_version_id"]);
+  }
+});
+
+test("Site RFI answers require an explicit reinspection choice and expose the exact follow-up status", () => {
+  for (const document of [phase, aggregate]) {
+    const answerPath = document === phase ? "/site/rfis/{rfiId}/commands:answer" : "/api/v1/site/rfis/{rfiId}/commands:answer";
+    const answer = operation(document, answerPath, "post");
+    const command = answer.requestBody.content["application/json"].schema;
+    assert.ok(command.required.includes("requiresReinspection"));
+    assert.deepEqual(command.properties.requiresReinspection, { type: "boolean" });
+
+    const historyPath = document === phase ? "/contracts/{contractId}/site/rfi-history" : "/api/v1/contracts/{contractId}/site/rfi-history";
+    const history = operation(document, historyPath, "get").responses["200"].content["application/json"].schema;
+    const answerShape = history.properties.data.properties.items.items.properties.answer.anyOf[1];
+    assert.ok(answerShape.required.includes("answerRef"));
+    assert.ok(answerShape.required.includes("requiresReinspection"));
+    assert.ok(answerShape.required.includes("reinspectionStatus"));
+    assert.ok(answerShape.required.includes("followUpInspectionRef"));
+
+    const followUpPath = document === phase
+      ? "/contracts/{contractId}/site/rfi-answers/{answerId}/commands:submit-reinspection"
+      : "/api/v1/contracts/{contractId}/site/rfi-answers/{answerId}/commands:submit-reinspection";
+    const followUp = operation(document, followUpPath, "post");
+    assert.equal(followUp.operationId, "submitSiteRfiReinspection");
+    assert.deepEqual(followUp.parameters.map(({ name, in: location }) => [name, location]), [
+      ["contractId", "path"], ["answerId", "path"], ["Idempotency-Key", "header"], ["If-Match", "header"],
+    ]);
+    assert.match(JSON.stringify(followUp.requestBody.content["application/json"].schema), /rfiAnswerRef/);
   }
 });

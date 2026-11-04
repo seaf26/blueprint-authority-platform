@@ -11,8 +11,12 @@ import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-lo
 import { SiteEvidencePreview } from "./site-evidence-preview";
 
 type Answer = {
+  answerRef: { recordId: string; businessVersion: number };
   text: string;
   issuedAt: string;
+  requiresReinspection: boolean;
+  reinspectionStatus: "not-required" | "required" | "request-submitted";
+  followUpInspectionRef: { recordId: string; businessVersion: number } | null;
   designRevisionRef: { recordId: string; businessVersion: number };
   attachments: { fileVersionId: string; filename: string }[];
 } | null;
@@ -29,12 +33,14 @@ type HistoryItem = {
 type HistoryResponse = { status: string; items?: HistoryItem[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const stateLabel = { submitted: "Waiting to be routed", routed: "Routed for review", answered: "Answered" } as const;
-
 export function SiteRfiHistory({ locale }: { locale: DashboardLocale }) {
   const search = useSearchParams();
   const contractId = search.get("contractId");
   const previewCopy = dashboardMessages[locale].siteInspection;
+  const reinspectionCopy = previewCopy.reinspection;
+  const historyCopy = dashboardMessages[locale].siteInspection.rfiHistory;
+  const dateFormatter = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const numberFormatter = new Intl.NumberFormat(locale);
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "hidden">("loading");
   const [items, setItems] = useState<HistoryItem[]>([]);
 
@@ -68,28 +74,22 @@ export function SiteRfiHistory({ locale }: { locale: DashboardLocale }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>My Site questions</CardTitle>
-        <CardDescription>
-          Questions submitted from this Contractor account and their formal response status.
-        </CardDescription>
+        <CardTitle>{historyCopy.title}</CardTitle>
+        <CardDescription>{historyCopy.description}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {state === "loading" ? <p role="status">Loading your submitted questions…</p> : null}
-        {state === "unavailable" ? (
-          <p role="status">Your question history is temporarily unavailable. Try refreshing.</p>
-        ) : null}
-        {state === "ready" && items.length === 0 ? (
-          <p role="status">You have not submitted a Site question on this Contract.</p>
-        ) : null}
+        {state === "loading" ? <p role="status">{historyCopy.loading}</p> : null}
+        {state === "unavailable" ? <p role="status">{historyCopy.unavailable}</p> : null}
+        {state === "ready" && items.length === 0 ? <p role="status">{historyCopy.empty}</p> : null}
         {items.map((item) => (
           <details key={item.id} id={`site-rfi-${item.id}`} className="rounded-md border p-4">
             <summary className="cursor-pointer font-medium">
-              {item.subject} · {stateLabel[item.state]}
+              {item.subject} · {historyCopy.stateLabels[item.state]}
             </summary>
             <p className="mt-3 text-sm whitespace-pre-wrap">{item.question}</p>
             {item.attachments.length > 0 ? (
               <div className="mt-3 flex flex-col gap-1 text-sm">
-                <span className="font-medium">Question files</span>
+                <span className="font-medium">{historyCopy.questionFiles}</span>
                 {item.attachments.map((file) => (
                   <SiteEvidencePreview
                     key={file.fileVersionId}
@@ -106,19 +106,49 @@ export function SiteRfiHistory({ locale }: { locale: DashboardLocale }) {
               </div>
             ) : null}
             <p className="text-muted-foreground mt-2 text-xs">
-              Submitted {new Date(item.submittedAt).toLocaleString()}
+              {historyCopy.submitted} {dateFormatter.format(new Date(item.submittedAt))}
             </p>
             {item.answer ? (
               <div className="bg-muted mt-4 rounded-md p-3">
-                <h3 className="text-sm font-medium">Formal Design answer</h3>
+                <h3 className="text-sm font-medium">{historyCopy.formalAnswer}</h3>
                 <p className="mt-2 text-sm whitespace-pre-wrap">{item.answer.text}</p>
                 <p className="text-muted-foreground mt-2 text-xs">
-                  Issued {new Date(item.answer.issuedAt).toLocaleString()} · linked to Design revision v
-                  {item.answer.designRevisionRef.businessVersion}
+                  {historyCopy.issued} {dateFormatter.format(new Date(item.answer.issuedAt))} ·{" "}
+                  {historyCopy.linkedToRevision} v
+                  <bdi dir="ltr">{numberFormatter.format(item.answer.designRevisionRef.businessVersion)}</bdi>
                 </p>
+                {item.answer.requiresReinspection ? (
+                  <div className="mt-3 rounded-md border border-amber-500/40 bg-amber-50 p-3 text-sm dark:bg-amber-950/20">
+                    <p className="font-medium" role="status">
+                      {item.answer.reinspectionStatus === "required"
+                        ? reinspectionCopy.required
+                        : reinspectionCopy.requestSubmitted}
+                    </p>
+                    <p className="mt-1 text-xs">
+                      {reinspectionCopy.answerReference}:{" "}
+                      <bdi dir="ltr">
+                        {item.answer.answerRef.recordId} v
+                        {numberFormatter.format(item.answer.answerRef.businessVersion)}
+                      </bdi>
+                    </p>
+                    {item.answer.reinspectionStatus === "required" ? (
+                      <>
+                        <p className="mt-2 text-xs">{reinspectionCopy.requiredDetail}</p>
+                        <a
+                          className="mt-2 inline-flex font-medium underline"
+                          href={`/dashboard/site?contractId=${encodeURIComponent(contractId ?? "")}&rfiAnswerId=${encodeURIComponent(item.answer.answerRef.recordId)}&rfiAnswerVersion=${item.answer.answerRef.businessVersion}#site-inspection-request`}
+                        >
+                          {reinspectionCopy.requestFollowUp}
+                        </a>
+                      </>
+                    ) : (
+                      <p className="mt-2 text-xs">{reinspectionCopy.requestSubmittedDetail}</p>
+                    )}
+                  </div>
+                ) : null}
                 {item.answer.attachments.length > 0 ? (
                   <div className="mt-3 flex flex-col gap-1 text-sm">
-                    <span className="font-medium">Answer files</span>
+                    <span className="font-medium">{historyCopy.answerFiles}</span>
                     {item.answer.attachments.map((file) => (
                       <SiteEvidencePreview
                         key={file.fileVersionId}
@@ -145,7 +175,7 @@ export function SiteRfiHistory({ locale }: { locale: DashboardLocale }) {
           disabled={state === "loading" || !contractId}
           onClick={() => contractId && void refresh(contractId)}
         >
-          Refresh history
+          {historyCopy.refresh}
         </Button>
       </CardContent>
     </Card>

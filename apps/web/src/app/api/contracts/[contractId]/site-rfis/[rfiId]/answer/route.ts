@@ -25,7 +25,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ con
   if (!UUID.test(contractId) || !UUID.test(rfiId) || !body || typeof body !== "object" || Array.isArray(body))
     return NextResponse.json({ status: "invalid" }, { status: 422 });
   const value = body as Record<string, unknown>;
-  const expected = ["answer", "answerId", "attachmentFileVersionIds", "businessVersion", "commandId"];
+  const expected = [
+    "answer",
+    "answerId",
+    "attachmentFileVersionIds",
+    "businessVersion",
+    "commandId",
+    "requiresReinspection",
+  ];
   if (
     Object.keys(value).sort().join(",") !== expected.join(",") ||
     typeof value.commandId !== "string" ||
@@ -37,6 +44,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ con
     typeof value.answer !== "string" ||
     !value.answer.trim() ||
     value.answer.length > 10000 ||
+    typeof value.requiresReinspection !== "boolean" ||
     !Array.isArray(value.attachmentFileVersionIds) ||
     !value.attachmentFileVersionIds.every((id) => typeof id === "string" && UUID.test(id)) ||
     new Set(value.attachmentFileVersionIds).size !== value.attachmentFileVersionIds.length
@@ -49,6 +57,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ con
     answerId: value.answerId,
     businessVersion: Number(value.businessVersion),
     answer: value.answer,
+    requiresReinspection: value.requiresReinspection,
     attachmentFileVersionIds: value.attachmentFileVersionIds,
   });
   const status =

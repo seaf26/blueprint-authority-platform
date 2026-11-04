@@ -88,6 +88,19 @@ final readonly class EloquentSiteRfiRepository implements SiteRfiRepository
             ->first();
     }
 
+    public function submittedInspectionForAnswer(string $answerId, int $answerBusinessVersion, string $projectId, string $contractId, string $customerAccountId): ?object
+    {
+        return DB::table('site_inspection_requests')
+            ->where('linked_rfi_answer_id', $answerId)
+            ->where('linked_rfi_answer_business_version', $answerBusinessVersion)
+            ->where('project_id', $projectId)
+            ->where('contract_id', $contractId)
+            ->where('submitted_by_customer_account_id', $customerAccountId)
+            ->orderBy('submitted_at')
+            ->orderBy('id')
+            ->first();
+    }
+
     public function contractorDrawing(string $drawingId): ?object
     {
         return DB::table('site_contractor_drawings')->where('id', $drawingId)->first();

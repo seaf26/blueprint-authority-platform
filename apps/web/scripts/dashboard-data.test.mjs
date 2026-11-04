@@ -4770,6 +4770,7 @@ test("Contractor inspection options expose only validated current work and drawi
                 answerRef: { recordType: "site-rfi-answer", recordId: answerId, businessVersion: 2 },
                 subject: "Clarify the corrected column detail",
                 issuedAt: "2026-10-27T10:00:00Z",
+                requiresReinspection: true,
                 fileVersionId: "secret",
               },
             ],
@@ -4815,6 +4816,7 @@ test("Contractor inspection options expose only validated current work and drawi
         answerRef: { recordId: answerId, businessVersion: 2 },
         subject: "Clarify the corrected column detail",
         issuedAt: "2026-10-27T10:00:00Z",
+        requiresReinspection: true,
       },
     ],
   });
@@ -5113,7 +5115,15 @@ test("Site RFI history adapter exposes the submitter's formal answer without pri
                 drawingRefs: [{ recordType: "shop-drawing", recordId: drawingId, businessVersion: 1 }],
                 attachments: [],
                 answer: {
+                  answerRef: {
+                    recordType: "site-rfi-answer",
+                    recordId: "00000000-0000-4000-8000-000000000135",
+                    businessVersion: 1,
+                  },
                   text: "Use Revision A",
+                  requiresReinspection: true,
+                  reinspectionStatus: "required",
+                  followUpInspectionRef: null,
                   issuedAt: "2026-10-27T11:00:00Z",
                   designRevisionRef: {
                     recordType: "design-drawing-revision",
@@ -5143,7 +5153,11 @@ test("Site RFI history adapter exposes the submitter's formal answer without pri
         drawingRefs: [{ recordId: drawingId, businessVersion: 1 }],
         attachments: [],
         answer: {
+          answerRef: { recordId: "00000000-0000-4000-8000-000000000135", businessVersion: 1 },
           text: "Use Revision A",
+          requiresReinspection: true,
+          reinspectionStatus: "required",
+          followUpInspectionRef: null,
           issuedAt: "2026-10-27T11:00:00Z",
           designRevisionRef: { recordId: revisionId, businessVersion: 1 },
           attachments: [{ fileVersionId, filename: "answer.pdf" }],
@@ -5224,6 +5238,7 @@ test("Design response adapter allowlists the exact source and sends answer comma
         answerId,
         businessVersion: 4,
         answer: "Use detail A.",
+        requiresReinspection: true,
         attachmentFileVersionIds: [fileVersionId],
       });
       return projectsResponse(201, { data: { state: "answered" } });
@@ -5258,6 +5273,7 @@ test("Design response adapter allowlists the exact source and sends answer comma
       answerId,
       businessVersion: 4,
       answer: "Use detail A.",
+      requiresReinspection: true,
       attachmentFileVersionIds: [fileVersionId],
     }),
     { status: "answered" },
@@ -5274,6 +5290,7 @@ test("Design response adapter allowlists the exact source and sends answer comma
         answerId,
         businessVersion: 4,
         answer: "Use detail A.",
+        requiresReinspection: false,
         attachmentFileVersionIds: [],
       },
     ),

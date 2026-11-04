@@ -4582,7 +4582,13 @@ export async function loadSiteInspectionSubmissionOptions(sessionHandle, depende
         !Number.isFinite(Date.parse(answer.issuedAt))
       )
         return { status: "unavailable" };
-      safeRfiAnswers.push({ answerRef, subject: answer.subject, issuedAt: answer.issuedAt });
+      if (typeof answer.requiresReinspection !== "boolean") return { status: "unavailable" };
+      safeRfiAnswers.push({
+        answerRef,
+        subject: answer.subject,
+        issuedAt: answer.issuedAt,
+        requiresReinspection: answer.requiresReinspection,
+      });
     }
     return { status: "ready", items: safeItems, redoNcrs: safeRedoNcrs, rfiAnswers: safeRfiAnswers };
   } catch {
@@ -5047,10 +5053,29 @@ export async function loadSiteRfiHistory(sessionHandle, dependencies, contractId
       let answer = null;
       if (item.answer !== null) {
         const ref = item.answer?.designRevisionRef;
+        const answerRef = item.answer?.answerRef;
+        const followUpInspectionRef = item.answer?.followUpInspectionRef;
         if (
           !isRecord(item.answer) ||
           typeof item.answer.text !== "string" ||
           typeof item.answer.issuedAt !== "string" ||
+          !isRecord(answerRef) ||
+          answerRef.recordType !== "site-rfi-answer" ||
+          !UUID_PATTERN.test(answerRef.recordId ?? "") ||
+          !Number.isSafeInteger(answerRef.businessVersion) ||
+          answerRef.businessVersion < 1 ||
+          typeof item.answer.requiresReinspection !== "boolean" ||
+          !["not-required", "required", "request-submitted"].includes(item.answer.reinspectionStatus) ||
+          item.answer.requiresReinspection !== (item.answer.reinspectionStatus !== "not-required") ||
+          !(
+            followUpInspectionRef === null ||
+            (isRecord(followUpInspectionRef) &&
+              followUpInspectionRef.recordType === "inspection-request" &&
+              UUID_PATTERN.test(followUpInspectionRef.recordId ?? "") &&
+              Number.isSafeInteger(followUpInspectionRef.businessVersion) &&
+              followUpInspectionRef.businessVersion >= 1)
+          ) ||
+          (item.answer.reinspectionStatus === "request-submitted") !== (followUpInspectionRef !== null) ||
           !isRecord(ref) ||
           ref.recordType !== "design-drawing-revision" ||
           !UUID_PATTERN.test(ref.recordId ?? "") ||
@@ -5061,7 +5086,14 @@ export async function loadSiteRfiHistory(sessionHandle, dependencies, contractId
         const answerAttachments = parseAttachments(item.answer.attachments);
         if (answerAttachments === null) return { status: "unavailable" };
         answer = {
+          answerRef: { recordId: answerRef.recordId, businessVersion: answerRef.businessVersion },
           text: item.answer.text,
+          requiresReinspection: item.answer.requiresReinspection,
+          reinspectionStatus: item.answer.reinspectionStatus,
+          followUpInspectionRef:
+            followUpInspectionRef === null
+              ? null
+              : { recordId: followUpInspectionRef.recordId, businessVersion: followUpInspectionRef.businessVersion },
           issuedAt: item.answer.issuedAt,
           designRevisionRef: { recordId: ref.recordId, businessVersion: ref.businessVersion },
           attachments: answerAttachments,
@@ -6250,6 +6282,7 @@ export async function answerSiteRfi(sessionHandle, dependencies, input) {
     typeof input.answer !== "string" ||
     !input.answer.trim() ||
     input.answer.length > 10000 ||
+    typeof input.requiresReinspection !== "boolean" ||
     !Array.isArray(input.attachmentFileVersionIds) ||
     !input.attachmentFileVersionIds.every((id) => UUID_PATTERN.test(id)) ||
     new Set(input.attachmentFileVersionIds).size !== input.attachmentFileVersionIds.length
