@@ -53,10 +53,21 @@ final readonly class EloquentApprovedDesignRevisionReader implements ApprovedDes
             ->orderByDesc('recorded_at')
             ->orderByDesc('id')
             ->first();
+        $signoff = DB::table('design_revision_signoffs')
+            ->where('project_id', $projectId)
+            ->where('drawing_id', $drawingId)
+            ->where('revision_id', $revisionId)
+            ->first(['signed_by_customer_account_id']);
+        $ceoDecision = DB::table('design_revision_ceo_decisions')
+            ->where('project_id', $projectId)
+            ->where('drawing_id', $drawingId)
+            ->where('revision_id', $revisionId)
+            ->where('decision', 'approved')
+            ->first(['decided_by_customer_account_id']);
         if ($latest === null || $latest->id !== $revisionId || $latest->project_id !== $projectId
             || $latest->status !== 'approved' || (int) $latest->business_revision !== $businessVersion
             || $latest->file_version_id !== $fileVersionId
-            || ! DB::table('design_revision_ceo_decisions')->where('revision_id', $revisionId)->where('decision', 'approved')->exists()) {
+            || $ceoDecision === null) {
             return null;
         }
 
@@ -79,6 +90,8 @@ final readonly class EloquentApprovedDesignRevisionReader implements ApprovedDes
             $drawing->discipline,
             $fileVersionId,
             $evidence->evidenceRef,
+            $signoff?->signed_by_customer_account_id,
+            $ceoDecision->decided_by_customer_account_id,
         );
     }
 
