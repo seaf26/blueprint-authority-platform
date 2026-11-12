@@ -8,6 +8,18 @@ Seaf grants full standing approval for foundation work, prerequisites, task star
 
 Use GitHub `dev` as the shared testing branch while implementation continues. Push coherent local source, contract, documentation, specification, and regression-source snapshots there before final bulk verification so the owner can test and GitHub Actions can run continuously. The CI workflow must include `dev` in its push triggers. A dev snapshot may be unverified; task status and Notion acceptance evidence remain unchanged until full checks, independent review, and owner review pass. Keep scratch `tmp/` out unless intentionally promoted to a named fixture. Do not merge `dev` into `main` or deploy without separate authorization.
 
+## Coding checkpoint — 2026-11-12 — Payments Variation Order discard confirmation
+
+Replaced the Variation Order editor's native browser confirmation dialogs with
+the shared in-app `AlertDialog`. Switching to another proposal version and
+cancelling an edited revision now preserve the current draft until the user
+confirms the corresponding discard action. Both contexts have localized EN/AR
+copy and locale-aware dialog direction. Added source regression assertions and
+[spec 292](../../specs/292-payment-variation-order-discard-confirmation/spec.md).
+No runtime checks or browser walkthrough were run; include this in the final
+Payments/Web bulk pass. No API, authorization, retry, evidence, or payment
+eligibility behavior changed; W-05 and Payments tasks remain open.
+
 ## Standing owner authorization — reaffirmed 2026-11-11
 
 Seaf grants standing approval for the full Blueprint Authority development cycle. All process-only approval blocks for foundations, prerequisites, task starts, task sequencing, routine implementation choices, and project documentation edits are cleared. Proceed without asking again for approval to code, edit plans/specifications/`AGENTS.md`, prepare synthetic local data, add regression sources, conduct the coordinated bulk verification and independent review, or update Notion from verified evidence. If worker/task dispatch is unavailable, continue in the current checkout. Equivalent process-only gates in older task briefs and specs are superseded. Push coherent implementation checkpoints to the shared GitHub `dev` branch during coding and push the verified final snapshot there after the bulk verification and independent review. Keep protected `main` unchanged.

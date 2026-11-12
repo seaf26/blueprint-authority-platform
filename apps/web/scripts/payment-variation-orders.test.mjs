@@ -14,7 +14,7 @@ test("Variation Order workspace has parallel English and Arabic copy for the saf
   assert.ok(englishStart >= 0 && englishEnd > englishStart && arabicStart > englishEnd && arabicEnd > arabicStart);
   const english = source.slice(englishStart, englishEnd);
   const arabic = source.slice(arabicStart, arabicEnd);
-  for (const key of ["title", "description", "paymentGate", "proposalTitle", "workItemId", "origin", "reason", "changedScope", "estimatedValue", "currency", "timeImpact", "evidenceIds", "scopeDecision", "valueDecision", "workStartUnverified", "deniedAction", "unsavedChanges", "leaveUnsavedConfirm", "replaceUnsavedConfirm", "discardUnsavedConfirm"]) {
+  for (const key of ["title", "description", "paymentGate", "proposalTitle", "workItemId", "origin", "reason", "changedScope", "estimatedValue", "currency", "timeImpact", "evidenceIds", "scopeDecision", "valueDecision", "workStartUnverified", "deniedAction", "unsavedChanges", "leaveUnsavedConfirm", "replaceUnsavedConfirm", "discardUnsavedConfirm", "discardUnsavedTitle", "discardUnsavedAction", "keepEditing"]) {
     assert.match(english, new RegExp(`\\b${key}:`));
     assert.match(arabic, new RegExp(`\\b${key}:`));
   }
@@ -57,7 +57,11 @@ test("Contract Payments screen renders version history and keeps the IPC eligibi
   assert.match(navigationGuard, /window\.history\.replaceState\(protectedState, "", protectedUrl\)/);
   assert.match(navigationGuard, /clearAllDrafts\(\)/);
   assert.match(panel, /copy\.discardUnsavedConfirm/);
-  assert.match(panel, /event\.stopImmediatePropagation\(\)/);
+  assert.match(panel, /<AlertDialog open=\{discardIntent !== null\}/);
+  assert.match(panel, /AlertDialogContent lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+  assert.match(panel, /function requestRevision\(/);
+  assert.match(panel, /function confirmDiscard\(/);
+  assert.doesNotMatch(panel, /window\.confirm\(/);
   assert.match(panel, /clearDirty\(dirtyKey\)/);
   assert.match(panel, /<bdi dir="ltr">/);
   assert.match(data, /data\.paymentEligibility !== "unavailable-work-start-source-not-configured"/);

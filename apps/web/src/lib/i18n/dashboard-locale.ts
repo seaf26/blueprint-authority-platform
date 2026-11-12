@@ -1085,6 +1085,9 @@ export const dashboardMessages = {
           leaveUnsavedConfirm: "You have unsaved Variation Order changes. Leave this page and discard them?",
           replaceUnsavedConfirm: "Discard the current unsaved proposal or revision and edit another version?",
           discardUnsavedConfirm: "Discard this unsaved proposal or revision?",
+          discardUnsavedTitle: "Discard unsaved changes?",
+          discardUnsavedAction: "Discard changes",
+          keepEditing: "Keep editing",
           cancel: "Cancel",
         },
         ownerDisputes: {
@@ -4881,6 +4884,9 @@ export const dashboardMessages = {
           leaveUnsavedConfirm: "لديك تغييرات غير محفوظة في أمر التغيير. هل تريد مغادرة الصفحة وإهمالها؟",
           replaceUnsavedConfirm: "هل تريد إهمال المقترح أو المراجعة الحالية غير المحفوظة وتعديل إصدار آخر؟",
           discardUnsavedConfirm: "هل تريد إهمال هذا المقترح أو المراجعة غير المحفوظة؟",
+          discardUnsavedTitle: "هل تريد إهمال التغييرات غير المحفوظة؟",
+          discardUnsavedAction: "إهمال التغييرات",
+          keepEditing: "متابعة التعديل",
           cancel: "إلغاء",
         },
         ownerDisputes: {

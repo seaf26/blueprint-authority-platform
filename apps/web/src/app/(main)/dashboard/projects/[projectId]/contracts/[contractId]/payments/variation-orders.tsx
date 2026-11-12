@@ -9,6 +9,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
@@ -86,6 +96,11 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState("");
   const [retry, setRetry] = useState<{ key: string; commandId: string } | null>(null);
+  const [discardIntent, setDiscardIntent] = useState<
+    | { kind: "switch"; variationOrderId: string; version: ProposalVersion }
+    | { kind: "cancel" }
+    | null
+  >(null);
   const { dirtyForms, hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const proposalDirtyKey = editing ? `revision:${editing.variationOrderId}:${editing.version.businessVersion}` : "proposal";
 
@@ -155,6 +170,43 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
     } else {
       void command("raise", { ...common, workItemId: draft.workItemId.trim() }, proposalDirtyKey);
     }
+  }
+
+  function beginRevision(variationOrderId: string, version: ProposalVersion) {
+    clearDirty(proposalDirtyKey);
+    setEditing({ variationOrderId, version });
+    setDraft({ workItemId: version.workItem.id, origin: version.origin, reason: version.reason, changedScope: version.changedScope,
+      estimatedValue: version.estimatedValue, currency: version.currency, timeImpact: version.timeImpact, evidenceIds: version.evidenceFileVersionIds.join("\n") });
+  }
+
+  function requestRevision(variationOrderId: string, version: ProposalVersion) {
+    if (dirtyForms.current.has(proposalDirtyKey)) {
+      setDiscardIntent({ kind: "switch", variationOrderId, version });
+      return;
+    }
+    beginRevision(variationOrderId, version);
+  }
+
+  function discardRevision() {
+    clearDirty(proposalDirtyKey);
+    setEditing(null);
+    setDraft(emptyDraft());
+  }
+
+  function requestCancelRevision() {
+    if (dirtyForms.current.has(proposalDirtyKey)) {
+      setDiscardIntent({ kind: "cancel" });
+      return;
+    }
+    discardRevision();
+  }
+
+  function confirmDiscard() {
+    const intent = discardIntent;
+    setDiscardIntent(null);
+    if (!intent) return;
+    if (intent.kind === "switch") beginRevision(intent.variationOrderId, intent.version);
+    else discardRevision();
   }
 
   const denied = history.status === "denied";
@@ -246,11 +298,7 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
                           );
                         })}
                         <Button type="button" variant="outline" disabled={working} onClick={() => {
-                          if (dirtyForms.current.has(proposalDirtyKey) && !window.confirm(copy.replaceUnsavedConfirm)) return;
-                          clearDirty(proposalDirtyKey);
-                          setEditing({ variationOrderId: item.variationOrderId, version });
-                          setDraft({ workItemId: version.workItem.id, origin: version.origin, reason: version.reason, changedScope: version.changedScope,
-                            estimatedValue: version.estimatedValue, currency: version.currency, timeImpact: version.timeImpact, evidenceIds: version.evidenceFileVersionIds.join("\n") });
+                          requestRevision(item.variationOrderId, version);
                         }}>{copy.revise}</Button>
                       </div>
                     ) : null}
@@ -282,15 +330,26 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="submit" disabled={working}>{working ? copy.saving : editing ? copy.revise : copy.submit}</Button>
-              {editing ? <Button type="button" variant="outline" disabled={working} onClick={() => {
-                if (dirtyForms.current.has(proposalDirtyKey) && !window.confirm(copy.discardUnsavedConfirm)) return;
-                clearDirty(proposalDirtyKey);
-                setEditing(null);
-                setDraft(emptyDraft());
-              }}>{copy.cancel}</Button> : null}
+              {editing ? <Button type="button" variant="outline" disabled={working} onClick={requestCancelRevision}>{copy.cancel}</Button> : null}
             </div>
           </form>
         ) : null}
+        <AlertDialog open={discardIntent !== null} onOpenChange={(open) => { if (!open) setDiscardIntent(null); }}>
+          <AlertDialogContent lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{copy.discardUnsavedTitle}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {discardIntent?.kind === "switch" ? copy.replaceUnsavedConfirm : copy.discardUnsavedConfirm}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{copy.keepEditing}</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" disabled={working} onClick={confirmDiscard}>
+                {copy.discardUnsavedAction}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </CardContent>
     </Card>
   );
