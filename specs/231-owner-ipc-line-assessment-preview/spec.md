@@ -28,9 +28,9 @@ or `null` when the immutable current QS decision has no exact line decision, as 
 
 ## UI behavior
 
-- The Owner queue shows the exact per-line QS certified quantity, measured quantity when present, and reduction reason when present.
+- The Owner queue shows the exact per-line QS certified quantity, measured quantity when present, and reduction reason when present. All displayed submitted, accepted, remaining claimable, QS-certified, and measured quantities use the active project/account locale for numeric digits and decimal separator while preserving the source decimal precision; English keeps the existing canonical decimal string.
 - A null line decision receives explicit English and Arabic copy explaining that this historical record has no stored line-level QS assessment.
-- User-entered reduction text uses automatic text direction. Quantities and units remain isolated left-to-right.
+- User-entered reduction text uses automatic text direction. Quantities and units remain isolated left-to-right; units and identifiers retain their existing text.
 - Existing Owner instruction and dispute actions, idempotency, CSRF, and payment-unavailable states are unchanged.
 
 ## Acceptance and regression sources

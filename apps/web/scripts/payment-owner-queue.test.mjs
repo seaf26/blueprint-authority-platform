@@ -171,6 +171,18 @@ test("Owner queue and action stay scoped, CSRF-protected, localized, and use exa
   assert.match(component, /copy\.conditionResponsibleCompany[\s\S]*?condition\.responsibleCompanyId/);
   assert.match(component, /line\.qsLineDecision\.measuredQuantity/);
   assert.match(component, /line\.qsLineDecision\.reductionReason/);
+  assert.match(component, /function formatQuantity\(value: string, locale: DashboardLocale\)/);
+  assert.match(component, /if \(locale !== "ar"\) return value/);
+  assert.match(component, /new Intl\.NumberFormat\("ar-EG"/);
+  assert.match(component, /BigInt\(match\[2\]\)/);
+  assert.match(component, /match\[3\]\?\.replace\(\/\\d\/g/);
+  assert.match(component, /formatQuantity\(item\.certifiedQuantity, locale\)/);
+  assert.match(component, /formatQuantity\(line\.submittedQuantity, locale\)/);
+  assert.match(component, /formatQuantity\(line\.acceptedQuantity, locale\)/);
+  assert.match(component, /formatQuantity\(line\.remainingClaimableQuantity, locale\)/);
+  assert.match(component, /formatQuantity\(line\.qsLineDecision\.certifiedQuantity, locale\)/);
+  assert.match(component, /formatQuantity\(line\.qsLineDecision\.measuredQuantity, locale\)/);
+  assert.match(component, /<bdi dir="ltr">\{formatQuantity\(line\.(?:submittedQuantity|acceptedQuantity|remainingClaimableQuantity), locale\)/);
   assert.match(component, /copy\.legacyQsLineDecision/);
   assert.match(component, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(component, /formatProjectDateTime\(item\.submittedAt, locale, timeZone\)/);

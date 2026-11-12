@@ -25,6 +25,20 @@ function csrf() {
   return document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "";
 }
 
+function formatQuantity(value: string, locale: DashboardLocale) {
+  if (locale !== "ar") return value;
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value);
+  if (!match) return value;
+
+  const integerFormatter = new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 0 });
+  const digitFormatter = new Intl.NumberFormat("ar-EG", { useGrouping: false, maximumFractionDigits: 0 });
+  const decimalSeparator = new Intl.NumberFormat("ar-EG").formatToParts(1.1).find((part) => part.type === "decimal")?.value ?? "٫";
+  const localizedInteger = integerFormatter.format(BigInt(match[2]));
+  const localizedFraction = match[3]?.replace(/\d/g, (digit) => digitFormatter.format(Number(digit))) ?? "";
+
+  return `${match[1]}${localizedInteger}${localizedFraction ? `${decimalSeparator}${localizedFraction}` : ""}`;
+}
+
 export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { contractId: string; locale: DashboardLocale; timeZone: string }) {
   const copy = dashboardMessages[locale].workspace.payments.ownerQueue;
   const previewCopy = dashboardMessages[locale].siteInspection;
@@ -233,7 +247,7 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
               <span className="block font-medium">{copy.claim} <bdi dir="ltr">{item.claimId.slice(0, 8)}</bdi> · {copy.version} <bdi dir="ltr">{item.businessVersion}</bdi></span>
               <span className="block text-sm text-muted-foreground">
                 {copy.submitted} <time dateTime={item.submittedAt} dir="auto">{formatProjectDateTime(item.submittedAt, locale, timeZone)}</time>
-                {" · "}{copy.certifiedQuantity} <bdi dir="ltr">{item.certifiedQuantity}</bdi>
+                {" · "}{copy.certifiedQuantity} <bdi dir="ltr">{formatQuantity(item.certifiedQuantity, locale)}</bdi>
               </span>
             </span>
             <span className="inline-flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
@@ -246,14 +260,14 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
             <ul className="space-y-2 text-sm" aria-label={copy.workItems}>
               {item.lines.map((line) => (
                 <li key={line.workItemId} className="space-y-2">
-                  <p>{copy.workItem} <bdi dir="ltr">{line.workItemId.slice(0, 8)}</bdi> · {copy.claimed} <bdi dir="ltr">{line.submittedQuantity} {line.unit}</bdi></p>
-                  <p>{copy.acceptedSource} <bdi dir="ltr">{line.acceptedQuantityRef.recordId}</bdi> · {copy.acceptedQuantity} <bdi dir="ltr">{line.acceptedQuantity} {line.unit}</bdi></p>
-                  <p>{copy.remainingClaimable} <bdi dir="ltr">{line.remainingClaimableQuantity} {line.unit}</bdi></p>
+                  <p>{copy.workItem} <bdi dir="ltr">{line.workItemId.slice(0, 8)}</bdi> · {copy.claimed} <bdi dir="ltr">{formatQuantity(line.submittedQuantity, locale)} {line.unit}</bdi></p>
+                  <p>{copy.acceptedSource} <bdi dir="ltr">{line.acceptedQuantityRef.recordId}</bdi> · {copy.acceptedQuantity} <bdi dir="ltr">{formatQuantity(line.acceptedQuantity, locale)} {line.unit}</bdi></p>
+                  <p>{copy.remainingClaimable} <bdi dir="ltr">{formatQuantity(line.remainingClaimableQuantity, locale)} {line.unit}</bdi></p>
                   {line.qsLineDecision ? (
                     <div className="rounded-md bg-muted/50 p-3 text-sm">
                       <p className="font-medium">{copy.qsLineDecision}</p>
-                      <p>{copy.certifiedQuantity}: <bdi dir="ltr">{line.qsLineDecision.certifiedQuantity} {line.unit}</bdi></p>
-                      {line.qsLineDecision.measuredQuantity !== null ? <p>{copy.qsMeasuredQuantity}: <bdi dir="ltr">{line.qsLineDecision.measuredQuantity} {line.unit}</bdi></p> : null}
+                      <p>{copy.certifiedQuantity}: <bdi dir="ltr">{formatQuantity(line.qsLineDecision.certifiedQuantity, locale)} {line.unit}</bdi></p>
+                      {line.qsLineDecision.measuredQuantity !== null ? <p>{copy.qsMeasuredQuantity}: <bdi dir="ltr">{formatQuantity(line.qsLineDecision.measuredQuantity, locale)} {line.unit}</bdi></p> : null}
                       {line.qsLineDecision.reductionReason ? <p>{copy.qsReductionReason}: <bdi dir="auto">{line.qsLineDecision.reductionReason}</bdi></p> : null}
                     </div>
                   ) : <p className="text-sm text-muted-foreground">{copy.legacyQsLineDecision}</p>}
