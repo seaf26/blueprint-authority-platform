@@ -5216,8 +5216,7 @@ async function decodeDesignCeoDecisionQueue(response, projectId) {
         !Number.isSafeInteger(signoff.source_business_version) || signoff.source_business_version < 1 ||
         signoff.source_business_version + 1 !== item.business_version ||
         typeof signoff.recorded_at !== "string" || !Number.isFinite(Date.parse(signoff.recorded_at)) ||
-        typeof item.can_approve !== "boolean" || typeof item.can_reject !== "boolean" ||
-        (!item.can_approve && !item.can_reject)
+        typeof item.can_approve !== "boolean" || typeof item.can_reject !== "boolean"
       ) return { status: "unavailable" };
       seen.add(item.revision_id);
       items.push({

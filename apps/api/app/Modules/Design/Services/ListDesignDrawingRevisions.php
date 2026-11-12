@@ -41,6 +41,8 @@ final readonly class ListDesignDrawingRevisions
         }
 
         $account = $this->authority->customerAccountFor($user);
+        $canApproveAsCeo = $canApproveAsCeo && $account !== null;
+        $canRejectAsCeo = $canRejectAsCeo && $account !== null;
         $role = $account === null ? null : $this->authority->roleForProjectAction(
             $user,
             'design.drawing.submit',
@@ -116,6 +118,9 @@ final readonly class ListDesignDrawingRevisions
         foreach ($listedRevisions as $revision) {
             $submission = $this->revisions->findSubmissionForRevision($projectId, $drawingId, $revision->id);
             $status = $submission !== null && $revision->status === 'draft' ? 'submitted' : $revision->status;
+            $signoff = $decisionHistories[$revision->id]['technical_signoff'] ?? null;
+            $canCurrentUserDecide = $account !== null
+                && ($signoff === null || $signoff['signed_by_customer_account_id'] !== $account->id);
             $items[] = [
                 'revision_id' => $revision->id,
                 'drawing_id' => $revision->drawing_id,
@@ -127,8 +132,8 @@ final readonly class ListDesignDrawingRevisions
                 'submitted_at' => $submission['submitted_at'] ?? null,
                 'can_raise_comment' => $canRaiseComment
                     && $this->comments->assignedReviewerCanReviewRevision($projectId, $revision->id, $account->id),
-                'can_approve_ceo' => $canApproveAsCeo,
-                'can_reject_ceo' => $canRejectAsCeo,
+                'can_approve_ceo' => $canApproveAsCeo && $canCurrentUserDecide,
+                'can_reject_ceo' => $canRejectAsCeo && $canCurrentUserDecide,
                 'file_version_id' => $revision->file_version_id,
                 'evidence_uploader_actor_id' => $revision->evidence_uploader_actor_id,
                 'evidence_uploaded_at' => $revision->getRawOriginal('evidence_uploaded_at') === null

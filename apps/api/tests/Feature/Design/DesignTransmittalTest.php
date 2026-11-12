@@ -774,6 +774,33 @@ final class DesignTransmittalTest extends TestCase
             ->assertJsonPath('data.items', []);
     }
 
+    public function test_ceo_who_signed_revision_can_read_pending_item_but_has_no_decision_capabilities(): void
+    {
+        $this->createSignedOffRevisionForCeoDecision();
+        $this->createProjectGrant(
+            '95000000-0000-0000-0000-000000000045',
+            self::OWNER_REVIEWER_ACCOUNT_ID,
+            self::OWNER_COMPANY_ID,
+            'owner-ceo',
+            ['design.ceo.approve', 'design.ceo.reject'],
+        );
+        Passport::actingAs($this->ownerReviewer);
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/revision-decision-queue')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.revision_id', self::REVISION_ID)
+            ->assertJsonPath('data.items.0.technical_signoff.signed_by_customer_account_id', self::OWNER_REVIEWER_ACCOUNT_ID)
+            ->assertJsonPath('data.items.0.can_approve', false)
+            ->assertJsonPath('data.items.0.can_reject', false);
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/revisions')
+            ->assertOk()
+            ->assertJsonPath('data.revisions.0.revision_id', self::REVISION_ID)
+            ->assertJsonPath('data.revisions.0.decision_history.technical_signoff.signed_by_customer_account_id', self::OWNER_REVIEWER_ACCOUNT_ID)
+            ->assertJsonPath('data.revisions.0.can_approve_ceo', false)
+            ->assertJsonPath('data.revisions.0.can_reject_ceo', false);
+    }
+
     public function test_ceo_decision_denies_when_actor_company_changes_after_the_locked_revision_read(): void
     {
         $this->createSignedOffRevisionForCeoDecision();

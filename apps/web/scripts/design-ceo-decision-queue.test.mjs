@@ -37,3 +37,18 @@ test("Owner CEO Design queue stays project scoped and opens exact revision histo
   assert.match(inventory, /design\.revisions\.ceo-queue/);
   assert.doesNotMatch(page, /fileVersionId|storageKey|objectVersion|checksum/i);
 });
+
+test("CEO signer overlap remains visible without actions while distinct CEO capabilities pass through", async () => {
+  const adapter = await readFile(new URL("../src/server/auth/dashboard-data.mjs", import.meta.url), "utf8");
+  const queuePage = await readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/design/revision-decisions/page.tsx", root), "utf8");
+  const decisionControls = await readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/design/drawings/[drawingId]/revisions/decision-controls.tsx", root), "utf8");
+
+  assert.match(adapter, /typeof item\.can_approve !== "boolean" \|\| typeof item\.can_reject !== "boolean"/);
+  assert.match(adapter, /canApprove: item\.can_approve, canReject: item\.can_reject/);
+  assert.doesNotMatch(adapter, /!item\.can_approve && !item\.can_reject/);
+  assert.match(queuePage, /item\.canApprove \? <Badge/);
+  assert.match(queuePage, /item\.canReject \? <Badge/);
+  assert.match(decisionControls, /if \(!canApproveCeo && !canRejectCeo\) return/);
+  assert.match(decisionControls, /canApproveCeo \? <Button/);
+  assert.match(decisionControls, /canRejectCeo \? <Button/);
+});

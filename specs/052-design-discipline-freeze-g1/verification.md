@@ -1,5 +1,10 @@
 # Verification
 
+## D-05 CEO signer-overlap capability projection — 2026-11-12 (source update; not run)
+
+- The CEO decision queue and exact revision-history projection now suppress both action flags when the current CEO customer account is the exact revision's technical signer. The item and history remain visible under their existing project/discipline read scopes. A distinct CEO remains actionable. The existing command authorization and in-transaction separation-of-duties check were not changed.
+- Added API and Web regression sources for signer overlap and retained the separate CEO actionable assertions. The Web projection accepts both capability flags as false and conditionally renders actions. Versions, scope, localization, and OpenAPI shapes are unchanged. No tests, lint, typecheck, build, database, browser, or contract-validation checks were run; only syntax parsing and `git diff --check` are allowed for this checkpoint. D-05 remains open pending the bulk pass, independent review, and Owner acceptance.
+
 ## D-05 issued Design transmittal snapshot protection — 2026-11-12 (source update; not run)
 
 - Current Design issuance already bound a numbered transmittal to exact revision/FileVersion references, but the issued database row could still be updated or deleted outside the command path. A new persistence guard blocks both mutations after `sent`; Owner receipt and reviewer assignment continue in separate receipt/assignment rows. No freeze, appointment, approval, or review rule changed.

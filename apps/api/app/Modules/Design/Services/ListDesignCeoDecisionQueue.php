@@ -4,6 +4,7 @@ namespace App\Modules\Design\Services;
 
 use App\Models\User;
 use App\Modules\Design\Repositories\Contracts\DesignDecisionRepository;
+use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use Carbon\CarbonImmutable;
 
 final readonly class ListDesignCeoDecisionQueue
@@ -14,6 +15,7 @@ final readonly class ListDesignCeoDecisionQueue
     public function __construct(
         private DesignDecisionService $decisions,
         private DesignDecisionRepository $repository,
+        private CurrentCustomerAuthority $authority,
     ) {}
 
     /** @return array{project_id:string,items:list<array<string,mixed>>}|null */
@@ -31,12 +33,15 @@ final readonly class ListDesignCeoDecisionQueue
             return null;
         }
 
+        $actor = $this->authority->customerAccountFor($user);
+
         $items = [];
         foreach ($this->repository->pendingCeoDecisionRevisions($projectId) as $revision) {
             $discipline = $revision['discipline'];
             if (! isset($capabilities[$discipline])) {
                 continue;
             }
+            $canAct = $actor !== null && $actor->id !== $revision['signed_by_customer_account_id'];
             $items[] = [
                 'revision_id' => $revision['revision_id'],
                 'drawing_id' => $revision['drawing_id'],
@@ -53,8 +58,8 @@ final readonly class ListDesignCeoDecisionQueue
                     'source_business_version' => (int) $revision['signoff_source_business_version'],
                     'recorded_at' => CarbonImmutable::parse((string) $revision['signed_off_at'])->toIso8601String(),
                 ],
-                'can_approve' => $capabilities[$discipline]['can_approve'],
-                'can_reject' => $capabilities[$discipline]['can_reject'],
+                'can_approve' => $canAct && $capabilities[$discipline]['can_approve'],
+                'can_reject' => $canAct && $capabilities[$discipline]['can_reject'],
             ];
         }
 
