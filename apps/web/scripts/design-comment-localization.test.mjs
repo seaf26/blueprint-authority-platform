@@ -59,6 +59,15 @@ test("comment audit history displays the recorded account for each author and tr
   assert.match(localeSource, /raisedBy: "الحساب الذي سجل الملاحظة"[\s\S]*?responseBy: "حساب مسجل الرد"[\s\S]*?historyActor: "الحساب الذي سجل التغيير"/);
 });
 
+test("comment responses link to the exact correcting revision preview", () => {
+  assert.match(detailSource, /copy\.openCorrectingRevisionPreview/);
+  assert.match(detailSource, /href=\{`\/dashboard\/projects\/\$\{encodeURIComponent\(projectId\)\}\/design\/drawings\/\$\{encodeURIComponent\(comment\.drawingId\)\}\/revisions#revision-\$\{encodeURIComponent\(response\.correctingRevisionId\)\}`\}/);
+  assert.match(detailSource, /target="_blank"/);
+  assert.match(detailSource, /rel="noreferrer"/);
+  assert.match(localeSource, /openCorrectingRevisionPreview: "Go to exact revision preview"/);
+  assert.match(localeSource, /openCorrectingRevisionPreview: "الانتقال إلى معاينة المراجعة المحددة"/);
+});
+
 test("action localization leaves the scoped request contract and permission gate in place", () => {
   assert.match(detailSource, /copy=\{copy\}/);
   assert.match(actionSource, /props\.copy\.actionLabels\[action\]/);

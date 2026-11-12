@@ -17,6 +17,7 @@ Provide a dashboard form to raise a Major or Minor Design comment against the ex
 - The revision read returns a per-revision `can_raise_comment` capability only for the current assigned Owner Technical Reviewer when the exact revision is in a received transmittal and the configured Consultant lead remains active and authorized. Pending evidence reservations and other viewers receive `false`; the command still rechecks authority at write time.
 - Same-origin POST validates trusted origin, CSRF, exact JSON keys, UUIDs, classification, and text. Idempotency command ID stays stable for an uncertain retry and changes after a definite result.
 - A successful response shows the server-recorded time and a link to the exact comment detail. Denied, stale/frozen, invalid, unavailable, and expired-session outcomes are distinct and localized.
+- Each response with a correcting revision links to that exact drawing revision anchor in a new tab, where the existing controlled preview action opens only after the destination API rechecks evidence access. The comment detail stays available in its original tab.
 - No markup, file upload, email, notification, or comment resolution behavior is added. The API remains the sole authority for permissions and current assignment.
 
 ## Acceptance and verification

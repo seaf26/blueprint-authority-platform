@@ -159,6 +159,15 @@ export default async function Page({ params }: PageProps) {
                       <p className="text-muted-foreground mt-2 text-xs break-all">
                         {copy.correctingRevision} {" "}
                         <bdi dir="ltr">{revision?.revisionCode ?? response.correctingRevisionId} · {response.correctingRevisionId}</bdi>
+                        {" "}
+                        <Link
+                          className="ms-2 underline"
+                          href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/drawings/${encodeURIComponent(comment.drawingId)}/revisions#revision-${encodeURIComponent(response.correctingRevisionId)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {copy.openCorrectingRevisionPreview}
+                        </Link>
                       </p>
                     ) : null}
                   </li>
