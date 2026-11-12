@@ -5092,6 +5092,11 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
       !Object.hasOwn(history, "technical_signoff") || !Object.hasOwn(history, "ceo_decision") ||
       !validHistoryFact(history.technical_signoff, "signoff") ||
       !validHistoryFact(history.ceo_decision, "decision") ||
+      (item.status === "pending-ceo-approval" && (!history.technical_signoff || history.ceo_decision !== null)) ||
+      (["approved", "rejected"].includes(item.status) && (!history.technical_signoff || !history.ceo_decision)) ||
+      (item.status === "frozen" && (!history.technical_signoff || !history.ceo_decision || history.ceo_decision.decision !== "approved")) ||
+      (!["pending-ceo-approval", "approved", "rejected", "frozen"].includes(item.status) && (history.technical_signoff !== null || history.ceo_decision !== null)) ||
+      (history.technical_signoff !== null && history.technical_signoff.result_business_version !== history.technical_signoff.source_business_version + 1) ||
       (history.technical_signoff !== null && history.technical_signoff.result_business_version !== item.business_version) ||
       (history.ceo_decision === null && history.technical_signoff !== null && history.technical_signoff.result_record_version !== item.record_version) ||
       (history.ceo_decision === null && history.technical_signoff !== null && item.status !== "pending-ceo-approval") ||

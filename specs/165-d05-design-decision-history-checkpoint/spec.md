@@ -55,7 +55,7 @@ Per the owner's current batch instruction, no seed command, test, lint, static a
 
 ## 2026-11-12 scoped decision-history read checkpoint
 
-- The existing revision-list API now joins immutable sign-off and CEO decision facts by project, drawing, and exact revision scope. The localized history row shows recorded actors, versions, timestamps, record identifiers, decision, and rejection reason; the BFF fails closed on malformed/inconsistent history, including gaps in consecutive record versions, history that does not end at the revision's current business/record versions, and CEO decision or pending sign-off states that disagree with the current revision status.
+- The existing revision-list API now joins immutable sign-off and CEO decision facts by project, drawing, and exact revision scope. The localized history row shows recorded actors, versions, timestamps, record identifiers, decision, and rejection reason; the BFF fails closed on malformed/inconsistent history, including gaps in sign-off business versions or consecutive record versions, history that does not end at the revision's current business/record versions, missing history for pending/terminal statuses, unexpected history for earlier statuses, and CEO decision or pending sign-off states that disagree with the current revision status. A frozen revision is accepted only with an approved CEO decision.
 - Added API/BFF regression sources and the OpenAPI schema. No tests, formatting, static analysis, typecheck, build, contract validation, or browser walkthrough were run for this source checkpoint. No action policy, appointment rule, distinct-actor check, external email, freeze, Tender read, or history export changed. D-05 remains open.
 
 ## 2026-11-09 implementation checkpoint

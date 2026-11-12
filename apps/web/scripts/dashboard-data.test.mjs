@@ -4950,6 +4950,7 @@ test("loads only scoped Design revision metadata and drops Evidence details usin
 });
 
 test("loads revisions through the CEO decision states without exposing private evidence details", async () => {
+  const statuses = ["pending-ceo-approval", "approved", "rejected", "frozen"];
   const result = await loadProjectDesignDrawingRevisions(
     "opaque-session",
     {
@@ -4962,8 +4963,30 @@ test("loads revisions through the CEO decision states without exposing private e
             project_id: "00000000-0000-0000-0000-000000000001",
             drawing_id: "00000000-0000-0000-0000-000000000002",
             can_submit: false,
-            revisions: ["pending-ceo-approval", "approved", "rejected"].map((status, index) => ({
-              revision_id: `00000000-0000-4000-8000-00000000000${index + 3}`,
+            revisions: statuses.map((status, index) => {
+              const revisionId = `00000000-0000-4000-8000-00000000000${index + 3}`;
+              const signoff = {
+                record_id: `00000000-0000-4000-8000-00000000001${index}`,
+                revision_id: revisionId,
+                signed_by_customer_account_id: "00000000-0000-0000-0000-000000000006",
+                source_business_version: 1,
+                result_business_version: 2,
+                result_record_version: 2,
+                recorded_at: "2026-10-25T08:30:00Z",
+              };
+              const decision = status === "pending-ceo-approval" ? null : {
+                record_id: `00000000-0000-4000-8000-00000000002${index}`,
+                revision_id: revisionId,
+                technical_signer_customer_account_id: "00000000-0000-0000-0000-000000000006",
+                decided_by_customer_account_id: "00000000-0000-0000-0000-000000000007",
+                decision: status === "frozen" ? "approved" : status,
+                reason: status === "rejected" ? "Coordination remains unresolved." : null,
+                source_business_version: 2,
+                result_record_version: 3,
+                decided_at: "2026-10-25T08:45:00Z",
+              };
+              return {
+              revision_id: revisionId,
               drawing_id: "00000000-0000-0000-0000-000000000002",
               revision_code: String.fromCharCode(65 + index),
               supersedes_revision_id: null,
@@ -4975,33 +4998,13 @@ test("loads revisions through the CEO decision states without exposing private e
               submission_id: null,
               submitted_at: null,
               can_raise_comment: false,
-              record_version: 3,
+              record_version: status === "pending-ceo-approval" ? 2 : 3,
               business_version: 2,
-              decision_history: index === 2 ? {
-                technical_signoff: {
-                  record_id: "00000000-0000-4000-8000-000000000010",
-                  revision_id: `00000000-0000-4000-8000-00000000000${index + 3}`,
-                  signed_by_customer_account_id: "00000000-0000-0000-0000-000000000006",
-                  source_business_version: 1,
-                  result_business_version: 2,
-                  result_record_version: 2,
-                  recorded_at: "2026-10-25T08:30:00Z",
-                },
-                ceo_decision: {
-                  record_id: "00000000-0000-4000-8000-000000000011",
-                  revision_id: `00000000-0000-4000-8000-00000000000${index + 3}`,
-                  technical_signer_customer_account_id: "00000000-0000-0000-0000-000000000006",
-                  decided_by_customer_account_id: "00000000-0000-0000-0000-000000000007",
-                  decision: "rejected",
-                  reason: "Coordination remains unresolved.",
-                  source_business_version: 2,
-                  result_record_version: 3,
-                  decided_at: "2026-10-25T08:45:00Z",
-                },
-              } : { technical_signoff: null, ceo_decision: null },
+              decision_history: { technical_signoff: signoff, ceo_decision: decision },
               created_at: "2026-10-25T09:00:00+03:00",
               storage_key: "must-not-be-returned",
-            })),
+              };
+            }),
           },
         }),
       now: () => Date.parse("2029-01-01T00:00:00.000Z"),
@@ -5013,7 +5016,7 @@ test("loads revisions through the CEO decision states without exposing private e
   assert.equal(result.status, "ready");
   assert.deepEqual(
     result.revisions.map(({ status }) => status),
-    ["pending-ceo-approval", "approved", "rejected"],
+    statuses,
   );
   assert.equal(result.revisions[2].decisionHistory.ceoDecision.reason, "Coordination remains unresolved.");
   assert.equal(result.revisions[2].decisionHistory.technicalSignoff.signedByCustomerAccountId, "00000000-0000-0000-0000-000000000006");
@@ -5067,7 +5070,11 @@ test("fails closed when immutable Design decision history breaks version continu
     (history, item) => { item.business_version = 1; },
     (history, item) => { item.record_version = 4; },
     (history, item) => { item.status = "approved"; },
+    (history) => { history.technical_signoff.source_business_version = 2; },
     (history) => { history.technical_signoff.result_business_version = 1; },
+    (history) => { history.technical_signoff = null; history.ceo_decision = null; },
+    (history, item) => { history.technical_signoff = null; history.ceo_decision = null; item.status = "pending-ceo-approval"; },
+    (history, item) => { item.status = "frozen"; },
     (history, item) => { history.ceo_decision = null; item.status = "draft"; },
   ]) {
     const history = structuredClone(baseHistory);

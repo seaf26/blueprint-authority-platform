@@ -8,7 +8,7 @@
 ## D-05 / BA-D11 readable decision-history checkpoint — 2026-11-12 (source update; not run)
 
 - The scoped Design revision-history response now reads immutable technical sign-off and CEO decision facts by exact project, drawing, and revision IDs. It exposes signer/decider identities, source/result versions, record IDs, timestamps, decision, and rejection reason; pending reservations return empty history. The localized EN/AR revision page presents those facts inline. No authority, appointment, decision, or external-notification behavior changed.
-- Added API and BFF regression sources plus the OpenAPI shape. The strict BFF also fails closed unless sign-off and CEO facts form the exact consecutive business/record-version chain and terminate at the revision's current versions. Tests, formatter, analyzer, browser, contract validation, and builds were not run locally by instruction. D-05 remains review pending; the decision history display does not add a CEO queue or send external email. Existing MySQL/concurrency and Owner acceptance gates remain open.
+- Added API and BFF regression sources plus the OpenAPI shape. The strict BFF also fails closed unless sign-off and CEO facts form the exact consecutive business/record-version chain, terminate at the revision's current versions, and agree with current pending/approved/rejected/frozen status. Earlier lifecycle states require empty decision history. Tests, formatter, analyzer, browser, contract validation, and builds were not run locally by instruction. D-05 remains review pending; the decision history display does not add a CEO queue or send external email. Existing MySQL/concurrency and Owner acceptance gates remain open.
 
 ## Implemented in the local workcopy
 
