@@ -817,6 +817,26 @@ final class DesignTransmittalTest extends TestCase
             'revision_id' => self::REVISION_ID,
             'signed_by_customer_account_id' => self::OWNER_REVIEWER_ACCOUNT_ID,
         ]);
+        Passport::actingAs($this->ownerReviewer);
+        $history = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/revisions')
+            ->assertOk()
+            ->json('data.revisions.0.decision_history');
+        $signoff = DB::table('design_revision_signoffs')->where('revision_id', self::REVISION_ID)->first();
+        $decision = DB::table('design_revision_ceo_decisions')->where('revision_id', self::REVISION_ID)->first();
+        self::assertSame($signoff->id, $history['technical_signoff']['record_id']);
+        self::assertSame(self::REVISION_ID, $history['technical_signoff']['revision_id']);
+        self::assertSame(self::OWNER_REVIEWER_ACCOUNT_ID, $history['technical_signoff']['signed_by_customer_account_id']);
+        self::assertSame((int) $signoff->source_business_version, $history['technical_signoff']['source_business_version']);
+        self::assertSame((int) $signoff->result_business_version, $history['technical_signoff']['result_business_version']);
+        self::assertSame($signoff->recorded_at, $history['technical_signoff']['recorded_at']);
+        self::assertSame($decision->id, $history['ceo_decision']['record_id']);
+        self::assertSame(self::REVISION_ID, $history['ceo_decision']['revision_id']);
+        self::assertSame('rejected', $history['ceo_decision']['decision']);
+        self::assertSame('The structural coordination still conflicts with the signed-off revision.', $history['ceo_decision']['reason']);
+        self::assertSame(self::OWNER_CEO_ACCOUNT_ID, $history['ceo_decision']['decided_by_customer_account_id']);
+        self::assertSame(self::OWNER_REVIEWER_ACCOUNT_ID, $history['ceo_decision']['technical_signer_customer_account_id']);
+        self::assertSame((int) $decision->source_business_version, $history['ceo_decision']['source_business_version']);
+        self::assertSame($decision->decided_at, $history['ceo_decision']['decided_at']);
         $notice = DB::table('outbox_messages')
             ->where('event_type', 'workflow.notification.requested')
             ->where('aggregate_id', self::REVISION_ID)

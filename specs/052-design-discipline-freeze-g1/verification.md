@@ -5,6 +5,11 @@
 - Current Design issuance already bound a numbered transmittal to exact revision/FileVersion references, but the issued database row could still be updated or deleted outside the command path. A new persistence guard blocks both mutations after `sent`; Owner receipt and reviewer assignment continue in separate receipt/assignment rows. No freeze, appointment, approval, or review rule changed.
 - The focused Design API regression source now asserts that issue succeeds and subsequent direct snapshot update/delete are denied. API/MySQL tests, migration validation, formatting, and analysis were not run. D-05 remains review pending; Owner acceptance and the previously recorded independent/MySQL evidence gates remain open.
 
+## D-05 / BA-D11 readable decision-history checkpoint — 2026-11-12 (source update; not run)
+
+- The scoped Design revision-history response now reads immutable technical sign-off and CEO decision facts by exact project, drawing, and revision IDs. It exposes signer/decider identities, source/result versions, record IDs, timestamps, decision, and rejection reason; pending reservations return empty history. The localized EN/AR revision page presents those facts inline. No authority, appointment, decision, or external-notification behavior changed.
+- Added API and BFF regression sources plus the OpenAPI shape. Tests, formatter, analyzer, browser, contract validation, and builds were not run by instruction. D-05 remains review pending; the decision history display does not add a CEO queue or send external email. Existing MySQL/concurrency and Owner acceptance gates remain open.
+
 ## Implemented in the local workcopy
 
 - Freeze an exact discipline package as the Owner CEO or appointed Consultant Project Director, with current scoped grant and role checks.

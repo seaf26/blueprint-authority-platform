@@ -5022,6 +5022,26 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
 
   const revisions = [];
   for (const item of body.data.revisions) {
+    const history = item?.decision_history;
+    const validHistoryFact = (fact, kind) => {
+      if (fact === null) return true;
+      if (!fact || typeof fact !== "object" || Array.isArray(fact) ||
+        typeof fact.record_id !== "string" || !UUID_PATTERN.test(fact.record_id) ||
+        fact.revision_id !== item.revision_id ||
+        !Number.isSafeInteger(fact.source_business_version) || fact.source_business_version < 1 ||
+        !Number.isSafeInteger(fact.result_record_version) || fact.result_record_version < 1) return false;
+      if (kind === "signoff") return typeof fact.signed_by_customer_account_id === "string" &&
+        UUID_PATTERN.test(fact.signed_by_customer_account_id) &&
+        Number.isSafeInteger(fact.result_business_version) && fact.result_business_version >= 1 &&
+        typeof fact.recorded_at === "string" && Number.isFinite(Date.parse(fact.recorded_at));
+      return typeof fact.technical_signer_customer_account_id === "string" && UUID_PATTERN.test(fact.technical_signer_customer_account_id) &&
+        typeof fact.decided_by_customer_account_id === "string" && UUID_PATTERN.test(fact.decided_by_customer_account_id) &&
+        fact.technical_signer_customer_account_id !== fact.decided_by_customer_account_id &&
+        ["approved", "rejected"].includes(fact.decision) &&
+        (fact.reason === null || typeof fact.reason === "string") &&
+        (fact.decision !== "rejected" || (typeof fact.reason === "string" && fact.reason.trim().length > 0)) &&
+        typeof fact.decided_at === "string" && Number.isFinite(Date.parse(fact.decided_at));
+    };
     if (
       !item ||
       typeof item !== "object" ||
@@ -5068,6 +5088,11 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
       item.record_version < 1 ||
       !Number.isSafeInteger(item.business_version) ||
       item.business_version < 1 ||
+      !history || typeof history !== "object" || Array.isArray(history) ||
+      !Object.hasOwn(history, "technical_signoff") || !Object.hasOwn(history, "ceo_decision") ||
+      !validHistoryFact(history.technical_signoff, "signoff") ||
+      !validHistoryFact(history.ceo_decision, "decision") ||
+      (history.ceo_decision !== null && (!history.technical_signoff || history.ceo_decision.technical_signer_customer_account_id !== history.technical_signoff.signed_by_customer_account_id)) ||
       typeof item.created_at !== "string" ||
       !Number.isFinite(Date.parse(item.created_at))
     )
@@ -5087,6 +5112,28 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
       canRaiseComment: item.can_raise_comment,
       recordVersion: item.record_version,
       businessVersion: item.business_version,
+      decisionHistory: {
+        technicalSignoff: history.technical_signoff === null ? null : {
+          recordId: history.technical_signoff.record_id,
+          revisionId: history.technical_signoff.revision_id,
+          signedByCustomerAccountId: history.technical_signoff.signed_by_customer_account_id,
+          sourceBusinessVersion: history.technical_signoff.source_business_version,
+          resultBusinessVersion: history.technical_signoff.result_business_version,
+          resultRecordVersion: history.technical_signoff.result_record_version,
+          recordedAt: history.technical_signoff.recorded_at,
+        },
+        ceoDecision: history.ceo_decision === null ? null : {
+          recordId: history.ceo_decision.record_id,
+          revisionId: history.ceo_decision.revision_id,
+          technicalSignerCustomerAccountId: history.ceo_decision.technical_signer_customer_account_id,
+          decidedByCustomerAccountId: history.ceo_decision.decided_by_customer_account_id,
+          decision: history.ceo_decision.decision,
+          reason: history.ceo_decision.reason,
+          sourceBusinessVersion: history.ceo_decision.source_business_version,
+          resultRecordVersion: history.ceo_decision.result_record_version,
+          decidedAt: history.ceo_decision.decided_at,
+        },
+      },
       createdAt: item.created_at,
     });
   }

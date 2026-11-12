@@ -72,9 +72,9 @@ Node binary: `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node` (v22.23.2).
 | BA-D10 AC2 | `APPROVE`: assigned reviewer, exact submitted revision and event attribution; persisted poststate not exercised | D-05 | Partial |
 | BA-D10 AC3 | CEO-decision notification event shape; queue delivery absent | D-05/PL-08 | Partial |
 | BA-D10 AC4 | `APPROVE`: wrong assignment/version and stale command deny | D-05 | Modeled |
-| BA-D11 AC1 | Signed-off exact revision fact; CEO queue/read history absent | D-05 | Partial |
-| BA-D11 AC2 | `APPROVE`: current assigned CEO, prior signoff, distinct actors and exact revision; stamp persistence absent | D-05 | Partial |
-| BA-D11 AC3 | `APPROVE`: nonblank reason and exact revision required; rejection decision retains earlier approval and sign-off refs and requests Consultant revision; delivery/queue/persistence absent | D-05 | Partial |
+| BA-D11 AC1 | Signed-off exact revision fact; current revision-list response now includes scoped immutable technical sign-off and CEO decision facts for readable history. A CEO decision queue remains absent. | D-05 | Source implemented; unverified |
+| BA-D11 AC2 | `APPROVE`: current assigned CEO, prior signoff, distinct actors and exact revision; endpoint now exposes persisted signer/decider IDs, source versions, record IDs and timestamps. Fresh persistence execution remains pending. | D-05 | Source implemented; unverified |
+| BA-D11 AC3 | `APPROVE`: nonblank reason and exact revision required; rejection decision retains earlier signoff and presents the exact rejection reason in localized revision history. Delivery/queue behavior remains absent and no external email is introduced. | D-05 | Source implemented; unverified |
 | BA-D11 AC4 | `APPROVE`: missing signoff, CEO assignment, current grant or distinct signer denies approval/rejection | D-05 | Modeled |
 | BA-D12 AC1–4 | Coordination blocker lifecycle remains outside this slice | D-06 | Uncovered |
 | BA-D13 AC1 | `FREEZE`: complete authoritative register, Approved current drawings, Closed Majors, exact included refs, actor event | D-05/G1 | Modeled |

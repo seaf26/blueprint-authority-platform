@@ -34,6 +34,7 @@ export function formatSiteReportDate(value, locale, timeZone) {
 
 /**
  * @param {{ref:{recordId:string,businessVersion:number},meetingDate:string,meetingType:string,openActions:Array<{ref:{recordId:string,businessVersion:number},title:string,ownerAccountId:string,state:"open",dueDate:string}>}} summary
+ * @returns {{ref:{recordId:string,businessVersion:number},meetingDate:string,meetingType:string,actions:Array<{ref:{recordId:string,businessVersion:number},title:string,ownerAccountId:string,state:"open",dueDate:string,completionEvidenceFileVersionIds:string[],completedAt:null}>}}
  */
 export function createSiteMeetingFallback(summary) {
   return {

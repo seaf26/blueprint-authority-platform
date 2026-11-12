@@ -4,6 +4,7 @@ namespace App\Modules\Design\Services;
 
 use App\Models\User;
 use App\Modules\Design\Repositories\Contracts\DesignCommentRepository;
+use App\Modules\Design\Repositories\Contracts\DesignDecisionRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDisciplineAssignmentRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRevisionRepository;
@@ -19,6 +20,7 @@ final readonly class ListDesignDrawingRevisions
         private DesignDrawingRevisionRepository $revisions,
         private DesignDisciplineAssignmentRepository $assignments,
         private DesignCommentRepository $comments,
+        private DesignDecisionRepository $decisions,
         private CurrentCustomerAuthority $authority,
     ) {}
 
@@ -70,7 +72,13 @@ final readonly class ListDesignDrawingRevisions
         $items = [];
         $supersededBy = [];
         $openReservations = $this->revisions->listOpenReservations($projectId, $drawingId);
-        foreach ($this->revisions->listForDrawing($projectId, $drawingId) as $revision) {
+        $listedRevisions = $this->revisions->listForDrawing($projectId, $drawingId);
+        $decisionHistories = $this->decisions->decisionHistoriesForRevisions(
+            $projectId,
+            $drawingId,
+            array_map(static fn (object $revision): string => $revision->id, $listedRevisions),
+        );
+        foreach ($listedRevisions as $revision) {
             if ($revision->supersedes_revision_id !== null) {
                 $supersededBy[$revision->supersedes_revision_id] = [
                     'revision_id' => $revision->id,
@@ -94,11 +102,12 @@ final readonly class ListDesignDrawingRevisions
                 'can_raise_comment' => false,
                 'record_version' => (int) $reservation->record_version,
                 'business_version' => 1,
+                'decision_history' => ['technical_signoff' => null, 'ceo_decision' => null],
                 'created_at' => CarbonImmutable::parse((string) $reservation->getRawOriginal('reserved_at'))->toIso8601String(),
             ];
         }
 
-        foreach ($this->revisions->listForDrawing($projectId, $drawingId) as $revision) {
+        foreach ($listedRevisions as $revision) {
             $submission = $this->revisions->findSubmissionForRevision($projectId, $drawingId, $revision->id);
             $status = $submission !== null && $revision->status === 'draft' ? 'submitted' : $revision->status;
             $items[] = [
@@ -119,6 +128,7 @@ final readonly class ListDesignDrawingRevisions
                     : CarbonImmutable::parse((string) $revision->getRawOriginal('evidence_uploaded_at'))->toIso8601String(),
                 'record_version' => (int) $revision->record_version,
                 'business_version' => (int) $revision->business_revision,
+                'decision_history' => $decisionHistories[$revision->id] ?? ['technical_signoff' => null, 'ceo_decision' => null],
                 'created_at' => CarbonImmutable::parse((string) $revision->getRawOriginal('recorded_at'))->toIso8601String(),
             ];
         }

@@ -25,6 +25,11 @@ interface DesignDecisionRepository
 
     public function ceoDecisionExists(string $revisionId): bool;
 
+    /** @param list<string> $revisionIds
+     * @return array<string,array{technical_signoff:array<string,mixed>|null,ceo_decision:array<string,mixed>|null}>
+     */
+    public function decisionHistoriesForRevisions(string $projectId, string $drawingId, array $revisionIds): array;
+
     /** @param array<string,mixed> $facts
      * @return array<string,mixed>
      */

@@ -430,7 +430,7 @@ paths:
     get:
       operationId: listPermittedDesignDrawingRevisions
       summary: Read the revision history and pending evidence reservations for one permitted Design drawing.
-      description: Rechecks project access and Design discipline visibility for each request. Returns revision identity, submission time, the current actor's submission capability, and a per-revision comment-raise capability only when the current Owner Technical Reviewer is assigned through a received transmittal and the configured Consultant discipline lead remains authorized. The command rechecks all authority. It does not expose EvidenceRef contents, storage metadata, or file bytes.
+      description: Rechecks project access and Design discipline visibility for each request. Returns revision identity, submission time, the current actor's submission capability, exact technical sign-off and CEO decision history (including a rejection reason), and a per-revision comment-raise capability only when the current Owner Technical Reviewer is assigned through a received transmittal and the configured Consultant discipline lead remains authorized. The command rechecks all authority. It does not expose EvidenceRef contents, storage metadata, or file bytes.
       security:
       - BearerAuth: []
       parameters:
@@ -2360,7 +2360,7 @@ components:
               type: array
               items:
                 type: object
-                required: [revision_id, drawing_id, revision_code, supersedes_revision_id, superseded_by, status, submission_id, submitted_at, can_raise_comment, file_version_id, evidence_uploader_actor_id, evidence_uploaded_at, record_version, business_version, created_at]
+                required: [revision_id, drawing_id, revision_code, supersedes_revision_id, superseded_by, status, submission_id, submitted_at, can_raise_comment, file_version_id, evidence_uploader_actor_id, evidence_uploaded_at, record_version, business_version, decision_history, created_at]
                 properties:
                   revision_id: *id001
                   drawing_id: *id001
@@ -2384,6 +2384,41 @@ components:
                   evidence_uploaded_at: { type: [string, 'null'], format: date-time }
                   record_version: { type: integer, minimum: 1 }
                   business_version: { type: integer, minimum: 1 }
+                  decision_history:
+                    type: object
+                    required: [technical_signoff, ceo_decision]
+                    properties:
+                      technical_signoff:
+                        oneOf:
+                        - type: 'null'
+                        - type: object
+                          required: [record_id, revision_id, signed_by_customer_account_id, source_business_version, result_business_version, result_record_version, recorded_at]
+                          properties:
+                            record_id: *id001
+                            revision_id: *id001
+                            signed_by_customer_account_id: *id001
+                            source_business_version: { type: integer, minimum: 1 }
+                            result_business_version: { type: integer, minimum: 1 }
+                            result_record_version: { type: integer, minimum: 1 }
+                            recorded_at: { type: string, format: date-time }
+                          additionalProperties: false
+                      ceo_decision:
+                        oneOf:
+                        - type: 'null'
+                        - type: object
+                          required: [record_id, revision_id, technical_signer_customer_account_id, decided_by_customer_account_id, decision, reason, source_business_version, result_record_version, decided_at]
+                          properties:
+                            record_id: *id001
+                            revision_id: *id001
+                            technical_signer_customer_account_id: *id001
+                            decided_by_customer_account_id: *id001
+                            decision: { type: string, enum: [approved, rejected] }
+                            reason: { type: [string, 'null'] }
+                            source_business_version: { type: integer, minimum: 1 }
+                            result_record_version: { type: integer, minimum: 1 }
+                            decided_at: { type: string, format: date-time }
+                          additionalProperties: false
+                    additionalProperties: false
                   created_at: { type: string, format: date-time }
                 additionalProperties: false
           additionalProperties: false

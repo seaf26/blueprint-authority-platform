@@ -103,6 +103,59 @@ final readonly class EloquentDesignDecisionRepository implements DesignDecisionR
         return DB::table('design_revision_ceo_decisions')->where('revision_id', $revisionId)->exists();
     }
 
+    public function decisionHistoriesForRevisions(string $projectId, string $drawingId, array $revisionIds): array
+    {
+        $history = [];
+        foreach ($revisionIds as $revisionId) {
+            $history[$revisionId] = ['technical_signoff' => null, 'ceo_decision' => null];
+        }
+        if ($revisionIds === []) {
+            return $history;
+        }
+
+        foreach (DB::table('design_revision_signoffs')
+            ->where('project_id', $projectId)
+            ->where('drawing_id', $drawingId)
+            ->whereIn('revision_id', $revisionIds)
+            ->get([
+                'id', 'revision_id', 'signed_by_customer_account_id', 'source_business_version',
+                'result_business_version', 'result_record_version', 'recorded_at',
+            ]) as $row) {
+            $history[$row->revision_id]['technical_signoff'] = [
+                'record_id' => $row->id,
+                'revision_id' => $row->revision_id,
+                'signed_by_customer_account_id' => $row->signed_by_customer_account_id,
+                'source_business_version' => (int) $row->source_business_version,
+                'result_business_version' => (int) $row->result_business_version,
+                'result_record_version' => (int) $row->result_record_version,
+                'recorded_at' => $row->recorded_at,
+            ];
+        }
+
+        foreach (DB::table('design_revision_ceo_decisions')
+            ->where('project_id', $projectId)
+            ->where('drawing_id', $drawingId)
+            ->whereIn('revision_id', $revisionIds)
+            ->get([
+                'id', 'revision_id', 'technical_signer_customer_account_id', 'decided_by_customer_account_id',
+                'decision', 'reason', 'source_business_version', 'result_record_version', 'decided_at',
+            ]) as $row) {
+            $history[$row->revision_id]['ceo_decision'] = [
+                'record_id' => $row->id,
+                'revision_id' => $row->revision_id,
+                'technical_signer_customer_account_id' => $row->technical_signer_customer_account_id,
+                'decided_by_customer_account_id' => $row->decided_by_customer_account_id,
+                'decision' => $row->decision,
+                'reason' => $row->reason,
+                'source_business_version' => (int) $row->source_business_version,
+                'result_record_version' => (int) $row->result_record_version,
+                'decided_at' => $row->decided_at,
+            ];
+        }
+
+        return $history;
+    }
+
     public function recordSignoff(array $facts): array
     {
         $at = now();

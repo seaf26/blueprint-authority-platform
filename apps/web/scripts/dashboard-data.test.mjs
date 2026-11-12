@@ -4865,6 +4865,7 @@ test("loads only scoped Design revision metadata and drops Evidence details usin
                 can_raise_comment: true,
                 record_version: 2,
                 business_version: 1,
+                decision_history: { technical_signoff: null, ceo_decision: null },
                 created_at: "2026-10-25T09:00:00+03:00",
                 evidence_ref: { checksumSha256: "private" },
                 storage_key: "private",
@@ -4884,6 +4885,7 @@ test("loads only scoped Design revision metadata and drops Evidence details usin
                 can_raise_comment: false,
                 record_version: 1,
                 business_version: 1,
+                decision_history: { technical_signoff: null, ceo_decision: null },
                 created_at: "2026-10-25T10:00:00+03:00",
               },
             ],
@@ -4921,6 +4923,7 @@ test("loads only scoped Design revision metadata and drops Evidence details usin
         canRaiseComment: true,
         recordVersion: 2,
         businessVersion: 1,
+        decisionHistory: { technicalSignoff: null, ceoDecision: null },
         createdAt: "2026-10-25T09:00:00+03:00",
       },
       {
@@ -4937,6 +4940,7 @@ test("loads only scoped Design revision metadata and drops Evidence details usin
         canRaiseComment: false,
         recordVersion: 1,
         businessVersion: 1,
+        decisionHistory: { technicalSignoff: null, ceoDecision: null },
         createdAt: "2026-10-25T10:00:00+03:00",
       },
     ],
@@ -4973,6 +4977,28 @@ test("loads revisions through the CEO decision states without exposing private e
               can_raise_comment: false,
               record_version: 3,
               business_version: 2,
+              decision_history: index === 2 ? {
+                technical_signoff: {
+                  record_id: "00000000-0000-4000-8000-000000000010",
+                  revision_id: `00000000-0000-4000-8000-00000000000${index + 3}`,
+                  signed_by_customer_account_id: "00000000-0000-0000-0000-000000000006",
+                  source_business_version: 1,
+                  result_business_version: 2,
+                  result_record_version: 2,
+                  recorded_at: "2026-10-25T08:30:00Z",
+                },
+                ceo_decision: {
+                  record_id: "00000000-0000-4000-8000-000000000011",
+                  revision_id: `00000000-0000-4000-8000-00000000000${index + 3}`,
+                  technical_signer_customer_account_id: "00000000-0000-0000-0000-000000000006",
+                  decided_by_customer_account_id: "00000000-0000-0000-0000-000000000007",
+                  decision: "rejected",
+                  reason: "Coordination remains unresolved.",
+                  source_business_version: 2,
+                  result_record_version: 3,
+                  decided_at: "2026-10-25T08:45:00Z",
+                },
+              } : { technical_signoff: null, ceo_decision: null },
               created_at: "2026-10-25T09:00:00+03:00",
               storage_key: "must-not-be-returned",
             })),
@@ -4989,6 +5015,8 @@ test("loads revisions through the CEO decision states without exposing private e
     result.revisions.map(({ status }) => status),
     ["pending-ceo-approval", "approved", "rejected"],
   );
+  assert.equal(result.revisions[2].decisionHistory.ceoDecision.reason, "Coordination remains unresolved.");
+  assert.equal(result.revisions[2].decisionHistory.technicalSignoff.signedByCustomerAccountId, "00000000-0000-0000-0000-000000000006");
   assert.equal("storageKey" in result.revisions[0], false);
 });
 
@@ -5019,6 +5047,7 @@ test("projects only a complete immutable Design submission receipt with its exac
             evidence_uploaded_at: "2026-10-25T09:00:00Z",
             record_version: 2,
             business_version: 1,
+            decision_history: { technical_signoff: null, ceo_decision: null },
             created_at: "2026-10-25T08:00:00Z",
           }],
         },
@@ -5043,6 +5072,7 @@ test("projects only a complete immutable Design submission receipt with its exac
     canRaiseComment: false,
     recordVersion: 2,
     businessVersion: 1,
+    decisionHistory: { technicalSignoff: null, ceoDecision: null },
     createdAt: "2026-10-25T08:00:00Z",
   });
 });
@@ -5076,6 +5106,7 @@ test("fails closed when a decided Design revision has no exact evidence version"
                 can_raise_comment: false,
                 record_version: 3,
                 business_version: 2,
+                decision_history: { technical_signoff: null, ceo_decision: null },
                 created_at: "2026-10-25T09:00:00+03:00",
               },
             ],

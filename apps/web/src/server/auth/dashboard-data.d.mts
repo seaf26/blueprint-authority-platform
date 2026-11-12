@@ -1999,6 +1999,10 @@ export type ProjectDesignDrawingRevision = {
   canRaiseComment: boolean;
   recordVersion: number;
   businessVersion: number;
+  decisionHistory: {
+    technicalSignoff: null | { recordId: string; revisionId: string; signedByCustomerAccountId: string; sourceBusinessVersion: number; resultBusinessVersion: number; resultRecordVersion: number; recordedAt: string };
+    ceoDecision: null | { recordId: string; revisionId: string; technicalSignerCustomerAccountId: string; decidedByCustomerAccountId: string; decision: "approved" | "rejected"; reason: string | null; sourceBusinessVersion: number; resultRecordVersion: number; decidedAt: string };
+  };
   createdAt: string;
 };
 

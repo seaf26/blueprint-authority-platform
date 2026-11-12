@@ -24,9 +24,9 @@
 
 ## Existing behavior and demonstrated gaps
 
-`DesignDecisionService` and `EloquentDesignDecisionRepository` already persist one sign-off and one CEO decision per exact revision, preserve the sign-off during a rejection, advance the revision status/version through the current workflow, and write audit/outbox records. `EloquentApprovedDesignRevisionReader` rechecks the exact approved revision, CEO decision, and immutable evidence before a downstream consumer may use it. The current revision list correctly exposes only the currently authoritative revision status and versions.
+`DesignDecisionService` and `EloquentDesignDecisionRepository` already persist one sign-off and one CEO decision per exact revision, preserve the sign-off during a rejection, advance the revision status/version through the current workflow, and write audit/outbox records. `EloquentApprovedDesignRevisionReader` rechecks the exact approved revision, CEO decision, and immutable evidence before a downstream consumer may use it. Before this checkpoint, the revision list exposed current status and versions but omitted the persisted decision history and rejection reason.
 
-The accepted OpenAPI `DesignRevisionListEnvelope` explicitly permits only revision identity, current status, evidence metadata, versions, and creation time. It does not define decision-history entries, actor/reason visibility, a decision-history endpoint, a history export, or an authorization audience for those fields. Adding any of those would invent history semantics and violate the closed response schema.
+The revision response now defines a limited decision-history object alongside each exact revision. It is visible only through the existing project and Design-discipline scoped revision read, and includes immutable technical sign-off and CEO decision record IDs, actors, source/result versions, timestamps, decision, and the recorded rejection reason. Open reservations return null facts. The BFF validates and maps the closed shape; the existing revision page renders it in English and Arabic. No history export, extra endpoint, pagination, delivery, or queue is added. The endpoint's existing Design visibility check remains the audience boundary; command authority is unchanged and is rechecked for every write.
 
 The Owner Reviewer and distinct Owner CEO accounts and grants are seeded. The remaining local-preview gap was that the CEO role existed in localized copy and the seeder but was missing from the server-side preview-login allowlist and shared TypeScript role union, so the browser could not submit that role. The code now includes it in both; the authenticated browser workflow remains part of bulk verification.
 
@@ -44,14 +44,19 @@ Per the owner's current batch instruction, no seed command, test, lint, static a
 1. Source/API checks for the exact local-only environment/database/host/password gates, idempotent controlled preview account/grant updates, and refusal of conflicting identities.
 2. The Design sign-off and CEO lifecycle with exact current version, current grants, active assignment, open-Major blocking, rejection reason, signer/CEO separation, idempotent retry, audit, and outbox checks against MySQL.
 3. An authenticated English and Arabic walkthrough through each supported preview role, including denied/no-assignment, sign-off, approval, rejection, stale, and inaccessible states. No credentials are to be logged in verification evidence.
-4. Current revision-list/OpenAPI closed-shape validation to ensure no decision-history fields, storage fields, or bytes were introduced accidentally.
+4. Current revision-list/OpenAPI closed-shape validation to ensure only the documented decision-history fields are exposed and no storage fields or bytes are introduced.
 5. Freeze/readiness and downstream approved-revision handoff verification after the Design decision sequence is available.
 
 ## Unresolved decisions and boundaries
 
-- Define a separately approved decision-history read contract before exposing sign-off/CEO actor, reason, chronology, or historical version details to any user. That contract must choose the authorized audience, fields, ordering, redaction, pagination/retention, and whether rejected/approved records can be exported.
+- Verify that the existing project and Design-discipline read scope is appropriate for viewing signer/decider identities and rejection reasons. No broader authorization or export permission is implied by this checkpoint.
 - No decision-history PDF/export, legal signature, notification delivery, SLA/queue policy, transmittal assignment bypass, freeze/unfreeze rule, Tender publication behavior, or API business workflow is added here.
-- D-05 remains open pending the deferred MySQL/bilingual verification, the unresolved history-read decision, complete freeze/readiness evidence, and Owner review.
+- D-05 remains open pending the deferred MySQL/bilingual verification, complete freeze/readiness evidence, and Owner review.
+
+## 2026-11-12 scoped decision-history read checkpoint
+
+- The existing revision-list API now joins immutable sign-off and CEO decision facts by project, drawing, and exact revision scope. The localized history row shows recorded actors, versions, timestamps, record identifiers, decision, and rejection reason; the BFF fails closed on malformed/inconsistent history.
+- Added API/BFF regression sources and the OpenAPI schema. No tests, formatting, static analysis, typecheck, build, contract validation, or browser walkthrough were run for this source checkpoint. No action policy, appointment rule, distinct-actor check, external email, freeze, Tender read, or history export changed. D-05 remains open.
 
 ## 2026-11-09 implementation checkpoint
 

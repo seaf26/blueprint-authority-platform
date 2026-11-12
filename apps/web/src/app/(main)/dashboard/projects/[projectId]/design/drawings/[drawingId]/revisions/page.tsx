@@ -181,10 +181,37 @@ function RevisionListContent({
                   {revision.supersededBy ? <p className="text-muted-foreground mt-1 text-xs">{copy.supersededBy}: <Link className="underline" href={`#revision-${revision.supersededBy.revisionId}`}>{revision.supersededBy.revisionCode}</Link></p> : null}
                 </td>
                 <td className="py-3 pe-4">
-                  <div className="space-y-1">
+                  <div className="space-y-2">
                     <Badge variant="secondary">{statusLabel}</Badge>
                     {revision.submittedAt ? (
                       <p className="text-muted-foreground text-xs">{copy.submittedAt}: {formatDateTime(revision.submittedAt)}</p>
+                    ) : null}
+                    {revision.decisionHistory.technicalSignoff || revision.decisionHistory.ceoDecision ? (
+                      <details className="text-xs">
+                        <summary className="cursor-pointer">{copy.decisionHistory}</summary>
+                        <div className="mt-2 grid gap-2" dir="auto">
+                          {revision.decisionHistory.technicalSignoff ? (
+                            <div className="grid gap-1">
+                              <span className="font-medium">{copy.technicalSignoff}</span>
+                              <span>{copy.sourceBusinessVersion}: {revision.decisionHistory.technicalSignoff.sourceBusinessVersion}</span>
+                              <span>{copy.resultBusinessVersion}: {revision.decisionHistory.technicalSignoff.resultBusinessVersion}</span>
+                              <span>{copy.signedBy}: <code dir="ltr">{revision.decisionHistory.technicalSignoff.signedByCustomerAccountId}</code></span>
+                              <span>{copy.record}: <code dir="ltr">{revision.decisionHistory.technicalSignoff.recordId}</code></span>
+                              <span>{copy.recordedAt}: {formatDateTime(revision.decisionHistory.technicalSignoff.recordedAt)}</span>
+                            </div>
+                          ) : null}
+                          {revision.decisionHistory.ceoDecision ? (
+                            <div className="grid gap-1">
+                              <span className="font-medium">{copy.ceoDecision}: {revision.decisionHistory.ceoDecision.decision === "approved" ? copy.approved : copy.rejected}</span>
+                              <span>{copy.sourceBusinessVersion}: {revision.decisionHistory.ceoDecision.sourceBusinessVersion}</span>
+                              <span>{copy.decidedBy}: <code dir="ltr">{revision.decisionHistory.ceoDecision.decidedByCustomerAccountId}</code></span>
+                              <span>{copy.record}: <code dir="ltr">{revision.decisionHistory.ceoDecision.recordId}</code></span>
+                              <span>{copy.decidedAt}: {formatDateTime(revision.decisionHistory.ceoDecision.decidedAt)}</span>
+                              {revision.decisionHistory.ceoDecision.reason ? <span>{copy.rejectionReason}: <span dir="auto">{revision.decisionHistory.ceoDecision.reason}</span></span> : null}
+                            </div>
+                          ) : null}
+                        </div>
+                      </details>
                     ) : null}
                   </div>
                 </td>
