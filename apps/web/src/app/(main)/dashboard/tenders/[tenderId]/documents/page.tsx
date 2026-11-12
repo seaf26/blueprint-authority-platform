@@ -117,7 +117,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
           locale={locale}
           timeZone={timeZone}
           status={notifications?.status === "ready" ? "ready" : notifications?.status === "inaccessible" ? "inaccessible" : "unavailable"}
-          initialItems={notifications?.status === "ready" ? notifications.items.filter((item) => item.code === "tender-addendum-issued") : []}
+          initialItems={notifications?.status === "ready" ? notifications.items : []}
           allowedCodes={TENDER_ADDENDUM_NOTICE_CODES}
           copy={dashboardMessages[locale].workspace.design.transmittalReviewPage}
         />

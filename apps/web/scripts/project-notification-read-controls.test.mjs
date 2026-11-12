@@ -11,6 +11,7 @@ const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
 const programmeCopy = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/programme/programme-copy.ts", import.meta.url);
 const tenderStatus = new URL("../src/app/(main)/dashboard/tenders/[tenderId]/status/page.tsx", import.meta.url);
 const tenderDocuments = new URL("../src/app/(main)/dashboard/tenders/[tenderId]/documents/page.tsx", import.meta.url);
+const notificationContract = new URL("../../../contracts/openapi/phases/design.yaml", import.meta.url);
 
 test("project notification commands enforce same-origin CSRF and use exact project-scoped paths", async () => {
   const [single, all] = await Promise.all([readFile(singleRoute, "utf8"), readFile(allRoute, "utf8")]);
@@ -57,7 +58,7 @@ test("Design notification read actions wait for confirmed results and include En
 
 test("project notification live stream is bounded, private, current-session, and validates module event targets", async () => {
   const streamRoute = new URL("../src/app/api/projects/[projectId]/notifications/stream/route.ts", import.meta.url);
-  const [routeSource, apiSource, bffSource, panelSource, programmePanelSource, tenderStatusSource, tenderDocumentsSource] = await Promise.all([
+  const [routeSource, apiSource, bffSource, panelSource, programmePanelSource, tenderStatusSource, tenderDocumentsSource, contractSource] = await Promise.all([
     readFile(streamRoute, "utf8"),
     readFile(new URL("../../api/app/Modules/ProjectNotifications/Http/Controllers/StreamProjectNotificationsController.php", import.meta.url), "utf8"),
     readFile(bff, "utf8"),
@@ -65,6 +66,7 @@ test("project notification live stream is bounded, private, current-session, and
     readFile(programmePanel, "utf8"),
     readFile(tenderStatus, "utf8"),
     readFile(tenderDocuments, "utf8"),
+    readFile(notificationContract, "utf8"),
   ]);
   assert.match(apiSource, /notifications->list\(\$user, \$projectId\)/);
   assert.match(apiSource, /for \(\$tick = 0; \$tick < 25; \$tick\+\+\)/);
@@ -87,7 +89,11 @@ test("project notification live stream is bounded, private, current-session, and
   assert.match(tenderStatusSource, /allowedCodes=\{TENDER_NOTICE_CODES\}/);
   assert.match(tenderDocumentsSource, /projectNotifications\(handle, result\.package\.projectId\)/);
   assert.match(tenderDocumentsSource, /allowedCodes=\{TENDER_ADDENDUM_NOTICE_CODES\}/);
+  assert.match(tenderDocumentsSource, /initialItems=\{notifications\?\.status === "ready" \? notifications\.items : \[\]\}/);
   assert.match(tenderDocumentsSource, /id=\{`clarification-\$\{item\.id\}`\}/);
+  assert.match(contractSource, /code: \{ const: tender-bid-deadline-extended \}[\s\S]*?pattern: '\^\/dashboard\/tenders\/\[0-9a-f-\]\{36\}\/status\$'/);
+  assert.match(contractSource, /code: \{ const: tender-addendum-issued \}[\s\S]*?pattern: '\^\/dashboard\/tenders\/\[0-9a-f-\]\{36\}\/documents\$'/);
+  assert.match(contractSource, /code: \{ const: tender-clarification-answered \}[\s\S]*?pattern: '\^\/dashboard\/tenders\/\[0-9a-f-\]\{36\}\/documents#clarification-\[0-9a-f-\]\{36\}\$'/);
   assert.match(panelSource, /paymentQuantityReviewedNotice/);
   assert.match(panelSource, /payments#ipc-claim-/);
   assert.match(programmePanelSource, /new EventSource\(`/);

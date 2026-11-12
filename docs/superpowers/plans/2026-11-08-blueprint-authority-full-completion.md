@@ -1,5 +1,14 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — Tender notice review fixes
+
+An independent source review identified two gaps in Tender notices. The documents
+page now passes the full initial notification snapshot to the shared panel, which
+filters to the page's allowed addendum and clarification codes. OpenAPI now
+constrains each Tender notification code to its exact status or documents target.
+Regression source covers both behaviors. Bulk tests and browser verification
+remain deferred until the coding pass is complete; task status remains open.
+
 ## Coding checkpoint — 2026-11-12 — Payment IPC quantity decision notices
 
 The QS certification transaction now records an in-app project notification to

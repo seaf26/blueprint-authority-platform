@@ -3203,6 +3203,31 @@ components:
         readAt: { type: [string, 'null'], format: date-time }
         occurredAt: { type: string, format: date-time }
       additionalProperties: false
+      allOf:
+        - if:
+            properties:
+              code: { const: tender-bid-deadline-extended }
+            required: [code]
+          then:
+            properties:
+              targetPath:
+                pattern: '^/dashboard/tenders/[0-9a-f-]{36}/status$'
+        - if:
+            properties:
+              code: { const: tender-addendum-issued }
+            required: [code]
+          then:
+            properties:
+              targetPath:
+                pattern: '^/dashboard/tenders/[0-9a-f-]{36}/documents$'
+        - if:
+            properties:
+              code: { const: tender-clarification-answered }
+            required: [code]
+          then:
+            properties:
+              targetPath:
+                pattern: '^/dashboard/tenders/[0-9a-f-]{36}/documents#clarification-[0-9a-f-]{36}$'
     DesignTransmittalReceiptInboxEnvelope:
       type: object
       required: [data, meta]
