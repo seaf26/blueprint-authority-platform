@@ -5046,6 +5046,7 @@ test("fails closed when immutable Design decision history breaks version continu
   for (const mutate of [
     (history) => { history.ceo_decision.source_business_version = 3; },
     (history) => { history.ceo_decision.result_record_version = 2; },
+    (history) => { history.ceo_decision.result_record_version = 4; },
   ]) {
     const history = structuredClone(baseHistory);
     mutate(history);
