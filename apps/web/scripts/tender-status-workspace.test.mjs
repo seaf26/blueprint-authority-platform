@@ -26,6 +26,9 @@ test("Tender status workspace is localized, role-shaped, and supports RTL locale
   assert.match(page, /workspace\.bidStatus === "no-bid" \? copy\.noBid : copy\.notSubmitted/);
   assert.match(locale, /notSubmitted: "Not submitted yet"/);
   assert.match(locale, /notSubmitted: "لم يتم التقديم بعد"/);
+  assert.match(locale, /noPendingItems: "No clarifications or addendum acknowledgements are waiting\."/);
+  assert.match(locale, /noPendingItems: "لا توجد استفسارات أو إقرارات ملاحق بانتظار الإجراء\."/);
+  assert.match(page, /workspace\.pendingItems\.length \? workspace\.pendingItems\.map\([\s\S]*?copy\.noPendingItems/);
   assert.match(page, /mySealedTenderBid\(handle, tenderId\)/);
   assert.match(page, /ownBid\.bid\.receipt\.serverReceivedAt/);
   assert.match(locale, /receiptTime: "Server receipt time"/);

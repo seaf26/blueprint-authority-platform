@@ -122,7 +122,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
                   <div><p className="font-medium">{copy[item.kind]}</p><p className="text-muted-foreground mt-1 text-sm">{copy.accountable}: <bdi dir="auto">{item.accountableParty}</bdi></p></div>
                   <div className="text-end text-sm"><p>{interpolate(copy.age, { minutes: formatNumber(item.ageMinutes, locale) })}</p><bdi className="text-muted-foreground text-xs" dir="ltr">{item.recordId}</bdi></div>
                 </div>
-              )) : <p className="text-muted-foreground text-sm">—</p>}
+              )) : <p className="text-muted-foreground text-sm">{copy.noPendingItems}</p>}
             </CardContent>
           </Card>
         </>

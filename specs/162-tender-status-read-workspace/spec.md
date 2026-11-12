@@ -46,6 +46,7 @@ The Contractor projection uses three states for its own package version: `submit
 - Contractor status no longer labels a bid as “no bid” while the effective submission window is open. The read service derives `not-submitted` versus `no-bid` from the package close state and latest effective bid deadline; a submitted receipt remains `submitted`.
 - Synchronized the enum and timing description in Tender OpenAPI, JSON Schema, the synthetic projection validator, strict web parser/types, and localized status UI. English and Arabic now distinguish “not submitted yet” from the final no-bid state.
 - Regression sources cover pre-deadline, post-deadline, exact-deadline contract projection, deadline extension, API projection, strict BFF parsing, and localized display. No tests or validators have been run; include them in the coordinated bulk pass. T-07 remains open pending full verification and review.
+- The Owner's empty pending-items section now has an explicit EN/AR message when no clarification response or addendum acknowledgement is outstanding; a deferred source assertion protects the rendering.
 
 ## Dependencies and data
 

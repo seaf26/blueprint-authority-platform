@@ -2123,3 +2123,9 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Brief:** make the existing scheduled-time gate understandable to an appointed attendee before check-in opens. Owned files: opening readiness page, dashboard EN/AR copy, existing opening localization regression source, spec 171, and this plan.
 - **Implemented:** an appointed committee member who has not checked in now sees localized guidance before the scheduled opening time. The page uses existing scoped `readiness.timeReached`; check-in visibility, API requests, authorization, attendance, and official-opening boundaries are unchanged.
 - **Verification:** regression source assertions were added. No tests, lint, typecheck, build, browser walkthrough, or diff checks were run; include this in the deferred Tender/Web bulk pass. T-05/W-05 remain open.
+
+## T-07/W-05 Owner pending-items empty state — 2026-11-12
+
+- **Gap:** the Owner status page rendered an em dash when no clarifications or addendum acknowledgements were outstanding, leaving the empty state unexplained.
+- **Implemented:** replaced the dash with localized English/Arabic copy and added a source regression assertion. Status projection, pending-item data, authority, and sealed-finance behavior are unchanged.
+- **Verification:** tests, lint, typecheck, build, and browser walkthrough remain deferred to the coordinated Tender/Web pass. T-07/W-05 remain open.
