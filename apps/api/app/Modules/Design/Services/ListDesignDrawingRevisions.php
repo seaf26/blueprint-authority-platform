@@ -68,11 +68,23 @@ final readonly class ListDesignDrawingRevisions
             );
 
         $items = [];
-        foreach ($this->revisions->listOpenReservations($projectId, $drawingId) as $reservation) {
+        $supersededBy = [];
+        $openReservations = $this->revisions->listOpenReservations($projectId, $drawingId);
+        foreach ($this->revisions->listForDrawing($projectId, $drawingId) as $revision) {
+            if ($revision->supersedes_revision_id !== null) {
+                $supersededBy[$revision->supersedes_revision_id] = [
+                    'revision_id' => $revision->id,
+                    'revision_code' => $revision->revision_code,
+                ];
+            }
+        }
+        foreach ($openReservations as $reservation) {
             $items[] = [
                 'revision_id' => $reservation->id,
                 'drawing_id' => $reservation->drawing_id,
                 'revision_code' => $reservation->revision_code,
+                'supersedes_revision_id' => $reservation->supersedes_revision_id,
+                'superseded_by' => null,
                 'status' => 'awaiting_evidence',
                 'file_version_id' => null,
                 'evidence_uploader_actor_id' => null,
@@ -93,6 +105,8 @@ final readonly class ListDesignDrawingRevisions
                 'revision_id' => $revision->id,
                 'drawing_id' => $revision->drawing_id,
                 'revision_code' => $revision->revision_code,
+                'supersedes_revision_id' => $revision->supersedes_revision_id,
+                'superseded_by' => $supersededBy[$revision->id] ?? null,
                 'status' => $status,
                 'submission_id' => $submission['id'] ?? null,
                 'submitted_at' => $submission['submitted_at'] ?? null,

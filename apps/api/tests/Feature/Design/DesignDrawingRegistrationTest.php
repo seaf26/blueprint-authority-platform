@@ -450,6 +450,104 @@ final class DesignDrawingRegistrationTest extends TestCase
         self::assertSame('consultant-discipline-engineer', $attachEvent['attribution']['roleReference']);
     }
 
+    public function test_resubmission_retains_an_explicit_supersession_link_in_revision_history(): void
+    {
+        $user = $this->createDesignGrant();
+        $this->createAppointment();
+        $this->createDisciplineAssignment();
+        Passport::actingAs($user);
+
+        $drawingId = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings', $this->payload())
+            ->assertCreated()->json('data.id');
+        $firstRevisionId = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000041',
+            'revision_code' => 'A',
+        ])->assertCreated()->json('data.revision_id');
+        $firstEvidence = $this->revisionEvidenceRow('19000000-0000-0000-0000-000000000041', $firstRevisionId);
+        $firstEvidence['id'] = 'file-version:design-revision-041';
+        $firstEvidence['file_id'] = '19000000-0000-0000-0000-000000000141';
+        $firstEvidence['object_version_id'] = 'object.design.revision.041';
+        DB::table('controlled_file_versions')->insert($firstEvidence);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions/'.$firstRevisionId.'/commands/attach-evidence', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000042',
+            'file_version_id' => '19000000-0000-0000-0000-000000000041',
+        ])->assertCreated();
+
+        $secondRevisionId = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000043',
+            'revision_code' => 'B',
+            'supersedes_revision_id' => $firstRevisionId,
+        ])->assertCreated()->assertJsonPath('data.supersedes_revision_id', $firstRevisionId)->json('data.revision_id');
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000043',
+            'revision_code' => 'B',
+            'supersedes_revision_id' => $firstRevisionId,
+        ])->assertOk()->assertJsonPath('data.revision_id', $secondRevisionId)->assertJsonPath('data.supersedes_revision_id', $firstRevisionId);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000043',
+            'revision_code' => 'B',
+        ])->assertConflict()->assertJsonPath('error.code', 'COMMAND_ID_REUSED');
+        $secondEvidence = $this->revisionEvidenceRow('19000000-0000-0000-0000-000000000042', $secondRevisionId);
+        $secondEvidence['id'] = 'file-version:design-revision-042';
+        $secondEvidence['file_id'] = '19000000-0000-0000-0000-000000000142';
+        $secondEvidence['object_version_id'] = 'object.design.revision.042';
+        DB::table('controlled_file_versions')->insert($secondEvidence);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions/'.$secondRevisionId.'/commands/attach-evidence', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000044',
+            'file_version_id' => '19000000-0000-0000-0000-000000000042',
+        ])->assertCreated()->assertJsonPath('data.supersedes_revision_id', $firstRevisionId);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions/'.$secondRevisionId.'/commands/attach-evidence', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000044',
+            'file_version_id' => '19000000-0000-0000-0000-000000000042',
+        ])->assertOk()->assertJsonPath('data.supersedes_revision_id', $firstRevisionId);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000043',
+            'revision_code' => 'B',
+            'supersedes_revision_id' => $firstRevisionId,
+        ])->assertOk()->assertJsonPath('data.revision_id', $secondRevisionId)->assertJsonPath('data.supersedes_revision_id', $firstRevisionId);
+
+        $otherDrawingId = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings', $this->payload([
+            'command_id' => 'a0000000-0000-0000-0000-000000000046',
+            'drawing_number' => 'ARC-102',
+        ]))->assertCreated()->json('data.id');
+        $foreignRevisionId = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$otherDrawingId.'/revisions', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000047',
+            'revision_code' => 'A',
+        ])->assertCreated()->json('data.revision_id');
+        $foreignEvidence = $this->revisionEvidenceRow('19000000-0000-0000-0000-000000000043', $foreignRevisionId);
+        $foreignEvidence['id'] = 'file-version:design-revision-043';
+        $foreignEvidence['file_id'] = '19000000-0000-0000-0000-000000000143';
+        $foreignEvidence['object_version_id'] = 'object.design.revision.043';
+        DB::table('controlled_file_versions')->insert($foreignEvidence);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$otherDrawingId.'/revisions/'.$foreignRevisionId.'/commands/attach-evidence', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000048',
+            'file_version_id' => '19000000-0000-0000-0000-000000000043',
+        ])->assertCreated();
+
+        $auditCount = DB::table('design_audits')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+        $reservationCount = DB::table('design_revision_reservations')->count();
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000049',
+            'revision_code' => 'C',
+            'supersedes_revision_id' => $foreignRevisionId,
+        ])->assertConflict()->assertJsonPath('error.code', 'REVISION_ALREADY_SUPERSEDED');
+        $this->assertSame($auditCount, DB::table('design_audits')->count());
+        $this->assertSame($outboxCount, DB::table('outbox_messages')->count());
+        $this->assertSame($reservationCount, DB::table('design_revision_reservations')->count());
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000045',
+            'revision_code' => 'C',
+            'supersedes_revision_id' => $firstRevisionId,
+        ])->assertConflict()->assertJsonPath('error.code', 'REVISION_ALREADY_SUPERSEDED');
+
+        $history = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions')->assertOk()->json('data.revisions');
+        $historyById = collect($history)->keyBy('revision_id');
+        self::assertSame($secondRevisionId, $historyById[$firstRevisionId]['superseded_by']['revision_id']);
+        self::assertSame($firstRevisionId, $historyById[$secondRevisionId]['supersedes_revision_id']);
+    }
+
     public function test_assigned_consultant_can_upload_a_private_exact_file_version_with_safe_idempotent_retry(): void
     {
         $user = $this->createDesignGrant();

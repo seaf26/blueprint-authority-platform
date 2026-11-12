@@ -133,7 +133,7 @@ function RevisionListContent({
   if (result.revisions.length === 0) {
     return (
       <div className="space-y-4">
-        <RevisionReservationForm projectId={result.projectId} drawingId={result.drawingId} locale={locale} copy={copy.revisionReservation} />
+        <RevisionReservationForm projectId={result.projectId} drawingId={result.drawingId} revisions={result.revisions} locale={locale} copy={copy.revisionReservation} />
         <div className="rounded-lg border border-dashed p-8 text-center">
           <p className="font-medium">{copy.noRevisions}</p>
           <p className="text-muted-foreground mt-1 text-sm">{copy.reserveHint}</p>
@@ -144,7 +144,7 @@ function RevisionListContent({
 
   return (
     <div className="space-y-4">
-      <RevisionReservationForm projectId={result.projectId} drawingId={result.drawingId} locale={locale} copy={copy.revisionReservation} />
+      <RevisionReservationForm projectId={result.projectId} drawingId={result.drawingId} revisions={result.revisions} locale={locale} copy={copy.revisionReservation} />
       <DesignRevisionComparison projectId={result.projectId} drawingId={result.drawingId} revisions={result.revisions} locale={locale} />
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -174,8 +174,12 @@ function RevisionListContent({
             }[revision.status] ?? copy.unknown;
 
             return (
-              <tr className="border-b last:border-0" key={revision.revisionId}>
-                <td className="py-3 pe-4 font-medium" dir="auto">{revision.revisionCode}</td>
+              <tr id={`revision-${revision.revisionId}`} className="border-b last:border-0" key={revision.revisionId}>
+                <td className="py-3 pe-4 font-medium" dir="auto">
+                  {revision.revisionCode}
+                  {revision.supersedesRevisionId ? <p className="text-muted-foreground mt-1 text-xs">{copy.supersedesRevision}: <Link className="underline" href={`#revision-${revision.supersedesRevisionId}`}>{result.revisions.find((candidate) => candidate.revisionId === revision.supersedesRevisionId)?.revisionCode ?? revision.supersedesRevisionId}</Link></p> : null}
+                  {revision.supersededBy ? <p className="text-muted-foreground mt-1 text-xs">{copy.supersededBy}: <Link className="underline" href={`#revision-${revision.supersededBy.revisionId}`}>{revision.supersededBy.revisionCode}</Link></p> : null}
+                </td>
                 <td className="py-3 pe-4">
                   <div className="space-y-1">
                     <Badge variant="secondary">{statusLabel}</Badge>

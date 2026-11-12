@@ -14,6 +14,7 @@ function responseFor(result: { status: string; [key: string]: unknown }) {
     inaccessible: 404,
     duplicate: 409,
     frozen: 409,
+    superseded: 409,
     conflict: 409,
     invalid: 422,
     unavailable: 502,
@@ -46,9 +47,10 @@ export async function POST(request: Request, { params }: RouteContext) {
   }
   const input = body as Record<string, unknown>;
   if (
-    Object.keys(input).some((key) => key !== "command_id" && key !== "revision_code") ||
+    Object.keys(input).some((key) => key !== "command_id" && key !== "revision_code" && key !== "supersedes_revision_id") ||
     typeof input.command_id !== "string" || !UUID.test(input.command_id) ||
-    typeof input.revision_code !== "string" || input.revision_code.length > 64 || !/\S/.test(input.revision_code)
+    typeof input.revision_code !== "string" || input.revision_code.length > 64 || !/\S/.test(input.revision_code) ||
+    !(input.supersedes_revision_id === undefined || input.supersedes_revision_id === null || (typeof input.supersedes_revision_id === "string" && UUID.test(input.supersedes_revision_id)))
   ) {
     return NextResponse.json({ status: "invalid" }, { status: 422 });
   }
@@ -58,5 +60,6 @@ export async function POST(request: Request, { params }: RouteContext) {
     drawingId,
     commandId: input.command_id,
     revisionCode: input.revision_code,
+    supersedesRevisionId: input.supersedes_revision_id as string | null | undefined,
   }));
 }

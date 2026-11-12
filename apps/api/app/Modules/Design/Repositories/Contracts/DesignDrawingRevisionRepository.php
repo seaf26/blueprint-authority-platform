@@ -12,6 +12,8 @@ interface DesignDrawingRevisionRepository
 
     public function findReservationForUpdate(string $drawingId, string $normalizedCode): ?DesignRevisionReservation;
 
+    public function lockUnsupersededRevisionForDrawing(string $projectId, string $drawingId, string $revisionId, ?string $exceptReservationId = null): bool;
+
     public function findReservationByIdForUpdate(string $revisionId, string $drawingId): ?DesignRevisionReservation;
 
     public function findReservationById(string $revisionId, string $drawingId): ?DesignRevisionReservation;

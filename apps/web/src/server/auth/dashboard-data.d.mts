@@ -1988,6 +1988,8 @@ export function submitDesignDisciplineUnfreeze(
 export type ProjectDesignDrawingRevision = {
   revisionId: string;
   revisionCode: string;
+  supersedesRevisionId: string | null;
+  supersededBy: { revisionId: string; revisionCode: string } | null;
   status: "awaiting_evidence" | "draft" | "submitted" | "pending-ceo-approval" | "approved" | "rejected" | "frozen";
   fileVersionId: string | null;
   evidenceUploaderActorId: string | null;
@@ -2175,10 +2177,11 @@ export type DesignRevisionReservationInput = {
   drawingId: string;
   commandId: string;
   revisionCode: string;
+  supersedesRevisionId?: string | null;
 };
 
 export type DesignRevisionReservationResult =
-  | { status: "created" | "replayed"; revisionId: string; revisionCode: string; recordVersion: number }
+  | { status: "created" | "replayed"; revisionId: string; revisionCode: string; supersedesRevisionId: string | null; recordVersion: number }
   | {
       status:
         | "unauthenticated"
@@ -2186,6 +2189,7 @@ export type DesignRevisionReservationResult =
         | "inaccessible"
         | "duplicate"
         | "frozen"
+        | "superseded"
         | "conflict"
         | "invalid"
         | "unavailable";

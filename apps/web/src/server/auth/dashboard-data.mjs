@@ -5055,6 +5055,9 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
         item.submitted_at === null ||
         (typeof item.submitted_at === "string" && Number.isFinite(Date.parse(item.submitted_at)))
       ) ||
+      !(item.supersedes_revision_id === null || (typeof item.supersedes_revision_id === "string" && UUID_PATTERN.test(item.supersedes_revision_id))) ||
+      !(item.superseded_by === null || (item.superseded_by && typeof item.superseded_by === "object" && !Array.isArray(item.superseded_by) && typeof item.superseded_by.revision_id === "string" && UUID_PATTERN.test(item.superseded_by.revision_id) && item.superseded_by.revision_id !== item.revision_id && typeof item.superseded_by.revision_code === "string" && item.superseded_by.revision_code.trim().length > 0 && item.superseded_by.revision_code.length <= 64)) ||
+      (item.supersedes_revision_id !== null && item.supersedes_revision_id === item.revision_id) ||
       (item.submission_id === null) !== (item.submitted_at === null) ||
       typeof item.can_raise_comment !== "boolean" ||
       (item.status === "submitted" && item.submission_id === null) ||
@@ -5073,6 +5076,8 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
     revisions.push({
       revisionId: item.revision_id,
       revisionCode: item.revision_code,
+      supersedesRevisionId: item.supersedes_revision_id,
+      supersededBy: item.superseded_by === null ? null : { revisionId: item.superseded_by.revision_id, revisionCode: item.superseded_by.revision_code },
       status: item.status,
       fileVersionId: item.file_version_id,
       evidenceUploaderActorId: item.evidence_uploader_actor_id,
@@ -5084,6 +5089,19 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
       businessVersion: item.business_version,
       createdAt: item.created_at,
     });
+  }
+
+  const byRevisionId = new Map(revisions.map((revision) => [revision.revisionId, revision]));
+  for (const revision of revisions) {
+    if (revision.supersedesRevisionId !== null) {
+      const predecessor = byRevisionId.get(revision.supersedesRevisionId);
+      if (!predecessor || (predecessor.supersededBy !== null && predecessor.supersededBy.revisionId !== revision.revisionId) ||
+        (revision.status !== "awaiting_evidence" && predecessor.supersededBy?.revisionId !== revision.revisionId)) return null;
+    }
+    if (revision.supersededBy !== null) {
+      const successor = byRevisionId.get(revision.supersededBy.revisionId);
+      if (!successor || successor.supersedesRevisionId !== revision.revisionId) return null;
+    }
   }
 
   return { projectId, drawingId, canSubmit: body.data.can_submit, revisions };
@@ -5130,6 +5148,7 @@ async function decodeDesignRevisionReservation(response, input) {
     try {
       const code = (await response.json())?.error?.code;
       if (code === "REVISION_CODE_ALREADY_EXISTS") return { status: "duplicate" };
+      if (code === "REVISION_ALREADY_SUPERSEDED") return { status: "superseded" };
       if (code === "DISCIPLINE_FROZEN") return { status: "frozen" };
       return { status: "conflict" };
     } catch {
@@ -5146,6 +5165,8 @@ async function decodeDesignRevisionReservation(response, input) {
       !UUID_PATTERN.test(item.revision_id) ||
       item.drawing_id !== input.drawingId ||
       item.revision_code.trim().toUpperCase() !== input.revisionCode.trim().toUpperCase() ||
+      !(item.supersedes_revision_id === null || (typeof item.supersedes_revision_id === "string" && UUID_PATTERN.test(item.supersedes_revision_id))) ||
+      (item.supersedes_revision_id?.toLowerCase() ?? null) !== (input.supersedesRevisionId?.toLowerCase() ?? null) ||
       item.status !== "awaiting_evidence" ||
       !Number.isSafeInteger(item.record_version) ||
       item.record_version < 1 ||
@@ -5157,6 +5178,7 @@ async function decodeDesignRevisionReservation(response, input) {
       status: response.status === 200 ? "replayed" : "created",
       revisionId: item.revision_id,
       revisionCode: item.revision_code,
+      supersedesRevisionId: item.supersedes_revision_id,
       recordVersion: item.record_version,
     };
   } catch {
@@ -5167,7 +5189,7 @@ async function decodeDesignRevisionReservation(response, input) {
 /**
  * @param {string|null|undefined} sessionHandle
  * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestReserve:(accessToken:string,input:object)=>Promise<Response>,now?:()=>number}} dependencies
- * @param {{projectId:string,drawingId:string,commandId:string,revisionCode:string}} input
+ * @param {{projectId:string,drawingId:string,commandId:string,revisionCode:string,supersedesRevisionId?:string|null}} input
  */
 export async function submitDesignRevisionReservation(sessionHandle, dependencies, input) {
   if (
@@ -5176,7 +5198,8 @@ export async function submitDesignRevisionReservation(sessionHandle, dependencie
     ) ||
     typeof input?.revisionCode !== "string" ||
     input.revisionCode.trim().length < 1 ||
-    input.revisionCode.trim().length > 64
+    input.revisionCode.trim().length > 64 ||
+    !(input?.supersedesRevisionId === undefined || input.supersedesRevisionId === null || (typeof input.supersedesRevisionId === "string" && UUID_PATTERN.test(input.supersedesRevisionId)))
   )
     return { status: "invalid" };
 

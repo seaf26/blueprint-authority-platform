@@ -49,4 +49,9 @@ final readonly class DesignDrawingRevisionOutcome
     {
         return new self('frozen');
     }
+
+    public static function superseded(): self
+    {
+        return new self('superseded');
+    }
 }

@@ -2658,7 +2658,7 @@ export async function projectDesignDrawingRevisions(handle: string, projectId: s
 
 export async function reserveProjectDesignRevision(
   handle: string,
-  input: { projectId: string; drawingId: string; commandId: string; revisionCode: string },
+  input: { projectId: string; drawingId: string; commandId: string; revisionCode: string; supersedesRevisionId?: string | null },
 ) {
   return submitDesignRevisionReservation(
     handle,
@@ -2681,7 +2681,7 @@ export async function reserveProjectDesignRevision(
               Authorization: `Bearer ${accessToken}`,
               "Content-Type": "application/json",
             },
-            body: JSON.stringify({ command_id: reservation.commandId, revision_code: reservation.revisionCode.trim() }),
+            body: JSON.stringify({ command_id: reservation.commandId, revision_code: reservation.revisionCode.trim(), supersedes_revision_id: reservation.supersedesRevisionId ?? null }),
           },
         ),
     },

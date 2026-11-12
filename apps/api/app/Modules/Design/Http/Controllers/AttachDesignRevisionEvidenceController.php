@@ -35,6 +35,7 @@ final class AttachDesignRevisionEvidenceController extends Controller
             'replayed' => $this->record($outcome, 200),
             'retry-conflict' => $this->error('COMMAND_ID_REUSED', 'The command ID was already used with different input.', 409),
             'frozen' => $this->error('DISCIPLINE_FROZEN', 'Evidence cannot be attached after the discipline is frozen.', 409),
+            'superseded' => $this->error('REVISION_ALREADY_SUPERSEDED', 'The selected predecessor is already superseded or reserved for supersession.', 409),
             'forbidden' => $this->error('DISCIPLINE_ASSIGNMENT_REQUIRED', 'An active assignment to this project discipline is required.', 403),
             'evidence-unavailable' => $this->error('EVIDENCE_VERSION_NOT_FOUND', 'The exact evidence version is unavailable or inaccessible.', 404),
             default => $this->error('REVISION_NOT_FOUND', 'The project, drawing, or revision reservation is unavailable or inaccessible.', 404),

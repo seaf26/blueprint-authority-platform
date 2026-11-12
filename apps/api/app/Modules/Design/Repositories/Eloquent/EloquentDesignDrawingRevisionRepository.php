@@ -22,9 +22,12 @@ final readonly class EloquentDesignDrawingRevisionRepository implements DesignDr
                     'revision_id' => $reservation->id,
                     'drawing_id' => $reservation->drawing_id,
                     'revision_code' => $reservation->revision_code,
+                    'supersedes_revision_id' => $reservation->supersedes_revision_id,
                     // A command replay is the original reservation result, even after the aggregate advances.
                     'status' => 'awaiting_evidence',
                     'record_version' => 1,
+                    'evidence_uploader_actor_id' => null,
+                    'evidence_uploaded_at' => null,
                 ],
             ];
         }
@@ -48,6 +51,27 @@ final readonly class EloquentDesignDrawingRevisionRepository implements DesignDr
             ->where('revision_code_normalized', $normalizedCode)
             ->lockForUpdate()
             ->first();
+    }
+
+    public function lockUnsupersededRevisionForDrawing(string $projectId, string $drawingId, string $revisionId, ?string $exceptReservationId = null): bool
+    {
+        $revision = DesignDrawingRevision::query()
+            ->whereKey($revisionId)
+            ->where('project_id', $projectId)
+            ->where('drawing_id', $drawingId)
+            ->lockForUpdate()
+            ->first();
+        if ($revision === null) {
+            return false;
+        }
+
+        $hasSuccessor = DesignDrawingRevision::query()->where('supersedes_revision_id', $revisionId)->exists();
+        $reservation = DesignRevisionReservation::query()->where('supersedes_revision_id', $revisionId)->where('status', 'reserved');
+        if ($exceptReservationId !== null) {
+            $reservation->where('id', '!=', $exceptReservationId);
+        }
+
+        return ! $hasSuccessor && ! $reservation->exists();
     }
 
     public function findReservationByIdForUpdate(string $revisionId, string $drawingId): ?DesignRevisionReservation
@@ -331,6 +355,7 @@ final readonly class EloquentDesignDrawingRevisionRepository implements DesignDr
             'revision_id' => $revision->id,
             'drawing_id' => $revision->drawing_id,
             'revision_code' => $revision->revision_code,
+            'supersedes_revision_id' => $revision->supersedes_revision_id,
             'status' => $revision->status,
             'file_version_id' => $revision->file_version_id,
             'evidence_ref' => $revision->evidence_ref,

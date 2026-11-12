@@ -14,11 +14,12 @@ final class ReserveDesignDrawingRevisionController extends Controller
 {
     public function __invoke(Request $request, string $projectId, string $drawingId, DesignDrawingRevisionService $service): JsonResponse
     {
-        $allowedKeys = ['command_id', 'revision_code'];
+        $allowedKeys = ['command_id', 'revision_code', 'supersedes_revision_id'];
         $unknownKeys = array_diff(array_keys($request->all()), $allowedKeys);
         $input = $request->validate([
             'command_id' => ['required', 'uuid'],
             'revision_code' => ['required', 'string', 'min:1', 'max:64', 'regex:/\S/'],
+            'supersedes_revision_id' => ['sometimes', 'nullable', 'uuid'],
         ]);
         if ($unknownKeys !== []) {
             return $this->error('INVALID_REQUEST', 'Unknown request fields are not accepted.', 422);
@@ -39,6 +40,7 @@ final class ReserveDesignDrawingRevisionController extends Controller
             'retry-conflict' => $this->error('COMMAND_ID_REUSED', 'The command ID was already used with different input.', 409),
             'forbidden' => $this->error('DISCIPLINE_ASSIGNMENT_REQUIRED', 'An active assignment to this project discipline is required.', 403),
             'frozen' => $this->error('DISCIPLINE_FROZEN', 'A frozen discipline cannot accept new revisions.', 409),
+            'superseded' => $this->error('REVISION_ALREADY_SUPERSEDED', 'The selected predecessor is already superseded or reserved for supersession.', 409),
             default => $this->error('PROJECT_NOT_FOUND', 'The project or drawing is unavailable or inaccessible.', 404),
         };
     }

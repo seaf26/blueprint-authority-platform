@@ -36,7 +36,7 @@ final readonly class DesignDrawingRevisionService
         private UploadScopedEvidenceFileVersion $fileUploads,
     ) {}
 
-    /** @param array{command_id: string, revision_code: string} $input */
+    /** @param array{command_id: string, revision_code: string, supersedes_revision_id?: ?string} $input */
     public function reserve(User $user, string $projectId, string $drawingId, array $input): DesignDrawingRevisionOutcome
     {
         $drawing = $this->drawings->findForProject($projectId, $drawingId);
@@ -54,7 +54,12 @@ final readonly class DesignDrawingRevisionService
 
         $code = trim($input['revision_code']);
         $normalizedCode = mb_strtoupper($code);
-        $fingerprint = $this->fingerprint(['projectId' => $projectId, 'drawingId' => $drawingId, 'revisionCode' => $normalizedCode]);
+        $supersedesRevisionId = isset($input['supersedes_revision_id']) ? strtolower($input['supersedes_revision_id']) : null;
+        $fingerprintFacts = ['projectId' => $projectId, 'drawingId' => $drawingId, 'revisionCode' => $normalizedCode];
+        if ($supersedesRevisionId !== null) {
+            $fingerprintFacts['supersedesRevisionId'] = $supersedesRevisionId;
+        }
+        $fingerprint = $this->fingerprint($fingerprintFacts);
 
         try {
             return DB::transaction(function () use ($user, $account, $role, $projectId, $drawing, $input, $code, $normalizedCode, $fingerprint): DesignDrawingRevisionOutcome {
@@ -73,12 +78,18 @@ final readonly class DesignDrawingRevisionService
                     return DesignDrawingRevisionOutcome::frozen();
                 }
 
+                $id = (string) Str::uuid();
+                if ($supersedesRevisionId !== null
+                    && ($supersedesRevisionId === $id
+                        || ! $this->revisions->lockUnsupersededRevisionForDrawing($projectId, $drawing->id, $supersedesRevisionId))) {
+                    return DesignDrawingRevisionOutcome::superseded();
+                }
+
                 $duplicate = $this->revisions->findReservationForUpdate($drawing->id, $normalizedCode);
                 if ($duplicate !== null) {
                     return DesignDrawingRevisionOutcome::duplicate($this->reservationResult($duplicate));
                 }
 
-                $id = (string) Str::uuid();
                 $reservation = $this->revisions->reserve([
                     'id' => $id,
                     'project_id' => $projectId,
@@ -86,6 +97,7 @@ final readonly class DesignDrawingRevisionService
                     'discipline' => $drawing->discipline,
                     'revision_code' => $code,
                     'revision_code_normalized' => $normalizedCode,
+                    'supersedes_revision_id' => $supersedesRevisionId,
                     'reserved_by_customer_account_id' => $account->id,
                     'command_id' => $input['command_id'],
                     'command_fingerprint' => $fingerprint,
@@ -96,7 +108,11 @@ final readonly class DesignDrawingRevisionService
                 $result = $this->reservationResult($reservation);
                 $this->revisions->recordChange($this->changeFacts(
                     'design.revision.reserve', $id, $projectId, $account->id, $account->company_id, $role,
-                    $input['command_id'], 1, [], ['revision_code' => $code, 'status' => 'awaiting_evidence'],
+                    $input['command_id'], 1, [], [
+                        'revision_code' => $code,
+                        'status' => 'awaiting_evidence',
+                        'supersedes_revision_id' => $supersedesRevisionId,
+                    ],
                 ));
 
                 return DesignDrawingRevisionOutcome::created($result);
@@ -112,6 +128,10 @@ final readonly class DesignDrawingRevisionService
                 return hash_equals($retry['command_fingerprint'], $fingerprint)
                     ? DesignDrawingRevisionOutcome::replayed($retry['record'])
                     : DesignDrawingRevisionOutcome::retryConflict();
+            }
+            if ($supersedesRevisionId !== null
+                && ! $this->revisions->lockUnsupersededRevisionForDrawing($projectId, $drawing->id, $supersedesRevisionId)) {
+                return DesignDrawingRevisionOutcome::superseded();
             }
             $duplicate = $this->revisions->findReservationForUpdate($drawing->id, $normalizedCode);
             if ($duplicate !== null) {
@@ -266,6 +286,11 @@ final readonly class DesignDrawingRevisionService
                     return DesignDrawingRevisionOutcome::evidenceUnavailable();
                 }
 
+                if ($reservation->supersedes_revision_id !== null
+                    && ! $this->revisions->lockUnsupersededRevisionForDrawing($projectId, $drawing->id, $reservation->supersedes_revision_id, $reservation->id)) {
+                    return DesignDrawingRevisionOutcome::superseded();
+                }
+
                 $revision = $this->revisions->createRevision([
                     'id' => $reservation->id,
                     'project_id' => $projectId,
@@ -273,6 +298,7 @@ final readonly class DesignDrawingRevisionService
                     'discipline' => $drawing->discipline,
                     'revision_code' => $reservation->revision_code,
                     'revision_code_normalized' => $reservation->revision_code_normalized,
+                    'supersedes_revision_id' => $reservation->supersedes_revision_id,
                     'file_version_id' => $fileVersion->id,
                     'evidence_ref' => $evidenceRef,
                     'recorded_by_customer_account_id' => $account->id,
@@ -306,6 +332,11 @@ final readonly class DesignDrawingRevisionService
                 return hash_equals($retry['command_fingerprint'], $fingerprint)
                     ? DesignDrawingRevisionOutcome::replayed($retry['record'])
                     : DesignDrawingRevisionOutcome::retryConflict();
+            }
+            $reservation = $this->revisions->findReservationById($revisionId, $drawingId);
+            if ($reservation?->supersedes_revision_id !== null
+                && ! $this->revisions->lockUnsupersededRevisionForDrawing($projectId, $drawing->id, $reservation->supersedes_revision_id, $reservation->id)) {
+                return DesignDrawingRevisionOutcome::superseded();
             }
             throw $exception;
         }
@@ -354,6 +385,7 @@ final readonly class DesignDrawingRevisionService
             'revision_id' => $reservation->id,
             'drawing_id' => $reservation->drawing_id,
             'revision_code' => $reservation->revision_code,
+            'supersedes_revision_id' => $reservation->supersedes_revision_id,
             'status' => $reservation->status === 'consumed' ? 'draft' : 'awaiting_evidence',
             'record_version' => (int) $reservation->record_version,
             'evidence_uploader_actor_id' => null,
@@ -368,6 +400,7 @@ final readonly class DesignDrawingRevisionService
             'revision_id' => $revision->id,
             'drawing_id' => $revision->drawing_id,
             'revision_code' => $revision->revision_code,
+            'supersedes_revision_id' => $revision->supersedes_revision_id,
             'status' => $revision->status,
             'file_version_id' => $revision->file_version_id,
             'evidence_uploader_actor_id' => $revision->evidence_uploader_actor_id,

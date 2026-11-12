@@ -452,7 +452,7 @@ paths:
     post:
       operationId: reserveDesignDrawingRevision
       summary: Reserve a revision identity before exact evidence is attached.
-      description: Candidate provider-neutral command. Requires the current design.revision.upload grant, matching active Design appointment, and active assignment for the drawing discipline. Revision codes are normalized case-insensitively. The reservation is resumable and contains no file bytes or storage locator.
+      description: Candidate provider-neutral command. Requires the current design.revision.upload grant, matching active Design appointment, and active assignment for the drawing discipline. Revision codes are normalized case-insensitively. An optional supersedes_revision_id explicitly links this revision to an earlier revision of the same project drawing; it cannot self-reference and the server rejects a missing, out-of-scope, already superseded, or pending predecessor. The reservation is resumable and contains no file bytes or storage locator.
       security:
       - BearerAuth: []
       parameters:
@@ -521,7 +521,7 @@ paths:
     post:
       operationId: attachExactDesignRevisionEvidence
       summary: Bind one exact immutable Evidence FileVersion to its reserved Design revision.
-      description: Requires current revision upload authority and an active reservation. Accepts only the exact FileVersion owned by this reservation ID and project, uploaded by the active consultant company. It does not upload or deliver file bytes.
+      description: Requires current revision upload authority and an active reservation. Accepts only the exact FileVersion owned by this reservation ID and project, uploaded by the active consultant company. It commits the reservation's optional predecessor link on the immutable revision row after rechecking the predecessor is still available. It does not upload or deliver file bytes.
       security:
       - BearerAuth: []
       parameters:
@@ -2284,6 +2284,7 @@ components:
       properties:
         command_id: { type: string, format: uuid }
         revision_code: { type: string, minLength: 1, maxLength: 64, pattern: '\\S' }
+        supersedes_revision_id: { type: [string, 'null'], format: uuid }
       additionalProperties: false
     AttachDesignRevisionEvidenceWire:
       type: object
@@ -2298,11 +2299,12 @@ components:
       properties:
         data:
           type: object
-          required: [revision_id, drawing_id, revision_code, status, record_version, evidence_uploader_actor_id, evidence_uploaded_at]
+          required: [revision_id, drawing_id, revision_code, supersedes_revision_id, status, record_version, evidence_uploader_actor_id, evidence_uploaded_at]
           properties:
             revision_id: { type: string, format: uuid }
             drawing_id: { type: string, format: uuid }
             revision_code: { type: string, minLength: 1, maxLength: 64 }
+            supersedes_revision_id: { type: [string, 'null'], format: uuid }
             status: { type: string, enum: [awaiting_evidence, draft, submitted, pending-ceo-approval, approved, rejected, frozen] }
             record_version: { type: integer, minimum: 1 }
             business_revision: { type: integer, minimum: 1 }
@@ -2358,11 +2360,21 @@ components:
               type: array
               items:
                 type: object
-                required: [revision_id, drawing_id, revision_code, status, submission_id, submitted_at, can_raise_comment, file_version_id, evidence_uploader_actor_id, evidence_uploaded_at, record_version, business_version, created_at]
+                required: [revision_id, drawing_id, revision_code, supersedes_revision_id, superseded_by, status, submission_id, submitted_at, can_raise_comment, file_version_id, evidence_uploader_actor_id, evidence_uploaded_at, record_version, business_version, created_at]
                 properties:
                   revision_id: *id001
                   drawing_id: *id001
                   revision_code: { type: string, minLength: 1, maxLength: 64 }
+                  supersedes_revision_id: { type: [string, 'null'], format: uuid }
+                  superseded_by:
+                    oneOf:
+                    - type: 'null'
+                    - type: object
+                      required: [revision_id, revision_code]
+                      properties:
+                        revision_id: *id001
+                        revision_code: { type: string, minLength: 1, maxLength: 64 }
+                      additionalProperties: false
                   status: { type: string, enum: [awaiting_evidence, draft, submitted, pending-ceo-approval, approved, rejected, frozen] }
                   submission_id: { type: [string, 'null'], format: uuid }
                   submitted_at: { type: [string, 'null'], format: date-time }

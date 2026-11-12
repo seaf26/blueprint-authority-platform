@@ -27,6 +27,7 @@ function messageForStatus(status: string, copy: Copy): string {
   if (status === "inaccessible") return copy.inaccessible;
   if (status === "duplicate") return copy.duplicate;
   if (status === "frozen") return copy.frozen;
+  if (status === "superseded") return copy.superseded;
   if (status === "conflict") return copy.conflict;
   if (status === "invalid") return copy.invalid;
   return copy.unavailable;
@@ -35,11 +36,13 @@ function messageForStatus(status: string, copy: Copy): string {
 export function RevisionReservationForm({
   projectId,
   drawingId,
+  revisions,
   locale,
   copy,
 }: {
   projectId: string;
   drawingId: string;
+  revisions: { revisionId: string; revisionCode: string; status: string; supersededBy: { revisionId: string; revisionCode: string } | null }[];
   locale: DashboardLocale;
   copy: Copy;
 }) {
@@ -49,11 +52,18 @@ export function RevisionReservationForm({
   const commandId = useRef<string | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const reservedPredecessorIds = new Set(
+    revisions
+      .filter((revision) => revision.status === "awaiting_evidence")
+      .map((revision) => revision.supersedesRevisionId)
+      .filter((revisionId): revisionId is string => revisionId !== null),
+  );
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formElement = event.currentTarget;
     const value = new FormData(formElement).get("revision_code");
+    const supersedesValue = new FormData(formElement).get("supersedes_revision_id");
     if (typeof value !== "string" || !value.trim() || value.length > 64) {
       setMessage(copy.invalid);
       return;
@@ -77,7 +87,7 @@ export function RevisionReservationForm({
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-          body: JSON.stringify({ command_id: currentCommandId, revision_code: value }),
+          body: JSON.stringify({ command_id: currentCommandId, revision_code: value, supersedes_revision_id: typeof supersedesValue === "string" && supersedesValue ? supersedesValue : null }),
         },
       );
       const result = await response.json();
@@ -126,6 +136,17 @@ export function RevisionReservationForm({
             disabled={pending}
           />
         </label>
+        {revisions.some((revision) => revision.status !== "awaiting_evidence" && revision.supersededBy === null && !reservedPredecessorIds.has(revision.revisionId)) ? (
+          <label className="grid min-w-52 gap-1 text-sm" htmlFor={`design-revision-supersedes-${drawingId}`}>
+            {copy.supersedesRevision}
+            <select id={`design-revision-supersedes-${drawingId}`} name="supersedes_revision_id" defaultValue="" disabled={pending} className="bg-background h-10 rounded-md border px-3 font-normal">
+              <option value="">{copy.noSupersededRevision}</option>
+              {revisions.filter((revision) => revision.status !== "awaiting_evidence" && revision.supersededBy === null && !reservedPredecessorIds.has(revision.revisionId)).map((revision) => (
+                <option value={revision.revisionId} key={revision.revisionId}>{revision.revisionCode}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <Button type="submit" disabled={pending}>{pending ? copy.submitting : copy.submit}</Button>
         {hasUnsavedChanges ? <p role="status" className="text-muted-foreground text-sm">{copy.unsavedChanges}</p> : null}
         {message ? <p role="status" aria-live="polite" className="text-muted-foreground text-sm">{message}</p> : null}
