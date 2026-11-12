@@ -143,6 +143,7 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
   const contractId = search.get("contractId") ?? "";
   const projectId = search.get("projectId") ?? "";
   const copy = dashboardMessages[locale].siteCommandCenter;
+  const formatCount = (count: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(count);
   const systemNoticeTitles: Record<string, string> = {
     "site-grade-outcome-recorded": copy.siteGradeOutcomeNoticeTitle,
     "site-inspection-sla-breach-recorded": copy.siteInspectionSlaBreachNoticeTitle,
@@ -658,10 +659,10 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
               </p>
             </div>
             <div className="flex flex-col items-end gap-1">
-              <Badge variant={inbox.unreadCount > 0 ? "default" : "secondary"}>{inbox.unreadCount}</Badge>
+              <Badge variant={inbox.unreadCount > 0 ? "default" : "secondary"}>{formatCount(inbox.unreadCount)}</Badge>
               {inbox.unreadCount > 0 ? (
                 <span className="text-muted-foreground text-xs">
-                  {copy.unreadNotifications.replace("{count}", String(inbox.unreadCount))}
+                  {copy.unreadNotifications.replace("{count}", formatCount(inbox.unreadCount))}
                 </span>
               ) : null}
             </div>

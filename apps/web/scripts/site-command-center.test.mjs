@@ -206,6 +206,8 @@ test("mounts a localized contract-scoped command center above the existing linke
   assert.match(source, /"site-inspection-sla-breach-recorded"\s*:\s*copy\.siteInspectionSlaBreachNoticeTitle/);
   assert.match(page, /<SiteCommandCenter locale=\{locale\} timeZone=\{timeZone\}\s*\/>/);
   assert.match(source, /new Intl\.NumberFormat\(locale === "ar" \? "ar-EG" : "en-GB"\)\.format\(card\.count\)/);
+  assert.match(source, /const formatCount = \(count: number\) => new Intl\.NumberFormat\(locale === "ar" \? "ar-EG" : "en-GB"\)\.format\(count\)/);
+  assert.match(source, /formatCount\(inbox\.unreadCount\)/);
   assert.match(projectPage, /dashboard\/site\?contractId=.*projectId=/);
   assert.match(projectPage, /nav\.siteCommandCenter/);
   assert.match(page, /id="site-inspection-queue"/);
