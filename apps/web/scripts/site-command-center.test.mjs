@@ -179,6 +179,12 @@ test("mounts a localized contract-scoped command center above the existing linke
   assert.match(source, /notification-category-filter/);
   assert.match(source, /commands:read-all/);
   assert.match(source, /notification-preferences/);
+  assert.match(source, /variant=\{muted \? "secondary" : "outline"\}/);
+  assert.match(source, /aria-label=\{`\$\{categoryLabel\}: \$\{muted \? copy\.notificationMuted : copy\.notificationEnabled\}`\}/);
+  assert.match(locale, /notificationMuted: "Muted"/);
+  assert.match(locale, /notificationEnabled: "On"/);
+  assert.match(locale, /notificationMuted: "مكتومة"/);
+  assert.match(locale, /notificationEnabled: "مفعّلة"/);
   assert.match(source, /reconcileNotificationMutation/);
   assert.equal((source.match(/reconcileNotificationMutation\(/g) ?? []).length, 3);
   assert.match(source, /if \(notification\.readAt\) return;[\s\S]{0,250}if \(!csrf\) return;[\s\S]{0,100}setInbox/);

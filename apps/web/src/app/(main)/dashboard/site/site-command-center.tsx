@@ -698,40 +698,46 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
               {copy.markAllNotificationsRead}
             </Button>
             <span className="text-muted-foreground text-xs">{copy.notificationPreferences}</span>
-            {(["assigned", "returned", "approved", "overdue"] as const).map((category) => (
-              <Button
-                key={category}
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-pressed={inbox.mutedCategories.includes(category)}
-                onClick={() => {
-                  const mutedCategories = inbox.mutedCategories.includes(category)
-                    ? inbox.mutedCategories.filter((value) => value !== category)
-                    : [...inbox.mutedCategories, category];
-                  const csrf = csrfToken();
-                  if (!csrf) return;
-                  setInbox((current) => ({ ...current, mutedCategories }));
-                  reconcileNotificationMutation(
-                    fetch(`/api/contracts/${encodeURIComponent(contractId)}/notification-preferences`, {
-                      method: "PUT",
-                      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-                      body: JSON.stringify({ mutedCategories }),
-                    }),
-                  );
-                }}
-              >
-                {
-                  copy[
-                    `alert${category[0].toUpperCase()}${category.slice(1)}` as
-                      | "alertAssigned"
-                      | "alertReturned"
-                      | "alertApproved"
-                      | "alertOverdue"
-                  ]
-                }
-              </Button>
-            ))}
+            {(["assigned", "returned", "approved", "overdue"] as const).map((category) => {
+              const muted = inbox.mutedCategories.includes(category);
+              const categoryLabel = copy[
+                `alert${category[0].toUpperCase()}${category.slice(1)}` as
+                  | "alertAssigned"
+                  | "alertReturned"
+                  | "alertApproved"
+                  | "alertOverdue"
+              ];
+              return (
+                <Button
+                  key={category}
+                  type="button"
+                  variant={muted ? "secondary" : "outline"}
+                  size="sm"
+                  aria-pressed={muted}
+                  aria-label={`${categoryLabel}: ${muted ? copy.notificationMuted : copy.notificationEnabled}`}
+                  onClick={() => {
+                    const mutedCategories = muted
+                      ? inbox.mutedCategories.filter((value) => value !== category)
+                      : [...inbox.mutedCategories, category];
+                    const csrf = csrfToken();
+                    if (!csrf) return;
+                    setInbox((current) => ({ ...current, mutedCategories }));
+                    reconcileNotificationMutation(
+                      fetch(`/api/contracts/${encodeURIComponent(contractId)}/notification-preferences`, {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+                        body: JSON.stringify({ mutedCategories }),
+                      }),
+                    );
+                  }}
+                >
+                  {categoryLabel}
+                  <span aria-hidden="true" className="ms-1 text-xs text-muted-foreground">
+                    {muted ? copy.notificationMuted : copy.notificationEnabled}
+                  </span>
+                </Button>
+              );
+            })}
           </div>
           {inbox.status === "loading" ? (
             <p role="status" className="text-muted-foreground text-sm">

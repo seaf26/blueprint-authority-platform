@@ -1,5 +1,9 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — Site notification preference state
+
+Site notification category controls now visibly distinguish muted from enabled categories in EN/AR, in addition to their existing `aria-pressed` state. The current preference API, persistence, and inbox filtering behavior are unchanged. Updated the command-center regression source. No tests or browser walkthrough were run; PL-16/W-05 remain open for bulk verification and role acceptance.
+
 ## Coding checkpoint — 2026-11-12 — Qualified Tender preview landing
 
 The local `qualified-contractor` preview sign-in now opens the deterministic Tender status page directly, so a tester sees the synthetic technical-bid receipt without first navigating the registration list. The ordinary Contractor shortcut still opens Browse Tenders, and the seeded awaiting-review registration remains available for qualification review. Updated the preview-login regression source. No tests or browser walkthrough were run; T-04/W-05 remain open for the coordinated verification pass.
