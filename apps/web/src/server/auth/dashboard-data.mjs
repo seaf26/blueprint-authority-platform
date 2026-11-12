@@ -992,24 +992,16 @@ export async function loadCurrentAccessGrants(sessionHandle, dependencies) {
 
 function parseManageableScopedGrant(item) {
   const rawScope = item?.scope;
-  const validScope = rawScope?.kind === "company"
-    ? hasExactKeys(rawScope, ["kind", "company_id"])
-    : rawScope?.kind === "project"
-      ? hasExactKeys(rawScope, ["kind", "project_id"])
-      : rawScope?.kind === "tender"
-        ? hasExactKeys(rawScope, ["kind", "project_id", "tender_id"])
-        : rawScope?.kind === "contract"
-          ? hasExactKeys(rawScope, ["kind", "project_id", "contract_id"])
-          : false;
-  const scope = validScope && rawScope.kind === "company"
-    ? { kind: "company", companyId: rawScope.company_id, projectId: null, tenderId: null, contractId: null }
-    : validScope && rawScope.kind === "project"
-      ? { kind: "project", companyId: null, projectId: rawScope.project_id, tenderId: null, contractId: null }
-      : validScope && rawScope.kind === "tender"
-        ? { kind: "tender", companyId: null, projectId: rawScope.project_id, tenderId: rawScope.tender_id, contractId: null }
-        : validScope && rawScope.kind === "contract"
-          ? { kind: "contract", companyId: null, projectId: rawScope.project_id, tenderId: null, contractId: rawScope.contract_id }
-          : null;
+  let scope = null;
+  if (rawScope?.kind === "company" && hasExactKeys(rawScope, ["kind", "company_id"])) {
+    scope = { kind: "company", companyId: rawScope.company_id, projectId: null, tenderId: null, contractId: null };
+  } else if (rawScope?.kind === "project" && hasExactKeys(rawScope, ["kind", "project_id"])) {
+    scope = { kind: "project", companyId: null, projectId: rawScope.project_id, tenderId: null, contractId: null };
+  } else if (rawScope?.kind === "tender" && hasExactKeys(rawScope, ["kind", "project_id", "tender_id"])) {
+    scope = { kind: "tender", companyId: null, projectId: rawScope.project_id, tenderId: rawScope.tender_id, contractId: null };
+  } else if (rawScope?.kind === "contract" && hasExactKeys(rawScope, ["kind", "project_id", "contract_id"])) {
+    scope = { kind: "contract", companyId: null, projectId: rawScope.project_id, tenderId: null, contractId: rawScope.contract_id };
+  }
   const effectiveFrom = typeof item?.effective_from === "string" ? Date.parse(item.effective_from) : Number.NaN;
   const effectiveUntil = typeof item?.effective_until === "string" ? Date.parse(item.effective_until) : Number.NaN;
   if (

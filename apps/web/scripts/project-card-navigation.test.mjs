@@ -7,9 +7,9 @@ const projectOverview = new URL("../src/app/(main)/dashboard/projects/[projectId
 
 test("each permitted project card links its title and action to the scoped project overview", async () => {
   const source = await readFile(projectList, "utf8");
-  const destination = "`/dashboard/projects/${encodeURIComponent(project.id)}${scopeQuery}`";
+  const destinationCount = source.match(/`\/dashboard\/projects\/\$\{encodeURIComponent\(project\.id\)\}\$\{scopeQuery\}`/g)?.length ?? 0;
 
-  assert.equal(source.split(destination).length - 1, 2);
+  assert.equal(destinationCount, 2);
   assert.match(source, /<Link[\s\S]*?href=\{`\/dashboard\/projects\/\$\{encodeURIComponent\(project\.id\)\}\$\{scopeQuery\}`\}[\s\S]*?>\s*\{project\.label\}/);
   assert.match(source, /<Button asChild size="sm" variant="outline">\s*<Link href=\{`\/dashboard\/projects\/\$\{encodeURIComponent\(project\.id\)\}\$\{scopeQuery\}`\}>\s*\{copy\.open\}/);
   assert.match(source, /<summary className="text-muted-foreground w-fit cursor-pointer">\{copy\.projectIdentifier\}<\/summary>/);

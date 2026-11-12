@@ -63,7 +63,7 @@ const component = loadTypescript(componentPath, {
   },
   "@/lib/i18n/dashboard-locale": locale,
   "@/lib/hooks/use-unsaved-dashboard-navigation": {
-    useUnsavedDashboardNavigation: () => ({ hasUnsavedChanges: false, markDirty: () => {}, clearDirty: () => {} }),
+    useUnsavedDashboardNavigation: () => ({ hasUnsavedChanges: false, markDirty: () => undefined, clearDirty: () => undefined }),
   },
   "./private-file-preview": {
     TenderIssuedFilePreview: ({ copy, fileVersionId, tenderId }) =>

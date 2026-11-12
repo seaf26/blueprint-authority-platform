@@ -43,7 +43,7 @@ const sharedMocks = {
   "@/components/ui/input": { Input: nativeElement("input") },
   "@/components/ui/textarea": { Textarea: nativeElement("textarea") },
   "@/lib/hooks/use-unsaved-dashboard-navigation": {
-    useUnsavedDashboardNavigation: () => ({ hasUnsavedChanges: false, markDirty: () => {}, clearDirty: () => {} }),
+    useUnsavedDashboardNavigation: () => ({ hasUnsavedChanges: false, markDirty: () => undefined, clearDirty: () => undefined }),
   },
 };
 

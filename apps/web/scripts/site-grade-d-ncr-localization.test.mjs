@@ -50,7 +50,7 @@ const sharedMocks = {
   },
   "@/lib/i18n/project-time-zone-note": { ProjectTimeZoneNote: () => null },
   "@/lib/hooks/use-unsaved-dashboard-navigation": {
-    useUnsavedDashboardNavigation: () => ({ hasUnsavedChanges: false, markDirty: () => {}, clearDirty: () => {} }),
+    useUnsavedDashboardNavigation: () => ({ hasUnsavedChanges: false, markDirty: () => undefined, clearDirty: () => undefined }),
   },
 };
 
