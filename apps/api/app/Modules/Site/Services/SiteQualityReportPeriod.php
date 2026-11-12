@@ -26,7 +26,7 @@ final readonly class SiteQualityReportPeriod
             return null;
         }
 
-        if ($from === false || $to === false
+        if ($from === null || $to === null
             || $from->format('Y-m-d') !== $fromDate
             || $to->format('Y-m-d') !== $toDate
             || $to->lessThan($from)

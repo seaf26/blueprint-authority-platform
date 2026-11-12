@@ -12,6 +12,8 @@ Use GitHub `dev` as the shared testing branch while implementation continues. Pu
 
 **T-03 addendum replay checkpoint — 2026-11-12:** API analysis of run `43137304301` identified uncaptured `$companyId` and `$actorId` references in `TenderAddendumService::publicationReplayIsIntact`'s audit-filter closure. Captured both values and extended the existing pending-scope-change regression to publish the same exact command twice and assert replay of the original addendum ID. Updated [spec 241](../../specs/241-tender-addendum-publication-replay/spec.md). Regression source remains unrun per the coding-batch cadence; include it in the Tender/MySQL bulk pass. T-03 stays open.
 
+**E-05 Site report input checkpoint — 2026-11-12:** API analysis showed `Carbon::createFromFormat()` may return `null`, but `SiteQualityReportPeriod` checked for `false` before formatting the value. The guard now checks `null`, allowing invalid dates to return the existing validation result instead of causing a null dereference. Existing regression source: `SiteQualityReportPeriodTest::test_rejects_calendar_dates_that_would_be_normalized`. No tests were run; include the Site report unit/API cases in the final bulk pass. E-05 stays open.
+
 ## Coding checkpoint — 2026-11-12 — Payments Variation Order discard confirmation
 
 Replaced the Variation Order editor's native browser confirmation dialogs with
