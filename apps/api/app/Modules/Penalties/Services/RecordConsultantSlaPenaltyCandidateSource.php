@@ -187,8 +187,7 @@ final readonly class RecordConsultantSlaPenaltyCandidateSource implements Workfl
     }
 
     /**
-     * @param mixed $value
-     * @param list<string> $keys
+     * @param  list<string>  $keys
      */
     private function hasExactKeys(mixed $value, array $keys): bool
     {

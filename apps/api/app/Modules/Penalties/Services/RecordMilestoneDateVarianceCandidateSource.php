@@ -146,8 +146,7 @@ final readonly class RecordMilestoneDateVarianceCandidateSource implements Workf
     }
 
     /**
-     * @param mixed $value
-     * @param list<string> $expected
+     * @param  list<string>  $expected
      */
     private function hasKeys(mixed $value, array $expected): bool
     {
