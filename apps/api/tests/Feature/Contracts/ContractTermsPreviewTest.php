@@ -91,6 +91,24 @@ final class ContractTermsPreviewTest extends TestCase
         self::assertSame(2, DB::table('controlled_scoped_file_delivery_audits')->where('file_version_id', self::TERMS)->count());
     }
 
+    public function test_private_object_open_failure_returns_retryable_unavailable_without_delivery_audit(): void
+    {
+        $this->app->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion { throw new \LogicException('Not used.'); }
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed { return false; }
+            public function discardUncommitted(string $objectVersionId): void {}
+        });
+        Passport::actingAs($this->user);
+
+        $this->get('/api/v1/contracts/'.self::CONTRACT.'/terms/content')
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'SOURCE_UNAVAILABLE')
+            ->assertJsonPath('error.retryable', true);
+
+        self::assertSame(0, DB::table('controlled_scoped_file_delivery_audits')->count());
+    }
+
     public function test_missing_or_wrong_project_contract_and_terms_linkage_fail_closed(): void
     {
         $wrongProjectVersion = '79000000-0000-0000-0000-000000000193';

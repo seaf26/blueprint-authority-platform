@@ -102,3 +102,11 @@ No task listener was started. At the final review check, the separately owned pr
 ## BA-M02.1 runtime preview checkpoint — 2026-11-13
 
 Added a read-only EN/AR terms preview to the Contract programme workspace. Its API resolves the terms FileVersion only from the current Contract row after `contract.read`, then requires the exact project, Contract scope, `contract-terms` owner tuple, current Contract business version, and original lifecycle before private streaming. No FileVersion selector or storage metadata is exposed to the browser. Added deferred API and Web regression sources and the public route inventory/OpenAPI entry. `php -l` passed for the new service, controller, API regression source, and route file; `git diff --check` passed. No tests, lint, typecheck, build, database, or browser checks were run. BA-M02.1 acceptance remains unverified.
+
+### M-01 follow-up brief — private terms delivery failure (2026-11-13)
+
+- **Owned files:** `apps/api/tests/Feature/Contracts/ContractTermsPreviewTest.php` and this checkpoint.
+- **Required behavior:** a failed private object-store open returns retryable HTTP 503 and writes no scoped delivery audit; service/controller inspection confirms the existing `unavailable` mapping already implements this behavior.
+- **Base revision:** `617855be94ecfb15920a8f8eaf9332df552540e0` on `dev`.
+- **Checks:** `php -l apps/api/tests/Feature/Contracts/ContractTermsPreviewTest.php` — passed (`No syntax errors detected`); `git diff --check` — passed. No tests, broader validators, or runtime checks were run.
+- **Next dependency:** include the regression in the coordinated Contracts API/MySQL pass and independent review. M-01/BA-M02.1 remains unverified.
