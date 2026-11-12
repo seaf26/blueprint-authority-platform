@@ -35,7 +35,7 @@ final readonly class ReadTenderOpeningWorkspace
         foreach ([
             ['tender.opening.configure', ['owner-procurement-manager']],
             ['tender.opening.attend', ['owner-tender-committee-member']],
-            ['tender.bid.open', ['owner-tender-committee-chair']],
+            ['tender.opening.attend', ['owner-tender-committee-chair']],
         ] as [$permission, $roles]) {
             $authorized = $this->access->authorizedRoleIds(new ScopedAccessRequest(
                 $actor->id, $permission, $scope, AppointmentRequirement::None, now(), $roles,
@@ -79,17 +79,13 @@ final readonly class ReadTenderOpeningWorkspace
                     $candidateId, 'tender.opening.attend', $scope, AppointmentRequirement::None, now(),
                     ['owner-tender-committee-chair'], phase: 'Tender', recordState: 'published',
                 ));
-                $chairCanOpen = $chairRoles !== [] && $this->access->allows(new ScopedAccessRequest(
-                    $candidateId, 'tender.bid.open', $scope, AppointmentRequirement::None, now(),
-                    ['owner-tender-committee-chair'], phase: 'Tender', recordState: 'published',
-                ));
-                if (! $chairCanOpen && $memberRoles === []) {
+                if ($chairRoles === [] && $memberRoles === []) {
                     continue;
                 }
                 $eligibleMembers[] = [
                     'account_id' => $candidateId,
                     'label' => $candidate->label,
-                    'role_reference' => $chairCanOpen ? 'owner-tender-committee-chair' : 'owner-tender-committee-member',
+                    'role_reference' => $memberRoles !== [] ? 'owner-tender-committee-member' : 'owner-tender-committee-chair',
                 ];
             }
         }

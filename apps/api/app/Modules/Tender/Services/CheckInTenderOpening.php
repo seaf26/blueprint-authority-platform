@@ -54,14 +54,6 @@ final readonly class CheckInTenderOpening
             if ($roles === []) {
                 return ['status' => 'denied'];
             }
-            if ($membership['role_reference'] === 'owner-tender-committee-chair'
-                && $this->access->authorizedRoleIds(new ScopedAccessRequest(
-                    $account->id, 'tender.bid.open', $scope, AppointmentRequirement::None, now(),
-                    ['owner-tender-committee-chair'], phase: 'Tender', recordState: 'published',
-                )) === []) {
-                return ['status' => 'denied'];
-            }
-
             $openingAt = CarbonImmutable::parse($configuration['opening_at'], 'UTC')->utc();
             if (now('UTC')->lt($openingAt)) {
                 return ['status' => 'not-scheduled'];

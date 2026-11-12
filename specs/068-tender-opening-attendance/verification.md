@@ -32,6 +32,10 @@ Additional evidence: `TenderOpeningConfigurationTest` — 9 tests / 72 assertion
 
 The Tender openings queue metadata now uses the same localized EN/AR dictionary title and description as its visible page. Deferred source regression covers both values; no checks were run.
 
+## Chair attendance remains independent of opening authority — 2026-11-12
+
+The committee chair is now selected, listed, and checked in using only its exact Tender-scoped `tender.opening.attend` permission. A separate `tender.bid.open` permission is no longer required for the readiness workspace, committee configuration, or check-in, and the guarded local preview no longer seeds it for the chair. Existing deterministic preview chair grants are narrowed only when their sole permission drift is this known gated right, with grant and record versions incremented; other drift still fails closed. The Owner evaluation-approver permission is unchanged. Regression sources use an attendance-only chair and assert the gated opening right is absent from the chair grant. No tests, database seeding, lint, typecheck, or build were run; official opening and signed minutes remain disabled.
+
 ## Effective extended bid-deadline guard — implementation added, verification deferred
 
 Opening configuration now reads the latest immutable bid-deadline version while holding the Tender package lock, matching the lock order used by deadline extension and the effective cutoff used by bid submission/status projections. A scheduled opening before that latest cutoff is rejected; a schedule after it remains eligible. If a later extension passes an already configured opening, the readiness projection adds `opening-before-current-bid-deadline` so the committee sees that it must be rescheduled. Added API regression cases for these boundaries plus a BFF parser and EN/AR copy regression source. The regression sources have not been run; T-05 remains open pending the coordinated verification and review.

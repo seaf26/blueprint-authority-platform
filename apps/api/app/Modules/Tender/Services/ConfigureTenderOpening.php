@@ -14,8 +14,6 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class ConfigureTenderOpening
 {
-    private const MEMBER_ROLE_IDS = ['owner-tender-committee-chair', 'owner-tender-committee-member'];
-
     public function __construct(
         private CurrentCustomerAuthority $authority,
         private ScopedAccessPolicy $access,
@@ -74,21 +72,18 @@ final readonly class ConfigureTenderOpening
                 if ($candidate === null || $candidate->company_id !== $package['owner_company_id']) {
                     return ['status' => 'invalid-committee'];
                 }
-                $roles = $this->authorizedRoleIds($accountId, 'tender.opening.attend', $scope, self::MEMBER_ROLE_IDS);
-                if ($roles === []) {
-                    return ['status' => 'invalid-committee'];
-                }
-                $memberRole = in_array('owner-tender-committee-member', $roles, true)
-                    ? 'owner-tender-committee-member' : 'owner-tender-committee-chair';
                 if ($accountId === $input['chair_account_id']) {
-                    $chairRoles = $this->authorizedRoleIds($accountId, 'tender.bid.open', $scope, ['owner-tender-committee-chair']);
+                    $chairRoles = $this->authorizedRoleIds($accountId, 'tender.opening.attend', $scope, ['owner-tender-committee-chair']);
                     if ($chairRoles === []) {
                         return ['status' => 'invalid-committee'];
                     }
                     $memberRole = 'owner-tender-committee-chair';
-                } elseif ($memberRole === 'owner-tender-committee-chair'
-                    && $this->authorizedRoleIds($accountId, 'tender.bid.open', $scope, ['owner-tender-committee-chair']) === []) {
-                    return ['status' => 'invalid-committee'];
+                } else {
+                    $memberRoles = $this->authorizedRoleIds($accountId, 'tender.opening.attend', $scope, ['owner-tender-committee-member']);
+                    if ($memberRoles === []) {
+                        return ['status' => 'invalid-committee'];
+                    }
+                    $memberRole = 'owner-tender-committee-member';
                 }
                 $members[] = ['customer_account_id' => $accountId, 'role_reference' => $memberRole];
             }

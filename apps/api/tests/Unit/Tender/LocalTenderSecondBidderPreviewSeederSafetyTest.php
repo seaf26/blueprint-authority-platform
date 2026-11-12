@@ -38,9 +38,20 @@ final class LocalTenderSecondBidderPreviewSeederSafetyTest extends TestCase
         self::assertStringContainsString("DB::table('tender_bid_team_members')->insert", $seeder);
         self::assertStringContainsString("'name' => 'Mariam Adel'", $seeder);
         self::assertStringNotContainsString("DB::table('tender_bid_draft_financial_envelopes')->insert", $seeder);
-        self::assertStringNotContainsString("'tender.bid.open'", $seeder);
+        self::assertStringNotContainsString("'owner-tender-committee-chair', ['tender.opening.attend', 'tender.bid.open']", $seeder);
         self::assertStringNotContainsString("'tender.financial.open'", $seeder);
         self::assertStringContainsString("'financial_envelope_id' => is_string(\$financialEnvelopeId) ? \$financialEnvelopeId : null", $repository);
+    }
+
+    public function test_preview_seed_reruns_only_narrow_the_two_known_gated_tender_permissions(): void
+    {
+        $seeder = file_get_contents(dirname(__DIR__, 3).'/database/seeders/LocalTenderModulePreviewSeeder.php');
+
+        self::assertIsString($seeder);
+        self::assertStringContainsString("'e3000000-0000-4000-8000-000000000105' => ['tender.bid.open']", $seeder);
+        self::assertStringContainsString("'grant_version' => ((int) \$existing->grant_version) + 1", $seeder);
+        self::assertStringContainsString("'record_version' => ((int) \$existing->record_version) + 1", $seeder);
+        self::assertStringContainsString('array_diff($removedPermissions, $removableGatedPermissions) !== []', $seeder);
     }
 
     public function test_deterministic_child_rows_accept_only_matching_reruns_and_fail_closed_on_conflicts(): void

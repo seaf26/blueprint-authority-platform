@@ -94,7 +94,7 @@ final class LocalTenderModulePreviewSeeder extends Seeder
             $this->ensureGrant('e3000000-0000-4000-8000-000000000102', self::CONTRACTOR_ACCOUNT, self::CONTRACTOR_COMPANY, 'contractor-contracts-manager', ['tender.register', 'tender.prequalification.submit', 'tender.bid.draft.write'], []);
             $this->ensureGrant('e3000000-0000-4000-8000-000000000103', self::CONTRACTOR_ACCOUNT, self::CONTRACTOR_COMPANY, 'contractor-estimator', ['tender.documents.read', 'tender.status.read'], []);
             $this->ensureGrant('e3000000-0000-4000-8000-000000000104', self::COMMITTEE_ACCOUNT, self::OWNER_COMPANY, 'owner-tender-committee-member', ['tender.evaluation.score', 'tender.opening.attend'], []);
-            $this->ensureGrant('e3000000-0000-4000-8000-000000000105', self::COMMITTEE_ACCOUNT, self::OWNER_COMPANY, 'owner-tender-committee-chair', ['tender.opening.attend', 'tender.bid.open'], []);
+            $this->ensureGrant('e3000000-0000-4000-8000-000000000105', self::COMMITTEE_ACCOUNT, self::OWNER_COMPANY, 'owner-tender-committee-chair', ['tender.opening.attend'], []);
             $this->ensureGrant('e3000000-0000-4000-8000-000000000106', self::OWNER_ACCOUNT, self::OWNER_COMPANY, 'owner-technical-evaluator', ['tender.prequalification.evaluate'], []);
             $this->ensureGrant('e3000000-0000-4000-8000-000000000107', self::QUALIFIED_CONTRACTOR_ACCOUNT, self::QUALIFIED_CONTRACTOR_COMPANY, 'contractor-contracts-manager', ['tender.register', 'tender.prequalification.submit', 'tender.bid.draft.write'], []);
             $this->ensureGrant('e3000000-0000-4000-8000-000000000108', self::QUALIFIED_CONTRACTOR_ACCOUNT, self::QUALIFIED_CONTRACTOR_COMPANY, 'contractor-estimator', ['tender.documents.read', 'tender.status.read', 'tender.addendum.acknowledge', 'tender.bid.submit'], []);
@@ -230,9 +230,31 @@ final class LocalTenderModulePreviewSeeder extends Seeder
         $existing = DB::table('scoped_access_grants')->where('id', $id)->first();
         if ($existing !== null) {
             if ($existing->customer_account_id !== $accountId || $existing->company_id !== $companyId || $existing->role_id !== $role
-                || ! $this->sameJson($existing->permission_ids, $permissions) || $existing->scope_project_id !== self::PROJECT
-                || $existing->scope_tender_id !== self::TENDER || $existing->status !== 'active') {
+                || $existing->scope_kind !== 'tender' || $existing->scope_company_id !== null
+                || $existing->scope_project_id !== self::PROJECT || $existing->scope_tender_id !== self::TENDER
+                || $existing->scope_contract_id !== null || $existing->status !== 'active') {
                 throw new RuntimeException('A deterministic Tender preview access grant ID conflicts with another record.');
+            }
+
+            if (! $this->sameJson($existing->permission_ids, $permissions)) {
+                $existingPermissions = $this->json($existing->permission_ids);
+                $removableGatedPermissions = match ($id) {
+                    'e3000000-0000-4000-8000-000000000105' => ['tender.bid.open'],
+                    default => [],
+                };
+                $removedPermissions = is_array($existingPermissions) ? array_values(array_diff($existingPermissions, $permissions)) : [];
+                if ($removableGatedPermissions === [] || ! is_array($existingPermissions)
+                    || array_diff($permissions, $existingPermissions) !== []
+                    || $removedPermissions === [] || array_diff($removedPermissions, $removableGatedPermissions) !== []) {
+                    throw new RuntimeException('A deterministic Tender preview access grant ID conflicts with another record.');
+                }
+
+                DB::table('scoped_access_grants')->where('id', $id)->update([
+                    'permission_ids' => json_encode($permissions, JSON_THROW_ON_ERROR),
+                    'grant_version' => ((int) $existing->grant_version) + 1,
+                    'record_version' => ((int) $existing->record_version) + 1,
+                    'updated_at' => $now,
+                ]);
             }
 
             return;

@@ -71,7 +71,7 @@ final class TenderOpeningConfigurationTest extends TestCase
         ]);
 
         $this->grant(self::PROCUREMENT_ACCOUNT_ID, 'owner-procurement-manager', ['tender.opening.configure']);
-        $this->grant(self::CHAIR_ACCOUNT_ID, 'owner-tender-committee-chair', ['tender.opening.attend', 'tender.bid.open']);
+        $this->grant(self::CHAIR_ACCOUNT_ID, 'owner-tender-committee-chair', ['tender.opening.attend']);
         $this->grant(self::MEMBER_ACCOUNT_ID, 'owner-tender-committee-member', ['tender.opening.attend']);
         Passport::actingAs($this->procurement);
     }
@@ -149,6 +149,20 @@ final class TenderOpeningConfigurationTest extends TestCase
 
         $this->assertDatabaseCount('tender_opening_configurations', 0);
         $this->assertDatabaseCount('tender_package_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_designated_chair_needs_the_chair_attendance_role_but_not_bid_open_authority(): void
+    {
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [
+            'commandId' => 'opening-config-member-cannot-chair', 'expectedVersion' => 0,
+            'chairAccountId' => self::MEMBER_ACCOUNT_ID,
+            'memberAccountIds' => [self::MEMBER_ACCOUNT_ID],
+            'requiredAttendance' => 1, 'openingAt' => '2026-10-30T09:00:00+03:00',
+        ])->assertUnprocessable()->assertJsonPath('error.code', 'TENDER_OPENING_GUARD_FAILED');
+
+        $this->assertDatabaseCount('tender_opening_configurations', 0);
+        $this->assertDatabaseCount('tender_opening_committee_members', 0);
         $this->assertDatabaseCount('outbox_messages', 0);
     }
 

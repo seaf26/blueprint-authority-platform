@@ -32,8 +32,7 @@ final readonly class ListMyTenderOpenings
             $role = null;
             if ($this->authorized($actor->id, 'tender.opening.configure', $scope, ['owner-procurement-manager'])) {
                 $role = 'owner-procurement-manager';
-            } elseif ($this->authorized($actor->id, 'tender.opening.attend', $scope, ['owner-tender-committee-chair'])
-                && $this->authorized($actor->id, 'tender.bid.open', $scope, ['owner-tender-committee-chair'])) {
+            } elseif ($this->authorized($actor->id, 'tender.opening.attend', $scope, ['owner-tender-committee-chair'])) {
                 $role = 'owner-tender-committee-chair';
             } elseif ($this->authorized($actor->id, 'tender.opening.attend', $scope, ['owner-tender-committee-member'])) {
                 $role = 'owner-tender-committee-member';
