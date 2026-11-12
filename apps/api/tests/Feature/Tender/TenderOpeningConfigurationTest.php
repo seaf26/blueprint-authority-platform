@@ -262,6 +262,25 @@ final class TenderOpeningConfigurationTest extends TestCase
             ->assertJsonPath('data.eligible_members', []);
     }
 
+    public function test_opening_workspace_fails_closed_when_committee_configuration_is_missing(): void
+    {
+        $this->getJson('/api/v1/tenders/'.self::TENDER_ID.'/opening')
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'private, no-store')
+            ->assertJsonPath('data.configuration', null)
+            ->assertJsonPath('data.attendance.present_count', 0)
+            ->assertJsonPath('data.attendance.required_count', null)
+            ->assertJsonPath('data.readiness.can_open', false)
+            ->assertJsonPath('data.readiness.quorum_met', false)
+            ->assertJsonPath('data.readiness.blockers.0', 'committee-configuration-missing')
+            ->assertJsonMissingPath('data.financial_file_versions')
+            ->assertJsonMissingPath('data.disclosed_amounts')
+            ->assertJsonMissingPath('data.ciphertext');
+
+        $this->assertDatabaseCount('tender_opening_configurations', 0);
+        $this->assertDatabaseCount('tender_opening_attendance', 0);
+    }
+
     public function test_official_opening_stays_disabled_after_schedule_and_quorum_are_satisfied(): void
     {
         $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [
