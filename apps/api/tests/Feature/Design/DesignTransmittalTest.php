@@ -774,6 +774,45 @@ final class DesignTransmittalTest extends TestCase
             ->assertJsonPath('data.items', []);
     }
 
+    public function test_distinct_ceo_grants_project_only_their_decision_capability(): void
+    {
+        $this->createSignedOffRevisionForCeoDecision();
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000044')
+            ->update(['permission_ids' => ['design.ceo.approve']]);
+
+        Passport::actingAs($this->ownerCeo);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/revision-decision-queue')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.can_approve', true)
+            ->assertJsonPath('data.items.0.can_reject', false);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/revisions')
+            ->assertOk()
+            ->assertJsonPath('data.revisions.0.can_approve_ceo', true)
+            ->assertJsonPath('data.revisions.0.can_reject_ceo', false);
+
+        $rejectOnlyCeo = $this->createMappedAccount(
+            '65000000-0000-0000-0000-000000000019',
+            self::OWNER_COMPANY_ID,
+            'Synthetic Owner CEO with reject-only authority',
+        );
+        $this->createProjectGrant(
+            '95000000-0000-0000-0000-000000000046',
+            '65000000-0000-0000-0000-000000000019',
+            self::OWNER_COMPANY_ID,
+            'owner-ceo',
+            ['design.ceo.reject'],
+        );
+        Passport::actingAs($rejectOnlyCeo);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/revision-decision-queue')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.can_approve', false)
+            ->assertJsonPath('data.items.0.can_reject', true);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/revisions')
+            ->assertOk()
+            ->assertJsonPath('data.revisions.0.can_approve_ceo', false)
+            ->assertJsonPath('data.revisions.0.can_reject_ceo', true);
+    }
+
     public function test_ceo_who_signed_revision_can_read_pending_item_but_has_no_decision_capabilities(): void
     {
         $this->createSignedOffRevisionForCeoDecision();
