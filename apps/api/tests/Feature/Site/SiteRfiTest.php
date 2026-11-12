@@ -558,6 +558,15 @@ final class SiteRfiTest extends TestCase
         $finalDecisionFileId = $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs/81000000-0000-0000-0000-000000000010/evidence/decision/'.$finalDecisionId, ['file' => UploadedFile::fake()->create('consultant-closure.jpg', 8, 'image/jpeg')], ['Idempotency-Key' => 'manual-ncr-decision-evidence-001'])->assertCreated()->json('data.file_version_id');
         $closePayload = ['target' => ['recordType' => 'ncr', 'recordId' => '81000000-0000-0000-0000-000000000010', 'businessVersion' => 4], 'contractId' => self::CONTRACT_ID, 'decisionRef' => ['recordType' => 'ncr-decision', 'recordId' => $finalDecisionId, 'businessVersion' => 1], 'responseRef' => ['recordType' => 'ncr-response', 'recordId' => $secondResponseId, 'businessVersion' => 2], 'decision' => 'closed', 'reason' => 'Corrective action verified on site.', 'furtherInstructions' => null, 'evidenceFileVersionIds' => [$finalDecisionFileId]];
         ScopedAccessGrant::query()->whereKey('80000000-0000-0000-0000-000000000013')->update(['restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['open', 'closed']]]);
+        $eligibleQuantitiesBeforeClosure = app(SiteAcceptedQuantityForPaymentReader::class)->listAcceptedQuantities(self::CONTRACT_ID, 1);
+        self::assertSame([], $eligibleQuantitiesBeforeClosure, 'Contractor response alone must not make an NCR payment-eligible.');
+        $staleResponseClosePayload = $closePayload;
+        $staleResponseClosePayload['responseRef'] = ['recordType' => 'ncr-response', 'recordId' => $responseId, 'businessVersion' => 1];
+        $this->postJson('/api/v1/site/ncrs/81000000-0000-0000-0000-000000000010/commands:review', $staleResponseClosePayload, ['Idempotency-Key' => 'manual-ncr-close-stale-response', 'If-Match' => '"4"'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        $this->assertDatabaseHas('site_manual_ncrs', ['id' => '81000000-0000-0000-0000-000000000010', 'state' => 'open', 'business_version' => 4]);
+        $this->assertDatabaseCount('site_manual_ncr_decisions', 1);
+        $this->assertDatabaseMissing('site_manual_ncr_decisions', ['id' => $finalDecisionId]);
         $this->postJson('/api/v1/site/ncrs/81000000-0000-0000-0000-000000000010/commands:review', [...$closePayload, 'reason' => '   '], ['Idempotency-Key' => 'manual-ncr-close-blank-reason', 'If-Match' => '"4"'])->assertStatus(400);
         self::assertSame(0, DB::table('site_manual_ncr_decisions')->where('ncr_id', '81000000-0000-0000-0000-000000000010')->where('decision', 'closed')->count());
         $this->postJson('/api/v1/site/ncrs/81000000-0000-0000-0000-000000000010/commands:review', $closePayload, ['Idempotency-Key' => 'manual-ncr-close-001', 'If-Match' => '"4"'])
@@ -568,11 +577,7 @@ final class SiteRfiTest extends TestCase
         self::assertNotNull($closureNotice);
         self::assertSame('approved', $closureNotice->category);
         self::assertContains($closureNotice->id, array_column(app(ListSiteNotifications::class)->list($contractorManagerUser, self::CONTRACT_ID)['items'], 'id'));
-        self::assertSame(
-            [],
-            app(SiteAcceptedQuantityForPaymentReader::class)->listAcceptedQuantities(self::CONTRACT_ID, 1),
-            'Closing a manual NCR alone must not create a claimable Site accepted quantity.',
-        );
+        self::assertSame([], app(SiteAcceptedQuantityForPaymentReader::class)->listAcceptedQuantities(self::CONTRACT_ID, 1), 'NCR closure must not change payment eligibility or create a claimable Site accepted quantity.');
         Passport::actingAs($residentUser);
         $this->mock(CustomerAccountLoginIdentityRepository::class)
             ->shouldReceive('findCustomerAccountIdForUser')
