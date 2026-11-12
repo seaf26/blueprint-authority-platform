@@ -109,56 +109,66 @@ export default async function Page({ params }: PageProps) {
           {queue.status === "ready" ? (
             queue.items.length > 0 ? (
               <div className="space-y-4">
-                {queue.items.map((item) => (
-                  <div className="rounded-md border p-4" key={item.transmittalId}>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-medium" dir="ltr">{item.issueNumber}</p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="secondary">{copy.underReview}</Badge>
-                        <Badge variant={item.overdue === true ? "destructive" : "secondary"}>
-                          {item.reviewSlaStatus === "overdue"
-                            ? copy.reviewOverdue
-                            : item.reviewSlaStatus === "within-sla"
-                              ? copy.reviewWithinSla
-                              : copy.reviewSlaNotConfigured}
-                        </Badge>
+                {queue.items.map((item) => {
+                  const reviewDuration = item.reviewDueAt ? formatReviewDuration(item.reviewDueAt, locale) : null;
+                  return (
+                    <div className="rounded-md border p-4" key={item.transmittalId}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-medium" dir="ltr">{item.issueNumber}</p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="secondary">{copy.underReview}</Badge>
+                          <Badge variant={item.overdue === true ? "destructive" : "secondary"}>
+                            {item.reviewSlaStatus === "overdue"
+                              ? copy.reviewOverdue
+                              : item.reviewSlaStatus === "within-sla"
+                                ? copy.reviewWithinSla
+                                : copy.reviewSlaNotConfigured}
+                          </Badge>
+                        </div>
                       </div>
-                    </div>
-                    <p className="text-muted-foreground mt-1 text-sm">
-                      {interpolate(copy.sent, { date: formatDate(item.sentAt, locale, timeZone) })} · {interpolate(copy.received, { date: formatDate(item.receivedAt, locale, timeZone) })} (
-                      <time dateTime={item.receivedAt}>{formatRelativeAge(item.receivedAt, locale)}</time>) · {interpolate(copy.packageVersion, { version: item.sourceBusinessVersion })}
-                    </p>
-                    {item.reviewDueAt ? (
                       <p className="text-muted-foreground mt-1 text-sm">
-                        {interpolate(copy.reviewDue, { date: formatDate(item.reviewDueAt, locale, timeZone) })}
+                        {interpolate(copy.sent, { date: formatDate(item.sentAt, locale, timeZone) })} · {interpolate(copy.received, { date: formatDate(item.receivedAt, locale, timeZone) })} (
+                        <time dateTime={item.receivedAt}>{formatRelativeAge(item.receivedAt, locale)}</time>) · {interpolate(copy.packageVersion, { version: item.sourceBusinessVersion })}
                       </p>
-                    ) : null}
-                    <ul className="mt-3 space-y-1 text-sm">
-                      {item.includedRevisions.map((revision) => (
-                        <li key={revision.revisionId} className="grid gap-2 rounded-md border p-3">
-                          <div className="text-sm">
-                            <span dir="auto">{copy.disciplines[revision.discipline as keyof typeof copy.disciplines] ?? revision.discipline}</span> · <span dir="auto">{revision.revisionCode}</span>
-                          </div>
+                      {item.reviewDueAt ? (
+                        <p className="text-muted-foreground mt-1 text-sm" dir="auto">
+                          {interpolate(copy.reviewDue, { date: formatDate(item.reviewDueAt, locale, timeZone) })}
+                        </p>
+                      ) : null}
+                      {reviewDuration ? (
+                        <p className="text-muted-foreground mt-1 text-sm" dir="auto">
+                          <bdi dir="auto">
+                            {interpolate(reviewDuration.overdue ? copy.reviewOverdueDuration : copy.reviewTimeRemaining, { duration: reviewDuration.value })}
+                          </bdi>
+                        </p>
+                      ) : null}
+                      <ul className="mt-3 space-y-1 text-sm">
+                        {item.includedRevisions.map((revision) => (
+                          <li key={revision.revisionId} className="grid gap-2 rounded-md border p-3">
+                            <div className="text-sm">
+                              <span dir="auto">{copy.disciplines[revision.discipline as keyof typeof copy.disciplines] ?? revision.discipline}</span> · <span dir="auto">{revision.revisionCode}</span>
+                            </div>
+                            <details className="text-muted-foreground text-xs">
+                              <summary className="cursor-pointer">{copy.fileReference}</summary>
+                              <code className="mt-1 block break-all" dir="ltr">{interpolate(copy.fileVersion, { id: revision.fileVersionId })}</code>
+                            </details>
+                            <TransmittalFilePreview projectId={projectId} transmittalId={item.transmittalId} fileVersionId={revision.fileVersionId} label={revision.revisionCode} locale={locale} copy={copy} />
+                          </li>
+                        ))}
+                      </ul>
+                      {item.coverLetterFileVersionId ? (
+                        <div className="mt-3 grid gap-2 rounded-md border p-3">
+                          <p className="text-muted-foreground text-sm">{copy.coverLetter}</p>
                           <details className="text-muted-foreground text-xs">
                             <summary className="cursor-pointer">{copy.fileReference}</summary>
-                            <code className="mt-1 block break-all" dir="ltr">{interpolate(copy.fileVersion, { id: revision.fileVersionId })}</code>
+                            <code className="mt-1 block break-all" dir="ltr">{interpolate(copy.fileVersion, { id: item.coverLetterFileVersionId })}</code>
                           </details>
-                          <TransmittalFilePreview projectId={projectId} transmittalId={item.transmittalId} fileVersionId={revision.fileVersionId} label={revision.revisionCode} locale={locale} copy={copy} />
-                        </li>
-                      ))}
-                    </ul>
-                    {item.coverLetterFileVersionId ? (
-                      <div className="mt-3 grid gap-2 rounded-md border p-3">
-                        <p className="text-muted-foreground text-sm">{copy.coverLetter}</p>
-                        <details className="text-muted-foreground text-xs">
-                          <summary className="cursor-pointer">{copy.fileReference}</summary>
-                          <code className="mt-1 block break-all" dir="ltr">{interpolate(copy.fileVersion, { id: item.coverLetterFileVersionId })}</code>
-                        </details>
-                        <TransmittalFilePreview projectId={projectId} transmittalId={item.transmittalId} fileVersionId={item.coverLetterFileVersionId} label={copy.coverLetter} locale={locale} copy={copy} />
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
+                          <TransmittalFilePreview projectId={projectId} transmittalId={item.transmittalId} fileVersionId={item.coverLetterFileVersionId} label={copy.coverLetter} locale={locale} copy={copy} />
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <p className="text-muted-foreground text-sm" role="status">{copy.noAssignedPackages}</p>
@@ -195,4 +205,23 @@ function formatRelativeAge(value: string, locale: DashboardLocale): string {
   const divisor = unit === "minute" ? 60 : unit === "hour" ? 3600 : 86_400;
   const amount = Math.round(differenceSeconds / divisor);
   return new Intl.RelativeTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { numeric: "auto" }).format(amount, unit);
+}
+
+/** Formats the absolute distance to the persisted SLA deadline in the project's language. */
+function formatReviewDuration(value: string, locale: DashboardLocale): { value: string; overdue: boolean } | null {
+  const dueTimestamp = Date.parse(value);
+  if (!Number.isFinite(dueTimestamp)) return null;
+
+  const differenceMilliseconds = dueTimestamp - Date.now();
+  const differenceSeconds = Math.abs(differenceMilliseconds) / 1000;
+  const unit = differenceSeconds < 3600 ? "minute" : differenceSeconds < 86_400 ? "hour" : "day";
+  const divisor = unit === "minute" ? 60 : unit === "hour" ? 3600 : 86_400;
+  const amount = Math.max(1, Math.ceil(differenceSeconds / divisor));
+  const duration = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+    style: "unit",
+    unit,
+    unitDisplay: "long",
+    maximumFractionDigits: 0,
+  }).format(amount);
+  return { value: duration, overdue: differenceMilliseconds < 0 };
 }

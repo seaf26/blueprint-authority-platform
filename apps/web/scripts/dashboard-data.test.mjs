@@ -4168,7 +4168,10 @@ test("preserves coherent Design transmittal SLA status in the assigned review qu
   responseBody.data.items[0].overdue = null;
   const unconfiguredQueue = await loadProjectDesignReviewQueue("opaque-session", dependencies, projectId);
   assert.equal(unconfiguredQueue.status, "ready");
+  assert.equal(unconfiguredQueue.items[0].reviewSlaDurationSeconds, null);
+  assert.equal(unconfiguredQueue.items[0].reviewDueAt, null);
   assert.equal(unconfiguredQueue.items[0].reviewSlaStatus, "not-configured");
+  assert.equal(unconfiguredQueue.items[0].overdue, null);
 
   responseBody.data.items[0].reviewSlaStatus = "overdue";
   responseBody.data.items[0].overdue = false;
