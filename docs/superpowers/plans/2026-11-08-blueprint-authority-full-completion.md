@@ -9,6 +9,11 @@ constrains each Tender notification code to its exact status or documents target
 Regression source covers both behaviors. Bulk tests and browser verification
 remain deferred until the coding pass is complete; task status remains open.
 
+An independent read-only review of `ff840da` found no issues. GitHub Actions run
+[43280240117](https://github.com/seaf26/blueprint-authority-platform/actions/runs/43280240117)
+failed before allocating a runner: all three jobs have `runner_id: 0` and no
+steps. It provides no verification result. No suites or validators were run.
+
 ## Coding checkpoint — 2026-11-12 — Payment IPC quantity decision notices
 
 The QS certification transaction now records an in-app project notification to
