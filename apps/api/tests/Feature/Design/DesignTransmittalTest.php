@@ -1902,6 +1902,17 @@ final class DesignTransmittalTest extends TestCase
         self::assertSame('owner-document-controller', $receiveEventPayload['attribution']['roleReference']);
         self::assertSame($sentAt, DB::table('design_transmittals')->where('id', $transmittalId)->value('sent_at'));
 
+        $this->assertDatabaseHas('project_notifications', [
+            'project_id' => self::PROJECT_ID,
+            'recipient_customer_account_id' => self::OWNER_REVIEWER_ACCOUNT_ID,
+            'source_type' => 'design.transmittal.reviewer-assigned',
+            'source_record_id' => $transmittalId,
+            'source_business_version' => 2,
+            'source_event_id' => $receiveEvent->event_id,
+            'dedupe_key' => hash('sha256', $receiveEvent->event_id.'|'.self::OWNER_REVIEWER_ACCOUNT_ID),
+        ]);
+        $this->assertDatabaseCount('project_notifications', 1);
+
         Passport::actingAs($this->ownerDocumentController);
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/review-queue')->assertForbidden();
         Passport::actingAs($this->ownerReviewer);
@@ -1915,6 +1926,19 @@ final class DesignTransmittalTest extends TestCase
             ->assertJsonMissingPath('data.items.0.objectVersionId')
             ->assertJsonMissingPath('data.items.0.includedRevisions.0.checksumSha256');
         self::assertCount(1, $queue->json('data.items'));
+
+        $notices = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()
+            ->assertJsonPath('data.items.0.code', 'design-transmittal-review-assigned')
+            ->assertJsonPath('data.items.0.targetPath', '/dashboard/projects/'.self::PROJECT_ID.'/design/review?transmittalId='.$transmittalId)
+            ->assertJsonMissingPath('data.items.0.title')
+            ->assertJsonMissingPath('data.items.0.fileVersionId');
+        self::assertCount(1, $notices->json('data.items'));
+        $noticeId = $notices->json('data.items.0.id');
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$noticeId)->assertOk()
+            ->assertJsonPath('data.item.code', 'design-transmittal-review-assigned')
+            ->assertJsonPath('data.item.targetPath', '/dashboard/projects/'.self::PROJECT_ID.'/design/review?transmittalId='.$transmittalId)
+            ->assertJsonPath('data.item.readAt', null);
+        self::assertNull(DB::table('project_notifications')->where('id', $noticeId)->value('read_at'));
 
         $coverLetterDownload = $this->get('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/files/'.$coverLetterVersionId.'/content')
             ->assertOk()
@@ -1932,6 +1956,22 @@ final class DesignTransmittalTest extends TestCase
             ->assertJsonPath('data.receipt.receivedAt', $received->json('data.receipt.receivedAt'));
         $this->assertDatabaseCount('design_transmittal_receipts', 1);
         $this->assertDatabaseCount('design_transmittal_review_assignments', 1);
+
+        Passport::actingAs($this->ownerReviewer);
+        DB::table('design_transmittal_review_assignments')->where('transmittal_id', $transmittalId)->update([
+            'reviewer_customer_account_id' => self::OWNER_DOCUMENT_CONTROLLER_ACCOUNT_ID,
+        ]);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()->assertJsonCount(0, 'data.items');
+        DB::table('design_transmittal_review_assignments')->where('transmittal_id', $transmittalId)->update([
+            'reviewer_customer_account_id' => self::OWNER_REVIEWER_ACCOUNT_ID,
+        ]);
+        DB::table('project_notifications')->where('id', $noticeId)->update(['source_business_version' => 3]);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()->assertJsonCount(0, 'data.items');
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$noticeId)->assertNotFound();
+        DB::table('project_notifications')->where('id', $noticeId)->update(['source_business_version' => 2]);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000021')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()->assertJsonCount(0, 'data.items');
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$noticeId)->assertNotFound();
     }
 
     public function test_configured_review_sla_starts_at_owner_receipt_and_flags_overdue_without_approval(): void

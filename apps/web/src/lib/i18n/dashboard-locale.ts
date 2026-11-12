@@ -527,6 +527,11 @@ export const dashboardMessages = {
           "Owner receipt assignment and the exact packages currently assigned for your review.",
         transmittalReviewPage: {
           title: "Design transmittal review",
+          notificationsTitle: "Project notifications",
+          notificationsDescription: "Current notices for work assigned to your account.",
+          reviewAssignedNotice: "A transmittal was assigned to you for review.",
+          noNotifications: "There are no current project notifications.",
+          notificationsUnavailable: "Project notifications are unavailable to your current access.",
           description: "Record package receipt or review the exact versions assigned to your account.",
           project: "Project",
           drawingRegister: "Drawing register",
@@ -4376,6 +4381,11 @@ export const dashboardMessages = {
         transmittalReviewDescription: "تعيين استلام المالك والحزم المحددة المسندة إلى مراجعتك حاليًا.",
         transmittalReviewPage: {
           title: "مراجعة الإرسال المستندي للتصميم",
+          notificationsTitle: "إشعارات المشروع",
+          notificationsDescription: "إشعارات حالية عن الأعمال المسندة إلى حسابك.",
+          reviewAssignedNotice: "أُسند إليك إرسال للمراجعة.",
+          noNotifications: "لا توجد إشعارات حالية للمشروع.",
+          notificationsUnavailable: "إشعارات المشروع غير متاحة وفق صلاحياتك الحالية.",
           description: "سجّل استلام الحزمة أو راجع الإصدارات المحددة المسندة إلى حسابك.",
           project: "المشروع",
           drawingRegister: "سجل الرسومات",

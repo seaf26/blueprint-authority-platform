@@ -117,6 +117,7 @@ import {
   loadProjectDesignEligibleReviewers,
   loadProjectDesignReceiptInbox,
   loadProjectDesignReviewQueue,
+  loadProjectNotifications,
   loadProjectDesignTenderReadiness,
   loadProjectDesignConceptGate,
   loadProjectDesignConceptHistory,
@@ -2803,6 +2804,47 @@ function projectDesignPath(projectId: string, resource: string): URL {
     `/api/v1/projects/${encodeURIComponent(projectId)}/design/${resource}`,
     required("IDENTITY_API_BASE_URL"),
   );
+}
+
+export function projectNotifications(handle: string, projectId: string) {
+  return loadProjectNotifications(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestNotifications: (accessToken, id) => fetch(
+      new URL(`/api/v1/projects/${encodeURIComponent(id)}/notifications`, required("IDENTITY_API_BASE_URL")),
+      { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` } },
+    ),
+  }, projectId);
+}
+
+export async function openProjectNotification(handle: string, projectId: string, notificationId: string) {
+  const session = await getSessionCredentials(handle);
+  if (!session) return { status: "unauthenticated" as const };
+  let accessToken = session.access_token;
+  const expiry = Date.parse(session.access_token_expires_at);
+  if (!Number.isFinite(expiry) || expiry <= Date.now() + 30_000) {
+    const refreshed = await refreshTokens(session.refresh_token);
+    if (!refreshed || !(await rotateSession(handle, session.refresh_token, refreshed))) return { status: "unauthenticated" as const };
+    accessToken = refreshed.access_token;
+  }
+  const response = await fetch(new URL(`/api/v1/projects/${encodeURIComponent(projectId)}/notifications/${encodeURIComponent(notificationId)}`, required("IDENTITY_API_BASE_URL")), {
+    method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+  });
+  if (response.status === 401) return { status: "unauthenticated" as const };
+  if (!response.ok) return { status: "inaccessible" as const };
+  const body = await response.json().catch(() => null) as { data?: { item?: Record<string, unknown> } } | null;
+  const item = body?.data?.item;
+  const transmittalIdFromTarget = typeof item?.targetPath === "string"
+    ? new URLSearchParams(item.targetPath.split("?")[1] ?? "").get("transmittalId")
+    : null;
+  if (!item || item.id !== notificationId || item.code !== "design-transmittal-review-assigned"
+    || typeof item.targetPath !== "string" || !transmittalIdFromTarget
+    || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(transmittalIdFromTarget)
+    || item.targetPath !== `/dashboard/projects/${projectId}/design/review?transmittalId=${transmittalIdFromTarget}`) {
+    return { status: "unavailable" as const };
+  }
+  return { status: "ready" as const, item: { targetPath: item.targetPath } };
 }
 
 export async function projectDesignComments(

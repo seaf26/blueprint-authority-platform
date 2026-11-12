@@ -1,5 +1,21 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — hosted Google Fonts build retry
+
+GitHub run `43184250284` passed Web foundation tests, lint, and typecheck, then
+failed while Next.js 16.4.2 parsed a Google Fonts response in the production
+build. The same registry built successfully on the preceding `dev` run. Added
+a one-time retry wrapper for only this exact Next `next/font` null-capture
+parse failure; unrelated build errors still fail immediately, and a second
+failure remains non-zero. Independent source review found retry count/status
+were not directly exercised; the wrapper now accepts injected build/wait
+functions and the deferred regression covers success, unrelated failure,
+exactly one retry, and a failed retry. Spec 300 records the behavior. No local
+tests/build/lint/typecheck were run; include the focused retry regression and
+production build in the final Web bulk pass.
+The same CI run's PL-01 accepted-evidence mismatch is recorded separately and
+accepted pins remain untouched. `tmp/` remains untracked and preserved.
+
 ## Owner direction reaffirmed — 2026-11-12
 
 Seaf grants full standing approval for foundation work, prerequisites, task starts and sequencing, routine reversible implementation choices, project Markdown/`AGENTS.md` edits, synthetic local data, regression sources, and the complete coding → incremental GitHub `dev` pushes → bulk verification → independent review → verified Notion update cycle. All process-only approval gates in those areas are approved; choose the next independent task and proceed without asking again for task-by-task approval. If a product rule is unsettled, record it as unset/configurable, keep only its dependent operation gated, and continue the rest. This does not authorize destructive or unrecoverable actions, secret disclosure, real external/legal/commercial/financial/provider effects, live provider activation, protected-`main` merges, or production deployment, and it does not override higher-level operating instructions.
@@ -2147,6 +2163,13 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Brief:** add an immediate bilingual loading state to the authorized technical-review route. Owned files: route loading component, technical locale copy, its existing deferred regression source, spec 180, and this plan. Base revision: `bcda4f4` on `dev`.
 - **Implemented:** added account-locale loading copy and correct `lang`/RTL direction with `aria-busy`; no bid, contractor, file, or financial detail is rendered. The loaded page still applies its scoped project locale. Added deferred source assertions for locale copy and private-data absence.
 - **Verification:** no tests, lint, typecheck, build, or browser walkthrough were run; include these changes in the coordinated Tender/Web bulk pass. T-04/W-05 remain open.
+
+## PL-16 Design transmittal reviewer notification boundary — 2026-11-12
+
+- **Finding:** Design receipt/assignment atomically persists the exact receipt, reviewer assignments, and transition event. No compatible in-app inbox contract currently accepts a project-scoped Design notice: the PL-16 materializer and `site_notifications` reader require Site source types, Site permission/role checks, and an active contract. The selected Owner Technical Reviewers instead hold current `design.workspace.read` project authority. Reusing the Site table/list would either hide the notice or require broadening Site authority and source validation.
+- **Implemented:** added `project_notifications` with deterministic event/recipient dedupe, typed source resolver registry, and project list/open endpoints. The Design resolver exposes only a static code and safe internal review target after current account, Owner Technical Reviewer project grant, exact receipt/assignment, and transmittal version checks. The receive transaction persists notices beside assignment and transition event. The Design review page localizes the fixed notice in English and Arabic. No authored content, file references, provider/email delivery, or scheduler was added.
+- **Regression sources:** extended `apps/api/tests/Feature/Design/DesignTransmittalTest.php` for atomicity, replay dedupe, safe projection, side-effect-free open, assignment/version/grant-loss suppression; added `apps/web/scripts/dashboard-data.test.mjs` coverage for the strict BFF allowlist. Added API phase/aggregate OpenAPI operations and route inventory entries.
+- **Verification:** no tests, lint, typecheck, build, OpenAPI validation, or browser checks were run, per instruction. PL-16 remains open pending coordinated verification and review.
 
 ## dev CI typecheck follow-up — 2026-11-12
 

@@ -2304,6 +2304,12 @@ export type DesignReviewQueueResult =
   | { status: "inaccessible" }
   | { status: "unavailable" };
 
+export type ProjectNotificationsResult =
+  | { status: "ready"; items: Array<{ id: string; code: "design-transmittal-review-assigned"; targetPath: string; readAt: string | null; occurredAt: string }> }
+  | { status: "unauthenticated" }
+  | { status: "inaccessible" }
+  | { status: "unavailable" };
+
 export type DesignTransmittalReceiptResult =
   | { status: "received"; receivedAt: string }
   | { status: "unauthenticated" }
@@ -2824,6 +2830,18 @@ export function loadProjectDesignReviewQueue(
   },
   projectId: string,
 ): Promise<DesignReviewQueueResult>;
+
+export function loadProjectNotifications(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (handle: string, expectedRefreshToken: string, tokens: PassportTokens) => Promise<boolean>;
+    requestNotifications: (accessToken: string, projectId: string) => Promise<Response>;
+    now?: () => number;
+  },
+  projectId: string,
+): Promise<ProjectNotificationsResult>;
 
 export function submitDesignTransmittalReceipt(
   sessionHandle: string | null | undefined,

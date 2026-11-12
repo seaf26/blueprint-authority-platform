@@ -5618,6 +5618,42 @@ export async function loadProjectDesignReviewQueue(sessionHandle, dependencies, 
   return result.status === "response" ? decodeDesignReviewQueue(result.response, projectId) : result;
 }
 
+function parseProjectNotificationsResponse(body, projectId) {
+  if (!body || typeof body !== "object" || !body.data || body.data.projectId !== projectId || !Array.isArray(body.data.items)) return null;
+  const items = [];
+  for (const item of body.data.items) {
+    if (
+      !item || typeof item !== "object" || typeof item.id !== "string" || !UUID_PATTERN.test(item.id) ||
+      item.code !== "design-transmittal-review-assigned" || typeof item.targetPath !== "string" ||
+      item.targetPath !== `/dashboard/projects/${projectId}/design/review?transmittalId=${new URLSearchParams(item.targetPath.split("?")[1] ?? "").get("transmittalId")}` ||
+      !UUID_PATTERN.test(new URLSearchParams(item.targetPath.split("?")[1] ?? "").get("transmittalId") ?? "") ||
+      (item.readAt !== null && (typeof item.readAt !== "string" || !Number.isFinite(Date.parse(item.readAt)))) ||
+      typeof item.occurredAt !== "string" || !Number.isFinite(Date.parse(item.occurredAt))
+    ) return null;
+    items.push({ id: item.id, code: item.code, targetPath: item.targetPath, readAt: item.readAt, occurredAt: item.occurredAt });
+  }
+  return { items };
+}
+
+async function decodeProjectNotifications(response, projectId) {
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403 || response.status === 404) return { status: "inaccessible" };
+  if (!response.ok) return { status: "unavailable" };
+  try {
+    const parsed = parseProjectNotificationsResponse(await response.json(), projectId);
+    return parsed === null ? { status: "unavailable" } : { status: "ready", ...parsed };
+  } catch { return { status: "unavailable" }; }
+}
+
+/** @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestNotifications:(accessToken:string,projectId:string)=>Promise<Response>,now?:()=>number}} dependencies
+ */
+export async function loadProjectNotifications(sessionHandle, dependencies, projectId) {
+  if (typeof projectId !== "string" || !UUID_PATTERN.test(projectId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestNotifications(token, projectId));
+  return result.status === "response" ? decodeProjectNotifications(result.response, projectId) : result;
+}
+
 async function decodeDesignReceiptCommand(response, transmittalId) {
   if (response.status === 401) return { status: "unauthenticated" };
   if (response.status === 403 || response.status === 404) return { status: "inaccessible" };

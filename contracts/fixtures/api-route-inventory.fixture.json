@@ -813,6 +813,16 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/projects/{projectId}/notifications",
+      "name": "projects.notifications.index"
+    },
+    {
+      "method": "GET",
+      "uri": "api/v1/projects/{projectId}/notifications/{notificationId}",
+      "name": "projects.notifications.show"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/projects/{projectId}/design/reviewers",
       "name": "design.reviewers.index"
     },

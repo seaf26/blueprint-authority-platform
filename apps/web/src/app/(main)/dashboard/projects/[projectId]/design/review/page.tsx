@@ -13,6 +13,7 @@ import {
   projectDesignEligibleReviewers,
   projectDesignReceiptInbox,
   projectDesignReviewQueue,
+  projectNotifications,
   SESSION_COOKIE,
 } from "@/server/auth/bff";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
@@ -44,12 +45,13 @@ export default async function Page({ params }: PageProps) {
   if (project.status === "ready") locale = project.project.settings.uiLocale ?? locale;
   const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
   copy = dashboardMessages[locale].workspace.design.transmittalReviewPage;
-  const [inbox, reviewers, queue] = await Promise.all([
+  const [inbox, reviewers, queue, notifications] = await Promise.all([
     projectDesignReceiptInbox(handle, projectId),
     projectDesignEligibleReviewers(handle, projectId),
     projectDesignReviewQueue(handle, projectId),
+    projectNotifications(handle, projectId),
   ]);
-  if ([inbox.status, reviewers.status, queue.status].includes("unauthenticated")) redirect("/auth/v2/login");
+  if ([inbox.status, reviewers.status, queue.status, notifications.status].includes("unauthenticated")) redirect("/auth/v2/login");
 
   return (
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -62,6 +64,33 @@ export default async function Page({ params }: PageProps) {
           <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design`}>{copy.drawingRegister}</Link>
         </Button>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{copy.notificationsTitle}</CardTitle>
+          <CardDescription>{copy.notificationsDescription}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {notifications.status === "ready" && notifications.items.length > 0 ? (
+            <ul className="space-y-3">
+              {notifications.items.map((notice) => (
+                <li key={notice.id}>
+                  <Link className="text-primary underline-offset-4 hover:underline" href={`/api/projects/${encodeURIComponent(projectId)}/notifications/${encodeURIComponent(notice.id)}/open`}>
+                    {copy.reviewAssignedNotice}
+                  </Link>
+                  <time className="ms-2 text-muted-foreground text-xs" dateTime={notice.occurredAt}>
+                    {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(notice.occurredAt))}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          ) : notifications.status === "ready" ? (
+            <p className="text-muted-foreground text-sm" role="status">{copy.noNotifications}</p>
+          ) : (
+            <p className="text-muted-foreground text-sm" role="status">{copy.notificationsUnavailable}</p>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

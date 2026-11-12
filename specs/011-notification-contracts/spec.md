@@ -137,6 +137,43 @@ exact RFI source tuple and uses that source-event key, so relay materialization
 collapses into the existing one-recipient logical notice via its deterministic
 dedupe key. No relay, provider, email or scheduler is invoked by assignment.
 
+### PL-16 Design transmittal reviewer notice boundary — 2026-11-12
+
+The Design receipt/assignment transaction persists the receipt, selected
+reviewer assignments, and Design transition event atomically. The existing
+PL-16 Site runtime cannot safely serve this project-scoped notice:
+`communications.in-app.requested` v1 and
+`MaterializeInAppNotification` accept only Site source types and require an
+active Site Contract; `site_notifications` and its list/read paths are
+contract-scoped and validate Site permissions/roles. A Design Owner Technical
+Reviewer is authorized by current `design.workspace.read` project authority,
+which is not equivalent to a Site grant or appointment. Writing a Site row
+would therefore either be undiscoverable or require broadening Site's current
+authority and source contracts.
+
+**Implemented prerequisite and producer:** added a generic project notification
+store and read/open API backed by a module-owned resolver registry. The Design
+resolver accepts only the fixed transmittal-assignment source, and returns a
+static code plus a safe internal review target. Receipt, assignments, transition
+event, and one deduplicated intent per reviewer are committed in the same
+transaction. Listing and opening re-resolve the current account, exact
+Owner Technical Reviewer `design.workspace.read` project grant, received
+assignment, and transmittal business version. The Design review page renders
+the code with localized English/Arabic copy at
+`apps/web/src/app/(main)/dashboard/projects/[projectId]/design/review/page.tsx`.
+Opening is a side-effect-free GET; read-state mutation is deferred until an
+explicit authorized command is added. No authored content, file references,
+or provider delivery are included.
+
+**Regression source:** `apps/api/tests/Feature/Design/DesignTransmittalTest.php`
+covers atomic notice binding, dedupe on command replay, safe code/target
+fields, side-effect-free open behavior, and suppression after reviewer grant
+loss. The source remains unexecuted for the coordinated bulk pass.
+
+**Verification:** no tests, lint, typecheck, build, OpenAPI validation, or
+browser check was run, per instruction. PL-16 remains open pending the
+coordinated bulk pass and review.
+
 ### PL-16 RFI answer producer checkpoint
 
 Answering an RFI now writes the same explicit `communications.in-app.requested`

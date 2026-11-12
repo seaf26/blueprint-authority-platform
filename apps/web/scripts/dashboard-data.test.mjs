@@ -47,6 +47,7 @@ import {
   loadProjectDesignEligibleReviewers,
   loadProjectDesignReceiptInbox,
   loadProjectDesignReviewQueue,
+  loadProjectNotifications,
   loadProjectDesignTenderReadiness,
   loadProjectDetails,
   loadProjectDocuments,
@@ -3814,6 +3815,33 @@ test("loads eligible Owner reviewers and assigned review queue through the curre
     projectId,
   );
   assert.deepEqual(queue, { status: "ready", items: [] });
+});
+
+test("project notification projection accepts only fixed Design codes and safe same-project targets", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000001";
+  const notificationId = "00000000-0000-0000-0000-000000000002";
+  const transmittalId = "00000000-0000-0000-0000-000000000003";
+  const base = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestNotifications: async () => projectsResponse(200, {
+      data: {
+        projectId,
+        items: [{ id: notificationId, code: "design-transmittal-review-assigned", targetPath: `/dashboard/projects/${projectId}/design/review?transmittalId=${transmittalId}`, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+      },
+    }),
+  };
+  assert.deepEqual(await loadProjectNotifications("opaque-session", base, projectId), {
+    status: "ready",
+    items: [{ id: notificationId, code: "design-transmittal-review-assigned", targetPath: `/dashboard/projects/${projectId}/design/review?transmittalId=${transmittalId}`, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+  });
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: { projectId, items: [{ id: notificationId, code: "design-transmittal-review-assigned", targetPath: "/dashboard/site", readAt: null, occurredAt: "2026-11-12T10:00:00Z" }] },
+    }),
+  }, projectId), { status: "unavailable" });
 });
 
 test("preserves coherent Design transmittal SLA status in the assigned review queue", async () => {

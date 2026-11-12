@@ -1457,6 +1457,59 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFoundOrInaccessible'
+  /api/v1/projects/{projectId}/notifications:
+    get:
+      operationId: listProjectNotifications
+      summary: List current-authority project notifications.
+      description: >-
+        Returns only notices whose module-owned source resolver confirms the
+        current recipient account, project grant, exact source version, and
+        current assignment. Notice content is a static code and a validated
+        internal target; authored source content, file references, and provider
+        delivery are excluded.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Current project notifications for the authenticated account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectNotificationsEnvelope'
+              examples:
+                reviewerAssignment:
+                  value:
+                    data:
+                      projectId: 75000000-0000-0000-0000-000000000001
+                      items:
+                        - id: 65000000-0000-0000-0000-000000000019
+                          code: design-transmittal-review-assigned
+                          targetPath: /dashboard/projects/75000000-0000-0000-0000-000000000001/design/review?transmittalId=85000000-0000-0000-0000-000000000001
+                          readAt: null
+                          occurredAt: '2026-11-12T10:00:00Z'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+  /api/v1/projects/{projectId}/notifications/{notificationId}:
+    get:
+      operationId: openProjectNotification
+      summary: Revalidate and open one project notification.
+      description: Re-resolves the current account, project grant, exact source version, and assignment before returning its static code and safe internal target. This read does not change notification state.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - name: notificationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Current-authority notification target.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectNotificationDetailEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
   /api/v1/projects/{projectId}/design/transmittals/{transmittalId}/files/{fileVersionId}/content:
     get:
       operationId: downloadAssignedDesignTransmittalFile
@@ -2990,6 +3043,45 @@ components:
               type: integer
               minimum: 1
           additionalProperties: false
+      additionalProperties: false
+    ProjectNotificationsEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [projectId, items]
+          properties:
+            projectId: { type: string, format: uuid }
+            items:
+              type: array
+              maxItems: 100
+              items: { $ref: '#/components/schemas/ProjectNotification' }
+          additionalProperties: false
+      additionalProperties: false
+    ProjectNotificationDetailEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [projectId, item]
+          properties:
+            projectId: { type: string, format: uuid }
+            item: { $ref: '#/components/schemas/ProjectNotification' }
+          additionalProperties: false
+      additionalProperties: false
+    ProjectNotification:
+      type: object
+      required: [id, code, targetPath, readAt, occurredAt]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, enum: [design-transmittal-review-assigned] }
+        targetPath:
+          type: string
+          pattern: '^/dashboard/projects/[0-9a-f-]{36}/design/review\?transmittalId=[0-9a-f-]{36}$'
+        readAt: { type: [string, 'null'], format: date-time }
+        occurredAt: { type: string, format: date-time }
       additionalProperties: false
     DesignTransmittalReceiptInboxEnvelope:
       type: object

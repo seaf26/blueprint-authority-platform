@@ -18,6 +18,7 @@ use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -47,6 +48,7 @@ final readonly class DesignTransmittalService
         private DesignTransmittalReviewQueueProjectionCache $reviewQueueProjections,
         private FileVersionRepository $fileVersions,
         private UploadScopedEvidenceFileVersion $fileUploads,
+        private ProjectNotifications $projectNotifications,
     ) {}
 
     /** @param array{command_id: string, included_revision_ids: list<string>} $input
@@ -512,6 +514,16 @@ final readonly class DesignTransmittalService
                                 'reviewer_account_ids' => $reviewerAccountIds,
                             ],
                         ]);
+                        foreach ($reviewerAccountIds as $reviewerAccountId) {
+                            $this->projectNotifications->record(
+                                $events['event_id'],
+                                $projectId,
+                                $reviewerAccountId,
+                                DesignTransmittalReviewerNoticeResolver::SOURCE_TYPE,
+                                $transmittalId,
+                                (int) $issued->business_revision,
+                            );
+                        }
                         $record = [
                             'result' => ['resultId' => (string) Str::uuid(), 'eventId' => $events['event_id']],
                             'outcome' => 'committed',

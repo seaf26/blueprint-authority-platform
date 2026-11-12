@@ -10,3 +10,20 @@
    envelopes and operation-specific private projections.
 5. Register focused validation/tests in the cumulative entrypoints and document
    contract proof separately from runtime claims.
+
+## PL-16 Design project notification slice — 2026-11-12
+
+- Added dedicated `project_notifications` persistence, separate from the
+  Contract/Site inbox. Store source event, exact Design transmittal version,
+  recipient, dedupe key, and read timestamp only.
+- Persisted reviewer notices inside the Design receipt transaction using the
+  receipt's assigned reviewer accounts and transition event ID.
+- List/open resolve through the module-owned Design source resolver and current
+  `design.workspace.read` Owner Technical Reviewer grant. Opening remains a
+  side-effect-free GET; defer read mutation until a dedicated authorized
+  command is designed.
+- Exposed the localized project inbox in the Design review workspace through
+  the session BFF. Render only the static assignment code, date, and internal
+  Design review route. No email or provider is invoked.
+- Regression source: `apps/api/tests/Feature/Design/DesignTransmittalTest.php`.
+  It remains unexecuted; run the coordinated verification pass separately.

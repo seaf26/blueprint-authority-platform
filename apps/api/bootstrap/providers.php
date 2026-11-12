@@ -9,6 +9,7 @@ use App\Modules\IdentityAccess\Providers\IdentityAccessServiceProvider;
 use App\Modules\Payments\Providers\PaymentsServiceProvider;
 use App\Modules\Penalties\Providers\PenaltiesServiceProvider;
 use App\Modules\Projects\Providers\ProjectsServiceProvider;
+use App\Modules\ProjectNotifications\Providers\ProjectNotificationsServiceProvider;
 use App\Modules\Site\Providers\SiteServiceProvider;
 use App\Modules\Tender\Providers\TenderServiceProvider;
 use App\Providers\AppServiceProvider;
@@ -19,6 +20,7 @@ return [
     IdentityAccessServiceProvider::class,
     ProjectsServiceProvider::class,
     DesignServiceProvider::class,
+    ProjectNotificationsServiceProvider::class,
     ControlledEvidenceServiceProvider::class,
     TenderServiceProvider::class,
     ContractsServiceProvider::class,
