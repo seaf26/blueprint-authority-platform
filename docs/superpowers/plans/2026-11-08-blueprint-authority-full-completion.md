@@ -12,6 +12,10 @@ excludes `scope_change_pending`; the existing addendum notice remains the
 bidder-facing publication signal. Tests and validators remain deferred to the
 coordinated bulk pass. Independent source review found no issues. PHP syntax,
 Node syntax, and `git diff --check` passed; no suites or validators were run.
+GitHub Actions run
+[43282657099](https://github.com/seaf26/blueprint-authority-platform/actions/runs/43282657099)
+failed before runner allocation in all three jobs; each has `steps: []`, so it
+provides no CI verification result.
 
 ## Coding checkpoint — 2026-11-12 — Tender notice review fixes
 
