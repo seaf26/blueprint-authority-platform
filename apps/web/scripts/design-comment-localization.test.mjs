@@ -66,8 +66,10 @@ test("action localization leaves the scoped request contract and permission gate
   assert.match(actionSource, /credentials:\s*"same-origin"/);
   assert.match(actionSource, /"X-CSRF-Token":\s*csrf/);
   assert.match(actionSource, /actions\.has\(actionName\(action\)\)/);
-  assert.match(actionSource, /expected_record_version:\s*props\.recordVersion/);
-  assert.match(actionSource, /expected_business_version:\s*props\.businessVersion/);
+  assert.match(actionSource, /const expectedRecordVersion = reusableReceipt\?\.expectedRecordVersion \?\? props\.recordVersion/);
+  assert.match(actionSource, /const expectedBusinessVersion = reusableReceipt\?\.expectedBusinessVersion \?\? props\.businessVersion/);
+  assert.match(actionSource, /expected_record_version:\s*expectedRecordVersion/);
+  assert.match(actionSource, /expected_business_version:\s*expectedBusinessVersion/);
   assert.match(actionSource, /useUnsavedDashboardNavigation\(props\.copy\.leaveUnsavedConfirm\)/);
   assert.match(actionSource, /markDirty\(`design-comment-\$\{props\.commentId\}-\$\{action\}`\)/);
   assert.match(actionSource, /clearDirty\(`design-comment-\$\{props\.commentId\}-\$\{action\}`\)/);
@@ -83,8 +85,8 @@ test("uncertain comment actions preserve only hashed retry identity and exact ve
   assert.match(actionSource, /sessionStorage\.setItem\(key, commandId\)/);
   assert.match(actionSource, /sessionStorage\.getItem\(key\)/);
   assert.match(actionSource, /return `\$\{prefix\}:\$\{recordVersion\}:\$\{businessVersion\}:\$\{fingerprint\}`/);
-  assert.match(actionSource, /priorReceipt\?\.expectedRecordVersion/);
-  assert.match(actionSource, /priorReceipt\?\.expectedBusinessVersion/);
+  assert.match(actionSource, /reusableReceipt\?\.expectedRecordVersion/);
+  assert.match(actionSource, /reusableReceipt\?\.expectedBusinessVersion/);
   assert.match(actionSource, /expected_record_version:\s*expectedRecordVersion/);
   assert.match(actionSource, /expected_business_version:\s*expectedBusinessVersion/);
   assert.match(actionSource, /clearCommandReceipt\(retryKey\)/);

@@ -5092,7 +5092,12 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
       !Object.hasOwn(history, "technical_signoff") || !Object.hasOwn(history, "ceo_decision") ||
       !validHistoryFact(history.technical_signoff, "signoff") ||
       !validHistoryFact(history.ceo_decision, "decision") ||
-      (history.ceo_decision !== null && (!history.technical_signoff || history.ceo_decision.technical_signer_customer_account_id !== history.technical_signoff.signed_by_customer_account_id)) ||
+      (history.ceo_decision !== null && (
+        !history.technical_signoff ||
+        history.ceo_decision.technical_signer_customer_account_id !== history.technical_signoff.signed_by_customer_account_id ||
+        history.ceo_decision.source_business_version !== history.technical_signoff.result_business_version ||
+        history.ceo_decision.result_record_version <= history.technical_signoff.result_record_version
+      )) ||
       typeof item.created_at !== "string" ||
       !Number.isFinite(Date.parse(item.created_at))
     )

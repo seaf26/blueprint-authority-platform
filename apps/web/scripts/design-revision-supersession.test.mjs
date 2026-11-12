@@ -31,7 +31,7 @@ test("Design revision supersession is explicit, scoped, retained, and localized"
   assert.match(parser, /predecessor\.supersededBy\?\.revisionId !== revision\.revisionId/);
   assert.match(apiService, /lockUnsupersededRevisionForDrawing/);
   assert.match(apiService, /supersedesRevisionId === \$id/);
-  assert.match(apiService, /use\([^)]*\$fingerprint, \$supersedesRevisionId\)/);
+  assert.match(apiService, /use\s*\([^)]*\$fingerprint,\s*\$supersedesRevisionId\)/);
   assert.match(apiService, /supersedesRevisionId/);
   assert.match(repository, /where\('project_id', \$projectId\)[\s\S]*?where\('drawing_id', \$drawingId\)/);
   assert.match(repository, /where\('supersedes_revision_id', \$revisionId\)/);

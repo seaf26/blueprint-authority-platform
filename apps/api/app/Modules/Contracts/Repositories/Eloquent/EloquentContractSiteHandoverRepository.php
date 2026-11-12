@@ -370,6 +370,7 @@ final readonly class EloquentContractSiteHandoverRepository implements ContractS
     /** @param array<string,mixed> $facts
      * @param  array<string,mixed>  $result
      * @param  array<string,mixed>  $metadata
+     * @param  array<string,mixed>  $handoverFacts
      */
     private function auditAndOutbox(
         array $facts,

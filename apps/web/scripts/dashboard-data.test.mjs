@@ -5020,6 +5020,74 @@ test("loads revisions through the CEO decision states without exposing private e
   assert.equal("storageKey" in result.revisions[0], false);
 });
 
+test("fails closed when immutable Design decision history breaks version continuity", async () => {
+  const baseHistory = {
+    technical_signoff: {
+      record_id: "00000000-0000-4000-8000-000000000010",
+      revision_id: "00000000-0000-4000-8000-000000000003",
+      signed_by_customer_account_id: "00000000-0000-0000-0000-000000000006",
+      source_business_version: 1,
+      result_business_version: 2,
+      result_record_version: 2,
+      recorded_at: "2026-10-25T08:30:00Z",
+    },
+    ceo_decision: {
+      record_id: "00000000-0000-4000-8000-000000000011",
+      revision_id: "00000000-0000-4000-8000-000000000003",
+      technical_signer_customer_account_id: "00000000-0000-0000-0000-000000000006",
+      decided_by_customer_account_id: "00000000-0000-0000-0000-000000000007",
+      decision: "rejected",
+      reason: "Coordination remains unresolved.",
+      source_business_version: 2,
+      result_record_version: 3,
+      decided_at: "2026-10-25T08:45:00Z",
+    },
+  };
+  for (const mutate of [
+    (history) => { history.ceo_decision.source_business_version = 3; },
+    (history) => { history.ceo_decision.result_record_version = 2; },
+  ]) {
+    const history = structuredClone(baseHistory);
+    mutate(history);
+    const result = await loadProjectDesignDrawingRevisions(
+      "opaque-session",
+      {
+        getSessionCredentials: async () => session(),
+        refreshTokens: async () => null,
+        rotateSession: async () => false,
+        requestRevisions: async () => projectsResponse(200, {
+          data: {
+            project_id: "00000000-0000-0000-0000-000000000001",
+            drawing_id: "00000000-0000-0000-0000-000000000002",
+            can_submit: false,
+            revisions: [{
+              revision_id: "00000000-0000-4000-8000-000000000003",
+              drawing_id: "00000000-0000-0000-0000-000000000002",
+              revision_code: "A",
+              supersedes_revision_id: null,
+              superseded_by: null,
+              status: "rejected",
+              file_version_id: "00000000-0000-0000-0000-000000000004",
+              evidence_uploader_actor_id: "00000000-0000-0000-0000-000000000006",
+              evidence_uploaded_at: "2026-10-25T06:20:30Z",
+              submission_id: null,
+              submitted_at: null,
+              can_raise_comment: false,
+              record_version: 3,
+              business_version: 2,
+              decision_history: history,
+              created_at: "2026-10-25T09:00:00Z",
+            }],
+          },
+        }),
+      },
+      "00000000-0000-0000-0000-000000000001",
+      "00000000-0000-0000-0000-000000000002",
+    );
+    assert.deepEqual(result, { status: "unavailable" });
+  }
+});
+
 test("projects only a complete immutable Design submission receipt with its exact revision", async () => {
   const result = await loadProjectDesignDrawingRevisions(
     "opaque-session",
