@@ -17,7 +17,7 @@ Deliver an in-app project notification to the Contractor account that submitted 
 
 ## Regression coverage
 
-`apps/api/tests/Feature/Contracts/ContractProgrammeSourceDeliveryTest.php` covers creation of one exact-version notice after approval. The coordinated bulk pass must also cover rejection, wrong-recipient denial, revoked grant, inactive account, and safe target-path decoding in API and web tests.
+`apps/api/tests/Feature/Contracts/ContractProgrammeSourceDeliveryTest.php` covers creation of an exact-version approval notice, exact rejected-decision resolution, wrong-recipient denial, revoked-grant suppression, and inactive-account suppression. `apps/web/scripts/dashboard-data.test.mjs` covers the approved/returned codes, same-project route shape, and rejection of an injected query target. Execute these sources and add the authenticated EN/AR browser check in the coordinated bulk pass.
 
 ## Verification status
 

@@ -34,6 +34,14 @@ final readonly class ContractProgrammeDecisionNoticeResolver implements ProjectN
 
         $revision = DB::table('contract_programme_revisions as revisions')
             ->join('contracts', 'contracts.id', '=', 'revisions.contract_id')
+            ->join('contract_programme_reviews as reviews', function ($join): void {
+                $join->on('reviews.programme_revision_id', '=', 'revisions.id')
+                    ->on('reviews.contract_id', '=', 'revisions.contract_id')
+                    ->on('reviews.project_id', '=', 'revisions.project_id')
+                    ->on('reviews.programme_business_version', '=', 'revisions.business_version')
+                    ->on('reviews.decision', '=', 'revisions.status')
+                    ->whereColumn('reviews.actor_customer_account_id', '!=', 'revisions.created_by_customer_account_id');
+            })
             ->where('contracts.project_id', $projectId)
             ->where('revisions.id', $sourceId)
             ->where('revisions.business_version', $businessVersion)

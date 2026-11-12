@@ -17,6 +17,7 @@ use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\Penalties\Services\ListMilestoneDateVarianceSources;
 use App\Modules\Penalties\Services\RecordMilestoneDateVarianceCandidateSource;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Projects\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -569,5 +570,41 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
         self::assertCount(1, $correctedHistory);
         self::assertSame(self::ACCOUNT, $correctedHistory[0]['submitted_by_customer_account_id']);
         self::assertSame('Corrected site measurement.', $correctedHistory[0]['correction_reason']);
+
+        $returnedRevisionId = '76000000-0000-0000-0000-000000000094';
+        DB::table('contract_programme_revisions')->insert([
+            'id' => $returnedRevisionId, 'programme_id' => self::PROGRAMME, 'contract_id' => self::CONTRACT,
+            'project_id' => self::PROJECT, 'awarded_company_id' => self::CONTRACTOR,
+            'contract_business_version' => 1, 'business_version' => 2, 'record_version' => 2,
+            'status' => 'Rejected', 'source_file_version_id' => null, 'activities' => json_encode([], JSON_THROW_ON_ERROR),
+            'planned_completion_date' => '2026-12-01', 'created_by_customer_account_id' => self::ACCOUNT,
+            'submitted_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('contract_programme_reviews')->insert([
+            'id' => '76000000-0000-0000-0000-000000000095', 'programme_id' => self::PROGRAMME,
+            'programme_revision_id' => $returnedRevisionId, 'contract_id' => self::CONTRACT, 'project_id' => self::PROJECT,
+            'actor_customer_account_id' => self::REVIEWER_ACCOUNT, 'role_reference' => 'execution-resident-engineer',
+            'decision' => 'Rejected', 'reason' => 'Revise the activity sequence.', 'resident_engineer_override' => false,
+            'contract_completion_date' => '2026-12-01', 'planned_completion_date' => '2026-12-01',
+            'programme_business_version' => 2, 'recorded_at' => now(), 'event_id' => '76000000-0000-0000-0000-000000000096',
+        ]);
+        self::assertSame([
+            'code' => 'contract-programme-returned',
+            'targetPath' => '/dashboard/projects/'.self::PROJECT.'/contracts/'.self::CONTRACT.'/programme',
+        ], app(ContractProgrammeDecisionNoticeResolver::class)->resolve(self::PROJECT, $returnedRevisionId, 2, self::ACCOUNT));
+
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000091')->update([
+            'status' => 'revoked', 'revoked_at' => now(), 'record_version' => 2,
+        ]);
+        self::assertNull(app(ContractProgrammeDecisionNoticeResolver::class)->resolve(self::PROJECT, self::REVISION, 1, self::ACCOUNT));
+        $withoutGrant = app(ProjectNotifications::class)->list($this->contractorUser, self::PROJECT);
+        self::assertSame('ready', $withoutGrant['status']);
+        self::assertSame([], $withoutGrant['items']);
+
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000091')->update([
+            'status' => 'active', 'revoked_at' => null, 'record_version' => 3,
+        ]);
+        CustomerAccount::query()->whereKey(self::ACCOUNT)->update(['status' => 'inactive', 'record_version' => 2]);
+        self::assertNull(app(ContractProgrammeDecisionNoticeResolver::class)->resolve(self::PROJECT, self::REVISION, 1, self::ACCOUNT));
     }
 }
