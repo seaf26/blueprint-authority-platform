@@ -24,6 +24,11 @@
 - The existing company-scoped own-bid GET returns the submitted receipt and opaque financial-envelope ID without reading the envelope contents. Its API regression now rejects financial amounts/prices, ciphertext/key identifiers, and storage locators in the response.
 - No API shape, financial storage, decryption, opening, email, or bid-submission behavior changed. The strengthened API regression is deferred to the coordinated test batch; T-04 remains open.
 
+## T-04 exact extended-deadline cutoff regression — 2026-11-12
+
+- The exact-latest-deadline regression already rejects technical, encrypted-financial, and named-team CV uploads. It now compares pre/post Controlled FileVersion and upload-receipt counts and private object-store contents, in addition to the existing draft, encrypted-envelope, and team-member assertions.
+- This closes a regression-source gap only; upload/deadline behavior and the sealed financial boundary did not change. The test remains deferred to the coordinated API batch; no tests were run for this checkpoint.
+
 ## Owner deadline-extension UI checkpoint — 2026-11-08 (historical state)
 
 - Added a localized Owner Procurement Manager form to the role-scoped Tender status page. It submits the current package business version and bid-deadline version with a later date, reason, CSRF/origin checks, and an idempotency key through the existing same-origin route.
@@ -57,7 +62,7 @@
 ## Exact acceptance
 
 1. When a valid current `tender_bid_deadline_versions` record extends the original deadline, an authorized qualified Contractor Estimator may upload technical evidence, the existing encrypted financial envelope, and named-team CV evidence strictly before that current deadline, even if the original configured deadline has passed.
-2. Each upload path rechecks that same current deadline immediately before its write. At or after the latest deadline, it remains fail-closed with the existing `TENDER_WINDOW_CLOSED` outcome.
+2. Each upload path rechecks that same current deadline immediately before its write. At or after the latest deadline, it remains fail-closed with the existing `TENDER_WINDOW_CLOSED` outcome and creates no Controlled FileVersion, upload receipt, draft record, encrypted envelope, or stored object.
 3. The change does not modify the sealed financial boundary: financial bytes remain encrypted Tender-owned ciphertext; no financial value, ciphertext, download, decryption, opening, minutes, recommendation, award, or LOA interface is added.
 4. Existing authorization, qualification, registration, draft, idempotency, and immutable-evidence guards remain in place.
 5. A source regression covers all three upload kinds in the extended window using synthetic data.

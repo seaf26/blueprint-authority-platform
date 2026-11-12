@@ -1397,6 +1397,9 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)
             ->update(['effective_until' => $extendedDeadline->copy()->addHour()]);
 
+        $fileVersionCountBeforeUpload = DB::table('controlled_file_versions')->count();
+        $uploadReceiptCountBeforeUpload = DB::table('controlled_file_upload_receipts')->count();
+        $storedObjectsBeforeUpload = Storage::disk('local')->allFiles('controlled-evidence/originals');
         Carbon::setTestNow($extendedDeadline);
         try {
             foreach (['technical', 'financial', 'team_cv'] as $envelope) {
@@ -1416,6 +1419,9 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         $this->assertDatabaseCount('tender_bid_drafts', 0);
         $this->assertDatabaseCount('tender_bid_draft_financial_envelopes', 0);
         $this->assertDatabaseCount('tender_bid_draft_team_members', 0);
+        self::assertSame($fileVersionCountBeforeUpload, DB::table('controlled_file_versions')->count());
+        self::assertSame($uploadReceiptCountBeforeUpload, DB::table('controlled_file_upload_receipts')->count());
+        self::assertSame($storedObjectsBeforeUpload, Storage::disk('local')->allFiles('controlled-evidence/originals'));
     }
 
     public function test_submission_replay_after_the_exact_deadline_returns_the_original_immutable_receipt(): void
