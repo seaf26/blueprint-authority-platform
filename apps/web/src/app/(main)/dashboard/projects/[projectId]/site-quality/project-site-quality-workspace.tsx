@@ -110,7 +110,9 @@ export function ProjectSiteQualityWorkspace({ projectId, locale, timeZone }: { p
   const inspectionHref = (item: Inspection) => `/dashboard/site/inspections/${encodeURIComponent(item.ref.recordId)}?projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(item.contractId)}`;
   const ncrHref = (item: Ncr) => item.source === "grade-d" && item.linkedInspectionId
     ? `/dashboard/site/inspections/${encodeURIComponent(item.linkedInspectionId)}?projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(item.contractId)}`
-    : `/dashboard/site?projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(item.contractId)}#site-ncr-${encodeURIComponent(item.ref.recordId)}`;
+    : item.source === "manual"
+      ? `/dashboard/site?projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(item.contractId)}&section=review#site-ncr-${encodeURIComponent(item.ref.recordId)}`
+      : `/dashboard/site?projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(item.contractId)}#site-ncr-${encodeURIComponent(item.ref.recordId)}`;
 
   function addSeverityLabel() {
     const label = severityDraft.trim();
