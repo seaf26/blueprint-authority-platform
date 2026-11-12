@@ -1730,6 +1730,7 @@ test("loads the exact current contract handover and only approved signature fiel
 
   assert.equal(result.status, "ready");
   assert.equal(result.handover.businessVersion, 1);
+  assert.equal(result.handover.attachmentReady, true);
   assert.equal(result.handover.signatures.length, 1);
   assert.deepEqual(result.handover.attachments, [
     {

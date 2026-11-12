@@ -274,7 +274,7 @@ paths:
                         oneOf:
                           - type: 'null'
                           - type: object
-                            required: [id, business_version, contract_business_version, inspection_date, effective_date, site_conditions, constraints, observations, designated_owner_project_manager_id, designated_contractor_site_manager_id, designated_resident_engineer_id, signatures, attachments]
+                            required: [id, business_version, contract_business_version, inspection_date, effective_date, site_conditions, constraints, observations, designated_owner_project_manager_id, designated_contractor_site_manager_id, designated_resident_engineer_id, signatures, attachments, attachment_ready]
                             properties:
                               id: { type: string, format: uuid }
                               business_version: { type: integer, minimum: 1 }
@@ -307,6 +307,7 @@ paths:
                                     media_type: { type: string }
                                     uploader_customer_account_id: { type: string, format: uuid }
                                     recorded_at: { type: string, format: date-time }
+                              attachment_ready: { type: boolean, description: 'Whether at least one eligible FileVersion is attached to this exact Contract and handover revision.', example: false }
                   meta: { $ref: '#/components/schemas/ResponseMeta' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }

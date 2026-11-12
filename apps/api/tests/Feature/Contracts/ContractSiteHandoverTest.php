@@ -435,7 +435,8 @@ final class ContractSiteHandoverTest extends TestCase
             ->assertJsonPath('data.handover.id', $handoverId)
             ->assertJsonPath('data.handover.business_version', 1)
             ->assertJsonPath('data.handover.designated_resident_engineer_id', self::RESIDENT_ENGINEER)
-            ->assertJsonPath('data.handover.signatures', []);
+            ->assertJsonPath('data.handover.signatures', [])
+            ->assertJsonPath('data.handover.attachment_ready', false);
         $this->getJson('/api/v1/projects/'.self::PROJECT.'/contracts')
             ->assertOk()
             ->assertJsonCount(1, 'data')

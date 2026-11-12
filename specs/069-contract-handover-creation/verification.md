@@ -9,6 +9,7 @@ Scope: local dirty workcopy on `feature/dashboard-login-action-gates`; this chec
 - Sign-off readiness now returns `HANDOVER_ATTACHMENT_REQUIRED` unless an attachment is linked to the exact current handover revision and its immutable FileVersion matches that handover ID/version, project, and Contract scope. The Site-activation write path repeats this prerequisite.
 - Draft creation and the existing exact-version upload sequence remain available. EN/AR readiness copy comes from the server's `attachment_ready` projection. Signature method, LOA, completion-date, appointment, and other sign-off policy rules are unchanged.
 - Regression sources cover missing attachment denial and no-side-effect history, a valid exact-version attachment reaching the existing signature-policy gate, wrong-Contract/wrong-version evidence rejection, and append-only attachment history.
+- The Contracts OpenAPI handover response now declares `attachment_ready` as a required boolean, with `false` as the schema example. API and web projection regressions assert the no-attachment and attached states respectively; this aligns the existing typed parser with the API/OpenAPI contract without changing readiness or security behavior.
 - **Allowed checks only:** `git diff --check` and PHP syntax checks. Tests, lint, typecheck, build, database, and browser checks remain deferred to the coordinated bulk pass. M-05 remains open.
 
 Verification checkpoint — 2026-10-26:
