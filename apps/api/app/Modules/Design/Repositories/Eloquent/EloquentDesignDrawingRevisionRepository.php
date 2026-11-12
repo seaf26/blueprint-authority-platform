@@ -106,6 +106,7 @@ final readonly class EloquentDesignDrawingRevisionRepository implements DesignDr
         return $row === null ? null : (array) $row;
     }
 
+    /** @param  array<string, mixed>  $submission @param  array<string, mixed>  $expected */
     public function submissionHasExactRecordedSources(array $submission, array $expected): bool
     {
         $auditRows = DB::table('design_audits')
@@ -185,6 +186,7 @@ final readonly class EloquentDesignDrawingRevisionRepository implements DesignDr
             ];
     }
 
+    /** @param  array<string, mixed>  $attributes @return array<string, mixed> */
     public function createSubmission(array $attributes): array
     {
         $id = $attributes['id'] ?? (string) Str::uuid();

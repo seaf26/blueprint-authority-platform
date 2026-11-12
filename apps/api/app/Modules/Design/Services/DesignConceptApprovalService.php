@@ -306,7 +306,7 @@ final readonly class DesignConceptApprovalService
         );
     }
 
-    /** @param array<string,mixed> $submission @param array<string,mixed>|null $decision @return array<string,mixed> */
+    /** @param  array<string, mixed>  $submission @param  array<string, mixed>|null  $decision @return array<string, mixed> */
     private function submissionProjection(array $submission, ?array $decision): array
     {
         return [
@@ -330,7 +330,7 @@ final readonly class DesignConceptApprovalService
         ];
     }
 
-    /** @param array<string,mixed> $submission @param array<string,mixed> $decision @return array<string,mixed> */
+    /** @param  array<string, mixed>  $submission @param  array<string, mixed>  $decision @return array<string, mixed> */
     private function decisionProjection(array $submission, array $decision): array
     {
         return $this->submissionProjection($submission, $decision);

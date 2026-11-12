@@ -4,6 +4,7 @@ namespace App\Modules\Design\Services;
 
 use App\Models\User;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
+use App\Modules\Design\Models\DesignDrawingRevision;
 use App\Modules\Design\Repositories\Contracts\DesignDisciplineAssignmentRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDisciplineFreezeRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRepository;
@@ -215,7 +216,7 @@ final readonly class SubmitDesignDrawingRevision
                         'company_id' => $account->company_id,
                         'role_reference' => $currentRole,
                         'command_id' => $input['command_id'],
-                        'evidence_ref' => $source?->evidenceRef,
+                        'evidence_ref' => $source->evidenceRef,
                     ])) {
                     return ['status' => 'source-unavailable'];
                 }
@@ -244,7 +245,11 @@ final readonly class SubmitDesignDrawingRevision
         );
     }
 
-    private function isExactSubmission(array $submission, mixed $revision, string $accountId, string $companyId, ?string $roleReference, array $input): bool
+    /**
+     * @param  array<string, mixed>  $submission
+     * @param  array{target_business_version:int,expected_concurrency_version:int}  $input
+     */
+    private function isExactSubmission(array $submission, DesignDrawingRevision $revision, string $accountId, string $companyId, ?string $roleReference, array $input): bool
     {
         return $submission['project_id'] === $revision->project_id
             && $submission['drawing_id'] === $revision->drawing_id
@@ -259,6 +264,7 @@ final readonly class SubmitDesignDrawingRevision
             && (int) $revision->business_revision >= $input['target_business_version'];
     }
 
+    /** @param  array<string, mixed>  $submission @return array<string, mixed> */
     private function submissionProjection(array $submission, string $outcome = 'historical-result', ?string $eventId = null): array
     {
         return [

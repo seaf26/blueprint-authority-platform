@@ -601,7 +601,7 @@
               },
               "amountMinor": {
                 "type": "integer",
-                "minimum": 1
+                "minimum": 0
               },
               "currency": {
                 "type": "string",
@@ -969,7 +969,7 @@
         },
         "amountMinor": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 0
         },
         "currency": {
           "type": "string",

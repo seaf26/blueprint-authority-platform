@@ -96,7 +96,7 @@ final readonly class ListDesignDrawingRevisions
                 'status' => $status,
                 'submission_id' => $submission['id'] ?? null,
                 'submitted_at' => $submission['submitted_at'] ?? null,
-                'can_raise_comment' => $canRaiseComment && $account !== null
+                'can_raise_comment' => $canRaiseComment
                     && $this->comments->assignedReviewerCanReviewRevision($projectId, $revision->id, $account->id),
                 'file_version_id' => $revision->file_version_id,
                 'evidence_uploader_actor_id' => $revision->evidence_uploader_actor_id,

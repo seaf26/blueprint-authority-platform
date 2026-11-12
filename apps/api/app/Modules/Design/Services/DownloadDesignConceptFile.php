@@ -52,7 +52,7 @@ final readonly class DownloadDesignConceptFile
             return ['status' => 'unavailable'];
         }
         $stat = fstat($stream);
-        if (! is_array($stat) || ! is_int($stat['size'] ?? null) || $stat['size'] < 0) {
+        if (! is_array($stat) || $stat['size'] < 0) {
             fclose($stream);
 
             return ['status' => 'unavailable'];
