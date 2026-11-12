@@ -2,10 +2,11 @@
 
 ## D-05 issued transmittal immutability follow-up — 2026-11-12 (source update; not run)
 
-- The API previously committed an immutable exact revision snapshot through the issue service, but the issued `design_transmittals` row had no persistence guard against later direct updates or deletion. A new database trigger pair now rejects both operations once a row is `sent`; draft updates and receipt records in their separate tables remain unaffected.
-- `DesignTransmittalTest::test_document_controller_uploads_transmittal_owned_cover_letter_and_issues_immutable_numbered_package` now maps denied snapshot mutation and deletion after issue, preserving the existing exact-version issue and replay assertions. Tests, migration checks, Pint, and PHPStan are deferred to the coordinated bulk pass.
+- The initial trigger in `1954e73` blocked updates only when `OLD.status = 'sent'`, leaving a draft-to-sent single-UPDATE bypass that could replace the included revision snapshot while issuing. The corrective migration also guards snapshot-bearing identity, scope, included revisions, cover-letter, and create-command fields when `NEW.status = 'sent'`; after issue, the entire row remains immutable. The repository issue transition changes only issue metadata, version counters, and timestamps, so the intended command path remains allowed. Receipt records continue in separate tables.
+- `DesignTransmittalTest::test_document_controller_uploads_transmittal_owned_cover_letter_and_issues_immutable_numbered_package` now attempts the bypass, checks that the row remains a draft, then issues normally and verifies exact revision/FileVersion refs survived. Existing post-issue update/delete denials and replay assertions remain. Tests, migration checks, Pint, and PHPStan are deferred to the coordinated bulk pass.
+- **Current state:** This source checkpoint is committed and pushed to `github/dev`. The historical SQLite/API checks below predate the immutability follow-ups and do not verify them. CI was reported still running for `2185164`; CI status for later commits has not been queried. No merge or deployment.
 
-**State:** Local implementation verified; user review pending. No commit, push, merge, or deployment.
+**Earlier implementation state:** Locally verified; user review pending. The historical results below do not represent verification of the newer immutability follow-ups.
 
 ## Implemented behavior
 

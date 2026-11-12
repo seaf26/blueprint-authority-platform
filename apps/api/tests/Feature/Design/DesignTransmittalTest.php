@@ -1561,6 +1561,20 @@ final class DesignTransmittalTest extends TestCase
             'expectedConcurrencyVersion' => 2,
             'fileVersionIds' => [self::REVISION_FILE_VERSION_ID],
         ];
+        try {
+            DB::table('design_transmittals')->where('id', $transmittalId)->update([
+                'status' => 'sent',
+                'included_revision_snapshot' => json_encode([], JSON_THROW_ON_ERROR),
+            ]);
+            self::fail('Issuing a Design transmittal must not change its exact revision snapshot.');
+        } catch (QueryException $exception) {
+            self::assertStringContainsString('Issued Design transmittal snapshot is immutable', $exception->getMessage());
+        }
+        $this->assertDatabaseHas('design_transmittals', [
+            'id' => $transmittalId,
+            'status' => 'draft',
+            'issue_number' => null,
+        ]);
         $url = '/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/commands/issue';
         $issued = $this->postJson($url, $issuePayload)->assertCreated()
             ->assertJsonPath('data.outcome', 'committed')
@@ -1593,6 +1607,14 @@ final class DesignTransmittalTest extends TestCase
             'recipient_company_id' => self::OWNER_COMPANY_ID,
             'cover_letter_file_version_id' => $coverLetterVersionId,
         ]);
+        $issuedSnapshot = json_decode(
+            DB::table('design_transmittals')->where('id', $transmittalId)->value('included_revision_snapshot'),
+            true,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
+        self::assertSame(self::REVISION_ID, $issuedSnapshot[0]['revision_id']);
+        self::assertSame(self::REVISION_FILE_VERSION_ID, $issuedSnapshot[0]['file_version_id']);
         $this->assertDatabaseHas('design_audits', ['action' => 'design.transmittal.issue', 'record_id' => $transmittalId]);
         $this->assertDatabaseHas('outbox_messages', [
             'event_type' => 'workflow.transition.committed',
