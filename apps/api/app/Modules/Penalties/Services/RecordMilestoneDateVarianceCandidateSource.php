@@ -145,7 +145,10 @@ final readonly class RecordMilestoneDateVarianceCandidateSource implements Workf
             && $reference['businessVersion'] > 0;
     }
 
-    /** @param mixed $value @param list<string> $expected */
+    /**
+     * @param mixed $value
+     * @param list<string> $expected
+     */
     private function hasKeys(mixed $value, array $expected): bool
     {
         if (! is_array($value)) {

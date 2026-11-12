@@ -33,7 +33,7 @@ final readonly class RecordNcrDeadlinePendingEvent
             || $candidate['contract_business_version'] !== $signedRule['contract_business_version']
             || ! is_array($candidate['response_history'] ?? null)
             || ! $this->timestamp($candidate['original_deadline_at'] ?? null)
-            || $this->hasTimelyResponse($candidate['response_history'] ?? null)
+            || $this->hasTimelyResponse($candidate['response_history'])
             || ! $this->timestamp($candidate['effective_deadline_at'] ?? null)
             || ! $this->timestamp($candidate['detected_at'] ?? null)
             || Carbon::parse($candidate['detected_at'])->lessThanOrEqualTo(Carbon::parse($candidate['effective_deadline_at']))) {
@@ -57,7 +57,7 @@ final readonly class RecordNcrDeadlinePendingEvent
             'original_deadline_at' => $candidate['original_deadline_at'],
             'effective_deadline_at' => $candidate['effective_deadline_at'],
             'detected_at' => $candidate['detected_at'],
-            'response_history' => $candidate['response_history'] ?? [],
+            'response_history' => $candidate['response_history'],
             'cap_value' => $signedRule['cap_value'],
             'cap_currency' => $signedRule['cap_currency'],
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
@@ -84,7 +84,7 @@ final readonly class RecordNcrDeadlinePendingEvent
                 'original_deadline_at' => Carbon::parse($candidate['original_deadline_at'])->utc(),
                 'effective_deadline_at' => Carbon::parse($candidate['effective_deadline_at'])->utc(),
                 'detected_at' => Carbon::parse($candidate['detected_at'])->utc(),
-                'response_history_json' => json_encode($candidate['response_history'] ?? [], JSON_THROW_ON_ERROR),
+                'response_history_json' => json_encode($candidate['response_history'], JSON_THROW_ON_ERROR),
                 'cap_value' => $signedRule['cap_value'],
                 'cap_currency' => $signedRule['cap_currency'],
                 'status' => 'Pending',

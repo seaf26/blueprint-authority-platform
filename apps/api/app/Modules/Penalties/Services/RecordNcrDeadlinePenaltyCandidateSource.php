@@ -157,7 +157,10 @@ final readonly class RecordNcrDeadlinePenaltyCandidateSource implements Workflow
             && $this->hasReference($reference, $reference['recordType']);
     }
 
-    /** @param mixed $value @param list<string> $expected */
+    /**
+     * @param mixed $value
+     * @param list<string> $expected
+     */
     private function hasKeys(mixed $value, array $expected): bool
     {
         if (! is_array($value)) {

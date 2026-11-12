@@ -95,9 +95,9 @@ final readonly class RecordShopDrawingPenaltyCandidateSource implements Workflow
             || $sourceRef !== $reviewRef
             || $event->aggregateId !== $sourceRef['recordId']
             || ! Str::isUuid($scope['projectId'] ?? null)
-            || ! Str::isUuid($scope['companyId'] ?? null)
+            || ! Str::isUuid($scope['companyId'])
             || ! Str::isUuid($scope['contractId'] ?? null)
-            || ($scope['companyId'] ?? null) !== $event->scopeCompanyId
+            || $scope['companyId'] !== $event->scopeCompanyId
             || $event->scopeProjectId !== $scope['projectId']
             || ! Str::isUuid($facts['seriesId'] ?? null)
             || ! $this->positiveInteger($facts['seriesRevision'] ?? null)
@@ -163,7 +163,10 @@ final readonly class RecordShopDrawingPenaltyCandidateSource implements Workflow
         return is_int($value) && $value > 0;
     }
 
-    /** @param mixed $value @param list<string> $expected */
+    /**
+     * @param mixed $value
+     * @param list<string> $expected
+     */
     private function hasKeys(mixed $value, array $expected): bool
     {
         if (! is_array($value)) {

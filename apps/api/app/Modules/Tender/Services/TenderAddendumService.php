@@ -366,7 +366,7 @@ final readonly class TenderAddendumService
                     return false;
                 }
             }
-            usort($eventEvidenceRefs, static fn (array $left, array $right): int => strcmp((string) ($left['fileVersionId'] ?? ''), (string) ($right['fileVersionId'] ?? '')));
+            usort($eventEvidenceRefs, static fn (array $left, array $right): int => strcmp($left['fileVersionId'], $right['fileVersionId']));
 
             $changedFileIds = $eventResult['changed_file_version_ids'] ?? null;
             if (! is_array($changedFileIds) || ! array_is_list($changedFileIds)

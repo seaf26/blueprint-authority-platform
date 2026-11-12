@@ -105,8 +105,8 @@ final readonly class RecordConsultantSlaPenaltyCandidateSource implements Workfl
             || $source !== $breach
             || $causation['sourceRef'] !== $inspection
             || $event->aggregateId !== $source['recordId']
-            || ! Str::isUuid($scope['companyId'] ?? null)
-            || ($scope['companyId'] ?? null) !== $event->scopeCompanyId
+            || ! Str::isUuid($scope['companyId'])
+            || $scope['companyId'] !== $event->scopeCompanyId
             || ! Str::isUuid($scope['projectId'] ?? null)
             || ! Str::isUuid($scope['contractId'] ?? null)
             || $event->scopeProjectId !== $scope['projectId']
@@ -186,7 +186,10 @@ final readonly class RecordConsultantSlaPenaltyCandidateSource implements Workfl
         }
     }
 
-    /** @param mixed $value @param list<string> $keys */
+    /**
+     * @param mixed $value
+     * @param list<string> $keys
+     */
     private function hasExactKeys(mixed $value, array $keys): bool
     {
         if (! is_array($value)) {

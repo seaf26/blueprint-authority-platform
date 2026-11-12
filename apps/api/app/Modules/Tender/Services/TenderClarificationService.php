@@ -314,7 +314,7 @@ final readonly class TenderClarificationService
                     && ($event['eventType'] ?? null) === 'workflow.transition.committed'
                     && (int) ($event['schemaVersion'] ?? 0) === 2
                     && ($event['source'] ?? null) === $ref
-                    && ($event['scope'] ?? null) === ['projectId' => $projectId, 'companyId' => $companyId]
+                    && $event['scope'] === ['projectId' => $projectId, 'companyId' => $companyId]
                     && ($event['attribution']['actorId'] ?? null) === $actorId
                     && ($event['attribution']['organisationId'] ?? null) === $companyId
                     && in_array($event['attribution']['roleReference'] ?? null, $roles, true)
@@ -394,7 +394,7 @@ final readonly class TenderClarificationService
                     && ($event['eventType'] ?? null) === 'workflow.transition.committed'
                     && (int) ($event['schemaVersion'] ?? 0) === 2
                     && ($event['source'] ?? null) === $ref
-                    && ($event['scope'] ?? null) === ['projectId' => $question->project_id, 'companyId' => $companyId]
+                    && $event['scope'] === ['projectId' => $question->project_id, 'companyId' => $companyId]
                     && ($event['attribution']['actorId'] ?? null) === $actorId
                     && ($event['attribution']['organisationId'] ?? null) === $companyId
                     && in_array($event['attribution']['roleReference'] ?? null, $roles, true)
