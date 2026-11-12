@@ -32,11 +32,12 @@ export function formatSiteReportDate(value, locale, timeZone) {
   }
 }
 
-export function deriveSitePeriodReport(data, startDate, endDate) {
+export function deriveSitePeriodReport(data, startDate, endDate, detailFailures = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || startDate > endDate)
     return {
       invalidRange: true,
       unavailableSections: [],
+      incompleteSections: [],
       progressReports: [],
       completedActivities: [],
       issues: [],
@@ -92,6 +93,10 @@ export function deriveSitePeriodReport(data, startDate, endDate) {
   const unavailableSections = Object.entries(data)
     .filter(([, result]) => result?.status === "unavailable" || result?.status === "inaccessible")
     .map(([name]) => name);
+  const incompleteSections = [
+    ...(detailFailures.reportDetails ? ["progressReports", "issues"] : []),
+    ...(detailFailures.meetingDetails ? ["actions"] : []),
+  ];
 
   return {
     invalidRange: false,
@@ -107,5 +112,6 @@ export function deriveSitePeriodReport(data, startDate, endDate) {
     rfis,
     supportingFiles,
     unavailableSections,
+    incompleteSections,
   };
 }

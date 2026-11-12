@@ -99,7 +99,10 @@ type PeriodReport = {
   ncrs: Ncr[];
   rfis: ReportRfi[];
   unavailableSections: string[];
+  incompleteSections: string[];
 };
+type DetailFailureSections = { reportDetails: boolean; meetingDetails: boolean };
+const noDetailFailures: DetailFailureSections = { reportDetails: false, meetingDetails: false };
 const emptyQueue = <T,>(): Queue<T> => ({ status: "loading", items: [] });
 const emptyReportData = (): ReportData => ({
   reports: emptyQueue(),
@@ -156,6 +159,7 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
   const [dataScope, setDataScope] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [detailFailures, setDetailFailures] = useState(false);
+  const [detailFailureSections, setDetailFailureSections] = useState<DetailFailureSections>(noDetailFailures);
   const [mounted, setMounted] = useState(false);
   const requestRef = useRef(0);
   const validContext = UUID.test(projectId) && UUID.test(contractId);
@@ -167,6 +171,7 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
     setData(emptyReportData());
     setDataScope(null);
     setDetailFailures(false);
+    setDetailFailureSections(noDetailFailures);
     if (!validContext || startDate > endDate) {
       setBusy(false);
       return;
@@ -182,6 +187,8 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
       readQueue<MeetingHistory>(`${base}/site-meeting-minutes/history`),
     ]);
     let failedDetail = false;
+    let failedReportDetail = false;
+    let failedMeetingDetail = false;
     const selectedRfis = [...routingRfis.items, ...responseRfis.items].filter((item, index, items) => {
       const date = item.submittedAt.slice(0, 10);
       return items.findIndex((candidate) => candidate.id === item.id) === index &&
@@ -301,6 +308,7 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
               !Array.isArray(item.actions)
             ) {
               failedDetail = true;
+              failedMeetingDetail = true;
               return fallback;
             }
             const actionIds = new Set<string>();
@@ -327,6 +335,7 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
                 (action.state === "completed" && (action.completedAt === null || evidence.length === 0))
               ) {
                 failedDetail = true;
+                failedMeetingDetail = true;
                 return fallback;
               }
               actionIds.add(ref.recordId);
@@ -342,6 +351,7 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
             return { ...fallback, actions };
           } catch {
             failedDetail = true;
+            failedMeetingDetail = true;
             return fallback;
           }
         }),
@@ -362,11 +372,13 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
             const result = await response.json().catch(() => null);
             if (!response.ok || result?.status !== "ready" || !result.report?.content) {
               failedDetail = true;
+              failedReportDetail = true;
               return { ...item, detail: null };
             }
             return { ...item, detail: result.report as ReportDetail };
           } catch {
             failedDetail = true;
+            failedReportDetail = true;
             return { ...item, detail: null };
           }
         }),
@@ -385,6 +397,7 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
     });
     setDataScope(scope);
     setDetailFailures(failedDetail);
+    setDetailFailureSections({ reportDetails: failedReportDetail, meetingDetails: failedMeetingDetail });
     setBusy(false);
   }, [base, contractId, endDate, projectId, scope, startDate, validContext]);
 
@@ -402,8 +415,13 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
 
   const currentData = dataScope === scope ? data : emptyReportData();
   const report = useMemo(
-    () => deriveSitePeriodReport(currentData, startDate, endDate) as PeriodReport,
-    [currentData, endDate, startDate],
+    () => deriveSitePeriodReport(
+      currentData,
+      startDate,
+      endDate,
+      dataScope === scope ? detailFailureSections : noDetailFailures,
+    ) as PeriodReport,
+    [currentData, dataScope, detailFailureSections, endDate, scope, startDate],
   );
   const context = `projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(contractId)}`;
   const formatDate = (value: string) => formatSiteReportDate(value, locale, timeZone);
@@ -602,7 +620,7 @@ function ReportPaper({
           ))}
         </div>,
         report.progressReports.length === 0,
-        sourceUnavailable("reports"),
+        sourceUnavailable("reports") || report.incompleteSections.includes("progressReports"),
       )}
       {section(
         copy.issues,
@@ -653,7 +671,7 @@ function ReportPaper({
           ) : null}
         </div>,
         report.issues.length === 0 && report.ncrs.length === 0,
-        sourceUnavailable("reports", "routingRfis", "responseRfis", "ncrs"),
+        sourceUnavailable("reports", "routingRfis", "responseRfis", "ncrs") || report.incompleteSections.includes("issues"),
       )}
       {section(
         copy.inspections,
@@ -717,7 +735,7 @@ function ReportPaper({
           ))}
         </div>,
         report.actions.length === 0,
-        sourceUnavailable("meetingDetails"),
+        sourceUnavailable("meetingDetails") || report.incompleteSections.includes("actions"),
       )}
       {section(
         copy.drawings,

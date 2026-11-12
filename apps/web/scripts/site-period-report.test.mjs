@@ -180,6 +180,33 @@ test("marks only affected empty report sections incomplete in English and Arabic
   assert.match(locale, /detailUnavailable: "تعذر تحميل تفاصيل أحد التقارير اليومية\."/);
 });
 
+test("maps failed report and meeting details to their incomplete summary sections", () => {
+  const page = readFileSync(
+    new URL("../src/app/(main)/dashboard/site/report/site-period-report.tsx", import.meta.url),
+    "utf8",
+  );
+  const report = deriveSitePeriodReport(
+    {
+      reports: ready([]),
+      inspections: ready([]),
+      routingRfis: ready([]),
+      responseRfis: ready([]),
+      ncrs: ready([]),
+      drawings: ready([]),
+      meetingDetails: ready([]),
+    },
+    "2026-11-01",
+    "2026-11-01",
+    { reportDetails: true, meetingDetails: true },
+  );
+
+  assert.deepEqual(report.incompleteSections, ["progressReports", "issues", "actions"]);
+  assert.match(page, /failedReportDetail = true/);
+  assert.match(page, /failedMeetingDetail = true/);
+  assert.match(page, /report\.incompleteSections\.includes\("issues"\)/);
+  assert.match(page, /report\.incompleteSections\.includes\("actions"\)/);
+});
+
 test("clears report data and rejects an old Contract request that resolves last", () => {
   const page = readFileSync(
     new URL("../src/app/(main)/dashboard/site/report/site-period-report.tsx", import.meta.url),

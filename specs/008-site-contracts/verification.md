@@ -2,8 +2,9 @@
 
 ## E-07/W-05 Site report partial-state presentation — 2026-11-12 (source update; not run)
 
-- Daily/weekly report sections now distinguish an actually empty period from inaccessible or unavailable source queues in English and Arabic. Issued reports whose exact detail could not be read display the existing localized detail-unavailable message instead of empty completed-activity and issue lists. Available report rows and their exact Contract-scoped evidence links are unchanged.
-- `apps/web/scripts/site-period-report.test.mjs` maps the affected-source presentation, loading versus unavailable distinction, and bilingual messages. No test, lint, typecheck, build, or browser check was run. E-07/W-05 remain open for bulk verification, role walkthrough, and Owner acceptance; this display change does not add workflow or payment effects.
+- Commit `0147a9b` distinguished empty periods from inaccessible or unavailable source queues and reported unavailable issued-report details inline. Independent review found that its page-level detail failure signal did not mark Issues or Actions incomplete when the daily-report or meeting detail fetch failed while summary queues remained ready.
+- The follow-up now carries report-detail and meeting-detail failures into the affected report sections. Issues and Actions show localized incomplete-source copy instead of a false zero; the model excludes loading queues from unavailable-source results. Existing role-scoped reads and exact Contract-scoped evidence links are unchanged.
+- `apps/web/scripts/site-period-report.test.mjs` maps both detail-failure cases, affected sections, queue loading versus unavailable distinction, and bilingual messages. No test, lint, typecheck, build, or browser check was run. E-07/W-05 remain open for bulk verification, role walkthrough, and Owner acceptance; this display change adds no workflow or payment effects.
 
 ## E-06 explicit dispute-outcome selection — 2026-11-12 (source update; not run)
 
