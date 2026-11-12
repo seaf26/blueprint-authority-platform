@@ -68,7 +68,13 @@ if (!existsSync(validatorUrl)) {
   test("payment results derive from verified distinct installments and never receipt or instruction alone", () => {
     for (const [scenarioId, change] of [
       ["PC-PAYMENT-UNVERIFIED-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-UNVERIFIED-DENIED").facts.sources.transfer.verified = true; }],
-      ["PC-PAYMENT-DUPLICATE-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-DUPLICATE-DENIED").facts.sources.transfer.reference = "transfer.new"; data.scenarios.find((item) => item.id === "PC-PAYMENT-DUPLICATE-DENIED").facts.sources.transfer.id = "32000000-0000-0000-0000-000000000003"; data.scenarios.find((item) => item.id === "PC-PAYMENT-DUPLICATE-DENIED").input.transferId = "32000000-0000-0000-0000-000000000003"; }],
+      ["PC-PAYMENT-DUPLICATE-DENIED", (data) => {
+        const item = data.scenarios.find((scenario) => scenario.id === "PC-PAYMENT-DUPLICATE-DENIED");
+        item.facts.sources.transfer.reference = "transfer.new";
+        item.facts.sources.transfer.id = "32000000-0000-0000-0000-000000000003";
+        item.input.transferId = "32000000-0000-0000-0000-000000000003";
+        item.input.transferReference = "transfer.new";
+      }],
       ["PC-PAYMENT-EXCESS-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-EXCESS-DENIED").facts.sources.transfer.amount = 40; }],
     ]) {
       const data = fixture();
@@ -289,7 +295,11 @@ if (!existsSync(validatorUrl)) {
       ["PC-PAYMENT-FULL-COMMITTED", (item) => { item.expected.penaltyStates["33000000-0000-0000-0000-000000000001"] = "Reserved"; }],
       ["PC-FINAL-AGREED-NOT-COMPLETE", (item) => { item.facts.sources.finalAccount.signatures[1].ref.businessVersion = 2; }],
       ["PC-FINAL-AGREED-NOT-COMPLETE", (item) => { item.facts.sources.finalAccount.signatures[1].role = "ContractorSiteManager"; }],
-      ["PC-PAYMENT-NONPOSITIVE-DENIED", (item) => { item.facts.sources.transfer.amount = 1; }],
+      ["PC-PAYMENT-NONPOSITIVE-DENIED", (item) => {
+        item.facts.sources.transfer.amount = 1;
+        item.facts.sources.transfer.amountMinor = 100;
+        item.input.amountMinor = 100;
+      }],
       ["PC-FINAL-BALANCE-DUE-COMPLETE-DENIED", (item) => { item.facts.sources.finalAccount.amountDue = 0; item.facts.sources.finalAccount.verifiedSettlement = true; }],
       ["PC-RECEIPT-SEPARATE-COMMITTED", (item) => { item.facts.sources.receipt.alreadyConfirmed = true; }],
       ["PC-RECEIPT-SEPARATE-COMMITTED", (item) => { item.input.paymentEventId = "26000000-0000-0000-0000-000000000099"; }],
