@@ -778,7 +778,7 @@ final class DesignTransmittalTest extends TestCase
     {
         $this->createSignedOffRevisionForCeoDecision();
         DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000044')
-            ->update(['permission_ids' => ['design.ceo.approve']]);
+            ->update(['permission_ids' => json_encode(['design.ceo.approve'], JSON_THROW_ON_ERROR)]);
 
         Passport::actingAs($this->ownerCeo);
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/revision-decision-queue')
