@@ -239,7 +239,7 @@ final readonly class VariationOrderLifecycle
             return ['status' => 'denied'];
         }
 
-        /** @var \Closure(): array<string, mixed> $transaction */
+        /** @var \Closure(): array{status:string,data?:array<string,mixed>} $transaction */
         $transaction = function () use ($user, $account, $contractId): array {
             $current = $this->currentAccount($user, $account->id, $account->company_id);
             $contract = $this->contracts->contractForSiteForUpdate($contractId);
