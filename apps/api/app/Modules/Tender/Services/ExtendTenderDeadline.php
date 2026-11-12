@@ -8,12 +8,17 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final readonly class ExtendTenderDeadline
 {
-    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access) {}
+    public function __construct(
+        private CurrentCustomerAuthority $authority,
+        private ScopedAccessPolicy $access,
+        private ProjectNotifications $notifications,
+    ) {}
 
     /** @param array{command_id:string,expected_concurrency_version:int,business_version:int,deadline_at:string,reason:string} $input
      * @return array<string,mixed>
@@ -74,7 +79,9 @@ final readonly class ExtendTenderDeadline
                 'actor_customer_account_id' => $actor->id, 'role_reference' => $roles[0],
                 'command_id' => $input['command_id'], 'command_fingerprint' => $fingerprint, 'created_at' => $at,
             ]);
-            $audience = DB::table('tender_registrations')->where('tender_package_id', $tenderId)->where('state', 'registered')->orderBy('company_id')->pluck('company_id')->all();
+            $registrations = DB::table('tender_registrations')->where('tender_package_id', $tenderId)->where('state', 'registered')
+                ->orderBy('company_id')->get(['company_id', 'representative_customer_account_id']);
+            $audience = $registrations->pluck('company_id')->unique()->values()->all();
             $record = ['record_type' => 'tender.bid-deadline', 'record_id' => $id, 'business_version' => $version, 'deadline_at' => $newDeadline->toISOString()];
             $eventId = (string) Str::uuid();
             $event = ['eventId' => $eventId, 'eventType' => 'workflow.transition.committed', 'schemaVersion' => 2,
@@ -90,6 +97,24 @@ final readonly class ExtendTenderDeadline
             DB::table('outbox_messages')->insert(['id' => (string) Str::uuid(), 'event_id' => $eventId, 'event_type' => $event['eventType'], 'schema_version' => 2,
                 'aggregate_type' => 'tender.bid-deadline', 'aggregate_id' => $id, 'scope_company_id' => $actor->company_id, 'scope_project_id' => $package->project_id,
                 'payload' => json_encode($event, JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at, 'updated_at' => $at]);
+
+            foreach ($registrations as $registration) {
+                $recipientAccountId = $registration->representative_customer_account_id;
+                if (! is_string($recipientAccountId) || $recipientAccountId === '') {
+                    continue;
+                }
+                $recipient = DB::table('customer_accounts')->where('id', $recipientAccountId)->where('company_id', $registration->company_id)->exists();
+                if ($recipient) {
+                    $this->notifications->recordIfCurrent(
+                        $eventId,
+                        $package->project_id,
+                        $recipientAccountId,
+                        TenderDeadlineExtensionNoticeResolver::SOURCE_TYPE,
+                        $id,
+                        $version,
+                    );
+                }
+            }
 
             return ['status' => 'extended', 'record' => $record];
         }, 3);

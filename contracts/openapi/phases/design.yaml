@@ -1463,10 +1463,10 @@ paths:
       summary: List current-authority project notifications.
       description: >-
         Returns only notices whose module-owned source resolver confirms the
-        current recipient account, project grant, exact source version, and
-        current assignment. Notice content is a static code and a validated
-        internal target; authored source content, file references, and provider
-        delivery are excluded.
+        current recipient account, module-specific scoped authority, exact
+        source version, and current relationship. Notice content is a static
+        code and a validated internal target; authored source content, file
+        references, and provider delivery are excluded.
       security: [{ BearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/ProjectId'
@@ -1486,6 +1486,16 @@ paths:
                         - id: 65000000-0000-0000-0000-000000000019
                           code: design-transmittal-review-assigned
                           targetPath: /dashboard/projects/75000000-0000-0000-0000-000000000001/design/review?transmittalId=85000000-0000-0000-0000-000000000001
+                          readAt: null
+                          occurredAt: '2026-11-12T10:00:00Z'
+                tenderDeadlineExtension:
+                  value:
+                    data:
+                      projectId: 75000000-0000-0000-0000-000000000001
+                      items:
+                        - id: 65000000-0000-0000-0000-000000000020
+                          code: tender-bid-deadline-extended
+                          targetPath: /dashboard/tenders/85000000-0000-0000-0000-000000000001/status
                           readAt: null
                           occurredAt: '2026-11-12T10:00:00Z'
         '401': { $ref: '#/components/responses/Unauthenticated' }
@@ -3166,10 +3176,10 @@ components:
       required: [id, code, targetPath, readAt, occurredAt]
       properties:
         id: { type: string, format: uuid }
-        code: { type: string, enum: [design-transmittal-review-assigned, design-concept-approved, design-concept-returned-for-revision, design-comment-assigned, design-comment-ready-for-review, design-comment-returned, contract-programme-approved, contract-programme-returned, payment-ipc-quantity-reviewed, payment-ipc-re-certified, payment-ipc-returned-to-qs, payment-ipc-owner-dispute-reviewed, payment-ipc-owner-instruction-recorded] }
+        code: { type: string, enum: [design-transmittal-review-assigned, design-concept-approved, design-concept-returned-for-revision, design-comment-assigned, design-comment-ready-for-review, design-comment-returned, contract-programme-approved, contract-programme-returned, payment-ipc-quantity-reviewed, payment-ipc-re-certified, payment-ipc-returned-to-qs, payment-ipc-owner-dispute-reviewed, payment-ipc-owner-instruction-recorded, tender-bid-deadline-extended] }
         targetPath:
           type: string
-          pattern: '^/dashboard/projects/[0-9a-f-]{36}(/design/review\?transmittalId=[0-9a-f-]{36}|#design-concept-approvals|/design/comments/[0-9a-f-]{36}|/contracts/[0-9a-f-]{36}/programme#programme-revision-[0-9a-f-]{36}|/contracts/[0-9a-f-]{36}/payments#ipc-(claim|owner-dispute)-[0-9a-f-]{36})$'
+          pattern: '^(?:/dashboard/projects/[0-9a-f-]{36}(/design/review\?transmittalId=[0-9a-f-]{36}|#design-concept-approvals|/design/comments/[0-9a-f-]{36}|/contracts/[0-9a-f-]{36}/programme#programme-revision-[0-9a-f-]{36}|/contracts/[0-9a-f-]{36}/payments#ipc-(claim|owner-dispute)-[0-9a-f-]{36})|/dashboard/tenders/[0-9a-f-]{36}/status)$'
         readAt: { type: [string, 'null'], format: date-time }
         occurredAt: { type: string, format: date-time }
       additionalProperties: false

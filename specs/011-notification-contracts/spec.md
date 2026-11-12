@@ -335,3 +335,18 @@ or file metadata. Revoked or stale sources disappear from the inbox. Email and
 payment effects remain disabled. See
 [`spec 316`](../../specs/316-payment-quantity-decision-notifications/spec.md)
 for deferred verification.
+
+### PL-16 Tender deadline extension notices — 2026-11-12
+
+Owner deadline extensions now persist an in-app project notice for each
+registered bidder's explicit representative account when that active account
+currently has `tender.status.read` as `contractor-estimator` on the exact
+published Tender. The notice is tied to the same extension outbox event and the
+immutable deadline record/version. Its resolver rechecks the Tender/project,
+exact registration representative, active company/account, and current scoped
+permission during materialization and every list/open/read. It uses a fixed
+code and links to the Contractor Tender status page, where the current deadline
+is shown; it contains no deadline value, reason, bid, price, or file data. The
+existing live inbox, read controls, and EN/AR labels are reused. No email is
+sent. See [`spec 317`](../../specs/317-tender-deadline-extension-notifications/spec.md);
+all new regression sources remain deferred to bulk verification.

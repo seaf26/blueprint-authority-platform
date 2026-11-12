@@ -5650,9 +5650,14 @@ function parseProjectNotificationsResponse(body, projectId) {
     const paymentTarget = ["payment-ipc-quantity-reviewed", "payment-ipc-re-certified", "payment-ipc-returned-to-qs", "payment-ipc-owner-dispute-reviewed", "payment-ipc-owner-instruction-recorded"].includes(item?.code)
       && paymentTargetParts?.[1] === projectId
       && paymentTargetParts[0] === item.targetPath;
+    const tenderDeadlineTargetParts = typeof item?.targetPath === "string"
+      ? item.targetPath.match(/^\/dashboard\/tenders\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/status$/i)
+      : null;
+    const tenderDeadlineTarget = item?.code === "tender-bid-deadline-extended"
+      && tenderDeadlineTargetParts?.[0] === item.targetPath;
     if (
       !item || typeof item !== "object" || typeof item.id !== "string" || !UUID_PATTERN.test(item.id) ||
-      (!reviewTarget && !conceptTarget && !commentTarget && !programmeTarget && !paymentTarget) || typeof item.targetPath !== "string" ||
+      (!reviewTarget && !conceptTarget && !commentTarget && !programmeTarget && !paymentTarget && !tenderDeadlineTarget) || typeof item.targetPath !== "string" ||
       (item.readAt !== null && (typeof item.readAt !== "string" || !Number.isFinite(Date.parse(item.readAt)))) ||
       typeof item.occurredAt !== "string" || !Number.isFinite(Date.parse(item.occurredAt))
     ) return null;

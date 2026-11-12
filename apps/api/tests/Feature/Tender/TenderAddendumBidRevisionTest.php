@@ -37,6 +37,8 @@ final class TenderAddendumBidRevisionTest extends TestCase
 
     private const OTHER_ACCOUNT = 'ae000000-0000-4000-8000-000000000008';
 
+    private const REPLACEMENT_ACCOUNT = 'ae000000-0000-4000-8000-000000000009';
+
     private User $bidder;
 
     private User $owner;
@@ -129,6 +131,77 @@ final class TenderAddendumBidRevisionTest extends TestCase
 
         $this->assertDatabaseCount('tender_bid_deadline_versions', 1);
         $this->assertDatabaseHas('tender_prequalification_configurations', ['tender_package_id' => self::TENDER, 'bid_deadline' => $originalDeadline]);
+    }
+
+    public function test_deadline_extension_notifies_the_current_registered_representative_and_hides_after_revocation(): void
+    {
+        Company::query()->whereKey(self::OWNER)->update(['company_types' => ['Owner']]);
+        DB::table('scoped_access_grants')->where('customer_account_id', self::ACCOUNT)->where('scope_tender_id', self::TENDER)
+            ->where('role_id', 'contractor-estimator')->update([
+                'permission_ids' => json_encode(['tender.bid.submit', 'tender.status.read'], JSON_THROW_ON_ERROR),
+            ]);
+        $registrationId = (string) Str::uuid();
+        DB::table('tender_registrations')->insert([
+            'id' => $registrationId, 'tender_package_id' => self::TENDER, 'project_id' => self::PROJECT,
+            'company_id' => self::CONTRACTOR, 'representative_customer_account_id' => self::ACCOUNT, 'state' => 'registered',
+            'business_version' => 1, 'record_version' => 1, 'command_id' => 'deadline-notice-registration',
+            'command_fingerprint' => hash('sha256', 'deadline-notice-registration'), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $payload = [
+            'expected_concurrency_version' => 1, 'business_version' => 1,
+            'deadline_at' => now()->addDays(2)->toIso8601String(), 'reason' => 'Synthetic schedule adjustment.',
+        ];
+        Passport::actingAs($this->owner);
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/commands:extend-deadline', $payload, ['Idempotency-Key' => 'deadline-notice-extension-001'])
+            ->assertCreated()->assertJsonPath('data.business_version', 2);
+
+        $deadline = DB::table('tender_bid_deadline_versions')->where('tender_package_id', self::TENDER)->first();
+        $event = DB::table('outbox_messages')->where('aggregate_type', 'tender.bid-deadline')->first();
+        self::assertNotNull($deadline);
+        self::assertNotNull($event);
+        $this->assertDatabaseHas('project_notifications', [
+            'project_id' => self::PROJECT,
+            'recipient_customer_account_id' => self::ACCOUNT,
+            'source_type' => 'tender.bid-deadline.extended',
+            'source_record_id' => $deadline->id,
+            'source_business_version' => 2,
+            'source_event_id' => $event->event_id,
+        ]);
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/commands:extend-deadline', $payload, ['Idempotency-Key' => 'deadline-notice-extension-001'])
+            ->assertOk()->assertJsonPath('data.business_version', 2);
+        $this->assertDatabaseCount('project_notifications', 1);
+
+        Passport::actingAs($this->bidder);
+        $this->getJson('/api/v1/projects/'.self::PROJECT.'/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.code', 'tender-bid-deadline-extended')
+            ->assertJsonPath('data.items.0.targetPath', '/dashboard/tenders/'.self::TENDER.'/status');
+        $notificationId = DB::table('project_notifications')->where('source_event_id', $event->event_id)->value('id');
+        self::assertIsString($notificationId);
+        $this->getJson('/api/v1/projects/'.self::PROJECT.'/notifications/'.$notificationId)
+            ->assertOk()->assertJsonPath('data.item.code', 'tender-bid-deadline-extended');
+        $this->postJson('/api/v1/projects/'.self::PROJECT.'/notifications/'.$notificationId.'/commands:read', [])
+            ->assertOk()->assertJsonPath('data.status', 'ready');
+
+        CustomerAccount::query()->create([
+            'id' => self::REPLACEMENT_ACCOUNT, 'company_id' => self::CONTRACTOR,
+            'label' => 'Synthetic Replacement Representative', 'status' => 'active', 'record_version' => 1,
+        ]);
+        DB::table('tender_registrations')->where('id', $registrationId)->update([
+            'representative_customer_account_id' => self::REPLACEMENT_ACCOUNT,
+        ]);
+        $this->getJson('/api/v1/projects/'.self::PROJECT.'/notifications')
+            ->assertOk()->assertJsonPath('data.items', []);
+        DB::table('tender_registrations')->where('id', $registrationId)->update([
+            'representative_customer_account_id' => self::ACCOUNT,
+        ]);
+        DB::table('scoped_access_grants')->where('customer_account_id', self::ACCOUNT)->where('scope_tender_id', self::TENDER)
+            ->where('role_id', 'contractor-estimator')->update(['status' => 'revoked']);
+        $this->getJson('/api/v1/projects/'.self::PROJECT.'/notifications')
+            ->assertOk()->assertJsonPath('data.items', []);
+        $this->getJson('/api/v1/projects/'.self::PROJECT.'/notifications/'.$notificationId)->assertNotFound();
     }
 
     public function test_current_owner_company_type_can_read_the_addendum_workspace(): void

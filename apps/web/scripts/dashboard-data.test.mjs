@@ -3820,7 +3820,7 @@ test("loads eligible Owner reviewers and assigned review queue through the curre
   assert.deepEqual(queue, { status: "ready", items: [] });
 });
 
-test("project notification projection accepts only fixed Design codes and safe same-project targets", async () => {
+test("project notification projection accepts fixed module codes and safe same-project targets", async () => {
   const projectId = "00000000-0000-0000-0000-000000000001";
   const notificationId = "00000000-0000-0000-0000-000000000002";
   const transmittalId = "00000000-0000-0000-0000-000000000003";
@@ -3839,6 +3839,27 @@ test("project notification projection accepts only fixed Design codes and safe s
     status: "ready",
     items: [{ id: notificationId, code: "design-transmittal-review-assigned", targetPath: `/dashboard/projects/${projectId}/design/review?transmittalId=${transmittalId}`, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
   });
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: {
+        projectId,
+        items: [{ id: notificationId, code: "tender-bid-deadline-extended", targetPath: "/dashboard/tenders/00000000-0000-0000-0000-000000000003/status", readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+      },
+    }),
+  }, projectId), {
+    status: "ready",
+    items: [{ id: notificationId, code: "tender-bid-deadline-extended", targetPath: "/dashboard/tenders/00000000-0000-0000-0000-000000000003/status", readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+  });
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: {
+        projectId,
+        items: [{ id: notificationId, code: "tender-bid-deadline-extended", targetPath: "/dashboard/site", readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+      },
+    }),
+  }, projectId), { status: "unavailable" });
   assert.deepEqual(await loadProjectNotifications("opaque-session", {
     ...base,
     requestNotifications: async () => projectsResponse(200, {

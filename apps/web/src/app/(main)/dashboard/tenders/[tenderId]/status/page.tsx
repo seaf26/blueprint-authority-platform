@@ -8,11 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { formatProjectDateTime } from "@/lib/i18n/project-date";
-import { mySealedTenderBid, permittedProjectDetails, SESSION_COOKIE, tenderStatus } from "@/server/auth/bff";
+import { mySealedTenderBid, permittedProjectDetails, projectNotifications, SESSION_COOKIE, tenderStatus } from "@/server/auth/bff";
 
+import { ProjectNotificationsPanel } from "../../../projects/[projectId]/project-notifications-panel";
 import { DeadlineExtensionForm } from "./deadline-extension-form";
 
 type Locale = "en" | "ar";
+const TENDER_NOTICE_CODES = ["tender-bid-deadline-extended"] as const;
 
 function formatNumber(value: number, locale: Locale) {
   return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(value);
@@ -59,8 +61,11 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
   const copy = dashboardMessages[locale].tenderStatus;
   const isOwner = workspace.audience === "owner";
-  const ownBid = isOwner ? null : await mySealedTenderBid(handle, tenderId);
+  const [ownBid, notifications] = isOwner
+    ? [null, null]
+    : await Promise.all([mySealedTenderBid(handle, tenderId), projectNotifications(handle, workspace.projectId)]);
   if (ownBid?.status === "unauthenticated") redirect("/auth/v2/login");
+  if (notifications?.status === "unauthenticated") redirect("/auth/v2/login");
   const backHref = isOwner ? "/dashboard/tenders/openings" : "/dashboard/tenders";
   const backLabel = isOwner ? copy.backOwner : copy.backContractor;
   return (
@@ -128,6 +133,15 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
         </>
       ) : (
         <>
+          <ProjectNotificationsPanel
+            projectId={workspace.projectId}
+            locale={locale}
+            timeZone={timeZone}
+            status={notifications?.status === "ready" ? "ready" : notifications?.status === "inaccessible" ? "inaccessible" : "unavailable"}
+            initialItems={notifications?.status === "ready" ? notifications.items.filter((item) => item.code === "tender-bid-deadline-extended") : []}
+            allowedCodes={TENDER_NOTICE_CODES}
+            copy={dashboardMessages[locale].workspace.design.transmittalReviewPage}
+          />
           <Card>
             <CardHeader><CardTitle>{copy.contractor}</CardTitle></CardHeader>
             <CardContent className="grid gap-5 sm:grid-cols-2">

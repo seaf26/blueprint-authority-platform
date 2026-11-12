@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-type Notice = { id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed" | "payment-ipc-re-certified" | "payment-ipc-returned-to-qs" | "payment-ipc-owner-dispute-reviewed" | "payment-ipc-owner-instruction-recorded"; targetPath: string; readAt: string | null; occurredAt: string };
+type Notice = { id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed" | "payment-ipc-re-certified" | "payment-ipc-returned-to-qs" | "payment-ipc-owner-dispute-reviewed" | "payment-ipc-owner-instruction-recorded" | "tender-bid-deadline-extended"; targetPath: string; readAt: string | null; occurredAt: string };
 type Copy = {
   notificationsTitle: string;
   notificationsDescription: string;
@@ -24,6 +24,7 @@ type Copy = {
   paymentReturnedToQsNotice: string;
   paymentOwnerDisputeReviewedNotice: string;
   paymentOwnerInstructionNotice: string;
+  tenderDeadlineExtendedNotice: string;
   noNotifications: string;
   notificationsUnavailable: string;
   markNotificationRead: string;
@@ -35,7 +36,7 @@ type Copy = {
 const UUID_BODY = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const UUID = new RegExp(`^${UUID_BODY}$`, "i");
 
-function parseInboxEvent(raw: string, projectId: string): Notice[] | null {
+function parseInboxEvent(raw: string, projectId: string, allowedCodes?: readonly Notice["code"][]): Notice[] | null {
   try {
     const payload = JSON.parse(raw);
     if (payload?.projectId !== projectId || !Array.isArray(payload.items) || payload.items.length > 100) return null;
@@ -56,11 +57,13 @@ function parseInboxEvent(raw: string, projectId: string): Notice[] | null {
                 ? new RegExp(`^/dashboard/projects/${projectId}/contracts/${UUID_BODY}/payments#ipc-claim-${UUID_BODY}$`, "i").test(item.targetPath ?? "")
                 : item.code === "payment-ipc-owner-dispute-reviewed"
                   ? new RegExp(`^/dashboard/projects/${projectId}/contracts/${UUID_BODY}/payments#ipc-owner-dispute-${UUID_BODY}$`, "i").test(item.targetPath ?? "")
+              : item.code === "tender-bid-deadline-extended"
+                ? new RegExp(`^/dashboard/tenders/${UUID_BODY}/status$`, "i").test(item.targetPath ?? "")
               : false;
       if (!expectedTarget) return null;
       items.push({ id: item.id, code: item.code, targetPath: item.targetPath, readAt: item.readAt, occurredAt: item.occurredAt });
     }
-    return items;
+    return allowedCodes === undefined ? items : items.filter((item) => allowedCodes.includes(item.code));
   } catch {
     return null;
   }
@@ -79,6 +82,7 @@ export function ProjectNotificationsPanel({
   initialItems,
   status,
   copy,
+  allowedCodes,
 }: {
   projectId: string;
   locale: string;
@@ -86,26 +90,27 @@ export function ProjectNotificationsPanel({
   initialItems: Notice[];
   status: "ready" | "inaccessible" | "unavailable";
   copy: Copy;
+  allowedCodes?: readonly Notice["code"][];
 }) {
   const router = useRouter();
-  const [items, setItems] = useState(initialItems);
+  const [items, setItems] = useState(() => allowedCodes === undefined ? initialItems : initialItems.filter((item) => allowedCodes.includes(item.code)));
   const [pending, setPending] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
-  useEffect(() => setItems(initialItems), [initialItems]);
+  useEffect(() => setItems(allowedCodes === undefined ? initialItems : initialItems.filter((item) => allowedCodes.includes(item.code))), [allowedCodes, initialItems]);
 
   useEffect(() => {
     if (status !== "ready") return;
     const stream = new EventSource(`/api/projects/${encodeURIComponent(projectId)}/notifications/stream`);
     const onInbox = (event: MessageEvent<string>) => {
-      const next = parseInboxEvent(event.data, projectId);
+      const next = parseInboxEvent(event.data, projectId, allowedCodes);
       if (next !== null) setItems(next);
     };
     const onAccessRevoked = () => stream.close();
     stream.addEventListener("inbox", onInbox as EventListener);
     stream.addEventListener("access-revoked", onAccessRevoked);
     return () => stream.close();
-  }, [projectId, status]);
+  }, [allowedCodes, projectId, status]);
 
   const markRead = async (notificationId: string | null) => {
     const csrf = csrfToken();
@@ -177,7 +182,8 @@ export function ProjectNotificationsPanel({
                                     : notice.code === "payment-ipc-re-certified" ? copy.paymentRecertifiedNotice
                                       : notice.code === "payment-ipc-returned-to-qs" ? copy.paymentReturnedToQsNotice
                                         : notice.code === "payment-ipc-owner-dispute-reviewed" ? copy.paymentOwnerDisputeReviewedNotice
-                                          : notice.code === "payment-ipc-owner-instruction-recorded" ? copy.paymentOwnerInstructionNotice : copy.paymentQuantityReviewedNotice}
+                                          : notice.code === "payment-ipc-owner-instruction-recorded" ? copy.paymentOwnerInstructionNotice
+                                            : notice.code === "tender-bid-deadline-extended" ? copy.tenderDeadlineExtendedNotice : copy.paymentQuantityReviewedNotice}
                   </Link>
                   <time className="text-muted-foreground text-xs" dateTime={notice.occurredAt}>
                     {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(notice.occurredAt))}
