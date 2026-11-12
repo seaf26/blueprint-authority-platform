@@ -4,7 +4,8 @@
 
 - Commit `0147a9b` distinguished empty periods from inaccessible or unavailable source queues and reported unavailable issued-report details inline. Independent review found that its page-level detail failure signal did not mark Issues or Actions incomplete when the daily-report or meeting detail fetch failed while summary queues remained ready.
 - The follow-up now carries report-detail and meeting-detail failures into the affected report sections. Issues and Actions show localized incomplete-source copy instead of a false zero; the model excludes loading queues from unavailable-source results. Existing role-scoped reads and exact Contract-scoped evidence links are unchanged.
-- `apps/web/scripts/site-period-report.test.mjs` maps both detail-failure cases, affected sections, queue loading versus unavailable distinction, and bilingual messages. No test, lint, typecheck, build, or browser check was run. E-07/W-05 remain open for bulk verification, role walkthrough, and Owner acceptance; this display change adds no workflow or payment effects.
+- A second source review found the nested Issues empty row could still say “No records” while its section was marked incomplete. The page now suppresses that nested zero only for incomplete Issues; fully readable empty reports retain the legitimate empty message.
+- `apps/web/scripts/site-period-report.test.mjs` now maps failed report detail with ready issue queues and empty issue/NCR arrays, the section-level suppression, the meeting-detail case, queue loading versus unavailable distinction, and bilingual messages. All source regressions remain unrun. E-07/W-05 remain open for bulk verification, role walkthrough, and Owner acceptance; this display change adds no workflow or payment effects.
 
 ## E-06 explicit dispute-outcome selection — 2026-11-12 (source update; not run)
 

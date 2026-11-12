@@ -201,10 +201,28 @@ test("maps failed report and meeting details to their incomplete summary section
   );
 
   assert.deepEqual(report.incompleteSections, ["progressReports", "issues", "actions"]);
+  assert.deepEqual(report.issues, []);
+  assert.deepEqual(report.ncrs, []);
   assert.match(page, /failedReportDetail = true/);
   assert.match(page, /failedMeetingDetail = true/);
   assert.match(page, /report\.incompleteSections\.includes\("issues"\)/);
   assert.match(page, /report\.incompleteSections\.includes\("actions"\)/);
+  assert.match(page, /report\.issues\.length === 0 && report\.ncrs\.length === 0 && !issuesIncomplete/);
+
+  const readableEmptyReport = deriveSitePeriodReport(
+    {
+      reports: ready([]),
+      inspections: ready([]),
+      routingRfis: ready([]),
+      responseRfis: ready([]),
+      ncrs: ready([]),
+      drawings: ready([]),
+      meetingDetails: ready([]),
+    },
+    "2026-11-01",
+    "2026-11-01",
+  );
+  assert.deepEqual(readableEmptyReport.incompleteSections, []);
 });
 
 test("clears report data and rejects an old Contract request that resolves last", () => {

@@ -543,6 +543,8 @@ function ReportPaper({
 }) {
   const sourceUnavailable = (...sources: string[]) =>
     sources.some((source) => report.unavailableSections.includes(source));
+  const issuesIncomplete =
+    sourceUnavailable("reports", "routingRfis", "responseRfis", "ncrs") || report.incompleteSections.includes("issues");
   const section = (title: string, children: React.ReactNode, empty = false, incomplete = false) => (
     <section className="border-t py-4">
       <h2 className="mb-2 text-lg font-semibold">{title}</h2>
@@ -666,12 +668,12 @@ function ReportPaper({
               ))}
             </div>
           ) : null}
-          {report.issues.length === 0 && report.ncrs.length === 0 ? (
+          {report.issues.length === 0 && report.ncrs.length === 0 && !issuesIncomplete ? (
             <p className="text-muted-foreground text-sm">{copy.noRecords}</p>
           ) : null}
         </div>,
         report.issues.length === 0 && report.ncrs.length === 0,
-        sourceUnavailable("reports", "routingRfis", "responseRfis", "ncrs") || report.incompleteSections.includes("issues"),
+        issuesIncomplete,
       )}
       {section(
         copy.inspections,
