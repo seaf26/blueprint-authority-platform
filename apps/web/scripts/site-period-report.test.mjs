@@ -154,12 +154,30 @@ test("links routing and response period-report RFIs to their matching queue item
 
 test("retains unavailable-source information instead of reporting a false zero", () => {
   const report = deriveSitePeriodReport(
-    { reports: { status: "unavailable" }, inspections: { status: "inaccessible" } },
+    { reports: { status: "unavailable" }, inspections: { status: "inaccessible" }, drawings: { status: "loading" } },
     "2026-11-01",
     "2026-11-01",
   );
   assert.deepEqual(report.unavailableSections, ["reports", "inspections"]);
   assert.deepEqual(report.progressReports, []);
+});
+
+test("marks only affected empty report sections incomplete in English and Arabic", () => {
+  const page = readFileSync(
+    new URL("../src/app/(main)/dashboard/site/report/site-period-report.tsx", import.meta.url),
+    "utf8",
+  );
+  const locale = readFileSync(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8");
+
+  assert.match(page, /const sourceUnavailable = \(\.\.\.sources: string\[\]\) =>\s+sources\.some\(\(source\) => report\.unavailableSections\.includes\(source\)\)/);
+  assert.match(page, /sourceUnavailable\("reports", "routingRfis", "responseRfis", "ncrs"\)/);
+  assert.match(page, /incomplete \? null : <p className="text-muted-foreground text-sm">\{copy\.noRecords\}<\/p>/);
+  assert.match(page, /item\.content \? \(/);
+  assert.match(page, /copy\.detailUnavailable/);
+  assert.match(locale, /sourcesIncomplete: "This section is incomplete because one or more sources could not be read\."/);
+  assert.match(locale, /sourcesIncomplete: "هذا القسم غير مكتمل لتعذر قراءة مصدر أو أكثر\."/);
+  assert.match(locale, /detailUnavailable: "A daily report detail could not be loaded\."/);
+  assert.match(locale, /detailUnavailable: "تعذر تحميل تفاصيل أحد التقارير اليومية\."/);
 });
 
 test("clears report data and rejects an old Contract request that resolves last", () => {

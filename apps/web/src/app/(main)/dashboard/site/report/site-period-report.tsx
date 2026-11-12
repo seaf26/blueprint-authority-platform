@@ -523,10 +523,19 @@ function ReportPaper({
   context: string;
   formatDate: (value: string) => string;
 }) {
-  const section = (title: string, children: React.ReactNode, empty = false) => (
+  const sourceUnavailable = (...sources: string[]) =>
+    sources.some((source) => report.unavailableSections.includes(source));
+  const section = (title: string, children: React.ReactNode, empty = false, incomplete = false) => (
     <section className="border-t py-4">
       <h2 className="mb-2 text-lg font-semibold">{title}</h2>
-      {empty ? <p className="text-muted-foreground text-sm">{copy.noRecords}</p> : children}
+      {incomplete ? (
+        <p role="status" className="text-muted-foreground text-sm">
+          {copy.sourcesIncomplete}
+        </p>
+      ) : null}
+      {empty ? (
+        incomplete ? null : <p className="text-muted-foreground text-sm">{copy.noRecords}</p>
+      ) : children}
     </section>
   );
   const reportTitle = report.invalidRange
@@ -557,10 +566,18 @@ function ReportPaper({
                   {copy.issued.replace("{date}", formatDate(item.submittedAt))} · v{item.ref.businessVersion}
                 </span>
               </div>
-              <p className="mt-2 font-medium">{copy.completedActivities}</p>
-              <List values={list(item.content?.completedActivities)} empty={copy.noRecords} />
-              <p className="mt-2 font-medium">{copy.issues}</p>
-              <List values={[...list(item.content?.issues), ...list(item.content?.delays)]} empty={copy.noRecords} />
+              {item.content ? (
+                <>
+                  <p className="mt-2 font-medium">{copy.completedActivities}</p>
+                  <List values={list(item.content.completedActivities)} empty={copy.noRecords} />
+                  <p className="mt-2 font-medium">{copy.issues}</p>
+                  <List values={[...list(item.content.issues), ...list(item.content.delays)]} empty={copy.noRecords} />
+                </>
+              ) : (
+                <p role="status" className="text-muted-foreground mt-2 text-sm">
+                  {copy.detailUnavailable}
+                </p>
+              )}
               {list(item.content?.photoFileVersionIds).map((fileVersionId) => (
                 <div key={fileVersionId} className="mt-2">
                   <SiteEvidencePreview
@@ -585,6 +602,7 @@ function ReportPaper({
           ))}
         </div>,
         report.progressReports.length === 0,
+        sourceUnavailable("reports"),
       )}
       {section(
         copy.issues,
@@ -635,6 +653,7 @@ function ReportPaper({
           ) : null}
         </div>,
         report.issues.length === 0 && report.ncrs.length === 0,
+        sourceUnavailable("reports", "routingRfis", "responseRfis", "ncrs"),
       )}
       {section(
         copy.inspections,
@@ -668,6 +687,7 @@ function ReportPaper({
           ))}
         </div>,
         report.inspections.length === 0,
+        sourceUnavailable("inspections"),
       )}
       {section(
         copy.actions,
@@ -697,6 +717,7 @@ function ReportPaper({
           ))}
         </div>,
         report.actions.length === 0,
+        sourceUnavailable("meetingDetails"),
       )}
       {section(
         copy.drawings,
@@ -723,6 +744,7 @@ function ReportPaper({
           ))}
         </div>,
         report.drawings.length === 0,
+        sourceUnavailable("drawings"),
       )}
       {section(
         copy.rfis,
@@ -753,6 +775,7 @@ function ReportPaper({
           ))}
         </div>,
         report.rfis.length === 0,
+        sourceUnavailable("routingRfis", "responseRfis"),
       )}
       <p className="text-muted-foreground border-t pt-3 text-xs">
         {copy.project.replace("{id}", projectId)} · {copy.contract.replace("{id}", contractId)}

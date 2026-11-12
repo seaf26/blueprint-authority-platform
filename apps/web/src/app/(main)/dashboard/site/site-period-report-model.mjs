@@ -90,7 +90,7 @@ export function deriveSitePeriodReport(data, startDate, endDate) {
     })),
   );
   const unavailableSections = Object.entries(data)
-    .filter(([, result]) => result?.status !== "ready")
+    .filter(([, result]) => result?.status === "unavailable" || result?.status === "inaccessible")
     .map(([name]) => name);
 
   return {

@@ -1,5 +1,10 @@
 # Site fresh verification and integration handoff
 
+## E-07/W-05 Site report partial-state presentation — 2026-11-12 (source update; not run)
+
+- Daily/weekly report sections now distinguish an actually empty period from inaccessible or unavailable source queues in English and Arabic. Issued reports whose exact detail could not be read display the existing localized detail-unavailable message instead of empty completed-activity and issue lists. Available report rows and their exact Contract-scoped evidence links are unchanged.
+- `apps/web/scripts/site-period-report.test.mjs` maps the affected-source presentation, loading versus unavailable distinction, and bilingual messages. No test, lint, typecheck, build, or browser check was run. E-07/W-05 remain open for bulk verification, role walkthrough, and Owner acceptance; this display change does not add workflow or payment effects.
+
 ## E-06 explicit dispute-outcome selection — 2026-11-12 (source update; not run)
 
 - Resident Engineer review and Owner final-decision forms now begin with no selected adjudication outcome and require the authorized actor to choose upheld or overturned explicitly. English and Arabic placeholders are localized. The existing action sequence and API contract remain unchanged; no decision or release outcome is inferred.
