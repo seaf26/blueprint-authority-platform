@@ -13,8 +13,10 @@ use App\Modules\Foundation\Authorization\CurrentActionExecutionGuard;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final readonly class DesignCommentService
 {
@@ -30,6 +32,7 @@ final readonly class DesignCommentService
         private DesignDisciplineFreezeRepository $freezes,
         private DesignCommentReadAccess $readAccess,
         private FileVersionRepository $fileVersions,
+        private ProjectNotifications $projectNotifications,
     ) {}
 
     /** @param array{command_id:string,classification:string,text:string} $input
@@ -158,6 +161,7 @@ final readonly class DesignCommentService
                             'explanation' => null,
                             'occurredAt' => $now->format(DATE_ATOM),
                         ]];
+                        $eventId = (string) Str::uuid();
                         $this->comments->recordRaised([
                             'record' => $record,
                             'result' => $comment,
@@ -165,9 +169,18 @@ final readonly class DesignCommentService
                             'actor_id' => $account->id,
                             'company_id' => $account->company_id,
                             'consultant_company_id' => $consultant->company_id,
+                            'source_event_id' => $eventId,
                             'command_id' => $input['command_id'],
                             'fingerprint' => $fingerprint,
                         ]);
+                        $this->projectNotifications->recordIfCurrent(
+                            $eventId,
+                            $projectId,
+                            $engineerId,
+                            DesignCommentAssignmentNoticeResolver::SOURCE_TYPE,
+                            $record['id'],
+                            (int) $record['business_revision'],
+                        );
 
                         return ['status' => 'raised', 'comment' => $comment];
                     });

@@ -280,3 +280,15 @@ to the Design concept-history anchor; decision text and evidence are excluded.
 The Design overview and transmittal review workspaces display the notice in
 English and Arabic using the existing read controls. API and Web regression
 sources remain unrun until the coordinated bulk pass.
+
+### PL-16 Design comment assignment notices — 2026-11-12
+
+Raising a Design comment now records a project notification for the exact
+assigned Consultant Engineer in the same transaction as the comment history,
+audit and `design.comment.raise` transition event. The resolver rechecks the
+exact open comment and business revision, current assigned account, Design
+appointment, discipline and `design.comment.respond` permission. The projection
+contains a fixed code and same-project comment detail target only; it excludes
+the comment text and drawing evidence. The Design inbox renders the notice in
+English and Arabic. API/Web regression sources are deferred to the coordinated
+bulk pass.

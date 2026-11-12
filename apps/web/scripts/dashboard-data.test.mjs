@@ -3873,6 +3873,28 @@ test("project notification projection accepts only fixed Design codes and safe s
     requestNotifications: async () => projectsResponse(200, {
       data: {
         projectId,
+        items: [{ id: notificationId, code: "design-comment-assigned", targetPath: `/dashboard/projects/00000000-0000-0000-0000-000000000099/design/comments/${commentId}`, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+      },
+    }),
+  }, projectId), { status: "unavailable" });
+  const commentId = "00000000-0000-0000-0000-000000000004";
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: {
+        projectId,
+        items: [{ id: notificationId, code: "design-comment-assigned", targetPath: `/dashboard/projects/${projectId}/design/comments/${commentId}`, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+      },
+    }),
+  }, projectId), {
+    status: "ready",
+    items: [{ id: notificationId, code: "design-comment-assigned", targetPath: `/dashboard/projects/${projectId}/design/comments/${commentId}`, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+  });
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: {
+        projectId,
         items: [{
           id: notificationId,
           code: "design-concept-approved",

@@ -2893,7 +2893,13 @@ export async function openProjectNotification(handle: string, projectId: string,
     && item.targetPath === `/dashboard/projects/${projectId}/design/review?transmittalId=${transmittalIdFromTarget}`;
   const conceptTarget = ["design-concept-approved", "design-concept-returned-for-revision"].includes(String(item?.code))
     && item.targetPath === `/dashboard/projects/${projectId}#design-concept-approvals`;
-  if (!item || item.id !== notificationId || (!reviewTarget && !conceptTarget)) {
+  const commentTargetParts = typeof item?.targetPath === "string"
+    ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/design\/comments\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
+    : null;
+  const commentTarget = item?.code === "design-comment-assigned"
+    && commentTargetParts?.[1] === projectId
+    && commentTargetParts[0] === item.targetPath;
+  if (!item || item.id !== notificationId || (!reviewTarget && !conceptTarget && !commentTarget)) {
     return { status: "unavailable" as const };
   }
   return { status: "ready" as const, item: { targetPath: item.targetPath } };

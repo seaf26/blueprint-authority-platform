@@ -2658,6 +2658,30 @@ final class DesignTransmittalTest extends TestCase
             ->assertJsonPath('data.comment.history.0.transition', 'raised')
             ->assertJsonMissingPath('data.comment.storageKey')
             ->assertJsonMissingPath('data.comment.url');
+        $commentId = $raised->json('data.comment.id');
+        self::assertSame(1, DB::table('project_notifications')->where('source_type', 'design.comment.assignment')->count());
+        Passport::actingAs($engineer);
+        $assignmentNotice = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()
+            ->assertJsonPath('data.items.0.code', 'design-comment-assigned')
+            ->assertJsonPath('data.items.0.targetPath', '/dashboard/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId);
+        $assignmentNoticeId = $assignmentNotice->json('data.items.0.id');
+        $raiseEvent = DB::table('outbox_messages')
+            ->where('event_type', 'workflow.transition.committed')
+            ->where('aggregate_type', 'design.comment')
+            ->where('aggregate_id', $commentId)
+            ->get()
+            ->first(static fn (object $row): bool => (json_decode((string) $row->payload, true)['payload']['transition'] ?? null) === 'design.comment.raise');
+        self::assertNotNull($raiseEvent);
+        $this->assertDatabaseHas('project_notifications', [
+            'id' => $assignmentNoticeId,
+            'recipient_customer_account_id' => $engineerAccountId,
+            'source_type' => 'design.comment.assignment',
+            'source_record_id' => $commentId,
+            'source_business_version' => 1,
+            'source_event_id' => $raiseEvent->event_id,
+        ]);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$assignmentNoticeId)->assertOk()
+            ->assertJsonPath('data.item.code', 'design-comment-assigned');
         $correctingRevisionId = '85000000-0000-0000-0000-000000000003';
         $correctingFileVersionId = '95000000-0000-0000-0000-000000000050';
         DB::table('design_drawing_revisions')->insert([
@@ -3131,6 +3155,9 @@ final class DesignTransmittalTest extends TestCase
             'status' => 'active',
             'revoked_at' => null,
         ]);
+        Passport::actingAs($engineer);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()->assertJsonCount(0, 'data.items');
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$assignmentNoticeId)->assertNotFound();
     }
 
     public function test_owner_reviewer_without_receipt_assignment_cannot_raise_comment(): void
