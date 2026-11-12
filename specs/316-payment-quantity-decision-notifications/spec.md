@@ -31,8 +31,11 @@ Notices use the existing durable project notification store and live stream.
   source decision and rechecks its current execution appointment and
   `payments.ipc.qs-certify` grant. The RE certification resolver targets only
   the original claim submitter with current Contract read access.
-- The target is the same-project Contract payments workspace anchored to the
-  exact claim-history card. The UI uses fixed English/Arabic text and does not
+- QS decision, RE certification/return, and Owner instruction notices target
+  the same-project Contract payments workspace anchored to the exact
+  claim-history card. The RE dispute response notice targets the same-project
+  Contract payments workspace anchored to its exact Owner dispute-history card,
+  `#ipc-owner-dispute-{disputeId}`. The UI uses fixed English/Arabic text and does not
   show a quantity, reduction reason, amount, payment status, or file metadata
   in the notification.
 - The immutable Contractor claim history remains the authoritative source for
