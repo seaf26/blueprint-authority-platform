@@ -151,6 +151,11 @@ test("Site command center exposes the bilingual Owner outage workflow in its Con
   assert.match(form, /dir="ltr"/);
   assert.match(form, /copy\.startAt/);
   assert.match(form, /copy\.endAt/);
+  assert.match(form, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
+  assert.match(form, /clearDirty\(draftKey\)/);
+  assert.match(form, /copy\.unsavedChanges/);
+  assert.match(form, /window\.confirm\(copy\.leaveUnsavedConfirm\)/);
+  assert.match(form, /key=\{fileInputVersion\}/);
   assert.match(form, /copy\.evidenceFile/);
   assert.match(form, /projectDateTimeInputToIso\(startValue, timeZone\)/);
   assert.match(form, /projectDateTimeInputToIso\(endValue, timeZone\)/);

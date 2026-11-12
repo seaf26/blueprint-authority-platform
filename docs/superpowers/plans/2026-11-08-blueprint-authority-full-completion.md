@@ -16,6 +16,8 @@ Use GitHub `dev` as the shared testing branch while implementation continues. Pu
 
 **PL-07/W-05 project settings checkpoint — 2026-11-12:** the project language and regional settings controls now use separate shared unsaved-navigation guard keys. Restoring persisted values or receiving a confirmed save clears only the matching draft; denied/conflict/invalid/network outcomes retain it. Added EN/AR unsaved status and confirmation text, deferred assertions, and [spec 293](../../specs/293-project-settings-draft-protection/spec.md). No tests, lint, typecheck, build, or browser walkthrough were run; include simultaneous dirty forms and bilingual history/navigation cases in the bulk pass. PL-07/W-05 stay open.
 
+**E-01/W-05 outage form checkpoint — 2026-11-12:** interval and evidence edits now use the shared unsaved-navigation guard. A verified outage clears the form; partial uploaded evidence remains protected until verification or explicit confirmed restart. Restart now resets the native file input as well as the form state. Added EN/AR status/confirmation, deferred assertions, and [spec 294](../../specs/294-site-outage-draft-protection/spec.md). No tests, lint, typecheck, build, or browser walkthrough were run; include interrupted upload/verify, retry identity, restart, and bilingual Owner navigation in the bulk pass. E-01/W-05 stay open.
+
 ## Coding checkpoint — 2026-11-12 — Payments Variation Order discard confirmation
 
 Replaced the Variation Order editor's native browser confirmation dialogs with

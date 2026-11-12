@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
@@ -53,8 +54,20 @@ export function SiteSystemOutageForm({ contractId, locale, timeZone }: { contrac
   const [busy, setBusy] = useState(false);
   const [complete, setComplete] = useState(false);
   const [message, setMessage] = useState<ResultMessage>(null);
+  const [fileInputVersion, setFileInputVersion] = useState(0);
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
+  const draftKey = "site-system-outage";
 
   if (!UUID.test(contractId)) return null;
+
+  const updateDraft = (nextFile: File | null, nextStart: string, nextEnd: string) => {
+    setFile(nextFile);
+    setStartValue(nextStart);
+    setEndValue(nextEnd);
+    setMessage(null);
+    if (pending === null && nextFile === null && nextStart === "" && nextEnd === "") clearDirty(draftKey);
+    else markDirty(draftKey);
+  };
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -144,6 +157,7 @@ export function SiteSystemOutageForm({ contractId, locale, timeZone }: { contrac
       const verifyResult = await responseBody(verified);
       if (verified.ok && verifyResult?.status === "verified") {
         setComplete(true);
+        clearDirty(draftKey);
         setMessage({ text: copy.verified, tone: "success" });
         return;
       }
@@ -161,9 +175,12 @@ export function SiteSystemOutageForm({ contractId, locale, timeZone }: { contrac
   };
 
   const restart = () => {
+    if (!complete && hasUnsavedChanges && !window.confirm(copy.leaveUnsavedConfirm)) return;
+    clearDirty(draftKey);
     setFile(null);
     setStartValue("");
     setEndValue("");
+    setFileInputVersion((version) => version + 1);
     setPending(null);
     setCanAdjustInterval(false);
     setComplete(false);
@@ -192,7 +209,7 @@ export function SiteSystemOutageForm({ contractId, locale, timeZone }: { contrac
               type="datetime-local"
               dir="ltr"
               value={startValue}
-              onChange={(event) => setStartValue(event.target.value)}
+              onChange={(event) => updateDraft(file, event.target.value, endValue)}
               disabled={busy || complete || intervalLocked}
               required
             />
@@ -206,7 +223,7 @@ export function SiteSystemOutageForm({ contractId, locale, timeZone }: { contrac
               type="datetime-local"
               dir="ltr"
               value={endValue}
-              onChange={(event) => setEndValue(event.target.value)}
+              onChange={(event) => updateDraft(file, startValue, event.target.value)}
               disabled={busy || complete || intervalLocked}
               required
             />
@@ -216,9 +233,10 @@ export function SiteSystemOutageForm({ contractId, locale, timeZone }: { contrac
               {copy.evidenceFile}
             </label>
             <Input
+              key={fileInputVersion}
               id="site-outage-evidence-file"
               type="file"
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              onChange={(event) => updateDraft(event.target.files?.[0] ?? null, startValue, endValue)}
               disabled={busy || complete || Boolean(pending?.fileVersionId)}
               aria-describedby="site-outage-file-help"
             />
@@ -232,6 +250,7 @@ export function SiteSystemOutageForm({ contractId, locale, timeZone }: { contrac
               {copy.evidencePending}
             </p>
           ) : null}
+          {hasUnsavedChanges ? <p className="text-muted-foreground text-sm sm:col-span-2" role="status" aria-live="polite">{copy.unsavedChanges}</p> : null}
           {message ? (
             <p
               role={message.tone === "error" ? "alert" : "status"}
