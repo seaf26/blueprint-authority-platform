@@ -14,6 +14,7 @@ The configuration command requires the explicit project-scoped `design.transmitt
 
 - Unconfigured receipt keeps reviewer assignment and records no due time or overdue classification.
 - A configured duration starts at receipt, is persisted with its due timestamp, and the queue flags it overdue after the due time while retaining `under-review` state.
+- Unsetting the explicitly configured project duration after receipt does not rewrite that receipt's duration or due-time snapshot; the assigned queue still reports it overdue without changing the review state.
 - A caller without the explicit scoped action grant is denied, while a caller with that grant can configure or explicitly unset the project value.
 - An overdue transmittal creates no CEO decision or approval transition.
 

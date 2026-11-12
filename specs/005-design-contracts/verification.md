@@ -48,7 +48,7 @@ Node binary: `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node` (v22.23.2).
 | BA-D04 AC3 | Sent state and committed event; Owner DC notification delivery not modeled | D-03/PL-08 | Partial |
 | BA-D04 AC4 | `ISSUE`: empty/wrong grant denies, no expected issue event/number | D-03 | Modeled |
 | BA-D05 AC1 | `ISSUE`: Owner receipt has separate receivedAt and original sentAt remains | D-03 | Modeled |
-| BA-D05 AC2 | SLA duration/calendar/due-time calculation remains a product choice | D-03 | Uncovered |
+| BA-D05 AC2 | An explicit positive project duration uses elapsed seconds and is snapshotted with the receipt; unset remains unset with no default, and no business-hour calendar is inferred. Regression now unsets project configuration after receipt and verifies the original due snapshot and under-review state remain. | D-03 | Source implemented; unverified (see `specs/257-design-transmittal-review-sla/spec.md`) |
 | BA-D05 AC3 | One exact assigned Owner Reviewer in receipt; queue and notification delivery absent | D-03 | Partial |
 | BA-D05 AC4 | No auto-approval in contract; overdue display/calc absent | D-03 | Partial |
 | BA-D05 AC5 | `ISSUE`: wrong-company/appointment Owner DC denial | D-03 | Modeled |

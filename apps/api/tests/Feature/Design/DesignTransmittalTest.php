@@ -1879,12 +1879,21 @@ final class DesignTransmittalTest extends TestCase
 
     public function test_configured_review_sla_starts_at_owner_receipt_and_flags_overdue_without_approval(): void
     {
-        DB::table('design_project_transmittal_review_slas')->insert([
-            'project_id' => self::PROJECT_ID,
-            'review_duration_seconds' => 3600,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $this->createProjectGrant(
+            '95000000-0000-0000-0000-000000000099',
+            self::OWNER_DOCUMENT_CONTROLLER_ACCOUNT_ID,
+            self::OWNER_COMPANY_ID,
+            'owner-document-controller',
+            ['design.transmittal.sla.configure'],
+        );
+        Passport::actingAs($this->ownerDocumentController);
+        $slaUrl = '/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/review-sla/commands/configure';
+        $this->putJson($slaUrl, [
+            'commandId' => 'a5000000-0000-0000-0000-000000000067',
+            'expectedSettingsVersion' => 0,
+            'reviewDurationSeconds' => 3600,
+        ])->assertCreated()->assertJsonPath('data.reviewDurationSeconds', 3600);
+
         Passport::actingAs($this->documentController);
         $transmittalId = $this->createIssuedTransmittal();
         Passport::actingAs($this->ownerDocumentController);
@@ -1907,6 +1916,13 @@ final class DesignTransmittalTest extends TestCase
             'review_due_at' => '2026-10-26 10:00:00',
         ]);
 
+        Passport::actingAs($this->ownerDocumentController);
+        $this->putJson($slaUrl, [
+            'commandId' => 'a5000000-0000-0000-0000-000000000068',
+            'expectedSettingsVersion' => 1,
+            'reviewDurationSeconds' => null,
+        ])->assertOk()->assertJsonPath('data.state', 'unset');
+
         DB::table('scoped_access_grants')
             ->where('customer_account_id', self::OWNER_REVIEWER_ACCOUNT_ID)
             ->update(['effective_until' => '2026-10-27 00:00:00']);
@@ -1916,6 +1932,8 @@ final class DesignTransmittalTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.items.0.reviewSlaStatus', 'overdue')
             ->assertJsonPath('data.items.0.overdue', true)
+            ->assertJsonPath('data.items.0.reviewSlaDurationSeconds', 3600)
+            ->assertJsonPath('data.items.0.reviewDueAt', '2026-10-26T10:00:00.000000Z')
             ->assertJsonPath('data.items.0.status', 'under-review');
         $this->assertDatabaseHas('design_transmittal_receipts', [
             'transmittal_id' => $transmittalId,
