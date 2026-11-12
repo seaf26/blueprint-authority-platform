@@ -9,12 +9,16 @@ test("date-only report dates stay on their recorded calendar day in any project 
   const reportDate = "2026-11-01";
   const expectedEnglish = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
     .format(new Date(`${reportDate}T00:00:00Z`));
+  const leapDate = "2024-02-29";
+  const expectedLeapDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
+    .format(new Date(`${leapDate}T00:00:00Z`));
   const expectedArabic = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeZone: "UTC" })
     .format(new Date(`${reportDate}T00:00:00Z`));
 
   assert.equal(formatSiteReportDate(reportDate, "en", "America/Los_Angeles"), expectedEnglish);
   assert.equal(formatSiteReportDate(reportDate, "en", "Pacific/Kiritimati"), expectedEnglish);
   assert.equal(formatSiteReportDate(reportDate, "ar", "America/Los_Angeles"), expectedArabic);
+  assert.equal(formatSiteReportDate(leapDate, "en", "America/Los_Angeles"), expectedLeapDate);
   assert.equal(formatSiteReportDate("2026-02-31", "en", "America/Los_Angeles"), "2026-02-31");
 });
 

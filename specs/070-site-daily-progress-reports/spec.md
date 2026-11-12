@@ -45,5 +45,5 @@ The product story names report fields but provides no units, length bounds, enum
 - **Base revision:** `2df462d` on `dev`.
 - **Gap:** the Site period report formatted date-only report dates using the project timezone. For projects west of UTC, the date-only value could display one calendar day early.
 - **Implemented:** date-only values now format in UTC to preserve their recorded calendar date, while timestamps continue to format in the configured project timezone. Impossible date-only inputs are rejected by a calendar round-trip check and remain unchanged. English and Arabic share the same rule.
-- **Regression source:** `apps/web/scripts/site-period-report.test.mjs` covers west/east project zones, Arabic formatting, timestamp timezone behavior, and an impossible calendar date. No test was run.
-- **Checks:** after the formatter review fix, `git diff --check` passed. No PHP files were touched; no tests, lint, typecheck, build, contract validation, or browser walkthrough were run. BA-E12 and E-05 remain open.
+- **Regression source:** `apps/web/scripts/site-period-report.test.mjs` covers west/east project zones, Arabic formatting, timestamp timezone behavior, a valid leap day, and an impossible calendar date. No test was run.
+- **Checks:** after the formatter review fix and leap-day regression, `git diff --check` passed. No PHP files were touched; no tests, lint, typecheck, build, contract validation, or browser walkthrough were run. BA-E12 and E-05 remain open.
