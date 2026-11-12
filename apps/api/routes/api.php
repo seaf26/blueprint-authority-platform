@@ -7,6 +7,7 @@ use App\Modules\Contracts\Http\Controllers\ConfigureDraftContractSiteInspectionS
 use App\Modules\Contracts\Http\Controllers\ContractCompletionController;
 use App\Modules\Contracts\Http\Controllers\CreateContractSiteHandoverController;
 use App\Modules\Contracts\Http\Controllers\DownloadContractProgrammeSourceController;
+use App\Modules\Contracts\Http\Controllers\DownloadContractTermsController;
 use App\Modules\Contracts\Http\Controllers\DownloadContractSiteHandoverAttachmentController;
 use App\Modules\Contracts\Http\Controllers\ListEligibleContractSiteHandoverSignersController;
 use App\Modules\Contracts\Http\Controllers\ListScopedContractsController;
@@ -483,6 +484,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}', ReadScopedContractController::class)
             ->whereUuid('contractId')
             ->name('contracts.show');
+        Route::get('contracts/{contractId}/terms/content', DownloadContractTermsController::class)
+            ->whereUuid('contractId')->name('contracts.terms.content');
         Route::get('contracts/{contractId}/completion-workspace', [ContractCompletionController::class, 'read'])
             ->whereUuid('contractId')->name('contracts.completion.read');
         Route::put('contracts/{contractId}/completion', [ContractCompletionController::class, 'configure'])

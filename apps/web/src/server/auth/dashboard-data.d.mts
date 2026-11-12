@@ -3358,6 +3358,11 @@ export function downloadContractProgrammeSource(
   version: number,
   fileVersionId: string,
 ): Promise<{ status: "ready"; response: Response } | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }>;
+export function downloadContractTerms(
+  sessionHandle: string | null | undefined,
+  dependencies: { getSessionCredentials: (handle: string) => Promise<object | null>; refreshTokens: (token: string) => Promise<PassportTokens | null>; rotateSession: (handle: string, expected: string, tokens: PassportTokens) => Promise<boolean>; requestContractTerms: (accessToken: string, contractId: string) => Promise<Response>; now?: () => number },
+  contractId: string,
+): Promise<{ status: "ready"; response: Response } | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }>;
 export type ContractProgrammeCommandResult = { status: "saved"; data: Record<string, unknown> | null } | { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "invalid" | "unavailable" };
 export function submitContractProgrammeCommand(
   sessionHandle: string | null | undefined,

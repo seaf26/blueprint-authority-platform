@@ -12596,6 +12596,23 @@ export async function downloadContractProgrammeSource(sessionHandle, dependencie
 }
 
 /** @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestContractTerms:(accessToken:string,contractId:string)=>Promise<Response>,now?:()=>number}} dependencies
+ */
+export async function downloadContractTerms(sessionHandle, dependencies, contractId) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestContractTerms(token, contractId));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 503) return { status: "unavailable" };
+  const disposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  if (!result.response.ok || result.response.headers.get("content-type") !== "application/octet-stream" || !disposition?.startsWith("attachment;") || /[\r\n]/.test(disposition) || !/private/i.test(cache) || !/no-store/i.test(cache) || result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" || !result.response.body) return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+/** @param {string|null|undefined} sessionHandle
  * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestContractProgrammeCommand:(accessToken:string,input:object)=>Promise<Response>,now?:()=>number}} dependencies
  * @param {object} input
  */

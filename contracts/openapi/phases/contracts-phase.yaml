@@ -12,6 +12,27 @@ info:
 servers:
   - url: https://blueprint-authority.local
 paths:
+  /api/v1/contracts/{contractId}/terms/content:
+    get:
+      operationId: downloadPinnedContractTerms
+      tags: [Contracts]
+      summary: Stream the exact controlled terms FileVersion pinned by the current Contract.
+      description: Requires current contract.read authority for the exact Contract on every request. The server resolves the FileVersion only from that Contract's terms_file_version_id and requires matching project, Contract scope, contract-terms owner, current business version, and original lifecycle. The private response contains opaque bytes only. It is a read-only human review surface and performs no comparison, signature, activation, edit, amendment, or legal effect.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '../v1.yaml#/components/parameters/ContractId' }
+      responses:
+        '200':
+          description: Exact pinned terms FileVersion streamed as private opaque bytes.
+          headers:
+            Content-Disposition: { schema: { type: string } }
+            Content-Length: { description: Expected exact FileVersion byte count., schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
+        '401': { $ref: '../v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '../v1.yaml#/components/responses/ContractNotFound' }
+        '503': { $ref: '../v1.yaml#/components/responses/SourceUnavailable' }
   /api/v1/contracts/{contractId}/penalties/rules/{fileVersionId}/content:
     get:
       operationId: downloadCurrentIssuedPenaltyRulesSource

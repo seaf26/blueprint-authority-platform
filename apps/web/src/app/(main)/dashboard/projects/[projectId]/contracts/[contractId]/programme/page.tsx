@@ -13,6 +13,7 @@ import { WorkspaceHeader } from "../../../../../_components/workspace-header";
 import { ProgrammeWorkspace, type ProgrammeWorkspaceData } from "./programme-workspace";
 import { ProgrammeNotifications } from "./programme-notifications";
 import { programmeCopy } from "./programme-copy";
+import { ContractTermsPreview } from "./contract-terms-preview";
 
 type Props = { params: Promise<{ projectId: string; contractId: string }> };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -49,6 +50,7 @@ export default async function Page({ params }: Props) {
     <main lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <WorkspaceHeader locale={locale} title={programmeCopy[locale].title} description={programmeCopy[locale].description} action={<Button asChild variant="outline"><Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>{programmeCopy[locale].project}</Link></Button>} />
       <Card><CardHeader><CardTitle>{programmeCopy[locale].contract} <bdi dir="ltr">{contract.id.slice(0, 8)}</bdi></CardTitle><CardDescription><bdi dir="auto">{contractState}</bdi></CardDescription></CardHeader></Card>
+      <ContractTermsPreview contractId={contractId} locale={locale} />
       <ProgrammeNotifications
         projectId={projectId}
         contractId={contractId}

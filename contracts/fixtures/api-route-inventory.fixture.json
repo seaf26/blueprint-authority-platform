@@ -37,6 +37,11 @@
       "name": "contracts.show"
     },
     {
+      "method": "GET",
+      "uri": "api/v1/contracts/{contractId}/terms/content",
+      "name": "contracts.terms.content"
+    },
+    {
       "method": "POST",
       "uri": "api/v1/contracts/{contractId}/commands:configure-site-inspection-sla",
       "name": "contracts.site-inspection-sla.configure"

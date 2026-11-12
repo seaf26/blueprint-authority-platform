@@ -29,6 +29,7 @@ import {
   downloadCurrentSiteFieldDrawing as downloadCurrentSiteFieldDrawingResult,
   downloadIssuedPenaltyRulesSource as downloadIssuedPenaltyRulesSourceResult,
   downloadContractProgrammeSource as downloadContractProgrammeSourceResult,
+  downloadContractTerms as downloadContractTermsResult,
   downloadDailyProgressReportPhoto as downloadDailyProgressReportPhotoResult,
   downloadDesignDrawingRevisionEvidence as downloadDesignDrawingRevisionEvidenceResult,
   downloadDesignConceptFile as downloadDesignConceptFileResult,
@@ -3695,6 +3696,18 @@ export async function downloadContractProgrammeSource(handle: string, contractId
       required("IDENTITY_API_BASE_URL"),
     ), { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` } }),
   }, contractId, programmeId, version, fileVersionId);
+}
+
+export async function downloadContractTerms(handle: string, contractId: string) {
+  return downloadContractTermsResult(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestContractTerms: (accessToken, id) => fetch(new URL(
+      `/api/v1/contracts/${encodeURIComponent(id)}/terms/content`,
+      required("IDENTITY_API_BASE_URL"),
+    ), { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` } }),
+  }, contractId);
 }
 
 export async function submitContractProgrammeCommand(
