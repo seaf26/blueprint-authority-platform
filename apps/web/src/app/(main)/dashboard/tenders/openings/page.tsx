@@ -80,6 +80,13 @@ export default async function Page() {
               <Button asChild>
                 <Link href={`/dashboard/tenders/${encodeURIComponent(opening.tenderId)}/opening`}>{opening.copy.open}</Link>
               </Button>
+              {opening.viewerRole === "owner-procurement-manager" ? (
+                <Button asChild variant="outline">
+                  <Link href={`/dashboard/tenders/${encodeURIComponent(opening.tenderId)}/status`}>
+                    {dashboardMessages[opening.locale].tenderStatus.title}
+                  </Link>
+                </Button>
+              ) : null}
             </CardContent>
           </Card>
         ))}

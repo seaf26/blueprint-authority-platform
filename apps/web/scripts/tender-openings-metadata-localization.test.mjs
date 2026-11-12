@@ -27,6 +27,10 @@ test("Tender opening queue metadata follows the active EN/AR dashboard locale", 
   assert.match(page, /description: copy\.description/);
   assert.match(page, /\/dashboard\/tenders\/\$\{encodeURIComponent\(opening\.tenderId\)\}\/opening/);
   assert.match(page, /\{opening\.copy\.open\}/);
-  assert.doesNotMatch(page, /\/dashboard\/tenders\/\$\{encodeURIComponent\(opening\.tenderId\)\}\/status/);
+  const ownerStatusLink = page.match(/\{opening\.viewerRole === "owner-procurement-manager" \? \([\s\S]*?\) : null\}/);
+  assert.ok(ownerStatusLink, "expected the Tender status link to be restricted to Owner Procurement Managers");
+  assert.match(ownerStatusLink[0], /\/dashboard\/tenders\/\$\{encodeURIComponent\(opening\.tenderId\)\}\/status/);
+  assert.match(ownerStatusLink[0], /dashboardMessages\[opening\.locale\]\.tenderStatus\.title/);
+  assert.doesNotMatch(ownerStatusLink[0], /owner-tender-committee-(?:chair|member)/);
   assert.doesNotMatch(page, /title: "Tender openings \| Blueprint Authority"/);
 });

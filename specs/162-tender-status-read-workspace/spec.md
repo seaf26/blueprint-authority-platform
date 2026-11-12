@@ -38,7 +38,7 @@ The Owner status projection accepts current `Owner` and legacy `Client` company 
 4. A wrong company, revoked/expired/mismatched grant, unknown tender ID, or unauthorized role receives the contract-appropriate concealed/denied result and no partial projection.
 5. The response contains no monetary values, price/amount fields, sealed-envelope identifiers, file storage metadata, rival company private evidence, or bid document content. The read path does not open, download, compare, rank, or mutate bids.
 6. If a required deadline/source fact is absent or malformed, fail as unavailable under the existing source-unavailable response; do not invent a deadline or stage.
-7. English and Arabic dashboards link to the status view from the Contractor's opportunity/registration paths and Owner's available Tender-opening path. The page handles ready, empty/no-registration, denied, unauthenticated, and unavailable states, uses locale-aware dates, and supports RTL. When the Contractor has a submitted bid and the separate own-bid endpoint returns its receipt, show the server-received timestamp only.
+7. English and Arabic dashboards link to the status view from the Contractor's opportunity/registration paths and the Owner Procurement Manager's Tender-opening rows. Committee rows do not expose a link to this role-protected view. The page handles ready, empty/no-registration, denied, unauthenticated, and unavailable states, uses locale-aware dates, and supports RTL. When the Contractor has a submitted bid and the separate own-bid endpoint returns its receipt, show the server-received timestamp only.
 8. Email, financial opening, prices, recommendation, award, LOA, signing, and deployment remain unchanged and inactive.
 
 ### Contractor bid-status timing
@@ -55,6 +55,10 @@ The Contractor projection uses three states for its own package version: `submit
 ## Contractor package context — 2026-11-12
 
 The Contractor status card now explicitly displays the current issued package business version already returned by the scoped status projection. This lets the bidder identify which package its qualification, addendum acknowledgements, and bid status relate to. The label and number formatting follow the active project locale; the Owner view and API/OpenAPI/fixture shapes are unchanged. The existing status regression source now covers the EN/AR labels and rendering. Checks and browser walkthrough remain deferred to the coordinated bulk pass; T-07 stays open.
+
+## Owner status navigation — 2026-11-12
+
+The Owner tender openings list links to the localized Tender status page only for rows granted to `owner-procurement-manager`, the role authorized by the status read. Committee chair and member rows retain their opening workspace link and do not receive the status link. The deferred openings localization regression asserts the role guard, status route, and locale-derived label. No status API, projection, redaction, or opening behavior changed; include the regression in the coordinated Web bulk pass.
 
 ## Dependencies and data
 
