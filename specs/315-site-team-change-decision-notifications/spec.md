@@ -10,6 +10,7 @@ Notify the Contractor Site Manager who submitted a proposed Site team addition o
 - Send the notice only to `submitted_by_customer_account_id` from that exact change request.
 - Use the existing notification categories: `approved` for approval and `returned` for rejection. Use fixed, localized notice codes; do not expose the Consultant's free-text reason in notification content.
 - Link to the exact team-change card under `/dashboard/projects/{projectId}/contracts/{contractId}/team#site-team-change-{changeId}`.
+- Because the team queue loads asynchronously, resolve the fragment after the scoped queue is ready, then scroll to and focus that exact card once.
 - Retain the exact change request team version in the notification source tuple. On read, require matching project, contract, awarded company, submitter, current review decision/version, category, notice code, permission, and target path.
 - Require the recipient's current `site.team.change.request` grant with Contractor Site Manager role. Hide the notice after authority is revoked or source facts no longer match.
 - Dedupe retries by the immutable review event and recipient. A review retry must not create a second notification.

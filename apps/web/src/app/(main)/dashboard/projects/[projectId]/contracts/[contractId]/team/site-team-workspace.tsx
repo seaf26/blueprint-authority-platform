@@ -145,6 +145,7 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
     requestCommandId: string;
   } | null>(null);
   const reviewAttempts = useRef(new Map<string, string>());
+  const focusedChangeTarget = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -167,6 +168,20 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    if (state !== "ready") return;
+    const match = /^#site-team-change-([0-9a-f-]{36})$/i.exec(window.location.hash);
+    if (!match || focusedChangeTarget.current === match[1]) return;
+    const target = document.getElementById(`site-team-change-${match[1]}`);
+    if (!target) return;
+    focusedChangeTarget.current = match[1];
+    const frame = window.requestAnimationFrame(() => {
+      target.scrollIntoView({ behavior: "auto", block: "center" });
+      target.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [items, state]);
 
   useEffect(
     () => () => {
@@ -564,7 +579,7 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
           </Card>
         ) : (
           items.map((item) => (
-            <Card key={item.id} id={`site-team-change-${item.id}`}>
+            <Card key={item.id} id={`site-team-change-${item.id}`} tabIndex={-1}>
               <CardHeader className="gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div className="space-y-1">
                   <CardTitle className="text-base">{item.name}</CardTitle>

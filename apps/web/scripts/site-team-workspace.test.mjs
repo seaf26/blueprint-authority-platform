@@ -54,6 +54,10 @@ test("Site team UI reports proposal and decision states accessibly", async () =>
   assert.match(workspace, /copy\.statePending/);
   assert.match(workspace, /copy\.stateApproved/);
   assert.match(workspace, /copy\.stateRejected/);
+  assert.match(workspace, /focusedChangeTarget\.current = match\[1\]/);
+  assert.match(workspace, /target\.scrollIntoView\(\{ behavior: "auto", block: "center" \}\)/);
+  assert.match(workspace, /target\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(workspace, /id=\{`site-team-change-\$\{item\.id\}`\} tabIndex=\{-1\}/);
 });
 
 test("contractor can choose an existing current member as the replacement target", async () => {
