@@ -2889,6 +2889,17 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->acceptedGradeARedoForNcr($ncrId, $redoId, self::CONTRACT_ID, 1);
         self::assertNotNull($eligibleRedo);
         self::assertSame(3, (int) $eligibleRedo->inspection_business_version);
+        $staleResponseClose = $this->postJson('/api/v1/site/grade-d-ncrs/'.$ncrId.'/commands:review', [
+            ...$reviewPayload,
+            'decisionRef' => ['recordType' => 'ncr-decision', 'recordId' => '86000000-0000-0000-0000-000000000076', 'businessVersion' => 2],
+            'decision' => 'closed',
+            'reason' => 'A submitted redo must use the latest Contractor response.',
+            'furtherInstructions' => '',
+            'redoInspectionRef' => ['recordType' => 'inspection-request', 'recordId' => $redoId, 'businessVersion' => 3],
+        ], ['Idempotency-Key' => 'grade-d-close-stale-response', 'If-Match' => '"1"']);
+        $staleResponseClose->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        self::assertSame(1, DB::table('site_grade_d_ncr_decisions')->where('ncr_id', $ncrId)->count());
+        self::assertDatabaseMissing('site_grade_d_ncr_decisions', ['id' => '86000000-0000-0000-0000-000000000076']);
         Passport::actingAs($this->consultantUser);
         $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
             ->assertOk()->assertJsonPath('data.ncr.canClose', true)
