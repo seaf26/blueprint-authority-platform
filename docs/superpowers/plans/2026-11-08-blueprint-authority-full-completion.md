@@ -14,6 +14,8 @@ Use GitHub `dev` as the shared testing branch while implementation continues. Pu
 
 **E-05 Site report input checkpoint — 2026-11-12:** API analysis showed `Carbon::createFromFormat()` may return `null`, but `SiteQualityReportPeriod` checked for `false` before formatting the value. The guard now checks `null`, allowing invalid dates to return the existing validation result instead of causing a null dereference. Existing regression source: `SiteQualityReportPeriodTest::test_rejects_calendar_dates_that_would_be_normalized`. No tests were run; include the Site report unit/API cases in the final bulk pass. E-05 stays open.
 
+**PL-07/W-05 project settings checkpoint — 2026-11-12:** the project language and regional settings controls now use separate shared unsaved-navigation guard keys. Restoring persisted values or receiving a confirmed save clears only the matching draft; denied/conflict/invalid/network outcomes retain it. Added EN/AR unsaved status and confirmation text, deferred assertions, and [spec 293](../../specs/293-project-settings-draft-protection/spec.md). No tests, lint, typecheck, build, or browser walkthrough were run; include simultaneous dirty forms and bilingual history/navigation cases in the bulk pass. PL-07/W-05 stay open.
+
 ## Coding checkpoint — 2026-11-12 — Payments Variation Order discard confirmation
 
 Replaced the Variation Order editor's native browser confirmation dialogs with

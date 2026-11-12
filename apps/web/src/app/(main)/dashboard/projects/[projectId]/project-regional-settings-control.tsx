@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { isValidProjectTimeZone } from "@/lib/i18n/project-date-time.mjs";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
 type Copy = {
   timezone: string;
@@ -23,6 +24,8 @@ type Copy = {
   regionalTimezoneInvalid: string;
   regionalCountryInvalid: string;
   regionalCurrencyInvalid: string;
+  regionalSettingsUnsavedChanges: string;
+  leaveUnsavedRegionalSettings: string;
 };
 
 export function ProjectRegionalSettingsControl({
@@ -46,12 +49,26 @@ export function ProjectRegionalSettingsControl({
   const [countryValue, setCountryValue] = useState(country ?? "");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedRegionalSettings);
+  const draftKey = "project-regional-settings";
   const normalizedTimezone = timezoneValue.trim() || null;
   const normalizedCurrency = currencyValue.trim() || null;
   const normalizedCountry = countryValue.trim().toUpperCase() || null;
   const currencyValid = normalizedCurrency === null || /^[A-Z]{3}$/.test(normalizedCurrency.toUpperCase());
   const countryValid = normalizedCountry === null || /^[A-Z]{2}$/.test(normalizedCountry);
   const timezoneValid = normalizedTimezone === null || isValidProjectTimeZone(normalizedTimezone);
+
+  function updateDraft(nextTimezone: string, nextCurrency: string, nextCountry: string) {
+    setTimezoneValue(nextTimezone);
+    setCurrencyValue(nextCurrency);
+    setCountryValue(nextCountry);
+    setMessage("");
+    const isSavedValue = (nextTimezone.trim() || null) === timezone
+      && (nextCurrency.trim() || null) === currency
+      && (nextCountry.trim().toUpperCase() || null) === country;
+    if (isSavedValue) clearDirty(draftKey);
+    else markDirty(draftKey);
+  }
 
   async function save() {
     if (!timezoneValid) {
@@ -94,6 +111,7 @@ export function ProjectRegionalSettingsControl({
         else setMessage(copy.regionalSettingsFailed);
         return;
       }
+      clearDirty(draftKey);
       setMessage(copy.regionalSettingsSaved);
       router.refresh();
     } catch {
@@ -113,7 +131,7 @@ export function ProjectRegionalSettingsControl({
           dir="ltr"
           maxLength={2}
           value={countryValue}
-          onChange={(event) => setCountryValue(event.target.value.toUpperCase())}
+          onChange={(event) => updateDraft(timezoneValue, currencyValue, event.target.value.toUpperCase())}
           aria-invalid={!countryValid}
           aria-describedby={!countryValid ? "project-country-error" : undefined}
           disabled={saving}
@@ -129,8 +147,7 @@ export function ProjectRegionalSettingsControl({
           dir="ltr"
           value={timezoneValue}
           onChange={(event) => {
-            setTimezoneValue(event.target.value);
-            setMessage("");
+            updateDraft(event.target.value, currencyValue, countryValue);
           }}
           aria-invalid={!timezoneValid}
           aria-describedby={!timezoneValid ? "project-timezone-error" : undefined}
@@ -147,7 +164,7 @@ export function ProjectRegionalSettingsControl({
           dir="ltr"
           maxLength={3}
           value={currencyValue}
-          onChange={(event) => setCurrencyValue(event.target.value.toUpperCase())}
+          onChange={(event) => updateDraft(timezoneValue, event.target.value.toUpperCase(), countryValue)}
           disabled={saving}
           placeholder={copy.regionalCurrencyHint}
           aria-invalid={!currencyValid}
@@ -155,6 +172,7 @@ export function ProjectRegionalSettingsControl({
         />
         {!currencyValid ? <p id="project-currency-error" className="text-destructive text-sm" role="alert">{copy.regionalCurrencyInvalid}</p> : null}
       </div>
+      {hasUnsavedChanges ? <p role="status" aria-live="polite" className="text-muted-foreground text-sm">{copy.regionalSettingsUnsavedChanges}</p> : null}
       <Button type="button" size="sm" className="self-start" onClick={save} disabled={saving || !timezoneValid || !countryValid || !currencyValid || (normalizedTimezone === timezone && normalizedCurrency === currency && normalizedCountry === country)}>
         {saving ? copy.savingRegionalSettings : copy.saveRegionalSettings}
       </Button>

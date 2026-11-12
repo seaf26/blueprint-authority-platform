@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
 type Copy = {
   projectLocale: string;
@@ -16,6 +17,8 @@ type Copy = {
   projectLocaleFailed: string;
   projectLocaleDenied: string;
   projectLocaleConflict: string;
+  projectLocaleUnsavedChanges: string;
+  leaveUnsavedProjectLocale: string;
 };
 
 export function ProjectLocaleControl({
@@ -33,6 +36,15 @@ export function ProjectLocaleControl({
   const [value, setValue] = useState(locale ?? "");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedProjectLocale);
+  const draftKey = "project-locale";
+
+  function updateValue(nextValue: string) {
+    setValue(nextValue);
+    setMessage("");
+    if (nextValue === (locale ?? "")) clearDirty(draftKey);
+    else markDirty(draftKey);
+  }
 
   async function save() {
     const token = document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("ba_csrf="))?.slice("ba_csrf=".length);
@@ -57,6 +69,7 @@ export function ProjectLocaleControl({
         } else setMessage(copy.projectLocaleFailed);
         return;
       }
+      clearDirty(draftKey);
       setMessage(copy.projectLocaleSaved);
       router.refresh();
     } catch {
@@ -74,7 +87,7 @@ export function ProjectLocaleControl({
           id="project-ui-locale"
           className="border-input bg-background h-9 min-w-48 rounded-md border px-3 text-sm"
           value={value}
-          onChange={(event) => setValue(event.target.value)}
+          onChange={(event) => updateValue(event.target.value)}
           disabled={saving}
         >
           <option value="">{copy.inheritLanguage}</option>
@@ -85,6 +98,7 @@ export function ProjectLocaleControl({
           {saving ? copy.savingProjectLocale : copy.saveProjectLocale}
         </Button>
       </div>
+      {hasUnsavedChanges ? <p role="status" aria-live="polite" className="text-muted-foreground text-sm">{copy.projectLocaleUnsavedChanges}</p> : null}
       {message ? <p role="status" aria-live="polite" className="text-muted-foreground text-sm">{message}</p> : null}
     </div>
   );

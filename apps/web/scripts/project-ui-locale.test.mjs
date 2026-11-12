@@ -96,8 +96,15 @@ test("project locale control refreshes stale settings and restores the latest la
   assert.match(control, /setMessage\(copy\.projectLocaleConflict\)/);
   assert.match(control, /router\.refresh\(\)/);
   assert.match(control, /useState\(locale \?\? ""\)/);
+  assert.match(control, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedProjectLocale\)/);
+  assert.match(control, /if \(nextValue === \(locale \?\? ""\)\) clearDirty\(draftKey\)/);
+  assert.match(control, /else markDirty\(draftKey\)/);
+  assert.match(control, /clearDirty\(draftKey\)/);
+  assert.match(control, /copy\.projectLocaleUnsavedChanges/);
   assert.match(dictionary, /projectLocaleConflict: "Project settings changed since you opened this form/);
   assert.match(dictionary, /projectLocaleConflict: "تغيرت إعدادات المشروع منذ فتح النموذج/);
+  assert.match(dictionary, /leaveUnsavedProjectLocale: "Leave this page/);
+  assert.match(dictionary, /leaveUnsavedProjectLocale: "هل تريد مغادرة الصفحة/);
 });
 
 test("project overview localizes contract workflow labels and isolates project-authored names", () => {

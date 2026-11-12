@@ -66,6 +66,13 @@ test("project overview uses the authorized recorded regional settings with local
   assert.match(controlSource, /router\.refresh\(\)/);
   assert.match(controlSource, /dir="ltr"/);
   assert.match(controlSource, /copy\.regionalCurrencyInvalid/);
+  assert.match(controlSource, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedRegionalSettings\)/);
+  assert.match(controlSource, /if \(isSavedValue\) clearDirty\(draftKey\)/);
+  assert.match(controlSource, /else markDirty\(draftKey\)/);
+  assert.match(controlSource, /copy\.regionalSettingsUnsavedChanges/);
+  assert.match(controlSource, /clearDirty\(draftKey\)/);
+  assert.match(dictionary, /leaveUnsavedRegionalSettings: "Leave this page/);
+  assert.match(dictionary, /leaveUnsavedRegionalSettings: "هل تريد مغادرة الصفحة/);
 
   const regionalRouteSource = await readFile(regionalRoute, "utf8");
   assert.match(regionalRouteSource, /Object\.hasOwn\(value, "expectedSettingsVersion"\)/);
