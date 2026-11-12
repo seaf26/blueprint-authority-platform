@@ -89,6 +89,7 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
     });
     const existing = commands.current[item.claimId];
     const commandId = existing?.fingerprint === fingerprint ? existing.id : await stablePaymentCommandId(`owner-instruction:${item.claimId}`, fingerprint);
+    if (!commandId) { setMessage(copy.unconfirmed); return; }
     commands.current[item.claimId] = { fingerprint, id: commandId };
     setBusy(item.claimId);
     setMessage("");
@@ -147,6 +148,7 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
     if (file.size < 1 || file.size > 20 * 1024 * 1024 || !/\.(pdf|jpe?g|png)$/i.test(file.name)) { setMessage(copy.fileInvalid); return; }
     const fingerprint = JSON.stringify({ claimId: item.claimId, businessVersion: item.businessVersion, concurrencyVersion: item.concurrencyVersion, file: await fileContentFingerprint(file) });
     const commandId = await stablePaymentCommandId(`payable-evidence:${item.claimId}`, fingerprint);
+    if (!commandId) { setMessage(copy.uploadFailed); return; }
     const csrfToken = paymentCsrfToken();
     if (!csrfToken) { setMessage(copy.unconfirmed); return; }
     const form = new FormData();

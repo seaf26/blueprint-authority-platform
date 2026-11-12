@@ -50,6 +50,7 @@ export function IpcPaymentPositionView({ contractId, ipcVersionId, locale, timeZ
     const fingerprint = JSON.stringify(commandFacts);
     const scope = `payment-receipt:${contractId}:${ipcVersionId}:${paymentEventId}`;
     const commandId = await stablePaymentCommandId(scope, fingerprint);
+    if (!commandId) { setMessage(copy.receiptFailed); return; }
     setWorkingEvent(paymentEventId);
     setMessage("");
     try {

@@ -6,7 +6,7 @@ async function paymentStorageKey(scope: string, fingerprint: string, kind: "comm
   return `blueprint:payments:${scope}:${kind}:${digestKey}`;
 }
 
-export async function stablePaymentCommandId(scope: string, fingerprint: string): Promise<string> {
+export async function stablePaymentCommandId(scope: string, fingerprint: string): Promise<string | null> {
   try {
     const storageKey = await paymentStorageKey(scope, fingerprint, "command");
     const stored = window.sessionStorage.getItem(storageKey);
@@ -15,7 +15,7 @@ export async function stablePaymentCommandId(scope: string, fingerprint: string)
     window.sessionStorage.setItem(storageKey, created);
     return created;
   } catch {
-    return crypto.randomUUID();
+    return null;
   }
 }
 
@@ -45,12 +45,8 @@ export function paymentCsrfToken(): string | null {
   return document.cookie.match(/(?:^|;\s*)blueprint-csrf=([^;]+)/)?.[1] ?? null;
 }
 
-export function fileFingerprint(file: File): string {
-  return JSON.stringify({ name: file.name, size: file.size, lastModified: file.lastModified, type: file.type });
-}
-
 export async function fileContentFingerprint(file: File): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
   const contentHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return JSON.stringify({ name: file.name, size: file.size, type: file.type, contentHash });
+  return JSON.stringify({ name: file.name, size: file.size, lastModified: file.lastModified, type: file.type, contentHash });
 }

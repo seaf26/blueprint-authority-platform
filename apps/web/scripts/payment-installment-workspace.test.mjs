@@ -134,9 +134,18 @@ test("Owner and Finance forms preserve distinct versions, stable retries, exact 
   assert.match(finance, /fileContentFingerprint/);
   assert.match(owner, /fileContentFingerprint/);
   assert.match(commandHelper, /crypto\.subtle\.digest\("SHA-256", await file\.arrayBuffer\(\)\)/);
+  assert.match(commandHelper, /export async function stablePaymentCommandId\([\s\S]*?catch \{\s*return null;\s*\}/);
+  assert.match(commandHelper, /return JSON\.stringify\(\{ name: file\.name, size: file\.size, lastModified: file\.lastModified, type: file\.type, contentHash \}\)/);
+  assert.doesNotMatch(commandHelper, /export function fileFingerprint\(file: File\)/);
+  assert.match(finance, /fileKey = async \(file: File, index: number\) => `\$\{index\}:\$\{await fileContentFingerprint\(file\)\}`/);
+  assert.match(finance, /readPaymentEvidenceVersion\(`transfer-evidence:\$\{ipcVersionId\}`, evidenceFingerprint\)/);
+  assert.match(finance, /file: await fileContentFingerprint\(file\)/);
   assert.match(position, /stablePaymentCommandId\(scope, fingerprint\)/);
+  assert.match(position, /if \(!commandId\) \{ setMessage\(copy\.receiptFailed\); return; \}/);
+  assert.match(position, /const commandFacts = \{[\s\S]*?businessVersion: result\.position\.ipcVersionRef\.businessVersion,[\s\S]*?expectedConcurrencyVersion: result\.position\.recordVersion,[\s\S]*?paymentEventId,[\s\S]*?\};[\s\S]*?const fingerprint = JSON\.stringify\(commandFacts\);[\s\S]*?const scope = `payment-receipt:\$\{contractId\}:\$\{ipcVersionId\}:\$\{paymentEventId\}`/);
   assert.match(position, /clearPaymentCommandId\(scope, fingerprint\)/);
   assert.doesNotMatch(position, /receiptCommands\.current/);
+  assert.match(position, /if \(!response\.ok \|\| !\["confirmed", "replayed"\][\s\S]*?return;[\s\S]*?await clearPaymentCommandId\(scope, fingerprint\)/);
   assert.ok(position.indexOf('if (!response.ok || !["confirmed", "replayed"]') < position.indexOf("await clearPaymentCommandId(scope, fingerprint)"));
   assert.match(finance, /readPaymentEvidenceVersion\([^\n]*evidenceFingerprint/);
   assert.match(owner, /readPaymentEvidenceVersion\(`payable-evidence:\$\{item\.claimId\}`, fingerprint\)/);
@@ -168,4 +177,34 @@ test("Owner and Finance forms preserve distinct versions, stable retries, exact 
   assert.match(owner, /SiteEvidencePreview/);
   assert.match(preview, /SITE_EVIDENCE_PREVIEW_MAX_BYTES/);
   assert.match(preview, /response\.headers\.get\("content-type"\) !== "application\/octet-stream"/);
+});
+
+test("F-03 evidence cache identity includes file bytes when metadata is identical", async () => {
+  const [commandHelper, finance, owner] = await Promise.all([
+    readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/ipc-payment-command.ts", import.meta.url), "utf8"),
+    readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/ipc-payment-installment-form.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/owner-ipc-instruction-queue.tsx", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(commandHelper, /crypto\.subtle\.digest\("SHA-256", await file\.arrayBuffer\(\)\)/);
+  assert.match(commandHelper, /contentHash \}\)/);
+  assert.doesNotMatch(commandHelper, /export function fileFingerprint\(file: File\)/);
+  assert.match(finance, /file: await fileContentFingerprint\(file\)/);
+  assert.match(finance, /readPaymentEvidenceVersion\([\s\S]*?evidenceFingerprint\)/);
+  assert.match(owner, /fileContentFingerprint/);
+  assert.match(owner, /readPaymentEvidenceVersion\(`payable-evidence:/);
+});
+
+test("F-03 Contractor receipt retry identity survives remount until confirmed or replayed", async () => {
+  const [commandHelper, position] = await Promise.all([
+    readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/ipc-payment-command.ts", import.meta.url), "utf8"),
+    readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/ipc-payment-position.tsx", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(commandHelper, /window\.sessionStorage\.getItem\(storageKey\)/);
+  assert.match(commandHelper, /window\.sessionStorage\.setItem\(storageKey, created\)/);
+  assert.match(position, /stablePaymentCommandId\(scope, fingerprint\)/);
+  assert.match(position, /payment-receipt:\$\{contractId\}:\$\{ipcVersionId\}:\$\{paymentEventId\}/);
+  assert.doesNotMatch(position, /receiptCommands\.current/);
+  assert.match(position, /if \(!response\.ok \|\| !\["confirmed", "replayed"\][\s\S]*?return;[\s\S]*?await clearPaymentCommandId\(scope, fingerprint\)/);
 });

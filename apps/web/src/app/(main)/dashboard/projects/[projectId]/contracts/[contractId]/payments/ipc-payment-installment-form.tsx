@@ -52,6 +52,7 @@ export function IpcPaymentInstallmentForm({ contractId, ipcVersionId, locale, po
         expectedConcurrencyVersion: position.recordVersion, fileIndex: index, file: await fileContentFingerprint(file),
       });
       const commandId = await stablePaymentCommandId(`transfer-evidence:${ipcVersionId}`, fileIdempotencyFingerprint);
+      if (!commandId) { setError(copy.evidenceUploadFailed); return null; }
       const form = new FormData();
       form.set("businessVersion", String(position.ipcVersionRef.businessVersion));
       form.set("expectedConcurrencyVersion", String(position.recordVersion));
@@ -99,6 +100,7 @@ export function IpcPaymentInstallmentForm({ contractId, ipcVersionId, locale, po
     const fingerprint = JSON.stringify(facts);
     const commandId = await stablePaymentCommandId(`installment:${ipcVersionId}`, fingerprint);
     const verifiedTransferId = await stablePaymentCommandId(`transfer-id:${ipcVersionId}`, fingerprint);
+    if (!commandId || !verifiedTransferId) { setError(copy.installmentUnavailable); setBusy(null); return; }
     const csrf = paymentCsrfToken();
     if (!csrf) { setError(copy.installmentUnavailable); setBusy(null); return; }
     const command = {
