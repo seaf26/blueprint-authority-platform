@@ -55,6 +55,13 @@ final readonly class ReadTenderOpeningWorkspace
         $now = now('UTC');
         $timeReached = $openingAt !== null && ! $now->lt(CarbonImmutable::parse($openingAt, 'UTC')->utc());
         $members = $configuration === null ? [] : $this->openings->membersForConfiguration($configuration['id']);
+        $viewerRole = $role;
+        foreach ($members as $member) {
+            if ($member['customer_account_id'] === $actor->id) {
+                $viewerRole = $member['role_reference'];
+                break;
+            }
+        }
         $eligibleMembers = [];
         if ($role === 'owner-procurement-manager') {
             $candidateIds = $this->access->candidateCustomerAccountIdsForTenderAction(
@@ -85,7 +92,7 @@ final readonly class ReadTenderOpeningWorkspace
                 $eligibleMembers[] = [
                     'account_id' => $candidateId,
                     'label' => $candidate->label,
-                    'role_reference' => $memberRoles !== [] ? 'owner-tender-committee-member' : 'owner-tender-committee-chair',
+                    'role_reference' => $chairRoles !== [] ? 'owner-tender-committee-chair' : 'owner-tender-committee-member',
                 ];
             }
         }
@@ -121,7 +128,7 @@ final readonly class ReadTenderOpeningWorkspace
             'attendance' => ['present_count' => $presentCount, 'required_count' => $required],
             'readiness' => ['can_open' => false, 'time_reached' => $timeReached, 'quorum_met' => $configuration !== null && $required !== null && $presentCount >= $required, 'blockers' => $blockers],
             'financial_envelope_protection' => 'unvalidated',
-            'viewer_role' => $role,
+            'viewer_role' => $viewerRole,
         ]];
     }
 }

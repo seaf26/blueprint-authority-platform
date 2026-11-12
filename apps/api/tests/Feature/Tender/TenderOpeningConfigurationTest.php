@@ -422,7 +422,7 @@ final class TenderOpeningConfigurationTest extends TestCase
     public function test_a_non_chair_committee_member_uses_the_member_role_when_the_account_also_has_a_chair_role(): void
     {
         $dualRoleAccountId = 'ac000000-0000-4000-8000-000000000008';
-        $this->account($dualRoleAccountId, 'Dual Role Attendee');
+        $dualRoleUser = $this->account($dualRoleAccountId, 'Dual Role Attendee');
         $this->grant($dualRoleAccountId, 'owner-tender-committee-member', ['tender.opening.attend']);
         $this->grant($dualRoleAccountId, 'owner-tender-committee-chair', ['tender.opening.attend']);
 
@@ -437,6 +437,35 @@ final class TenderOpeningConfigurationTest extends TestCase
             'customer_account_id' => $dualRoleAccountId,
             'role_reference' => 'owner-tender-committee-member',
         ]);
+
+        $this->getJson('/api/v1/tenders/'.self::TENDER_ID.'/opening')
+            ->assertOk()
+            ->assertJsonFragment(['account_id' => $dualRoleAccountId, 'role_reference' => 'owner-tender-committee-chair']);
+
+        Passport::actingAs($dualRoleUser);
+        $this->getJson('/api/v1/tenders/'.self::TENDER_ID.'/opening')
+            ->assertOk()
+            ->assertJsonPath('data.viewer_role', 'owner-tender-committee-member');
+    }
+
+    public function test_a_configured_dual_role_chair_is_reported_as_chair(): void
+    {
+        $dualRoleAccountId = 'ac000000-0000-4000-8000-000000000008';
+        $dualRoleUser = $this->account($dualRoleAccountId, 'Dual Role Chair');
+        $this->grant($dualRoleAccountId, 'owner-tender-committee-member', ['tender.opening.attend']);
+        $this->grant($dualRoleAccountId, 'owner-tender-committee-chair', ['tender.opening.attend']);
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [
+            'commandId' => 'opening-config-dual-role-chair', 'expectedVersion' => 0,
+            'chairAccountId' => $dualRoleAccountId,
+            'memberAccountIds' => [$dualRoleAccountId, self::MEMBER_ACCOUNT_ID],
+            'requiredAttendance' => 2, 'openingAt' => '2026-10-30T09:00:00+03:00',
+        ])->assertCreated();
+
+        Passport::actingAs($dualRoleUser);
+        $this->getJson('/api/v1/tenders/'.self::TENDER_ID.'/opening')
+            ->assertOk()
+            ->assertJsonPath('data.viewer_role', 'owner-tender-committee-chair');
     }
 
     public function test_openings_list_includes_only_tenders_with_current_opening_authority(): void
