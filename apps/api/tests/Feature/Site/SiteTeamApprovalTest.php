@@ -328,6 +328,13 @@ final class SiteTeamApprovalTest extends TestCase
             'system_notice_code' => 'site-team-change-approved',
             'target_path' => '/dashboard/projects/'.self::PROJECT.'/contracts/'.self::CONTRACT.'/team#site-team-change-'.$changeId,
         ]);
+        $this->postJson('/api/v1/site/team-changes/'.$changeId.'/commands:review', [
+            'team_version' => 1,
+            'cv_version' => 1,
+            'decision' => 'approved',
+            'reason' => 'Synthetic CV and named role approved.',
+        ], ['Idempotency-Key' => 'team-review-approved-001'])->assertOk()->assertJsonPath('data.approval_id', $approvalId);
+        self::assertSame(1, DB::table('site_notifications')->where('source_record_type', 'site.team-change')->where('source_record_id', $changeId)->count());
         Passport::actingAs($this->contractor);
         $inbox = app(ListSiteNotifications::class)->list($this->contractor, self::CONTRACT);
         self::assertSame('ready', $inbox['status']);
@@ -486,6 +493,8 @@ final class SiteTeamApprovalTest extends TestCase
             'system_notice_code' => 'site-team-change-rejected',
             'target_path' => '/dashboard/projects/'.self::PROJECT.'/contracts/'.self::CONTRACT.'/team#site-team-change-'.$changeId,
         ]);
+        $this->postJson('/api/v1/site/team-changes/'.$changeId.'/commands:review', ['team_version' => 1, 'cv_version' => 1, 'decision' => 'rejected', 'reason' => 'Synthetic CV does not meet the proposed role.'], ['Idempotency-Key' => 'team-review-rejected-001'])->assertOk();
+        self::assertSame(1, DB::table('site_notifications')->where('source_record_type', 'site.team-change')->where('source_record_id', $changeId)->count());
         Passport::actingAs($this->contractor);
         $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-members/'.self::MEMBER.'/commands:commence', ['member_id' => self::MEMBER, 'team_version' => 1, 'approval_id' => (string) Str::uuid(), 'approval_version' => 1], ['Idempotency-Key' => 'team-start-rejected-001'])->assertUnprocessable();
         $this->assertDatabaseCount('site_team_member_commencements', 0);
