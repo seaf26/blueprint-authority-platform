@@ -8,11 +8,13 @@ use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Projects\Services\SetProjectRegionalSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Laravel\Passport\Passport;
+use Symfony\Component\Intl\Currencies;
 use Tests\TestCase;
 
 final class ProjectUiLocaleTest extends TestCase
@@ -181,6 +183,17 @@ final class ProjectUiLocaleTest extends TestCase
         self::assertNull(DB::table('project_settings_audits')->value('country_before'));
         self::assertSame('EG', DB::table('project_settings_audits')->value('country_after'));
         self::assertSame(1, DB::table('outbox_messages')->where('event_type', 'project.settings.regional.changed')->count());
+    }
+
+    public function test_currency_validation_accepts_the_installed_intl_catalog_and_rejects_unknown_codes(): void
+    {
+        foreach (array_keys(Currencies::getNames('en')) as $currencyCode) {
+            self::assertTrue(SetProjectRegionalSettings::validCurrency($currencyCode), $currencyCode);
+        }
+
+        self::assertFalse(SetProjectRegionalSettings::validCurrency('ZZZ'));
+        self::assertFalse(SetProjectRegionalSettings::validCurrency('egp'));
+        self::assertTrue(SetProjectRegionalSettings::validCurrency(null));
     }
 
     public function test_unsupported_locale_is_rejected_and_null_can_restore_user_fallback(): void
