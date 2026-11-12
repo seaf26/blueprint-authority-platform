@@ -1,5 +1,9 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — Serialize Site notification preference writes
+
+Prevented rapid category toggles from sending overlapping full-preference replacements that could persist out of order. Category controls are disabled while a write is in flight; the inbox reloads authoritative preferences after either success or failure, and a localized saving status is shown. Updated the deferred command-center regression source. No tests or browser walkthrough were run; PL-16/W-05 remain open for the bulk pass.
+
 ## Coding checkpoint — 2026-11-12 — Site notification preference state
 
 Site notification category controls now visibly distinguish muted from enabled categories in EN/AR, in addition to their existing `aria-pressed` state. The current preference API, persistence, and inbox filtering behavior are unchanged. Updated the command-center regression source. No tests or browser walkthrough were run; PL-16/W-05 remain open for bulk verification and role acceptance.

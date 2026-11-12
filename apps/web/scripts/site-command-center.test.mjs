@@ -180,7 +180,11 @@ test("mounts a localized contract-scoped command center above the existing linke
   assert.match(source, /commands:read-all/);
   assert.match(source, /notification-preferences/);
   assert.match(source, /variant=\{muted \? "secondary" : "outline"\}/);
+  assert.match(source, /disabled=\{notificationPreferencesSaving\}/);
+  assert.match(source, /await fetch\(`\/api\/contracts\/\$\{encodeURIComponent\(contractId\)\}\/notification-preferences`[\s\S]{0,300}await refreshInbox\(\);/);
   assert.match(source, /aria-label=\{`\$\{categoryLabel\}: \$\{muted \? copy\.notificationMuted : copy\.notificationEnabled\}`\}/);
+  assert.match(locale, /notificationPreferencesSaving: "Saving preferences/);
+  assert.match(locale, /notificationPreferencesSaving: "جارٍ حفظ التفضيلات/);
   assert.match(locale, /notificationMuted: "Muted"/);
   assert.match(locale, /notificationEnabled: "On"/);
   assert.match(locale, /notificationMuted: "مكتومة"/);
