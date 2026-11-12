@@ -44,6 +44,9 @@ test("Site inspection detail localizes shell copy and fallback states for both d
   assert.match(localeSource, /backToQueue: "العودة إلى قائمة الموقع"/);
   assert.match(pageSource, /\{copy\.ncr\}: <bdi dir="auto">\{gradeDNcr\.reason\}<\/bdi>/);
   assert.match(pageSource, /\{copy\.followUp\}: <bdi dir="auto">\{localizedInspectionState\(correctionFollowUp\.state, locale\)\}<\/bdi>/);
+  assert.match(pageSource, /\{copy\.condition\}: <bdi dir="auto">\{entry\.gradeABOutcome\.conditionDescription\}<\/bdi>/);
+  assert.match(localeSource, /condition: "Contractor condition"/);
+  assert.match(localeSource, /condition: "ملاحظة على المقاول"/);
   assert.match(pageSource, /entry\.gradeCDecision\.evidenceFileVersionIds\.map\(\(fileVersionId, index\) => \([\s\S]*?<SiteEvidencePreview/);
   assert.match(pageSource, /entry\.gradeDDecision\.evidenceFileVersionIds\.map\(\(fileVersionId, index\) => \([\s\S]*?<SiteEvidencePreview/);
   assert.match(pageSource, /item\.evidenceRefs\.map\(\(ref, index\) => \([\s\S]*?<SiteEvidencePreview/);

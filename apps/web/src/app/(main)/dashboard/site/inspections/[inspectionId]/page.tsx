@@ -469,7 +469,7 @@ export default async function Page({
                         </p>
                         {entry.gradeABOutcome.conditionDescription ? (
                           <p>
-                            {copy.condition}: {entry.gradeABOutcome.conditionDescription}
+                            {copy.condition}: <bdi dir="auto">{entry.gradeABOutcome.conditionDescription}</bdi>
                           </p>
                         ) : null}
                       </div>
