@@ -60,7 +60,7 @@ interface IpcClaimRepository
     /** @return list<object> Immutable Contractor claim rows and current review-stage references for the requested page. */
     public function submittedClaimsForContractor(string $contractId, string $projectId, string $companyId, int $offset, int $limit): array;
 
-    /** @param list<string> $claimIds @return list<object{claim_id:string,claim_line_id:string,unit:string,claimed_quantity:string,certified_quantity:string,measured_quantity:?string,reduction_reason:?string}> */
+    /** @param  list<string>  $claimIds @return list<object{claim_id:string,claim_line_id:string,unit:string,claimed_quantity:string,certified_quantity:string,measured_quantity:?string,reduction_reason:?string}> */
     public function qsLineDecisionsForContractorHistory(string $contractId, string $projectId, string $companyId, array $claimIds): array;
 
     /**

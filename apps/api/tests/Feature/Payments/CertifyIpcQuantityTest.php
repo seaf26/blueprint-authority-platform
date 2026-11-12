@@ -1719,6 +1719,8 @@ final class CertifyIpcQuantityTest extends TestCase
             ->assertJsonPath('data.items.0.versions.1.paymentEligibility', 'unavailable-work-start-source-not-configured')
             ->assertJsonMissingPath('data.items.0.versions.1.approvedValue')
             ->assertJsonMissingPath('data.items.0.versions.1.actorCustomerAccountId');
+        Passport::actingAs($context['reUser']);
+        $this->getJson($path)->assertOk()->assertJsonPath('data.items.0.variationOrderId', $variationId);
         DB::table('contracts')->where('id', $context['contractId'])->update(['business_version' => 2]);
         $this->getJson($path)->assertOk()
             ->assertJsonPath('data.items.0.contractBusinessVersion', 1)

@@ -18,8 +18,6 @@ use JsonException;
 
 final readonly class VariationOrderLifecycle
 {
-    private const PROPOSER_ROLES = ['contractor-site-manager', 'execution-resident-engineer'];
-
     private const RE_ROLES = ['execution-resident-engineer'];
 
     private const OWNER_ROLES = ['owner-ceo'];
@@ -31,7 +29,10 @@ final readonly class VariationOrderLifecycle
         private VariationOrderRepository $variations,
     ) {}
 
-    /** @param array<string,mixed> $input @return array<string,mixed> */
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
     public function raise(User $user, array $input): array
     {
         $account = $this->authority->customerAccountFor($user);
@@ -39,7 +40,7 @@ final readonly class VariationOrderLifecycle
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($user, $account, $input): array {
+        return DB::transaction(/** @return array<string, mixed> */ function () use ($user, $account, $input): array {
             $current = $this->currentAccount($user, $account->id, $account->company_id);
             if ($current === null) {
                 return ['status' => 'denied'];
@@ -85,7 +86,10 @@ final readonly class VariationOrderLifecycle
         }, 3);
     }
 
-    /** @param array<string,mixed> $input @return array<string,mixed> */
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
     public function revise(User $user, array $input): array
     {
         $account = $this->authority->customerAccountFor($user);
@@ -93,7 +97,7 @@ final readonly class VariationOrderLifecycle
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($user, $account, $input): array {
+        return DB::transaction(/** @return array<string, mixed> */ function () use ($user, $account, $input): array {
             $current = $this->currentAccount($user, $account->id, $account->company_id);
             if ($current === null) {
                 return ['status' => 'denied'];
@@ -151,7 +155,10 @@ final readonly class VariationOrderLifecycle
         }, 3);
     }
 
-    /** @param array<string,mixed> $input @return array<string,mixed> */
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
     public function decide(User $user, array $input, string $decisionRole): array
     {
         $account = $this->authority->customerAccountFor($user);
@@ -159,7 +166,7 @@ final readonly class VariationOrderLifecycle
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($user, $account, $input, $decisionRole): array {
+        return DB::transaction(/** @return array<string, mixed> */ function () use ($user, $account, $input, $decisionRole): array {
             $current = $this->currentAccount($user, $account->id, $account->company_id);
             if ($current === null) {
                 return ['status' => 'denied'];
@@ -324,17 +331,18 @@ final readonly class VariationOrderLifecycle
 
         return in_array($companyId, $this->contracts->activeExecutionAppointmentCompanyIdsForSite($contract->projectId, $contract->id, now()), true)
             && $this->access->allows(new ScopedAccessRequest(
-                $accountId, 'contract.read', $scope, AppointmentRequirement::Execution, ['execution-resident-engineer', 'execution-site-engineer', 'execution-quantity-surveyor']
+                $accountId, 'contract.read', $scope, AppointmentRequirement::Execution, now(), ['execution-resident-engineer', 'execution-site-engineer', 'execution-quantity-surveyor']
             ));
     }
 
+    /** @param  list<string>  $roles */
     private function allows(string $accountId, string $permission, SiteContractSnapshot $contract, AppointmentRequirement $appointment, array $roles): bool
     {
         return $this->access->allows(new ScopedAccessRequest($accountId, $permission,
             ScopedGrantScope::contract($contract->projectId, $contract->id), $appointment, now(), $roles, phase: 'Payment'));
     }
 
-    /** @param array<string,mixed> $input */
+    /** @param  array<string, mixed>  $input */
     private function persistVersion(string $id, string $variationId, SiteContractSnapshot $contract, object $workItem, int $version,
         string $actorId, string $companyId, string $role, array $input, mixed $at): void
     {
@@ -349,7 +357,11 @@ final readonly class VariationOrderLifecycle
         ]);
     }
 
-    /** @param array<string,mixed> $input */
+    /**
+     * @param  array<string, mixed>  $reference
+     * @param  array<string, mixed>  $result
+     * @param  array<string, mixed>  $input
+     */
     private function commitCommandAndEvent(string $commandId, string $action, string $variationId, string $actorId, string $companyId,
         SiteContractSnapshot $contract, array $reference, array $result, string $fingerprint, string $role, string $transition, mixed $at, array $input): void
     {
@@ -432,7 +444,7 @@ final readonly class VariationOrderLifecycle
         return $this->decisionState($decisions) === 'approvals-recorded-work-start-unverified';
     }
 
-    /** @param list<object> $decisions @return list<array<string,mixed>> */
+    /** @param  list<object>  $decisions @return list<array<string, mixed>> */
     private function decisionProjection(array $decisions): array
     {
         return array_map(static fn (object $decision): array => [
@@ -443,7 +455,7 @@ final readonly class VariationOrderLifecycle
         ], $decisions);
     }
 
-    /** @param list<object> $decisions @return array<string,mixed> */
+    /** @param  list<object>  $decisions @return array<string, mixed> */
     private function versionProjection(object $version, array $decisions): array
     {
         return [

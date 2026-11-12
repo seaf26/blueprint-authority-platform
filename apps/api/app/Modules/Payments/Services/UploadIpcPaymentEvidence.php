@@ -138,11 +138,13 @@ final readonly class UploadIpcPaymentEvidence
             && $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) !== null;
     }
 
+    /** @param  array{actorId:string,companyId:string,projectId:string}  $expected @param  array{actorId:string,companyId:string,projectId:string}|null  $current */
     private function sameActor(array $expected, ?array $current): bool
     {
         return $current !== null && $current['actorId'] === $expected['actorId'] && $current['companyId'] === $expected['companyId'];
     }
 
+    /** @return array{status:string,result?:array<string,mixed>} */
     private function outcome(object $outcome): array
     {
         return match ($outcome->status) {

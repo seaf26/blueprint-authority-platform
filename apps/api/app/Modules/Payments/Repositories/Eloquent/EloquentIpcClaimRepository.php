@@ -337,6 +337,7 @@ final readonly class EloquentIpcClaimRepository implements IpcClaimRepository
             ->all();
     }
 
+    /** @param  list<string>  $claimIds @return list<object{claim_id:string,claim_line_id:string,unit:string,claimed_quantity:string,certified_quantity:string,measured_quantity:?string,reduction_reason:?string}> */
     public function qsLineDecisionsForContractorHistory(string $contractId, string $projectId, string $companyId, array $claimIds): array
     {
         if ($claimIds === []) {

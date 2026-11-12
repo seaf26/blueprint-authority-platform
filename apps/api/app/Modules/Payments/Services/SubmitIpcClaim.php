@@ -37,8 +37,7 @@ final readonly class SubmitIpcClaim
      */
     public function execute(User $user, array $input): array
     {
-        if (! is_string($input['draft_id'] ?? null) || ! is_int($input['draft_business_version'] ?? null)
-            || $input['draft_business_version'] < 1) {
+        if ($input['draft_business_version'] < 1) {
             return ['status' => 'draft-required'];
         }
 
@@ -284,29 +283,27 @@ final readonly class SubmitIpcClaim
                 $allEvidenceRefs = array_merge($allEvidenceRefs, $source->evidenceRefs);
             }
 
-            if ($linkedDraft !== null) {
-                $draftVersion = (int) $linkedDraft->business_version + 1;
-                $this->drafts->updateDraft($linkedDraft->id, [
-                    'business_version' => $draftVersion,
-                    'state' => 'submitted',
-                    'submitted_claim_id' => $claimId,
-                    'updated_at' => $at,
-                ]);
-                $this->drafts->createVersion([
-                    'id' => (string) Str::uuid(), 'draft_id' => $linkedDraft->id, 'business_version' => $draftVersion,
-                    'contract_business_version' => $contract->businessVersion, 'state' => 'submitted',
-                    'lines' => json_encode($expectedDraftLines, JSON_THROW_ON_ERROR),
-                    'recorded_by_customer_account_id' => $currentAccount->id, 'recorded_at' => $at,
-                    'created_at' => $at, 'updated_at' => $at,
-                ]);
-                $this->drafts->appendAudit([
-                    'id' => (string) Str::uuid(), 'action' => 'payments.ipc.draft.submit', 'draft_id' => $linkedDraft->id,
-                    'actor_customer_account_id' => $currentAccount->id, 'company_id' => $currentAccount->company_id,
-                    'project_id' => $contract->projectId, 'contract_id' => $contract->id, 'business_version' => $draftVersion,
-                    'metadata' => json_encode(['claimId' => $claimId, 'state' => 'submitted'], JSON_THROW_ON_ERROR),
-                    'occurred_at' => $at, 'created_at' => $at,
-                ]);
-            }
+            $draftVersion = (int) $linkedDraft->business_version + 1;
+            $this->drafts->updateDraft($linkedDraft->id, [
+                'business_version' => $draftVersion,
+                'state' => 'submitted',
+                'submitted_claim_id' => $claimId,
+                'updated_at' => $at,
+            ]);
+            $this->drafts->createVersion([
+                'id' => (string) Str::uuid(), 'draft_id' => $linkedDraft->id, 'business_version' => $draftVersion,
+                'contract_business_version' => $contract->businessVersion, 'state' => 'submitted',
+                'lines' => json_encode($expectedDraftLines, JSON_THROW_ON_ERROR),
+                'recorded_by_customer_account_id' => $currentAccount->id, 'recorded_at' => $at,
+                'created_at' => $at, 'updated_at' => $at,
+            ]);
+            $this->drafts->appendAudit([
+                'id' => (string) Str::uuid(), 'action' => 'payments.ipc.draft.submit', 'draft_id' => $linkedDraft->id,
+                'actor_customer_account_id' => $currentAccount->id, 'company_id' => $currentAccount->company_id,
+                'project_id' => $contract->projectId, 'contract_id' => $contract->id, 'business_version' => $draftVersion,
+                'metadata' => json_encode(['claimId' => $claimId, 'state' => 'submitted'], JSON_THROW_ON_ERROR),
+                'occurred_at' => $at, 'created_at' => $at,
+            ]);
 
             $result = [
                 'reference' => $recordRef,
@@ -421,8 +418,8 @@ final readonly class SubmitIpcClaim
                 || ! is_int($inspectionRef['businessVersion'] ?? null) || $inspectionRef['businessVersion'] < 1) {
                 return false;
             }
-            $sourceId = $acceptedRef['recordId'] ?? null;
-            if (! is_string($sourceId) || isset($bySource[$sourceId])) {
+            $sourceId = $acceptedRef['recordId'];
+            if (isset($bySource[$sourceId])) {
                 return false;
             }
             $bySource[$sourceId] = $line;

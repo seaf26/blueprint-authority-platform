@@ -229,7 +229,7 @@ final readonly class RecordIpcPaymentInstallment
             && $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) !== null;
     }
 
-    /** @param array{expected_business_version:int,expected_concurrency_version:int} $input */
+    /** @param array{contract_id:string,expected_business_version:int,expected_concurrency_version:int} $input */
     private function isExactClaim(?object $claim, SiteContractSnapshot $contract, array $input): bool
     {
         return $claim !== null && $claim->contract_id === $contract->id && $claim->project_id === $contract->projectId
@@ -239,6 +239,7 @@ final readonly class RecordIpcPaymentInstallment
             && (int) ($claim->record_version ?? $claim->business_version) === $input['expected_concurrency_version'];
     }
 
+    /** @param  array<string,mixed>|null  $result */
     private function isStoredResultConsistent(?array $result, object $installment, object $claim, object $payable): bool
     {
         if ($result === null) {

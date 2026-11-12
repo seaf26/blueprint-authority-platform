@@ -150,7 +150,7 @@ final readonly class DownloadIpcPaymentEvidence
             return true;
         }
 
-        return $isPinned && $canReadContract && ($isOwner || $isAwardedContractor);
+        return $isPinned && $canReadContract;
     }
 
     private function available(?SiteContractSnapshot $contract): bool

@@ -32,8 +32,8 @@ final class SubmitIpcClaimController extends Controller
             'lines.*.acceptedQuantityId' => ['required', 'uuid', 'distinct'],
             'lines.*.acceptedQuantityBusinessVersion' => ['required', 'integer', 'min:1'],
             'lines.*.claimedQuantity' => ['required', 'string', 'regex:/^(?:0|[1-9][0-9]{0,20})\.[0-9]{9}$/'],
-            'draftId' => [$linkedDraft || $revisionWithDraft ? 'required' : 'prohibited', 'uuid'],
-            'draftBusinessVersion' => [$linkedDraft || $revisionWithDraft ? 'required' : 'prohibited', 'integer', 'min:1'],
+            'draftId' => ['required', 'uuid'],
+            'draftBusinessVersion' => ['required', 'integer', 'min:1'],
             'revisesClaimId' => [$revisionWithDraft ? 'required' : 'prohibited', 'uuid'],
             'expectedRevisionBusinessVersion' => [$revisionWithDraft ? 'required' : 'prohibited', 'integer', 'min:1'],
         ]);

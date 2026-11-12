@@ -51,6 +51,10 @@ final class CreateVariationOrderController extends Controller
         return $this->respond($result, ['created' => 201, 'replayed' => 200]);
     }
 
+    /**
+     * @param  array{status:string,result?:array<string,mixed>}  $result
+     * @param  array{created:int,replayed:int}  $success
+     */
     private function respond(array $result, array $success): JsonResponse
     {
         return match ($result['status']) {

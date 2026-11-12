@@ -54,7 +54,7 @@ final readonly class ReadContractorIpcClaimHistory
         );
         $hasNext = count($rows) > self::PAGE_SIZE;
         $claims = array_slice($rows, 0, self::PAGE_SIZE);
-        $claimIds = array_values(array_map(static fn (object $claim): string => (string) $claim->claim_id, $claims));
+        $claimIds = array_map(static fn (object $claim): string => (string) $claim->claim_id, $claims);
         $lineDecisionsByClaim = [];
         foreach ($this->claims->qsLineDecisionsForContractorHistory($contract->id, $contract->projectId, $account->company_id, $claimIds) as $line) {
             $lineDecisionsByClaim[$line->claim_id][] = [
