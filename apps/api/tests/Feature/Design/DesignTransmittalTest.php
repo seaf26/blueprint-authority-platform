@@ -2554,6 +2554,89 @@ final class DesignTransmittalTest extends TestCase
             'correction' => null,
             'created_at' => now(),
         ]);
+        $otherDrawingId = '85000000-0000-0000-0000-000000000004';
+        $otherDrawingRevisionId = '85000000-0000-0000-0000-000000000005';
+        $otherDrawingFileVersionId = '95000000-0000-0000-0000-000000000052';
+        DB::table('design_drawings')->insert([
+            'id' => $otherDrawingId,
+            'project_id' => self::PROJECT_ID,
+            'discipline' => 'architectural',
+            'drawing_number' => 'ARC-102',
+            'drawing_number_normalized' => 'ARC-102',
+            'title' => 'East Elevation',
+            'drawing_type' => 'elevation',
+            'scale' => '1:100',
+            'status' => 'draft',
+            'command_id' => '95000000-0000-0000-0000-000000000053',
+            'command_fingerprint' => hash('sha256', 'other-comment-drawing'),
+            'registered_by_customer_account_id' => self::ACCOUNT_ID,
+            'record_version' => 1,
+            'business_revision' => 1,
+            'registered_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('design_drawing_revisions')->insert([
+            'id' => $otherDrawingRevisionId,
+            'project_id' => self::PROJECT_ID,
+            'drawing_id' => $otherDrawingId,
+            'discipline' => 'architectural',
+            'revision_code' => 'B',
+            'revision_code_normalized' => 'B',
+            'file_version_id' => $otherDrawingFileVersionId,
+            'evidence_ref' => json_encode(['fileVersionId' => $otherDrawingFileVersionId], JSON_THROW_ON_ERROR),
+            'recorded_by_customer_account_id' => $engineerAccountId,
+            'uploader_company_id' => self::CONSULTANT_COMPANY_ID,
+            'evidence_uploader_actor_id' => $engineerAccountId,
+            'evidence_uploaded_at' => now(),
+            'status' => 'draft',
+            'record_version' => 1,
+            'business_revision' => 1,
+            'command_id' => '95000000-0000-0000-0000-000000000054',
+            'command_fingerprint' => hash('sha256', 'other-drawing-revision'),
+            'recorded_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('controlled_file_versions')->insert([
+            'id' => 'file-version:'.$otherDrawingFileVersionId,
+            'file_version_id' => $otherDrawingFileVersionId,
+            'file_id' => '96000000-0000-0000-0000-000000000052',
+            'filename' => 'ARC-102-B.dwg',
+            'media_type' => 'application/acad',
+            'uploader_actor_id' => $engineerAccountId,
+            'uploader_company_id' => self::CONSULTANT_COMPANY_ID,
+            'server_recorded_at' => now(),
+            'object_version_id' => 'object-arc-102-b',
+            'checksum_sha256' => str_repeat('d', 64),
+            'project_id' => self::PROJECT_ID,
+            'scope_company_id' => self::CONSULTANT_COMPANY_ID,
+            'scope_contract_id' => null,
+            'scope_tender_id' => null,
+            'owning_record_type' => 'design-drawing-revision',
+            'owning_record_id' => $otherDrawingRevisionId,
+            'owning_business_version' => 1,
+            'lifecycle' => 'original',
+            'replaces_file_version_id' => null,
+            'source_design_evidence_ref' => null,
+            'correction' => null,
+            'created_at' => now(),
+        ]);
+        $commentId = $raised->json('data.comment.id');
+        $commentOutboxCount = DB::table('outbox_messages')
+            ->where('aggregate_type', 'design.comment')->where('aggregate_id', $commentId)->count();
+        Passport::actingAs($engineer);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/respond', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000066',
+            'commandType' => 'design.comment.respond',
+            'expectedConcurrencyVersion' => 1,
+            'text' => 'A different drawing revision must not correct this comment.',
+            'correctingRevisionId' => $otherDrawingRevisionId,
+        ])->assertUnprocessable()->assertJsonPath('error.code', 'CORRECTION_REVISION_NOT_AVAILABLE');
+        $this->assertDatabaseCount('design_comment_responses', 0);
+        $this->assertDatabaseHas('design_comments', ['id' => $commentId, 'state' => 'open', 'record_version' => 1]);
+        self::assertSame($commentOutboxCount, DB::table('outbox_messages')
+            ->where('aggregate_type', 'design.comment')->where('aggregate_id', $commentId)->count());
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/revisions/'.self::REVISION_ID.'/comments', [
             'commandId' => 'a5000000-0000-0000-0000-000000000031',
             'classification' => 'major',
@@ -2594,7 +2677,6 @@ final class DesignTransmittalTest extends TestCase
             ->assertJsonPath('data.comment.responses.0.authorCustomerAccountId', $engineerAccountId)
             ->assertJsonPath('data.comment.responses.0.cycleNumber', 1)
             ->assertJsonPath('data.comment.responses.0.correctingRevisionId', $correctingRevisionId);
-        $commentId = $raised->json('data.comment.id');
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/respond', [
             'commandId' => 'a5000000-0000-0000-0000-000000000052',
             'commandType' => 'design.comment.respond',
