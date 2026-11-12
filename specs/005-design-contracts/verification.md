@@ -99,7 +99,7 @@ Node binary: `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node` (v22.23.2).
 | BA-D19 AC2 | Issued exact source revision retained; Autodesk viewer absent | D-07/PL-15 | Partial |
 | BA-D19 AC3 | No conversion status/same-revision PDF fallback | D-07/PL-15 | Uncovered |
 | BA-D19 AC4 | Revoked-grant denial/public projection privacy tested; direct viewer/file access absent | D-07/PL-15 | Partial |
-| BA-D19 AC5 | Decision state in internal aggregate; frozen/site UI label absent | D-07/PL-15 | Partial |
+| BA-D19 AC5 | Exact revision state is localized and displayed inside the in-page private evidence preview for all seven OpenAPI statuses (`awaiting_evidence`, `draft`, `submitted`, `pending-ceo-approval`, `approved`, `rejected`, `frozen`). Focused regression source exists but is unrun; CAD derivative/viewer behavior remains a separate PL-15 gate. | D-07/PL-15 | Partial; source unverified |
 | DEC-14 | `CONCEPT` enabled/disabled architectural formal submission | D-01 | Modeled |
 | DEC-16 | `FREEZE` has all-five readiness independent of section scope; Tender publication must recheck | G1/T-01 | Partial |
 | DEC-17 | `ISSUE` DC authority and general scoped grant; Lead Architect read/write matrix remains | D-01/D-03 | Partial |
