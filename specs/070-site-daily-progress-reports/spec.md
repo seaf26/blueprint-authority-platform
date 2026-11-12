@@ -39,3 +39,11 @@ No inspection grade, accepted quantity, IPC, penalty, SLA, delay-liability decis
 ## Requirements still not supplied
 
 The product story names report fields but provides no units, length bounds, enumerations, or maximum photograph count/size. Use only existing platform upload limits and narrow technical validation; do not invent business thresholds. Treat report date as a date-only value. Use an explicit empty value for “none” where a list is otherwise required. Report-local timezone, if needed for display, comes from existing project configuration; do not create a new timezone policy here.
+
+## Follow-up coding checkpoint — date-only report display
+
+- **Base revision:** `2df462d` on `dev`.
+- **Gap:** the Site period report formatted date-only report dates using the project timezone. For projects west of UTC, the date-only value could display one calendar day early.
+- **Implemented:** date-only values now format in UTC to preserve their recorded calendar date, while timestamps continue to format in the configured project timezone. English and Arabic share the same rule.
+- **Regression source:** `apps/web/scripts/site-period-report.test.mjs` now covers west/east project zones, Arabic formatting, and timestamp timezone behavior. No test was run.
+- **Checks:** `git diff --check` passed. No PHP files were touched; no tests, lint, typecheck, build, contract validation, or browser walkthrough were run. BA-E12 and E-05 remain open.

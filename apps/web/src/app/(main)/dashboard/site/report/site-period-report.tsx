@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
 import { SiteEvidencePreview } from "../site-evidence-preview";
-import { deriveSitePeriodReport } from "../site-period-report-model.mjs";
+import { deriveSitePeriodReport, formatSiteReportDate } from "../site-period-report-model.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Queue<T> = { status: "loading" | "ready" | "inaccessible" | "unavailable"; items: T[] };
@@ -406,15 +406,7 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
     [currentData, endDate, startDate],
   );
   const context = `projectId=${encodeURIComponent(projectId)}&contractId=${encodeURIComponent(contractId)}`;
-  const formatDate = (value: string) => {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
-    try {
-      return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeZone }).format(date);
-    } catch {
-      return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(date);
-    }
-  };
+  const formatDate = (value: string) => formatSiteReportDate(value, locale, timeZone);
   const status = Object.values(currentData).some((queue) => queue.status === "loading");
   const hasPartial = detailFailures || Object.values(currentData).some((queue) => queue.status !== "ready");
   const printPaper = (

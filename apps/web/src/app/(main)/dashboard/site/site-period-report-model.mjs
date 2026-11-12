@@ -12,6 +12,22 @@ const inWindow = (item, fields, startDate, endDate) =>
 const textList = (value) =>
   Array.isArray(value) ? value.filter((entry) => typeof entry === "string" && entry.trim()) : [];
 
+/** @param {string} value @param {"en"|"ar"} locale @param {string} timeZone */
+export function formatSiteReportDate(value, locale, timeZone) {
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const options = { dateStyle: "medium", timeZone: dateOnly ? "UTC" : timeZone };
+  try {
+    return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", options).format(date);
+  } catch {
+    return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+      ...options,
+      timeZone: "UTC",
+    }).format(date);
+  }
+}
+
 export function deriveSitePeriodReport(data, startDate, endDate) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || startDate > endDate)
     return {

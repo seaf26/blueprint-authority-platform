@@ -1,9 +1,29 @@
-import { deriveSitePeriodReport } from "../src/app/(main)/dashboard/site/site-period-report-model.mjs";
+import { deriveSitePeriodReport, formatSiteReportDate } from "../src/app/(main)/dashboard/site/site-period-report-model.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const ready = (items) => ({ status: "ready", items });
+
+test("date-only report dates stay on their recorded calendar day in any project timezone", () => {
+  const reportDate = "2026-11-01";
+  const expectedEnglish = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
+    .format(new Date(`${reportDate}T00:00:00Z`));
+  const expectedArabic = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeZone: "UTC" })
+    .format(new Date(`${reportDate}T00:00:00Z`));
+
+  assert.equal(formatSiteReportDate(reportDate, "en", "America/Los_Angeles"), expectedEnglish);
+  assert.equal(formatSiteReportDate(reportDate, "en", "Pacific/Kiritimati"), expectedEnglish);
+  assert.equal(formatSiteReportDate(reportDate, "ar", "America/Los_Angeles"), expectedArabic);
+});
+
+test("report timestamps continue using the configured project timezone", () => {
+  const recordedAt = "2026-11-01T00:30:00Z";
+  const expected = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "America/Los_Angeles" })
+    .format(new Date(recordedAt));
+
+  assert.equal(formatSiteReportDate(recordedAt, "en", "America/Los_Angeles"), expected);
+});
 
 test("includes both endpoints in the period and groups progress, issues, inspections, and actions", () => {
   const report = deriveSitePeriodReport(
@@ -246,5 +266,5 @@ test("uses the permitted project locale and timezone for report dates and date-r
   assert.match(report, /function dateInputValue\(date: Date, timeZone: string\)/);
   assert.match(report, /daysAgo\(6, timeZone\)/);
   assert.match(report, /setEndDate\(today\(timeZone\)\)/);
-  assert.match(report, /dateStyle: "medium", timeZone/);
+  assert.match(report, /formatSiteReportDate\(value, locale, timeZone\)/);
 });
