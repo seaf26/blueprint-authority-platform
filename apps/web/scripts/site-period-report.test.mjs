@@ -180,7 +180,7 @@ test("marks only affected empty report sections incomplete in English and Arabic
   assert.match(locale, /detailUnavailable: "تعذر تحميل تفاصيل أحد التقارير اليومية\."/);
 });
 
-test("models unread report and meeting summaries as incomplete instead of empty", () => {
+test("models unread report and meeting summaries as incomplete while preserving fallback actions", () => {
   const page = readFileSync(
     new URL("../src/app/(main)/dashboard/site/report/site-period-report.tsx", import.meta.url),
     "utf8",
@@ -189,7 +189,13 @@ test("models unread report and meeting summaries as incomplete instead of empty"
     ref: { recordId: "meeting-1", businessVersion: 2 },
     meetingDate: "2026-11-01",
     meetingType: "Site coordination",
-    openActions: [],
+    openActions: [{
+      ref: { recordId: "action-1", businessVersion: 4 },
+      title: "Submit updated coordination drawing",
+      ownerAccountId: "owner-account-1",
+      state: "open",
+      dueDate: "2026-11-02",
+    }],
   };
   const fallbackMeeting = {
     ref: meetingSummary.ref,
@@ -227,7 +233,9 @@ test("models unread report and meeting summaries as incomplete instead of empty"
   assert.equal(report.progressReports[0].content, null);
   assert.deepEqual(report.issues, []);
   assert.deepEqual(report.ncrs, []);
-  assert.deepEqual(report.actions, []);
+  assert.deepEqual(report.actions.map(({ ref, title }) => ({ id: ref.recordId, title })), [
+    { id: "action-1", title: "Submit updated coordination drawing" },
+  ]);
   assert.match(page, /failedReportDetail = true/);
   assert.match(page, /failedMeetingDetail = true/);
   assert.match(page, /actions: summary\.openActions\.map\(\(action\) => \(\{/);
@@ -235,6 +243,28 @@ test("models unread report and meeting summaries as incomplete instead of empty"
   assert.match(page, /report\.incompleteSections\.includes\("issues"\)/);
   assert.match(page, /report\.incompleteSections\.includes\("actions"\)/);
   assert.match(page, /report\.issues\.length === 0 && report\.ncrs\.length === 0 && !issuesIncomplete/);
+
+  const emptyActionsReport = deriveSitePeriodReport(
+    {
+      reports: ready([]),
+      inspections: ready([]),
+      routingRfis: ready([]),
+      responseRfis: ready([]),
+      ncrs: ready([]),
+      drawings: ready([]),
+      meetingDetails: ready([{
+        ref: meetingSummary.ref,
+        meetingDate: meetingSummary.meetingDate,
+        meetingType: meetingSummary.meetingType,
+        actions: [],
+      }]),
+    },
+    "2026-11-01",
+    "2026-11-01",
+    { meetingDetails: true },
+  );
+  assert.deepEqual(emptyActionsReport.actions, []);
+  assert.deepEqual(emptyActionsReport.incompleteSections, ["actions"]);
 
   const readableEmptyReport = deriveSitePeriodReport(
     {
