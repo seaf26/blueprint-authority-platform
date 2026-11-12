@@ -40,7 +40,7 @@ test("Site NCR workflow uses localized form, history, response, and decision cop
   assert.match(locale, /unsavedChanges: "You have unsaved NCR details or evidence\./);
   assert.match(locale, /unsavedChanges: "لديك تفاصيل أو أدلة لحالة عدم مطابقة لم تُحفظ\./);
   assert.match(locale, /leaveUnsavedConfirm: "Leave this page and discard the unsaved NCR work\?"/);
-  assert.match(locale, /leaveUnsavedConfirm: "هل تريد مغادرة الصفحة والتخلص من العمل غير المحفوظ لحالة عدم المطابقة\؟"/);
+  assert.match(locale, /leaveUnsavedConfirm: "هل تريد مغادرة الصفحة والتخلص من العمل غير المحفوظ لحالة عدم المطابقة؟"/);
   assert.match(locale, /hidden: "NCR actions are unavailable for this account or Contract\."/);
   assert.match(locale, /hidden: "إجراءات عدم المطابقة غير متاحة لهذا الحساب أو العقد\."/);
   assert.match(
