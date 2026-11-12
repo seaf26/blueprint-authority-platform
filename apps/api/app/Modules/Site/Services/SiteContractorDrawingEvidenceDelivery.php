@@ -4,7 +4,10 @@ namespace App\Modules\Site\Services;
 
 final readonly class SiteContractorDrawingEvidenceDelivery
 {
-    /** @param resource $stream @param array<string,mixed> $auditContext */
+    /**
+     * @param resource $stream
+     * @param array<string, mixed> $auditContext
+     */
     public function __construct(
         public string $deliveryId,
         public string $reviewId,

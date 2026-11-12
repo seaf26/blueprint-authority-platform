@@ -44,7 +44,7 @@ final readonly class DownloadSiteContractorDrawingDisputeEvidence
 
         $queue = $this->reviewQueue->list($user, $contract->id);
         $disputeItem = null;
-        foreach ($queue['submittedDisputes'] ?? [] as $item) {
+        foreach ($queue['submittedDisputes'] as $item) {
             if ($item['disputeRef']['recordId'] === $disputeId && in_array($fileVersionId, $item['evidenceFileVersionIds'], true)) {
                 $disputeItem = $item;
                 break;

@@ -14,8 +14,9 @@ final readonly class ConfigureProjectSiteQualityAlertRule
 {
     private const OWNER_ROLES = ['owner-ceo', 'owner-project-manager'];
 
-    /** @param list<string>|null $severityLabels
-     * @return array{status:string,settings?:array<string,mixed>}
+    /**
+     * @param list<string>|null $severityLabels
+     * @return array{status:'inaccessible'|'denied'|'invalid'|'conflict'}|array{status:'replayed'|'updated',settings:array<string,mixed>,commandId:string}
      */
     public function handle(User $user, string $projectId, string $commandId, int $expectedVersion, ?array $severityLabels, ?int $alertAboveCount): array
     {

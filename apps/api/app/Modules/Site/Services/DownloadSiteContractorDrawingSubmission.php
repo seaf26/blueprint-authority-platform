@@ -65,7 +65,7 @@ final readonly class DownloadSiteContractorDrawingSubmission
                 break;
             }
         }
-        $evidenceRef = is_string($source?->evidence_ref ?? null)
+        $evidenceRef = is_string($source->evidence_ref ?? null)
             ? json_decode($source->evidence_ref, true)
             : ($source->evidence_ref ?? null);
         $owner = is_array($evidenceRef) ? ($evidenceRef['owningBusinessVersion'] ?? null) : null;
