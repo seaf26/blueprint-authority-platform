@@ -8,6 +8,8 @@ Seaf grants full standing approval for foundation work, prerequisites, task star
 
 Use GitHub `dev` as the shared testing branch while implementation continues. Push coherent local source, contract, documentation, specification, and regression-source snapshots there before final bulk verification so the owner can test and GitHub Actions can run continuously. The CI workflow must include `dev` in its push triggers. A dev snapshot may be unverified; task status and Notion acceptance evidence remain unchanged until full checks, independent review, and owner review pass. Keep scratch `tmp/` out unless intentionally promoted to a named fixture. Do not merge `dev` into `main` or deploy without separate authorization.
 
+**CI repair checkpoint — 2026-11-12:** CI for `d8a3bbf` identified a web lint failure in the manageable-grant scope parser and three UI regression stubs, plus a literal-template assertion. Replaced the nested conditional scope parser with explicit exact-key branches, changed no-op test callbacks to return `undefined`, and asserted both project-link occurrences using a source regex. `git diff --check` passed; no tests or lint were run locally. Pushed as `80495d2` to `dev`; follow-up CI run `43137900549` is the current hosted verification. API analysis from run `43137304301` also failed and its exact diagnostic remains to be retrieved before repairing it. No task status or evidence was changed.
+
 ## Coding checkpoint — 2026-11-12 — Payments Variation Order discard confirmation
 
 Replaced the Variation Order editor's native browser confirmation dialogs with
@@ -403,7 +405,7 @@ The standing authorization approves process and development work; it does not ap
 - [ ] Verify financial secrecy, tenant isolation, current-grant enforcement, exact-version integrity, idempotency/concurrency, and disabled external effects end to end.
 - [ ] Have a fresh verifier independently review the complete diff and evidence, fix confirmed defects, then rerun the affected checks and final bulk gate.
 - [ ] Append evidence and blockers to the corresponding Notion task records and update statuses to reflect verified evidence. Mark Done only when the full criteria and required independent review and checks pass.
-- [ ] Commit the reviewed feature work and push `feature/blueprint-completion`. Do not push/merge `main`, deploy, or activate external effects.
+- [ ] Commit coherent coding checkpoints and the final reviewed snapshot to GitHub `dev` so the owner can test during implementation. Keep `main` unchanged; do not deploy or activate external effects.
 
 ## Interfaces and acceptance
 
