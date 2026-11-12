@@ -2147,3 +2147,9 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Brief:** add an immediate bilingual loading state to the authorized technical-review route. Owned files: route loading component, technical locale copy, its existing deferred regression source, spec 180, and this plan. Base revision: `bcda4f4` on `dev`.
 - **Implemented:** added account-locale loading copy and correct `lang`/RTL direction with `aria-busy`; no bid, contractor, file, or financial detail is rendered. The loaded page still applies its scoped project locale. Added deferred source assertions for locale copy and private-data absence.
 - **Verification:** no tests, lint, typecheck, build, or browser walkthrough were run; include these changes in the coordinated Tender/Web bulk pass. T-04/W-05 remain open.
+
+## dev CI typecheck follow-up — 2026-11-12
+
+- **Finding:** run `43182684005` passed web foundation regression and lint, then TypeScript rejected the prior addenda loading route because `addendaLoading` was read from the legacy `workspace.documents` dictionary instead of the top-level `issuedDocuments` group that owns the key.
+- **Fix:** corrected the message-group lookup and extended the existing Tender source regression to assert the correct dictionary namespace. This is presentation-only; no API or workflow behavior changed.
+- **Verification:** fix is pushed as a new `dev` checkpoint; await its hosted TypeScript/build result. The original run's API and contract jobs were still in progress when inspected. T-03/T-04/W-05 remain open.

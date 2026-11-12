@@ -5,7 +5,7 @@ import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-
 
 export default async function Loading() {
   const locale = resolveDashboardLocale((await cookies()).get("ba_locale")?.value);
-  const copy = dashboardMessages[locale].workspace.documents;
+  const copy = dashboardMessages[locale].issuedDocuments;
 
   return (
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto w-full max-w-5xl" aria-busy="true">

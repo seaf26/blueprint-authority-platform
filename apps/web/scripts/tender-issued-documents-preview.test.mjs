@@ -90,6 +90,7 @@ test("issued documents and addenda have localized RTL-aware loading states", asy
   assert.match(documentsLoading, /<CardDescription>\{copy\.loading\}<\/CardDescription>/);
   assert.match(addendaLoading, /<CardTitle>\{copy\.addendaTitle\}<\/CardTitle>/);
   assert.match(addendaLoading, /<CardDescription>\{copy\.addendaLoading\}<\/CardDescription>/);
+  assert.match(addendaLoading, /dashboardMessages\[locale\]\.issuedDocuments/);
 });
 
 test("prequalification dossier previews the exact submitted evidence through its existing private route", async () => {
