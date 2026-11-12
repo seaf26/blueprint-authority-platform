@@ -12,16 +12,24 @@ final class LocalSiteTeamPreviewGrantSeeder extends Seeder
 {
     private const GRANT_ID = 'c2000000-0000-4000-8000-000000000005';
 
+    private const CONTRACTOR_ACCOUNT_ID = 'c3000000-0000-4000-8000-000000000003';
+
     public function run(): void
     {
         if (! app()->environment('local')) {
             throw new RuntimeException('The Site team preview access grant can only be seeded in the local environment.');
         }
 
-        $account = DB::table('customer_accounts')->where('company_id', LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID)
-            ->where('label', 'Harborline Builders Preview Account')->first();
+        $account = DB::table('customer_accounts as account')
+            ->join('customer_account_login_identities as identity', 'identity.customer_account_id', '=', 'account.id')
+            ->join('users as user', 'user.id', '=', 'identity.user_id')
+            ->where('account.id', self::CONTRACTOR_ACCOUNT_ID)
+            ->select('account.*', 'user.email as login_email')
+            ->first();
         $owner = DB::table('customer_accounts')->where('id', LocalSiteTeamPreviewContractSeeder::OWNER_ACCOUNT_ID)->first();
-        if ($account === null || $owner === null) {
+        if ($account === null || $account->company_id !== LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID
+            || $account->label !== 'Synthetic Site Manager (Synthetic Local Preview)' || $account->status !== 'active'
+            || $account->login_email !== 'preview.contractor@example.test' || $owner === null) {
             throw new RuntimeException('Expected synthetic preview contractor and owner accounts were not found.');
         }
 

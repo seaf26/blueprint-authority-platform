@@ -18,6 +18,7 @@ final class LocalSiteTeamPreviewSeeder extends Seeder
 
         $this->call([
             LocalSiteTeamPreviewContractSeeder::class,
+            LocalSiteAcceptancePreviewSeeder::class,
             LocalSiteTeamPreviewGrantSeeder::class,
             LocalSiteTeamPreviewRosterSeeder::class,
         ]);

@@ -27,4 +27,4 @@ Provide a distinct synthetic Owner Technical Evaluator identity for exercising T
 
 ## Verification status
 
-Regression sources have not been run and the seeder has not been executed. Include them in the coordinated Web/API bulk pass and authenticated Owner evaluator walkthrough. This local test fixture does not close a Notion task.
+Regression sources have not been run. The guarded Tender seeder completed on 2026-11-12 and created the synthetic Owner evaluator identity and Tender records in the local database. Include them in the coordinated Web/API bulk pass and authenticated Owner evaluator walkthrough. This local test fixture does not close a Notion task.

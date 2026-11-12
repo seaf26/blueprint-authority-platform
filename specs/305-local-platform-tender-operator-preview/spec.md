@@ -29,4 +29,4 @@ Give the developer a deterministic, synthetic local identity that opens the exis
 
 ## Verification status
 
-Regression source was updated but has not been run. Include it in the coordinated Web/API bulk pass and authenticated Platform-operator browser walkthrough. This helper does not close a Notion workflow task.
+Regression source has not been run. The guarded Tender seeder completed on 2026-11-12 and created the synthetic Platform operations identity and Tender records in the local database. Include it in the coordinated Web/API bulk pass and authenticated Platform-operator browser walkthrough. This helper does not close a Notion workflow task.
