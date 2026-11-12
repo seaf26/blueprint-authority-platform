@@ -19,6 +19,8 @@ test("Design revision supersession is explicit, scoped, retained, and localized"
   ]);
 
   assert.match(form, /supersedes_revision_id/);
+  assert.match(form, /import type \{ ProjectDesignDrawingRevision \} from "@\/server\/auth\/dashboard-data\.mjs"/);
+  assert.match(form, /revisions: ProjectDesignDrawingRevision\[\]/);
   assert.match(form, /revision\.status !== "awaiting_evidence" && revision\.supersededBy === null && !reservedPredecessorIds\.has\(revision\.revisionId\)/);
   assert.match(page, /revision\.supersedesRevisionId/);
   assert.match(page, /revision\.supersededBy/);
@@ -29,6 +31,7 @@ test("Design revision supersession is explicit, scoped, retained, and localized"
   assert.match(parser, /predecessor\.supersededBy\?\.revisionId !== revision\.revisionId/);
   assert.match(apiService, /lockUnsupersededRevisionForDrawing/);
   assert.match(apiService, /supersedesRevisionId === \$id/);
+  assert.match(apiService, /use\([^)]*\$fingerprint, \$supersedesRevisionId\)/);
   assert.match(apiService, /supersedesRevisionId/);
   assert.match(repository, /where\('project_id', \$projectId\)[\s\S]*?where\('drawing_id', \$drawingId\)/);
   assert.match(repository, /where\('supersedes_revision_id', \$revisionId\)/);

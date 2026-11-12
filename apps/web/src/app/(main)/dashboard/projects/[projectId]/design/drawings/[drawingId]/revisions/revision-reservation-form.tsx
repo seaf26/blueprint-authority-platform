@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { interpolate, type DashboardLocale, type DashboardLocaleCopy, type dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+import type { ProjectDesignDrawingRevision } from "@/server/auth/dashboard-data.mjs";
 
 type Copy = DashboardLocaleCopy<typeof dashboardMessages.en.workspace.design.revisionHistory.revisionReservation>;
 
@@ -42,7 +43,7 @@ export function RevisionReservationForm({
 }: {
   projectId: string;
   drawingId: string;
-  revisions: { revisionId: string; revisionCode: string; status: string; supersededBy: { revisionId: string; revisionCode: string } | null }[];
+  revisions: ProjectDesignDrawingRevision[];
   locale: DashboardLocale;
   copy: Copy;
 }) {

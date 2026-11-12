@@ -58,6 +58,8 @@ test("phase fixture identities and business states survive the web API adapters"
             revision_id: revision.revisionId,
             drawing_id: revision.drawingId,
             revision_code: revision.revisionCode,
+            supersedes_revision_id: null,
+            superseded_by: null,
             status: record.state,
             file_version_id: revision.sourceEvidence.fileVersionId,
             evidence_uploader_actor_id: null,
@@ -83,6 +85,8 @@ test("phase fixture identities and business states survive the web API adapters"
     assert.equal(result.status, "ready");
     assert.equal(result.revisions[0].revisionId, revision.revisionId);
     assert.equal(result.revisions[0].status, record.state);
+    assert.equal(result.revisions[0].supersedesRevisionId, null);
+    assert.equal(result.revisions[0].supersededBy, null);
     assert.equal(result.revisions[0].recordVersion, record.versions.recordVersion);
     assert.equal(result.revisions[0].businessVersion, revision.businessVersion);
   });

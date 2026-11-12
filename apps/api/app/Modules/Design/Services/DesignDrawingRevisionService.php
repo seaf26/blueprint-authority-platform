@@ -62,7 +62,7 @@ final readonly class DesignDrawingRevisionService
         $fingerprint = $this->fingerprint($fingerprintFacts);
 
         try {
-            return DB::transaction(function () use ($user, $account, $role, $projectId, $drawing, $input, $code, $normalizedCode, $fingerprint): DesignDrawingRevisionOutcome {
+            return DB::transaction(function () use ($user, $account, $role, $projectId, $drawing, $input, $code, $normalizedCode, $fingerprint, $supersedesRevisionId): DesignDrawingRevisionOutcome {
                 $authorizationFailure = $this->currentWriteAuthorizationFailure($user, $account, $projectId, $drawing->discipline);
                 if ($authorizationFailure !== null) {
                     return $authorizationFailure;

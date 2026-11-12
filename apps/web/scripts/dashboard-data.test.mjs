@@ -4894,6 +4894,8 @@ test("loads only scoped Design revision metadata and drops Evidence details usin
       {
         revisionId: "00000000-0000-0000-0000-000000000003",
         revisionCode: "A",
+        supersedesRevisionId: null,
+        supersededBy: null,
         status: "draft",
         fileVersionId: "00000000-0000-0000-0000-000000000004",
         evidenceUploaderActorId: "00000000-0000-0000-0000-000000000006",
@@ -4908,6 +4910,8 @@ test("loads only scoped Design revision metadata and drops Evidence details usin
       {
         revisionId: "00000000-0000-0000-0000-000000000005",
         revisionCode: "B",
+        supersedesRevisionId: null,
+        supersededBy: null,
         status: "awaiting_evidence",
         fileVersionId: null,
         evidenceUploaderActorId: null,
