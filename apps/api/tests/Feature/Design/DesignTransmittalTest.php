@@ -1953,6 +1953,15 @@ final class DesignTransmittalTest extends TestCase
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/commands:read-all', [])
             ->assertOk()->assertJsonPath('data.status', 'read')->assertJsonPath('data.changedCount', 1);
         self::assertNotNull(DB::table('project_notifications')->where('id', $noticeId)->value('read_at'));
+        $this->postJson('/api/v1/projects/75000000-0000-0000-0000-000000000002/notifications/'.$noticeId.'/commands:read', [])
+            ->assertNotFound();
+        $this->postJson('/api/v1/projects/75000000-0000-0000-0000-000000000002/notifications/commands:read-all', [])
+            ->assertOk()->assertJsonPath('data.changedCount', 0);
+        Passport::actingAs($this->ownerDocumentController);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$noticeId.'/commands:read', [])->assertNotFound();
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/commands:read-all', [])
+            ->assertOk()->assertJsonPath('data.changedCount', 0);
+        Passport::actingAs($this->ownerReviewer);
 
         $coverLetterDownload = $this->get('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/files/'.$coverLetterVersionId.'/content')
             ->assertOk()
@@ -1976,12 +1985,21 @@ final class DesignTransmittalTest extends TestCase
             'reviewer_customer_account_id' => self::OWNER_DOCUMENT_CONTROLLER_ACCOUNT_ID,
         ]);
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()->assertJsonCount(0, 'data.items');
+        DB::table('project_notifications')->where('id', $noticeId)->update(['read_at' => null]);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$noticeId.'/commands:read', [])->assertNotFound();
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/commands:read-all', [])
+            ->assertOk()->assertJsonPath('data.changedCount', 0);
+        self::assertNull(DB::table('project_notifications')->where('id', $noticeId)->value('read_at'));
         DB::table('design_transmittal_review_assignments')->where('transmittal_id', $transmittalId)->update([
             'reviewer_customer_account_id' => self::OWNER_REVIEWER_ACCOUNT_ID,
         ]);
         DB::table('project_notifications')->where('id', $noticeId)->update(['source_business_version' => 3]);
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()->assertJsonCount(0, 'data.items');
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$noticeId)->assertNotFound();
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$noticeId.'/commands:read', [])->assertNotFound();
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/commands:read-all', [])
+            ->assertOk()->assertJsonPath('data.changedCount', 0);
+        self::assertNull(DB::table('project_notifications')->where('id', $noticeId)->value('read_at'));
         DB::table('project_notifications')->where('id', $noticeId)->update(['source_business_version' => 2]);
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000021')->update(['status' => 'revoked', 'revoked_at' => now()]);
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()->assertJsonCount(0, 'data.items');

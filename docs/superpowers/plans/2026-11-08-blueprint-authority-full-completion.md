@@ -6,6 +6,8 @@
 
 Implemented idempotent per-item and mark-all read commands. Each command rechecks the current account and source resolver in its transaction; the source resolver binds current Owner Technical Reviewer grant, exact transmittal version, and assignment. Mark-all pages through unread rows in bounded 100-row batches and skips stale/inaccessible sources. Same-origin routes require trusted Origin and CSRF proof. The Design review inbox gains localized read controls; GET open remains side-effect-free. Added API and Web regression sources and updated OpenAPI, route inventory, and PL-16 spec. No checks were run. A separate whole-diff review and bulk verification are still required before acceptance evidence or Notion status changes.
 
+**Independent source-review repair:** reviewer found the API's explicit `422 INVALID_REQUEST` was missing from both OpenAPI operations and that write regressions covered revoked authority but not reassignment/source-version denial. Added both `422` references and extended API regression source for reassigned and mismatched-version notices, plus wrong-recipient/cross-project single reads and zero-change mark-all cases. No tests or contract validation were run; include these cases in the final bulk pass.
+
 ## Coding checkpoint — 2026-11-12 — hosted Google Fonts build retry
 
 GitHub run `43184250284` passed Web foundation tests, lint, and typecheck, then

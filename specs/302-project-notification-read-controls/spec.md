@@ -16,6 +16,7 @@
 3. Reads are explicit POST commands with same-origin and CSRF checks at the web boundary. GET list/open stay side-effect free.
 4. The Design review inbox has localized per-item and mark-all controls, preserves safe internal notification targets, and reports mutation failures without optimistic loss of server state.
 5. OpenAPI, route inventory, API regression sources, and Web regression sources describe the same commands.
+6. Invalid command bodies return the documented `422`; write regressions cover reassignment, source-version mismatch, revoked authority, wrong recipient, and cross-project access.
 
 ## Limits
 
