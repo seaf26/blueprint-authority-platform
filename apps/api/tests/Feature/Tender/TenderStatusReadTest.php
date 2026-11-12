@@ -110,6 +110,18 @@ final class TenderStatusReadTest extends TestCase
         }
     }
 
+    public function test_current_owner_company_type_can_read_its_scoped_tender_status(): void
+    {
+        DB::table('companies')->where('id', self::OWNER)->update(['company_types' => json_encode(['Owner'], JSON_THROW_ON_ERROR)]);
+        Passport::actingAs($this->owner);
+
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/status')
+            ->assertOk()
+            ->assertJsonPath('data.audience', 'owner')
+            ->assertJsonPath('data.packageId', self::TENDER)
+            ->assertJsonPath('data.projectId', self::PROJECT);
+    }
+
     public function test_contractor_gets_only_its_registration_and_tender_status(): void
     {
         Passport::actingAs($this->contractor);

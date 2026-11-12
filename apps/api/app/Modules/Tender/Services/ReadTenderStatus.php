@@ -33,7 +33,8 @@ final readonly class ReadTenderStatus
         }
         $scope = ScopedGrantScope::tender($package['project_id'], $tenderId);
         $state = $package['stage'];
-        if ($actor->company_id === $package['owner_company_id'] && in_array('Client', $actor->company->company_types, true)) {
+        if ($actor->company_id === $package['owner_company_id']
+            && array_intersect(['Owner', 'Client'], $actor->company->company_types) !== []) {
             if (! $this->authorized($actor->id, $scope, $state, 'owner-procurement-manager')) {
                 return ['status' => 'denied'];
             }

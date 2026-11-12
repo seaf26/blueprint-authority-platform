@@ -26,6 +26,10 @@ Source of truth:
 - The remaining gap is verification: API lifecycle and denial paths, OpenAPI/route-inventory coverage, Web checks, and authenticated bilingual walkthroughs remain deferred to the agreed bulk pass.
 - Existing source records provide package stage/schedule, registrations, qualification attempts/decisions, sealed bid receipts, clarifications/responses, addenda, recipients, and acknowledgements. This task adds no persistence schema.
 
+## Owner company type compatibility checkpoint — 2026-11-12
+
+The Owner status projection accepts current `Owner` and legacy `Client` company types, while still requiring the exact package owner-company match and current `owner-procurement-manager` role grant. A regression source changes the synthetic Owner company type to `Owner` and asserts the scoped status response. No Contractor projection, financial field, authority rule, or public response shape changes. Verification remains deferred to the coordinated Tender/MySQL bulk pass.
+
 ## Acceptance criteria
 
 1. `GET /api/v1/tenders/{tenderId}/status` authorizes the current actor against the exact package/project scope using `tender.status.read`; it derives the audience from current authority and never trusts a caller-supplied company or audience.
