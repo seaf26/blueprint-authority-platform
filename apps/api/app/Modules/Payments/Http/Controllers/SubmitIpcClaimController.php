@@ -45,7 +45,8 @@ final class SubmitIpcClaimController extends Controller
         $result = $submit->execute($user, [
             'command_id' => $commandId,
             'contract_id' => $contractId,
-            ...(($linkedDraft || $revisionWithDraft) ? ['draft_id' => $input['draftId'], 'draft_business_version' => (int) $input['draftBusinessVersion']] : []),
+            'draft_id' => $input['draftId'],
+            'draft_business_version' => (int) $input['draftBusinessVersion'],
             ...($revisionWithDraft ? [
                 'revision_of_claim_id' => $input['revisesClaimId'],
                 'expected_revision_business_version' => (int) $input['expectedRevisionBusinessVersion'],

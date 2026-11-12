@@ -24,10 +24,16 @@ interface DesignConceptApprovalRepository
     /** @return list<array<string,mixed>> */
     public function history(string $projectId, int $limit = 100): array;
 
-    /** @param  array<string, mixed>  $submission @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $submission
+     * @return array<string, mixed>
+     */
     public function createSubmission(array $submission): array;
 
-    /** @param  array<string, mixed>  $decision @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $decision
+     * @return array<string, mixed>
+     */
     public function createDecision(array $decision): array;
 
     /** @return array<string,mixed>|null */

@@ -26,10 +26,16 @@ interface DesignDrawingRevisionRepository
     /** @return array<string,mixed>|null */
     public function findSubmissionForRevision(string $projectId, string $drawingId, string $revisionId, bool $forUpdate = false): ?array;
 
-    /** @param  array<string, mixed>  $submission @param  array<string, mixed>  $expected */
+    /**
+     * @param  array<string, mixed>  $submission
+     * @param  array<string, mixed>  $expected
+     */
     public function submissionHasExactRecordedSources(array $submission, array $expected): bool;
 
-    /** @param  array<string, mixed>  $attributes @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
     public function createSubmission(array $attributes): array;
 
     /** @param array<string, mixed> $audit */

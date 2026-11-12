@@ -95,7 +95,10 @@ final readonly class EloquentDesignConceptApprovalRepository implements DesignCo
             ->all();
     }
 
-    /** @param  array<string, mixed>  $submission @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $submission
+     * @return array<string, mixed>
+     */
     public function createSubmission(array $submission): array
     {
         $record = array_merge($submission, ['id' => (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now()]);
@@ -104,7 +107,10 @@ final readonly class EloquentDesignConceptApprovalRepository implements DesignCo
         return $record;
     }
 
-    /** @param  array<string, mixed>  $decision @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $decision
+     * @return array<string, mixed>
+     */
     public function createDecision(array $decision): array
     {
         $record = array_merge($decision, ['id' => (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now()]);

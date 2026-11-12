@@ -444,7 +444,10 @@ final readonly class VariationOrderLifecycle
         return $this->decisionState($decisions) === 'approvals-recorded-work-start-unverified';
     }
 
-    /** @param  list<object>  $decisions @return list<array<string, mixed>> */
+    /**
+     * @param  list<object>  $decisions
+     * @return list<array<string, mixed>>
+     */
     private function decisionProjection(array $decisions): array
     {
         return array_map(static fn (object $decision): array => [
@@ -455,7 +458,10 @@ final readonly class VariationOrderLifecycle
         ], $decisions);
     }
 
-    /** @param  list<object>  $decisions @return array<string, mixed> */
+    /**
+     * @param  list<object>  $decisions
+     * @return array<string, mixed>
+     */
     private function versionProjection(object $version, array $decisions): array
     {
         return [

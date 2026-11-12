@@ -118,7 +118,10 @@ final readonly class DesignDecisionService
         return ! $decision->allowed || $result === null ? ['status' => 'denied', 'record' => null] : $result;
     }
 
-    /** @param  array<string, mixed>|null  $submission @param  array<string, mixed>  $revision */
+    /**
+     * @param  array<string, mixed>|null  $submission
+     * @param  array<string, mixed>  $revision
+     */
     private function submittedExactRevision(?array $submission, array $revision, int $businessVersion): bool
     {
         return $submission !== null

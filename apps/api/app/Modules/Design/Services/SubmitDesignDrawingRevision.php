@@ -264,7 +264,10 @@ final readonly class SubmitDesignDrawingRevision
             && (int) $revision->business_revision >= $input['target_business_version'];
     }
 
-    /** @param  array<string, mixed>  $submission @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $submission
+     * @return array<string, mixed>
+     */
     private function submissionProjection(array $submission, string $outcome = 'historical-result', ?string $eventId = null): array
     {
         return [

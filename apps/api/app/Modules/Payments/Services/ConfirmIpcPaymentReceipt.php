@@ -38,7 +38,7 @@ final readonly class ConfirmIpcPaymentReceipt
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(/** @return array{status:string,result?:array<string,mixed>} */ function () use ($user, $account, $input): array {
+        return DB::transaction(function () use ($user, $account, $input): array {
             $current = $this->authority->customerAccountFor($user);
             if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) {
                 return ['status' => 'denied'];

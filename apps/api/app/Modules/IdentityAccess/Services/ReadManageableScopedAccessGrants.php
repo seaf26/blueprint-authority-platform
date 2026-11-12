@@ -75,7 +75,7 @@ final readonly class ReadManageableScopedAccessGrants
                                 'project' => ['kind' => 'project', 'project_id' => $scope->projectId],
                                 'tender' => ['kind' => 'tender', 'project_id' => $scope->projectId, 'tender_id' => $scope->tenderId],
                                 'contract' => ['kind' => 'contract', 'project_id' => $scope->projectId, 'contract_id' => $scope->contractId],
-                                default => throw new LogicException('Unsupported stored scoped grant kind.'),
+                                default => throw new \LogicException('Unsupported stored scoped grant kind.'),
                             },
                             'effective_from' => $grant->effective_from->utc()->toIso8601String(),
                             'effective_until' => $grant->effective_until->utc()->toIso8601String(),
