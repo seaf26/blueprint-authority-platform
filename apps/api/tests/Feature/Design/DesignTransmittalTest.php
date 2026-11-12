@@ -4,10 +4,17 @@ namespace Tests\Feature\Design;
 
 use App\Models\User;
 use App\Modules\Design\Models\DesignAppointment;
+use App\Modules\Design\Models\DesignTransmittal;
+use App\Modules\Design\Repositories\Contracts\DesignCommentRepository;
+use App\Modules\Design\Repositories\Contracts\DesignDisciplineFreezeRepository;
+use App\Modules\Design\Repositories\Contracts\DesignDecisionRepository;
+use App\Modules\Design\Repositories\Contracts\DesignTransmittalRepository;
+use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
 use App\Modules\Projects\Models\Project;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
@@ -142,6 +149,19 @@ final class DesignTransmittalTest extends TestCase
             'timezone' => 'Africa/Cairo',
             'currency' => 'EGP',
             'settings_source_refs' => ['fixture:project-settings:v1'],
+        ]);
+        DB::table('design_project_concept_gates')->insert([
+            'id' => '95000000-0000-0000-0000-000000000099',
+            'project_id' => self::PROJECT_ID,
+            'enabled' => false,
+            'settings_version' => 1,
+            'business_revision' => 1,
+            'command_id' => null,
+            'command_fingerprint' => null,
+            'configured_by_customer_account_id' => null,
+            'configured_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
         DesignAppointment::query()->create([
             'id' => '95000000-0000-0000-0000-000000000002',
@@ -288,8 +308,159 @@ final class DesignTransmittalTest extends TestCase
         $this->assertDatabaseCount('outbox_messages', 1);
     }
 
+    public function test_assigned_owner_reviewer_cannot_sign_off_an_unsubmitted_revision(): void
+    {
+        Passport::actingAs($this->documentController);
+        $this->createProjectGrant(
+            '95000000-0000-0000-0000-000000000039',
+            self::OWNER_REVIEWER_ACCOUNT_ID,
+            self::OWNER_COMPANY_ID,
+            'owner-technical-reviewer',
+            ['design.workspace.read', 'design.signoff.record'],
+        );
+        $transmittalId = $this->createIssuedTransmittal();
+        Passport::actingAs($this->ownerDocumentController);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/commands/receive', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000058',
+            'commandType' => 'design.transmittal.receive',
+            'target' => ['recordType' => 'design.transmittal', 'recordId' => $transmittalId, 'businessVersion' => 2],
+            'expectedConcurrencyVersion' => 3,
+            'fileVersionIds' => [],
+            'reviewerCustomerAccountIds' => [self::OWNER_REVIEWER_ACCOUNT_ID],
+        ])->assertCreated();
+
+        Passport::actingAs($this->ownerReviewer);
+        $auditCount = DB::table('design_audits')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/commands/signoff', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000059',
+            'commandType' => 'design.signoff.record',
+            'target' => ['recordType' => 'design.drawing-revision', 'recordId' => self::REVISION_ID, 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 1,
+            'fileVersionIds' => [],
+            'revisionId' => self::REVISION_ID,
+        ])->assertStatus(409)->assertJsonPath('error.code', 'DESIGN_REVISION_NOT_SUBMITTED');
+
+        $this->assertDatabaseCount('design_revision_signoffs', 0);
+        $this->assertDatabaseCount('design_drawing_submissions', 0);
+        self::assertSame($auditCount, DB::table('design_audits')->count());
+        self::assertSame($outboxCount, DB::table('outbox_messages')->count());
+    }
+
+    public function test_architectural_revision_submission_fails_closed_until_concept_gate_and_exact_approval_are_ready(): void
+    {
+        $engineer = $this->prepareAssignedDesignEngineer();
+        DB::table('design_project_concept_gates')->where('project_id', self::PROJECT_ID)->update(['enabled' => null]);
+        Passport::actingAs($engineer);
+        $url = '/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/commands/submit';
+        $base = [
+            'commandType' => 'design.drawing.submit',
+            'target' => ['recordType' => 'design.drawing-revision', 'recordId' => self::REVISION_ID, 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 1,
+            'fileVersionIds' => [],
+            'revisionId' => self::REVISION_ID,
+        ];
+        $auditCount = DB::table('design_audits')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+
+        DB::table('design_discipline_assignments')->where('customer_account_id', '65000000-0000-0000-0000-000000000040')->delete();
+        $this->postJson($url, ['commandId' => 'a5000000-0000-0000-0000-000000000162', ...$base])
+            ->assertForbidden()->assertJsonPath('error.code', 'DISCIPLINE_ASSIGNMENT_REQUIRED');
+        DB::table('design_discipline_assignments')->insert([
+            'id' => '95000000-0000-0000-0000-000000000041',
+            'project_id' => self::PROJECT_ID,
+            'customer_account_id' => '65000000-0000-0000-0000-000000000040',
+            'discipline' => 'architectural',
+            'status' => 'active',
+            'record_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->postJson($url, ['commandId' => 'a5000000-0000-0000-0000-000000000163', ...$base])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'CONCEPT_GATE_UNCONFIGURED');
+        DB::table('design_project_concept_gates')->where('project_id', self::PROJECT_ID)->update(['enabled' => true]);
+        $this->postJson($url, ['commandId' => 'a5000000-0000-0000-0000-000000000164', ...$base])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'CONCEPT_APPROVAL_REQUIRED');
+
+        $this->assertDatabaseCount('design_drawing_submissions', 0);
+        self::assertSame($auditCount, DB::table('design_audits')->count());
+        self::assertSame($outboxCount, DB::table('outbox_messages')->count());
+    }
+
+    public function test_design_drawing_submission_receipt_rejects_mutation_and_deletion(): void
+    {
+        $this->submitRevisionAsAssignedEngineer('a5000000-0000-0000-0000-000000000165');
+        foreach (['update', 'delete'] as $operation) {
+            try {
+                if ($operation === 'update') {
+                    DB::table('design_drawing_submissions')->where('revision_id', self::REVISION_ID)->update(['business_version' => 2]);
+                } else {
+                    DB::table('design_drawing_submissions')->where('revision_id', self::REVISION_ID)->delete();
+                }
+                self::fail("Design drawing submission receipts must reject {$operation} operations.");
+            } catch (QueryException $exception) {
+                self::assertStringContainsString('Design drawing submissions are immutable', $exception->getMessage());
+            }
+        }
+        $this->assertDatabaseHas('design_drawing_submissions', [
+            'revision_id' => self::REVISION_ID,
+            'file_version_id' => self::REVISION_FILE_VERSION_ID,
+            'business_version' => 1,
+        ]);
+    }
+
+    public function test_design_drawing_submission_denies_when_the_pinned_file_version_is_not_the_exact_original(): void
+    {
+        $engineer = $this->prepareAssignedDesignEngineer();
+        $fileVersions = \Mockery::mock(app(FileVersionRepository::class))->makePartial();
+        $fileVersions->shouldReceive('findOriginalDesignRevisionVersion')->once()->andReturn(null);
+        $this->app->instance(FileVersionRepository::class, $fileVersions);
+        Passport::actingAs($engineer);
+        $auditCount = DB::table('design_audits')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/commands/submit', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000166',
+            'commandType' => 'design.drawing.submit',
+            'target' => ['recordType' => 'design.drawing-revision', 'recordId' => self::REVISION_ID, 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 1,
+            'fileVersionIds' => [],
+            'revisionId' => self::REVISION_ID,
+        ])->assertNotFound()->assertJsonPath('error.code', 'EVIDENCE_VERSION_NOT_FOUND');
+
+        $this->assertDatabaseCount('design_drawing_submissions', 0);
+        self::assertSame($auditCount, DB::table('design_audits')->count());
+        self::assertSame($outboxCount, DB::table('outbox_messages')->count());
+    }
+
+    public function test_design_drawing_submission_rechecks_revoked_grant_before_writes(): void
+    {
+        $engineer = $this->prepareAssignedDesignEngineer();
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000040')->update([
+            'status' => 'revoked',
+            'revoked_at' => now(),
+        ]);
+        Passport::actingAs($engineer);
+        $auditCount = DB::table('design_audits')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/commands/submit', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000168',
+            'commandType' => 'design.drawing.submit',
+            'target' => ['recordType' => 'design.drawing-revision', 'recordId' => self::REVISION_ID, 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 1,
+            'fileVersionIds' => [],
+            'revisionId' => self::REVISION_ID,
+        ])->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+
+        $this->assertDatabaseCount('design_drawing_submissions', 0);
+        self::assertSame($auditCount, DB::table('design_audits')->count());
+        self::assertSame($outboxCount, DB::table('outbox_messages')->count());
+    }
+
     public function test_assigned_owner_reviewer_can_record_exact_revision_signoff(): void
     {
+        $submissionEngineer = $this->submitRevisionAsAssignedEngineer('a5000000-0000-0000-0000-000000000159');
         Passport::actingAs($this->documentController);
         $this->createProjectGrant(
             '95000000-0000-0000-0000-000000000041',
@@ -351,6 +522,16 @@ final class DesignTransmittalTest extends TestCase
             ->first();
         self::assertNotNull($ceoNotice);
         self::assertSame('design.ceo-decision', json_decode($ceoNotice->payload, true, 512, JSON_THROW_ON_ERROR)['payload']['requiredAction']);
+        Passport::actingAs($submissionEngineer);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/commands/submit', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000159',
+            'commandType' => 'design.drawing.submit',
+            'target' => ['recordType' => 'design.drawing-revision', 'recordId' => self::REVISION_ID, 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 1,
+            'fileVersionIds' => [],
+            'revisionId' => self::REVISION_ID,
+        ])->assertOk()->assertJsonPath('data.outcome', 'historical-result');
+        Passport::actingAs($this->ownerReviewer);
         $this->postJson($url, $payload)->assertOk()
             ->assertJsonPath('data.record.recordId', self::REVISION_ID);
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/revisions')
@@ -359,8 +540,108 @@ final class DesignTransmittalTest extends TestCase
             ->assertJsonPath('data.revisions.0.business_version', 2);
     }
 
+    public function test_drawing_submission_retry_fails_when_its_immutable_outbox_source_changes(): void
+    {
+        $commandId = 'a5000000-0000-0000-0000-000000000168';
+        $this->submitRevisionAsAssignedEngineer($commandId);
+        $submissionCount = DB::table('design_drawing_submissions')->count();
+        $auditCount = DB::table('design_audits')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+        $submission = DB::table('design_drawing_submissions')->where('command_id', $commandId)->first();
+        self::assertNotNull($submission);
+        $outbox = DB::table('outbox_messages')->where('event_id', $submission->event_id)->first();
+        self::assertNotNull($outbox);
+        $event = json_decode((string) $outbox->payload, true, 512, JSON_THROW_ON_ERROR);
+        $event['payload']['transition'] = 'design.drawing.other';
+        DB::table('outbox_messages')->where('id', $outbox->id)->update([
+            'payload' => json_encode($event, JSON_THROW_ON_ERROR),
+        ]);
+
+        $url = '/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/commands/submit';
+        $payload = [
+            'commandId' => $commandId,
+            'commandType' => 'design.drawing.submit',
+            'target' => ['recordType' => 'design.drawing-revision', 'recordId' => self::REVISION_ID, 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 1,
+            'fileVersionIds' => [],
+            'revisionId' => self::REVISION_ID,
+        ];
+        $this->postJson($url, $payload)
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'SOURCE_UNAVAILABLE');
+
+        DB::table('outbox_messages')->where('id', $outbox->id)->update([
+            'payload' => json_encode(json_decode((string) $outbox->payload, true, 512, JSON_THROW_ON_ERROR), JSON_THROW_ON_ERROR),
+        ]);
+        $audit = DB::table('design_audits')
+            ->where('action', 'design.drawing.submit')
+            ->where('project_id', self::PROJECT_ID)
+            ->where('record_id', self::REVISION_ID)
+            ->first();
+        self::assertNotNull($audit);
+        DB::table('design_audits')
+            ->where('action', 'design.drawing.submit')
+            ->where('project_id', self::PROJECT_ID)
+            ->where('record_id', self::REVISION_ID)
+            ->delete();
+        $this->postJson($url, $payload)
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'SOURCE_UNAVAILABLE');
+        DB::table('design_audits')->insert((array) $audit);
+
+        self::assertSame($submissionCount, DB::table('design_drawing_submissions')->count());
+        self::assertSame($auditCount, DB::table('design_audits')->count());
+        self::assertSame($outboxCount, DB::table('outbox_messages')->count());
+    }
+
+    public function test_signoff_denies_when_actor_company_changes_after_the_locked_revision_read(): void
+    {
+        $this->submitRevisionAsAssignedEngineer('a5000000-0000-0000-0000-000000000160');
+        Passport::actingAs($this->documentController);
+        $this->createProjectGrant(
+            '95000000-0000-0000-0000-000000000045',
+            self::OWNER_REVIEWER_ACCOUNT_ID,
+            self::OWNER_COMPANY_ID,
+            'owner-technical-reviewer',
+            ['design.workspace.read', 'design.signoff.record'],
+        );
+        $transmittalId = $this->createIssuedTransmittal();
+        Passport::actingAs($this->ownerDocumentController);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/commands/receive', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000071',
+            'commandType' => 'design.transmittal.receive',
+            'target' => ['recordType' => 'design.transmittal', 'recordId' => $transmittalId, 'businessVersion' => 2],
+            'expectedConcurrencyVersion' => 3,
+            'fileVersionIds' => [],
+            'reviewerCustomerAccountIds' => [self::OWNER_REVIEWER_ACCOUNT_ID],
+        ])->assertCreated();
+
+        $outboxCountBeforeSignoff = DB::table('outbox_messages')->count();
+        $companyChanged = false;
+        $this->changeActorCompanyWhenRevisionIsLocked(
+            self::OWNER_REVIEWER_ACCOUNT_ID,
+            '95000000-0000-0000-0000-000000000045',
+            $companyChanged,
+        );
+        Passport::actingAs($this->ownerReviewer);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/commands/signoff', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000072',
+            'commandType' => 'design.signoff.record',
+            'target' => ['recordType' => 'design.drawing-revision', 'recordId' => self::REVISION_ID, 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 1,
+            'fileVersionIds' => [],
+            'revisionId' => self::REVISION_ID,
+        ])->assertNotFound()->assertJsonPath('error.code', 'NOT_FOUND');
+
+        self::assertTrue($companyChanged);
+        $this->assertDatabaseCount('design_revision_signoffs', 0);
+        $this->assertDatabaseMissing('design_audits', ['action' => 'design.signoff.record']);
+        self::assertSame($outboxCountBeforeSignoff, DB::table('outbox_messages')->count());
+    }
+
     public function test_open_major_comment_blocks_design_technical_signoff(): void
     {
+        $this->submitRevisionAsAssignedEngineer('a5000000-0000-0000-0000-000000000161');
         Passport::actingAs($this->documentController);
         $this->createProjectGrant(
             '95000000-0000-0000-0000-000000000042',
@@ -447,6 +728,64 @@ final class DesignTransmittalTest extends TestCase
             'signed_by_customer_account_id' => self::OWNER_REVIEWER_ACCOUNT_ID,
         ]);
         $this->postJson($url, $payload)->assertOk()->assertJsonPath('data.record.businessVersion', 2);
+    }
+
+    public function test_ceo_decision_denies_when_actor_company_changes_after_the_locked_revision_read(): void
+    {
+        $this->createSignedOffRevisionForCeoDecision();
+        $companyChanged = false;
+        $this->changeActorCompanyWhenRevisionIsLocked(
+            self::OWNER_CEO_ACCOUNT_ID,
+            '95000000-0000-0000-0000-000000000044',
+            $companyChanged,
+        );
+        Passport::actingAs($this->ownerCeo);
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/commands/ceo-approve', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000073',
+            'commandType' => 'design.ceo.approve',
+            'target' => ['recordType' => 'design.drawing-revision', 'recordId' => self::REVISION_ID, 'businessVersion' => 2],
+            'expectedConcurrencyVersion' => 2,
+            'fileVersionIds' => [],
+            'revisionId' => self::REVISION_ID,
+        ])->assertNotFound()->assertJsonPath('error.code', 'NOT_FOUND');
+
+        self::assertTrue($companyChanged);
+        $this->assertDatabaseCount('design_revision_ceo_decisions', 0);
+        $this->assertDatabaseHas('design_drawing_revisions', ['id' => self::REVISION_ID, 'status' => 'pending-ceo-approval']);
+    }
+
+    public function test_technical_signoff_and_ceo_decision_history_reject_updates_and_deletes(): void
+    {
+        $this->createSignedOffRevisionForCeoDecision();
+        Passport::actingAs($this->ownerCeo);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/commands/ceo-approve', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000067',
+            'commandType' => 'design.ceo.approve',
+            'target' => ['recordType' => 'design.drawing-revision', 'recordId' => self::REVISION_ID, 'businessVersion' => 2],
+            'expectedConcurrencyVersion' => 2,
+            'fileVersionIds' => [],
+            'revisionId' => self::REVISION_ID,
+        ])->assertCreated();
+
+        foreach (['design_revision_signoffs', 'design_revision_ceo_decisions'] as $table) {
+            foreach (['update', 'delete'] as $operation) {
+                try {
+                    if ($operation === 'update') {
+                        DB::table($table)->where('revision_id', self::REVISION_ID)->update(['command_fingerprint' => str_repeat('f', 64)]);
+                    } else {
+                        DB::table($table)->where('revision_id', self::REVISION_ID)->delete();
+                    }
+                    self::fail("{$table} must reject {$operation} operations.");
+                } catch (\Illuminate\Database\QueryException $exception) {
+                    // The database trigger is the integrity boundary for decision history.
+                    self::assertStringContainsString('Design decision history is immutable', $exception->getMessage());
+                }
+            }
+        }
+
+        $this->assertDatabaseCount('design_revision_signoffs', 1);
+        $this->assertDatabaseCount('design_revision_ceo_decisions', 1);
     }
 
     public function test_owner_ceo_rejection_requires_reason_and_preserves_signoff_evidence(): void
@@ -580,6 +919,16 @@ final class DesignTransmittalTest extends TestCase
         );
         self::assertContains('architectural', $readiness->json('data.freezeAllowedDisciplines'));
         self::assertCount(4, $readiness->json('data.missing'));
+        self::assertCount(4, $readiness->json('data.blockers'));
+        self::assertSame('structural', $readiness->json('data.blockers.0.discipline'));
+        self::assertSame('package-not-frozen', $readiness->json('data.blockers.0.reasons.0.type'));
+
+        DB::table('design_project_disciplines')->where('id', $packageIds['structural'])->update(['state' => 'frozen']);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/tender-readiness')
+            ->assertOk()
+            ->assertJsonPath('data.blockers.0.discipline', 'structural')
+            ->assertJsonPath('data.blockers.0.reasons.0.type', 'freeze-record-missing');
+        DB::table('design_project_disciplines')->where('id', $packageIds['structural'])->update(['state' => 'draft']);
 
         foreach (['structural', 'mep', 'low-current', 'civil'] as $index => $discipline) {
             $payload = [
@@ -594,13 +943,190 @@ final class DesignTransmittalTest extends TestCase
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/tender-readiness')
             ->assertOk()
             ->assertJsonPath('data.ready', true)
-            ->assertJsonCount(5, 'data.freezeRefs');
+            ->assertJsonCount(5, 'data.freezeRefs')
+            ->assertJsonCount(0, 'data.blockers');
+        DB::table('design_drawing_revisions')->where('id', self::REVISION_ID)->update(['business_revision' => 2]);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/tender-readiness')
+            ->assertOk()
+            ->assertJsonPath('data.ready', false)
+            ->assertJsonPath('data.blockers.0.discipline', 'architectural')
+            ->assertJsonPath('data.blockers.0.reasons.0.type', 'freeze-snapshot-stale')
+            ->assertJsonPath('data.blockers.0.reasons.0.frozenSnapshot.0.businessVersion', 1)
+            ->assertJsonPath('data.blockers.0.reasons.0.currentSnapshot.0.businessVersion', 2);
+        DB::table('design_drawing_revisions')->where('id', self::REVISION_ID)->update(['business_revision' => 1]);
         DB::table('design_drawing_revisions')->where('id', self::REVISION_ID)->update(['status' => 'draft']);
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/tender-readiness')
             ->assertOk()
             ->assertJsonPath('data.ready', false)
             ->assertJsonPath('data.missing.0', 'architectural')
+            ->assertJsonPath('data.blockers.0.discipline', 'architectural')
+            ->assertJsonPath('data.blockers.0.reasons.0.type', 'freeze-conditions-blocked')
+            ->assertJsonPath('data.blockers.0.reasons.0.blockers.0.type', 'drawing-not-approved')
             ->assertJsonCount(4, 'data.freezeRefs');
+    }
+
+    public function test_freeze_receipt_collision_does_not_replay_after_the_actor_company_changes(): void
+    {
+        $this->createProjectGrant(
+            '95000000-0000-0000-0000-000000000046',
+            self::OWNER_CEO_ACCOUNT_ID,
+            self::OWNER_COMPANY_ID,
+            'owner-ceo',
+            ['design.discipline.freeze'],
+        );
+        $packageIds = $this->createAllDisciplinePackages();
+        $replacementCompanyId = '55000000-0000-0000-0000-000000000003';
+        $replacementCompany = Company::query()->create([
+            'id' => $replacementCompanyId,
+            'label' => 'Synthetic remapped account company',
+            'company_types' => ['Client'],
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        $recoveryStarted = false;
+        $repository = app(DesignDisciplineFreezeRepository::class);
+        $freezes = \Mockery::mock($repository)->makePartial();
+        $commandLookups = 0;
+        $freezes->shouldReceive('command')->zeroOrMoreTimes()->andReturnUsing(function () use (&$commandLookups): ?array {
+            $commandLookups++;
+
+            return null;
+        });
+        $freezes->shouldReceive('freezeConditions')->once()->andReturn(['blockers' => [], 'snapshot' => []]);
+        $freezes->shouldReceive('commitFreeze')->once()->andReturnUsing(function () use (&$recoveryStarted): array {
+            $recoveryStarted = true;
+            throw new QueryException('mysql', 'insert into design_discipline_freezes', [], new \PDOException('synthetic receipt collision', 23000));
+        });
+        $this->app->instance(DesignDisciplineFreezeRepository::class, $freezes);
+
+        CustomerAccount::retrieved(function (CustomerAccount $account) use (&$recoveryStarted, $replacementCompany): void {
+            if ($recoveryStarted && $account->id === self::OWNER_CEO_ACCOUNT_ID) {
+                $account->company_id = $replacementCompany->id;
+                $account->setRelation('company', $replacementCompany);
+            }
+        });
+        ScopedAccessGrant::retrieved(function (ScopedAccessGrant $grant) use (&$recoveryStarted, $replacementCompanyId): void {
+            if ($recoveryStarted && $grant->customer_account_id === self::OWNER_CEO_ACCOUNT_ID) {
+                $grant->company_id = $replacementCompanyId;
+            }
+        });
+
+        Passport::actingAs($this->ownerCeo);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/disciplines/architectural/commands/freeze', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000112',
+            'commandType' => 'design.discipline.freeze',
+            'target' => ['recordType' => 'design.discipline-package', 'recordId' => $packageIds['architectural'], 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 1,
+            'fileVersionIds' => [],
+        ])->assertForbidden();
+
+        self::assertTrue($recoveryStarted);
+        self::assertSame(1, $commandLookups, 'The receipt must not be queried after current account identity changes.');
+        $this->assertDatabaseCount('design_discipline_freezes', 0);
+        $this->assertDatabaseMissing('design_audits', ['action' => 'design.discipline.freeze']);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_unfreeze_receipt_collision_does_not_replay_after_the_actor_company_changes(): void
+    {
+        $this->createProjectGrant(
+            '95000000-0000-0000-0000-000000000048',
+            self::OWNER_CEO_ACCOUNT_ID,
+            self::OWNER_COMPANY_ID,
+            'owner-ceo',
+            ['design.discipline.freeze', 'design.discipline.unfreeze'],
+        );
+        $packageIds = $this->createAllDisciplinePackages();
+        DB::table('design_drawing_revisions')->where('id', self::REVISION_ID)->update(['status' => 'approved']);
+        Passport::actingAs($this->ownerCeo);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/disciplines/architectural/commands/freeze', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000113',
+            'commandType' => 'design.discipline.freeze',
+            'target' => ['recordType' => 'design.discipline-package', 'recordId' => $packageIds['architectural'], 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 1,
+            'fileVersionIds' => [],
+        ])->assertCreated();
+
+        $replacementCompanyId = '55000000-0000-0000-0000-000000000004';
+        $replacementCompany = Company::query()->create([
+            'id' => $replacementCompanyId,
+            'label' => 'Synthetic remapped unfreeze account company',
+            'company_types' => ['Client'],
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        $recoveryStarted = false;
+        $repository = app(DesignDisciplineFreezeRepository::class);
+        $freezes = \Mockery::mock($repository)->makePartial();
+        $commandLookups = 0;
+        $freezes->shouldReceive('command')->zeroOrMoreTimes()->andReturnUsing(function () use (&$commandLookups): ?array {
+            $commandLookups++;
+
+            return null;
+        });
+        $freezes->shouldReceive('commitUnfreeze')->once()->andReturnUsing(function () use (&$recoveryStarted): array {
+            $recoveryStarted = true;
+            throw new QueryException('mysql', 'insert into design_discipline_unfreezes', [], new \PDOException('synthetic receipt collision', 23000));
+        });
+        $this->app->instance(DesignDisciplineFreezeRepository::class, $freezes);
+
+        CustomerAccount::retrieved(function (CustomerAccount $account) use (&$recoveryStarted, $replacementCompany): void {
+            if ($recoveryStarted && $account->id === self::OWNER_CEO_ACCOUNT_ID) {
+                $account->company_id = $replacementCompany->id;
+                $account->setRelation('company', $replacementCompany);
+            }
+        });
+        ScopedAccessGrant::retrieved(function (ScopedAccessGrant $grant) use (&$recoveryStarted, $replacementCompanyId): void {
+            if ($recoveryStarted && $grant->customer_account_id === self::OWNER_CEO_ACCOUNT_ID) {
+                $grant->company_id = $replacementCompanyId;
+            }
+        });
+
+        $freezeCount = DB::table('design_discipline_freezes')->count();
+        $unfreezeCount = DB::table('design_discipline_unfreezes')->count();
+        $auditCount = DB::table('design_audits')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/disciplines/architectural/commands/unfreeze', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000114',
+            'commandType' => 'design.discipline.unfreeze',
+            'target' => ['recordType' => 'design.discipline-package', 'recordId' => $packageIds['architectural'], 'businessVersion' => 2],
+            'expectedConcurrencyVersion' => 2,
+            'fileVersionIds' => [],
+            'reason' => 'Synthetic identity-change receipt-collision regression.',
+        ])->assertForbidden();
+
+        self::assertTrue($recoveryStarted);
+        self::assertSame(1, $commandLookups, 'The receipt must not be queried after current account identity changes.');
+        $this->assertDatabaseCount('design_discipline_freezes', $freezeCount);
+        $this->assertDatabaseCount('design_discipline_unfreezes', $unfreezeCount);
+        $this->assertDatabaseCount('design_audits', $auditCount);
+        $this->assertDatabaseCount('outbox_messages', $outboxCount);
+        $this->assertDatabaseHas('design_project_disciplines', [
+            'id' => $packageIds['architectural'],
+            'state' => 'frozen',
+            'business_revision' => 2,
+            'record_version' => 2,
+        ]);
+    }
+
+    public function test_tender_readiness_reports_a_missing_required_package_with_its_reason(): void
+    {
+        Passport::actingAs($this->ownerCeo);
+        $this->createProjectGrant(
+            '95000000-0000-0000-0000-000000000047',
+            self::OWNER_CEO_ACCOUNT_ID,
+            self::OWNER_COMPANY_ID,
+            'owner-ceo',
+            ['design.workspace.read'],
+        );
+        $packageIds = $this->createAllDisciplinePackages();
+        DB::table('design_project_disciplines')->where('id', $packageIds['civil'])->delete();
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/tender-readiness')
+            ->assertOk()
+            ->assertJsonPath('data.missing.4', 'civil')
+            ->assertJsonPath('data.blockers.4.discipline', 'civil')
+            ->assertJsonPath('data.blockers.4.reasons.0.type', 'package-missing');
     }
 
     public function test_current_owner_ceo_can_unfreeze_the_package_they_froze_with_a_reason(): void
@@ -1030,6 +1556,158 @@ final class DesignTransmittalTest extends TestCase
         $this->assertDatabaseCount('outbox_messages', 4);
     }
 
+    public function test_unset_concept_gate_blocks_architectural_issue_before_sequence_or_issue_side_effects(): void
+    {
+        Passport::actingAs($this->documentController);
+        Storage::fake('local');
+        $draft = $this->createDraft();
+        $transmittalId = $draft->json('data.id');
+        $this->post('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/commands/upload-cover-letter', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000026',
+            'file' => UploadedFile::fake()->createWithContent('cover-letter.pdf', 'synthetic cover letter'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        DB::table('design_project_concept_gates')->where('project_id', self::PROJECT_ID)->delete();
+
+        $outboxBefore = DB::table('outbox_messages')->count();
+        $auditBefore = DB::table('design_audits')->count();
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/commands/issue', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000027',
+            'commandType' => 'design.transmittal.issue',
+            'target' => ['recordType' => 'design.transmittal', 'recordId' => $transmittalId, 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 2,
+            'fileVersionIds' => [self::REVISION_FILE_VERSION_ID],
+        ])->assertConflict()->assertJsonPath('error.code', 'CONCEPT_GATE_UNCONFIGURED');
+
+        $this->assertDatabaseHas('design_transmittals', ['id' => $transmittalId, 'status' => 'draft', 'issue_number' => null]);
+        $this->assertDatabaseCount('design_transmittal_number_sequences', 0);
+        $this->assertDatabaseCount('design_transmittal_commands', 0);
+        self::assertSame($outboxBefore, DB::table('outbox_messages')->count());
+        self::assertSame($auditBefore, DB::table('design_audits')->count());
+    }
+
+    public function test_enabled_concept_gate_requires_a_concept_approval_before_architectural_issue(): void
+    {
+        Passport::actingAs($this->documentController);
+        Storage::fake('local');
+        $draft = $this->createDraft();
+        $transmittalId = $draft->json('data.id');
+        $this->post('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/commands/upload-cover-letter', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000028',
+            'file' => UploadedFile::fake()->createWithContent('cover-letter.pdf', 'synthetic cover letter'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        DB::table('design_project_concept_gates')->where('project_id', self::PROJECT_ID)->update(['enabled' => true]);
+
+        $outboxBefore = DB::table('outbox_messages')->count();
+        $auditBefore = DB::table('design_audits')->count();
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/commands/issue', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000029',
+            'commandType' => 'design.transmittal.issue',
+            'target' => ['recordType' => 'design.transmittal', 'recordId' => $transmittalId, 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 2,
+            'fileVersionIds' => [self::REVISION_FILE_VERSION_ID],
+        ])->assertConflict()->assertJsonPath('error.code', 'CONCEPT_APPROVAL_REQUIRED');
+
+        $this->assertDatabaseHas('design_transmittals', ['id' => $transmittalId, 'status' => 'draft', 'issue_number' => null]);
+        $this->assertDatabaseCount('design_transmittal_number_sequences', 0);
+        $this->assertDatabaseCount('design_transmittal_commands', 0);
+        self::assertSame($outboxBefore, DB::table('outbox_messages')->count());
+        self::assertSame($auditBefore, DB::table('design_audits')->count());
+    }
+
+    public function test_enabled_concept_gate_issues_only_with_exact_latest_approved_file_and_links_that_decision(): void
+    {
+        Passport::actingAs($this->documentController);
+        Storage::fake('local');
+        $draft = $this->createDraft();
+        $transmittalId = $draft->json('data.id');
+        $this->post('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/commands/upload-cover-letter', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000042',
+            'file' => UploadedFile::fake()->createWithContent('cover-letter.pdf', 'synthetic cover letter'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        DB::table('design_project_concept_gates')->where('project_id', self::PROJECT_ID)->update(['enabled' => true]);
+
+        $conceptId = 'a6000000-0000-0000-0000-000000000001';
+        $fileVersionId = 'a6000000-0000-0000-0000-000000000002';
+        $decisionId = 'a6000000-0000-0000-0000-000000000003';
+        $bytes = '%PDF synthetic approved concept';
+        $objectVersionId = 'concept-object-v1';
+        $checksum = hash('sha256', $bytes);
+        Storage::disk('local')->put('controlled-evidence/originals/'.$objectVersionId, $bytes);
+        DB::table('controlled_file_versions')->insert([
+            'id' => 'file-version:'.$fileVersionId,
+            'file_version_id' => $fileVersionId,
+            'file_id' => $fileVersionId,
+            'filename' => 'approved-concept.pdf',
+            'media_type' => 'application/pdf',
+            'uploader_actor_id' => self::ACCOUNT_ID,
+            'uploader_company_id' => self::CONSULTANT_COMPANY_ID,
+            'server_recorded_at' => now(),
+            'object_version_id' => $objectVersionId,
+            'checksum_sha256' => $checksum,
+            'project_id' => self::PROJECT_ID,
+            'scope_company_id' => self::CONSULTANT_COMPANY_ID,
+            'scope_contract_id' => null,
+            'scope_tender_id' => null,
+            'owning_record_type' => 'design.concept',
+            'owning_record_id' => $conceptId,
+            'owning_business_version' => 1,
+            'lifecycle' => 'original',
+            'replaces_file_version_id' => null,
+            'source_design_evidence_ref' => null,
+            'correction' => null,
+            'created_at' => now(),
+        ]);
+        DB::table('design_concept_submissions')->insert([
+            'id' => $conceptId,
+            'project_id' => self::PROJECT_ID,
+            'sequence' => 1,
+            'file_version_id' => $fileVersionId,
+            'business_version' => 1,
+            'filename' => 'approved-concept.pdf',
+            'media_type' => 'application/pdf',
+            'submitted_by_customer_account_id' => self::ACCOUNT_ID,
+            'submitted_by_company_id' => self::CONSULTANT_COMPANY_ID,
+            'submitted_at' => now()->subMinute(),
+            'command_id' => 'a6000000-0000-0000-0000-000000000004',
+            'command_fingerprint' => hash('sha256', 'synthetic-concept-submit'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('design_concept_decisions')->insert([
+            'id' => $decisionId,
+            'project_id' => self::PROJECT_ID,
+            'submission_id' => $conceptId,
+            'file_version_id' => $fileVersionId,
+            'business_version' => 1,
+            'decision' => 'approved',
+            'decided_by_customer_account_id' => self::ACCOUNT_ID,
+            'decided_by_company_id' => self::CONSULTANT_COMPANY_ID,
+            'role_reference' => 'consultant-project-director',
+            'decided_at' => now(),
+            'command_id' => 'a6000000-0000-0000-0000-000000000005',
+            'command_fingerprint' => hash('sha256', 'synthetic-concept-approve'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/commands/issue', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000043',
+            'commandType' => 'design.transmittal.issue',
+            'target' => ['recordType' => 'design.transmittal', 'recordId' => $transmittalId, 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 2,
+            'fileVersionIds' => [self::REVISION_FILE_VERSION_ID],
+        ])->assertCreated()->assertJsonPath('data.issuedTransmittalNumber', 'BA-TR-0001');
+
+        $this->assertDatabaseHas('design_transmittal_concept_links', [
+            'transmittal_id' => $transmittalId,
+            'submission_id' => $conceptId,
+            'decision_id' => $decisionId,
+            'file_version_id' => $fileVersionId,
+            'business_version' => 1,
+        ]);
+        $this->assertDatabaseCount('design_transmittal_number_sequences', 1);
+    }
+
     public function test_owner_receipt_assigns_reviewers_and_only_the_assigned_reviewer_sees_the_exact_package_in_queue(): void
     {
         Passport::actingAs($this->documentController);
@@ -1068,6 +1746,10 @@ final class DesignTransmittalTest extends TestCase
         $received = $this->postJson($receiveUrl, $receivePayload)->assertCreated()
             ->assertJsonPath('data.record.businessVersion', 2)
             ->assertJsonPath('data.receipt.status', 'under-review')
+            ->assertJsonPath('data.receipt.reviewSlaDurationSeconds', null)
+            ->assertJsonPath('data.receipt.reviewDueAt', null)
+            ->assertJsonPath('data.receipt.reviewSlaStatus', 'not-configured')
+            ->assertJsonPath('data.receipt.overdue', null)
             ->assertJsonPath('data.receipt.assignedReviewerCustomerAccountIds.0', self::OWNER_REVIEWER_ACCOUNT_ID);
         self::assertNotNull($received->json('data.receipt.receivedAt'));
         self::assertNotSame($sentAt, $received->json('data.receipt.receivedAt'));
@@ -1111,17 +1793,144 @@ final class DesignTransmittalTest extends TestCase
         $queue = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/review-queue')->assertOk()
             ->assertJsonPath('data.items.0.transmittalId', $transmittalId)
             ->assertJsonPath('data.items.0.status', 'under-review')
+            ->assertJsonPath('data.items.0.reviewSlaStatus', 'not-configured')
+            ->assertJsonPath('data.items.0.overdue', null)
             ->assertJsonPath('data.items.0.coverLetterFileVersionId', $coverLetterVersionId)
             ->assertJsonPath('data.items.0.includedRevisions.0.fileVersionId', self::REVISION_FILE_VERSION_ID)
             ->assertJsonMissingPath('data.items.0.objectVersionId')
             ->assertJsonMissingPath('data.items.0.includedRevisions.0.checksumSha256');
         self::assertCount(1, $queue->json('data.items'));
 
+        $coverLetterDownload = $this->get('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/files/'.$coverLetterVersionId.'/content')
+            ->assertOk()
+            ->assertStreamed()
+            ->assertHeader('Content-Length', (string) strlen('synthetic cover letter'))
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        self::assertSame('synthetic cover letter', $coverLetterDownload->streamedContent());
+        $this->assertDatabaseHas('design_audits', [
+            'action' => 'design.transmittal-file.download.completed',
+            'record_id' => $transmittalId,
+        ]);
+
         Passport::actingAs($this->ownerDocumentController);
         $this->postJson($receiveUrl, $receivePayload)->assertOk()
             ->assertJsonPath('data.receipt.receivedAt', $received->json('data.receipt.receivedAt'));
         $this->assertDatabaseCount('design_transmittal_receipts', 1);
         $this->assertDatabaseCount('design_transmittal_review_assignments', 1);
+    }
+
+    public function test_configured_review_sla_starts_at_owner_receipt_and_flags_overdue_without_approval(): void
+    {
+        DB::table('design_project_transmittal_review_slas')->insert([
+            'project_id' => self::PROJECT_ID,
+            'review_duration_seconds' => 3600,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        Passport::actingAs($this->documentController);
+        $transmittalId = $this->createIssuedTransmittal();
+        Passport::actingAs($this->ownerDocumentController);
+        $received = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/commands/receive', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000029',
+            'commandType' => 'design.transmittal.receive',
+            'target' => ['recordType' => 'design.transmittal', 'recordId' => $transmittalId, 'businessVersion' => 2],
+            'expectedConcurrencyVersion' => 3,
+            'fileVersionIds' => [],
+            'reviewerCustomerAccountIds' => [self::OWNER_REVIEWER_ACCOUNT_ID],
+        ])->assertCreated()
+            ->assertJsonPath('data.receipt.reviewSlaDurationSeconds', 3600)
+            ->assertJsonPath('data.receipt.reviewDueAt', '2026-10-26T10:00:00.000000Z')
+            ->assertJsonPath('data.receipt.reviewSlaStatus', 'within-sla')
+            ->assertJsonPath('data.receipt.overdue', false);
+        self::assertNotNull($received->json('data.receipt.receivedAt'));
+        $this->assertDatabaseHas('design_transmittal_receipts', [
+            'transmittal_id' => $transmittalId,
+            'review_sla_duration_seconds' => 3600,
+            'review_due_at' => '2026-10-26 10:00:00',
+        ]);
+
+        DB::table('scoped_access_grants')
+            ->where('customer_account_id', self::OWNER_REVIEWER_ACCOUNT_ID)
+            ->update(['effective_until' => '2026-10-27 00:00:00']);
+        Carbon::setTestNow('2026-10-26 10:00:01');
+        Passport::actingAs($this->ownerReviewer);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/review-queue')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.reviewSlaStatus', 'overdue')
+            ->assertJsonPath('data.items.0.overdue', true)
+            ->assertJsonPath('data.items.0.status', 'under-review');
+        $this->assertDatabaseHas('design_transmittal_receipts', [
+            'transmittal_id' => $transmittalId,
+            'status' => 'under-review',
+        ]);
+        $this->assertDatabaseCount('design_revision_ceo_decisions', 0);
+    }
+
+    public function test_review_sla_configuration_requires_an_explicit_scoped_action_grant_and_can_be_unset(): void
+    {
+        Passport::actingAs($this->ownerDocumentController);
+        $url = '/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/review-sla/commands/configure';
+        $this->putJson($url, [
+            'commandId' => 'a5000000-0000-0000-0000-000000000027',
+            'expectedSettingsVersion' => 0,
+            'reviewDurationSeconds' => 3600,
+        ])->assertForbidden();
+        $this->assertDatabaseCount('design_project_transmittal_review_slas', 0);
+
+        $this->putJson($url, [
+            'commandId' => 'a5000000-0000-0000-0000-000000000028',
+            'expectedSettingsVersion' => 0,
+            'reviewDurationSeconds' => 3600,
+            'targetAccountId' => self::OWNER_DOCUMENT_CONTROLLER_ACCOUNT_ID,
+        ])->assertUnprocessable();
+        $this->assertDatabaseCount('design_project_transmittal_review_slas', 0);
+
+        $this->putJson($url, [
+            'commandId' => 'a5000000-0000-0000-0000-000000000031',
+            'expectedSettingsVersion' => 0,
+            'reviewDurationSeconds' => 4294967296,
+        ])->assertUnprocessable();
+        $this->assertDatabaseCount('design_project_transmittal_review_slas', 0);
+
+        $this->createProjectGrant(
+            '95000000-0000-0000-0000-000000000032',
+            self::OWNER_DOCUMENT_CONTROLLER_ACCOUNT_ID,
+            self::OWNER_COMPANY_ID,
+            'owner-document-controller',
+            ['design.transmittal.sla.configure'],
+        );
+        $grantCount = DB::table('scoped_access_grants')->count();
+        $configured = $this->putJson($url, [
+            'commandId' => 'a5000000-0000-0000-0000-000000000029',
+            'expectedSettingsVersion' => 0,
+            'reviewDurationSeconds' => 3600,
+        ])->assertCreated()
+            ->assertJsonPath('data.reviewDurationSeconds', 3600)
+            ->assertJsonPath('data.state', 'configured')
+            ->assertJsonPath('data.settingsVersion', 1)
+            ->assertJsonPath('data.replayed', false);
+        $this->putJson($url, [
+            'commandId' => 'a5000000-0000-0000-0000-000000000029',
+            'expectedSettingsVersion' => 0,
+            'reviewDurationSeconds' => 3600,
+        ])->assertOk()->assertJsonPath('data.replayed', true);
+        self::assertNotNull($configured->json('data.configuredByCustomerAccountId'));
+
+        $this->putJson($url, [
+            'commandId' => 'a5000000-0000-0000-0000-000000000030',
+            'expectedSettingsVersion' => 1,
+            'reviewDurationSeconds' => null,
+        ])->assertOk()
+            ->assertJsonPath('data.reviewDurationSeconds', null)
+            ->assertJsonPath('data.state', 'unset')
+            ->assertJsonPath('data.settingsVersion', 2);
+
+        $this->assertDatabaseHas('design_project_transmittal_review_slas', [
+            'project_id' => self::PROJECT_ID,
+            'review_duration_seconds' => null,
+            'settings_version' => 2,
+        ]);
+        self::assertSame($grantCount, DB::table('scoped_access_grants')->count(), 'Configuring or unsetting the SLA must not issue an access grant.');
     }
 
     public function test_owner_document_controller_can_read_only_sent_transmittals_awaiting_receipt(): void
@@ -1373,7 +2182,178 @@ final class DesignTransmittalTest extends TestCase
         $this->assertDatabaseCount('outbox_messages', 0);
     }
 
-    public function test_assigned_owner_reviewer_can_raise_exact_revision_comment_with_transactional_outbox(): void
+    public function test_create_draft_rechecks_current_document_controller_authority_after_generic_guard_before_idempotency_or_writes(): void
+    {
+        $this->createProjectGrant(
+            '95000000-0000-0000-0000-000000000102',
+            self::ACCOUNT_ID,
+            self::CONSULTANT_COMPANY_ID,
+            'consultant-discipline-engineer',
+            ['design.transmittal.issue'],
+        );
+        Passport::actingAs($this->documentController);
+
+        $validGrantId = '95000000-0000-0000-0000-000000000003';
+        $revokedBetweenChecks = false;
+        ScopedAccessGrant::retrieved(function (ScopedAccessGrant $grant) use ($validGrantId, &$revokedBetweenChecks): void {
+            if ($grant->id === $validGrantId && ! $revokedBetweenChecks) {
+                $revokedBetweenChecks = true;
+                DB::table('scoped_access_grants')->where('id', $grant->id)->update([
+                    'status' => 'revoked',
+                    'revoked_at' => now(),
+                ]);
+            }
+        });
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000102',
+            'includedRevisionIds' => [self::REVISION_ID],
+        ])->assertNotFound()->assertJsonPath('error.code', 'PROJECT_NOT_FOUND');
+
+        self::assertTrue($revokedBetweenChecks, 'The valid Document Controller grant must be revoked after the generic action guard reads it.');
+        $this->assertDatabaseCount('design_transmittals', 0);
+        $this->assertDatabaseCount('design_transmittal_commands', 0);
+        $this->assertDatabaseCount('design_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_create_draft_database_conflict_recovery_rechecks_current_authority_before_command_receipt_lookup(): void
+    {
+        $grant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000003');
+        $grants = \Mockery::mock(ScopedAccessGrantRepository::class);
+        $grants->shouldReceive('activeForCustomerAccountAt')->times(3)->andReturn(
+            collect([$grant]),
+            collect([$grant]),
+            collect(),
+        );
+        $this->app->instance(ScopedAccessGrantRepository::class, $grants);
+
+        $transmittals = \Mockery::mock(DesignTransmittalRepository::class);
+        $transmittals->shouldReceive('findCommand')->once()->andReturn(null);
+        $transmittals->shouldReceive('create')->once()->andThrow(new QueryException(
+            'sqlite', 'insert into design_transmittals', [], new \PDOException('synthetic constraint race'),
+        ));
+        $this->app->instance(DesignTransmittalRepository::class, $transmittals);
+        Passport::actingAs($this->documentController);
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000103',
+            'includedRevisionIds' => [self::REVISION_ID],
+        ])->assertNotFound()
+            ->assertJsonPath('error.code', 'PROJECT_NOT_FOUND');
+
+        $this->assertDatabaseCount('design_transmittals', 0);
+        $this->assertDatabaseCount('design_transmittal_commands', 0);
+        $this->assertDatabaseCount('design_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_issue_database_conflict_recovery_rechecks_current_authority_before_command_receipt_lookup(): void
+    {
+        Passport::actingAs($this->documentController);
+        Storage::fake('local');
+        $draft = $this->createDraft();
+        $transmittalId = $draft->json('data.id');
+        $this->post('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/commands/upload-cover-letter', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000104',
+            'file' => UploadedFile::fake()->createWithContent('cover-letter.pdf', 'synthetic cover letter'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $transmittal = DesignTransmittal::query()->findOrFail($transmittalId);
+
+        $grant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000003');
+        $grants = \Mockery::mock(ScopedAccessGrantRepository::class);
+        $grants->shouldReceive('activeForCustomerAccountAt')->times(5)->andReturn(
+            collect([$grant]),
+            collect([$grant]),
+            collect([$grant]),
+            collect([$grant]),
+            collect(),
+        );
+        $this->app->instance(ScopedAccessGrantRepository::class, $grants);
+
+        $transmittals = \Mockery::mock(DesignTransmittalRepository::class);
+        $transmittals->shouldReceive('findForProject')->once()->andReturn($transmittal);
+        $transmittals->shouldReceive('findCommand')->once()->andReturn(null);
+        $transmittals->shouldReceive('findForProjectForUpdate')->once()->andReturn($transmittal);
+        $transmittals->shouldReceive('allocateIssueNumber')->once()->andReturn('BA-TR-0001');
+        $transmittals->shouldReceive('issue')->once()->andThrow(new QueryException(
+            'sqlite', 'update design_transmittals', [], new \PDOException('synthetic constraint race'),
+        ));
+        $this->app->instance(DesignTransmittalRepository::class, $transmittals);
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/commands/issue', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000105',
+            'commandType' => 'design.transmittal.issue',
+            'target' => ['recordType' => 'design.transmittal', 'recordId' => $transmittalId, 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 2,
+            'fileVersionIds' => [self::REVISION_FILE_VERSION_ID],
+        ])->assertNotFound()
+            ->assertJsonPath('error.code', 'TRANSMITTAL_NOT_AVAILABLE');
+
+        $this->assertDatabaseHas('design_transmittals', ['id' => $transmittalId, 'status' => 'draft']);
+        $this->assertDatabaseMissing('design_audits', ['action' => 'design.transmittal.issue', 'record_id' => $transmittalId]);
+        $this->assertDatabaseMissing('outbox_messages', ['aggregate_id' => $transmittalId, 'event_type' => 'workflow.notification.requested']);
+    }
+
+    public function test_receipt_database_conflict_recovery_rechecks_current_authority_before_command_receipt_lookup(): void
+    {
+        Passport::actingAs($this->documentController);
+        $transmittalId = $this->createIssuedTransmittal();
+        $transmittal = DesignTransmittal::query()->findOrFail($transmittalId);
+
+        $grant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000020');
+        $reviewerGrant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000021');
+        $authorityState = new class
+        {
+            public bool $withdrawn = false;
+        };
+        $grants = \Mockery::mock(ScopedAccessGrantRepository::class);
+        $grants->shouldReceive('activeForCustomerAccountAt')->andReturnUsing(
+            static function (string $customerAccountId) use ($authorityState, $grant, $reviewerGrant) {
+                if ($customerAccountId === self::OWNER_REVIEWER_ACCOUNT_ID) {
+                    return collect([$reviewerGrant]);
+                }
+
+                return $authorityState->withdrawn ? collect() : collect([$grant]);
+            },
+        );
+        $this->app->instance(ScopedAccessGrantRepository::class, $grants);
+
+        $transmittals = \Mockery::mock(DesignTransmittalRepository::class);
+        $transmittals->shouldReceive('findForProject')->once()->andReturn($transmittal);
+        $transmittals->shouldReceive('findCommand')->once()->andReturn(null);
+        $transmittals->shouldReceive('findForProjectForUpdate')->once()->andReturn($transmittal);
+        $transmittals->shouldReceive('hasReceipt')->once()->andReturn(false);
+        $transmittals->shouldReceive('lockProjectForUpdate')->once()->andReturn(true);
+        $transmittals->shouldReceive('reviewSlaDurationSecondsForProjectForUpdate')->once()->andReturn(null);
+        $transmittals->shouldReceive('createReceiptAndAssignments')->once()->andReturnUsing(
+            static function () use ($authorityState): never {
+                $authorityState->withdrawn = true;
+                throw new QueryException(
+                    'sqlite', 'insert into design_transmittal_receipts', [], new \PDOException('synthetic constraint race'),
+                );
+            },
+        );
+        $this->app->instance(DesignTransmittalRepository::class, $transmittals);
+        Passport::actingAs($this->ownerDocumentController);
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/commands/receive', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000106',
+            'commandType' => 'design.transmittal.receive',
+            'target' => ['recordType' => 'design.transmittal', 'recordId' => $transmittalId, 'businessVersion' => 2],
+            'expectedConcurrencyVersion' => 3,
+            'fileVersionIds' => [],
+            'reviewerCustomerAccountIds' => [self::OWNER_REVIEWER_ACCOUNT_ID],
+        ])->assertForbidden()
+            ->assertJsonPath('error.code', 'FORBIDDEN');
+
+        self::assertTrue($authorityState->withdrawn, 'The Owner grant must be withdrawn by the simulated receipt conflict before recovery authorization.');
+        $this->assertDatabaseCount('design_transmittal_receipts', 0);
+        $this->assertDatabaseCount('design_transmittal_review_assignments', 0);
+        $this->assertDatabaseMissing('design_audits', ['action' => 'design.transmittal.receive', 'record_id' => $transmittalId]);
+    }
+
+    public function test_mysql_comment_lifecycle_retains_multiple_dispute_response_resolution_cycles(): void
     {
         $this->createProjectGrant(
             '95000000-0000-0000-0000-000000000030',
@@ -1452,6 +2432,9 @@ final class DesignTransmittalTest extends TestCase
         ])->assertCreated();
 
         Passport::actingAs($this->ownerReviewer);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/revisions')
+            ->assertOk()
+            ->assertJsonPath('data.revisions.0.can_raise_comment', true);
         $raised = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/revisions/'.self::REVISION_ID.'/comments', [
             'commandId' => 'a5000000-0000-0000-0000-000000000031',
             'classification' => 'major',
@@ -1551,6 +2534,7 @@ final class DesignTransmittalTest extends TestCase
         ])->assertCreated()
             ->assertJsonPath('data.comment.state', 'in-progress')
             ->assertJsonPath('data.comment.responses.0.authorCustomerAccountId', $engineerAccountId)
+            ->assertJsonPath('data.comment.responses.0.cycleNumber', 1)
             ->assertJsonPath('data.comment.responses.0.correctingRevisionId', $correctingRevisionId);
         $commentId = $raised->json('data.comment.id');
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments')
@@ -1677,6 +2661,7 @@ final class DesignTransmittalTest extends TestCase
             'text' => 'The grid dimensions were corrected in the same exact revision.',
             'correctingRevisionId' => $correctingRevisionId,
         ])->assertCreated()
+            ->assertJsonPath('data.comment.recordVersion', 5)
             ->assertJsonPath('data.comment.responses.1.cycleNumber', 2);
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/resolve', [
             'commandId' => 'a5000000-0000-0000-0000-000000000058',
@@ -1684,24 +2669,93 @@ final class DesignTransmittalTest extends TestCase
             'target' => ['recordType' => 'design.comment', 'recordId' => $commentId, 'businessVersion' => 5],
             'expectedConcurrencyVersion' => 5,
             'fileVersionIds' => [$correctingFileVersionId],
-        ])->assertCreated()->assertJsonPath('data.comment.state', 'resolved');
+        ])->assertCreated()
+            ->assertJsonPath('data.comment.state', 'resolved')
+            ->assertJsonPath('data.comment.recordVersion', 6);
+        Passport::actingAs($this->ownerReviewer);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/dispute', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000065',
+            'commandType' => 'design.comment.dispute',
+            'target' => ['recordType' => 'design.comment', 'recordId' => $commentId, 'businessVersion' => 6],
+            'expectedConcurrencyVersion' => 6,
+            'explanation' => 'The second correction still omits the verified north elevation note.',
+        ])->assertCreated()
+            ->assertJsonPath('data.comment.state', 'disputed')
+            ->assertJsonPath('data.comment.recordVersion', 7);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/dispute', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000065',
+            'commandType' => 'design.comment.dispute',
+            'target' => ['recordType' => 'design.comment', 'recordId' => $commentId, 'businessVersion' => 6],
+            'expectedConcurrencyVersion' => 6,
+            'explanation' => 'The second correction still omits the verified north elevation note.',
+        ])->assertOk()
+            ->assertJsonPath('data.comment.state', 'disputed')
+            ->assertJsonPath('data.comment.recordVersion', 7);
+        Passport::actingAs($engineer);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/respond', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000066',
+            'commandType' => 'design.comment.respond',
+            'expectedConcurrencyVersion' => 7,
+            'text' => 'The north elevation note is now corrected in revision B.',
+            'correctingRevisionId' => $correctingRevisionId,
+        ])->assertCreated()
+            ->assertJsonPath('data.comment.state', 'in-progress')
+            ->assertJsonPath('data.comment.recordVersion', 8)
+            ->assertJsonPath('data.comment.responses.2.cycleNumber', 3)
+            ->assertJsonPath('data.comment.responses.2.correctingRevisionId', $correctingRevisionId);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/resolve', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000067',
+            'commandType' => 'design.comment.resolve',
+            'target' => ['recordType' => 'design.comment', 'recordId' => $commentId, 'businessVersion' => 8],
+            'expectedConcurrencyVersion' => 8,
+            'fileVersionIds' => [$correctingFileVersionId],
+        ])->assertCreated()
+            ->assertJsonPath('data.comment.state', 'resolved')
+            ->assertJsonPath('data.comment.recordVersion', 9);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/resolve', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000067',
+            'commandType' => 'design.comment.resolve',
+            'target' => ['recordType' => 'design.comment', 'recordId' => $commentId, 'businessVersion' => 8],
+            'expectedConcurrencyVersion' => 8,
+            'fileVersionIds' => [$correctingFileVersionId],
+        ])->assertOk()
+            ->assertJsonPath('data.comment.state', 'resolved')
+            ->assertJsonPath('data.comment.recordVersion', 9);
+        self::assertSame(
+            [1, 2, 3],
+            DB::table('design_comment_responses')->where('comment_id', $commentId)->orderBy('cycle_number')->pluck('cycle_number')->map(static fn (mixed $cycle): int => (int) $cycle)->all(),
+        );
+        self::assertSame([
+            ['transition' => 'raised', 'from_state' => null, 'to_state' => 'open', 'actor_customer_account_id' => self::OWNER_REVIEWER_ACCOUNT_ID, 'explanation' => null],
+            ['transition' => 'responded', 'from_state' => 'open', 'to_state' => 'in-progress', 'actor_customer_account_id' => $engineerAccountId, 'explanation' => null],
+            ['transition' => 'resolved', 'from_state' => 'in-progress', 'to_state' => 'resolved', 'actor_customer_account_id' => $engineerAccountId, 'explanation' => null],
+            ['transition' => 'disputed', 'from_state' => 'resolved', 'to_state' => 'disputed', 'actor_customer_account_id' => self::OWNER_REVIEWER_ACCOUNT_ID, 'explanation' => 'The revised sheet still conflicts with the approved grid dimensions.'],
+            ['transition' => 'responded', 'from_state' => 'disputed', 'to_state' => 'in-progress', 'actor_customer_account_id' => $engineerAccountId, 'explanation' => null],
+            ['transition' => 'resolved', 'from_state' => 'in-progress', 'to_state' => 'resolved', 'actor_customer_account_id' => $engineerAccountId, 'explanation' => null],
+            ['transition' => 'disputed', 'from_state' => 'resolved', 'to_state' => 'disputed', 'actor_customer_account_id' => self::OWNER_REVIEWER_ACCOUNT_ID, 'explanation' => 'The second correction still omits the verified north elevation note.'],
+            ['transition' => 'responded', 'from_state' => 'disputed', 'to_state' => 'in-progress', 'actor_customer_account_id' => $engineerAccountId, 'explanation' => null],
+            ['transition' => 'resolved', 'from_state' => 'in-progress', 'to_state' => 'resolved', 'actor_customer_account_id' => $engineerAccountId, 'explanation' => null],
+        ], DB::table('design_comment_history')->where('comment_id', $commentId)->orderBy('sequence')->get([
+            'transition', 'from_state', 'to_state', 'actor_customer_account_id', 'explanation',
+        ])->map(static fn (object $history): array => (array) $history)->all());
         Passport::actingAs($this->ownerReviewer);
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/close', [
             'commandId' => 'a5000000-0000-0000-0000-000000000059',
             'commandType' => 'design.comment.close',
-            'target' => ['recordType' => 'design.comment', 'recordId' => $commentId, 'businessVersion' => 6],
-            'expectedConcurrencyVersion' => 6,
+            'target' => ['recordType' => 'design.comment', 'recordId' => $commentId, 'businessVersion' => 9],
+            'expectedConcurrencyVersion' => 9,
         ])->assertCreated()
             ->assertJsonPath('data.comment.state', 'closed')
-            ->assertJsonPath('data.comment.recordVersion', 7)
-            ->assertJsonPath('data.comment.responses.1.cycleNumber', 2)
+            ->assertJsonPath('data.comment.recordVersion', 10)
+            ->assertJsonPath('data.comment.responses.2.cycleNumber', 3)
             ->assertJsonPath('data.comment.history.3.transition', 'disputed')
-            ->assertJsonPath('data.comment.history.6.transition', 'closed');
+            ->assertJsonPath('data.comment.history.6.transition', 'disputed')
+            ->assertJsonPath('data.comment.history.9.transition', 'closed');
         Passport::actingAs($engineer);
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments')
             ->assertOk()->assertJsonPath('data.comments.0.state', 'closed')->assertJsonCount(0, 'data.comments.0.viewerActions');
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId)
-            ->assertOk()->assertJsonPath('data.comment.state', 'closed')->assertJsonPath('data.comment.history.6.transition', 'closed');
+            ->assertOk()->assertJsonPath('data.comment.state', 'closed')->assertJsonPath('data.comment.history.9.transition', 'closed');
         DB::table('design_appointments')->where('project_id', self::PROJECT_ID)->where('consultant_company_id', self::CONSULTANT_COMPANY_ID)->update(['status' => 'revoked']);
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId)
             ->assertNotFound()->assertJsonPath('error.code', 'COMMENT_NOT_AVAILABLE');
@@ -1734,6 +2788,41 @@ final class DesignTransmittalTest extends TestCase
             ->assertJsonPath('data.comment.responses.0.correctingRevisionId', $correctingRevisionId);
         $this->getJson('/api/v1/projects/75000000-0000-0000-0000-000000000099/design/comments/'.$raised->json('data.comment.id'))
             ->assertNotFound()->assertJsonPath('error.code', 'COMMENT_NOT_AVAILABLE');
+
+        Passport::actingAs($this->ownerReviewer);
+        $realComments = app(DesignCommentRepository::class);
+        $revokedBeforeReceiptLookup = false;
+        $comments = \Mockery::mock(DesignCommentRepository::class);
+        $comments->shouldReceive('findCommentForProject')->zeroOrMoreTimes()->andReturnUsing(
+            static fn (string $scopedProjectId, string $scopedCommentId): ?array => $realComments->findCommentForProject($scopedProjectId, $scopedCommentId),
+        );
+        $comments->shouldReceive('findCommentForUpdate')->zeroOrMoreTimes()->andReturnUsing(
+            function (string $scopedProjectId, string $scopedCommentId) use ($realComments, &$revokedBeforeReceiptLookup): ?array {
+                DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000030')->update([
+                    'status' => 'revoked',
+                    'revoked_at' => now(),
+                ]);
+                $revokedBeforeReceiptLookup = true;
+
+                return $realComments->findCommentForUpdate($scopedProjectId, $scopedCommentId);
+            },
+        );
+        $comments->shouldNotReceive('command');
+        $this->app->instance(DesignCommentRepository::class, $comments);
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/close', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000059',
+            'commandType' => 'design.comment.close',
+            'target' => ['recordType' => 'design.comment', 'recordId' => $commentId, 'businessVersion' => 9],
+            'expectedConcurrencyVersion' => 9,
+        ])->assertForbidden()->assertJsonPath('error.code', 'COMMENT_ACTION_NOT_ALLOWED');
+
+        self::assertTrue($revokedBeforeReceiptLookup, 'The reviewer grant must be revoked after the locked comment read begins.');
+        $this->assertDatabaseHas('design_comments', ['id' => $commentId, 'state' => 'closed', 'record_version' => 10]);
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000030')->update([
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
     }
 
     public function test_owner_reviewer_without_receipt_assignment_cannot_raise_comment(): void
@@ -1759,6 +2848,104 @@ final class DesignTransmittalTest extends TestCase
         $this->assertDatabaseCount('design_comment_history', 0);
     }
 
+    private function changeActorCompanyWhenRevisionIsLocked(string $accountId, string $grantId, bool &$changed): void
+    {
+        $repository = app(DesignDecisionRepository::class);
+        $mock = \Mockery::mock($repository)->makePartial();
+        $mock->shouldReceive('revisionForProject')->zeroOrMoreTimes()->andReturnUsing(
+            function (string $projectId, string $drawingId, string $revisionId, bool $forUpdate = false) use (
+                $repository,
+                $accountId,
+                $grantId,
+                &$changed,
+            ): ?array {
+                if ($forUpdate && ! $changed) {
+                    DB::table('customer_accounts')->where('id', $accountId)->update([
+                        'company_id' => self::CONSULTANT_COMPANY_ID,
+                    ]);
+                    DB::table('scoped_access_grants')->where('id', $grantId)->update([
+                        'company_id' => self::CONSULTANT_COMPANY_ID,
+                    ]);
+                    $changed = true;
+                }
+
+                return $repository->revisionForProject($projectId, $drawingId, $revisionId, $forUpdate);
+            },
+        );
+        $this->app->instance(DesignDecisionRepository::class, $mock);
+    }
+
+    private function prepareAssignedDesignEngineer(): User
+    {
+        $accountId = '65000000-0000-0000-0000-000000000040';
+        $engineer = User::factory()->create();
+        CustomerAccount::query()->create([
+            'id' => $accountId,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic Assigned Design Engineer',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $accountId, 'user_id' => $engineer->id]);
+        DesignAppointment::query()->where('project_id', self::PROJECT_ID)->update([
+            'authorised_role_ids' => ['consultant-document-controller', 'consultant-discipline-engineer'],
+        ]);
+        $this->createProjectGrant(
+            '95000000-0000-0000-0000-000000000040',
+            $accountId,
+            self::CONSULTANT_COMPANY_ID,
+            'consultant-discipline-engineer',
+            ['design.drawing.submit', 'design.workspace.read'],
+        );
+        DB::table('design_discipline_assignments')->insert([
+            'id' => '95000000-0000-0000-0000-000000000041',
+            'project_id' => self::PROJECT_ID,
+            'customer_account_id' => $accountId,
+            'discipline' => 'architectural',
+            'status' => 'active',
+            'record_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $engineer;
+    }
+
+    private function submitRevisionAsAssignedEngineer(string $commandId): User
+    {
+        $engineer = $this->prepareAssignedDesignEngineer();
+        Passport::actingAs($engineer);
+        $payload = [
+            'commandId' => $commandId,
+            'commandType' => 'design.drawing.submit',
+            'target' => ['recordType' => 'design.drawing-revision', 'recordId' => self::REVISION_ID, 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 1,
+            'fileVersionIds' => [],
+            'revisionId' => self::REVISION_ID,
+        ];
+        $url = '/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/commands/submit';
+        $this->postJson($url, $payload)->assertCreated()->assertJsonPath('data.outcome', 'committed');
+        $this->postJson($url, $payload)->assertOk()->assertJsonPath('data.outcome', 'historical-result');
+        $changedRetry = $payload;
+        $changedRetry['expectedConcurrencyVersion'] = 2;
+        $this->postJson($url, $changedRetry)->assertStatus(409)->assertJsonPath('error.code', 'COMMAND_ID_REUSED');
+        $stale = $payload;
+        $stale['commandId'] = 'a5000000-0000-0000-0000-000000000167';
+        $stale['expectedConcurrencyVersion'] = 2;
+        $this->postJson($url, $stale)->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        $this->assertDatabaseCount('design_drawing_submissions', 1);
+        $history = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/revisions')
+            ->assertOk()
+            ->assertJsonPath('data.can_submit', true)
+            ->assertJsonPath('data.revisions.0.can_raise_comment', false)
+            ->assertJsonPath('data.revisions.0.status', 'submitted');
+        self::assertSame(self::REVISION_ID, $history->json('data.revisions.0.revision_id'));
+        self::assertNotNull($history->json('data.revisions.0.submission_id'));
+        self::assertNotNull($history->json('data.revisions.0.submitted_at'));
+
+        return $engineer;
+    }
+
     private function createDraft(): TestResponse
     {
         return $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals', [
@@ -1769,6 +2956,7 @@ final class DesignTransmittalTest extends TestCase
 
     private function createSignedOffRevisionForCeoDecision(): void
     {
+        $this->submitRevisionAsAssignedEngineer('a5000000-0000-0000-0000-000000000162');
         Passport::actingAs($this->documentController);
         $this->createProjectGrant(
             '95000000-0000-0000-0000-000000000043',

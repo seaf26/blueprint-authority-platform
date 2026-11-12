@@ -97,6 +97,215 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '404':
           $ref: '#/components/responses/NotFoundOrInaccessible'
+  /api/v1/projects/{projectId}/design/concept-gate:
+    get:
+      operationId: getDesignProjectConceptGate
+      summary: Read the nullable project-specific Architectural concept gate.
+      description: Requires Architectural Design workspace read scope. Missing or null configuration is unset; unset and enabled states fail closed for formal Architectural transmittal issue.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Current setting, including unset when no configuration exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignProjectConceptGateEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+    post:
+      operationId: configureDesignProjectConceptGate
+      summary: Configure or clear the project-specific Architectural concept gate.
+      description: Requires current project-scoped design.discipline.configure, an active Design appointment, and the Consultant Project Director role. The setting, command receipt, audit, and outbox event commit atomically. Enabled requires an exact-version approved concept in the Design concept history; unset remains fail-closed, while disabled permits Architectural issue without that prerequisite.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigureDesignProjectConceptGateWire'
+      responses:
+        '200':
+          description: Updated setting or identical command replay.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignProjectConceptGateCommandEnvelope'
+        '201':
+          description: Initial setting committed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignProjectConceptGateCommandEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/concepts:
+    get:
+      operationId: listDesignConceptHistory
+      summary: Read the bounded Architectural concept submission and decision history.
+      description: Requires current project-scoped Design workspace read authority. The projection contains exact FileVersion identity and decision attribution but no private storage metadata or bytes.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Current and historical Architectural concept submissions, newest first.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignConceptHistoryEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+    post:
+      operationId: submitDesignConcept
+      summary: Submit a new immutable Architectural concept FileVersion.
+      description: Requires current project-scoped design.concept.submit and an active Design appointment. The server derives project, company, actor, record ID, sequence, business version, timestamp, and FileVersion ownership. It creates a new submission rather than replacing history.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/SubmitDesignConceptWire' }
+      responses:
+        '201':
+          description: Immutable submission recorded with a private exact FileVersion.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignConceptSubmissionEnvelope' }
+        '200':
+          description: Identical upload command replay.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignConceptSubmissionEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/projects/{projectId}/design/concepts/{conceptId}/decisions:
+    post:
+      operationId: recordDesignConceptDecision
+      summary: Approve or return the exact current Architectural concept submission.
+      description: Requires current project-scoped design.concept.approve and an active Design appointment. The command binds the immutable decision to the exact current submission business version and FileVersion; a new submission is required after revise.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - name: conceptId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DesignConceptDecisionWire' }
+      responses:
+        '201':
+          description: Immutable decision committed with audit and outbox history.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignConceptSubmissionEnvelope' }
+        '200':
+          description: Identical decision command replay.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignConceptSubmissionEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/projects/{projectId}/design/concepts/{conceptId}/files/{fileVersionId}/content:
+    get:
+      operationId: previewDesignConceptFile
+      summary: Stream the exact private FileVersion bound to an accessible Architectural concept.
+      description: Requires current Architectural Design workspace read access. The server verifies project, submission, business version, and exact FileVersion ownership and records successful completion only when the full byte stream is delivered.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - name: conceptId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: fileVersionId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Exact private file bytes with nosniff, private no-store headers and inline disposition.
+          content:
+            '*/*':
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/projects/{projectId}/design/drawing-prefix:
+    get:
+      operationId: getDesignProjectDrawingPrefix
+      summary: Read the nullable preferred drawing-number prefix for a project.
+      description: Requires current scoped Design workspace access. Missing or cleared configuration is unset and does not restrict drawing registration.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Current project prefix preference, including unset when not configured.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignProjectDrawingPrefixEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+    post:
+      operationId: configureDesignProjectDrawingPrefix
+      summary: Configure or clear the project's preferred drawing-number prefix.
+      description: Requires current project-scoped design.discipline.configure, an active Design appointment, and the Consultant Project Director role. The setting, command receipt, audit, and outbox commit atomically. The preference only generates a non-blocking registration warning.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfigureDesignProjectDrawingPrefixWire' }
+      responses:
+        '200':
+          description: Updated setting or identical command replay.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignProjectDrawingPrefixCommandEnvelope' }
+        '201':
+          description: Initial project setting committed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DesignProjectDrawingPrefixCommandEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/projects/{projectId}/design/dependencies:
     get:
       operationId: listDesignDependencies
@@ -221,7 +430,7 @@ paths:
     get:
       operationId: listPermittedDesignDrawingRevisions
       summary: Read the revision history and pending evidence reservations for one permitted Design drawing.
-      description: Candidate read operation. Rechecks project access and Design discipline visibility for each request. Returns revision identity and status only; it does not expose EvidenceRef contents, storage metadata, or file bytes.
+      description: Rechecks project access and Design discipline visibility for each request. Returns revision identity, submission time, the current actor's submission capability, and a per-revision comment-raise capability only when the current Owner Technical Reviewer is assigned through a received transmittal and the configured Consultant discipline lead remains authorized. The command rechecks all authority. It does not expose EvidenceRef contents, storage metadata, or file bytes.
       security:
       - BearerAuth: []
       parameters:
@@ -273,6 +482,41 @@ paths:
         '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
         '409': { $ref: '#/components/responses/VersionConflict' }
         '422': { $ref: '#/components/responses/InvalidRequest' }
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/evidence:
+    get:
+      operationId: downloadDesignDrawingRevisionEvidence
+      summary: Stream the exact private FileVersion pinned to one permitted Design drawing revision.
+      description: Rechecks the current authenticated customer account, project access, and Design discipline visibility on every request. Resolves the original Controlled Evidence row by exact project, uploader company, revision ID, and business version, then verifies the stored bytes against the pinned checksum before streaming. Returns no URL or storage metadata; response caching is disabled.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/DrawingId'
+      - $ref: '#/components/parameters/RevisionId'
+      responses:
+        '200':
+          description: Exact revision bytes streamed as a private, non-executable download.
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+            Content-Length:
+              description: Expected exact FileVersion byte count, allowing clients to detect truncation.
+              schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' }
+            Cache-Control:
+              schema: { type: string }
+            X-Content-Type-Options:
+              schema: { type: string }
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/commands/attach-evidence:
     post:
       operationId: attachExactDesignRevisionEvidence
@@ -386,8 +630,8 @@ paths:
     post:
       operationId: recordDesignTechnicalSignoff
       summary: Record an assigned Owner Technical Reviewer sign-off for one exact revision.
-      description: Open, in-progress, resolved, disputed, or on-hold Major comments block this command. Approval is not a
-        freeze.
+      description: The exact immutable drawing revision must have a current submission receipt before sign-off. Open,
+        in-progress, resolved, disputed, or on-hold Major comments block this command. Sign-off is not a freeze.
       security:
       - BearerAuth: []
       parameters:
@@ -1083,6 +1327,68 @@ paths:
           $ref: '#/components/responses/GuardFailed'
         '503':
           $ref: '#/components/responses/SourceUnavailable'
+  /api/v1/projects/{projectId}/design/transmittals/review-sla/commands/configure:
+    put:
+      operationId: configureDesignProjectTransmittalReviewSla
+      summary: Configure or unset the project's transmittal review SLA.
+      description: Requires a current project-scoped `design.transmittal.sla.configure` action grant. No role is mapped to this capability by default and no duration is assumed. A positive duration is continuous elapsed seconds; `null` explicitly unsets it. The endpoint cannot issue or change grants.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [commandId, expectedSettingsVersion, reviewDurationSeconds]
+              properties:
+                commandId: *id001
+                expectedSettingsVersion:
+                  type: integer
+                  minimum: 0
+                reviewDurationSeconds:
+                  type: [integer, 'null']
+                  minimum: 1
+                  maximum: 4294967295
+              additionalProperties: false
+            examples:
+              configure_elapsed_seconds:
+                value:
+                  commandId: 80000000-0000-4000-8000-000000000061
+                  expectedSettingsVersion: 0
+                  reviewDurationSeconds: 86400
+              explicitly_unset:
+                value:
+                  commandId: 80000000-0000-4000-8000-000000000062
+                  expectedSettingsVersion: 1
+                  reviewDurationSeconds: null
+      responses:
+        '200':
+          description: Updated or exact authorized replay.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignTransmittalReviewSlaConfigurationEnvelope'
+        '201':
+          description: Project review SLA configuration recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesignTransmittalReviewSlaConfigurationEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '409':
+          $ref: '#/components/responses/VersionConflict'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
   /api/v1/projects/{projectId}/design/transmittals/receipt-inbox:
     get:
       operationId: getDesignTransmittalReceiptInbox
@@ -1131,7 +1437,7 @@ paths:
     get:
       operationId: getDesignTransmittalReviewQueue
       summary: Read exact issued packages currently assigned to the Owner Technical Reviewer.
-      description: Requires the current project-scoped Owner Technical Reviewer grant and active Owner-company membership. Each item contains exact business revision and FileVersion IDs. The response exposes no object version, checksum, URL, or storage locator. Review SLA values are omitted until a project SLA duration and calendar are configured.
+      description: Requires the current project-scoped Owner Technical Reviewer grant and active Owner-company membership. Each item contains exact business revision and FileVersion IDs. The response exposes no object version, checksum, URL, or storage locator. An explicitly configured project elapsed-seconds duration is snapshotted at receipt; unset policy returns a null due time and null overdue flag. Overdue is informational and never approves a transmittal.
       security:
       - BearerAuth: []
       parameters:
@@ -1149,12 +1455,64 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFoundOrInaccessible'
+  /api/v1/projects/{projectId}/design/transmittals/{transmittalId}/files/{fileVersionId}/content:
+    get:
+      operationId: downloadAssignedDesignTransmittalFile
+      summary: Stream one exact file from an issued transmittal assigned to the current Owner Technical Reviewer.
+      description: Requires active Owner project access, the current project-scoped Owner Technical Reviewer grant, and assignment on the exact received transmittal. The file version must be present in that transmittal's immutable issue snapshot or be its exact cover letter. All unavailable or unassigned tuples return the same not-found response. Responses are private, non-cacheable byte streams; no storage locator or signed URL is exposed.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - name: transmittalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: fileVersionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Exact private file bytes. Delivery completion is audited only after a complete stream.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Content-Length:
+              description: Expected exact FileVersion byte count, allowing clients to detect truncation.
+              schema:
+                type: string
+                pattern: '^(0|[1-9][0-9]*)$'
+            Cache-Control:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFoundOrInaccessible'
+        '503':
+          $ref: '#/components/responses/SourceUnavailable'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/submit:
     post:
       operationId: submitDesignDrawing
       summary: Formally submit a draft drawing revision.
-      description: Assigned Consultant Engineer and current grant required. When enabled for Architectural work, an approved
-        concept is required; a revise decision does not satisfy the gate.
+      description: Requires the current Consultant discipline-engineer grant, active Design appointment, and active
+        assignment to the drawing discipline. Submits one exact draft revision with its pinned original FileVersion. For
+        Architectural work an unset concept gate blocks submission; an enabled gate requires approval of the latest exact
+        concept version, and a revise decision does not satisfy the gate. Other disciplines do not use this gate.
       security:
       - BearerAuth: []
       parameters:
@@ -1170,9 +1528,17 @@ paths:
               - type: object
                 required:
                 - commandType
+                - fileVersionIds
+                - revisionId
                 properties:
                   commandType:
                     const: design.drawing.submit
+                  fileVersionIds:
+                    type: array
+                    maxItems: 0
+                  revisionId:
+                    type: string
+                    format: uuid
             examples:
               design_drawing_submit:
                 value:
@@ -1455,6 +1821,200 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
   schemas:
+    SubmitDesignConceptWire:
+      type: object
+      required: [command_id, file]
+      properties:
+        command_id: { type: string, format: uuid }
+        file: { type: string, format: binary }
+      additionalProperties: false
+    DesignConceptDecisionWire:
+      type: object
+      required: [command_id, business_version, file_version_id, decision]
+      properties:
+        command_id: { type: string, format: uuid }
+        business_version: { type: integer, minimum: 1 }
+        file_version_id: { type: string, format: uuid }
+        decision: { type: string, enum: [approved, revise] }
+      additionalProperties: false
+    DesignConceptHistoryEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [project_id, items, capabilities]
+          properties:
+            project_id: { type: string, format: uuid }
+            items:
+              type: array
+              maxItems: 100
+              items: { $ref: '#/components/schemas/DesignConceptSubmission' }
+            capabilities:
+              type: object
+              required: [can_submit, can_decide]
+              properties:
+                can_submit: { type: boolean }
+                can_decide: { type: boolean }
+              additionalProperties: false
+          additionalProperties: false
+        meta: { $ref: '#/components/schemas/DesignMeta' }
+      additionalProperties: false
+    DesignConceptSubmissionEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/DesignConceptSubmission' }
+        meta: { $ref: '#/components/schemas/DesignMeta' }
+      additionalProperties: false
+    DesignConceptSubmission:
+      type: object
+      required: [id, sequence, file_version_id, business_version, filename, media_type, submitted_by_customer_account_id, submitted_at, state, decision]
+      properties:
+        id: { type: string, format: uuid }
+        sequence: { type: integer, minimum: 1 }
+        file_version_id: { type: string, format: uuid }
+        business_version: { type: integer, minimum: 1 }
+        filename: { type: string, maxLength: 255 }
+        media_type: { type: string, maxLength: 255 }
+        submitted_by_customer_account_id: { type: string, format: uuid }
+        submitted_at: { type: string, format: date-time }
+        state: { type: string, enum: [pending-review, approved, revise] }
+        decision:
+          anyOf:
+          - type: 'null'
+          - type: object
+            required: [id, file_version_id, business_version, decision, decided_by_customer_account_id, decided_at]
+            properties:
+              id: { type: string, format: uuid }
+              file_version_id: { type: string, format: uuid }
+              business_version: { type: integer, minimum: 1 }
+              decision: { type: string, enum: [approved, revise] }
+              decided_by_customer_account_id: { type: string, format: uuid }
+              decided_at: { type: string, format: date-time }
+            additionalProperties: false
+      additionalProperties: false
+    ConfigureDesignProjectConceptGateWire:
+      type: object
+      required: [enabled, expected_settings_version, command_id]
+      properties:
+        enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+        expected_settings_version: { type: integer, minimum: 0 }
+        command_id: { type: string, format: uuid }
+      additionalProperties: false
+    ConfigureDesignProjectDrawingPrefixWire:
+      type: object
+      required: [prefix, expected_settings_version, command_id]
+      properties:
+        prefix:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 64
+          - type: 'null'
+        expected_settings_version: { type: integer, minimum: 0 }
+        command_id: { type: string, format: uuid }
+      additionalProperties: false
+    DesignProjectDrawingPrefixEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/DesignProjectDrawingPrefixState' }
+        meta: { $ref: '#/components/schemas/DesignMeta' }
+      additionalProperties: false
+    DesignProjectDrawingPrefixCommandEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          allOf:
+          - $ref: '#/components/schemas/DesignProjectDrawingPrefixState'
+          - type: object
+            required: [command_id, replayed]
+            properties:
+              command_id: { type: string, format: uuid }
+              replayed: { type: boolean }
+        meta: { $ref: '#/components/schemas/DesignMeta' }
+      additionalProperties: false
+    DesignProjectDrawingPrefixState:
+      type: object
+      required: [project_id, prefix, state, settings_version, business_revision]
+      properties:
+        project_id: { type: string, format: uuid }
+        prefix:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 64
+          - type: 'null'
+        state: { type: string, enum: [unset, configured] }
+        settings_version:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+        business_revision:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+      additionalProperties: false
+    DesignProjectConceptGateEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: '#/components/schemas/DesignProjectConceptGateState'
+        meta:
+          $ref: '#/components/schemas/DesignMeta'
+      additionalProperties: false
+    DesignProjectConceptGateCommandEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          allOf:
+          - $ref: '#/components/schemas/DesignProjectConceptGateState'
+          - type: object
+            required: [command_id, replayed]
+            properties:
+              command_id: { type: string, format: uuid }
+              replayed: { type: boolean }
+        meta:
+          $ref: '#/components/schemas/DesignMeta'
+      additionalProperties: false
+    DesignProjectConceptGateState:
+      type: object
+      required: [project_id, enabled, state, settings_version, business_revision]
+      properties:
+        project_id: { type: string, format: uuid }
+        enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+        state: { type: string, enum: [unset, enabled, disabled] }
+        settings_version:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+        business_revision:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+      additionalProperties: false
+    DesignMeta:
+      type: object
+      required: [correlation_id, data_as_of, source_version]
+      properties:
+        correlation_id: { type: string, format: uuid }
+        data_as_of: { type: string, format: date-time }
+        source_version: { type: integer, minimum: 1 }
+      additionalProperties: false
     RaiseDesignCommentWire:
       type: object
       required: [commandId, classification, text]
@@ -1787,20 +2347,24 @@ components:
       properties:
         data:
           type: object
-          required: [project_id, drawing_id, revisions]
+          required: [project_id, drawing_id, can_submit, revisions]
           properties:
             project_id: *id001
             drawing_id: *id001
+            can_submit: { type: boolean }
             revisions:
               type: array
               items:
                 type: object
-                required: [revision_id, drawing_id, revision_code, status, file_version_id, evidence_uploader_actor_id, evidence_uploaded_at, record_version, business_version, created_at]
+                required: [revision_id, drawing_id, revision_code, status, submission_id, submitted_at, can_raise_comment, file_version_id, evidence_uploader_actor_id, evidence_uploaded_at, record_version, business_version, created_at]
                 properties:
                   revision_id: *id001
                   drawing_id: *id001
                   revision_code: { type: string, minLength: 1, maxLength: 64 }
                   status: { type: string, enum: [awaiting_evidence, draft, submitted, pending-ceo-approval, approved, rejected, frozen] }
+                  submission_id: { type: [string, 'null'], format: uuid }
+                  submitted_at: { type: [string, 'null'], format: date-time }
+                  can_raise_comment: { type: boolean }
                   file_version_id: { type: [string, 'null'], format: uuid }
                   evidence_uploader_actor_id: { type: [string, 'null'], format: uuid }
                   evidence_uploaded_at: { type: [string, 'null'], format: date-time }
@@ -2276,13 +2840,24 @@ components:
           minLength: 1
         receipt:
           type: object
-          required: [status, receivedAt, assignedReviewerCustomerAccountIds]
+          required: [status, receivedAt, reviewSlaDurationSeconds, reviewDueAt, reviewSlaStatus, overdue, assignedReviewerCustomerAccountIds]
           properties:
             status:
               const: under-review
             receivedAt:
               type: string
               format: date-time
+            reviewSlaDurationSeconds:
+              type: [integer, 'null']
+              minimum: 1
+            reviewDueAt:
+              type: [string, 'null']
+              format: date-time
+            reviewSlaStatus:
+              type: string
+              enum: [not-configured, within-sla]
+            overdue:
+              type: [boolean, 'null']
             assignedReviewerCustomerAccountIds:
               type: array
               minItems: 1
@@ -2303,7 +2878,7 @@ components:
               type: array
               items:
                 type: object
-                required: [transmittalId, projectId, issueNumber, status, sentAt, receivedAt, sourceBusinessVersion, coverLetterFileVersionId, includedRevisions]
+                required: [transmittalId, projectId, issueNumber, status, sentAt, receivedAt, reviewSlaDurationSeconds, reviewDueAt, reviewSlaStatus, overdue, sourceBusinessVersion, coverLetterFileVersionId, includedRevisions]
                 properties:
                   transmittalId: *id001
                   projectId: *id001
@@ -2318,6 +2893,17 @@ components:
                   receivedAt:
                     type: string
                     format: date-time
+                  reviewSlaDurationSeconds:
+                    type: [integer, 'null']
+                    minimum: 1
+                  reviewDueAt:
+                    type: [string, 'null']
+                    format: date-time
+                  reviewSlaStatus:
+                    type: string
+                    enum: [not-configured, within-sla, overdue]
+                  overdue:
+                    type: [boolean, 'null']
                   sourceBusinessVersion:
                     type: integer
                     minimum: 1
@@ -2406,6 +2992,36 @@ components:
                         fileVersionId: *id001
                       additionalProperties: false
                 additionalProperties: false
+          additionalProperties: false
+        meta:
+          $ref: '#/components/schemas/DesignRuntimeMeta'
+      additionalProperties: false
+    DesignTransmittalReviewSlaConfigurationEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [projectId, reviewDurationSeconds, state, settingsVersion, configuredByCustomerAccountId, configuredAt, commandId, replayed]
+          properties:
+            projectId: *id001
+            reviewDurationSeconds:
+              type: [integer, 'null']
+              minimum: 1
+              maximum: 4294967295
+            state:
+              type: string
+              enum: [configured, unset]
+            settingsVersion:
+              type: integer
+              minimum: 1
+            configuredByCustomerAccountId: *id001
+            configuredAt:
+              type: string
+              format: date-time
+            commandId: *id001
+            replayed:
+              type: boolean
           additionalProperties: false
         meta:
           $ref: '#/components/schemas/DesignRuntimeMeta'
@@ -2529,7 +3145,7 @@ components:
       properties:
         data:
           type: object
-          required: [ready, missing, freezeRefs, packages, freezeAllowedDisciplines, unfreezeAllowedDisciplines]
+          required: [ready, missing, blockers, freezeRefs, packages, freezeAllowedDisciplines, unfreezeAllowedDisciplines]
           properties:
             ready:
               type: boolean
@@ -2538,6 +3154,40 @@ components:
               items:
                 type: string
                 enum: [architectural, structural, mep, low-current, civil]
+            blockers:
+              type: array
+              description: Current read-only reasons for each discipline listed in missing. Tender publication independently rechecks the same facts at commit.
+              items:
+                type: object
+                required: [discipline, reasons]
+                properties:
+                  discipline:
+                    type: string
+                    enum: [architectural, structural, mep, low-current, civil]
+                  reasons:
+                    type: array
+                    minItems: 1
+                    items:
+                      type: object
+                      required: [type]
+                      properties:
+                        type:
+                          type: string
+                          enum: [package-missing, package-not-frozen, freeze-record-missing, freeze-conditions-blocked, freeze-snapshot-stale]
+                        blockers:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/DesignFreezeBlocker'
+                        frozenSnapshot:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/DesignFrozenRevision'
+                        currentSnapshot:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/DesignFrozenRevision'
+                      additionalProperties: false
+                additionalProperties: false
             freezeRefs:
               type: array
               items:
@@ -2633,6 +3283,17 @@ components:
           type: string
           enum: [open, in-progress, responded, resolved, disputed, closed]
       additionalProperties: false
+    DesignFrozenRevision:
+      type: object
+      required: [drawingId, revisionId, businessVersion, fileVersionId]
+      properties:
+        drawingId: *id001
+        revisionId: *id001
+        businessVersion:
+          type: integer
+          minimum: 1
+        fileVersionId: *id001
+      additionalProperties: false
     ErrorEnvelope:
       type: object
       required:
@@ -2673,6 +3334,18 @@ components:
               - TRANSMITTAL_ALREADY_RECEIVED
               - REVIEWER_NOT_ELIGIBLE
               - COVER_LETTER_NOT_ACCEPTED
+              - CONCEPT_SUBMISSION_NOT_AVAILABLE
+              - CONCEPT_HISTORY_NOT_AVAILABLE
+              - CONCEPT_DECISION_NOT_AVAILABLE
+              - ALREADY_DECIDED
+              - CONCEPT_NOT_AVAILABLE
+              - CONCEPT_FILE_NOT_FOUND
+              - EVIDENCE_UNAVAILABLE
+              - DESIGN_REVISION_NOT_SUBMITTED
+              - DESIGN_REVISION_ALREADY_SUBMITTED
+              - DESIGN_REVISION_NOT_DRAFT
+              - CONCEPT_GATE_UNCONFIGURED
+              - CONCEPT_APPROVAL_REQUIRED
             message:
               type: string
               maxLength: 160

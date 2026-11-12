@@ -99,6 +99,10 @@ final readonly class ReadTenderOpeningWorkspace
         if ($configuration === null) {
             $blockers[] = 'committee-configuration-missing';
         }
+        if ($openingAt !== null && $package['bid_deadline'] !== null
+            && ! CarbonImmutable::parse($openingAt, 'UTC')->utc()->greaterThan(CarbonImmutable::parse($package['bid_deadline'], 'UTC')->utc())) {
+            $blockers[] = 'opening-before-current-bid-deadline';
+        }
         if (! $timeReached) {
             $blockers[] = 'scheduled-time-not-reached';
         }
@@ -109,6 +113,7 @@ final readonly class ReadTenderOpeningWorkspace
 
         return ['status' => 'ready', 'data' => [
             'tender_id' => $tenderId,
+            'project_id' => $package['project_id'],
             'viewer_account_id' => $actor->id,
             'configuration' => $configuration === null ? null : [
                 'id' => $configuration['id'], 'version' => (int) $configuration['business_version'],

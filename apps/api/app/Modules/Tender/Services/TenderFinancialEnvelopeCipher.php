@@ -13,7 +13,14 @@ final readonly class TenderFinancialEnvelopeCipher
 
     private const TAG_LENGTH = 16;
 
-    public function seal(string $plaintext, string $tenderId, string $projectId, string $companyId): EncryptedTenderFinancialEnvelope
+    public function seal(
+        string $plaintext,
+        string $tenderId,
+        string $projectId,
+        string $companyId,
+        string $draftId,
+        string $registrationId,
+    ): EncryptedTenderFinancialEnvelope
     {
         $key = $this->key();
         $nonce = random_bytes(self::NONCE_LENGTH);
@@ -25,7 +32,7 @@ final readonly class TenderFinancialEnvelopeCipher
             OPENSSL_RAW_DATA,
             $nonce,
             $tag,
-            self::associatedData($tenderId, $projectId, $companyId),
+            self::associatedData($tenderId, $projectId, $companyId, $draftId, $registrationId),
             self::TAG_LENGTH,
         );
         if (! is_string($ciphertext) || strlen($tag) !== self::TAG_LENGTH) {
@@ -36,13 +43,21 @@ final readonly class TenderFinancialEnvelopeCipher
     }
 
     /** Reconstructed by a future opening path from the immutable envelope scope columns. */
-    public static function associatedData(string $tenderId, string $projectId, string $companyId): string
+    public static function associatedData(
+        string $tenderId,
+        string $projectId,
+        string $companyId,
+        string $draftId,
+        string $registrationId,
+    ): string
     {
         return json_encode([
-            'purpose' => 'blueprint-authority:tender-financial-envelope:v1',
+            'purpose' => 'blueprint-authority:tender-financial-envelope:v2',
             'tenderPackageId' => $tenderId,
             'projectId' => $projectId,
             'companyId' => $companyId,
+            'draftId' => $draftId,
+            'registrationId' => $registrationId,
         ], JSON_THROW_ON_ERROR);
     }
 

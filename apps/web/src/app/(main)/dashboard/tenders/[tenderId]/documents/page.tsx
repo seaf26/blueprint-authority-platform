@@ -8,9 +8,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import {
   issuedTenderDocuments,
   mySealedTenderBid,
+  myTenderRegistrations,
+  permittedProjectDetails,
   SESSION_COOKIE,
   tenderClarifications,
   tenderCommitteeClarifications,
@@ -18,41 +21,62 @@ import {
 
 import { TenderBidActions } from "./tender-bid-actions";
 import { TenderClarificationAnswer } from "./tender-clarification-answer";
+import { TenderClarificationResponse } from "./tender-clarification-response";
 import { TenderCommitteeClarificationInbox } from "./tender-committee-clarification-inbox";
 import { TenderDocumentActions } from "./tender-document-actions";
+import { TenderIssuedFilePreview } from "./private-file-preview";
 
-export const metadata: Metadata = {
-  title: "Issued Tender documents | Blueprint Authority",
-  description: "Read and download exact file versions issued for your Tender package.",
-};
-
-function formatDate(value: string, locale: "en" | "ar"): string {
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+export async function generateMetadata({ params }: { params: Promise<{ tenderId: string }> }): Promise<Metadata> {
+  const [{ tenderId }, cookieStore] = await Promise.all([params, cookies()]);
+  let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const handle = cookieStore.get(SESSION_COOKIE)?.value;
+  if (handle) {
+    const result = await issuedTenderDocuments(handle, tenderId);
+    if (result.status === "ready") {
+      const project = await permittedProjectDetails(handle, result.package.projectId);
+      if (project.status === "ready") locale = project.project.settings.uiLocale ?? locale;
+    }
+  }
+  const copy = dashboardMessages[locale].issuedDocuments;
+  return { title: copy.pageTitle, description: copy.pageDescription };
 }
 
 export default async function Page({ params }: { params: Promise<{ tenderId: string }> }) {
   const { tenderId } = await params;
   const cookieStore = await cookies();
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
-  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
-  const copy = dashboardMessages[locale].issuedDocuments;
+  let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  let copy = dashboardMessages[locale].issuedDocuments;
   if (!handle) redirect("/auth/v2/login");
-  const [result, bidResult, clarificationResult, committeeResult] = await Promise.all([
+  const [result, bidResult, clarificationResult, committeeResult, registrationResult] = await Promise.all([
     issuedTenderDocuments(handle, tenderId),
     mySealedTenderBid(handle, tenderId),
     tenderClarifications(handle, tenderId),
     tenderCommitteeClarifications(handle, tenderId),
+    myTenderRegistrations(handle),
   ]);
   if (
     result.status === "unauthenticated" ||
     bidResult.status === "unauthenticated" ||
     clarificationResult.status === "unauthenticated" ||
-    committeeResult.status === "unauthenticated"
+    committeeResult.status === "unauthenticated" ||
+    registrationResult.status === "unauthenticated"
   )
     redirect("/auth/v2/login");
+  let timeZone = "UTC";
+  if (result.status === "ready") {
+    const project = await permittedProjectDetails(handle, result.package.projectId);
+    if (project.status === "ready") {
+      locale = project.project.settings.uiLocale ?? locale;
+      timeZone = project.project.settings.timezone ?? "UTC";
+      copy = dashboardMessages[locale].issuedDocuments;
+    }
+  }
+  const packageNumber =
+    registrationResult.status === "ready"
+      ? (registrationResult.registrations.find((registration) => registration.tenderId === tenderId)?.packageNumber ??
+        null)
+      : null;
   let documentError: string = copy.documentFailed;
   let documentErrorCopy: string = copy.documentFailedDescription;
   if (result.status === "denied") documentError = copy.documentDenied;
@@ -62,15 +86,20 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
           <p className="text-muted-foreground text-sm">{copy.intro}</p>
         </div>
-        <Button asChild variant="outline">
-          <Link href="/dashboard/tenders">{copy.myTenders}</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/status`}>{copy.statusOverview}</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/dashboard/tenders">{copy.myTenders}</Link>
+          </Button>
+        </div>
       </div>
 
       {result.status === "ready" ? (
@@ -80,7 +109,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
               {interpolate(copy.packageVersion, { version: result.package.packageBusinessVersion })}
             </Badge>
             <span className="text-muted-foreground text-sm">
-              {interpolate(copy.issued, { date: formatDate(result.package.issuedAt, locale) })}
+              {interpolate(copy.issued, { date: formatProjectDateTime(result.package.issuedAt, locale, timeZone) })}
             </span>
           </div>
           <Card>
@@ -101,30 +130,52 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
                     </p>
                     {document.source ? (
                       <p className="text-muted-foreground text-xs">
-                        {interpolate(copy.revision, {
-                          code: document.source.revisionCode,
-                          id: document.source.revisionId,
-                        })}
+                        {copy.revision}: <bdi dir="ltr">{document.source.revisionCode}</bdi>
+                        {" · "}
+                        <bdi className="break-all" dir="ltr">{document.source.revisionId}</bdi>
                       </p>
                     ) : null}
-                    <p className="text-muted-foreground truncate text-xs">
-                      {interpolate(copy.versionId, { id: document.fileVersionId })}
-                    </p>
+                    {document.kind === "drawings" &&
+                    typeof document.source?.designPackageId === "string" &&
+                    document.source.designPackageId.length > 0 &&
+                    typeof document.source.designPackageVersion === "number" ? (
+                      <p className="text-muted-foreground text-xs">
+                        {copy.designPackageId}: <bdi className="break-all" dir="ltr">{document.source.designPackageId}</bdi>
+                        {" · "}
+                        {copy.designPackageVersion}: <bdi dir="ltr">{document.source.designPackageVersion}</bdi>
+                      </p>
+                    ) : null}
+                    <details className="text-muted-foreground text-xs">
+                      <summary className="w-fit cursor-pointer">{copy.fileReference}</summary>
+                      <code className="mt-1 block break-all" dir="ltr">{interpolate(copy.versionId, { id: document.fileVersionId })}</code>
+                    </details>
                   </div>
-                  <Button asChild size="sm">
-                    <a
-                      href={`/api/tenders/${encodeURIComponent(tenderId)}/documents/${encodeURIComponent(document.fileVersionId)}/download`}
-                    >
-                      {copy.download}
-                    </a>
-                  </Button>
+                  <TenderIssuedFilePreview
+                    copy={copy}
+                    fileLabel={copy[document.kind as keyof typeof copy] ?? document.kind}
+                    fileVersionId={document.fileVersionId}
+                    locale={locale}
+                    tenderId={tenderId}
+                  />
                 </div>
               ))}
             </CardContent>
           </Card>
-          <TenderDocumentActions tenderId={tenderId} packageData={result.package} />
+          <TenderDocumentActions
+            copy={copy}
+            locale={locale}
+            packageNumber={packageNumber}
+            tenderId={tenderId}
+            packageData={result.package}
+          />
           {committeeResult.status === "ready" ? (
-            <TenderCommitteeClarificationInbox tenderId={tenderId} requests={committeeResult.requests} />
+            <TenderCommitteeClarificationInbox
+              locale={locale}
+              requests={committeeResult.requests}
+              serverTime={committeeResult.serverTime}
+              tenderId={tenderId}
+              timeZone={timeZone}
+            />
           ) : null}
           {clarificationResult.status === "ready" ? (
             <Card>
@@ -140,23 +191,23 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
                 {clarificationResult.inbox.clarifications.length ? (
                   clarificationResult.inbox.clarifications.map((item) => (
                     <div key={item.id} className="space-y-1 rounded-md border p-3 text-sm">
-                      <p className="font-medium">{item.questionText}</p>
+                        <p className="font-medium" dir="auto">{item.questionText}</p>
                       <p className="text-muted-foreground">
-                        {interpolate(copy.asked, { status: item.status, date: formatDate(item.askedAt, locale) })}
+                        {interpolate(copy.asked, { status: item.status, date: formatProjectDateTime(item.askedAt, locale, timeZone) })}
                       </p>
                       <p className="text-muted-foreground text-xs">
                         {interpolate(copy.exactVersion, { id: item.sourceFileVersionId })}
                       </p>
                       {item.response ? (
-                        <p className="text-muted-foreground">
-                          {interpolate(copy.officialResponse, {
-                            status: item.response.status,
-                            answer: item.response.answerText,
-                          })}
-                        </p>
+                        <TenderClarificationResponse
+                          answeredAtLabel={formatProjectDateTime(item.response.answeredAt, locale, timeZone)}
+                          copy={copy}
+                          locale={locale}
+                          response={item.response}
+                        />
                       ) : null}
                       {clarificationResult.inbox.viewerRole === "project-director" ? (
-                        <TenderClarificationAnswer tenderId={tenderId} item={item} />
+                        <TenderClarificationAnswer tenderId={tenderId} item={item} locale={locale} />
                       ) : null}
                     </div>
                   ))
@@ -170,7 +221,24 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
             </Card>
           ) : null}
           {bidResult.status === "ready" ? (
-            <TenderBidActions tenderId={tenderId} initialBid={bidResult.bid} locale={locale} />
+            <TenderBidActions
+              tenderId={tenderId}
+              initialBid={bidResult.bid}
+              locale={locale}
+              timeZone={timeZone}
+              previewCopy={{
+                closePreview: copy.closePreview,
+                download: copy.download,
+                previewFailed: copy.previewFailed,
+                previewFile: copy.previewFile,
+                previewLoading: copy.previewLoading,
+                previewTitle: copy.previewTitle,
+                previewUnsupported: copy.previewUnsupported,
+              }}
+              outstandingAddenda={result.package.addenda
+                .filter((addendum) => !addendum.acknowledged)
+                .map((addendum) => addendum.number)}
+            />
           ) : (
             <Card>
               <CardHeader>

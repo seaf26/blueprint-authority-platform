@@ -1,5 +1,30 @@
 # Site fresh verification and integration handoff
 
+## 2026-11-09 manual NCR deadline revision path (coding checkpoint; unverified)
+
+- Added a dedicated contract-scoped deadline-change command for open manual NCRs. A current `site.ncr.deadline.change` grant is required for Owner administrator/CEO/Project Manager or appointed Resident Engineer; the permission is not seeded by default.
+- Each change appends an immutable revision with previous/new deadline, actor, role, reason, and time; advances the NCR version; and records audit/outbox history. The original `site_manual_ncrs.deadline_at` remains unchanged. Contractor responses are compared with the latest deadline at submission, and candidate history resolves the deadline effective at each response time.
+- The Site UI shows original/current deadlines and revision reasons, and exposes the change form only when the API reports the capability. Penalty calculations and financial effects remain unavailable.
+- Source regressions were added for authorized/denied change, stale-version rejection, original-deadline immutability, audit/outbox creation, response-time history, BFF/CSRF path, and EN/AR presentation. Tests, OpenAPI validation, static analysis, typecheck, build, and browser walkthrough have not been run; include this slice in the coordinated bulk verification.
+
+## 2026-11-09 Site inbox system-title localization and authored-title safety (coding checkpoint; unverified)
+
+- Fixed API-generated notices now persist an allow-listed `systemNoticeCode`, which the active Site command-center maps to English/Arabic display copy. The code is accepted only with its canonical fixed producer title and is carried through the Site inbox API, BFF, and stream payload.
+- Authored inspection, RFI, drawing, NCR, and meeting titles persist with a null code and remain unchanged inside `bdi` with automatic direction, including when an authored title exactly equals a system title. Notification targets, source binding, inbox scope, and mutation behavior are unchanged.
+- Focused source regressions cover code projection, the complete fixed-title map, both locale dictionaries, and exact-title collision fallback. No tests, checks, browser review, or delivery action was run in this checkpoint.
+
+## 2026-11-09 reassignment notification state and appointment binding (coding checkpoint; unverified)
+
+- Reassignment notices authorize `site.ir.claim` against the live `claimed` state, rather than the generic submitted-state mapping.
+- The recipient's active execution appointment must equal both the reassignment and current claim appointment IDs; replacement appointments suppress the stale notice.
+- Focused regression covers submitted-only denial, claimed-only allowance, and appointment replacement suppression. No automated verification was run in this checkpoint.
+
+## 2026-11-09 manual NCR response notice source binding (coding checkpoint; unverified)
+
+- The existing direct notice to the exact Resident Engineer who raised a manual NCR is now bound to the immutable Contractor response (`site.manual-ncr-response`, response ID and business version). Inbox reads re-resolve the response, its current manual NCR, exact Contract/project/version, original issuer, Resident Engineer role, execution appointment, discipline grant, and current open lifecycle state.
+- A stale source version, a response superseded by a later response, or a response already consumed by a Consultant decision is concealed rather than displayed. The notification stores only the existing static title and safe target; response text, evidence, deadline and payment facts remain out.
+- `SiteRfiTest` now has source regressions for the exact tuple, visible current notice, source-version suppression, and suppression after `further-instructions`. No tests, checks, validators, build, browser review, or delivery relay were run; bulk verification and owner review remain pending.
+
 ## SITE-EVIDENCE-AND-DRAWING-HISTORY-01 — evidence previews and Contractor drawing history (2026-11-02; local)
 
 - Extended SiteEvidencePreview to RFI question/answer attachments, daily-report photos, and completed meeting-action evidence using existing protected BFF routes only. No new file-download route was created.
@@ -109,22 +134,22 @@ At this earlier checkpoint, `GET /site/inspection-requests/{inspectionRequestId}
 
 | Story | Individual AC → assertion or gap | Task / gate |
 | --- | --- | --- |
-| BA-E01 | AC1 **P** `SITE-IR-SUBMIT` checks contract, work item, grid, activity, discipline, submitter, handover, field drawing and event; sequential IR number and server-issued submission record are absent. AC2 **C** required fields and exact drawing contract/revision/evidence corruption tests deny. AC3 **P** scoped Contractor inspection history is implemented and links to scoped detail; complete correction-chain history remains unverified. AC4 **P** Contractor request form submits to the open queue and an eligible Consultant can claim; the queue shows the stored deadline or “Deadline not configured,” while runtime deadline configuration remains absent. | E-01; G3 |
-| BA-E02 | AC1 **P** a scoped `site.ir.claim` checks open submitted state, active Consultant execution grant, appointment, discipline and predecessor release; MySQL first-claim serialization is implemented, but inspector notification is absent. AC2 **C** `checkSla` counts continuous hours, including overnight, and only Owner-verified pinned outage time; corrupt verifier/duration/deadline tests deny. AC3 **P** Consultant open-task queue is FIFO by stored submission time, claim action exists, and the UI displays stored submission/deadline facts; configured remaining-time priority is absent. AC4 **C** wrong grant, company, appointment, discipline, existing claim or unreleased predecessor denies claim/grade. | E-01; G3 |
-| BA-E03 | AC1 **C** `GradeDecision` binds IR, inspector, inspection time, exact drawing, linked Consultant-owned inspection photo and missing-location warning. AC2 **C** A permits no reason; B/C/D require one. AC3 **C** distinct immutable grade ref and same-target completed-command denial; no grade-edit command. AC4 **G** Contractor/Owner notification delivery is absent. | E-02 |
-| BA-E04 | AC1 **P** `SITE-GRADE-A` publishes accepted decision, guarded IR state change and verified-quantity refs; recipient delivery is not implemented. AC2 **P** exact operative and quantity refs are exposed for IPC consumption; IPC selection is outside this slice. AC3 **G** consumed balance and duplicate claim rejection are not modeled. AC4 **C** grade result has no payment/certification effect or field; external transfer remains separate. | E-02; G4, F-01 consumer |
+| BA-E01 | AC1 **P** `SITE-IR-SUBMIT` checks contract, work item, grid, activity, discipline, submitter, handover, field drawing and event. A nullable immutable integer sequence per exact Contract is now allocated under the Contract lock for new submissions and Grade C correction IRs; exact replay retains the stored number. API/Web regression sources are added but deferred to bulk verification. AC2 **C** required fields and exact drawing contract/revision/evidence corruption tests deny. AC3 **P** scoped Contractor inspection history links to detail, exposes persisted numbers, and projects the authorized correction chain with exact decision, quantity and evidence references; API/Web source coverage exists, with runtime verification deferred. AC4 **P** Contractor form returns the server-issued number and an eligible Consultant queue shows it; stored deadline remains visible or “Deadline not configured,” while broader E-01 acceptance remains open. | E-01; G3 |
+| BA-E02 | AC1 **P** a scoped `site.ir.claim` checks open submitted state, active Consultant execution grant, appointment, discipline and predecessor release; submission now stores one in-app `assigned` notification for each eligible appointed Site Engineer, linking the exact inspection and rechecking current authority on inbox reads. Regression sources cover discipline filtering, exact scope, idempotent replay, revoked-grant visibility and rollback cleanup; no checks have been run in this coding batch. AC2 **C** `checkSla` counts continuous hours, including overnight, and only Owner-verified pinned outage time; corrupt verifier/duration/deadline tests deny. AC3 **P** Consultant open-task queue preserves FIFO server order by default and now offers a per-session “Soonest deadline” view, using adjusted deadline then submitted time/ID; missing deadlines sort last. This is a local display choice only and does not implement a Contract-configured priority policy. AC4 **C** wrong grant, company, appointment, discipline, existing claim or unreleased predecessor denies claim/grade. | E-01; G3 |
+| BA-E03 | AC1 **C** `GradeDecision` binds IR, inspector, inspection time, exact drawing, linked Consultant-owned inspection photo and missing-location warning. AC2 **C** A permits no reason; B/C/D require one. AC3 **C** distinct immutable grade ref and same-target completed-command denial; no grade-edit command. AC4 **P** the submitting Contractor receives the existing exact-decision notice; the currently designated Owner Project Manager receives a generic in-app outcome notice for Grade A/B/C only when the current handover and exact-Contract `site.ncr.read` grant remain valid. Owner inbox reads revalidate the exact decision, resulting IR state, Contract, handover designation and current grant. Grade D already uses its designated-party notification path. Runtime and bilingual UI checks are deferred; external delivery remains absent. | E-02 |
+| BA-E04 | AC1 **P** `SITE-GRADE-A` publishes accepted decision, guarded IR state change and verified-quantity refs; it records a source-bound internal in-app notice for the exact submitting Contractor account and a generic outcome notice for the current designated Owner Project Manager when current Contract-scoped `site.ncr.read` authority exists. Inbox reads recheck the exact accepted IR, decision, Contract, handover designation, recipient and current grant. Other recipients and external delivery are not enabled. AC2 **P** exact operative and quantity refs are exposed for IPC consumption; IPC selection is outside this slice. AC3 **G** consumed balance and duplicate claim rejection are not modeled. AC4 **C** grade result has no payment/certification effect or field; external transfer remains separate. | E-02; G4, F-01 consumer |
 | BA-E05 | AC1 **P** `SITE-GRADE-B` has accepted-with-conditions outcome, reason, open condition and responsible company; linked later closure evidence is absent. AC2 **P** warning is retained; actual follow-on work action is absent. AC3 **P** result exposes accepted quantity and warning; IPC/QS logged warning and certification path are absent. AC4 **G** B-condition closure authority and command are unresolved. | E-02; G4 |
-| BA-E06 | AC1 **C** `SITE-GRADE-C` records failed decision and guarded state change, original reason and `correctionIrRef` whose predecessor is the original IR; no quantity. AC2 **P** C has no quantity; later corrected A/B inspection path is not executed. AC3 **C** C cannot link or emit an automatic NCR. AC4 **G** linked follow-up resubmission/grade sequence is absent. | E-03; G4 |
-| BA-E07 | AC1 **P** D decision links one origin-matched NCR with severity, redo action, responsible company and deadline; creation transaction is absent. AC2 **G** RE/Contractor/Owner notifications are absent; D is excluded from accepted quantity. AC3 **G** linked new IR after redo is absent. AC4 **P** immutable D decision, evidence and one historical retry are retained; full history read is absent. | E-03; G4 |
-| BA-E08 | AC1 **P** `inspectionClocks` derive original/adjusted due and overdue state; notification events/delivery are absent. AC2 **P** four continuous-hour RE window is derived; RE grade/reassign action is absent. AC3 **P** one immutable consultant-attributed `breachRef` follows window expiry; notification event is absent. AC4 **G** cumulative reporting after later grade is absent. | E-01; P-02 |
-| BA-E09 | AC1 **P** independently originated manual NCR fact retains location, description, severity, action, deadline and pinned evidence; RE raise command is absent. AC2 **G** scoped NCR read/status-age view is absent. AC3 **G** threshold dashboard alert is absent. AC4 **P** original manual NCR and linked response are distinct refs; no correction-command sequence. | E-04 |
-| BA-E10 | AC1 **P** `NcrResponse` binds Contractor Site Manager, action, done/submitted times, evidence and late flag; response command is absent. AC2 **P** `SITE-NCR-CLOSE` requires current consultant grant, closeable state, exact response/evidence and reason; further-instructions branch is absent. AC3 **C** closure result cannot publish accepted quantity; inspection-required D remains uncloseable without later eligible IR. AC4 **G** Grade D new-IR-A → closeable sequence is absent. | E-04 |
+| BA-E06 | AC1 **C** `SITE-GRADE-C` records failed decision and guarded state change, original reason and `correctionIrRef` whose predecessor is the original IR; no quantity. AC2 **P** the existing `test_grade_c_follow_up_requires_its_own_accepted_grade_before_it_can_supply_payment_quantity` source covers C → distinct linked correction IR → Contractor evidence/resubmission → separate Grade A and accepted quantity; runtime result is deferred. AC3 **C** C cannot link or emit an automatic NCR. AC4 **P** the same source covers the linked follow-up and separate accepted grade; no runtime result claimed. | E-03; G4 |
+| BA-E07 | AC1 **P** D decision and origin-matched NCR are persisted atomically with severity/redo facts; runtime lifecycle evidence remains incomplete. AC2 **P** a Grade D transition writes source-bound internal in-app intents for the exact signed-handover RE, Contractor and Owner designees only when each retains its exact `site.ncr.read` authority; the grading Site Engineer remains decision attribution. Materialization/read rechecks the full source, scope, role and appointment chain. External delivery and full acceptance remain incomplete; D is excluded from accepted quantity. AC3 **P** `test_contractor_site_manager_can_append_an_exact_evidence_response_to_a_grade_d_ncr` covers a new IR explicitly linked to the Grade D NCR, denial of closure while the redo is merely submitted, a separate exact Grade A decision, and closure linked to its accepted quantity; implementation and test source exist, but execution remains deferred to the bulk pass. AC4 **P** immutable D decision/evidence and one retry are retained; the authorized inspection detail projects all ordered Contractor responses and Consultant decisions with exact response links and versioned evidence IDs. API/Web regression sources are present; execution remains deferred to the bulk pass. | E-03; G4 |
+| BA-E08 | AC1 **P** `inspectionClocks` derive original/adjusted due and overdue state; the scheduled scanner materializes current-grant-scoped overdue notices for open inspection and NCR owners, but runtime/scheduler evidence remains deferred. AC2 **P** the four continuous-hour RE response window is derived; `site.ir.reassign` transfers a claimed IR to another currently appointed Engineer and starts that replacement's fresh four-hour response window while retaining the inspection's original due facts; runtime checks are deferred. AC3 **P** one immutable consultant-attributed `breachRef` follows window expiry and now creates a source-bound in-app notice for the current responsible RE, or current eligible RE claim candidates when the IR remains unclaimed; inbox reads recheck the exact breach, current appointment, assignment and grant. The stable notice code is included in the Site OpenAPI enum and strict web inbox parser, with EN/AR display copy. Regression sources were added but not run. AC4 **P** the Owner exact-Contract read history keeps each immutable breach visible after a later exact-IR A/B/C/D grade, with decision time; API/Web regressions and bilingual browser review remain queued for bulk verification. | E-01; P-02 |
+| BA-E09 | AC1 **P** the independent manual NCR command persists location, description, severity, corrective action, deadline and exact pinned evidence; runtime checks remain deferred. AC2 **P** authorized Contract-scoped NCR list/detail projects current state and age facts; runtime checks remain deferred. AC3 **P** a Project-scoped immutable configuration now stores exact manual-NCR severity labels and an alert count threshold together; both remain unset by default, and the dashboard emits the linked alert only after an Owner configures both. Regression sources exist but have not run. AC4 **P** the independent NCR and Contractor response use separate immutable refs; an appointed RE raise command is implemented in `RaiseManualSiteNcr` and covered by the unrun `test_resident_engineer_can_raise_an_independent_manual_ncr_with_exact_evidence_and_idempotency` source. A manual-NCR follow-up inspection/correction sequence remains absent and depends on the unresolved rule identifying which corrective actions require reinspection. | E-04 |
+| BA-E10 | AC1 **P** `NcrResponse` binds the Contractor Site Manager, action, completion/submission times, exact evidence and late flag; response remains separate from decision. AC2 **P** Consultant `further-instructions` leaves the NCR open; reasoned closure is a separate decision against the latest exact response. AC3 **P** manual and Grade D NCR closure cannot publish accepted quantity; Grade D closure references an already accepted Grade A redo quantity and creates no quantity/payment record. AC4 **P** Grade D response → linked redo IR → Grade A → explicit closure is implemented; API regression source covers denial before acceptance and closure after it. Runtime checks remain deferred. | E-04 |
 | BA-E11 | AC1–AC4 **P** immutable Contractor question, scoped Document Controller routing, appointed Design answer against the exact approved revision, private exact-version attachments/history, and explicit answer-linked new IR are implemented; notification delivery, live browser acceptance, and Owner acceptance remain open. No RFI result grants inspection or payment acceptance. | E-05 |
-| BA-E12 | AC1–AC4 **P** server-authored complete reports, retained incomplete drafts, exact photo pins, scoped Owner/Consultant reads, and linked immutable corrections are implemented and regression-tested; Contractor history scope and live browser/Owner acceptance remain open. Reports do not grant inspection or payment acceptance. | E-05 |
+| BA-E12 | AC1–AC4 **P** server-authored complete reports, retained incomplete drafts, exact photo pins, scoped Owner/Consultant reads, and linked immutable corrections are implemented and regression-tested. A local Contractor read slice now scopes issued list/detail/photo reads to the awarded company and exact current grant; its new MySQL regression sources are not run yet. Live browser/Owner acceptance remains open. Reports do not grant inspection or payment acceptance. | E-05 |
 | BA-E13 | AC1–AC4 **P** immutable issued minutes and linked follow-ups, scoped history, assigned action completion with exact evidence, and MySQL concurrency control are implemented and regression-tested; live browser/Owner acceptance remains open. Stored signature facts have no legal-signature effect. | E-05 |
-| BA-E14 | AC1 **P** `GradeDispute` links original C decision, reason, evidence, Contractor Site Manager and time; submit command absent. AC2 **G** RE decision/rationale/notification is not modeled. AC3 **G** Owner escalation/final decision is not modeled. AC4 **P** original grade remains immutable; operative dispute outcome is deliberately unresolved. | E-06 |
-| BA-E15 | AC1 **G** cross-contractor overlap detection/flag absent. AC2 **G** coordinator decision and release-authority record absent. AC3 **G** other-contractor private-record projection absent. AC4 **P** unreleased dependent assignment/grade deny; an exact predecessor A decision permits a separately assigned dependent IR's own grade and quantity. General assignment authority remains fail-closed. | E-06 |
-| BA-E17 | AC1 **C** C decision requires the not-ready reason and has failed/nonpayable outcome. AC2 **C** correction IR links original and C alone creates no NCR. AC3 **P** `PrematureIrHistory` links exact C decision/reason without a deduction field; performance calculation absent. AC4 **G** later follow-up grade not executed. | E-03 |
+| BA-E14 | AC1 **C** immutable `GradeDispute` receipt binds original C/D decision, reason, exact evidence, submitting Contractor Site Manager, and submission time; current intake and receipt regressions cover C/D. AC2 **P** appointed RE can append a reasoned uphold/overturn decision against the exact original decision and pinned evidence; a source-bound in-app notice is recorded. AC3 **P** Contractor escalation is required after RE uphold; Owner CEO appends a reasoned final decision linked to that exact escalation and now records a generic in-app notice for the submitting Contractor. AC4 **P** original C/D grade remains unchanged; an overturn is a new operative dispute-action reference and creates no accepted quantity. The authorized history read now projects both the original and current operative decision reference; the EN/AR timeline displays the exact operative reference. API lifecycle source and EN/AR action/history UI exist. Regression sources cover Grade D RE adjudication, exact Owner-final notice visibility, retention of the original reference after an upheld RE review, exact Owner-overturn operative reference, and suppression after source-version corruption or Contractor grant revocation; they are unrun. Full current-source bulk verification and browser acceptance remain pending. | E-06 |
+| BA-E15 | AC1 **P** immutable Contractor-proposed inclusive windows now feed a cross-Contract overlap projection requiring current Active/Site-available Contracts, exact completed handovers, open IR states, same exact location, distinct awarded Contractor companies, intersecting windows, and current RE appointments on both Contracts. AC2 **P** the Owner CEO release record remains immutable and pinned to the exact dependent child; a distinct append-only RE sequence/joint-inspection/release-condition record now binds both exact overlap references and separate Contractor instructions. AC3 **P** the project RE workspace lists only coordination facts and never projects another Contractor's evidence or bid content; Contractor history returns only the addressed company's own instruction. AC4 **P** the existing exact-child release gate still blocks correction evidence, resubmission, claim, reassignment and grading until release; once released, guarded successors of that exact child may proceed. Matcher and private-projection regression sources are added, but no runtime verification or bilingual browser walkthrough has run. The coordination record itself does not release the child, change assignment/grade/SLA, or affect payment. | E-06 |
+| BA-E17 | AC1 **C** C decision requires the not-ready reason and has failed/nonpayable outcome. AC2 **C** correction IR links original and C alone creates no NCR. AC3 **P** `PrematureIrHistory` links exact C decision/reason without a deduction field; performance calculation absent. AC4 **P** the existing correction-lineage source covers later resubmission and Grade A acceptance on the linked follow-up IR; runtime result is deferred. | E-03 |
 | G3 | **C** active exact contract revision, separate Owner/Contractor/Consultant companies, current appointment, same-version three-party completed handover, eligible field drawing and grant permit submission with programme baseline `pending`; missing/wrong variants deny. | M-05 → E-01 |
 | G4 | **P** A/B have separate verified-quantity and operative-decision refs, B condition stays visible, C/D have no quantity; consumed-balance duplicate prevention remains F-01. | E-02/E-03 → F-01 |
 
@@ -396,7 +421,7 @@ This is local implementation evidence only. It does not mark `SITE-DRAWING-COMMA
 - `apps/api/.env.testing` and `phpunit.xml` configure `DB_CONNECTION=mysql`. `./vendor/bin/phpunit tests/Feature/Site/SiteRfiTest.php --filter=manual_ncr` passed (`2 tests / 42 assertions`); full `./vendor/bin/phpunit tests/Feature/Site/SiteRfiTest.php` passed (`23 tests / 146 assertions`).
 - From `apps/web/`: `node --test scripts/site-dashboard-routes.test.mjs` passed (`14/14`); `npm run typecheck` passed. Biome check on the four touched dashboard files passed with no errors; it reports three nested-ternary warnings. Site contract checks passed (`31/31`), `node scripts/validate-site.mjs` passed, and Redocly lint passed for `openapi/phases/site.yaml` (Node 20 emitted an end-of-life notice only).
 - Targeted PHPStan on `app/Modules/Site` passed with 0 errors; Pint passed on the touched PHP files; `git diff --check` passed. These are local checks, not hosted CI or independent verifier acceptance.
-- **Still open:** BA-E09 critical-NCR threshold alert has no approved persisted configuration source; BA-E10 linked follow-up inspection and Grade D redo-IR-A closeability are not implemented in this manual-NCR flow; exact-version evidence is counted in the dashboard but not yet viewable/downloadable there; full BA-E09/E10 story acceptance, owner review, and aggregate Site acceptance remain open. No story/task was marked Done. No commit, push, merge, deploy, provider action, or real payment occurred.
+- **Still open:** BA-E09 now has a Project-scoped configurable critical-NCR alert rule with both severity labels and threshold unset by default; its behavior remains unverified in the coordinated bulk pass. BA-E10 linked follow-up inspection policy and Grade D redo-IR-A closeability remain open in this manual-NCR flow; exact-version evidence is counted in the earlier dashboard slice but its full source/preview acceptance remains open. Full BA-E09/E10 story acceptance, owner review, and aggregate Site acceptance remain open. No story/task was marked Done. No commit, push, merge, deploy, provider action, or real payment occurred.
 
 ## 2026-10-27 manual NCR private evidence delivery checkpoint (local evidence; not owner-accepted)
 
@@ -523,3 +548,217 @@ This is local implementation evidence only. It does not mark `SITE-DRAWING-COMMA
 - **E-04 payment boundary:** the manual NCR response-and-closure path was verified to leave `SiteAcceptedQuantityForPaymentReader` empty (1 / 49 assertions), with independent review. This does not verify an end-to-end payment claim.
 - Targeted PHP Pint and PHPStan (0 errors), Site dashboard route/RFI navigation tests (23/23 on Node 22), TypeScript, targeted Biome, and `git diff --check` passed. The broader API suite is being run serially separately; no production build is claimed here.
 - These are focused regressions only. PL-02, PL-03, E-04 and W-05 remain open for their broader criteria and Owner acceptance; no task status changed and no signature, payment or Site activation was created.
+
+## E-04 Owner NCR read and Grade D redo verification — 2026-11-05 (Review; no status change)
+
+- Current checkout: `codex/site-grade-d-arabic` at `5470a1ddabdfa7f816a6e1d375bc1f9bcc1df6c3`; synthetic MySQL test database `blueprint_authority_platform_test` (MySQL 8.0.33).
+- Added exact Owner-project-manager read assertions to the manual NCR lifecycle test. With `site.ncr.read` scoped to the exact Contract, the Owner sees exactly one NCR with its record reference, open state, severity, age, deadline, and responsible Contractor company. The regression keeps the Contractor actor for the subsequent response path.
+- `php artisan test tests/Feature/Site/SiteRfiTest.php --filter=test_resident_engineer_can_raise_an_independent_manual_ncr_with_exact_evidence_and_idempotency` — **1 test / 57 assertions passed**.
+- `php artisan test tests/Feature/Contracts/ExecutionAppointmentLookupTest.php --filter=test_contractor_site_manager_can_append_an_exact_evidence_response_to_a_grade_d_ncr` — **1 test / 129 assertions passed**. It covers exact Grade D response evidence, further instructions, a second Contractor response, linked redo inspection, Grade A, and closure; the NCR cannot close before the linked inspection is accepted.
+- A fresh independent verifier reran both commands serially on the same MySQL test database and passed. It added an exact one-item assertion to ensure an unexpected extra NCR cannot pass the Owner read check. `git diff --check` passed for both test files.
+- **Still open:** BA-E09 now has a persisted Project-scoped configurable severity/count rule that remains unset until an Owner configures it; its full lifecycle and verification remain open. BA-E10 manual-NCR follow-up inspection policy and full Grade D redo closeability remain open. E-04 remains Review pending its E-03/PL-06 dependencies, full acceptance, and Owner review. No product authorization, payment rule, payment source, or task status changed.
+
+## E-05 current-checkout bilingual Web verification — 2026-11-05 (Review; no status change)
+
+- Current checkout: `codex/site-grade-d-arabic` at `5470a1ddabdfa7f816a6e1d375bc1f9bcc1df6c3`. The E-05 Notion record already contains a fresh independent serial MySQL result for six focused API tests / 78 assertions on this revision.
+- Under Herd Node.js `v22.23.4`, `node --test scripts/site-period-report.test.mjs scripts/site-rfi-answer-navigation.test.mjs` passed **7/7**, including English/Arabic RFI-history dates and links to matching items, report-period coverage, source-unavailable states, stale-request protection, and the localized print view.
+- `npm run typecheck` passed. `npm run lint` exited successfully on 527 files with no errors; it reported 9 warnings and 606 informational diagnostics, including Tailwind class-order suggestions.
+- No production build was run: only 585 MiB was free on the workspace volume. No authenticated browser walkthrough was run because the Mac remained locked. E-05 stays Review pending M-01/PL-05/PL-06 and Owner acceptance; full browser acceptance remains open. No workflow, authority, payment, or task status changed.
+
+## E-02 Grade A/B current-worktree retest — 2026-11-05 (Review)
+
+- Current checkout: `codex/site-grade-d-arabic`; tests ran serially against the isolated `blueprint_authority_platform_test` MySQL database.
+- `SiteGradeAcceptedQuantityIpcJourneyTest.php` passed **1 test / 99 assertions**; the direct Grade A and Grade B acceptance/immutability checks in `ExecutionAppointmentLookupTest.php` passed **2 / 35**; the QS/RE open-condition visibility and non-blocking certification check passed **1 / 10**. Total: **4 tests / 144 assertions**.
+- With Herd Node.js 22, three targeted dashboard-data checks passed for Contractor inspection detail, IPC claim options, and QS queue/certification projections. Grade B’s accepted condition remains visible in the exact records and does not block IPC inclusion or QS/RE certification.
+- E-02 remains Review: E-01 is Unverified, PL-06 is In progress, and Owner acceptance is pending. Grade B condition-closure authority/evidence and notification policy remain separate unresolved decisions. This was a verification-only checkpoint; no Site workflow or task status changed.
+
+## E-01 verified outage clock regression verification — 2026-11-05 (local evidence; Owner review pending)
+
+- Current checkout: `codex/site-grade-d-arabic`, shared dirty worktree; tests used synthetic fixtures and the existing MySQL integration environment. No task status changed.
+- Expanded the existing `ExecutionAppointmentLookupTest` coverage for non-Owner denial, Owner grants scoped to another Contract, wrong permission, exact replay, changed-payload retry conflict, audit/outbox/receipt persistence, immutable outage rows, unchanged inspection `due_at`, and outbox-failure rollback. The overlap case unions 60 and 30 minute windows into 75 minutes; it verifies no overdue notification at 11:44 and one after the adjusted 11:45 deadline.
+- Serial Herd MySQL checks: `herd php artisan test tests/Feature/Contracts/ExecutionAppointmentLookupTest.php --filter=test_site_outage_verification_denies_non_owner_and_owner_with_wrong_contract_grant` — **1 test / 7 assertions passed**; `herd php artisan test tests/Feature/Contracts/ExecutionAppointmentLookupTest.php --filter=test_owner_verified_overlapping_outages_extend_only_the_adjusted_inspection_clock` — **1 / 18 passed**; `herd php artisan test tests/Feature/Contracts/ExecutionAppointmentLookupTest.php --filter=test_site_outage_verification_rolls_back_when_outbox_persistence_fails` — **1 / 5 passed**.
+- `node --test scripts/validate-api-route-openapi-coverage.test.mjs` — **7/7 passed**. `npm run lint:openapi` — all 9 documents validated with existing warnings. The Laravel route list resolves the authenticated outage POST route.
+- `npm run validate` continues to fail on pre-existing PL-01 accepted-artifact pin mismatches (EV-TENDER, EV-CONTRACTS and EV-SITE); route/OpenAPI coverage reports no E-01 gap after the aggregate pointer was added. No accepted PL-01 pin files were changed in this pass.
+- Web regression: `npm run typecheck` passed; `node --test scripts/dashboard-data.test.mjs scripts/site-command-center.test.mjs` — **127/127 passed**. `git diff --check` passed.
+- `herd php artisan pint --test tests/Feature/Contracts/ExecutionAppointmentLookupTest.php` is not a defined Artisan command. `herd php vendor/bin/pint --test tests/Feature/Contracts/ExecutionAppointmentLookupTest.php` reports `fully_qualified_strict_types` and `ordered_imports`; no broad formatting was applied to this shared, already-dirty file. Targeted PHPStan initially found one strict null comparison in the E-01 clock helper, which was corrected to an `isset` guard. The final targeted PHPStan run reports four remaining diagnostics in pre-existing test code (nullsafe access, misplaced PHPDoc, always-true assertion, and untyped helper array); it reports none in the E-01 services.
+- **Limit at this 2026-11-05 checkpoint:** there was no Owner UI secure upload flow for an original `system-outage` FileVersion. The verify API accepts only the server-resolved exact FileVersion pin. A later local implementation adds the Owner upload/verify form; current project-timezone handling is tracked in [spec 217](../217-site-outage-project-timezone/spec.md) and remains unverified until the coordinated bulk pass. E-01 remains open; this entry does not mark any task complete.
+
+## E-01 Owner outage-evidence upload — independent verification (2026-11-05 17:00 UTC)
+
+- Current checkout: `codex/site-grade-d-arabic` at `5470a1ddabdfa7f816a6e1d375bc1f9bcc1df6c3`. The worktree contains unrelated local changes and `tmp/`; they were preserved. No commit, push, migration, deployment, or Notion update was performed by the verifier.
+- The Owner upload and existing verification paths derive Owner, company, project, and Contract scope server-side. The upload creates a private original FileVersion tied to the exact proposed outage; replay checks current authorization and rejects changed bytes. Upload alone does not adjust inspection deadlines. Both API routes are present, and the BFF enforces trusted-origin and CSRF checks.
+- Fresh serial MySQL tests passed: upload/replay/verify (**1 test / 19 assertions**) and Owner-grant/Contract denial (**1 / 4**). `node --test scripts/site-outage-evidence.test.mjs` passed **5/5**; Node 24 `npm run typecheck` passed; targeted Biome passed with one warning in the already-dirty dashboard adapter; route/OpenAPI test passed **7/7**; OpenAPI lint validated all nine documents; both Laravel route-list checks found the routes; `git diff --check` passed.
+- The verifier fixed one formatting issue on the outage deadline parser line; no behavior defect was confirmed. Repository-wide `npm run validate` still fails on PL-01 accepted-artifact and operation-reference mismatches for EV-TENDER, EV-CONTRACTS, and EV-SITE. Accepted pins remain untouched.
+- No production build or browser walkthrough of the upload form was run. E-01 remains In progress: the four-hour RE window, breach identity/notices, upstream contract/handover/drawing dependencies, and Owner review remain open. No signature, financial opening, payment, live email, or production action occurred.
+
+## E-01 overdue notice and breach identity — 2026-11-05 20:10 UTC (partial; Owner review pending)
+
+- The overdue scan now considers only current-version submitted or claimed IRs with a configured due time and the exact current handover. After the outage-adjusted due time, it records the existing Contractor notice for an unclaimed IR and an in-app Consultant notice only for the current execution appointment and exact-discipline `site.ir.claim` authority. A claimed IR targets only its current claim holder, after current authority checks.
+- The four-hour response interval is continuous from the adjusted due time. A scan at the exact boundary does not record a breach; a later scan records one immutable `consultant-sla-breach` identity only while the IR remains submitted/claimed and an execution appointment was active at the escalation boundary. The breach fact and schema-version-1 outbox event retain the exact IR reference, Consultant company/appointment, original and adjusted deadline, and escalation time. No payment or penalty effect is created.
+- Independent review initially found the runtime event causation did not satisfy the system-event schema. The schema now accepts a runtime `sourceRef` bound to the IR while preserving the fixture-only `sourceFixtureId`; Communications validation rejects mismatched runtime references. The verifier rechecked and passed the fix.
+- Serial MySQL `ExecutionAppointmentLookupTest.php` passed **102 tests / 1,384 assertions** before the final schema-causation field addition; after that addition, the three affected Site deadline tests passed **3/3 / 37 assertions**. Communications contract tests passed **27/27**, `node scripts/validate-communications.mjs` passed, targeted Pint passed, PHPStan on the scanner passed with **0 errors**, and `git diff --check` passed.
+- **Still open:** reassignment command and current assignee transfer are implemented locally, with the original deadline and inspection-keyed breach left unchanged; API lifecycle and bilingual browser checks are deferred to the bulk verification phase. The P-02 consumer/feed and hosted scheduler execution remain unverified. Owner delivery routing stays unresolved, email remains paused, and E-01 dependencies/upstream workflows plus Owner acceptance remain open. E-01 stays **In Progress**; no accepted evidence pin, signature, payment, penalty, live email, or deployment changed.
+
+## E-01/E-08 source checkpoint — in-app Consultant breach alert (2026-11-10; verification deferred)
+
+- The four-hour breach transaction now creates a persisted, source-bound in-app notice for the current responsible Resident Engineer, or current eligible claim candidates if the IR remains unclaimed. Inbox visibility rechecks the exact breach, inspection, Contract version, active appointment, claim state, role, discipline, and current permission; revocation or stale assignment suppresses it.
+- The notice code is allow-listed in the proposed Site OpenAPI and strict web parser, with EN/AR title copy. The shared notice writer now rejects partial or malformed immutable source tuples and coded notices without a source. Regression sources cover visibility, revocation, source validation, parser acceptance, and contract vocabulary.
+- No email/provider/relay behavior or Penalty effect was enabled. No tests or validators were run; include API/MySQL, OpenAPI, web checks, and bilingual browser review in the coordinated bulk pass. E-01/E-08 remain open.
+
+The notification writer's source version check also matches the persisted unsigned MySQL INT range exactly and rejects numeric-string coercion and overflow; deferred API regression cases cover both.
+
+## Site Grade C/D decision evidence preview source checkpoint — 2026-11-07 (not runtime-verified)
+
+- `DownloadSiteInspectionEvidence` now additionally resolves only the Grade C/D photo IDs exposed by the current scoped inspection detail, and confirms exact immutable decision refs plus original Controlled Evidence ownership/scope before opening the private object. Existing Contractor-owned inspection evidence and dispute-context access keep their prior checks.
+- Grade C/D correction-history evidence IDs are now shown with the existing in-page image/PDF preview and download fallback; the exact IDs remain visible for traceability. English/Arabic content is reused from the existing Site inspection locale dictionary. Site OpenAPI documents the expanded source membership.
+- Synthetic API regression sources now exercise both C and D decision-photo delivery and reject unpinned Consultant evidence. Data helpers, local login identities, secret environment source, and the fact that the current browser seeder has no graded records or available Contract are recorded in `specs/133-site-grade-decision-evidence-preview/spec.md`.
+- **Verification deferred by instruction:** no PHPUnit, web tests, OpenAPI checks, static analysis, typecheck, build, browser walkthrough, or diff check was run in this coding phase. Runtime security, both locales, preview stream headers/bytes/audits, and final source review remain unverified. E-03/W-05 remain open; no Notion status or accepted evidence pin changed.
+## Contractor inspection-history status localization — 2026-11-07 (source implementation; verification deferred)
+
+- The Contractor's own inspection-history card now maps known `submitted`, `claimed`, `accepted`, `correction-required`, and `rejected` state values through the existing EN/AR Site dictionary. Unknown values remain unchanged and are isolated with `<bdi dir="auto">`; user-entered discipline, activity and location data are not translated.
+- Added `apps/web/scripts/site-inspection-history-status-localization.test.mjs` for deferred source regression. No API, seed, credential, or workflow behavior changed. Synthetic lifecycle data is available from `apps/api/tests/Feature/Contracts/ExecutionAppointmentLookupTest.php`; the Contractor preview identity and private password source are documented in spec 136 without storing the secret.
+- **Verification deferred by instruction:** the regression, lint, typecheck, build, and authenticated EN/AR walkthrough were not run. The local preview Contract remains locked, so no bypass or signature data was introduced. W-05 and Site parent tasks remain open.
+
+## Site inspection detail state localization — 2026-11-07 (source implementation; verification deferred)
+
+- The inspection detail heading, linked correction follow-up, and restricted Grade C/D dispute context now render known inspection states through the shared EN/AR dictionary. Unknown values remain unchanged and are isolated with `<bdi dir="auto">`; activity, reason, and discipline content retain their source text.
+- Added `apps/web/scripts/site-inspection-detail-status-localization.test.mjs` for the deferred bulk pass. The change does not alter any BFF request, authorization-derived controls, preview, or workflow behavior. Synthetic lifecycle data and the local Contractor identity/password source are documented in spec 137; no credential value is stored.
+- **Verification deferred by instruction:** no tests, lint, typecheck, build, browser walkthrough, or diff check was run. W-05 and Site lifecycle tasks remain open.
+
+## Site notification title direction — 2026-11-07 (source implementation; verification deferred)
+
+- Site notification titles now render unchanged in `<bdi dir="auto">` inside the Arabic/English command center. This covers authored text and system titles without rewriting the stored notification. Category labels, locale-formatted dates, unread state, filters, and target links are unchanged.
+- Added `apps/web/scripts/site-notification-title-bidi.test.mjs` for the deferred bulk pass. No API, data, authorization, or notification behavior changed. Synthetic inbox fixtures and preview identity/password sources are documented in spec 138; no password value is stored.
+- **Verification deferred by instruction:** the regression, lint, typecheck, build, and authenticated bilingual browser walkthrough were not run. W-05 and PL-16 remain open.
+
+## Grade D NCR recipient intents — 2026-11-09 (source implementation; verification deferred)
+
+- Grade D now writes a separate internal in-app intent for the designated
+  Resident Engineer, Contractor Site Manager and Owner Project Manager only when
+  the exact current Contract, discipline, role and `site.ncr.read` authority is
+  present. All three accounts come from the completed signed handover; the
+  separate grading Site Engineer remains only the immutable decision actor. No
+  recipient is guessed.
+- Each intent shares the Grade D transition event as its logical recipient-dedupe
+  source, pins the decision, NCR and rejected IR chain, and includes static copy
+  plus a safe inspection target only. Materialization and inbox reads repeat the
+  source, latest NCR-decision, designation and authority checks; a closed or
+  inconsistent latest NCR decision suppresses delayed materialization and hides
+  a previously persisted notice. A revoked recipient is suppressed.
+- Added deferred regression sources for recipient set/scope/redaction,
+  revocation/dedupe, delayed-relay-after-close, post-close inbox concealment and
+  scheduled relay locks. No test, check, relay, migration,
+  seeder, browser, provider action or task-status change occurred.
+
+## Grade A/B outcome notice source binding — 2026-11-09 (source implementation; verification deferred)
+
+- The existing internal Grade A/B outcome notice to the exact submitting
+  Contractor account now persists the immutable Grade A/B decision tuple. Inbox
+  reads re-resolve that decision and its accepted inspection and fail closed on
+  a missing, mismatched, non-current, cross-Contract, non-awarded-company, or
+  non-accepted source. The current `site.ir.submit` authority gate remains
+  unchanged.
+- Added a deferred API regression for the persisted source tuple, required
+  permission, and fail-closed inbox omission after a corrupted source version,
+  a mismatched recipient, or a different awarded-Contractor account carrying a
+  valid submit grant. No test, validator, lint, typecheck, build, migration,
+  seeder, browser, provider action, or task-status change occurred.
+
+## Grade C correction notice source binding — 2026-11-09 (source implementation; verification deferred)
+
+- The existing internal Grade C correction notice to the exact submitting
+  Contractor now persists its immutable Grade C decision tuple. Inbox reads
+  re-resolve the original correction-required inspection, its linked correction
+  IR, exact submitter, awarded company, and current Contract scope, failing
+  closed on any mismatch. The existing current `site.ir.submit` gate remains
+  unchanged.
+- Added a deferred API regression for the tuple and fail-closed inbox omission
+  after a corrupted Grade C source version or a different awarded-Contractor
+  account with a valid submit grant. No test, validator, lint, typecheck,
+  build, migration, seeder, browser, provider action, or task-status change
+  occurred.
+
+## Grade D NCR review notice source binding — 2026-11-09 (source implementation; verification deferred)
+
+- The existing internal Grade D NCR review/closure notice to currently eligible
+  Contractor Site Managers now persists the immutable NCR decision tuple. Inbox
+  reads re-resolve the latest exact decision, its response, parent NCR, rejected
+  inspection, awarded company, and current Contract scope, failing closed on
+  any mismatch or superseded decision. The existing `site.ncr.respond` grant
+  gate and recipient-candidate policy remain unchanged.
+- Added a deferred API regression for the persisted tuple and fail-closed inbox
+  omission after a corrupted NCR decision source version. No test, validator,
+  lint, typecheck, build, migration, seeder, browser, provider action, or
+  task-status change occurred.
+
+## Grade dispute review notice source binding — 2026-11-09 (source implementation; verification deferred)
+
+- The existing internal Resident Engineer review notice to the exact submitting
+  Contractor Site Manager now persists its immutable dispute-action tuple.
+  Inbox reads re-resolve the RE decision action, its exact persisted original
+  Grade C/D decision source tuple and the resolved decision's own business
+  version, dispute, original correction-required/rejected inspection, exact
+  submitter, awarded company, and current Contract
+  scope, failing closed on any mismatch. `site.ir.dispute` now receives the
+  inspection's actual state, matching the command's scoped-authority check;
+  adjudication semantics remain unchanged.
+- Added a deferred API regression for the tuple and fail-closed inbox omission
+  after independently corrupted dispute-action source type, source ID, source
+  version, resolved-decision version mismatch with the action tuple otherwise
+  matching the dispute pin, or a grant that excludes the current inspection
+  state. No test,
+  validator, lint, typecheck, build, migration, seeder, browser, provider
+  action, or task-status change occurred.
+
+## Inspection assignment notice source binding — 2026-11-09 (source implementation; verification deferred)
+
+- The existing internal assignment notice to eligible appointed Consultant Site
+  Engineers now persists its exact submitted inspection tuple. Inbox reads
+  re-resolve the submitted inspection, Contract scope, current execution
+  appointment, role, discipline, and `site.ir.claim` authority, failing closed
+  after a claim or any source mismatch. The existing recipient pool remains
+  unchanged.
+- Added a deferred API regression for the persisted tuple and fail-closed inbox
+  omission after a corrupted inspection source version. No test, validator,
+  lint, typecheck, build, migration, seeder, browser, provider action, or
+  task-status change occurred.
+
+## Inspection reassignment notice source binding — 2026-11-09 (source implementation; verification deferred)
+
+- The existing direct reassignment notice to the selected Consultant Site
+  Engineer now persists its immutable reassignment tuple. Inbox reads
+  re-resolve the claimed inspection, reassignment result version, exact current
+  claim assignee, Contract scope, execution appointment, role, discipline, and
+  `site.ir.claim` authority, failing closed on any mismatch. Reassignment
+  policy and deadline behavior remain unchanged.
+- Added a deferred API regression for the persisted tuple and fail-closed inbox
+  omission after a corrupted reassignment source version. No test, validator,
+  lint, typecheck, build, migration, seeder, browser, provider action, or
+  task-status change occurred.
+
+## 2026-11-07 coding checkpoint — Consultant SLA breach history
+
+- Added a read-only, Owner-admin report for immutable Consultant SLA breach facts within the exact Contract scope, with any later inspection grade joined to the original inspection record. This preserves the recorded breach when a later grade is issued.
+- The slice adds no penalty rules, fee calculations, payment effects, notifications, or inspection workflow mutations. E-01 remains in progress; P-02 remains unimplemented pending its dependencies and business decisions. No Notion status or accepted evidence pin changed.
+- Added API and web regression sources under `apps/api/tests/Feature/Contracts/ExecutionAppointmentLookupTest.php` and `apps/web/scripts/site-consultant-sla-history.test.mjs`, using synthetic fixtures.
+- **Verification deferred by instruction:** no tests, validators, lint, typecheck, build, route inventory, or browser walkthrough were run. The new checks are queued for the agreed bulk verification phase.
+
+## 2026-11-07 coding checkpoint — assignment-relative Consultant response window
+
+- A valid reassignment after the outage-adjusted due time now starts a new four-continuous-hour response window for the replacement; a reassignment before due cannot move the window earlier. The inspection due time and SLA remain unchanged.
+- Immutable breach history now includes the responsible current Consultant account where one exists. The Owner history UI and exact API contract expose that account ID in English and Arabic; unclaimed history keeps it null.
+- Regression source covers reassignment during the original response window, the replacement's exact four-hour boundary, responsible-account persistence, and the existing breach-history projection.
+- No tests, checks, build, or browser review were run. Results are deferred to the agreed bulk pass; E-01 remains open.
+
+## Grade A/B/C designated Owner outcome notice — 2026-11-09 (source implementation; verification deferred)
+
+- Grade A/B/C now adds a generic in-app outcome notice for the Owner Project Manager named by the exact current completed Site handover, and only when the Owner account has current Contract-scoped `site.ncr.read` permission for the inspection discipline. The notice contains no grade, accepted quantity, evidence, or payment detail; existing submitting-Contractor notices remain unchanged. Grade D retains its existing designated-party notice path.
+- The inbox revalidates the exact grade decision and resulting accepted/correction-required IR state, exact Contract version, current handover designation, recipient company/role, and current scoped permission. A stale source, substituted Owner recipient, or revoked grant is omitted.
+- Added deferred MySQL regression sources for Grade A and C Owner delivery, stale-source denial, non-designated Owner denial (A), and revoked-grant denial. EN/AR command-center copy assertions cover the generic code. No tests, validators, lint, typecheck, build, browser review, or Notion status changes were run. BA-E03 AC4 is partial pending bulk verification and full Owner review.
+
+## M-06 current field drawing preview stream (2026-11-10; implementation only)
+
+- Added a Site-owned private stream for a Shop drawing only while it remains in the current Contract field register. The stream rechecks current `contract.read`, Active/Site Available state, the exact current approved Design-backed Shop reference, and the original Contractor FileVersion owner tuple before streaming.
+- The handover UI now previews through a session-bound same-origin BFF usable by Owner and awarded Contractor contract readers; it no longer relies on the Owner Procurement Manager-only Project document register. Response bytes are checksum-verified, length-pinned, private/no-store/nosniff, with Site download start/completion audit.
+- Added an API regression source for current Owner/Contractor access, revocation, guessed IDs, exact bytes and audit counts; a BFF regression source; Site route inventory/OpenAPI entries; and spec 204. No tests, contract validators, lint/typecheck/build, database commands, or browser walkthrough were run. M-06/W-05 remain open pending bulk verification and role walkthrough.
+

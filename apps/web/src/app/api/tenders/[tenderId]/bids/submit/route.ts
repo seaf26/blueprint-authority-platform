@@ -35,6 +35,7 @@ export async function POST(request: Request, { params }: RouteContext) {
         ![
           "expected_concurrency_version",
           "business_version",
+          "package_version",
           "technical_file_version_id",
           "financial_envelope_id",
           "team_members",
@@ -44,6 +45,8 @@ export async function POST(request: Request, { params }: RouteContext) {
     (input.expected_concurrency_version as number) < 1 ||
     !Number.isSafeInteger(input.business_version) ||
     (input.business_version as number) < 1 ||
+    !Number.isSafeInteger(input.package_version) ||
+    (input.package_version as number) < 1 ||
     typeof input.technical_file_version_id !== "string" ||
     !UUID.test(input.technical_file_version_id) ||
     typeof input.financial_envelope_id !== "string" ||
@@ -79,6 +82,7 @@ export async function POST(request: Request, { params }: RouteContext) {
     commandId,
     expectedConcurrencyVersion: input.expected_concurrency_version as number,
     businessVersion: input.business_version as number,
+    packageVersion: input.package_version as number,
     technicalFileVersionId: input.technical_file_version_id,
     financialEnvelopeId: input.financial_envelope_id,
     teamMembers: (input.team_members ?? []) as Array<{
@@ -92,6 +96,7 @@ export async function POST(request: Request, { params }: RouteContext) {
   const status =
     {
       submitted: 202,
+      "addenda-unacknowledged": 422,
       unauthenticated: 401,
       denied: 403,
       inaccessible: 404,

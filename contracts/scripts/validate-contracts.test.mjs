@@ -306,6 +306,24 @@ test("accepted current-user and permitted-project API fixture validates", () => 
   assert.deepEqual(apiValidator.validateApiContracts(), []);
 });
 
+test("current-account grant inventory includes every active time-effective source grant", () => {
+  const fixture = readIdentityProjectApiFixture();
+  const inventory = fixture.cases.find((item) => item.id === "API-ME-ACCESS-GRANTS-OWNER");
+  inventory.response.body.data.items = inventory.response.body.data.items.filter((item) => item.grantId !== "30000000-0000-0000-0000-000000000009");
+
+  const errors = apiValidator.validateApiContracts({ overrideFixture: fixture });
+  assert.ok(errors.some((error) => error.includes("current access grant inventory differs")), errors.join("\n"));
+});
+
+test("current-user company types and project regional fields stay source-derived", () => {
+  const fixture = readIdentityProjectApiFixture();
+  fixture.cases.find((item) => item.id === "API-ME-OWNER").response.body.data.company_types = ["Contractor"];
+  fixture.cases.find((item) => item.id === "API-DETAIL-OWNER-P1").response.body.data.settings.country = "XX";
+  const errors = apiValidator.validateApiContracts({ overrideFixture: fixture });
+  assert.ok(errors.some((error) => error.includes("current user response: differs from source identity facts")), errors.join("\n"));
+  assert.ok(errors.some((error) => error.includes("project detail: response differs from current permitted regional settings")), errors.join("\n"));
+});
+
 test("API fixture rejects a leaked internal project field", () => {
   const fixture = readIdentityProjectApiFixture();
   fixture.cases.find((item) => item.id === "API-DETAIL-OWNER-P1").response.body.data.settings = {};
@@ -412,6 +430,14 @@ test("API document guard rejects missing route security and duplicate operation 
   } });
   assert.ok(errors.some((error) => error.includes("sole BearerAuth")), errors.join("\n"));
   assert.ok(errors.some((error) => error.includes("duplicate operationId")), errors.join("\n"));
+});
+
+test("API document guard requires the active delegated grant-issuance operation", () => {
+  const errors = apiValidator.validateApiContracts({ overrideDocument: (document) => {
+    delete document.paths["/api/v1/access-grants"];
+    return document;
+  } });
+  assert.ok(errors.some((error) => error.includes("POST /api/v1/access-grants issueScopedAccessGrant")), errors.join("\n"));
 });
 
 test("API fixture rejects a valid request mislabeled as invalid", () => {

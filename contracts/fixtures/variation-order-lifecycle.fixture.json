@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "scope": {
+    "projectId": "a2000000-0000-0000-0000-000000000001",
+    "contractId": "a3000000-0000-0000-0000-000000000001",
+    "contractBusinessVersion": 1,
+    "workItemId": "ae000000-0000-0000-0000-000000000001"
+  },
+  "proposal": {
+    "origin": "Synthetic field condition",
+    "reason": "The issued detail conflicts with the existing verified condition.",
+    "changedScope": "Revise the foundation edge detail within the referenced work item.",
+    "estimatedValue": "12500.75",
+    "currency": "EGP",
+    "timeImpact": "Three calendar days as entered by the proposer.",
+    "evidenceFileVersionIds": ["a7000000-0000-0000-0000-000000000011"]
+  },
+  "sameVersionDecisions": [
+    { "decisionRole": "re-scope", "decision": "approved", "targetBusinessVersion": 1, "contractBusinessVersion": 1 },
+    { "decisionRole": "owner-value", "decision": "approved", "targetBusinessVersion": 1, "contractBusinessVersion": 1 }
+  ],
+  "expected": {
+    "state": "approvals-recorded-work-start-unverified",
+    "paymentEligibility": "unavailable-work-start-source-not-configured",
+    "forbiddenEffects": ["no Approved state", "no IPC inclusion", "no calculated amount", "no signed Contract mutation", "no file-byte delivery"]
+  }
+}

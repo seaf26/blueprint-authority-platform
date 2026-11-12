@@ -240,10 +240,12 @@
         "settingsVersion": 2,
         "timezone": "Africa/Cairo",
         "currency": "EGP",
+        "uiLocale": null,
         "sourceRefs": [
           "PRJ-01 v1",
           "BA-C09 AC1"
-        ]
+        ],
+        "country": null
       }
     },
     {
@@ -258,10 +260,12 @@
         "settingsVersion": 1,
         "timezone": "Africa/Cairo",
         "currency": "EGP",
+        "uiLocale": null,
         "sourceRefs": [
           "PRJ-01 v1",
           "BA-C09 AC1"
-        ]
+        ],
+        "country": null
       }
     }
   ],

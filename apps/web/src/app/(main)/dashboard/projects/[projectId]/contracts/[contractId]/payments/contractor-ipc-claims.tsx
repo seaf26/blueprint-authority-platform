@@ -1,37 +1,96 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { PaymentIpcClaimOption } from "@/server/auth/dashboard-data.mjs";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { isQuantityWithinAvailable } from "@/lib/payments/quantity-decimal.mjs";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+import type { PaymentIpcClaimDraft, PaymentIpcClaimOption } from "@/server/auth/dashboard-data.mjs";
 
 type OptionsResponse = { status: string; items?: PaymentIpcClaimOption[] };
 type FormLine = { acceptedQuantityId: string; acceptedQuantityBusinessVersion: number; claimedQuantity: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DECIMAL = /^(?:0|[1-9][0-9]{0,20})(?:\.[0-9]{1,9})?$/;
 
-export function ContractorIpcClaims({ contractId }: { contractId: string }) {
+function canonicalQuantity(value: string) {
+  const [whole, fraction = ""] = value.trim().split(".");
+  return `${whole}.${fraction.padEnd(9, "0")}`;
+}
+
+function csrf() {
+  return document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "";
+}
+
+export function ContractorIpcClaims({ contractId, locale }: { contractId: string; locale: DashboardLocale }) {
+  const copy = dashboardMessages[locale].workspace.payments.contractor;
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const [state, setState] = useState<"loading" | "ready" | "hidden" | "unavailable">("loading");
   const [items, setItems] = useState<PaymentIpcClaimOption[]>([]);
+  const [savedDrafts, setSavedDrafts] = useState<PaymentIpcClaimDraft[]>([]);
+  const [draftLoadState, setDraftLoadState] = useState<"loading" | "ready" | "unavailable">("loading");
   const [selectedWorkItemRef, setSelectedWorkItemRef] = useState("");
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
+  const [revisionOf, setRevisionOf] = useState<{ claimId: string; businessVersion: number } | null>(null);
+  const [subscriptionRequired, setSubscriptionRequired] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  const [dirtyWorkItems, setDirtyWorkItems] = useState<string[]>([]);
+  const selectedWorkItemRefRef = useRef("");
+  const [discardOpen, setDiscardOpen] = useState(false);
   const command = useRef<{ fingerprint: string; id: string } | null>(null);
+  const saveCommand = useRef<{ fingerprint: string; id: string } | null>(null);
+  const discardCommand = useRef<{ draftId: string; version: number; id: string } | null>(null);
+  const hasDraft = Object.values(quantities).some((value) => value.trim() !== "");
 
   const refresh = useCallback(async (alive?: () => boolean) => {
     try {
-      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/payment-ipc-claim-options`, { cache: "no-store" });
-      const body = (await response.json().catch(() => null)) as OptionsResponse | null;
+      const [response, draftResponse] = await Promise.all([
+        fetch(`/api/contracts/${encodeURIComponent(contractId)}/payment-ipc-claim-options`, { cache: "no-store" }).catch(() => null),
+        fetch(`/api/contracts/${encodeURIComponent(contractId)}/payment-ipc-claim-drafts`, { cache: "no-store" }).catch(() => null),
+      ]);
+      const body = (await response?.json().catch(() => null)) as OptionsResponse | null;
+      const draftBody = (await draftResponse?.json().catch(() => null)) as { status?: string; items?: PaymentIpcClaimDraft[] } | null;
       if (alive && !alive()) return;
-      if (response.status === 401 || response.status === 403 || response.status === 404) return setState("hidden");
+      if (!response) return setState("unavailable");
+      if ([401, 403, 404].includes(response.status)) return setState("hidden");
       if (!response.ok || !Array.isArray(body?.items)) return setState("unavailable");
       setItems(body.items);
-      setSelectedWorkItemRef((current) => body.items?.some((item) => item.workItemRef === current) ? current : body.items?.[0]?.workItemRef ?? "");
+      const drafts = draftBody && Array.isArray(draftBody.items) ? draftBody.items : [];
+      const draftsReady = Boolean(draftResponse?.ok && draftBody?.status === "ready" && Array.isArray(draftBody?.items));
+      setDraftLoadState(draftsReady ? "ready" : "unavailable");
+      setSavedDrafts(draftsReady ? drafts : []);
+      const firstWorkItem = body.items[0]?.workItemRef ?? "";
+      const currentSelection = selectedWorkItemRefRef.current;
+      const activeWorkItem = body.items.some((item) => item.workItemRef === currentSelection) ? currentSelection : firstWorkItem;
+      selectedWorkItemRefRef.current = activeWorkItem;
+      setSelectedWorkItemRef(activeWorkItem);
+      if (draftsReady) {
+        const restoredDraft = drafts.find((draft) => draft.workItemId === activeWorkItem && draft.state === "active");
+        if (restoredDraft) {
+          setQuantities(Object.fromEntries(restoredDraft.lines.map((line) => [line.acceptedQuantityId, line.claimedQuantity])));
+          setDirtyWorkItems([]);
+        }
+      }
       setState("ready");
     } catch {
       if (!alive || alive()) setState("unavailable");
@@ -48,115 +107,354 @@ export function ContractorIpcClaims({ contractId }: { contractId: string }) {
     return () => { alive = false; };
   }, [contractId, refresh]);
 
+  useEffect(() => {
+    const selectRevision = (event: Event) => {
+      const value = (event as CustomEvent<unknown>).detail;
+      if (!value || typeof value !== "object") return;
+      const candidate = value as { claimId?: unknown; businessVersion?: unknown };
+      if (typeof candidate.claimId !== "string" || !UUID.test(candidate.claimId) || !Number.isSafeInteger(candidate.businessVersion) || Number(candidate.businessVersion) < 1) return;
+      setRevisionOf({ claimId: candidate.claimId, businessVersion: Number(candidate.businessVersion) });
+      setMessage("");
+      document.getElementById("contractor-ipc-claims-title")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    };
+    window.addEventListener("payment-ipc-claim-revision:select", selectRevision);
+    return () => window.removeEventListener("payment-ipc-claim-revision:select", selectRevision);
+  }, []);
+
   const updateQuantity = (itemId: string, value: string) => {
+    markDirty(`contractor-ipc:${selectedWorkItemRef}`);
     setQuantities((current) => ({ ...current, [itemId]: value }));
+    setDirtyWorkItems((current) => current.includes(selectedWorkItemRef) ? current : [...current, selectedWorkItemRef]);
     command.current = null;
+    saveCommand.current = null;
+    setMessage("");
   };
 
   const workItems = [...new Map(items.map((item) => [item.workItemRef, { id: item.workItemRef, code: item.workItemCode, unit: item.unit }])).values()];
   const visibleItems = items.filter((item) => item.workItemRef === selectedWorkItemRef);
+  const selectedSavedDraft = savedDrafts.find((draft) => draft.workItemId === selectedWorkItemRef);
+  const activeSavedDraft = selectedSavedDraft?.state === "active" ? selectedSavedDraft : undefined;
+  const unsavedEdits = dirtyWorkItems.includes(selectedWorkItemRef);
+
+  function currentLines() {
+    return visibleItems.flatMap((item) => {
+      const entered = quantities[item.acceptedQuantityRef.recordId]?.trim() ?? "";
+      return entered && !/^0(?:\.0{1,9})?$/.test(entered) && DECIMAL.test(entered)
+        ? [{ acceptedQuantityId: item.acceptedQuantityRef.recordId, acceptedQuantityBusinessVersion: item.acceptedQuantityRef.businessVersion, claimedQuantity: canonicalQuantity(entered) }]
+        : [];
+    }).sort((a, b) => a.acceptedQuantityId.localeCompare(b.acceptedQuantityId));
+  }
+
+  function draftMatchesCurrent() {
+    if (!activeSavedDraft || unsavedEdits) return false;
+    const current = currentLines();
+    const saved = [...activeSavedDraft.lines].sort((a, b) => a.acceptedQuantityId.localeCompare(b.acceptedQuantityId));
+    return JSON.stringify(current) === JSON.stringify(saved);
+  }
+
+  async function saveDraft() {
+    if (draftLoadState !== "ready" || saving || submitting || !UUID.test(selectedWorkItemRef)) {
+      setMessage(copy.draftSaveRequired);
+      return;
+    }
+    const lines = currentLines();
+    if (lines.length === 0 || visibleItems.some((item) => {
+      const entered = quantities[item.acceptedQuantityRef.recordId]?.trim() ?? "";
+      return entered !== "" && (!DECIMAL.test(entered) || !isQuantityWithinAvailable(canonicalQuantity(entered), item.remainingClaimableQuantity));
+    })) {
+      setMessage(lines.length === 0 ? copy.invalid : copy.exceeds);
+      return;
+    }
+    const fingerprint = JSON.stringify({ workItemId: selectedWorkItemRef, expectedVersion: selectedSavedDraft?.businessVersion ?? 0, lines });
+    if (!saveCommand.current || saveCommand.current.fingerprint !== fingerprint) saveCommand.current = { fingerprint, id: crypto.randomUUID() };
+    setSaving(true);
+    setMessage("");
+    try {
+      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/payment-ipc-claim-drafts/${encodeURIComponent(selectedWorkItemRef)}`, {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf(), "Idempotency-Key": saveCommand.current.id },
+        body: JSON.stringify({ expectedVersion: selectedSavedDraft?.businessVersion ?? 0, lines }),
+      });
+      const body = (await response.json().catch(() => null)) as { status?: string; draft?: PaymentIpcClaimDraft } | null;
+      if (response.status === 409) {
+        saveCommand.current = null;
+        setMessage(copy.draftConflict);
+      } else if (response.status === 403 && body?.status === "subscription-required") {
+        setSubscriptionRequired(true);
+        setMessage(copy.subscriptionRequired);
+      } else if ([401, 403, 404].includes(response.status)) {
+        setMessage(copy.contractUnavailable);
+      } else if (!response.ok || !["saved", "replayed"].includes(body?.status ?? "") || !body?.draft) {
+        setMessage(copy.draftSaveUnconfirmed);
+      } else {
+        saveCommand.current = null;
+        clearDirty(`contractor-ipc:${selectedWorkItemRef}`);
+        setSavedDrafts((current) => [...current.filter((draft) => draft.workItemId !== body.draft!.workItemId), body.draft!]);
+        setQuantities((current) => ({ ...current, ...Object.fromEntries(lines.map((line) => [line.acceptedQuantityId, line.claimedQuantity])) }));
+        setDirtyWorkItems((current) => current.filter((workItemId) => workItemId !== selectedWorkItemRef));
+        setMessage(copy.draftSaved);
+      }
+    } catch {
+      setMessage(copy.draftSaveUnconfirmed);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function discardDraft() {
+    if (!activeSavedDraft) {
+      setQuantities((current) => {
+        const next = { ...current };
+        for (const item of visibleItems) delete next[item.acceptedQuantityRef.recordId];
+        return next;
+      });
+      clearDirty(`contractor-ipc:${selectedWorkItemRef}`);
+      setDirtyWorkItems((current) => current.filter((workItemId) => workItemId !== selectedWorkItemRef));
+      command.current = null;
+      setMessage("");
+      setDiscardOpen(false);
+      return;
+    }
+    const draft = activeSavedDraft;
+    if (!discardCommand.current || discardCommand.current.draftId !== draft.draftId || discardCommand.current.version !== draft.businessVersion) {
+      discardCommand.current = { draftId: draft.draftId, version: draft.businessVersion, id: crypto.randomUUID() };
+    }
+    setDiscarding(true);
+    try {
+      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/payment-ipc-claim-drafts/${encodeURIComponent(selectedWorkItemRef)}/commands:discard`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf(), "Idempotency-Key": discardCommand.current.id },
+        body: JSON.stringify({ expectedVersion: draft.businessVersion }),
+      });
+      const body = (await response.json().catch(() => null)) as { status?: string; draft?: PaymentIpcClaimDraft } | null;
+      if (response.status === 409) {
+        discardCommand.current = null;
+        setMessage(copy.draftConflict);
+      } else if (!response.ok || body?.status !== "discarded" || !body.draft) {
+        setMessage(copy.draftSaveUnconfirmed);
+      } else {
+        discardCommand.current = null;
+        clearDirty(`contractor-ipc:${selectedWorkItemRef}`);
+        setSavedDrafts((current) => [...current.filter((item) => item.workItemId !== body.draft!.workItemId), body.draft!]);
+        setQuantities((current) => {
+          const next = { ...current };
+          for (const item of visibleItems) delete next[item.acceptedQuantityRef.recordId];
+          return next;
+        });
+        setDirtyWorkItems((current) => current.filter((workItemId) => workItemId !== selectedWorkItemRef));
+        command.current = null;
+        setMessage(copy.draftDiscarded);
+        setDiscardOpen(false);
+      }
+    } catch {
+      setMessage(copy.draftSaveUnconfirmed);
+    } finally {
+      setDiscarding(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (draftLoadState !== "ready" || !draftMatchesCurrent()) {
+      setMessage(copy.draftSaveRequired);
+      return;
+    }
     const lines: FormLine[] = visibleItems.flatMap((item) => {
       const claimedQuantity = quantities[item.acceptedQuantityRef.recordId]?.trim() ?? "";
       return claimedQuantity && !/^0(?:\.0{1,9})?$/.test(claimedQuantity)
-        ? [{ acceptedQuantityId: item.acceptedQuantityRef.recordId, acceptedQuantityBusinessVersion: item.acceptedQuantityRef.businessVersion, claimedQuantity }]
+        ? [{ acceptedQuantityId: item.acceptedQuantityRef.recordId, acceptedQuantityBusinessVersion: item.acceptedQuantityRef.businessVersion, claimedQuantity: canonicalQuantity(claimedQuantity) }]
         : [];
     });
     if (lines.length === 0 || lines.some((line) => !DECIMAL.test(line.claimedQuantity))) {
-      setMessage("Enter a positive claim quantity for at least one accepted Site item.");
+      setMessage(copy.invalid);
       return;
     }
-    const fingerprint = JSON.stringify(lines);
+    const exceedsAvailable = visibleItems.some((item) => {
+      const claimedQuantity = quantities[item.acceptedQuantityRef.recordId]?.trim() ?? "";
+      return claimedQuantity !== "" && !isQuantityWithinAvailable(claimedQuantity, item.remainingClaimableQuantity);
+    });
+    if (exceedsAvailable) {
+      setMessage(copy.exceeds);
+      return;
+    }
+    const fingerprint = JSON.stringify({ draftId: activeSavedDraft!.draftId, draftVersion: activeSavedDraft!.businessVersion, revisionOf, lines });
     if (!command.current || command.current.fingerprint !== fingerprint) command.current = { fingerprint, id: crypto.randomUUID() };
     setSubmitting(true);
     setMessage("");
+    setSubscriptionRequired(false);
     try {
       const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/payment-ipc-claims`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ commandId: command.current.id, lines }),
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrf(),
+          "Idempotency-Key": command.current.id,
+        },
+        body: JSON.stringify({ commandId: command.current.id, draftId: activeSavedDraft!.draftId, draftBusinessVersion: activeSavedDraft!.businessVersion,
+          ...(revisionOf ? { revisesClaimId: revisionOf.claimId, expectedRevisionBusinessVersion: revisionOf.businessVersion } : {}), lines }),
       });
       const body = (await response.json().catch(() => null)) as { status?: string } | null;
-      if (response.status === 401 || response.status === 403 || response.status === 404) {
-        setMessage("This Contract is no longer available for your account.");
+      if (response.status === 403 && body?.status === "subscription-required") {
+        setSubscriptionRequired(true);
+        setMessage(copy.subscriptionRequired);
+      } else if (response.status === 401 || response.status === 403 || response.status === 404) {
+        setMessage(copy.contractUnavailable);
       } else if (response.status === 409) {
         command.current = null;
-        setMessage("The Contract or accepted Site sources changed. Refresh and check the current quantities.");
+        setMessage(copy.conflict);
       } else if (response.status === 422) {
         command.current = null;
-        setMessage("A claim quantity exceeds what remains accepted. Refresh and review the available quantities.");
+        setMessage(body?.status === "quantity-exceeded" ? copy.exceeds : body?.status === "work-item-mismatch" ? copy.oneClaimPerItem : body?.status === "grade-not-claimable" ? copy.gradeNotClaimable : copy.blocked);
       } else if (!response.ok || !["submitted", "replayed"].includes(body?.status ?? "")) {
-        setMessage("The result is not confirmed. Retry the same quantities safely.");
+        setMessage(copy.unconfirmed);
       } else {
         command.current = null;
-        setQuantities({});
-        setMessage("Quantity claim submitted. It is not certified or paid.");
+        clearDirty(`contractor-ipc:${selectedWorkItemRef}`);
+        setQuantities((current) => {
+          const next = { ...current };
+          for (const line of lines) delete next[line.acceptedQuantityId];
+          return next;
+        });
+        setSavedDrafts((current) => current.filter((draft) => draft.workItemId !== selectedWorkItemRef));
+        setDirtyWorkItems((current) => current.filter((workItemId) => workItemId !== selectedWorkItemRef));
+        setRevisionOf(null);
+        setMessage(copy.submitted);
         await refresh();
+        window.dispatchEvent(new Event("payment-ipc-claim-history:refresh"));
       }
     } catch {
-      setMessage("The result is not confirmed. Retry the same quantities safely.");
+      setMessage(copy.unconfirmed);
     } finally {
       setSubmitting(false);
     }
   }
 
-  if (state === "hidden") return <p role="status">This Contract is unavailable for your current account.</p>;
-  if (state === "loading") return <p role="status">Loading current accepted Site quantities…</p>;
-  if (state === "unavailable") return <p role="status">Claim options could not be loaded. Refresh to try again.</p>;
-  if (items.length === 0) return <Card><CardContent className="pt-6 text-sm">No unclaimed accepted Grade A or B quantities are available.</CardContent></Card>;
+  if (state === "hidden") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.inaccessible}</p>;
+  if (state === "loading") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.loading}</p>;
+  if (state === "unavailable") return <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status">{copy.unavailable}</p>;
+  if (items.length === 0) return <Card lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}><CardContent className="pt-6 text-sm">{copy.empty}</CardContent></Card>;
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
+    <form lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} onSubmit={submit} className="flex flex-col gap-4" aria-labelledby="contractor-ipc-claims-title">
+      <div>
+        <h2 id="contractor-ipc-claims-title" className="text-xl font-semibold tracking-tight">{copy.title}</h2>
+        <p className="text-muted-foreground text-sm">{copy.description}</p>
+      </div>
+      {hasUnsavedChanges ? <Alert role="status"><AlertDescription>{copy.unsavedDraftChanges}</AlertDescription></Alert> : null}
+      {revisionOf ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+        <p>{copy.revisionSelected} <bdi dir="ltr">{revisionOf.claimId.slice(0, 8)}</bdi> · {copy.version} <bdi dir="ltr">{revisionOf.businessVersion}</bdi></p>
+        <Button type="button" variant="outline" size="sm" onClick={() => setRevisionOf(null)}>{copy.cancelRevision}</Button>
+      </div> : null}
       {workItems.length > 1 ? (
         <div className="max-w-md space-y-2">
-          <Label htmlFor="claim-work-item">Contract work item</Label>
-          <Select value={selectedWorkItemRef} onValueChange={(value) => { setSelectedWorkItemRef(value); setQuantities({}); command.current = null; setMessage(""); }}>
-            <SelectTrigger id="claim-work-item" className="w-full"><SelectValue placeholder="Choose a work item" /></SelectTrigger>
+          <Label htmlFor="claim-work-item">{copy.workItem}</Label>
+          <Select disabled={saving || submitting || discarding} value={selectedWorkItemRef} onValueChange={(value) => {
+            selectedWorkItemRefRef.current = value;
+            setSelectedWorkItemRef(value);
+            const saved = savedDrafts.find((draft) => draft.workItemId === value && draft.state === "active");
+            if (saved && !dirtyWorkItems.includes(value)) setQuantities((current) => ({ ...current, ...Object.fromEntries(saved.lines.map((line) => [line.acceptedQuantityId, line.claimedQuantity])) }));
+            command.current = null;
+            setMessage("");
+          }}>
+            <SelectTrigger id="claim-work-item" className="w-full"><SelectValue placeholder={copy.chooseWorkItem} /></SelectTrigger>
             <SelectContent>
-              {workItems.map((item) => <SelectItem key={item.id} value={item.id}>{item.code} · {item.unit}</SelectItem>)}
+              {workItems.map((item) => <SelectItem key={item.id} value={item.id}><bdi dir="ltr">{item.code}</bdi> · <bdi dir="auto">{item.unit}</bdi></SelectItem>)}
             </SelectContent>
           </Select>
-          <p className="text-muted-foreground text-sm">Submit one claim per Contract work item so quantities use the same unit.</p>
+          <p className="text-muted-foreground text-sm">{copy.oneClaimPerItem}</p>
         </div>
       ) : null}
       {visibleItems.map((item) => {
         const id = item.acceptedQuantityRef.recordId;
+        const enteredQuantity = quantities[id]?.trim() ?? "";
+        const exceedsAvailable = enteredQuantity !== ""
+          && DECIMAL.test(enteredQuantity)
+          && !isQuantityWithinAvailable(enteredQuantity, item.remainingClaimableQuantity);
         return (
           <Card key={id}>
             <CardHeader>
-              <CardTitle className="text-base">{item.workItemCode} · Grade {item.grade}</CardTitle>
+              <CardTitle className="text-base"><bdi dir="ltr">{item.workItemCode}</bdi> · {copy.grade.replace("{grade}", item.grade)}</CardTitle>
               <CardDescription>
-                Accepted {item.acceptedQuantity} {item.unit} · Already claimed {item.alreadyClaimedQuantity} {item.unit} · Available {item.remainingClaimableQuantity} {item.unit}
+                <bdi dir="auto">{copy.accepted.replace("{quantity}", item.acceptedQuantity).replace("{unit}", item.unit)}</bdi> ·{" "}
+                <bdi dir="auto">{copy.alreadyClaimed.replace("{quantity}", item.alreadyClaimedQuantity).replace("{unit}", item.unit)}</bdi> ·{" "}
+                <bdi dir="auto">{copy.available.replace("{quantity}", item.remainingClaimableQuantity).replace("{unit}", item.unit)}</bdi>
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {item.conditions.map((condition) => (
-                <p key={`${id}-${condition.description}`} className="rounded-md border p-3 text-sm">
-                  Grade B condition: {condition.description} (open)
-                </p>
+                <div key={`${id}-${condition.description}`} className="rounded-md border p-3 text-sm">
+                  <p>{copy.gradeBCondition}: <bdi dir="auto">{condition.description}</bdi> ({copy.open})</p>
+                  <p className="mt-1 text-muted-foreground">{copy.conditionResponsibleCompany}: <bdi dir="ltr">{condition.responsibleCompanyId}</bdi></p>
+                </div>
               ))}
               <div className="max-w-xs space-y-2">
-                <Label htmlFor={`claim-${id}`}>Claim quantity ({item.unit})</Label>
+                <Label htmlFor={`claim-${id}`}>
+                  {copy.claimQuantity} (<bdi dir="auto">{item.unit}</bdi>)
+                </Label>
                 <Input
                   id={`claim-${id}`}
                   type="text"
                   inputMode="decimal"
+                  dir="ltr"
                   autoComplete="off"
-                  placeholder="Leave blank to skip"
+                  disabled={saving || submitting || discarding}
+                  placeholder={copy.leaveBlank}
                   value={quantities[id] ?? ""}
                   onChange={(event) => updateQuantity(id, event.target.value)}
                 />
+                {exceedsAvailable ? (
+                  <p className="text-destructive text-sm" role="alert">{copy.exceeds}</p>
+                ) : null}
               </div>
             </CardContent>
           </Card>
         );
       })}
-      {message ? <p role="status" className="text-sm">{message}</p> : null}
-      <Button type="submit" disabled={submitting} className="self-start">
-        {submitting ? "Submitting…" : "Submit quantity claim"}
-      </Button>
+      {message ? (
+        <p lang={locale} dir="auto" role="status" className="text-sm">
+          {message}{subscriptionRequired ? <> <Link href="/dashboard/billing" className="text-primary underline underline-offset-4">{copy.billingLink}</Link></> : null}
+        </p>
+      ) : null}
+      {draftLoadState === "loading" ? <p className="text-muted-foreground text-sm" role="status">{copy.draftLoading}</p> : null}
+      {draftLoadState === "unavailable" ? <p className="text-destructive text-sm" role="alert">{copy.draftUnavailable}</p> : null}
+      {activeSavedDraft && !unsavedEdits ? <p className="text-muted-foreground text-sm" role="status">{copy.draftOnServer}</p> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" onClick={() => void saveDraft()} disabled={saving || submitting || discarding || draftLoadState !== "ready" || !hasDraft}>
+          {saving ? copy.draftSaving : copy.draftSave}
+        </Button>
+        <Button type="submit" disabled={submitting || saving || discarding || !draftMatchesCurrent()}>
+          {submitting ? copy.submitting : copy.submit}
+        </Button>
+        {hasDraft || activeSavedDraft ? (
+          <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
+            <AlertDialogTrigger asChild>
+              <Button type="button" variant="outline" disabled={submitting || saving || discarding}>{copy.discardDraft}</Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{copy.discardDraftTitle}</AlertDialogTitle>
+                <AlertDialogDescription>{copy.discardDraftDescription}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{copy.keepDraft}</AlertDialogCancel>
+                <AlertDialogAction
+                  variant="destructive"
+                  disabled={submitting || saving || discarding}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    void discardDraft();
+                  }}
+                >
+                  {discarding ? copy.draftSaving : copy.discardDraft}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        ) : null}
+      </div>
     </form>
   );
 }

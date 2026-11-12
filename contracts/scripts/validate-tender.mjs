@@ -77,11 +77,72 @@ function packageDocumentsComplete(facts) {
   return own.length === 5 && drawings.length === members.length && new Set(all.map((item) => item.fileVersionId)).size === all.length && own.every((item) => validateEvidence(facts, item) && refEqual(item.owningBusinessVersion, packageRef(facts)) && sameScope(item.scope, facts.package.scope)) && drawings.every((item) => validateEvidence(facts, item) && item.owningBusinessVersion.recordType === "design.drawing-revision" && members.some((member) => evidenceEqual(member.sourceEvidence, item))) && members.every((member) => drawings.some((item) => evidenceEqual(item, member.sourceEvidence)));
 }
 
+function proposedPublicationRequestAligned(facts) {
+  const request = facts.proposedPublicationRequest;
+  const { package: tenderPackage, prequalification } = facts;
+  const documents = tenderPackage.documentVersions;
+  const keysEqual = (left, right) => left.length === right.length && left.every((value) => right.includes(value));
+  const expectedKinds = prequalification.requiredEvidenceKinds;
+  const hasNoLinePartition = !["boq_lines", "boq_line_ids", "boq_partitions"].some((key) => Object.hasOwn(request ?? {}, key));
+
+  return request?.work_field_id === tenderPackage.workFieldId
+    && request.scope?.kind === "sections"
+    && Array.isArray(request.scope.section_refs)
+    && request.scope.section_refs.length === 1
+    && request.scope.section_refs[0] === tenderPackage.sectionNumber
+    && request.boq_file_version_id === documents.boq.fileVersionId
+    && JSON.stringify(request.specification_file_version_ids) === JSON.stringify([documents.specifications.fileVersionId])
+    && JSON.stringify(request.condition_file_version_ids) === JSON.stringify([documents.conditions.fileVersionId])
+    && typeof request.proposed_penalty_text === "string" && request.proposed_penalty_text.length > 0
+    && request.bid_bond_required === expectedKinds.includes("bidBond")
+    && typeof request.bid_bond_requirement_text === "string" && request.bid_bond_requirement_text.length > 0
+    && keysEqual(Object.keys(request.required_evidence_formats ?? {}), expectedKinds)
+    && keysEqual(Object.keys(request.required_evidence_expiry ?? {}), expectedKinds)
+    && expectedKinds.every((kind) => typeof request.required_evidence_expiry?.[kind] === "boolean" && request.required_evidence_expiry[kind] === prequalification.requiredEvidenceExpiry[kind])
+    && request.prequalification?.initial_deadline === prequalification.initialDeadline
+    && request.prequalification?.resubmission_deadline === prequalification.resubmissionDeadline
+    && request.prequalification?.resubmission_rule === prequalification.resubmissionRule
+    && request.bid_deadline === tenderPackage.bidDeadline
+    && request.opening_at === tenderPackage.openingScheduledAt
+    && hasNoLinePartition;
+}
+
 const issuedDocumentRefs = (facts) => Object.values(facts.package.documentVersions).flatMap((value) => Array.isArray(value) ? value : [value]);
 
 function qualified(facts, companyId, at = facts.now) {
-  const required = ["companyRegistration", "projectHistory", "employeeCount", "equipment", "financialStatements", "solvencyLetter", "bidBond"];
-  return facts.registrations.some((item) => item.companyId === companyId && item.packageId === facts.package.id) && facts.qualifications.some((item) => item.companyId === companyId && item.packageId === facts.package.id && item.packageVersion === facts.package.businessVersion && item.status === "Pass" && item.decisionRef.recordType === "tender.qualification" && item.criteriaRef.recordType === "tender.qualification-criteria" && item.submissionRef.recordType === "tender.qualification-attempt" && facts.prequalification.attempts.some((attempt) => attempt.companyId === companyId && attempt.packageId === facts.package.id && attempt.attempt === item.attempt && refEqual(attempt.ref, item.submissionRef) && JSON.stringify(attempt.evidenceRefs) === JSON.stringify(item.evidence.map((entry) => entry.ref))) && item.evidence.length === required.length && new Set(item.evidence.map((entry) => entry.kind)).size === required.length && required.every((kind) => item.evidence.some((entry) => entry.kind === kind && Date.parse(entry.expiresAt) > Date.parse(at) && validateEvidence(facts, entry.ref) && refEqual(entry.ref.owningBusinessVersion, item.submissionRef) && entry.ref.scope.companyId === companyId && entry.ref.scope.tenderId === facts.package.id)));
+  const cfg = facts.prequalification;
+  const required = cfg.requiredEvidenceKinds;
+  if (!prequalificationRequirementsReady(facts)) return false;
+  return facts.registrations.some((item) => item.companyId === companyId && item.packageId === facts.package.id) && facts.qualifications.some((item) => {
+    if (item.companyId !== companyId || item.packageId !== facts.package.id || item.packageVersion !== facts.package.businessVersion || item.status !== "Pass"
+      || item.requirementsVersionId !== cfg.requirementsVersionId || item.decisionRef.recordType !== "tender.qualification"
+      || item.submissionRef.recordType !== "tender.qualification-attempt") return false;
+    const attempt = cfg.attempts.find((candidate) => candidate.companyId === companyId && candidate.packageId === facts.package.id
+      && candidate.attempt === item.attempt && refEqual(candidate.ref, item.submissionRef));
+    return attempt?.requirementsVersionId === cfg.requirementsVersionId
+      && JSON.stringify(attempt.evidenceRefs) === JSON.stringify(item.evidence.map((entry) => entry.ref))
+      && item.evidence.length === required.length
+      && new Set(item.evidence.map((entry) => entry.kind)).size === required.length
+      && required.every((kind) => item.evidence.some((entry) => entry.kind === kind
+        && (!cfg.requiredEvidenceExpiry[kind] || entry.expiresAt != null)
+        && (entry.expiresAt == null || Date.parse(entry.expiresAt) > Date.parse(at))
+        && validateEvidence(facts, entry.ref) && refEqual(entry.ref.owningBusinessVersion, item.submissionRef)
+        && entry.ref.scope.companyId === companyId && entry.ref.scope.tenderId === facts.package.id));
+  });
+}
+
+function prequalificationRequirementsReady(facts) {
+  const cfg = facts.prequalification;
+  const baseline = ["companyRegistration", "projectHistory", "employeeCount", "equipment", "financialStatements", "solvencyLetter"];
+  const required = cfg?.requiredEvidenceKinds;
+  const expiry = cfg?.requiredEvidenceExpiry;
+  return cfg?.packageId === facts.package.id && cfg.maxAttempts === 2 && typeof cfg.requirementsVersionId === "string"
+    && Array.isArray(required) && required.length >= baseline.length && required.length <= baseline.length + 1
+    && new Set(required).size === required.length && baseline.every((kind) => required.includes(kind))
+    && required.every((kind) => baseline.includes(kind) || kind === "bidBond")
+    && expiry && typeof expiry === "object" && !Array.isArray(expiry)
+    && Object.keys(expiry).length === required.length
+    && required.every((kind) => typeof expiry[kind] === "boolean");
 }
 
 export function projectIssuedTenderDocuments({ facts, actorId, serverTime = facts.now }) {
@@ -89,6 +150,7 @@ export function projectIssuedTenderDocuments({ facts, actorId, serverTime = fact
   if (!companyId || !qualified(facts, companyId, serverTime) || !allFiveFreezes(facts) || !packageDocumentsComplete(facts)) return null;
   return {
     package_id: facts.package.id,
+    project_id: facts.package.scope.projectId,
     package_business_version: facts.package.businessVersion,
     package_record_version: facts.package.concurrencyVersion,
     issued_at: facts.package.issuedAt,
@@ -96,7 +158,16 @@ export function projectIssuedTenderDocuments({ facts, actorId, serverTime = fact
       const member = kind === "drawings" ? facts.designSource.disciplinePackages.flatMap((sourcePackage) => sourcePackage.includedRevisions.map((revision) => ({ sourcePackage, revision }))).find((entry) => evidenceEqual(entry.revision.sourceEvidence, ref)) : null;
       return { kind, file_version_id: ref.fileVersionId, ...(member ? { source: { design_package_id: member.sourcePackage.ref.recordId, design_package_version: member.sourcePackage.ref.businessVersion, drawing_id: member.revision.drawingId, revision_id: member.revision.revisionId, revision_code: member.revision.revisionCode, revision_version: member.revision.businessVersion } } : {}) };
     })),
-    addenda: facts.addenda.map((item) => ({ number: item.number, business_version: item.ref.businessVersion, issued_at: item.issuedAt, ...(item.supersedesNumber ? { supersedes_number: item.supersedesNumber } : {}), changed_file_version_ids: item.affectedEvidenceRefs.map((ref) => ref.fileVersionId) }))
+    addenda: facts.addenda.map((item) => ({
+      id: item.ref.recordId,
+      number: item.number,
+      business_version: item.ref.businessVersion,
+      issued_at: item.issuedAt,
+      acknowledged: facts.acknowledgements.some((ack) => ack.companyId === companyId && ack.packageId === facts.package.id
+        && ack.addendumNumber === item.number && ack.addendumVersion === item.ref.businessVersion && ack.acknowledged),
+      ...(item.supersedesNumber ? { supersedes_number: item.supersedesNumber } : {}),
+      changed_file_version_ids: item.affectedEvidenceRefs.map((ref) => ref.fileVersionId),
+    }))
   };
 }
 
@@ -108,13 +179,16 @@ export function projectTenderStatus({ facts, actorId }) {
     const registered = facts.registrations.filter((item) => item.packageId === facts.package.id);
     const passed = facts.qualifications.filter((item) => item.packageId === facts.package.id && item.status === "Pass" && qualified(facts, item.companyId, facts.now));
     const submitted = receipts.filter((item) => item.state === "sealed" && refEqual(item.packageRef, packageRef(facts)));
+    const bidWindowClosed = Date.parse(facts.now) >= Date.parse(facts.package.bidDeadline);
     const pendingItems = facts.clarifications.filter((item) => !item.response || item.response.status === "ScopeChangePending" && !facts.addenda.some((addendum) => refEqual(addendum.sourceClarificationRef, item.response.ref))).map((item) => ({ kind: "clarification", recordId: item.questionRef.recordId, accountableParty: "Design.ProjectDirector", ageMinutes: Math.max(0, Math.floor((Date.parse(facts.now) - Date.parse(item.askedAt)) / 60_000)) }));
     for (const addendum of facts.addenda.filter((item) => item.requiredAcknowledgement)) for (const qualification of passed) if (!facts.acknowledgements.some((ack) => ack.companyId === qualification.companyId && ack.packageId === facts.package.id && ack.addendumNumber === addendum.number && ack.addendumVersion === addendum.ref.businessVersion && ack.acknowledged)) pendingItems.push({ kind: "addendum", recordId: addendum.ref.recordId, accountableParty: qualification.companyId, ageMinutes: Math.max(0, Math.floor((Date.parse(facts.now) - Date.parse(addendum.issuedAt)) / 60_000)) });
-    return { audience: "owner", packageId: facts.package.id, stage: facts.package.state, counts: { registered: registered.length, qualified: passed.length, disqualified: facts.qualifications.filter((item) => item.packageId === facts.package.id && item.status === "Fail").length, bidSubmitted: submitted.length, noBidQualified: passed.filter((item) => !submitted.some((receipt) => receipt.companyId === item.companyId)).length }, deadlines: { prequalification: facts.package.prequalificationDeadline, bid: facts.package.bidDeadline, opening: facts.package.openingScheduledAt }, pendingItems };
+    return { audience: "owner", packageId: facts.package.id, projectId: facts.package.scope.projectId, packageBusinessVersion: facts.package.businessVersion, bidDeadlineVersion: facts.package.bidDeadlineVersion ?? 1, stage: facts.package.state, counts: { registered: registered.length, qualified: passed.length, disqualified: facts.qualifications.filter((item) => item.packageId === facts.package.id && item.status === "Fail").length, bidSubmitted: submitted.length, noBidQualified: bidWindowClosed ? passed.filter((item) => !submitted.some((receipt) => receipt.companyId === item.companyId)).length : 0 }, deadlines: { prequalification: facts.package.prequalificationDeadline, bid: facts.package.bidDeadline, opening: facts.package.openingScheduledAt }, pendingItems };
   }
   if (!hasRole(facts, actorId, "tender.status.read", "Contractor.Estimator")) return null;
   const decision = facts.qualifications.find((item) => item.companyId === companyId && item.packageId === facts.package.id);
-  return { audience: "contractor", packageId: facts.package.id, registration: facts.registrations.some((item) => item.companyId === companyId && item.packageId === facts.package.id) ? "registered" : "none", qualification: decision?.status === "Pass" && !qualified(facts, companyId, facts.now) ? "not-current" : decision?.status ?? "none", acknowledgedAddendumNumbers: facts.acknowledgements.filter((item) => item.companyId === companyId && item.packageId === facts.package.id && item.acknowledged).map((item) => item.addendumNumber), bidStatus: receipts.some((item) => item.companyId === companyId && refEqual(item.packageRef, packageRef(facts))) ? "submitted" : "no-bid", clarificationIds: facts.clarifications.filter((item) => item.requesterCompanyId === companyId).map((item) => item.questionRef.recordId) };
+  const hasSubmittedBid = receipts.some((item) => item.companyId === companyId && refEqual(item.packageRef, packageRef(facts)));
+  const bidWindowClosed = facts.package.state === "closed" || Date.parse(facts.now) >= Date.parse(facts.package.bidDeadline);
+  return { audience: "contractor", packageId: facts.package.id, projectId: facts.package.scope.projectId, stage: facts.package.state, packageBusinessVersion: facts.package.businessVersion, bidDeadlineVersion: facts.package.bidDeadlineVersion ?? 1, bidDeadline: facts.package.bidDeadline, registration: facts.registrations.some((item) => item.companyId === companyId && item.packageId === facts.package.id) ? "registered" : "none", qualification: decision?.status === "Pass" && !qualified(facts, companyId, facts.now) ? "not-current" : decision?.status ?? "none", acknowledgedAddendumNumbers: facts.acknowledgements.filter((item) => item.companyId === companyId && item.packageId === facts.package.id && item.acknowledged).map((item) => item.addendumNumber), bidStatus: hasSubmittedBid ? "submitted" : bidWindowClosed ? "no-bid" : "not-submitted", clarificationIds: facts.clarifications.filter((item) => item.requesterCompanyId === companyId).map((item) => item.questionRef.recordId) };
 }
 
 function prequalificationSubmitReady(facts, companyId, command, at) {
@@ -124,12 +198,29 @@ function prequalificationSubmitReady(facts, companyId, command, at) {
   const prior = own.find((item) => item.attempt === submitted?.attempt - 1);
   const limit = submitted?.attempt === 1 ? cfg.initialDeadline : cfg.resubmissionDeadline;
   const decision = facts.qualifications.find((item) => item.companyId === companyId && refEqual(item.submissionRef, submitted?.ref));
-  return cfg.packageId === facts.package.id && cfg.maxAttempts === 2 && facts.registrations.some((item) => item.companyId === companyId && item.packageId === facts.package.id) && submitted?.status === "Submitted" && submitted.attempt <= cfg.maxAttempts && Date.parse(at) < Date.parse(limit) && (submitted.attempt === 1 || prior?.status === "Fail" && prior.failureReason && refEqual(prior.decisionRef, command.sourceRefs[0])) && submitted.evidenceRefs.length === cfg.requiredEvidenceKinds.length && JSON.stringify(submitted.evidenceRefs) === JSON.stringify(command.evidenceRefs) && submitted.evidenceRefs.every((ref) => validateEvidence(facts, ref) && refEqual(ref.owningBusinessVersion, submitted.ref) && ref.scope.companyId === companyId) && decision?.evidence.length === cfg.requiredEvidenceKinds.length && cfg.requiredEvidenceKinds.every((kind) => decision.evidence.some((entry) => entry.kind === kind && Date.parse(entry.expiresAt) > Date.parse(at) && submitted.evidenceRefs.some((ref) => ref.fileVersionId === entry.ref.fileVersionId))) && new Set(cfg.requiredEvidenceKinds).size === cfg.requiredEvidenceKinds.length;
+  return prequalificationRequirementsReady(facts) && submitted?.requirementsVersionId === cfg.requirementsVersionId
+    && decision?.requirementsVersionId === cfg.requirementsVersionId && cfg.packageId === facts.package.id
+    && facts.registrations.some((item) => item.companyId === companyId && item.packageId === facts.package.id)
+    && submitted?.status === "Submitted" && submitted.attempt <= cfg.maxAttempts && Date.parse(at) < Date.parse(limit)
+    && (submitted.attempt === 1 || prior?.status === "Fail" && prior.failureReason && refEqual(prior.decisionRef, command.sourceRefs[0]))
+    && submitted.evidenceRefs.length === cfg.requiredEvidenceKinds.length && JSON.stringify(submitted.evidenceRefs) === JSON.stringify(command.evidenceRefs)
+    && submitted.evidenceRefs.every((ref) => validateEvidence(facts, ref) && refEqual(ref.owningBusinessVersion, submitted.ref) && ref.scope.companyId === companyId)
+    && decision?.evidence.length === cfg.requiredEvidenceKinds.length
+    && cfg.requiredEvidenceKinds.every((kind) => decision.evidence.some((entry) => entry.kind === kind
+      && (entry.expiresAt == null || Date.parse(entry.expiresAt) > Date.parse(at))
+      && submitted.evidenceRefs.some((ref) => ref.fileVersionId === entry.ref.fileVersionId)))
+    && new Set(cfg.requiredEvidenceKinds).size === cfg.requiredEvidenceKinds.length;
 }
 
 function prequalificationEvaluationReady(facts, actorId, command, at) {
   const q = facts.qualifications.find((item) => item.decisionAt === at && item.evaluatorActorId === actorId);
-  return q && command.qualificationDecision?.status === q.status && command.qualificationDecision.score === q.score && refEqual(command.qualificationDecision.criteriaRef, q.criteriaRef) && refEqual(q.decisionRef, facts.resultRecords["tender.prequalification.evaluate"]) && q.criteriaRef.recordType === "tender.qualification-criteria" && q.packageId === facts.package.id && q.packageVersion === facts.package.businessVersion && q.attempt <= facts.prequalification.maxAttempts && refsEqual(command.sourceRefs, [q.submissionRef]) && qualified(facts, q.companyId, at);
+  const decision = command.qualificationDecision;
+  return q && decision?.status === q.status && decision.requirementsVersionId === facts.prequalification.requirementsVersionId
+    && q.requirementsVersionId === facts.prequalification.requirementsVersionId
+    && refEqual(q.decisionRef, facts.resultRecords["tender.prequalification.evaluate"])
+    && q.packageId === facts.package.id && q.packageVersion === facts.package.businessVersion
+    && q.attempt <= facts.prequalification.maxAttempts && refsEqual(command.sourceRefs, [q.submissionRef])
+    && qualified(facts, q.companyId, at);
 }
 
 function acknowledgementsComplete(facts, companyId) {
@@ -261,6 +352,7 @@ function validateEvidence(facts, evidence) {
 function semanticErrors(fixture) {
   const errors = [];
   if (fixture.facts.package.scope.tenderId !== fixture.facts.package.id) errors.push("package scope does not identify its exact tender");
+  if (!proposedPublicationRequestAligned(fixture.facts)) errors.push("proposed publication request does not align with declared section, exact document versions, evidence-expiry policy, and source facts");
   if (fixture.facts.package.prequalificationDeadline !== fixture.facts.prequalification.resubmissionDeadline) errors.push("package and prequalification deadline sources disagree");
   if (fixture.facts.package.openingScheduledAt !== fixture.facts.opening.scheduledAt) errors.push("package and opening schedule sources disagree");
   if (Date.parse(fixture.facts.now) > Date.parse(fixture.facts.package.bidDeadline) && fixture.facts.package.state !== "closed") errors.push("post-deadline package must be closed");

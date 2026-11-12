@@ -8,6 +8,7 @@ use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
+use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteGradeDNcrRepository;
@@ -26,6 +27,8 @@ final readonly class ReviewGradeDSiteNcr
         private ScopedAccessPolicy $access,
         private SiteContractSourceReader $contracts,
         private SiteGradeDNcrRepository $ncrs,
+        private ScopedAccessGrantRepository $grants,
+        private RecordSiteNotification $notifications,
     ) {}
 
     /** @param array{command_id:string,ncr_id:string,contract_id:string,business_version:int,decision_id:string,decision_business_version:int,response_id:string,response_business_version:int,decision:string,reason:string,further_instructions:string,redo_inspection_id?:?string,redo_inspection_business_version?:?int} $input
@@ -33,7 +36,7 @@ final readonly class ReviewGradeDSiteNcr
      */
     public function execute(User $user, array $input): array
     {
-        if (! in_array($input['decision'], ['further-instructions', 'closed'], true)
+        if (trim($input['reason']) === '' || ! in_array($input['decision'], ['further-instructions', 'closed'], true)
             || ($input['decision'] === 'further-instructions' && trim($input['further_instructions']) === '')
             || ($input['decision'] === 'closed' && (empty($input['redo_inspection_id']) || empty($input['redo_inspection_business_version']) || trim($input['further_instructions']) !== ''))) {
             return ['status' => 'source-changed'];
@@ -43,7 +46,12 @@ final readonly class ReviewGradeDSiteNcr
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($actor, $input): array {
+        return DB::transaction(function () use ($user, $actor, $input): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
+                return ['status' => 'denied'];
+            }
+            $actor = $currentActor;
             $contract = $this->contracts->contractForSiteForUpdate($input['contract_id']);
             if (! $this->active($contract)) {
                 return ['status' => 'inaccessible'];
@@ -70,18 +78,33 @@ final readonly class ReviewGradeDSiteNcr
             }
 
             $fingerprint = hash('sha256', json_encode(['actorId' => $actor->id, 'commandType' => 'site.grade-d-ncr.review', 'command' => $input], JSON_THROW_ON_ERROR));
-            $prior = $this->ncrs->commandForUpdate($input['command_id']);
-            if ($prior !== null) {
-                if ($prior->actor_customer_account_id !== $actor->id || $prior->action !== 'review' || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
-                    return ['status' => 'retry-conflict'];
-                }
-
-                return ['status' => 'replayed', 'result' => $this->historicalResult($prior->result)];
-            }
-
             $latestResponse = $this->ncrs->latestResponse($ncr->id);
             $response = $this->ncrs->responseForNcr($input['response_id'], $ncr->id);
             $latestDecision = $this->ncrs->latestDecision($ncr->id);
+            $prior = $this->ncrs->commandForUpdate($input['command_id']);
+            if ($prior !== null) {
+                if ($prior->actor_customer_account_id !== $actor->id || $prior->action !== 'review' || $prior->record_id !== $input['decision_id']
+                    || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                    return ['status' => 'retry-conflict'];
+                }
+                $decision = $this->ncrs->ncrDecision($input['decision_id']);
+                $result = $this->historicalResult($prior->result);
+                $expectedState = $input['decision'] === 'closed' ? 'closed' : 'open';
+                if ($latestResponse?->id !== $input['response_id'] || $response === null || $decision === null
+                    || $latestDecision?->id !== $decision->id || $decision->ncr_id !== $ncr->id || $decision->response_id !== $response->id
+                    || $decision->decision !== $input['decision'] || $decision->decided_by_customer_account_id !== $actor->id
+                    || (int) $decision->response_business_version !== $input['response_business_version']
+                    || $decision->reason !== $input['reason'] || $decision->further_instructions !== ($input['decision'] === 'closed' ? null : $input['further_instructions'])
+                    || $decision->redo_inspection_request_id !== ($input['decision'] === 'closed' ? $input['redo_inspection_id'] : null)
+                    || (int) $decision->redo_inspection_business_version !== ($input['decision'] === 'closed' ? $input['redo_inspection_business_version'] : 0)
+                    || (int) $decision->business_version !== $input['decision_business_version']
+                    || ($result['decisionRef']['recordId'] ?? null) !== $decision->id || ($result['responseRef']['recordId'] ?? null) !== $response->id
+                    || ($result['state'] ?? null) !== $expectedState || ($result['recordRef']['recordId'] ?? null) !== $ncr->id) {
+                    return ['status' => 'source-changed'];
+                }
+
+                return ['status' => 'replayed', 'result' => $result];
+            }
             $nextDecisionVersion = $latestDecision === null ? 1 : (int) $latestDecision->business_version + 1;
             if ($latestResponse === null || $response === null || $latestResponse->id !== $response->id
                 || (int) $response->business_version !== $input['response_business_version']
@@ -145,6 +168,40 @@ final readonly class ReviewGradeDSiteNcr
                 'created_at' => $at,
             ]);
             $this->appendOutbox($contract, $actor->id, $actor->company_id, $input['command_id'], $ncrRef, $responseRef, $decisionRef, $input['decision'], $input['further_instructions'], $redoRef, $acceptedQuantityRef, $evidenceRefs, $at);
+            $notificationCategory = $closed ? 'approved' : 'returned';
+            $notificationTitle = $closed
+                ? 'The Grade D NCR was closed after an accepted reinspection.'
+                : 'Consultant instructions are ready for your Grade D NCR response.';
+            $targetPath = '/dashboard/site/inspections/'.$ncr->inspection_request_id.'?projectId='.$contract->projectId.'&contractId='.$contract->id;
+            $recipients = $this->grants->activeCandidateCustomerAccountIdsForContractAction(
+                $contract->awardedCompanyId,
+                $contract->projectId,
+                $contract->id,
+                'site.ncr.respond',
+                ['contractor-site-manager'],
+                $at,
+            );
+            foreach ($recipients as $recipientId) {
+                $this->notifications->record(
+                    'site.grade-d-ncr.decision:'.$input['decision_id'],
+                    $recipientId,
+                    $contract->projectId,
+                    $contract->id,
+                    $notificationCategory,
+                    $notificationTitle,
+                    $targetPath,
+                    'site.ncr.respond',
+                    false,
+                    $ncr->discipline,
+                    $at,
+                    [
+                        'record_type' => 'site.ncr-decision',
+                        'record_id' => $input['decision_id'],
+                        'business_version' => $nextDecisionVersion,
+                    ],
+                    $closed ? 'grade-d-ncr-closed' : 'grade-d-ncr-instructions-ready',
+                );
+            }
 
             return ['status' => 'reviewed', 'result' => $result];
         }, 3);

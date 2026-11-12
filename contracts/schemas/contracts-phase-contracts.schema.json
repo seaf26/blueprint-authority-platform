@@ -359,6 +359,8 @@
             "site.activate",
             "shop.submit",
             "shop.decide",
+            "programme.submit",
+            "programme.review",
             "programme.approve"
           ]
         },
@@ -384,6 +386,15 @@
         },
         "programmeRevision": {
           "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "programmeDecision": {
+          "enum": [
+            "approve",
+            "reject"
+          ]
+        },
+        "residentEngineerOverride": {
+          "type": "boolean"
         },
         "decisionReason": {
           "type": "string",
@@ -470,6 +481,70 @@
               "designRevision": {},
               "designRevisionId": {},
               "shopRevision": {}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "programme.submit"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "programmeRevision"
+            ],
+            "properties": {
+              "programmeRevision": {}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "programme.review"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "programmeRevision",
+              "programmeDecision",
+              "residentEngineerOverride"
+            ],
+            "properties": {
+              "programmeRevision": {},
+              "programmeDecision": {},
+              "residentEngineerOverride": {}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "programme.approve"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "programmeRevision"
+            ],
+            "properties": {
+              "programmeRevision": {}
             }
           }
         }
@@ -592,6 +667,8 @@
                     "site.activate",
                     "shop.submit",
                     "shop.decide",
+                    "programme.submit",
+                    "programme.review",
                     "programme.approve"
                   ]
                 }
@@ -600,6 +677,146 @@
           }
         }
       ]
+    },
+    "ContractSiteInspectionSlaConfiguredEvent": {
+      "type": "object",
+      "required": [
+        "eventId",
+        "eventType",
+        "schemaVersion",
+        "aggregateType",
+        "aggregateId",
+        "scopeCompanyId",
+        "scopeProjectId",
+        "occurredAt",
+        "payload"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "eventType": {
+          "const": "contracts.site-inspection-sla.configured"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "aggregateType": {
+          "const": "contract"
+        },
+        "aggregateId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "scopeCompanyId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "scopeProjectId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "kind",
+            "result",
+            "attribution"
+          ],
+          "properties": {
+            "kind": {
+              "const": "contract-business-version-published"
+            },
+            "result": {
+              "type": "object",
+              "required": [
+                "contract_id",
+                "contract_business_version",
+                "contract_record_version",
+                "standard_hours",
+                "complex_hours",
+                "site_activation",
+                "terms_reference",
+                "audit_id",
+                "event_id"
+              ],
+              "properties": {
+                "contract_id": {
+                  "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                },
+                "contract_business_version": {
+                  "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+                },
+                "contract_record_version": {
+                  "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+                },
+                "standard_hours": {
+                  "type": "string",
+                  "pattern": "^[0-9]+\\.[0-9]{3}$"
+                },
+                "complex_hours": {
+                  "type": "string",
+                  "pattern": "^[0-9]+\\.[0-9]{3}$"
+                },
+                "site_activation": {
+                  "const": "Locked"
+                },
+                "terms_reference": {
+                  "type": "object",
+                  "required": [
+                    "record_type",
+                    "record_id",
+                    "contract_business_version",
+                    "terms_version"
+                  ],
+                  "properties": {
+                    "record_type": {
+                      "const": "contract-site-inspection-sla-terms"
+                    },
+                    "record_id": {
+                      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                    },
+                    "contract_business_version": {
+                      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+                    },
+                    "terms_version": {
+                      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/PositiveVersion"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "audit_id": {
+                  "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                },
+                "event_id": {
+                  "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                }
+              },
+              "additionalProperties": false
+            },
+            "attribution": {
+              "type": "object",
+              "required": [
+                "actorId",
+                "roleReference"
+              ],
+              "properties": {
+                "actorId": {
+                  "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                },
+                "roleReference": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9._:-]{2,127}$"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     },
     "DesignApprovedRevisionHandoff": {
       "type": "object",

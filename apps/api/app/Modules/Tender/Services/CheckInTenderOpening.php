@@ -29,6 +29,12 @@ final readonly class CheckInTenderOpening
         }
 
         return DB::transaction(function () use ($account, $user, $tenderId, $commandId): array {
+            $currentAccount = $this->authority->customerAccountFor($user);
+            if ($currentAccount === null || $currentAccount->id !== $account->id || $currentAccount->company_id !== $account->company_id) {
+                return ['status' => 'denied'];
+            }
+            $account = $currentAccount;
+
             $package = $this->openings->packageForUpdate($tenderId);
             $configuration = $this->openings->latestConfigurationForUpdate($tenderId);
             if ($package === null || $configuration === null || $package['state'] !== 'published'

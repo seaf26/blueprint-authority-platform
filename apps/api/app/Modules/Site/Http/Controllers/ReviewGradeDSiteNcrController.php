@@ -43,7 +43,7 @@ final class ReviewGradeDSiteNcrController extends Controller
             'decisionRef.recordId' => ['required', 'uuid'],
             'decisionRef.businessVersion' => ['required', 'integer', 'min:1'],
             'decision' => ['required', 'in:further-instructions,closed'],
-            'reason' => ['required', 'string', 'min:1', 'max:10000'],
+            'reason' => ['required', 'string', 'min:1', 'max:10000', 'regex:/\S/'],
             'furtherInstructions' => ['present', 'nullable', 'string', 'max:10000'],
             'redoInspectionRef' => ['sometimes', 'required', 'array:recordType,recordId,businessVersion'],
             'redoInspectionRef.recordType' => ['required_with:redoInspectionRef', 'in:inspection-request'],

@@ -4,7 +4,7 @@ const SITE_URL = "https://studio-admin.arhamkhnz.com";
 
 const PUBLIC_ROUTES = [
   "/",
-  "/dashboard/default",
+  "/dashboard/projects",
   "/dashboard/crm",
   "/dashboard/finance",
   "/dashboard/productivity",

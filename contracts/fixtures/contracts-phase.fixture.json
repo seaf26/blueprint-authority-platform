@@ -650,6 +650,21 @@
           "businessVersion": 1
         }
       },
+      "runtimeCompatibility": {
+        "legacyApproval": {
+          "action": "programme.approve",
+          "mapsToReviewDecision": "approve"
+        },
+        "submitAction": "programme.submit",
+        "reviewAction": "programme.review",
+        "sourcePreview": {
+          "contractId": "50000000-0000-0000-0000-000000000001",
+          "programmeId": "75000000-0000-0000-0000-000000000001",
+          "businessVersion": 1,
+          "fileVersionId": "80000000-0000-0000-0000-000000000201",
+          "privateNoStore": true
+        }
+      },
       "activities": [
         {
           "activityId": "A-001",

@@ -26,6 +26,7 @@ final class CompanyMutationEntitlementTest extends TestCase
     {
         parent::setUp();
         Carbon::setTestNow('2026-10-28T00:00:00+00:00');
+        config(['company-subscriptions.grace_days' => null]);
 
         $this->seedSubscription();
     }
@@ -38,6 +39,7 @@ final class CompanyMutationEntitlementTest extends TestCase
 
     public function test_grace_begins_at_the_exact_verified_period_end(): void
     {
+        config(['company-subscriptions.grace_days' => 7]);
         $this->seedVerifiedPeriod('2026-10-27T00:00:00Z', '2026-10-28T00:00:00Z');
 
         $result = app(CompanyMutationEntitlement::class)->forCompany(self::COMPANY);
@@ -70,6 +72,7 @@ final class CompanyMutationEntitlementTest extends TestCase
 
     public function test_grace_allows_mutations_for_seven_calendar_days_after_verified_expiry(): void
     {
+        config(['company-subscriptions.grace_days' => 7]);
         Carbon::setTestNow('2026-11-03T23:59:59+00:00');
         $this->seedVerifiedPeriod('2026-10-01T00:00:00Z', '2026-10-28T00:00:00Z');
 
@@ -81,7 +84,29 @@ final class CompanyMutationEntitlementTest extends TestCase
 
     public function test_grace_excludes_its_exact_end_boundary(): void
     {
+        config(['company-subscriptions.grace_days' => 7]);
         Carbon::setTestNow('2026-11-04T00:00:00+00:00');
+        $this->seedVerifiedPeriod('2026-10-01T00:00:00Z', '2026-10-28T00:00:00Z');
+
+        $result = app(CompanyMutationEntitlement::class)->forCompany(self::COMPANY);
+
+        self::assertSame('expired', $result->status);
+        self::assertFalse($result->allowsContractSiteMutation);
+    }
+
+    public function test_unconfigured_grace_expires_at_the_verified_period_end(): void
+    {
+        $this->seedVerifiedPeriod('2026-10-27T00:00:00Z', '2026-10-28T00:00:00Z');
+
+        $result = app(CompanyMutationEntitlement::class)->forCompany(self::COMPANY);
+
+        self::assertSame('expired', $result->status);
+        self::assertFalse($result->allowsContractSiteMutation);
+    }
+
+    public function test_invalid_grace_configuration_fails_closed(): void
+    {
+        config(['company-subscriptions.grace_days' => '7 days']);
         $this->seedVerifiedPeriod('2026-10-01T00:00:00Z', '2026-10-28T00:00:00Z');
 
         $result = app(CompanyMutationEntitlement::class)->forCompany(self::COMPANY);

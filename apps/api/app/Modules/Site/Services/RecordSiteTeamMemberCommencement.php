@@ -28,14 +28,19 @@ final readonly class RecordSiteTeamMemberCommencement
             return ['status' => 'inaccessible'];
         }
 
-        return DB::transaction(fn (): array => $this->recordCommencement($account, $contractId, $memberId, $commandId, $input), 3);
+        return DB::transaction(fn (): array => $this->recordCommencement($user, $account, $contractId, $memberId, $commandId, $input), 3);
     }
 
     /** @param array{member_id: string, team_version: int, approval_id: string, approval_version: int} $input
      * @return array<string, mixed>
      */
-    private function recordCommencement(CustomerAccount $account, string $contractId, string $memberId, string $commandId, array $input): array
+    private function recordCommencement(User $user, CustomerAccount $expectedAccount, string $contractId, string $memberId, string $commandId, array $input): array
     {
+        $account = $this->authority->customerAccountFor($user);
+        if ($account === null || $account->id !== $expectedAccount->id || $account->company_id !== $expectedAccount->company_id) {
+            return ['status' => 'inaccessible'];
+        }
+
         $contract = $this->contracts->contractForSiteForUpdate($contractId);
         if ($contract === null || $contract->awardedCompanyId !== $account->company_id || ! $this->access->allows(new ScopedAccessRequest($account->id, 'site.team.member.commence', ScopedGrantScope::contract($contract->projectId, $contract->id), AppointmentRequirement::None, now(), ['contractor-site-manager'], phase: 'Execution', recordState: 'Active'))) {
             return ['status' => 'inaccessible'];
@@ -43,7 +48,17 @@ final readonly class RecordSiteTeamMemberCommencement
         $fingerprint = hash('sha256', json_encode(['contractId' => $contractId, 'memberId' => $memberId, 'actor' => $account->id, 'input' => $input], JSON_THROW_ON_ERROR));
         $prior = $this->teams->commencementForCommand($commandId);
         if ($prior !== null) {
-            return $prior->recorded_by_customer_account_id === $account->id && hash_equals($prior->command_fingerprint, $fingerprint) ? ['status' => 'replayed', 'result' => ['commencement_id' => $prior->id, 'approval_id' => $prior->approval_id, 'team_version' => (int) $prior->team_version]] : ['status' => 'retry-conflict'];
+            $matchesImmutableResult = $prior->contract_id === $contractId
+                && $prior->member_id === $memberId
+                && (int) $prior->team_version === $input['team_version']
+                && $prior->approval_id === $input['approval_id']
+                && (int) $prior->approval_version === $input['approval_version'];
+
+            return $prior->recorded_by_customer_account_id === $account->id
+                && $matchesImmutableResult
+                && hash_equals($prior->command_fingerprint, $fingerprint)
+                    ? ['status' => 'replayed', 'result' => ['commencement_id' => $prior->id, 'approval_id' => $prior->approval_id, 'team_version' => (int) $prior->team_version]]
+                    : ['status' => 'retry-conflict'];
         }
         $change = $this->teams->currentChangeForMember($contractId, $memberId, $input['team_version']);
         $approval = $change === null ? null : $this->teams->currentReview($change->id);

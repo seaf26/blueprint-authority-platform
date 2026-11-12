@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 
 import { useRouter } from "next/navigation";
 
@@ -33,6 +33,7 @@ export function RegisterInterestButton({ tenderId, businessVersion, recordVersio
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
   const router = useRouter();
+  const idempotencyKey = useRef<string | null>(null);
   const copy = dashboardMessages[locale].opportunities;
 
   function register() {
@@ -41,20 +42,34 @@ export function RegisterInterestButton({ tenderId, businessVersion, recordVersio
       setMessage(copy.registerFailed);
       return;
     }
+    idempotencyKey.current ??= crypto.randomUUID();
     startTransition(async () => {
       try {
         const response = await fetch(`/api/tenders/${encodeURIComponent(tenderId)}/register`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Idempotency-Key": crypto.randomUUID() },
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRF-Token": csrf,
+            "Idempotency-Key": idempotencyKey.current ?? crypto.randomUUID(),
+          },
           body: JSON.stringify({ expected_concurrency_version: recordVersion, business_version: businessVersion }),
         });
         if (response.status === 202) {
+          idempotencyKey.current = null;
+          setMessage(copy.registerSuccess);
           router.refresh();
           return;
         }
-        if (response.status === 403) setMessage(copy.registerDenied);
-        else if (response.status === 409) setMessage(copy.registerConflict);
-        else setMessage(copy.registerFailed);
+        if (response.status === 403) {
+          idempotencyKey.current = null;
+          setMessage(copy.registerDenied);
+        } else if (response.status === 409 || response.status === 422) {
+          idempotencyKey.current = null;
+          setMessage(copy.registerConflict);
+          router.refresh();
+        } else {
+          setMessage(copy.registerFailed);
+        }
       } catch {
         setMessage(copy.registerFailed);
       }
@@ -66,7 +81,7 @@ export function RegisterInterestButton({ tenderId, businessVersion, recordVersio
       <Button onClick={register} disabled={!canRegister || pending}>
         {pending ? copy.registering : copy.register}
       </Button>
-      <p aria-live="polite" className="text-muted-foreground text-sm">
+      <p aria-live="polite" className="text-muted-foreground text-sm" role={message ? "status" : undefined}>
         {message || (!canRegister ? copy.needsAuthority : "")}
       </p>
     </div>

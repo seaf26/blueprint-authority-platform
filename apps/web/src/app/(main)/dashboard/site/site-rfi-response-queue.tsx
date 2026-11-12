@@ -44,7 +44,7 @@ export function SiteRfiResponseQueue({ locale }: { locale: DashboardLocale }) {
   const [message, setMessage] = useState("");
   const reinspectionCopy = dashboardMessages[locale].siteInspection.reinspection;
   const responseCopy = dashboardMessages[locale].siteInspection.rfiResponse;
-  const numberFormatter = new Intl.NumberFormat(locale);
+  const numberFormatter = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB");
   const csrf =
     typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
 
@@ -179,7 +179,7 @@ export function SiteRfiResponseQueue({ locale }: { locale: DashboardLocale }) {
         {items.map((item) => (
           <article key={item.id} id={`site-rfi-response-${item.id}`} className="rounded-md border p-4">
             <h3 className="font-medium">{item.subject}</h3>
-            <p className="text-muted-foreground mt-2 text-sm whitespace-pre-wrap">{item.question}</p>
+            <p dir="auto" className="text-muted-foreground mt-2 text-sm whitespace-pre-wrap">{item.question}</p>
             <p className="text-muted-foreground mt-2 text-xs">
               {item.discipline} · Design revision{" "}
               <bdi dir="ltr">{numberFormatter.format(item.designRevisionRef.businessVersion)}</bdi>

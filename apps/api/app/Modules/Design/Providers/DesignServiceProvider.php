@@ -12,6 +12,10 @@ use App\Modules\Design\Repositories\Contracts\DesignDisciplineFreezeRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRevisionRepository;
 use App\Modules\Design\Repositories\Contracts\DesignProjectDisciplineRepository;
+use App\Modules\Design\Repositories\Contracts\DesignProjectConceptGateRepository;
+use App\Modules\Design\Repositories\Contracts\DesignConceptApprovalRepository;
+use App\Modules\Design\Repositories\Contracts\DesignProjectDrawingPrefixRepository;
+use App\Modules\Design\Repositories\Contracts\DesignProjectTransmittalReviewSlaRepository;
 use App\Modules\Design\Repositories\Contracts\DesignTransmittalRepository;
 use App\Modules\Design\Repositories\Eloquent\EloquentApprovedDesignRevisionReader;
 use App\Modules\Design\Repositories\Eloquent\EloquentDesignAppointmentRepository;
@@ -23,6 +27,10 @@ use App\Modules\Design\Repositories\Eloquent\EloquentDesignDisciplineFreezeRepos
 use App\Modules\Design\Repositories\Eloquent\EloquentDesignDrawingRepository;
 use App\Modules\Design\Repositories\Eloquent\EloquentDesignDrawingRevisionRepository;
 use App\Modules\Design\Repositories\Eloquent\EloquentDesignProjectDisciplineRepository;
+use App\Modules\Design\Repositories\Eloquent\EloquentDesignProjectConceptGateRepository;
+use App\Modules\Design\Repositories\Eloquent\EloquentDesignConceptApprovalRepository;
+use App\Modules\Design\Repositories\Eloquent\EloquentDesignProjectDrawingPrefixRepository;
+use App\Modules\Design\Repositories\Eloquent\EloquentDesignProjectTransmittalReviewSlaRepository;
 use App\Modules\Design\Repositories\Eloquent\EloquentDesignTransmittalRepository;
 use App\Modules\Design\Services\EloquentDesignAppointmentLookup;
 use App\Modules\IdentityAccess\Appointments\DesignAppointmentLookup;
@@ -43,6 +51,10 @@ final class DesignServiceProvider extends ServiceProvider
         $this->app->bind(DesignDrawingRepository::class, EloquentDesignDrawingRepository::class);
         $this->app->bind(DesignDrawingRevisionRepository::class, EloquentDesignDrawingRevisionRepository::class);
         $this->app->bind(DesignProjectDisciplineRepository::class, EloquentDesignProjectDisciplineRepository::class);
+        $this->app->bind(DesignProjectConceptGateRepository::class, EloquentDesignProjectConceptGateRepository::class);
+        $this->app->bind(DesignConceptApprovalRepository::class, EloquentDesignConceptApprovalRepository::class);
+        $this->app->bind(DesignProjectDrawingPrefixRepository::class, EloquentDesignProjectDrawingPrefixRepository::class);
+        $this->app->bind(DesignProjectTransmittalReviewSlaRepository::class, EloquentDesignProjectTransmittalReviewSlaRepository::class);
         $this->app->bind(DesignAppointmentLookup::class, EloquentDesignAppointmentLookup::class);
     }
 }

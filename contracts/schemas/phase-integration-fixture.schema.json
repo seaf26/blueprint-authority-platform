@@ -58,11 +58,23 @@
     "tender": {
       "type": "object",
       "required": [
-        "awardHandoff"
+        "awardHandoff",
+        "packageRef",
+        "issuedPenaltyEvidence",
+        "penaltyRulesMapping"
       ],
       "properties": {
         "awardHandoff": {
           "$ref": "#/$defs/tenderAwardHandoff"
+        },
+        "packageRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "issuedPenaltyEvidence": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+        },
+        "penaltyRulesMapping": {
+          "$ref": "#/$defs/penaltyRulesMapping"
         }
       }
     },
@@ -76,7 +88,7 @@
           "type": "array",
           "minItems": 1,
           "items": {
-            "type": "object"
+            "$ref": "#/$defs/suppliedPenaltyRulesVersion"
           }
         }
       },
@@ -85,11 +97,19 @@
     "contract": {
       "type": "object",
       "required": [
-        "awardHandoff"
+        "awardHandoff",
+        "packageRef",
+        "penaltyRulesRef"
       ],
       "properties": {
         "awardHandoff": {
           "$ref": "#/$defs/tenderAwardHandoff"
+        },
+        "packageRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "penaltyRulesRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
         }
       }
     },
@@ -139,6 +159,60 @@
       "properties": {
         "id": {
           "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "penaltyRulesMapping": {
+      "type": "object",
+      "required": [
+        "rulesVersionRef",
+        "projectId",
+        "packageRef",
+        "issuedEvidence"
+      ],
+      "properties": {
+        "rulesVersionRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "packageRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "issuedEvidence": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+        }
+      },
+      "additionalProperties": false
+    },
+    "suppliedPenaltyRulesVersion": {
+      "type": "object",
+      "required": [
+        "ref",
+        "projectId",
+        "packageRef",
+        "issuedFileVersionId",
+        "issuedEvidence"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "packageRef": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
+        },
+        "issuedFileVersionId": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+        },
+        "issuedEvidence": {
+          "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
         }
       },
       "additionalProperties": false

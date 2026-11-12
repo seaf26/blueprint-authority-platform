@@ -8,6 +8,10 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+import type { DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+
+type GradeDNcrReviewCopy = (typeof dashboardMessages)[DashboardLocale]["siteInspection"]["gradeDNcrReview"];
 
 const csrf = () =>
   typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
@@ -23,6 +27,8 @@ export function SiteGradeDNcrReviewForm({
   redoInspectionRef,
   acceptedQuantityRef,
   canReview,
+  copy,
+  locale,
 }: {
   contractId: string;
   ncrId: string;
@@ -34,8 +40,12 @@ export function SiteGradeDNcrReviewForm({
   redoInspectionRef: null | { recordId: string; businessVersion: number };
   acceptedQuantityRef: null | { recordId: string; businessVersion: number };
   canReview: boolean;
+  copy: GradeDNcrReviewCopy;
+  locale: DashboardLocale;
 }) {
   const router = useRouter();
+  const draftKey = `site-grade-d-review:${ncrId}`;
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const command = useRef<{ decisionId: string; commandId: string } | null>(null);
   const [reason, setReason] = useState("");
   const [instructions, setInstructions] = useState("");
@@ -79,38 +89,40 @@ export function SiteGradeDNcrReviewForm({
       );
       if (!response.ok) {
         if (response.status === 409) {
-          setMessage("The NCR or response changed. Refresh and review its latest status.");
+          setMessage(copy.messages.changed);
         } else if (response.status === 403) {
-          setMessage("Your current role is not allowed to review this NCR.");
+          setMessage(copy.messages.accessDenied);
         } else {
-          setMessage("The Consultant instruction was not confirmed. Keep this draft and retry.");
+          setMessage(copy.messages.notConfirmed);
         }
         return;
       }
-      setMessage(
-        closeMode
-          ? "The NCR was closed against the accepted Grade A reinspection."
-          : "Instructions saved. The NCR remains open for the Contractor to respond again.",
-      );
+      setMessage(closeMode ? copy.messages.closed : copy.messages.instructionsSaved);
+      clearDirty(draftKey);
       router.refresh();
     } catch {
-      setMessage("The connection was interrupted. Keep this draft unchanged and retry.");
+      setMessage(copy.messages.interrupted);
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <form className="mt-4 flex flex-col gap-3 rounded-md border p-4" onSubmit={submit}>
+    <form
+      className="mt-4 flex flex-col gap-3 rounded-md border p-4"
+      dir={locale === "ar" ? "rtl" : "ltr"}
+      lang={locale}
+      onSubmit={submit}
+      onChange={() => markDirty(draftKey)}
+    >
+      {hasUnsavedChanges ? <p className="text-muted-foreground text-sm" role="status">{copy.unsavedStatus}</p> : null}
       <div>
-        <h3 className="font-medium">Consultant review</h3>
+        <h3 className="font-medium">{copy.title}</h3>
         <p className="text-muted-foreground text-sm">
-          {closeMode
-            ? "Close this NCR using the accepted Grade A reinspection already linked to it. No quantity is added here."
-            : "Record why more work is needed and give the Contractor clear instructions. This keeps the NCR open."}
+          {closeMode ? copy.closeDescription : copy.instructionsDescription}
         </p>
       </div>
-      <Label htmlFor="grade-d-review-reason">Review reason</Label>
+      <Label htmlFor="grade-d-review-reason">{copy.reason}</Label>
       <Textarea
         id="grade-d-review-reason"
         maxLength={10000}
@@ -121,7 +133,7 @@ export function SiteGradeDNcrReviewForm({
       />
       {!closeMode ? (
         <>
-          <Label htmlFor="grade-d-further-instructions">Further instructions</Label>
+          <Label htmlFor="grade-d-further-instructions">{copy.furtherInstructions}</Label>
           <Textarea
             id="grade-d-further-instructions"
             maxLength={10000}
@@ -133,8 +145,10 @@ export function SiteGradeDNcrReviewForm({
         </>
       ) : (
         <p className="text-muted-foreground text-sm">
-          Accepted quantity reference: {acceptedQuantityRef?.recordId ?? "unavailable"} · reinspection version{" "}
-          {redoInspectionRef?.businessVersion}
+          {copy.acceptedQuantityReference}:{" "}
+          {acceptedQuantityRef ? <bdi dir="ltr">{acceptedQuantityRef.recordId}</bdi> : copy.unavailable} ·{" "}
+          {copy.reinspectionVersion}{" "}
+          {redoInspectionRef ? <bdi dir="ltr">v{redoInspectionRef.businessVersion}</bdi> : copy.unavailable}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
@@ -142,11 +156,19 @@ export function SiteGradeDNcrReviewForm({
           type="submit"
           disabled={busy || !reason.trim() || (!closeMode && !instructions.trim()) || (closeMode && !canClose)}
         >
-          {buttonLabel(busy, started, closeMode)}
+          {buttonLabel(copy, busy, started, closeMode)}
         </Button>
         {!started && canReview && canClose && redoInspectionRef ? (
-          <Button type="button" variant="outline" onClick={() => setCloseMode((value) => !value)} disabled={busy}>
-            {closeMode ? "Keep NCR open instead" : "Close after Grade A"}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              markDirty(draftKey);
+              setCloseMode((value) => !value);
+            }}
+            disabled={busy}
+          >
+            {closeMode ? copy.buttons.keepOpen : copy.buttons.closeAfterGradeA}
           </Button>
         ) : null}
       </div>
@@ -159,8 +181,8 @@ export function SiteGradeDNcrReviewForm({
   );
 }
 
-function buttonLabel(busy: boolean, started: boolean, closeMode: boolean) {
-  if (busy) return "Saving…";
-  if (started) return closeMode ? "Retry close" : "Retry instructions";
-  return closeMode ? "Close NCR" : "Send instructions";
+function buttonLabel(copy: GradeDNcrReviewCopy, busy: boolean, started: boolean, closeMode: boolean) {
+  if (busy) return copy.buttons.saving;
+  if (started) return closeMode ? copy.buttons.retryClose : copy.buttons.retryInstructions;
+  return closeMode ? copy.buttons.closeNcr : copy.buttons.sendInstructions;
 }

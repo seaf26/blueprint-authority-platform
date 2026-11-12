@@ -45,3 +45,9 @@ The preceding “Remaining” and “Next” sections are historical and no long
 The hosted web job for `34ab1aa` passed the foundation tests, lint, typecheck, and build, which includes the current dashboard data tests. The full MySQL-backed API test job for that same commit was still running at this checkpoint, so this does not yet establish current MySQL verification. The aggregate contract validator also remains review-blocked by accepted evidence pins; those pins were not changed.
 
 Still open: optional markup and meeting references lack an approved evidence contract, notification delivery recipients/channels remain unresolved, and BA-D07–09/story acceptance remains for the end review. Do not use this older checkpoint to claim a complete or owner-accepted Design comment workflow.
+
+## 2026-11-07 — Comment workspace localization implementation checkpoint
+
+Added task spec 134 for English/Arabic localization of the existing project-scoped comment inbox, detail/history, and action UI. The implementation now uses the `ba_locale` cookie, explicit page `lang`/`dir`, localized status/classification/viewer-side labels, bidi-safe identifiers, auto-direction user-authored text, locale-aware dates/numbers, and localized client action messages. The action endpoint, payload, permission-derived action gate, CSRF handling, command IDs, and refresh behavior were preserved by source review. A focused web source regression file was added but not executed.
+
+**Verification status:** Not run by instruction; no tests, lint, typecheck, build, browser walk, diff check, or task status update was performed. Authenticated browser data requires a synthetic issued transmittal with an assigned reviewer and a comment created through the existing workflow; spec 134 documents accounts and private password variable locations without values. This is a UI localization slice only and does not close BA-D07–09 or owner acceptance.

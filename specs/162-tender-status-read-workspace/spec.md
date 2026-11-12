@@ -1,0 +1,78 @@
+# T-07 — Role-scoped Tender status workspace
+
+## Goal and scope
+
+Implement the existing read-only `GET /api/v1/tenders/{tenderId}/status` contract and expose it in the Owner and Contractor Tender dashboard. This is a T-07 slice only; it does not finish T-07 or its upstream dependencies.
+
+## Implementation checkpoint
+
+- Task: T-07 status read workspace; current revision before this source-only completion pass: `5470a1d` on `feature/blueprint-completion`.
+- Owned changes: the Tender status read projection/API route and its exact role-scoped local preview grants, plus the session-bound dashboard adapter, page, locale copy, and deferred regression sources listed below.
+- Required contracts: the Tender OpenAPI status envelope, route inventory, Tender fixture projection, and existing current authority/grant rules.
+- Next dependency: bulk API/contract/Web/browser verification followed by Owner review; no implementation dependency or business decision blocks the read-only slice.
+
+Source of truth:
+
+- `contracts/openapi/phases/tender.yaml`: `getTenderStatus`, `TenderStatusEnvelope`, `OwnerTenderStatus`, `ContractorTenderStatus`, and `PendingTenderItem`.
+- `contracts/scripts/validate-tender.mjs::projectTenderStatus` and `contracts/scripts/validate-tender.test.mjs` for the approved actor-specific projection examples.
+- BA-T17/T-07 mapping in `specs/006-tender-contracts/verification.md`.
+- User-approved boundaries: prices stay sealed; status must be scoped to the current Owner or Contractor company; no mail dispatch.
+
+## Existing implementation and gap
+
+- OpenAPI and the Tender synthetic fixture define the status read shape and contract projection cases, including the role-denial `403` outcome.
+- This change adds the scoped database-backed Tender service/controller/route and the role-aware dashboard status page, BFF, navigation links, local preview grants, and regression sources.
+- The Contractor status page also reads the existing own-bid receipt endpoint and displays only its server-received timestamp when the role-scoped status says a bid was submitted; the status projection contract remains unchanged and the page does not render envelope or file identifiers.
+- The remaining gap is verification: API lifecycle and denial paths, OpenAPI/route-inventory coverage, Web checks, and authenticated bilingual walkthroughs remain deferred to the agreed bulk pass.
+- Existing source records provide package stage/schedule, registrations, qualification attempts/decisions, sealed bid receipts, clarifications/responses, addenda, recipients, and acknowledgements. This task adds no persistence schema.
+
+## Acceptance criteria
+
+1. `GET /api/v1/tenders/{tenderId}/status` authorizes the current actor against the exact package/project scope using `tender.status.read`; it derives the audience from current authority and never trusts a caller-supplied company or audience.
+2. An authorized Owner Procurement Manager receives the exact `OwnerTenderStatus` shape, including the scoped `projectId` presentation context: package stage, registration/qualification/disqualification/submitted/no-bid counts, configured prequalification/bid/opening deadlines, and unanswered clarifications or required addendum acknowledgements with accountable party and age.
+3. An authorized Contractor Estimator receives the exact `ContractorTenderStatus` shape for its current company only, including the same scoped `projectId` presentation context: own registration, current qualification state, acknowledged addendum numbers, own bid status, and own clarification IDs.
+4. A wrong company, revoked/expired/mismatched grant, unknown tender ID, or unauthorized role receives the contract-appropriate concealed/denied result and no partial projection.
+5. The response contains no monetary values, price/amount fields, sealed-envelope identifiers, file storage metadata, rival company private evidence, or bid document content. The read path does not open, download, compare, rank, or mutate bids.
+6. If a required deadline/source fact is absent or malformed, fail as unavailable under the existing source-unavailable response; do not invent a deadline or stage.
+7. English and Arabic dashboards link to the status view from the Contractor's opportunity/registration paths and Owner's available Tender-opening path. The page handles ready, empty/no-registration, denied, unauthenticated, and unavailable states, uses locale-aware dates, and supports RTL. When the Contractor has a submitted bid and the separate own-bid endpoint returns its receipt, show the server-received timestamp only.
+8. Email, financial opening, prices, recommendation, award, LOA, signing, and deployment remain unchanged and inactive.
+
+### Contractor bid-status timing
+
+The Contractor projection uses three states for its own package version: `submitted` when an exact current-package receipt exists; `not-submitted` while the effective bid window remains open; and `no-bid` only after the package is closed or the latest effective bid deadline has passed. A deadline extension therefore keeps an unsubmitted bidder in `not-submitted` until the extended deadline. The Owner's `noBidQualified` count follows the same effective-deadline boundary. This read projection does not close the package or run a scheduler.
+
+## Implementation checkpoint — deadline-aware no-bid status
+
+- Contractor status no longer labels a bid as “no bid” while the effective submission window is open. The read service derives `not-submitted` versus `no-bid` from the package close state and latest effective bid deadline; a submitted receipt remains `submitted`.
+- Synchronized the enum and timing description in Tender OpenAPI, JSON Schema, the synthetic projection validator, strict web parser/types, and localized status UI. English and Arabic now distinguish “not submitted yet” from the final no-bid state.
+- Regression sources cover pre-deadline, post-deadline, exact-deadline contract projection, deadline extension, API projection, strict BFF parsing, and localized display. No tests or validators have been run; include them in the coordinated bulk pass. T-07 remains open pending full verification and review.
+
+## Dependencies and data
+
+- Existing Tender OpenAPI operation/schema and route-inventory validation.
+- Existing Tender package and current configuration, registration, qualification, sealed receipt, clarification, addendum recipient, and acknowledgement records.
+- Synthetic API records from `contracts/fixtures/tender.fixture.json` and current feature-test factories/fixtures. API tests use the existing Owner Procurement Manager and Contractor Estimator actor patterns in Tender feature tests. Browser review uses preview identities from `apps/web/src/server/auth/preview-login.mjs`, with Owner email from `LOCAL_PREVIEW_OWNER_EMAIL`; passwords remain in ignored local environment files.
+- Upstream task behavior is read only. T-07 still depends on full T-02–T-06 and PL-08 acceptance; this slice consumes only persisted/readable current source facts.
+
+## Expected files
+
+- API: new Tender status repository contract/implementation, service, controller, provider binding, route registration, and explicit `403` OpenAPI response under `apps/api/app/Modules/Tender/**`, `apps/api/routes/api.php`, and `contracts/openapi/phases/tender.yaml`.
+- API regression source: `apps/api/tests/Feature/Tender/TenderStatusReadTest.php` and `apps/api/tests/Unit/Tender/LocalTenderRegistrationPreviewGrantSeederSafetyTest.php`.
+- Route inventory: `contracts/fixtures/api-route-inventory.fixture.json`; do not alter accepted evidence pins.
+- Web BFF: `apps/web/src/server/auth/bff.ts`, `dashboard-data.mjs`, and `dashboard-data.d.mts`; new session-bound same-origin status route under `apps/web/src/app/api/tenders/[tenderId]/status/route.ts`.
+- UI: new role-aware status page/loading state under `apps/web/src/app/(main)/dashboard/tenders/[tenderId]/status/`, plus links from the existing Contractor and Owner Tender entry pages.
+- English/Arabic status copy and source regression coverage in the existing dashboard locale and Web test conventions.
+- Local synthetic Contractor Estimator and Owner Procurement Manager status grants through the existing exact Tender preview seeder.
+- This spec and `tasks.md`.
+
+## Deferred verification checklist
+
+- [ ] Serial isolated-MySQL API tests for both audiences, own-company isolation, wrong role/company, revoked grant, missing source, and no sealed/private field leakage.
+- [ ] Tender OpenAPI/route inventory and aggregate contract validation; preserve accepted pins.
+- [ ] Focused Web data/route regression, lint, typecheck, and production build.
+- [ ] Authenticated Owner and Contractor walkthrough in English and Arabic, including no-registration, denied, and unavailable states.
+- [ ] Exact result reviewed by the Owner; keep T-07 open until its full criteria and dependencies pass.
+
+## Unresolved decisions
+
+None for this contract-shaped read-only slice. The endpoint does not define or enable bidder withdrawal, follow-up scheduling, status mutation, or financial disclosure; those remain outside scope.

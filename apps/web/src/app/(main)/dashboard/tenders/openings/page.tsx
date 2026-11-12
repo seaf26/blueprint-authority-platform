@@ -9,26 +9,45 @@ import type { Metadata } from "next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
-import { myTenderOpenings, SESSION_COOKIE } from "@/server/auth/bff";
+import { formatProjectDateTime } from "@/lib/i18n/project-date";
+import { myTenderOpenings, permittedProjectDetails, SESSION_COOKIE } from "@/server/auth/bff";
 
-export const metadata: Metadata = {
-  title: "Tender openings | Blueprint Authority",
-  description: "Opening workspaces available to your current Owner account.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const cookieStore = await cookies();
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].tenderOpenings;
+  return { title: `${copy.title} | Blueprint Authority`, description: copy.description };
+}
 
 export default async function Page() {
   const cookieStore = await cookies();
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
   const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   const copy = dashboardMessages[locale].tenderOpenings;
-  const roles = {
-    "owner-procurement-manager": copy.roles.procurementManager,
-    "owner-tender-committee-chair": copy.roles.committeeChair,
-    "owner-tender-committee-member": copy.roles.committeeMember,
-  };
   if (!handle) redirect("/auth/v2/login");
   const result = await myTenderOpenings(handle);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
+
+  const openingPresentation = result.status === "ready"
+    ? await Promise.all(result.openings.map(async (opening) => {
+        const projectResult = await permittedProjectDetails(handle, opening.projectId);
+        const projectLocale = projectResult.status === "ready"
+          ? resolveDashboardLocale(projectResult.project.settings.uiLocale ?? locale)
+          : locale;
+        const projectCopy = dashboardMessages[projectLocale].tenderOpenings;
+        return {
+          ...opening,
+          locale: projectLocale,
+          timeZone: projectResult.status === "ready" ? projectResult.project.settings.timezone : "UTC",
+          copy: projectCopy,
+          roleLabel: {
+            "owner-procurement-manager": projectCopy.roles.procurementManager,
+            "owner-tender-committee-chair": projectCopy.roles.committeeChair,
+            "owner-tender-committee-member": projectCopy.roles.committeeMember,
+          }[opening.viewerRole] ?? projectCopy.roles.committee,
+        };
+      }))
+    : [];
 
   let openingContent: ReactNode;
   if (result.status === "ready" && result.openings.length === 0) {
@@ -43,26 +62,23 @@ export default async function Page() {
   } else if (result.status === "ready") {
     openingContent = (
       <div className="grid gap-4">
-        {result.openings.map((opening) => (
-          <Card key={opening.tenderId}>
+        {openingPresentation.map((opening) => (
+          <Card key={opening.tenderId} lang={opening.locale} dir={opening.locale === "ar" ? "rtl" : "ltr"}>
             <CardHeader>
               <CardTitle>{opening.packageNumber}</CardTitle>
               <CardDescription>
-                {interpolate(copy.scheduled, {
-                  date: new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  }).format(new Date(opening.openingAt)),
-                  role: roles[opening.viewerRole as keyof typeof roles] ?? copy.roles.committee,
+                {interpolate(opening.copy.scheduled, {
+                  date: opening.openingAt ? formatProjectDateTime(opening.openingAt, opening.locale, opening.timeZone ?? "UTC") : "—",
+                  role: opening.roleLabel,
                 })}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-muted-foreground text-xs" dir="ltr">
-                {interpolate(copy.tender, { id: opening.tenderId })}
+                {interpolate(opening.copy.tender, { id: opening.tenderId })}
               </p>
               <Button asChild>
-                <Link href={`/dashboard/tenders/${encodeURIComponent(opening.tenderId)}/opening`}>{copy.open}</Link>
+                <Link href={`/dashboard/tenders/${encodeURIComponent(opening.tenderId)}/opening`}>{opening.copy.open}</Link>
               </Button>
             </CardContent>
           </Card>

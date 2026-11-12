@@ -16,7 +16,7 @@ final readonly class ProjectDocumentRegister
 {
     private const ALLOWED_ROLES = ['owner-procurement-manager'];
 
-    private const ALLOWED_KINDS = ['boq', 'conditions', 'specifications'];
+    private const ALLOWED_KINDS = ['boq', 'conditions', 'specifications', 'penaltyRules'];
 
     public function __construct(
         private CurrentCustomerAuthority $authority,

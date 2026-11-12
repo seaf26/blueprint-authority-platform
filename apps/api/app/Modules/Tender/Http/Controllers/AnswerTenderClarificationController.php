@@ -33,7 +33,7 @@ final class AnswerTenderClarificationController extends Controller
         return match ($outcome['status']) {
             'answered' => response()->json(['data' => $outcome['record']], 202),
             'replayed' => response()->json(['data' => $outcome['record']]),
-            'retry-conflict' => $this->error('COMMAND_ID_REUSED', 'The idempotency key was already used with different input.', 409),
+            'retry-conflict' => $this->error('COMMAND_ID_REUSED', 'The idempotency key conflicts with the stored clarification response or its source history.', 409),
             'stale' => $this->error('VERSION_CONFLICT', 'The clarification has changed; refresh it before answering.', 409),
             'denied' => $this->error('FORBIDDEN', 'Current appointed Project Director authority is required.', 403),
             'inaccessible' => $this->error('TENDER_NOT_FOUND', 'Tender clarification not found.', 404),

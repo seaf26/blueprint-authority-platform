@@ -15,20 +15,18 @@ final class EvaluateTenderPrequalificationController extends Controller
     {
         $allowed = [
             'expected_concurrency_version', 'business_version', 'attempt_id', 'attempt_version',
-            'criteria_id', 'criteria_version', 'decision', 'score', 'reason',
+            'requirements_version_id', 'decision', 'reason',
         ];
         if (array_diff(array_keys($request->all()), $allowed) !== []) {
-            return $this->error('INVALID_REQUEST', 'Request contains unsupported fields.', 400);
+            return $this->error('INVALID_REQUEST', 'Request contains unsupported fields.', 422);
         }
         $input = $request->validate([
             'expected_concurrency_version' => ['required', 'integer', 'min:1'],
             'business_version' => ['required', 'integer', 'min:1'],
             'attempt_id' => ['required', 'uuid'],
             'attempt_version' => ['required', 'integer', 'min:1'],
-            'criteria_id' => ['required', 'uuid'],
-            'criteria_version' => ['required', 'integer', 'min:1'],
+            'requirements_version_id' => ['required', 'uuid'],
             'decision' => ['required', 'in:Pass,Fail'],
-            'score' => ['required', 'integer', 'min:0'],
             'reason' => ['required_if:decision,Fail', 'nullable', 'string', 'min:1'],
         ]);
         $commandId = $request->header('Idempotency-Key');
@@ -52,7 +50,7 @@ final class EvaluateTenderPrequalificationController extends Controller
             'stale-version', 'stale-attempt' => $this->error('VERSION_CONFLICT', 'The Tender, registration, or attempt changed; reload current data before retrying.', 409),
             'already-decided' => $this->error('TENDER_ATTEMPT_ALREADY_DECIDED', 'This immutable attempt already has a recorded decision.', 409),
             'retry-conflict' => $this->error('IDEMPOTENCY_CONFLICT', 'The idempotency key was used with different input.', 409),
-            'criteria-unavailable' => $this->error('TENDER_CRITERIA_VERSION_UNAVAILABLE', 'The exact active central criteria standard is unavailable.', 422),
+            'requirements-version-unavailable' => $this->error('TENDER_REQUIREMENTS_VERSION_UNAVAILABLE', 'The exact published package requirements version is unavailable.', 422),
             default => $this->error('TENDER_EVALUATION_SOURCE_UNAVAILABLE', 'Tender evaluation data is unavailable.', 503),
         };
     }

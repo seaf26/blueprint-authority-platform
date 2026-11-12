@@ -123,7 +123,7 @@ final readonly class EloquentDesignDisciplineFreezeRepository implements DesignD
         return $this->readinessFor($projectId, true);
     }
 
-    /** @return array{ready:bool,missing:list<string>,freezeRefs:list<array<string,mixed>>,packages:list<array<string,mixed>>} */
+    /** @return array{ready:bool,missing:list<string>,blockers:list<array{discipline:string,reasons:list<array<string,mixed>>}>,freezeRefs:list<array<string,mixed>>,packages:list<array<string,mixed>>} */
     private function readinessFor(string $projectId, bool $forUpdate): array
     {
         $required = ['architectural', 'structural', 'mep', 'low-current', 'civil'];
@@ -133,6 +133,7 @@ final readonly class EloquentDesignDisciplineFreezeRepository implements DesignD
         }
         $packages = $packageQuery->get()->keyBy('discipline');
         $missing = [];
+        $blockers = [];
         $freezeRefs = [];
         $packageStates = [];
         foreach ($required as $discipline) {
@@ -144,8 +145,21 @@ final readonly class EloquentDesignDisciplineFreezeRepository implements DesignD
                 'businessVersion' => $package === null ? null : (int) $package->business_revision,
                 'concurrencyVersion' => $package === null ? null : (int) $package->record_version,
             ];
-            if ($package === null || $package->state !== 'frozen') {
+            if ($package === null) {
                 $missing[] = $discipline;
+                $blockers[] = [
+                    'discipline' => $discipline,
+                    'reasons' => [['type' => 'package-missing']],
+                ];
+
+                continue;
+            }
+            if ($package->state !== 'frozen') {
+                $missing[] = $discipline;
+                $blockers[] = [
+                    'discipline' => $discipline,
+                    'reasons' => [['type' => 'package-not-frozen']],
+                ];
 
                 continue;
             }
@@ -159,14 +173,32 @@ final readonly class EloquentDesignDisciplineFreezeRepository implements DesignD
             $freeze = $freezeQuery->first(['included_revision_snapshot']);
             if ($freeze === null) {
                 $missing[] = $discipline;
+                $blockers[] = [
+                    'discipline' => $discipline,
+                    'reasons' => [['type' => 'freeze-record-missing']],
+                ];
 
                 continue;
             }
             $includedRevisions = json_decode($freeze->included_revision_snapshot, true, 512, JSON_THROW_ON_ERROR);
             $current = $this->freezeConditions($projectId, $discipline);
-            if ($current['blockers'] !== []
-                || $this->canonicalizeJsonValue($current['snapshot']) !== $this->canonicalizeJsonValue($includedRevisions)) {
+            $reasons = [];
+            if ($current['blockers'] !== []) {
+                $reasons[] = [
+                    'type' => 'freeze-conditions-blocked',
+                    'blockers' => $current['blockers'],
+                ];
+            }
+            if ($this->canonicalizeJsonValue($current['snapshot']) !== $this->canonicalizeJsonValue($includedRevisions)) {
+                $reasons[] = [
+                    'type' => 'freeze-snapshot-stale',
+                    'frozenSnapshot' => $includedRevisions,
+                    'currentSnapshot' => $current['snapshot'],
+                ];
+            }
+            if ($reasons !== []) {
                 $missing[] = $discipline;
+                $blockers[] = ['discipline' => $discipline, 'reasons' => $reasons];
 
                 continue;
             }
@@ -181,7 +213,13 @@ final readonly class EloquentDesignDisciplineFreezeRepository implements DesignD
             ];
         }
 
-        return ['ready' => $missing === [] && count($freezeRefs) === count($required), 'missing' => $missing, 'freezeRefs' => $freezeRefs, 'packages' => $packageStates];
+        return [
+            'ready' => $missing === [] && count($freezeRefs) === count($required),
+            'missing' => $missing,
+            'blockers' => $blockers,
+            'freezeRefs' => $freezeRefs,
+            'packages' => $packageStates,
+        ];
     }
 
     private function canonicalizeJsonValue(mixed $value): mixed

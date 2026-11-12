@@ -1,0 +1,25 @@
+{
+  "eventId": "123e4567-e89b-42d3-a456-426614174406",
+  "eventType": "site.ncr.response-deadline-candidate.recorded",
+  "schemaVersion": 1,
+  "producer": { "module": "site-contract", "version": "1.0.0" },
+  "source": { "recordType": "ncr-deadline-revision", "recordId": "123e4567-e89b-42d3-a456-426614174402", "businessVersion": 2 },
+  "scope": {
+    "projectId": "123e4567-e89b-42d3-a456-426614174403",
+    "companyId": "123e4567-e89b-42d3-a456-426614174405",
+    "contractId": "123e4567-e89b-42d3-a456-426614174404"
+  },
+  "occurredAt": "2026-11-11T10:00:00+00:00",
+  "recordedAt": "2026-11-11T10:00:00+00:00",
+  "payload": {
+    "kind": "manual-ncr-response-deadline-candidate",
+    "ncrRef": { "recordType": "ncr", "recordId": "123e4567-e89b-42d3-a456-426614174401", "businessVersion": 1 },
+    "deadlineRef": { "recordType": "ncr-deadline-revision", "recordId": "123e4567-e89b-42d3-a456-426614174402", "businessVersion": 2 },
+    "contractBusinessVersion": 1,
+    "origin": "manual",
+    "severity": "major",
+    "originalDeadlineAt": "2026-11-10T10:00:00+00:00",
+    "effectiveDeadlineAt": "2026-11-10T12:00:00+00:00",
+    "overdueDetectedAt": "2026-11-11T10:00:00+00:00"
+  }
+}

@@ -36,19 +36,24 @@ final class ConfigureTenderOpeningController extends Controller
         ]);
 
         return match ($result['status']) {
-            'created' => response()->json(['data' => $result['data']], 201),
-            'replayed' => response()->json(['data' => $result['data']]),
+            'created' => $this->privateResponse(response()->json(['data' => $result['data']], 201)),
+            'replayed' => $this->privateResponse(response()->json(['data' => $result['data']])),
             'invalid-committee' => $this->error('TENDER_OPENING_GUARD_FAILED', 422),
             'invalid-schedule' => $this->error('TENDER_OPENING_SCHEDULE_INVALID', 422),
-            'version-conflict' => response()->json(['error' => ['code' => 'VERSION_CONFLICT', 'current_version' => $result['current_version'], 'retryable' => true]], 409),
+            'version-conflict' => $this->privateResponse(response()->json(['error' => ['code' => 'VERSION_CONFLICT', 'current_version' => $result['current_version'], 'retryable' => true]], 409)),
             'retry-conflict' => $this->error('COMMAND_ID_REUSED', 409),
             'inaccessible' => $this->error('TENDER_NOT_FOUND', 404),
             default => $this->error('FORBIDDEN', 403),
         };
     }
 
+    private function privateResponse(JsonResponse $response): JsonResponse
+    {
+        return $response->header('Cache-Control', 'private, no-store');
+    }
+
     private function error(string $code, int $status): JsonResponse
     {
-        return response()->json(['error' => ['code' => $code, 'retryable' => $status === 409]], $status);
+        return $this->privateResponse(response()->json(['error' => ['code' => $code, 'retryable' => $status === 409]], $status));
     }
 }

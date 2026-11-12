@@ -8,6 +8,7 @@ use App\Modules\Design\Repositories\Contracts\DesignDisciplineFreezeRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRepository;
 use App\Modules\Design\Repositories\Eloquent\EloquentDesignRegistrationAuditRepository;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
+use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -53,7 +54,12 @@ final readonly class DesignDrawingRegistrationService
         ], JSON_THROW_ON_ERROR));
 
         try {
-            return DB::transaction(function () use ($account, $projectId, $input, $normalizedNumber, $fingerprint): DesignDrawingRegistrationOutcome {
+            return DB::transaction(function () use ($user, $account, $projectId, $input, $normalizedNumber, $fingerprint): DesignDrawingRegistrationOutcome {
+                $authorizationFailure = $this->currentWriteAuthorizationFailure($user, $account, $projectId, $input['discipline']);
+                if ($authorizationFailure !== null) {
+                    return $authorizationFailure;
+                }
+
                 $retry = $this->drawings->findByCommandId($input['command_id']);
                 if ($retry !== null) {
                     return hash_equals($retry->command_fingerprint, $fingerprint)
@@ -93,6 +99,11 @@ final readonly class DesignDrawingRegistrationService
                 return DesignDrawingRegistrationOutcome::created($drawing);
             });
         } catch (QueryException $exception) {
+            $authorizationFailure = $this->currentWriteAuthorizationFailure($user, $account, $projectId, $input['discipline']);
+            if ($authorizationFailure !== null) {
+                return $authorizationFailure;
+            }
+
             // The unique indexes serialize concurrent duplicate numbers and command retries.
             $retry = $this->drawings->findByCommandId($input['command_id']);
             if ($retry !== null) {
@@ -108,5 +119,32 @@ final readonly class DesignDrawingRegistrationService
 
             throw $exception;
         }
+    }
+
+    private function currentWriteAuthorizationFailure(
+        User $user,
+        CustomerAccount $actor,
+        string $projectId,
+        string $discipline,
+    ): ?DesignDrawingRegistrationOutcome {
+        $currentAccount = $this->authority->customerAccountFor($user);
+        if ($currentAccount === null
+            || $currentAccount->id !== $actor->id
+            || $currentAccount->company_id !== $actor->company_id
+            || ! $this->authority->canPerformProjectAction(
+                $user,
+                'design.drawing.register',
+                $projectId,
+                AppointmentRequirement::Design,
+                phase: 'Design',
+                designDisciplines: [$discipline],
+            )) {
+            return DesignDrawingRegistrationOutcome::denied();
+        }
+        if (! $this->assignments->isActiveFor($projectId, $currentAccount->id, $discipline)) {
+            return DesignDrawingRegistrationOutcome::forbidden();
+        }
+
+        return null;
     }
 }

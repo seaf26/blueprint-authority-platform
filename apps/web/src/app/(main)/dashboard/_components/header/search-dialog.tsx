@@ -32,8 +32,8 @@ type SearchItem = {
   newTab?: boolean;
 };
 
-function getSearchItems(locale: DashboardLocale): SearchItem[] {
-  const items = sidebarItemsFor(locale);
+function getSearchItems(locale: DashboardLocale, companyTypes: readonly string[]): SearchItem[] {
+  const items = sidebarItemsFor(locale, companyTypes);
   const groupLabels = new Set(items.flatMap((group) => (group.label ? [group.label] : [])));
   return items.flatMap((group) =>
     group.items.flatMap((item) => {
@@ -75,12 +75,12 @@ function groupBy(items: SearchItem[]) {
   }));
 }
 
-export function SearchDialog({ locale }: { locale: DashboardLocale }) {
+export function SearchDialog({ locale, companyTypes }: { locale: DashboardLocale; companyTypes: readonly string[] }) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const router = useRouter();
   const copy = dashboardMessages[locale].search;
-  const searchItems = React.useMemo(() => getSearchItems(locale), [locale]);
+  const searchItems = React.useMemo(() => getSearchItems(locale, companyTypes), [locale, companyTypes]);
   const recommendations = React.useMemo(() => getAvailableItems(searchItems), [searchItems]);
 
   React.useEffect(() => {

@@ -3,6 +3,7 @@
 namespace App\Modules\IdentityAccess\Services;
 
 use App\Models\User;
+use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Projects\ProjectReadReference;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
@@ -70,11 +71,24 @@ final readonly class ListPermittedProjects
             ->values()
             ->all();
 
-        $projectionKey = $this->projectionKey($user, $account->id, $account->company_id, $currentGrants, $selectors, $pageSize, $cursor);
+        $currentAuthorizationFacts = $this->currentAuthorizationFacts($account, $currentGrants, $candidateProjectIds, $selectors);
+        $projectionKey = $this->projectionKey(
+            $user,
+            $account->id,
+            $account->company_id,
+            $currentGrants,
+            $currentAuthorizationFacts,
+            $selectors,
+            $pageSize,
+            $cursor,
+        );
         $cachedProjection = $this->projectionCache->get($account->id, $projectionKey);
-        if ($cachedProjection !== null) {
+        $currentCachedItems = $cachedProjection === null
+            ? null
+            : $this->currentAuthorizedCachedItems($account, $currentGrants, $cachedProjection['data'], $selectors);
+        if ($cachedProjection !== null && $currentCachedItems !== null) {
             return ['status' => 200, 'body' => [
-                'data' => $cachedProjection['data'],
+                'data' => $currentCachedItems,
                 'page' => $cachedProjection['page'],
                 'meta' => $this->meta(),
             ]];
@@ -115,6 +129,27 @@ final readonly class ListPermittedProjects
         return ['status' => 200, 'body' => [...$projection, 'meta' => $this->meta()]];
     }
 
+    /**
+     * @param Collection<int,ScopedAccessGrant>  $grants
+     * @param list<array{id:string,label:string,record_version:int}>  $items
+     * @param array{phase?:string,discipline?:string,design_discipline?:string}  $selectors
+     * @return list<array{id:string,label:string,record_version:int}>|null
+     */
+    private function currentAuthorizedCachedItems(CustomerAccount $account, Collection $grants, array $items, array $selectors): ?array
+    {
+        $currentItems = [];
+        foreach ($items as $item) {
+            $project = $this->projects->find($item['id']);
+            if ($project === null || ! $this->projectAccess->allowsWithCurrentGrants($account, $grants, $project, $selectors)) {
+                return null;
+            }
+
+            $currentItems[] = $this->projectData($project);
+        }
+
+        return $currentItems;
+    }
+
     /** @return array{status:int,body:array<string,mixed>} */
     public function unavailable(): array
     {
@@ -129,9 +164,30 @@ final readonly class ListPermittedProjects
 
     /**
      * @param  Collection<int, ScopedAccessGrant>  $grants
+     * @param  list<string>  $candidateProjectIds
+     * @param  array{phase?:string,discipline?:string,design_discipline?:string}  $selectors
+     * @return list<array{project_id:string,authorized:bool}>
+     */
+    private function currentAuthorizationFacts(CustomerAccount $account, Collection $grants, array $candidateProjectIds, array $selectors): array
+    {
+        $facts = [];
+        foreach ($candidateProjectIds as $projectId) {
+            $project = $this->projects->find($projectId);
+            $facts[] = [
+                'project_id' => $projectId,
+                'authorized' => $project !== null && $this->projectAccess->allowsWithCurrentGrants($account, $grants, $project, $selectors),
+            ];
+        }
+
+        return $facts;
+    }
+
+    /**
+     * @param  Collection<int, ScopedAccessGrant>  $grants
+     * @param  list<array{project_id:string,authorized:bool}>  $currentAuthorizationFacts
      * @param  array{phase?:string,discipline?:string,design_discipline?:string}  $selectors
      */
-    private function projectionKey(User $user, string $customerAccountId, string $companyId, Collection $grants, array $selectors, int $pageSize, ?string $cursor): string
+    private function projectionKey(User $user, string $customerAccountId, string $companyId, Collection $grants, array $currentAuthorizationFacts, array $selectors, int $pageSize, ?string $cursor): string
     {
         $grantFacts = array_map(
             fn (ScopedAccessGrant $grant): array => $this->grantFact($grant),
@@ -142,6 +198,7 @@ final readonly class ListPermittedProjects
             'customer_account_id' => $customerAccountId,
             'company_id' => $companyId,
             'grants' => $grantFacts,
+            'current_authorization_facts' => $currentAuthorizationFacts,
             'selectors' => $selectors,
             'page_size' => $pageSize,
             'cursor' => $cursor,

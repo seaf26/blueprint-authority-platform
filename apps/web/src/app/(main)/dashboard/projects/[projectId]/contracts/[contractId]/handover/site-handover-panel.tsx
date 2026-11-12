@@ -7,7 +7,11 @@ import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SiteEvidencePreview } from "../../../../../site/site-evidence-preview";
 import { buildHandoverRevisionPayload } from "@/lib/contract-handover-revision.mjs";
+import { interpolate } from "@/lib/i18n/dashboard-locale";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+import type { DashboardLocaleCopy, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import type { ContractSiteHandoverResult } from "@/server/auth/dashboard-data.mjs";
 
 type Ready = Extract<ContractSiteHandoverResult, { status: "ready" }>;
@@ -21,13 +25,39 @@ type Props = {
   contractId: string;
   contractBusinessVersion: number;
   eligibleSigners: EligibleSigners | null;
+  locale: "en" | "ar";
+  timeZone: string;
+  copy: DashboardLocaleCopy<(typeof dashboardMessages)["en"]["workspace"]["handover"]["panel"]>;
 };
 
-const roleLabels: Record<string, string> = {
-  "owner-project-manager": "Owner Project Manager",
-  "contractor-site-manager": "Contractor Site Manager",
-  "execution-resident-engineer": "Resident Engineer",
-};
+function localDateTime(value: string, locale: "en" | "ar", timeZone: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  try {
+    return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-US", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone,
+    }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-US", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "UTC",
+    }).format(date);
+  }
+}
+
+function localDate(value: string, locale: "en" | "ar") {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-US", {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  }).format(new Date(`${value}T00:00:00Z`));
+}
+
+function formatNumber(value: number | undefined, locale: "en" | "ar") {
+  return value === undefined ? "—" : new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(value);
+}
 
 function csrfToken(): string | null {
   const cookie = document.cookie
@@ -42,14 +72,18 @@ function csrfToken(): string | null {
   }
 }
 
-export function SiteHandoverPanel({ result, signerRole, contractId, contractBusinessVersion, eligibleSigners }: Props) {
+export function SiteHandoverPanel({ result, signerRole, contractId, contractBusinessVersion, eligibleSigners, locale, timeZone, copy }: Props) {
   const router = useRouter();
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const handover = result.handover;
-  const commandId = useRef("");
+  const roleLabels: Record<string, string> = {
+    "owner-project-manager": copy.ownerProjectManager,
+    "contractor-site-manager": copy.contractorSiteManager,
+    "execution-resident-engineer": copy.residentEngineer,
+  };
   const attachmentCommandId = useRef("");
   const revisionCommandId = useRef("");
   const createCommandId = useRef("");
-  const [pending, setPending] = useState(false);
   const [attachmentPending, setAttachmentPending] = useState(false);
   const [revisionPending, setRevisionPending] = useState(false);
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
@@ -74,54 +108,12 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
     observations: handover?.observations ?? "",
   }));
 
-  async function sign() {
-    if (!handover || !signerRole) return;
-    const csrf = csrfToken();
-    if (!csrf) {
-      setMessage("Refresh the page to restore the secure session.");
-      return;
-    }
-    commandId.current ||= crypto.randomUUID();
-    setPending(true);
-    setMessage("");
-    try {
-      const response = await fetch(
-        `/api/contracts/${encodeURIComponent(contractId)}/site-handovers/${encodeURIComponent(handover.id)}/sign`,
-        {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-          body: JSON.stringify({ commandId: commandId.current, expectedHandoverVersion: handover.businessVersion }),
-        },
-      );
-      const body = await response.json().catch(() => null);
-      if (!response.ok || body?.status !== "signed") {
-        const errors: Record<string, string> = {
-          denied: "Only a currently authorized signer for this handover can sign it.",
-          conflict: "This handover changed. Refresh the page and review the current version.",
-          blocked: "The contract is not active, so this handover cannot be signed.",
-          inaccessible: "The handover is no longer available to your account.",
-          unavailable: "The sign-off could not be recorded. Keep this page open and retry.",
-        };
-        setMessage(errors[body?.status] ?? "The sign-off could not be recorded. Refresh and try again.");
-        return;
-      }
-      commandId.current = "";
-      setMessage("Your sign-off was recorded for this exact handover version.");
-      router.refresh();
-    } catch {
-      setMessage("The sign-off result is not confirmed. Retry to safely check the same command.");
-    } finally {
-      setPending(false);
-    }
-  }
-
   async function create(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!eligibleSigners) return;
     const csrf = csrfToken();
     if (!csrf) {
-      setCreateMessage("Refresh the page to restore the secure session.");
+      setCreateMessage(copy.refreshSession);
       return;
     }
     if (
@@ -138,7 +130,7 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
         (signer) => signer.accountId === createFields.designatedContractorSiteManagerId,
       )
     ) {
-      setCreateMessage("Complete the handover fields, dates, and currently eligible signers before recording.");
+      setCreateMessage(copy.createIncomplete);
       return;
     }
     createCommandId.current ||= crypto.randomUUID();
@@ -159,20 +151,21 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
       const body = await response.json().catch(() => null);
       if (!response.ok || body?.status !== "created") {
         const errors: Record<string, string> = {
-          denied: "Only the currently appointed Resident Engineer can record this handover.",
-          conflict: "The contract or handover changed. Refresh and confirm the current version before retrying.",
-          invalid: "The handover details or selected signers are no longer valid. Refresh and review them.",
-          inaccessible: "The contract is no longer available to your account.",
-          unavailable: "The handover result is not confirmed. Retry safely with the same details.",
+          denied: copy.createDenied,
+          conflict: copy.createConflict,
+          invalid: copy.createInvalid,
+          inaccessible: copy.inaccessible,
+          unavailable: copy.createUnconfirmed,
         };
-        setCreateMessage(errors[body?.status] ?? "The handover could not be recorded. Refresh and try again.");
+        setCreateMessage(errors[body?.status] ?? copy.createFailed);
         return;
       }
       createCommandId.current = "";
-      setCreateMessage("The exact handover version was recorded. Add private evidence before any party signs.");
+      clearDirty("handover:create");
+      setCreateMessage(copy.createSuccess);
       router.refresh();
     } catch {
-      setCreateMessage("The handover result is not confirmed. Retry safely with the same details.");
+      setCreateMessage(copy.createUnconfirmed);
     } finally {
       setCreatePending(false);
     }
@@ -182,7 +175,7 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
     if (!handover || !attachmentFile || signerRole !== "execution-resident-engineer") return;
     const csrf = csrfToken();
     if (!csrf) {
-      setMessage("Refresh the page to restore the secure session.");
+      setMessage(copy.refreshSession);
       return;
     }
     attachmentCommandId.current ||= crypto.randomUUID();
@@ -203,21 +196,22 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
       const body = await response.json().catch(() => null);
       if (!response.ok || body?.status !== "uploaded") {
         const errors: Record<string, string> = {
-          denied: "Only the currently appointed Resident Engineer can add handover evidence.",
-          conflict: "This handover has changed or signing has started. Refresh and review the current version.",
-          inaccessible: "This handover is no longer available to your account.",
-          invalid: "Select a valid file and retry.",
-          unavailable: "The upload result could not be confirmed. Retry with the same selected file.",
+          denied: copy.attachmentDenied,
+          conflict: copy.attachmentConflict,
+          inaccessible: copy.inaccessible,
+          invalid: copy.attachmentInvalid,
+          unavailable: copy.attachmentUnconfirmed,
         };
-        setMessage(errors[body?.status] ?? "The attachment could not be recorded.");
+        setMessage(errors[body?.status] ?? copy.attachmentFailed);
         return;
       }
       attachmentCommandId.current = "";
       setAttachmentFile(null);
-      setMessage("The exact file version was attached to this handover.");
+      clearDirty("handover:attachment");
+      setMessage(copy.attachmentSuccess);
       router.refresh();
     } catch {
-      setMessage("The upload result is not confirmed. Retry with the same file to check the original command.");
+      setMessage(copy.attachmentUnconfirmed);
     } finally {
       setAttachmentPending(false);
     }
@@ -228,7 +222,7 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
     if (!handover || signerRole !== "execution-resident-engineer") return;
     const csrf = csrfToken();
     if (!csrf) {
-      setRevisionMessage("Refresh the page to restore the secure session.");
+      setRevisionMessage(copy.refreshSession);
       return;
     }
     const prepared = buildHandoverRevisionPayload({
@@ -238,7 +232,7 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
       ...revisionFields,
     });
     if (prepared.status !== "ready") {
-      setRevisionMessage("Complete every field with valid dates; the effective date cannot be before inspection.");
+      setRevisionMessage(copy.revisionIncomplete);
       return;
     }
     revisionCommandId.current ||= crypto.randomUUID();
@@ -257,22 +251,21 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
       const body = await response.json().catch(() => null);
       if (!response.ok || body?.status !== "revised") {
         const errors: Record<string, string> = {
-          denied: "Only the current appointed Resident Engineer can revise this handover.",
-          conflict: "This handover changed. Refresh and review the current version before making a correction.",
-          invalid: "The revision could not be accepted. Review the entered details and try again.",
-          inaccessible: "The handover is no longer available to your account.",
-          unavailable: "The revision result is not confirmed. Keep this page open and retry the same command.",
+          denied: copy.revisionDenied,
+          conflict: copy.revisionConflict,
+          invalid: copy.revisionInvalid,
+          inaccessible: copy.inaccessible,
+          unavailable: copy.revisionUnconfirmed,
         };
-        setRevisionMessage(errors[body?.status] ?? "The revision could not be recorded. Refresh and try again.");
+        setRevisionMessage(errors[body?.status] ?? copy.revisionFailed);
         return;
       }
       revisionCommandId.current = "";
-      setRevisionMessage(
-        "A new immutable handover version was recorded. Site is locked until all three parties sign it.",
-      );
+      clearDirty("handover:revision");
+      setRevisionMessage(copy.revisionSuccess);
       router.refresh();
     } catch {
-      setRevisionMessage("The revision result is not confirmed. Retry to safely check the same command.");
+      setRevisionMessage(copy.revisionUnconfirmed);
     } finally {
       setRevisionPending(false);
     }
@@ -282,52 +275,48 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
   if (result.contract.state !== "Active") {
     signoffContent = (
       <p className="text-muted-foreground border-t pt-4 text-sm">
-        Handover signatures are disabled until the contract is active.
+        {copy.signBlocked}
       </p>
     );
   } else if (!signerRole) {
     signoffContent = (
       <p className="text-muted-foreground border-t pt-4 text-sm">
-        Your account is not one of the three designated signers for this handover.
+        {copy.notDesignatedSigner}
       </p>
     );
   } else if (handover?.signatures.some((signature) => signature.roleId === signerRole)) {
-    signoffContent = <p className="text-muted-foreground border-t pt-4 text-sm">Your sign-off is already recorded.</p>;
+    signoffContent = <p className="text-muted-foreground border-t pt-4 text-sm">{copy.alreadySigned}</p>;
   } else {
     signoffContent = (
-      <div className="space-y-2 border-t pt-4">
-        <Button onClick={sign} disabled={pending}>
-          {pending ? "Recording sign-off…" : "Record my handover sign-off"}
-        </Button>
-        {message ? (
-          <p className="text-muted-foreground text-sm" role="status">
-            {message}
-          </p>
-        ) : null}
-      </div>
+      <p className="text-muted-foreground border-t pt-4 text-sm" role="status">
+        {copy.signUnavailable}
+      </p>
     );
   }
 
   return (
     <>
+      {hasUnsavedChanges ? <p className="text-muted-foreground text-sm" role="status">{copy.unsavedStatus}</p> : null}
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
-              <CardTitle>Contract status</CardTitle>
+              <CardTitle>{copy.contractStatus}</CardTitle>
               <CardDescription>
-                Site access depends on an active contract and all three handover sign-offs.
+                {copy.contractStatusDescription}
               </CardDescription>
             </div>
             <Badge variant={result.contract.siteActivation === "Available" ? "default" : "secondary"}>
-              Site {result.contract.siteActivation === "Available" ? "available" : "locked"}
+              {interpolate(copy.siteStatus, {
+                status: result.contract.siteActivation === "Available" ? copy.siteAvailable : copy.siteLocked,
+              })}
             </Badge>
           </div>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3">
-          <Status label="Contract" value={result.contract.state} />
-          <Status label="Programme baseline" value={result.contract.programmeStatus} />
-          <Status label="Contract version" value={`v${handover?.contractBusinessVersion ?? "—"}`} />
+          <Status label={copy.contractLabel} value={result.contract.state === "Active" ? copy.contractActive : copy.contractDraft} />
+          <Status label={copy.programmeBaselineLabel} value={result.contract.programmeStatus === "BaselineLocked" ? copy.baselineLocked : copy.baselinePending} />
+          <Status label={copy.contractVersionLabel} value={interpolate(copy.versionValue, { version: formatNumber(handover?.contractBusinessVersion, locale) })} />
         </CardContent>
       </Card>
 
@@ -336,37 +325,52 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
-                <CardTitle>Handover version {handover.businessVersion}</CardTitle>
-                <CardDescription>Sign-off applies only to this recorded version.</CardDescription>
+                <CardTitle>{interpolate(copy.handoverVersion, { version: formatNumber(handover.businessVersion, locale) })}</CardTitle>
+                <CardDescription>{copy.handoverVersionDescription}</CardDescription>
               </div>
-              <Badge variant="secondary">{handover.signatures.length} of 3 signed</Badge>
+              <Badge variant="secondary">{interpolate(copy.signatureCount, { count: formatNumber(handover.signatures.length, locale) })}</Badge>
             </div>
           </CardHeader>
           <CardContent className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Status label="Inspection date" value={handover.inspectionDate} />
-              <Status label="Effective date" value={handover.effectiveDate} />
-              <Status label="Site conditions" value={handover.siteConditions} />
-              <Status label="Constraints" value={handover.constraints} />
-              <Status label="Observations" value={handover.observations} />
+              <Status label={copy.inspectionDate} value={localDate(handover.inspectionDate, locale)} />
+              <Status label={copy.effectiveDate} value={localDate(handover.effectiveDate, locale)} />
+              <Status label={copy.siteConditions} value={handover.siteConditions} />
+              <Status label={copy.constraints} value={handover.constraints} />
+              <Status label={copy.observations} value={handover.observations} />
             </div>
             <div className="space-y-2 border-t pt-4">
-              <h2 className="text-sm font-medium">Supporting evidence</h2>
+              <h2 className="text-sm font-medium">{copy.supportingEvidence}</h2>
               {handover.attachments.length ? (
                 <ul className="space-y-2">
                   {handover.attachments.map((attachment) => (
                     <li key={attachment.fileVersionId} className="rounded-md border p-3 text-sm">
-                      <p className="font-medium break-words">{attachment.filename}</p>
+                      <p className="font-medium break-words" dir="auto">{attachment.filename}</p>
                       <p className="text-muted-foreground text-xs">
-                        {attachment.mediaType} · recorded {new Date(attachment.recordedAt).toLocaleString()} · exact
-                        file version {attachment.fileVersionId}
+                        <bdi dir="ltr">{attachment.mediaType}</bdi>
+                        <span aria-hidden="true"> · </span>
+                        <bdi dir="auto">{localDateTime(attachment.recordedAt, locale, timeZone)}</bdi>
+                        <span aria-hidden="true"> · </span>
+                        <bdi dir="ltr" className="break-all">{attachment.fileVersionId}</bdi>
                       </p>
+                      <div className="mt-3">
+                        <SiteEvidencePreview
+                          href={`/api/contracts/${encodeURIComponent(contractId)}/site-handovers/${encodeURIComponent(handover.id)}/versions/${handover.businessVersion}/attachments/${encodeURIComponent(attachment.fileVersionId)}/content`}
+                          label={attachment.filename}
+                          previewLabel={copy.attachmentPreview.previewFile}
+                          closeLabel={copy.attachmentPreview.closePreview}
+                          downloadLabel={copy.attachmentPreview.openOrDownloadFile}
+                          loadingLabel={copy.attachmentPreview.previewLoading}
+                          unsupportedLabel={copy.attachmentPreview.previewUnsupported}
+                          failedLabel={copy.attachmentPreview.previewFailed}
+                        />
+                      </div>
                     </li>
                   ))}
                 </ul>
               ) : (
                 <p className="text-muted-foreground text-sm">
-                  No evidence files are attached to this handover version.
+                  {copy.noEvidence}
                 </p>
               )}
               {result.contract.state === "Active" &&
@@ -374,42 +378,47 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
               handover.signatures.length === 0 ? (
                 <div className="space-y-2 rounded-md border p-3">
                   <label className="text-sm font-medium" htmlFor="handover-attachment">
-                    Add private evidence before sign-off
+                    {copy.addPrivateEvidence}
                   </label>
                   <input
                     id="handover-attachment"
                     className="block w-full text-sm"
                     type="file"
                     onChange={(event) => {
-                      setAttachmentFile(event.currentTarget.files?.[0] ?? null);
+                      const file = event.currentTarget.files?.[0] ?? null;
+                      setAttachmentFile(file);
                       attachmentCommandId.current = "";
+                      if (file) markDirty("handover:attachment");
+                      else clearDirty("handover:attachment");
                     }}
                     disabled={attachmentPending}
                   />
                   <Button onClick={uploadAttachment} disabled={attachmentPending || !attachmentFile}>
-                    {attachmentPending ? "Uploading…" : "Attach exact file version"}
+                    {attachmentPending ? copy.uploading : copy.attachExactVersion}
                   </Button>
-                  <p className="text-muted-foreground text-xs">
-                    Files are private and locked to this contract and handover version. Attachments close after the
-                    first party signs.
-                  </p>
+                  {message ? (
+                    <p className="text-muted-foreground text-sm" role="status">
+                      {message}
+                    </p>
+                  ) : null}
+                  <p className="text-muted-foreground text-xs">{copy.attachmentPrivacy}</p>
                 </div>
               ) : null}
               {handover.signatures.length > 0 ? (
                 <p className="text-muted-foreground text-xs">
-                  This version is read-only for attachments because sign-off has started.
+                  {copy.attachmentReadOnly}
                 </p>
               ) : null}
             </div>
             <div className="space-y-2 border-t pt-4">
-              <h2 className="text-sm font-medium">Required parties</h2>
+              <h2 className="text-sm font-medium">{copy.requiredParties}</h2>
               {Object.entries(roleLabels).map(([role, label]) => {
                 const signature = handover.signatures.find((item) => item.roleId === role);
                 return (
                   <div key={role} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
                     <span className="text-sm">{label}</span>
                     <Badge variant={signature ? "default" : "secondary"}>
-                      {signature ? `Signed ${new Date(signature.recordedAt).toLocaleString()}` : "Pending"}
+                      {signature ? interpolate(copy.signedAt, { date: localDateTime(signature.recordedAt, locale, timeZone) }) : copy.pending}
                     </Badge>
                   </div>
                 );
@@ -418,10 +427,9 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
             {result.contract.state === "Active" && signerRole === "execution-resident-engineer" ? (
               <form className="space-y-4 border-t pt-4" onSubmit={revise}>
                 <div className="space-y-1">
-                  <h2 className="text-sm font-medium">Revise this handover</h2>
+                  <h2 className="text-sm font-medium">{copy.revisionTitle}</h2>
                   <p className="text-muted-foreground text-sm">
-                    A correction creates a new immutable version. Prior signatures remain on the prior version, and Site
-                    relocks until all three designated parties sign the new exact version.
+                    {copy.revisionDescription}
                   </p>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -429,71 +437,81 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
                     className="flex flex-col gap-1 text-sm font-medium"
                     htmlFor="handover-revision-inspection-date"
                   >
-                    Inspection date
+                    {copy.inspectionDate}
                     <input
                       id="handover-revision-inspection-date"
                       className="rounded-md border bg-transparent px-3 py-2 text-sm"
                       type="date"
                       value={revisionFields.inspectionDate}
-                      onChange={(event) =>
-                        setRevisionFields((fields) => ({ ...fields, inspectionDate: event.currentTarget.value }))
-                      }
+                      onChange={(event) => {
+                        revisionCommandId.current = "";
+                        markDirty("handover:revision");
+                        setRevisionFields((fields) => ({ ...fields, inspectionDate: event.currentTarget.value }));
+                      }}
                       disabled={revisionPending}
                       required
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="handover-revision-effective-date">
-                    Effective date
+                    {copy.effectiveDate}
                     <input
                       id="handover-revision-effective-date"
                       className="rounded-md border bg-transparent px-3 py-2 text-sm"
                       type="date"
                       value={revisionFields.effectiveDate}
-                      onChange={(event) =>
-                        setRevisionFields((fields) => ({ ...fields, effectiveDate: event.currentTarget.value }))
-                      }
+                    onChange={(event) => {
+                      revisionCommandId.current = "";
+                      markDirty("handover:revision");
+                      setRevisionFields((fields) => ({ ...fields, effectiveDate: event.currentTarget.value }));
+                    }}
                       disabled={revisionPending}
                       required
                     />
                   </label>
                 </div>
                 <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="handover-revision-site-conditions">
-                  Site conditions
+                  {copy.siteConditions}
                   <textarea
                     id="handover-revision-site-conditions"
                     className="min-h-24 rounded-md border bg-transparent px-3 py-2 text-sm"
                     value={revisionFields.siteConditions}
-                    onChange={(event) =>
-                      setRevisionFields((fields) => ({ ...fields, siteConditions: event.currentTarget.value }))
-                    }
+                    onChange={(event) => {
+                      revisionCommandId.current = "";
+                      markDirty("handover:revision");
+                      setRevisionFields((fields) => ({ ...fields, siteConditions: event.currentTarget.value }));
+                    }}
                     disabled={revisionPending}
                     maxLength={10000}
                     required
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="handover-revision-constraints">
-                  Constraints
+                  {copy.constraints}
                   <textarea
                     id="handover-revision-constraints"
                     className="min-h-24 rounded-md border bg-transparent px-3 py-2 text-sm"
                     value={revisionFields.constraints}
-                    onChange={(event) =>
-                      setRevisionFields((fields) => ({ ...fields, constraints: event.currentTarget.value }))
-                    }
+                    onChange={(event) => {
+                      revisionCommandId.current = "";
+                      markDirty("handover:revision");
+                      setRevisionFields((fields) => ({ ...fields, constraints: event.currentTarget.value }));
+                    }}
                     disabled={revisionPending}
                     maxLength={10000}
                     required
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="handover-revision-observations">
-                  Observations
+                  {copy.observations}
                   <textarea
                     id="handover-revision-observations"
                     className="min-h-24 rounded-md border bg-transparent px-3 py-2 text-sm"
                     value={revisionFields.observations}
-                    onChange={(event) =>
-                      setRevisionFields((fields) => ({ ...fields, observations: event.currentTarget.value }))
-                    }
+                    onChange={(event) => {
+                      revisionCommandId.current = "";
+                      markDirty("handover:revision");
+                      setRevisionFields((fields) => ({ ...fields, observations: event.currentTarget.value }));
+                    }}
                     disabled={revisionPending}
                     maxLength={10000}
                     required
@@ -501,7 +519,7 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
                 </label>
                 <div className="space-y-2">
                   <Button type="submit" disabled={revisionPending}>
-                    {revisionPending ? "Recording revision…" : "Create revised handover version"}
+                    {revisionPending ? copy.recordingRevision : copy.createRevision}
                   </Button>
                   {revisionMessage ? (
                     <p className="text-muted-foreground text-sm" role="status">
@@ -514,7 +532,7 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
             {signoffContent}
             {result.contract.programmeStatus === "PendingApproval" && result.contract.siteActivation === "Available" ? (
               <p className="text-muted-foreground border-t pt-4 text-sm">
-                Site access is available after handover even though the programme baseline is still pending.
+                {copy.siteAvailableWithPendingBaseline}
               </p>
             ) : null}
           </CardContent>
@@ -522,9 +540,9 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>No handover has been recorded</CardTitle>
+            <CardTitle>{copy.noHandoverTitle}</CardTitle>
             <CardDescription>
-              An active contract and an appointed Resident Engineer are required before the handover can be created.
+              {copy.noHandoverDescription}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -532,13 +550,13 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
               if (result.contract.state !== "Active")
                 return (
                   <p className="text-muted-foreground text-sm">
-                    Handover creation is unavailable until this contract is active.
+                    {copy.createInactive}
                   </p>
                 );
               if (!eligibleSigners)
                 return (
                   <p className="text-muted-foreground text-sm">
-                    Your account is not currently authorized to create a handover for this contract.
+                    {copy.createUnavailable}
                   </p>
                 );
               if (
@@ -547,64 +565,69 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
               )
                 return (
                   <p className="text-muted-foreground text-sm">
-                    A current Owner Project Manager and Contractor Site Manager must be available before recording a
-                    handover.
+                    {copy.missingEligibleSigners}
                   </p>
                 );
               return (
                 <form className="space-y-4" onSubmit={create}>
                   <p className="text-muted-foreground text-sm">
-                    Record inspection facts and designate current signers. This does not sign or activate the contract.
+                    {copy.createDescription}
                   </p>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <HandoverDateInput
                       id="handover-create-inspection-date"
-                      label="Inspection date"
+                      label={copy.inspectionDate}
                       value={createFields.inspectionDate}
                       disabled={createPending}
                       onChange={(value) => {
                         createCommandId.current = "";
+                        markDirty("handover:create");
                         setCreateFields((fields) => ({ ...fields, inspectionDate: value }));
                       }}
                     />
                     <HandoverDateInput
                       id="handover-create-effective-date"
-                      label="Handover date"
+                      label={copy.effectiveDate}
                       value={createFields.effectiveDate}
                       disabled={createPending}
                       onChange={(value) => {
                         createCommandId.current = "";
+                        markDirty("handover:create");
                         setCreateFields((fields) => ({ ...fields, effectiveDate: value }));
                       }}
                     />
                   </div>
                   <HandoverSignerSelect
                     id="handover-create-owner-pm"
-                    label="Owner Project Manager"
+                    label={copy.ownerProjectManager}
                     value={createFields.designatedOwnerProjectManagerId}
                     disabled={createPending}
                     signers={eligibleSigners.ownerProjectManagers}
+                    placeholder={copy.selectCurrentSigner}
                     onChange={(value) => {
                       createCommandId.current = "";
+                      markDirty("handover:create");
                       setCreateFields((fields) => ({ ...fields, designatedOwnerProjectManagerId: value }));
                     }}
                   />
                   <HandoverSignerSelect
                     id="handover-create-contractor-sm"
-                    label="Contractor Site Manager"
+                    label={copy.contractorSiteManager}
                     value={createFields.designatedContractorSiteManagerId}
                     disabled={createPending}
                     signers={eligibleSigners.contractorSiteManagers}
+                    placeholder={copy.selectCurrentSigner}
                     onChange={(value) => {
                       createCommandId.current = "";
+                      markDirty("handover:create");
                       setCreateFields((fields) => ({ ...fields, designatedContractorSiteManagerId: value }));
                     }}
                   />
                   {(
                     [
-                      ["siteConditions", "Site conditions"],
-                      ["constraints", "Constraints"],
-                      ["observations", "Observations"],
+                      ["siteConditions", copy.siteConditions],
+                      ["constraints", copy.constraints],
+                      ["observations", copy.observations],
                     ] as const
                   ).map(([field, label]) => (
                     <HandoverTextField
@@ -615,13 +638,14 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
                       disabled={createPending}
                       onChange={(value) => {
                         createCommandId.current = "";
+                        markDirty("handover:create");
                         setCreateFields((fields) => ({ ...fields, [field]: value }));
                       }}
                     />
                   ))}
                   <div className="space-y-2">
                     <Button type="submit" disabled={createPending}>
-                      {createPending ? "Recording handover…" : "Record handover"}
+                      {createPending ? copy.recordingHandover : copy.recordHandover}
                     </Button>
                     {createMessage ? (
                       <p className="text-muted-foreground text-sm" role="status">
@@ -643,7 +667,7 @@ function Status({ label, value }: { label: string; value: string }) {
   return (
     <div className="space-y-1">
       <p className="text-muted-foreground text-xs">{label}</p>
-      <p className="text-sm font-medium break-words">{value}</p>
+      <p className="text-sm font-medium break-words"><bdi dir="auto">{value}</bdi></p>
     </div>
   );
 }
@@ -683,6 +707,7 @@ function HandoverSignerSelect({
   value,
   disabled,
   signers,
+  placeholder,
   onChange,
 }: {
   id: string;
@@ -690,6 +715,7 @@ function HandoverSignerSelect({
   value: string;
   disabled: boolean;
   signers: Array<{ accountId: string; label: string }>;
+  placeholder: string;
   onChange: (value: string) => void;
 }) {
   return (
@@ -698,12 +724,13 @@ function HandoverSignerSelect({
       <select
         id={id}
         className="rounded-md border bg-transparent px-3 py-2 text-sm"
+        dir="auto"
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}
         disabled={disabled}
         required
       >
-        <option value="">Select a current {label}</option>
+        <option value="">{placeholder}</option>
         {signers.map((signer) => (
           <option key={signer.accountId} value={signer.accountId}>
             {signer.label}
@@ -733,6 +760,7 @@ function HandoverTextField({
       <textarea
         id={id}
         className="min-h-24 rounded-md border bg-transparent px-3 py-2 text-sm"
+        dir="auto"
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}
         disabled={disabled}

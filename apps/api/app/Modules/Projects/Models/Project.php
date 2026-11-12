@@ -5,7 +5,12 @@ namespace App\Modules\Projects\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
-/** @property list<string> $settings_source_refs */
+/** @property string|null $timezone
+ * @property string|null $currency
+ * @property string|null $country
+ * @property list<string> $settings_source_refs
+ * @property string|null $ui_locale
+ */
 final class Project extends Model
 {
     use HasUuids;

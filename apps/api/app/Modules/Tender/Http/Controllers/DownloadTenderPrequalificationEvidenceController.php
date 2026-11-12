@@ -24,19 +24,23 @@ final class DownloadTenderPrequalificationEvidenceController extends Controller
             return $this->error('SOURCE_UNAVAILABLE', 'Tender evidence is temporarily unavailable.', 503);
         }
         if ($result['status'] !== 'ready') {
-            return $this->error('TENDER_EVIDENCE_NOT_FOUND', 'Tender evidence is unavailable.', $result['status'] === 'denied' ? 403 : 404);
+            return $this->error('TENDER_EVIDENCE_NOT_FOUND', 'Tender evidence is unavailable.', 404);
         }
 
         $delivery = $result['delivery'];
         $filename = basename(str_replace('\\', '/', $delivery->filename));
         $filename = trim(preg_replace('/[\x00-\x1F\x7F";]/u', '_', $filename) ?? 'tender-evidence');
         $filename = $filename === '' ? 'tender-evidence' : mb_substr($filename, 0, 180);
-        $response = response()->streamDownload(function () use ($delivery, $deliveryService): void {
+        $headRequest = $request->isMethod('HEAD');
+        if ($headRequest && is_resource($delivery->stream)) fclose($delivery->stream);
+        $response = response()->streamDownload(function () use ($delivery, $deliveryService, $headRequest): void {
+            if ($headRequest) {
+                if (is_resource($delivery->stream)) fclose($delivery->stream);
+                return;
+            }
             try {
                 $bytesSent = fpassthru($delivery->stream);
-                if (! connection_aborted()) {
-                    $deliveryService->recordCompleted($delivery, $bytesSent);
-                }
+                $deliveryService->recordCompleted($delivery, $bytesSent, connection_aborted() !== 0);
             } finally {
                 if (is_resource($delivery->stream)) {
                     fclose($delivery->stream);
@@ -44,6 +48,7 @@ final class DownloadTenderPrequalificationEvidenceController extends Controller
             }
         }, $filename, [
             'Content-Type' => 'application/octet-stream',
+            'Content-Length' => (string) $delivery->expectedBytes,
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store, max-age=0',
             'Pragma' => 'no-cache',

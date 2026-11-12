@@ -4,35 +4,1044 @@
   "synthetic": true,
   "sourceFixture": "identity-project-access.fixture.json",
   "provenance": {
-    "criteria": ["BA-C01", "BA-C02", "BA-C03", "BA-C08", "BA-C09", "DEC-24"],
-    "decisions": ["DEC-24"]
+    "criteria": [
+      "BA-C01",
+      "BA-C02",
+      "BA-C03",
+      "BA-C08",
+      "BA-C09",
+      "DEC-24"
+    ],
+    "decisions": [
+      "DEC-24"
+    ]
   },
   "cases": [
-    {"id":"API-ME-OWNER","sourceScenarioIds":["SC-CURRENT-MATCHING-GRANT-ALLOWED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000001","snapshotId":"SNAP-CURRENT-OWNER-P1"},"request":{"operationId":"getCurrentUser","path":{},"query":{}},"response":{"status":200,"body":{"data":{"id":"10000000-0000-0000-0000-000000000001","label":"Synthetic Owner O1 CEO","company_id":"00000000-0000-0000-0000-000000000001","record_version":1},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000001","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-ME-PLATFORM-UNSUPPORTED","sourceScenarioIds":["SC-PLATFORM-ONLY-DENIED"],"authority":{"principalKind":"platform-principal","principalId":"11000000-0000-0000-0000-000000000001","snapshotId":"SNAP-PLATFORM"},"request":{"operationId":"getCurrentUser","path":{},"query":{}},"response":{"status":403,"body":{"error":{"code":"UNSUPPORTED_PRINCIPAL","message":"This principal is not supported.","retryable":false},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000002","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-ME-UNAUTHENTICATED","sourceScenarioIds":["SC-ABSENT-GRANT-DENIED"],"authority":{"principalKind":"customer-user","authenticationState":"missing","principalId":"10000000-0000-0000-0000-000000000003","snapshotId":"SNAP-ABSENT-A"},"request":{"operationId":"getCurrentUser","path":{},"query":{}},"response":{"status":401,"body":{"error":{"code":"UNAUTHENTICATED","message":"Authentication is required.","retryable":false},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000003","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-ME-NO-PROJECT-GRANT","sourceScenarioIds":["SC-ABSENT-GRANT-DENIED"],"authority":{"principalKind":"customer-user","authenticationState":"valid","principalId":"10000000-0000-0000-0000-000000000003","snapshotId":"SNAP-ABSENT-A"},"request":{"operationId":"getCurrentUser","path":{},"query":{}},"response":{"status":200,"body":{"data":{"id":"10000000-0000-0000-0000-000000000003","label":"Synthetic Contractor A Engineer","company_id":"00000000-0000-0000-0000-000000000003","record_version":1},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000025","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-ME-INVALID-SELECTOR","sourceScenarioIds":["SC-CURRENT-MATCHING-GRANT-ALLOWED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000001","snapshotId":"SNAP-CURRENT-OWNER-P1"},"request":{"operationId":"getCurrentUser","path":{},"query":{"company_id":"00000000-0000-0000-0000-000000000005"}},"response":{"status":400,"body":{"error":{"code":"INVALID_REQUEST","message":"Request is invalid.","retryable":false,"field_errors":[{"field":"request","code":"INVALID_VALUE"}]},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000024","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-LIST-OWNER-P1","sourceScenarioIds":["SC-CURRENT-MATCHING-GRANT-ALLOWED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000001","snapshotId":"SNAP-CURRENT-OWNER-P1"},"request":{"operationId":"listPermittedProjects","path":{},"query":{}},"response":{"status":200,"body":{"data":[{"id":"20000000-0000-0000-0000-000000000001","label":"Synthetic Project P1","record_version":3}],"page":{"item_count":1,"next_cursor":null},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000004","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-DETAIL-OWNER-P1","sourceScenarioIds":["SC-CURRENT-MATCHING-GRANT-ALLOWED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000001","snapshotId":"SNAP-CURRENT-OWNER-P1"},"request":{"operationId":"getPermittedProject","path":{"projectId":"20000000-0000-0000-0000-000000000001"},"query":{}},"response":{"status":200,"body":{"data":{"id":"20000000-0000-0000-0000-000000000001","label":"Synthetic Project P1","record_version":3},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000005","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-DETAIL-RIVAL-P2","sourceScenarioIds":["SC-MISMATCHED-GRANT-DENIED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000001","snapshotId":"SNAP-CURRENT-OWNER-P1"},"request":{"operationId":"getPermittedProject","path":{"projectId":"20000000-0000-0000-0000-000000000002"},"query":{}},"response":{"status":404,"body":{"error":{"code":"PROJECT_NOT_FOUND","message":"Project not found.","retryable":false},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000006","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-LIST-NO-PROJECTS","sourceScenarioIds":["SC-ABSENT-GRANT-DENIED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000003","snapshotId":"SNAP-ABSENT-A"},"request":{"operationId":"listPermittedProjects","path":{},"query":{}},"response":{"status":200,"body":{"data":[],"page":{"item_count":0,"next_cursor":null},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000007","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-DETAIL-EXPIRED-GRANT","sourceScenarioIds":["SC-EXPIRED-GRANT-DENIED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000001","snapshotId":"SNAP-EXPIRED-OWNER"},"request":{"operationId":"getPermittedProject","path":{"projectId":"20000000-0000-0000-0000-000000000001"},"query":{}},"response":{"status":404,"body":{"error":{"code":"PROJECT_NOT_FOUND","message":"Project not found.","retryable":false},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000008","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-DETAIL-REVOKED-GRANT","sourceScenarioIds":["SC-REVOKED-GRANT-DENIED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000003","snapshotId":"SNAP-REVOKED-A"},"request":{"operationId":"getPermittedProject","path":{"projectId":"20000000-0000-0000-0000-000000000001"},"query":{}},"response":{"status":404,"body":{"error":{"code":"PROJECT_NOT_FOUND","message":"Project not found.","retryable":false},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000009","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-DETAIL-CONTRACT-ONLY","sourceScenarioIds":["SC-CONTRACTOR-A-K1-ALLOWED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000003","snapshotId":"SNAP-CURRENT-A-K1"},"request":{"operationId":"getPermittedProject","path":{"projectId":"20000000-0000-0000-0000-000000000001"},"query":{}},"response":{"status":404,"body":{"error":{"code":"PROJECT_NOT_FOUND","message":"Project not found.","retryable":false},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000010","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-DETAIL-CONSULTANT-MATCH","sourceScenarioIds":["SC-CONSULTANT-CROSS-COMPANY-ALLOWED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000002","snapshotId":"SNAP-CURRENT-C1-P1"},"request":{"operationId":"getPermittedProject","path":{"projectId":"20000000-0000-0000-0000-000000000001"},"query":{"phase":"Design","discipline":"Architectural"}},"response":{"status":200,"body":{"data":{"id":"20000000-0000-0000-0000-000000000001","label":"Synthetic Project P1","record_version":3},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000011","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-DETAIL-CONSULTANT-WRONG-DISCIPLINE","sourceScenarioIds":["SC-DESIGN-GRANT-MISSING-DENIED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000002","snapshotId":"SNAP-CURRENT-C1-P1"},"request":{"operationId":"getPermittedProject","path":{"projectId":"20000000-0000-0000-0000-000000000001"},"query":{"phase":"Design","discipline":"Structural"}},"response":{"status":404,"body":{"error":{"code":"PROJECT_NOT_FOUND","message":"Project not found.","retryable":false},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000012","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-LIST-CONSULTANT-PARTIAL-TUPLE","sourceScenarioIds":["SC-DESIGN-GRANT-MISSING-DENIED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000002","snapshotId":"SNAP-CURRENT-C1-P1"},"request":{"operationId":"listPermittedProjects","path":{},"query":{"phase":"Design"}},"response":{"status":200,"body":{"data":[],"page":{"item_count":0,"next_cursor":null},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000013","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-LIST-CONSULTANT-OMITTED-TUPLE","sourceScenarioIds":["SC-DESIGN-GRANT-MISSING-DENIED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000002","snapshotId":"SNAP-CURRENT-C1-P1"},"request":{"operationId":"listPermittedProjects","path":{},"query":{}},"response":{"status":200,"body":{"data":[],"page":{"item_count":0,"next_cursor":null},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000014","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-DETAIL-MIXED-TUPLE","sourceScenarioIds":["SC-SCOPE-TUPLE-NOT-COMBINED-DENIED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000002","snapshotId":"SNAP-CURRENT-C1-DUAL"},"request":{"operationId":"getPermittedProject","path":{"projectId":"20000000-0000-0000-0000-000000000001"},"query":{"phase":"Design","discipline":"Structural"}},"response":{"status":404,"body":{"error":{"code":"PROJECT_NOT_FOUND","message":"Project not found.","retryable":false},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000015","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-DETAIL-RESTRICTED-STATE-MISSING","sourceScenarioIds":["SC-CURRENT-MATCHING-GRANT-ALLOWED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000001","snapshotId":"SNAP-CURRENT-OWNER-P1","restrictionOverrides":{"30000000-0000-0000-0000-000000000001":{"recordStates":["SYNTHETIC_STATE_A"]}}},"request":{"operationId":"getPermittedProject","path":{"projectId":"20000000-0000-0000-0000-000000000001"},"query":{}},"response":{"status":404,"body":{"error":{"code":"PROJECT_NOT_FOUND","message":"Project not found.","retryable":false},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000016","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-DETAIL-RESTRICTED-STATE-MATCH","sourceScenarioIds":["SC-CURRENT-MATCHING-GRANT-ALLOWED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000001","snapshotId":"SNAP-CURRENT-OWNER-P1","recordState":"SYNTHETIC_STATE_A","restrictionOverrides":{"30000000-0000-0000-0000-000000000001":{"recordStates":["SYNTHETIC_STATE_A"]}}},"request":{"operationId":"getPermittedProject","path":{"projectId":"20000000-0000-0000-0000-000000000001"},"query":{}},"response":{"status":200,"body":{"data":{"id":"20000000-0000-0000-0000-000000000001","label":"Synthetic Project P1","record_version":3},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000017","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-LIST-CHANGED-ACCESS-CURSOR","sourceScenarioIds":["SC-ABSENT-GRANT-DENIED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000003","snapshotId":"SNAP-ABSENT-A"},"request":{"operationId":"listPermittedProjects","path":{},"query":{"cursor":"c1_YgTzrpKkhXTrrUycJbcnd9YBa_r0KCfBua1ocXbZSX8","page_size":25}},"response":{"status":200,"body":{"data":[],"page":{"item_count":0,"next_cursor":null},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000018","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-LIST-MALFORMED-PAGINATION","sourceScenarioIds":["SC-CURRENT-MATCHING-GRANT-ALLOWED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000001","snapshotId":"SNAP-CURRENT-OWNER-P1"},"request":{"operationId":"listPermittedProjects","path":{},"query":{"page_size":101}},"response":{"status":400,"body":{"error":{"code":"INVALID_REQUEST","message":"Request is invalid.","retryable":false,"field_errors":[{"field":"page_size","code":"OUT_OF_RANGE"}]},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000019","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-LIST-MALFORMED-CURSOR","sourceScenarioIds":["SC-CURRENT-MATCHING-GRANT-ALLOWED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000001","snapshotId":"SNAP-CURRENT-OWNER-P1"},"request":{"operationId":"listPermittedProjects","path":{},"query":{"cursor":"not-a-cursor"}},"response":{"status":400,"body":{"error":{"code":"INVALID_REQUEST","message":"Request is invalid.","retryable":false,"field_errors":[{"field":"cursor","code":"MALFORMED_CURSOR"}]},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000021","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-LIST-FOREIGN-CURSOR","sourceScenarioIds":["SC-CURRENT-MATCHING-GRANT-ALLOWED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000001","snapshotId":"SNAP-CURRENT-OWNER-P1"},"request":{"operationId":"listPermittedProjects","path":{},"query":{"cursor":"c1_yTwmKlarpffg0DN6dpwWsBLjOm4iMgjfuEa8c9Yoqos"}},"response":{"status":400,"body":{"error":{"code":"INVALID_REQUEST","message":"Request is invalid.","retryable":false,"field_errors":[{"field":"cursor","code":"MALFORMED_CURSOR"}]},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000022","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-LIST-CONTEXT-CURSOR","sourceScenarioIds":["SC-CURRENT-MATCHING-GRANT-ALLOWED"],"authority":{"principalKind":"customer-user","principalId":"10000000-0000-0000-0000-000000000001","snapshotId":"SNAP-CURRENT-OWNER-P1"},"request":{"operationId":"listPermittedProjects","path":{},"query":{"cursor":"c1_YeaTd3TSzoc1s_I6nul2wsmI6MkQ9ceDCSZnxru-uQE"}},"response":{"status":400,"body":{"error":{"code":"INVALID_REQUEST","message":"Request is invalid.","retryable":false,"field_errors":[{"field":"cursor","code":"MALFORMED_CURSOR"}]},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000023","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}},
-    {"id":"API-LIST-SOURCE-UNAVAILABLE","sourceScenarioIds":["SC-CURRENT-MATCHING-GRANT-ALLOWED"],"authority":{"principalKind":"customer-user","sourceAvailable":false,"principalId":"10000000-0000-0000-0000-000000000001","snapshotId":"SNAP-CURRENT-OWNER-P1"},"request":{"operationId":"listPermittedProjects","path":{},"query":{}},"response":{"status":503,"body":{"error":{"code":"SOURCE_UNAVAILABLE","message":"Required source is unavailable.","retryable":true},"meta":{"correlation_id":"90000000-0000-0000-0000-000000000020","data_as_of":"2026-10-23T12:00:00+03:00","source_version":7}}}}
+    {
+      "id": "API-ME-ACCESS-GRANTS-OWNER",
+      "sourceScenarioIds": [
+        "SC-CURRENT-MATCHING-GRANT-ALLOWED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "authenticationState": "valid",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1"
+      },
+      "request": {
+        "operationId": "listCurrentAccountAccessGrantRecords",
+        "path": {},
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              {
+                "grantId": "30000000-0000-0000-0000-000000000001",
+                "roleId": "role-owner-ceo",
+                "permissionIds": [
+                  "project.read",
+                  "contract.read",
+                  "contract.list"
+                ],
+                "scope": {
+                  "kind": "project",
+                  "companyId": null,
+                  "projectId": "20000000-0000-0000-0000-000000000001",
+                  "tenderId": null,
+                  "contractId": null
+                },
+                "context": {},
+                "restrictions": {
+                  "disciplines": [
+                    "ALL_DISCIPLINES"
+                  ],
+                  "phases": [
+                    "ALL_PHASES"
+                  ],
+                  "recordStates": [
+                    "ALL_RECORD_STATES"
+                  ]
+                },
+                "effectiveFrom": "2026-09-30T21:00:00.000Z",
+                "effectiveUntil": "2026-12-31T20:59:00.000Z",
+                "recordVersion": 3
+              },
+              {
+                "grantId": "30000000-0000-0000-0000-000000000008",
+                "roleId": "role-owner-ceo",
+                "permissionIds": [
+                  "project.read"
+                ],
+                "scope": {
+                  "kind": "project",
+                  "companyId": null,
+                  "projectId": "20000000-0000-0000-0000-000000000001",
+                  "tenderId": null,
+                  "contractId": null
+                },
+                "context": {},
+                "restrictions": {
+                  "disciplines": [
+                    "ALL_DISCIPLINES"
+                  ],
+                  "phases": [
+                    "ALL_PHASES"
+                  ],
+                  "recordStates": [
+                    "ALL_RECORD_STATES"
+                  ]
+                },
+                "effectiveFrom": "2026-10-19T21:00:00.000Z",
+                "effectiveUntil": "2026-12-31T20:59:00.000Z",
+                "recordVersion": 4
+              },
+              {
+                "grantId": "30000000-0000-0000-0000-000000000009",
+                "roleId": "role-owner-ceo",
+                "permissionIds": [
+                  "tender.award.approve"
+                ],
+                "scope": {
+                  "kind": "tender",
+                  "companyId": null,
+                  "projectId": "20000000-0000-0000-0000-000000000001",
+                  "tenderId": "21000000-0000-0000-0000-000000000001",
+                  "contractId": null
+                },
+                "context": {},
+                "restrictions": {
+                  "disciplines": [
+                    "ALL_DISCIPLINES"
+                  ],
+                  "phases": [
+                    "Tender"
+                  ],
+                  "recordStates": [
+                    "ALL_RECORD_STATES"
+                  ]
+                },
+                "effectiveFrom": "2026-09-30T21:00:00.000Z",
+                "effectiveUntil": "2026-12-31T20:59:00.000Z",
+                "recordVersion": 1
+              }
+            ]
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000099",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "API-ME-OWNER",
+      "sourceScenarioIds": [
+        "SC-CURRENT-MATCHING-GRANT-ALLOWED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1"
+      },
+      "request": {
+        "operationId": "getCurrentUser",
+        "path": {},
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "10000000-0000-0000-0000-000000000001",
+            "label": "Synthetic Owner O1 CEO",
+            "company_id": "00000000-0000-0000-0000-000000000001",
+            "company_types": [
+              "Owner"
+            ],
+            "record_version": 1
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000001",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-ME-PLATFORM-UNSUPPORTED",
+      "sourceScenarioIds": [
+        "SC-PLATFORM-ONLY-DENIED"
+      ],
+      "authority": {
+        "principalKind": "platform-principal",
+        "principalId": "11000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-PLATFORM"
+      },
+      "request": {
+        "operationId": "getCurrentUser",
+        "path": {},
+        "query": {}
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "UNSUPPORTED_PRINCIPAL",
+            "message": "This principal is not supported.",
+            "retryable": false
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000002",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-ME-UNAUTHENTICATED",
+      "sourceScenarioIds": [
+        "SC-ABSENT-GRANT-DENIED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "authenticationState": "missing",
+        "principalId": "10000000-0000-0000-0000-000000000003",
+        "snapshotId": "SNAP-ABSENT-A"
+      },
+      "request": {
+        "operationId": "getCurrentUser",
+        "path": {},
+        "query": {}
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": {
+            "code": "UNAUTHENTICATED",
+            "message": "Authentication is required.",
+            "retryable": false
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000003",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-ME-NO-PROJECT-GRANT",
+      "sourceScenarioIds": [
+        "SC-ABSENT-GRANT-DENIED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "authenticationState": "valid",
+        "principalId": "10000000-0000-0000-0000-000000000003",
+        "snapshotId": "SNAP-ABSENT-A"
+      },
+      "request": {
+        "operationId": "getCurrentUser",
+        "path": {},
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "10000000-0000-0000-0000-000000000003",
+            "label": "Synthetic Contractor A Engineer",
+            "company_id": "00000000-0000-0000-0000-000000000003",
+            "company_types": [
+              "Contractor"
+            ],
+            "record_version": 1
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000025",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-ME-INVALID-SELECTOR",
+      "sourceScenarioIds": [
+        "SC-CURRENT-MATCHING-GRANT-ALLOWED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1"
+      },
+      "request": {
+        "operationId": "getCurrentUser",
+        "path": {},
+        "query": {
+          "company_id": "00000000-0000-0000-0000-000000000005"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "Request is invalid.",
+            "retryable": false,
+            "field_errors": [
+              {
+                "field": "request",
+                "code": "INVALID_VALUE"
+              }
+            ]
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000024",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-LIST-OWNER-P1",
+      "sourceScenarioIds": [
+        "SC-CURRENT-MATCHING-GRANT-ALLOWED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "20000000-0000-0000-0000-000000000001",
+              "label": "Synthetic Project P1",
+              "record_version": 3
+            }
+          ],
+          "page": {
+            "item_count": 1,
+            "next_cursor": null
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000004",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DETAIL-OWNER-P1",
+      "sourceScenarioIds": [
+        "SC-CURRENT-MATCHING-GRANT-ALLOWED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1"
+      },
+      "request": {
+        "operationId": "getPermittedProject",
+        "path": {
+          "projectId": "20000000-0000-0000-0000-000000000001"
+        },
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "20000000-0000-0000-0000-000000000001",
+            "label": "Synthetic Project P1",
+            "record_version": 3,
+            "settings": {
+              "settings_version": 2,
+              "timezone": "Africa/Cairo",
+              "currency": "EGP",
+              "country": null,
+              "ui_locale": null,
+              "can_manage": false
+            }
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000005",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DETAIL-RIVAL-P2",
+      "sourceScenarioIds": [
+        "SC-MISMATCHED-GRANT-DENIED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1"
+      },
+      "request": {
+        "operationId": "getPermittedProject",
+        "path": {
+          "projectId": "20000000-0000-0000-0000-000000000002"
+        },
+        "query": {}
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "PROJECT_NOT_FOUND",
+            "message": "Project not found.",
+            "retryable": false
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000006",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-LIST-NO-PROJECTS",
+      "sourceScenarioIds": [
+        "SC-ABSENT-GRANT-DENIED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000003",
+        "snapshotId": "SNAP-ABSENT-A"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": [],
+          "page": {
+            "item_count": 0,
+            "next_cursor": null
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000007",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DETAIL-EXPIRED-GRANT",
+      "sourceScenarioIds": [
+        "SC-EXPIRED-GRANT-DENIED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-EXPIRED-OWNER"
+      },
+      "request": {
+        "operationId": "getPermittedProject",
+        "path": {
+          "projectId": "20000000-0000-0000-0000-000000000001"
+        },
+        "query": {}
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "PROJECT_NOT_FOUND",
+            "message": "Project not found.",
+            "retryable": false
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000008",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DETAIL-REVOKED-GRANT",
+      "sourceScenarioIds": [
+        "SC-REVOKED-GRANT-DENIED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000003",
+        "snapshotId": "SNAP-REVOKED-A"
+      },
+      "request": {
+        "operationId": "getPermittedProject",
+        "path": {
+          "projectId": "20000000-0000-0000-0000-000000000001"
+        },
+        "query": {}
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "PROJECT_NOT_FOUND",
+            "message": "Project not found.",
+            "retryable": false
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000009",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DETAIL-CONTRACT-ONLY",
+      "sourceScenarioIds": [
+        "SC-CONTRACTOR-A-K1-ALLOWED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000003",
+        "snapshotId": "SNAP-CURRENT-A-K1"
+      },
+      "request": {
+        "operationId": "getPermittedProject",
+        "path": {
+          "projectId": "20000000-0000-0000-0000-000000000001"
+        },
+        "query": {}
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "PROJECT_NOT_FOUND",
+            "message": "Project not found.",
+            "retryable": false
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000010",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DETAIL-CONSULTANT-MATCH",
+      "sourceScenarioIds": [
+        "SC-CONSULTANT-CROSS-COMPANY-ALLOWED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000002",
+        "snapshotId": "SNAP-CURRENT-C1-P1"
+      },
+      "request": {
+        "operationId": "getPermittedProject",
+        "path": {
+          "projectId": "20000000-0000-0000-0000-000000000001"
+        },
+        "query": {
+          "phase": "Design",
+          "discipline": "Architectural"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "20000000-0000-0000-0000-000000000001",
+            "label": "Synthetic Project P1",
+            "record_version": 3,
+            "settings": {
+              "settings_version": 2,
+              "timezone": "Africa/Cairo",
+              "currency": "EGP",
+              "country": null,
+              "ui_locale": null,
+              "can_manage": false
+            }
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000011",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DETAIL-CONSULTANT-WRONG-DISCIPLINE",
+      "sourceScenarioIds": [
+        "SC-DESIGN-GRANT-MISSING-DENIED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000002",
+        "snapshotId": "SNAP-CURRENT-C1-P1"
+      },
+      "request": {
+        "operationId": "getPermittedProject",
+        "path": {
+          "projectId": "20000000-0000-0000-0000-000000000001"
+        },
+        "query": {
+          "phase": "Design",
+          "discipline": "Structural"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "PROJECT_NOT_FOUND",
+            "message": "Project not found.",
+            "retryable": false
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000012",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-LIST-CONSULTANT-PARTIAL-TUPLE",
+      "sourceScenarioIds": [
+        "SC-DESIGN-GRANT-MISSING-DENIED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000002",
+        "snapshotId": "SNAP-CURRENT-C1-P1"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {
+          "phase": "Design"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": [],
+          "page": {
+            "item_count": 0,
+            "next_cursor": null
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000013",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-LIST-CONSULTANT-OMITTED-TUPLE",
+      "sourceScenarioIds": [
+        "SC-DESIGN-GRANT-MISSING-DENIED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000002",
+        "snapshotId": "SNAP-CURRENT-C1-P1"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": [],
+          "page": {
+            "item_count": 0,
+            "next_cursor": null
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000014",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DETAIL-MIXED-TUPLE",
+      "sourceScenarioIds": [
+        "SC-SCOPE-TUPLE-NOT-COMBINED-DENIED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000002",
+        "snapshotId": "SNAP-CURRENT-C1-DUAL"
+      },
+      "request": {
+        "operationId": "getPermittedProject",
+        "path": {
+          "projectId": "20000000-0000-0000-0000-000000000001"
+        },
+        "query": {
+          "phase": "Design",
+          "discipline": "Structural"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "PROJECT_NOT_FOUND",
+            "message": "Project not found.",
+            "retryable": false
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000015",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DETAIL-RESTRICTED-STATE-MISSING",
+      "sourceScenarioIds": [
+        "SC-CURRENT-MATCHING-GRANT-ALLOWED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1",
+        "restrictionOverrides": {
+          "30000000-0000-0000-0000-000000000001": {
+            "recordStates": [
+              "SYNTHETIC_STATE_A"
+            ]
+          }
+        }
+      },
+      "request": {
+        "operationId": "getPermittedProject",
+        "path": {
+          "projectId": "20000000-0000-0000-0000-000000000001"
+        },
+        "query": {}
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "PROJECT_NOT_FOUND",
+            "message": "Project not found.",
+            "retryable": false
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000016",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DETAIL-RESTRICTED-STATE-MATCH",
+      "sourceScenarioIds": [
+        "SC-CURRENT-MATCHING-GRANT-ALLOWED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1",
+        "recordState": "SYNTHETIC_STATE_A",
+        "restrictionOverrides": {
+          "30000000-0000-0000-0000-000000000001": {
+            "recordStates": [
+              "SYNTHETIC_STATE_A"
+            ]
+          }
+        }
+      },
+      "request": {
+        "operationId": "getPermittedProject",
+        "path": {
+          "projectId": "20000000-0000-0000-0000-000000000001"
+        },
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "20000000-0000-0000-0000-000000000001",
+            "label": "Synthetic Project P1",
+            "record_version": 3,
+            "settings": {
+              "settings_version": 2,
+              "timezone": "Africa/Cairo",
+              "currency": "EGP",
+              "country": null,
+              "ui_locale": null,
+              "can_manage": false
+            }
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000017",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-LIST-CHANGED-ACCESS-CURSOR",
+      "sourceScenarioIds": [
+        "SC-ABSENT-GRANT-DENIED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000003",
+        "snapshotId": "SNAP-ABSENT-A"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {
+          "cursor": "c1_YgTzrpKkhXTrrUycJbcnd9YBa_r0KCfBua1ocXbZSX8",
+          "page_size": 25
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": [],
+          "page": {
+            "item_count": 0,
+            "next_cursor": null
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000018",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-LIST-MALFORMED-PAGINATION",
+      "sourceScenarioIds": [
+        "SC-CURRENT-MATCHING-GRANT-ALLOWED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {
+          "page_size": 101
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "Request is invalid.",
+            "retryable": false,
+            "field_errors": [
+              {
+                "field": "page_size",
+                "code": "OUT_OF_RANGE"
+              }
+            ]
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000019",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-LIST-MALFORMED-CURSOR",
+      "sourceScenarioIds": [
+        "SC-CURRENT-MATCHING-GRANT-ALLOWED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {
+          "cursor": "not-a-cursor"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "Request is invalid.",
+            "retryable": false,
+            "field_errors": [
+              {
+                "field": "cursor",
+                "code": "MALFORMED_CURSOR"
+              }
+            ]
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000021",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-LIST-FOREIGN-CURSOR",
+      "sourceScenarioIds": [
+        "SC-CURRENT-MATCHING-GRANT-ALLOWED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {
+          "cursor": "c1_yTwmKlarpffg0DN6dpwWsBLjOm4iMgjfuEa8c9Yoqos"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "Request is invalid.",
+            "retryable": false,
+            "field_errors": [
+              {
+                "field": "cursor",
+                "code": "MALFORMED_CURSOR"
+              }
+            ]
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000022",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-LIST-CONTEXT-CURSOR",
+      "sourceScenarioIds": [
+        "SC-CURRENT-MATCHING-GRANT-ALLOWED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {
+          "cursor": "c1_YeaTd3TSzoc1s_I6nul2wsmI6MkQ9ceDCSZnxru-uQE"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "Request is invalid.",
+            "retryable": false,
+            "field_errors": [
+              {
+                "field": "cursor",
+                "code": "MALFORMED_CURSOR"
+              }
+            ]
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000023",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    },
+    {
+      "id": "API-LIST-SOURCE-UNAVAILABLE",
+      "sourceScenarioIds": [
+        "SC-CURRENT-MATCHING-GRANT-ALLOWED"
+      ],
+      "authority": {
+        "principalKind": "customer-user",
+        "sourceAvailable": false,
+        "principalId": "10000000-0000-0000-0000-000000000001",
+        "snapshotId": "SNAP-CURRENT-OWNER-P1"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {}
+      },
+      "response": {
+        "status": 503,
+        "body": {
+          "error": {
+            "code": "SOURCE_UNAVAILABLE",
+            "message": "Required source is unavailable.",
+            "retryable": true
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-0000-0000-000000000020",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 7
+          }
+        }
+      }
+    }
   ],
   "unresolvedDependencies": [
     "Real project lifecycle-to-record-state mapping remains unresolved; fixture state facts are not HTTP input or selected lifecycle codes.",

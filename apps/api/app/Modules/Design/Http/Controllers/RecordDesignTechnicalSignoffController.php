@@ -48,6 +48,7 @@ final class RecordDesignTechnicalSignoffController extends Controller
             'replayed' => $this->record($outcome['record'], 200),
             'retry-conflict' => $this->error('COMMAND_ID_REUSED', 'The command ID was already used with different input.', 409),
             'stale' => $this->error('VERSION_CONFLICT', 'The revision changed after it was read.', 409),
+            'submission-required' => $this->error('DESIGN_REVISION_NOT_SUBMITTED', 'The exact drawing revision must be submitted before technical sign-off.', 409),
             'major-comments-open' => $this->error('MAJOR_COMMENTS_NOT_CLOSED', 'All Major comments on the drawing must be Closed.', 422),
             'already-decided' => $this->error('REVISION_ALREADY_DECIDED', 'This revision already has a sign-off decision.', 409),
             'unassigned', 'denied' => $this->error('FORBIDDEN', 'Current assigned Owner Technical Reviewer authority is required.', 403),

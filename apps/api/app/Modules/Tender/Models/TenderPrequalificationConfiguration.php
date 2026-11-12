@@ -19,6 +19,7 @@ use LogicException;
  * @property string|null $bid_bond_requirement_text
  * @property list<string>|null $required_evidence_kinds
  * @property array<string, list<string>>|null $required_evidence_formats
+ * @property array<string, bool>|null $required_evidence_expiry
  * @property string $configured_by_customer_account_id
  */
 final class TenderPrequalificationConfiguration extends Model
@@ -74,6 +75,41 @@ final class TenderPrequalificationConfiguration extends Model
             : self::BASE_REQUIRED_EVIDENCE_KINDS;
     }
 
+    /**
+     * @param  list<string>  $requiredKinds
+     * @return array<string, bool>|null
+     */
+    public static function expiryRequirementsFor(array $requiredKinds, mixed $value): ?array
+    {
+        if ($value === null) {
+            return array_fill_keys($requiredKinds, false);
+        }
+        if (is_string($value)) {
+            try {
+                $value = json_decode($value, true, 512, JSON_THROW_ON_ERROR);
+            } catch (\JsonException) {
+                return null;
+            }
+        }
+        if (! is_array($value)) {
+            return null;
+        }
+        $keys = array_keys($value);
+        sort($keys);
+        $expected = $requiredKinds;
+        sort($expected);
+        if ($keys !== $expected) {
+            return null;
+        }
+        foreach ($value as $required) {
+            if (! is_bool($required)) {
+                return null;
+            }
+        }
+
+        return $value;
+    }
+
     protected function casts(): array
     {
         return [
@@ -84,6 +120,7 @@ final class TenderPrequalificationConfiguration extends Model
             'bid_bond_required' => 'boolean',
             'required_evidence_kinds' => 'array',
             'required_evidence_formats' => 'array',
+            'required_evidence_expiry' => 'array',
             'created_at' => 'immutable_datetime',
         ];
     }

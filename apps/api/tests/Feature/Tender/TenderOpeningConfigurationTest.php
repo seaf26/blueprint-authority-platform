@@ -91,6 +91,7 @@ final class TenderOpeningConfigurationTest extends TestCase
             'requiredAttendance' => 2,
             'openingAt' => '2026-10-30T09:00:00+03:00',
         ])->assertCreated()
+            ->assertHeader('Cache-Control', 'private, no-store')
             ->assertJsonPath('data.version', 1)
             ->assertJsonPath('data.required_attendance', 2)
             ->assertJsonPath('data.chair_account_id', self::CHAIR_ACCOUNT_ID)
@@ -105,6 +106,36 @@ final class TenderOpeningConfigurationTest extends TestCase
         $this->assertDatabaseHas('tender_package_audits', ['action' => 'tender.opening.configure', 'tender_package_id' => self::TENDER_ID]);
         $configurationId = DB::table('tender_opening_configurations')->value('id');
         $this->assertDatabaseHas('outbox_messages', ['aggregate_type' => 'tender.opening-configuration', 'aggregate_id' => $configurationId]);
+    }
+
+    public function test_opening_schedule_must_follow_the_latest_extended_bid_deadline(): void
+    {
+        $this->addBidDeadlineExtension('2026-11-01 06:00:00');
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [
+            'commandId' => 'opening-before-latest-deadline', 'expectedVersion' => 0,
+            'chairAccountId' => self::CHAIR_ACCOUNT_ID,
+            'memberAccountIds' => [self::CHAIR_ACCOUNT_ID, self::MEMBER_ACCOUNT_ID],
+            'requiredAttendance' => 2,
+            'openingAt' => '2026-10-31T09:00:00+03:00',
+        ])->assertUnprocessable()->assertJsonPath('error.code', 'TENDER_OPENING_SCHEDULE_INVALID');
+
+        $this->assertDatabaseCount('tender_opening_configurations', 0);
+        $this->assertDatabaseCount('tender_opening_committee_members', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_opening_schedule_after_the_latest_extended_bid_deadline_is_accepted(): void
+    {
+        $this->addBidDeadlineExtension('2026-11-01 06:00:00');
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [
+            'commandId' => 'opening-after-latest-deadline', 'expectedVersion' => 0,
+            'chairAccountId' => self::CHAIR_ACCOUNT_ID,
+            'memberAccountIds' => [self::CHAIR_ACCOUNT_ID, self::MEMBER_ACCOUNT_ID],
+            'requiredAttendance' => 2,
+            'openingAt' => '2026-11-02T09:00:00+03:00',
+        ])->assertCreated()->assertJsonPath('data.version', 1);
     }
 
     public function test_configuration_cannot_name_an_account_without_current_committee_authority(): void
@@ -159,6 +190,50 @@ final class TenderOpeningConfigurationTest extends TestCase
         $this->assertDatabaseCount('outbox_messages', 0);
     }
 
+    public function test_opening_configuration_and_check_in_validation_errors_are_private_no_store(): void
+    {
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [])
+            ->assertUnprocessable()
+            ->assertHeader('Cache-Control', 'private, no-store');
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/attendance', [])
+            ->assertUnprocessable()
+            ->assertHeader('Cache-Control', 'private, no-store');
+
+        $this->assertDatabaseCount('tender_opening_configurations', 0);
+        $this->assertDatabaseCount('tender_opening_attendance', 0);
+    }
+
+    public function test_opening_configuration_denies_if_procurement_login_identity_disappears_inside_transaction(): void
+    {
+        $mappingRemoved = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved): void {
+            if ($mappingRemoved || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_account_login_identities')
+                || ! in_array($this->procurement->id, $bindings, false)) {
+                return;
+            }
+
+            $mappingRemoved = true;
+            DB::table('customer_account_login_identities')->where('customer_account_id', self::PROCUREMENT_ACCOUNT_ID)->delete();
+        });
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [
+            'commandId' => 'identity-loss-opening-config',
+            'expectedVersion' => 0,
+            'chairAccountId' => self::CHAIR_ACCOUNT_ID,
+            'memberAccountIds' => [self::CHAIR_ACCOUNT_ID, self::MEMBER_ACCOUNT_ID],
+            'requiredAttendance' => 2,
+            'openingAt' => '2026-10-30T09:00:00+03:00',
+        ])->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+
+        self::assertTrue($mappingRemoved, 'The test must remove the Procurement login mapping during the command transaction.');
+        $this->assertDatabaseCount('tender_opening_configurations', 0);
+        $this->assertDatabaseCount('tender_opening_committee_members', 0);
+        $this->assertDatabaseCount('tender_package_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
     public function test_opening_workspace_reports_quorum_and_financial_protection_without_bid_data(): void
     {
         $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [
@@ -170,6 +245,8 @@ final class TenderOpeningConfigurationTest extends TestCase
 
         $this->getJson('/api/v1/tenders/'.self::TENDER_ID.'/opening')
             ->assertOk()
+            ->assertHeader('Cache-Control', 'private, no-store')
+            ->assertJsonPath('data.project_id', self::PROJECT_ID)
             ->assertJsonPath('data.configuration.required_attendance', 2)
             ->assertJsonPath('data.attendance.present_count', 0)
             ->assertJsonPath('data.readiness.can_open', false)
@@ -213,6 +290,24 @@ final class TenderOpeningConfigurationTest extends TestCase
             ->assertJsonMissingPath('data.financial_file_versions')
             ->assertJsonMissingPath('data.disclosed_amounts')
             ->assertJsonMissingPath('data.ciphertext');
+    }
+
+    public function test_workspace_requires_rescheduling_when_a_deadline_extension_passes_the_configured_opening(): void
+    {
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [
+            'commandId' => 'opening-config-before-later-extension', 'expectedVersion' => 0,
+            'chairAccountId' => self::CHAIR_ACCOUNT_ID,
+            'memberAccountIds' => [self::CHAIR_ACCOUNT_ID, self::MEMBER_ACCOUNT_ID],
+            'requiredAttendance' => 2, 'openingAt' => '2026-10-30T09:00:00+03:00',
+        ])->assertCreated();
+
+        $this->addBidDeadlineExtension('2026-11-01 06:00:00');
+
+        $this->getJson('/api/v1/tenders/'.self::TENDER_ID.'/opening')
+            ->assertOk()
+            ->assertJsonPath('data.readiness.blockers.0', 'opening-before-current-bid-deadline')
+            ->assertJsonMissingPath('data.financial_file_versions')
+            ->assertJsonMissingPath('data.disclosed_amounts');
     }
 
     public function test_tender_has_no_direct_financial_envelope_read_or_open_command_route(): void
@@ -276,8 +371,10 @@ final class TenderOpeningConfigurationTest extends TestCase
     {
         $this->getJson('/api/v1/tenders/my-openings')
             ->assertOk()
+            ->assertHeader('Cache-Control', 'private, no-store')
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.tender_id', self::TENDER_ID)
+            ->assertJsonPath('data.0.project_id', self::PROJECT_ID)
             ->assertJsonPath('data.0.viewer_role', 'owner-procurement-manager')
             ->assertJsonMissingPath('data.0.financial_file_versions');
 
@@ -315,10 +412,10 @@ final class TenderOpeningConfigurationTest extends TestCase
 
         Passport::actingAs($this->chair);
         $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/attendance', ['commandId' => 'chair-check-in-001'])
-            ->assertCreated()->assertJsonPath('data.status', 'checked-in')
+            ->assertCreated()->assertHeader('Cache-Control', 'private, no-store')->assertJsonPath('data.status', 'checked-in')
             ->assertJsonPath('data.role_reference', 'owner-tender-committee-chair');
         $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/attendance', ['commandId' => 'chair-check-in-001'])
-            ->assertOk()->assertJsonPath('data.status', 'checked-in');
+            ->assertOk()->assertHeader('Cache-Control', 'private, no-store')->assertJsonPath('data.status', 'checked-in');
         $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/attendance', ['commandId' => 'chair-check-in-002'])
             ->assertConflict()->assertJsonPath('error.code', 'TENDER_OPENING_ALREADY_ATTENDED');
         $this->assertDatabaseHas('tender_opening_attendance', [
@@ -326,6 +423,41 @@ final class TenderOpeningConfigurationTest extends TestCase
         ]);
 
         $this->assertDatabaseHas('tender_package_audits', ['action' => 'tender.opening.attend', 'tender_package_id' => self::TENDER_ID]);
+    }
+
+    public function test_opening_check_in_denies_if_committee_login_identity_disappears_inside_transaction(): void
+    {
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [
+            'commandId' => 'opening-config-identity-loss', 'expectedVersion' => 0,
+            'chairAccountId' => self::CHAIR_ACCOUNT_ID,
+            'memberAccountIds' => [self::CHAIR_ACCOUNT_ID, self::MEMBER_ACCOUNT_ID],
+            'requiredAttendance' => 2, 'openingAt' => '2026-10-30T09:00:00+03:00',
+        ])->assertCreated();
+        Carbon::setTestNow('2026-10-30 06:00:00 UTC');
+        Passport::actingAs($this->chair);
+
+        $mappingRemoved = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved): void {
+            if ($mappingRemoved || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_account_login_identities')
+                || ! in_array($this->chair->id, $bindings, false)) {
+                return;
+            }
+
+            $mappingRemoved = true;
+            DB::table('customer_account_login_identities')->where('customer_account_id', self::CHAIR_ACCOUNT_ID)->delete();
+        });
+
+        $auditCount = DB::table('tender_package_audits')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/attendance', [
+            'commandId' => 'chair-identity-loss-check-in',
+        ])->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+
+        self::assertTrue($mappingRemoved, 'The test must remove the committee login mapping during the command transaction.');
+        $this->assertDatabaseCount('tender_opening_attendance', 0);
+        $this->assertDatabaseCount('tender_package_audits', $auditCount);
+        $this->assertDatabaseCount('outbox_messages', $outboxCount);
     }
 
     private function account(string $accountId, string $label): User
@@ -344,11 +476,28 @@ final class TenderOpeningConfigurationTest extends TestCase
             'id' => (string) Str::uuid(), 'customer_account_id' => $accountId, 'company_id' => self::OWNER_COMPANY_ID,
             'role_id' => $roleId, 'permission_ids' => $permissions, 'context' => [],
             'restrictions' => ['phases' => ['Tender'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
-            'scope_kind' => 'tender', 'scope_company_id' => self::OWNER_COMPANY_ID,
+            'scope_kind' => 'tender', 'scope_company_id' => null,
             'scope_project_id' => self::PROJECT_ID, 'scope_tender_id' => self::TENDER_ID, 'scope_contract_id' => null,
             'effective_from' => now()->subMinute(), 'effective_until' => now()->addMonth(),
             'grantor_customer_account_id' => self::PROCUREMENT_ACCOUNT_ID,
             'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+    }
+
+    private function addBidDeadlineExtension(string $deadlineAt): void
+    {
+        DB::table('tender_bid_deadline_versions')->insert([
+            'id' => (string) Str::uuid(),
+            'tender_package_id' => self::TENDER_ID,
+            'project_id' => self::PROJECT_ID,
+            'business_version' => 2,
+            'deadline_at' => $deadlineAt,
+            'reason' => 'Synthetic deadline extension for opening guard regression',
+            'actor_customer_account_id' => self::PROCUREMENT_ACCOUNT_ID,
+            'role_reference' => 'owner-procurement-manager',
+            'command_id' => 'synthetic-opening-test-deadline-extension',
+            'command_fingerprint' => hash('sha256', 'synthetic-opening-test-deadline-extension'),
+            'created_at' => now(),
         ]);
     }
 }

@@ -33,19 +33,27 @@ final readonly class SiteContractorDrawingHistory
         }
 
         $items = [];
+        $rejectionCounts = [];
         foreach ($this->drawings->negativeReviewHistoryForContract($contract->id, $contract->businessVersion, $account->company_id) as $review) {
+            $rejectionCounts[$review->series_id] = ($rejectionCounts[$review->series_id] ?? 0) + 1;
             if (! $this->canSubmit($account->id, $contract->projectId, $contract->id, $review->discipline)) {
                 continue;
             }
             $items[] = [
                 'drawingRef' => ['recordType' => 'shop-drawing', 'recordId' => $review->drawing_id, 'businessVersion' => (int) $review->drawing_business_version],
+                'evidenceFileVersionId' => (string) $review->file_version_id,
                 'reviewRef' => ['recordType' => 'site-contractor-drawing-review', 'recordId' => $review->review_id, 'businessVersion' => (int) $review->review_business_version],
+                'disputeRef' => $review->dispute_id === null ? null : ['recordType' => 'site-contractor-drawing-dispute', 'recordId' => $review->dispute_id, 'businessVersion' => 1],
+                'disputeStatus' => $review->dispute_status,
+                'disputeSubmittedAt' => $review->dispute_submitted_at === null ? null : (string) $review->dispute_submitted_at,
                 'decision' => $review->decision,
                 'reason' => $review->reason,
                 'discipline' => $review->discipline,
                 'drawingNumber' => $review->drawing_number,
                 'title' => $review->title,
                 'seriesRevision' => (int) $review->series_revision,
+                'rejectionNumber' => $rejectionCounts[$review->series_id],
+                'warningIssued' => $rejectionCounts[$review->series_id] <= 2,
                 'decidedAt' => (string) $review->decided_at,
             ];
         }
@@ -61,7 +69,7 @@ final readonly class SiteContractorDrawingHistory
             ScopedGrantScope::contract($projectId, $contractId),
             AppointmentRequirement::None,
             now(),
-            ['contractor-site-engineer'],
+            ['contractor-site-engineer', 'contractor-site-manager'],
             phase: 'Execution',
             discipline: $discipline,
             recordState: 'draft',

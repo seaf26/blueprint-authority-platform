@@ -24,12 +24,14 @@ use App\Modules\Site\Repositories\Eloquent\EloquentSiteMeetingMinutesRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteRfiAttachmentAuditRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteRfiRepository;
 use App\Modules\Site\Repositories\Eloquent\EloquentSiteTeamApprovalRepository;
+use App\Modules\Site\Services\MaterializeInAppNotification;
 use Illuminate\Support\ServiceProvider;
 
 final class SiteServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->tag(MaterializeInAppNotification::class, 'workflow.outbox.consumer');
         $this->app->bind(ApprovedContractFieldDocumentReader::class, EloquentApprovedContractFieldDocumentReader::class);
         $this->app->bind(SiteAcceptedQuantityForPaymentReader::class, EloquentSiteAcceptedQuantityForPaymentReader::class);
         $this->app->bind(SiteContractorDrawingRepository::class, EloquentSiteContractorDrawingRepository::class);

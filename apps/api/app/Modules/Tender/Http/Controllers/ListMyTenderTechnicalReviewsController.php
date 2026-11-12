@@ -24,7 +24,7 @@ final class ListMyTenderTechnicalReviewsController extends Controller
         $outcome = $list->execute($user);
         if ($outcome['status'] !== 'ready') {
             return response()->json([
-                'error' => ['code' => 'FORBIDDEN', 'message' => 'A current Owner technical evaluator account is required.', 'retryable' => false],
+                'error' => ['code' => 'FORBIDDEN', 'message' => 'A current Owner or Consultant technical evaluator account is required.', 'retryable' => false],
                 'meta' => ['correlation_id' => (string) Str::uuid(), 'data_as_of' => now()->toIso8601String()],
             ], 403);
         }

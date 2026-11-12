@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const paymentDirectory = "../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/";
+
+test("Variation Order workspace has parallel English and Arabic copy for the safe proposal lifecycle", async () => {
+  const source = await readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8");
+  const englishStart = source.indexOf("        variationOrders: {", source.indexOf("      payments: {"));
+  const englishEnd = source.indexOf("        ownerDisputes: {", englishStart);
+  const arabicPaymentStart = source.indexOf("      payments: {", source.indexOf("      payments: {") + 1);
+  const arabicStart = source.indexOf("        variationOrders: {", arabicPaymentStart);
+  const arabicEnd = source.indexOf("        ownerDisputes: {", arabicStart);
+  assert.ok(englishStart >= 0 && englishEnd > englishStart && arabicStart > englishEnd && arabicEnd > arabicStart);
+  const english = source.slice(englishStart, englishEnd);
+  const arabic = source.slice(arabicStart, arabicEnd);
+  for (const key of ["title", "description", "paymentGate", "proposalTitle", "workItemId", "origin", "reason", "changedScope", "estimatedValue", "currency", "timeImpact", "evidenceIds", "scopeDecision", "valueDecision", "workStartUnverified", "deniedAction", "unsavedChanges", "leaveUnsavedConfirm", "replaceUnsavedConfirm", "discardUnsavedConfirm"]) {
+    assert.match(english, new RegExp(`\\b${key}:`));
+    assert.match(arabic, new RegExp(`\\b${key}:`));
+  }
+  assert.match(english, /This is not IPC authorization/);
+  assert.match(arabic, /لا يمثل ذلك تصريحًا للإدراج في مطالبة الدفع/);
+});
+
+test("variation BFF routes require trusted same-origin CSRF and strict command fields", async () => {
+  const createRoute = await readFile(new URL("../src/app/api/contracts/[contractId]/variation-orders/route.ts", import.meta.url), "utf8");
+  const decisionRoute = await readFile(new URL("../src/app/api/contracts/[contractId]/variation-orders/[variationOrderId]/commands/[action]/route.ts", import.meta.url), "utf8");
+  for (const source of [createRoute, decisionRoute]) {
+    assert.match(source, /requestHasTrustedOrigin\(request\)/);
+    assert.match(source, /requestHasValidCsrf\(request\)/);
+    assert.match(source, /Cache-Control.*private, no-store/);
+  }
+  assert.match(createRoute, /commandType !== "payments\.variation-order\.raise"/);
+  assert.match(decisionRoute, /target\.recordId === variationOrderId/);
+  assert.match(decisionRoute, /decisionRole|action === "re-scope"/);
+});
+
+test("Contract Payments screen renders version history and keeps the IPC eligibility gate visible", async () => {
+  const [page, panel, data, navigationGuard] = await Promise.all([
+    readFile(new URL(`${paymentDirectory}page.tsx`, import.meta.url), "utf8"),
+    readFile(new URL(`${paymentDirectory}variation-orders.tsx`, import.meta.url), "utf8"),
+    readFile(new URL("../src/server/auth/dashboard-data.mjs", import.meta.url), "utf8"),
+    readFile(new URL("../src/lib/hooks/use-unsaved-dashboard-navigation.ts", import.meta.url), "utf8"),
+  ]);
+  assert.match(page, /<VariationOrders contractId=\{contractId\}/);
+  assert.match(page, /variationOrderHistory\(handle, contractId\)/);
+  assert.match(panel, /lang=\{locale\}/);
+  assert.match(panel, /approvalsRecorded/);
+  assert.match(panel, /unavailable-work-start-source-not-configured/);
+  assert.match(panel, /retry\?\.key === retryKey/);
+  assert.match(panel, /item\.contractBusinessVersion === contractBusinessVersion/);
+  assert.match(panel, /copy\.priorContractVersion/);
+  assert.match(panel, /dirtyForms/);
+  assert.match(panel, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
+  assert.match(navigationGuard, /window\.history\.go\(currentIndex - destinationIndex\)/);
+  assert.match(navigationGuard, /window\.history\.replaceState\(protectedState, "", protectedUrl\)/);
+  assert.match(navigationGuard, /clearAllDrafts\(\)/);
+  assert.match(panel, /copy\.discardUnsavedConfirm/);
+  assert.match(panel, /event\.stopImmediatePropagation\(\)/);
+  assert.match(panel, /clearDirty\(dirtyKey\)/);
+  assert.match(panel, /<bdi dir="ltr">/);
+  assert.match(data, /data\.paymentEligibility !== "unavailable-work-start-source-not-configured"/);
+  assert.match(data, /version\.state !== expectedState/);
+  assert.match(data, /data\.outcome === "historical-result" \? "replayed" : "committed"/);
+  assert.doesNotMatch(panel, /approvedValue|includeVariationValueInIpc|calculateVariationAmount/i);
+});

@@ -13,8 +13,8 @@ final class ListSiteContractorDrawingReviewQueueController extends Controller
     public function __invoke(Request $request, string $contractId, SiteContractorDrawingReviewQueue $queue): JsonResponse
     {
         $user = $request->user();
-        $result = $user instanceof User ? $queue->list($user, $contractId) : ['status' => 'inaccessible'];
+        $result = $user instanceof User ? $queue->list($user, $contractId) : ['status' => 'inaccessible', 'items' => [], 'submittedDisputes' => []];
 
-        return $result['status'] === 'ready' ? response()->json(['data' => ['items' => $result['items']]]) : response()->json(['error' => ['code' => 'DRAWING_REVIEW_QUEUE_NOT_FOUND']], 404);
+        return $result['status'] === 'ready' ? response()->json(['data' => ['items' => $result['items'], 'submittedDisputes' => $result['submittedDisputes']]]) : response()->json(['error' => ['code' => 'DRAWING_REVIEW_QUEUE_NOT_FOUND']], 404);
     }
 }

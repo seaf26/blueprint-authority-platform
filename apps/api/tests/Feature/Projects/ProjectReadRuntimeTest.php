@@ -58,7 +58,12 @@ final class ProjectReadRuntimeTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.id', self::PROJECT_ID)
             ->assertJsonPath('data.label', 'Synthetic Clinic')
-            ->assertJsonPath('data.record_version', 3);
+            ->assertJsonPath('data.record_version', 3)
+            ->assertJsonPath('data.settings.settings_version', 1)
+            ->assertJsonPath('data.settings.timezone', 'Africa/Cairo')
+            ->assertJsonPath('data.settings.currency', 'EGP')
+            ->assertJsonPath('data.settings.ui_locale', null)
+            ->assertJsonPath('data.settings.can_manage', false);
     }
 
     public function test_project_detail_hides_missing_and_inaccessible_project_records_the_same_way(): void

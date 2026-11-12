@@ -14,6 +14,7 @@ final readonly class SiteContractorDrawingSnapshot
         public string $contractId,
         public int $contractBusinessVersion,
         public string $contractorCompanyId,
+        public string $submittedByCustomerAccountId,
         public string $designDrawingId,
         public string $designRevisionId,
         public int $designRevisionBusinessVersion,

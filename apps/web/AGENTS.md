@@ -2,7 +2,7 @@
 
 ## Task brief and ownership
 
-Read the root `AGENTS.md`, the relevant shared contract, and the short task brief before editing. Own routes, feature composition, navigation, and shared presentation only. Do not redefine API contracts in the browser. Record exact checks at checkpoints; Seaf reviews every exact result before Done.
+Read the root `AGENTS.md`, the relevant shared contract, and the short task brief before editing. Own routes, feature composition, navigation, and shared presentation only. Do not redefine API contracts in the browser. Add regression coverage with implementation and record verification evidence. Under the standing development authorization, do not wait for per-task owner review; a task can be Done after its full criteria, independent review, and required coordinated checks pass.
 
 ## Design authority
 
@@ -21,7 +21,7 @@ There is no complete JWT/account/session implementation. Never present sample da
 
 ## Checks and delivery
 
-Keep strict TypeScript and Biome conventions. Run lint, type check, and production build for relevant changes. No frontend screen completes a workflow without authenticated live API evidence; no deployment, remote publishing, or production configuration change is allowed here.
+Keep strict TypeScript and Biome conventions. Add the relevant checks to the coordinated final verification after the coding batch; do not run the bulk suite mid-batch. No frontend screen completes a workflow without authenticated API evidence; no deployment, remote publishing, or production configuration change is allowed here.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

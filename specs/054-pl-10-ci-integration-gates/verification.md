@@ -1,5 +1,12 @@
 # PL-10 shared contract and CI integration gates — local verification
 
+## Focused API gate expansion — implementation added, verification deferred
+
+- The focused MySQL/Redis API step now runs before the full API suite, for an earlier signal on authorization, version, and transaction boundaries.
+- Added Tender opening configuration, Tender bid-deadline/revision, and Payments IPC quantity certification feature classes to the focused step. The additions cover the effective deadline/opening guard and current IPC quantity workflow alongside existing foundational, Identity, Evidence, Design, and Tender publication checks.
+- Extended `contracts/scripts/validate-ci-gates.test.mjs` to require those paths and their position before the full API suite.
+- No tests, YAML parser, local services, or hosted workflow were run for this update. PL-10 remains open pending the final source-validation batch, MySQL/Redis hosted run, and independent review.
+
 ## Passport CI key setup correction — 2026-10-28
 
 - The hosted API run `40620570486` failed 195 tests with `LogicException: Invalid key supplied` at Passport `actingAs()` calls. The API job generated Laravel's application encryption key but did not generate the Passport RSA signing pair.

@@ -1,10 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDateTime } from "@/lib/i18n/project-date";
 import type { TenderCommitteeClarificationRequest } from "@/server/auth/dashboard-data.mjs";
 
 function csrfToken(): string | null {
@@ -12,19 +15,51 @@ function csrfToken(): string | null {
     .split(";")
     .map((item) => item.trim())
     .find((item) => item.startsWith("ba_csrf="));
-  return cookie ? decodeURIComponent(cookie.slice("ba_csrf=".length)) : null;
+  if (!cookie) return null;
+  try { return decodeURIComponent(cookie.slice("ba_csrf=".length)); } catch { return null; }
 }
 
 export function TenderCommitteeClarificationInbox({
   tenderId,
+  locale,
+  timeZone,
   requests,
+  serverTime,
 }: {
   tenderId: string;
+  locale: DashboardLocale;
+  timeZone: string;
   requests: TenderCommitteeClarificationRequest[];
+  serverTime: string;
 }) {
+  const copy = dashboardMessages[locale].issuedDocuments;
   const [message, setMessage] = useState("");
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [serverClock, setServerClock] = useState(() => ({
+    serverTime,
+    epochMilliseconds: Date.parse(serverTime),
+  }));
   const commands = useRef(new Map<string, string>());
+
+  useEffect(() => {
+    const epochMilliseconds = Date.parse(serverTime);
+    if (!Number.isFinite(epochMilliseconds)) {
+      setServerClock({ serverTime, epochMilliseconds: Number.NaN });
+      return;
+    }
+    const startedAt = performance.now();
+    const update = () => setServerClock({
+      serverTime,
+      epochMilliseconds: epochMilliseconds + performance.now() - startedAt,
+    });
+    update();
+    const interval = window.setInterval(update, 1000);
+    return () => window.clearInterval(interval);
+  }, [serverTime]);
+
+  const serverNow = serverClock.serverTime === serverTime && Number.isFinite(serverClock.epochMilliseconds)
+    ? serverClock.epochMilliseconds
+    : null;
 
   async function submit(requestId: string, event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,11 +67,11 @@ export function TenderCommitteeClarificationInbox({
     const responseText = String(new FormData(form).get("response_text") ?? "");
     const csrf = csrfToken();
     if (!csrf) {
-      setMessage("Refresh this page to restore the secure session.");
+      setMessage(copy.restoreSession);
       return;
     }
     if (!responseText.trim() || responseText.length > 10000) {
-      setMessage("Enter a response of up to 10,000 characters.");
+      setMessage(copy.responseLength);
       return;
     }
     const commandId = commands.current.get(requestId) ?? crypto.randomUUID();
@@ -57,71 +92,68 @@ export function TenderCommitteeClarificationInbox({
         commands.current.delete(requestId);
         window.location.reload();
       } else if (response.status === 401) {
-        setMessage("Your session expired. Sign in again to continue.");
+        setMessage(copy.sessionExpired);
       } else if (response.status === 409) {
         commands.current.delete(requestId);
         setMessage(
-          "The response deadline has passed or this request changed. Refresh the page to see its current status.",
+          copy.responseConflict,
         );
       } else if (response.status === 403 || response.status === 404) {
-        setMessage("This clarification is no longer available to your account.");
+        setMessage(copy.responseUnavailable);
       } else {
-        setMessage("The response result is not confirmed. Retry safely or refresh to check the saved history.");
+        setMessage(copy.responseUnconfirmed);
       }
     } catch {
-      setMessage("The response result is not confirmed. Retry safely or refresh to check the saved history.");
+      setMessage(copy.responseUnconfirmed);
     } finally {
       setPendingId(null);
     }
   }
 
   return (
-    <Card>
+    <Card lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <CardHeader>
-        <CardTitle>Committee clarification requests</CardTitle>
-        <CardDescription>
-          Requests for your company and their recorded response history. Submitting here records a portal response;
-          email delivery is not enabled.
-        </CardDescription>
+        <CardTitle>{copy.committeeInboxTitle}</CardTitle>
+        <CardDescription>{copy.committeeInboxDescription}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {requests.length ? (
           requests.map((request) => {
-            const deadlinePassed =
-              request.responseDeadline !== null && new Date(request.responseDeadline).getTime() <= Date.now();
+            const deadlineEpoch = request.responseDeadline === null ? Number.NaN : Date.parse(request.responseDeadline);
+            const deadlinePassed = serverNow !== null && Number.isFinite(deadlineEpoch) && deadlineEpoch <= serverNow;
             return (
               <section key={request.requestId} className="space-y-3 rounded-md border p-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="secondary">Bid version {request.bidVersion}</Badge>
+                  <Badge variant="secondary" dir="auto">{copy.bidVersion.replace("{version}", String(request.bidVersion))}</Badge>
                   <span className="text-muted-foreground text-xs">
-                    Requested {new Date(request.requestedAt).toLocaleString()}
+                    {copy.requested.replace("{date}", formatProjectDateTime(request.requestedAt, locale, timeZone))}
                   </span>
                   {request.responseDeadline ? (
                     <span className="text-muted-foreground text-xs">
-                      Response deadline {new Date(request.responseDeadline).toLocaleString()}
+                      {copy.responseDeadline.replace("{date}", formatProjectDateTime(request.responseDeadline, locale, timeZone))}
                     </span>
                   ) : null}
                 </div>
-                <p className="text-sm whitespace-pre-wrap">{request.content}</p>
+                <p className="text-sm whitespace-pre-wrap" dir="auto">{request.content}</p>
                 {request.responses.length ? (
-                  <div className="space-y-2 border-l-2 pl-3">
+                  <div className="space-y-2 border-s-2 ps-3">
                     {request.responses.map((response) => (
                       <div key={response.responseId} className="text-sm">
-                        <p className="font-medium">Your response {response.responseNumber}</p>
-                        <p className="whitespace-pre-wrap">{response.responseText}</p>
+                        <p className="font-medium">{copy.yourResponse.replace("{number}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(response.responseNumber))}</p>
+                        <p className="whitespace-pre-wrap" dir="auto">{response.responseText}</p>
                         <p className="text-muted-foreground text-xs">
-                          Submitted {new Date(response.submittedAt).toLocaleString()}
+                          {copy.submitted.replace("{date}", formatProjectDateTime(response.submittedAt, locale, timeZone))}
                         </p>
                       </div>
                     ))}
                   </div>
                 ) : null}
                 {deadlinePassed ? (
-                  <p className="text-muted-foreground text-sm">The response deadline has passed.</p>
+                  <p className="text-muted-foreground text-sm">{copy.deadlinePassed}</p>
                 ) : (
                   <form className="space-y-2" onSubmit={(event) => submit(request.requestId, event)}>
                     <label className="text-sm font-medium" htmlFor={`committee-response-${request.requestId}`}>
-                      Add a response
+                      {copy.addResponse}
                     </label>
                     <textarea
                       id={`committee-response-${request.requestId}`}
@@ -130,10 +162,11 @@ export function TenderCommitteeClarificationInbox({
                       maxLength={10000}
                       rows={4}
                       className="border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px]"
-                      placeholder="Write your response"
+                      placeholder={copy.responsePlaceholder}
+                      dir="auto"
                     />
                     <Button type="submit" size="sm" disabled={pendingId !== null}>
-                      {pendingId === request.requestId ? "Submitting…" : "Submit response"}
+                      {pendingId === request.requestId ? copy.submitting : copy.submitResponse}
                     </Button>
                   </form>
                 )}
@@ -142,7 +175,7 @@ export function TenderCommitteeClarificationInbox({
           })
         ) : (
           <p className="text-muted-foreground text-sm">
-            No committee clarification requests are available to your company.
+            {copy.noCommitteeRequests}
           </p>
         )}
         {message ? (

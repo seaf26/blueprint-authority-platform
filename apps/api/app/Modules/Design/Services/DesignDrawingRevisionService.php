@@ -57,7 +57,12 @@ final readonly class DesignDrawingRevisionService
         $fingerprint = $this->fingerprint(['projectId' => $projectId, 'drawingId' => $drawingId, 'revisionCode' => $normalizedCode]);
 
         try {
-            return DB::transaction(function () use ($account, $role, $projectId, $drawing, $input, $code, $normalizedCode, $fingerprint): DesignDrawingRevisionOutcome {
+            return DB::transaction(function () use ($user, $account, $role, $projectId, $drawing, $input, $code, $normalizedCode, $fingerprint): DesignDrawingRevisionOutcome {
+                $authorizationFailure = $this->currentWriteAuthorizationFailure($user, $account, $projectId, $drawing->discipline);
+                if ($authorizationFailure !== null) {
+                    return $authorizationFailure;
+                }
+
                 $retry = $this->revisions->findCommand($input['command_id']);
                 if ($retry !== null) {
                     return hash_equals($retry['command_fingerprint'], $fingerprint)
@@ -97,6 +102,11 @@ final readonly class DesignDrawingRevisionService
                 return DesignDrawingRevisionOutcome::created($result);
             });
         } catch (QueryException $exception) {
+            $authorizationFailure = $this->currentWriteAuthorizationFailure($user, $account, $projectId, $drawing->discipline);
+            if ($authorizationFailure !== null) {
+                return $authorizationFailure;
+            }
+
             $retry = $this->revisions->findCommand($input['command_id']);
             if ($retry !== null) {
                 return hash_equals($retry['command_fingerprint'], $fingerprint)
@@ -157,6 +167,7 @@ final readonly class DesignDrawingRevisionService
 
                 [$currentAccount, $currentRole] = $this->authorizedActor($user, $projectId, $currentDrawing->discipline);
                 if ($currentAccount === null || $currentRole === null || $currentAccount->id !== $account->id
+                    || $currentAccount->company_id !== $account->company_id
                     || ! $this->assignments->isActiveFor($projectId, $currentAccount->id, $currentDrawing->discipline)) {
                     return false;
                 }
@@ -205,7 +216,12 @@ final readonly class DesignDrawingRevisionService
         ]);
 
         try {
-            return DB::transaction(function () use ($account, $role, $projectId, $drawing, $revisionId, $input, $fingerprint): DesignDrawingRevisionOutcome {
+            return DB::transaction(function () use ($user, $account, $role, $projectId, $drawing, $revisionId, $input, $fingerprint): DesignDrawingRevisionOutcome {
+                $authorizationFailure = $this->currentWriteAuthorizationFailure($user, $account, $projectId, $drawing->discipline);
+                if ($authorizationFailure !== null) {
+                    return $authorizationFailure;
+                }
+
                 $retry = $this->revisions->findCommand($input['command_id']);
                 if ($retry !== null) {
                     return hash_equals($retry['command_fingerprint'], $fingerprint)
@@ -280,6 +296,11 @@ final readonly class DesignDrawingRevisionService
                 return DesignDrawingRevisionOutcome::created($result);
             });
         } catch (QueryException $exception) {
+            $authorizationFailure = $this->currentWriteAuthorizationFailure($user, $account, $projectId, $drawing->discipline);
+            if ($authorizationFailure !== null) {
+                return $authorizationFailure;
+            }
+
             $retry = $this->revisions->findCommand($input['command_id']);
             if ($retry !== null) {
                 return hash_equals($retry['command_fingerprint'], $fingerprint)
@@ -305,6 +326,25 @@ final readonly class DesignDrawingRevisionService
         );
 
         return [$account, $role];
+    }
+
+    private function currentWriteAuthorizationFailure(
+        User $user,
+        CustomerAccount $actor,
+        string $projectId,
+        string $discipline,
+    ): ?DesignDrawingRevisionOutcome {
+        [$currentAccount, $currentRole] = $this->authorizedActor($user, $projectId, $discipline);
+        if ($currentAccount === null
+            || $currentRole === null
+            || $currentAccount->id !== $actor->id
+            || $currentAccount->company_id !== $actor->company_id) {
+            return DesignDrawingRevisionOutcome::denied();
+        }
+
+        return $this->assignments->isActiveFor($projectId, $currentAccount->id, $discipline)
+            ? null
+            : DesignDrawingRevisionOutcome::forbidden();
     }
 
     /** @return array<string, mixed> */

@@ -14,7 +14,22 @@
     "scope": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/ScopeRef" },
     "occurredAt": { "type": "string", "format": "date-time" },
     "recordedAt": { "type": "string", "format": "date-time" },
-    "causation": { "type": "object", "required": ["kind", "sourceFixtureId"], "properties": { "kind": { "enum": ["deadline-evaluation", "breach-recording"] }, "sourceFixtureId": { "const": "FX-SITE-001" } }, "additionalProperties": false },
+    "causation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "sourceFixtureId"],
+          "properties": { "kind": { "enum": ["deadline-evaluation", "breach-recording"] }, "sourceFixtureId": { "const": "FX-SITE-001" } },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "sourceRef"],
+          "properties": { "kind": { "enum": ["deadline-evaluation", "breach-recording"] }, "sourceRef": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" } },
+          "additionalProperties": false
+        }
+      ]
+    },
     "payload": {
       "oneOf": [
         { "type": "object", "required": ["kind", "irRef", "submittedAt", "originalDueAt", "adjustedDueAt", "escalationDueAt", "responsibility"], "properties": { "kind": { "const": "inspection-overdue" }, "irRef": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" }, "submittedAt": { "type": "string", "format": "date-time" }, "originalDueAt": { "type": "string", "format": "date-time" }, "adjustedDueAt": { "type": "string", "format": "date-time" }, "escalationDueAt": { "type": "string", "format": "date-time" }, "responsibility": { "const": "Consultant" } }, "additionalProperties": false },

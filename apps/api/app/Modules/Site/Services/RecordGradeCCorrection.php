@@ -4,6 +4,7 @@ namespace App\Modules\Site\Services;
 
 use App\Models\User;
 use App\Modules\Contracts\DTOs\SiteContractSnapshot;
+use App\Modules\Contracts\Repositories\Contracts\SiteContractInspectionSlaReader;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
@@ -28,6 +29,7 @@ final readonly class RecordGradeCCorrection
         private CurrentCustomerAuthority $authority,
         private ScopedAccessPolicy $access,
         private SiteContractSourceReader $contracts,
+        private SiteContractInspectionSlaReader $inspectionSla,
         private ApprovedDesignRevisionReader $designRevisions,
         private FileVersionRepository $fileVersions,
         private SiteInspectionRepository $inspections,
@@ -45,39 +47,41 @@ final readonly class RecordGradeCCorrection
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($account, $input): array {
+        return DB::transaction(function () use ($user, $account, $input): array {
+            $currentAccount = $this->authority->customerAccountFor($user);
+            if ($currentAccount === null || $currentAccount->id !== $account->id || $currentAccount->company_id !== $account->company_id) {
+                return ['status' => 'denied'];
+            }
+            $account = $currentAccount;
             $contract = $this->contracts->contractForSiteForUpdate($input['contract_id']);
             if (! $this->siteIsAvailable($contract)) {
                 return ['status' => 'inaccessible'];
             }
-            $fingerprint = $this->fingerprint($account->id, $input);
-            $prior = $this->inspections->gradeCCommandForUpdate($input['command_id']);
-            if ($prior !== null) {
-                if ($prior->actor_customer_account_id !== $account->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
-                    return ['status' => 'retry-conflict'];
-                }
-
-                return ['status' => 'replayed', 'result' => $this->historicalResult($prior->result)];
-            }
-
             $inspection = $this->inspections->inspectionForUpdate($input['inspection_id']);
-            if ($inspection === null || $inspection->contract_id !== $contract->id || $inspection->project_id !== $contract->projectId) {
+            if ($inspection === null || $inspection->contract_id !== $contract->id || $inspection->project_id !== $contract->projectId
+                || (int) $inspection->contract_business_version !== $contract->businessVersion) {
                 return ['status' => 'inaccessible'];
             }
             $claim = $this->inspections->claimForRequest($inspection->id);
-            if ($inspection->state !== 'claimed' || (int) $inspection->business_version !== $input['inspection_business_version']
-                || $claim === null || $claim->customer_account_id !== $account->id || $claim->consultant_company_id !== $account->company_id) {
+            if ($claim === null || $claim->customer_account_id !== $account->id || $claim->consultant_company_id !== $account->company_id) {
                 return ['status' => 'source-changed'];
             }
-            $appointmentId = $this->contracts->activeExecutionAppointmentId($account->company_id, $contract->projectId, $contract->id, now());
-            if ($appointmentId === null || ! $this->authorized($account->id, $contract, $inspection->discipline)) {
+            if (! $this->authorized($account->id, $contract, $inspection->discipline)) {
                 return ['status' => 'denied'];
             }
-
+            if (! SiteGradeDisputeReleaseGate::allows($inspection)) {
+                return ['status' => 'release-required'];
+            }
+            $appointmentId = $this->contracts->activeExecutionAppointmentId($account->company_id, $contract->projectId, $contract->id, now());
+            if ($appointmentId === null) {
+                return ['status' => 'denied'];
+            }
+            $sourceInspection = clone $inspection;
+            $sourceInspection->business_version = $input['inspection_business_version'];
+            $photos = $this->photos($input['photo_file_version_ids'], $sourceInspection, $contract, $account->id, $account->company_id);
             $drawing = $this->inspections->contractorDrawing($input['drawing_id']);
             $handover = $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion);
             $workItem = $this->contracts->workItemForSite($contract->id, $inspection->contract_work_item_id, $contract->businessVersion);
-            $photos = $this->photos($input['photo_file_version_ids'], $inspection, $contract, $account->id, $account->company_id);
             if ($handover === null || $workItem === null || (int) $inspection->contract_business_version !== $contract->businessVersion
                 || $handover->handoverId !== $inspection->handover_id || $handover->revisionId !== $inspection->handover_revision_id
                 || $handover->businessVersion !== (int) $inspection->handover_business_version || $workItem->discipline !== $inspection->discipline
@@ -85,8 +89,40 @@ final readonly class RecordGradeCCorrection
                 || ! $this->drawingEvidenceIsExact($drawing, $contract) || $photos === null) {
                 return ['status' => 'source-changed'];
             }
+            $fingerprint = $this->fingerprint($account->id, $input);
+            $prior = $this->inspections->gradeCCommandForUpdate($input['command_id']);
+            if ($prior !== null) {
+                if ($prior->actor_customer_account_id !== $account->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                    return ['status' => 'retry-conflict'];
+                }
+                $decision = $this->inspections->gradeCDecision($prior->grade_c_decision_id);
+                $result = $this->historicalResult($prior->result);
+                $savedPhotoRefs = $decision === null ? null : json_decode($decision->inspection_photo_evidence_refs, true, 512, JSON_THROW_ON_ERROR);
+                $requestedPhotoRefs = array_map(static fn (FileVersionMetadata $photo): array => $photo->evidenceRef, $photos);
+                if ($decision === null || $decision->inspection_request_id !== $inspection->id || $decision->contract_id !== $contract->id
+                    || $decision->project_id !== $contract->projectId || $decision->inspected_by_customer_account_id !== $account->id
+                    || $decision->site_contractor_drawing_id !== $input['drawing_id'] || (int) $decision->drawing_business_version !== $input['drawing_business_version']
+                    || $savedPhotoRefs !== $requestedPhotoRefs
+                    || $inspection->state !== 'correction-required' || (int) $inspection->business_version !== $input['inspection_business_version'] + 1
+                    || ($result['result_id'] ?? null) !== $decision->id
+                    || ($result['correction_ir_ref']['recordId'] ?? null) !== $decision->correction_inspection_request_id) {
+                    return ['status' => 'source-changed'];
+                }
 
+                return ['status' => 'replayed', 'result' => $result];
+            }
+            if ($inspection->state !== 'claimed' || (int) $inspection->business_version !== $input['inspection_business_version']
+                || $claim->customer_account_id !== $account->id || $claim->consultant_company_id !== $account->company_id) {
+                return ['status' => 'source-changed'];
+            }
+            if (! SiteGradeDisputeReleaseGate::allows($inspection)) {
+                return ['status' => 'release-required'];
+            }
+
+            $correctionNumber = $this->inspections->nextInspectionNumberForContract($contract->id);
             $at = now();
+            $slaTerms = $this->inspectionSla->siteInspectionSlaTermsForSite($contract->id, $contract->businessVersion);
+            $dueAt = $slaTerms?->dueAtFor($workItem->inspectionClass, $at);
             $decisionId = (string) Str::uuid();
             $correctionId = (string) Str::uuid();
             $eventId = (string) Str::uuid();
@@ -101,9 +137,10 @@ final readonly class RecordGradeCCorrection
                 'record_ref' => $recordRef,
                 'operative_decision_ref' => $decisionRef,
                 'correction_ir_ref' => $correctionRef,
+                'correction_ir_number' => $correctionNumber,
             ];
             $this->inspections->createInspection([
-                'id' => $correctionId, 'predecessor_inspection_request_id' => $inspection->id,
+                'id' => $correctionId, 'inspection_number' => $correctionNumber, 'predecessor_inspection_request_id' => $inspection->id,
                 'grade_d_ncr_id' => $inspection->grade_d_ncr_id,
                 'project_id' => $inspection->project_id, 'contract_id' => $inspection->contract_id,
                 'contract_business_version' => $inspection->contract_business_version, 'handover_id' => $inspection->handover_id,
@@ -112,7 +149,7 @@ final readonly class RecordGradeCCorrection
                 'evidence_refs' => $inspection->evidence_refs, 'drawing_business_version' => $inspection->drawing_business_version,
                 'location_grid' => $inspection->location_grid, 'activity' => $inspection->activity, 'discipline' => $inspection->discipline,
                 'inspection_type' => $inspection->inspection_type, 'state' => 'correction-required',
-                'submitted_by_customer_account_id' => $inspection->submitted_by_customer_account_id, 'submitted_at' => $at, 'due_at' => null,
+                'submitted_by_customer_account_id' => $inspection->submitted_by_customer_account_id, 'submitted_at' => $at, 'due_at' => $dueAt,
                 'business_version' => 1, 'record_version' => 1, 'created_at' => $at, 'updated_at' => $at,
             ]);
             $this->inspections->createGradeCDecision([
@@ -155,8 +192,31 @@ final readonly class RecordGradeCCorrection
             $this->notifications->record(
                 $eventId, $inspection->submitted_by_customer_account_id, $contract->projectId, $contract->id, 'returned', $inspection->activity,
                 '/dashboard/site?projectId='.$contract->projectId.'&contractId='.$contract->id.'#site-inspection-history',
-                'site.ir.submit', false, $inspection->discipline, $at,
+                'site.ir.submit', false, $inspection->discipline, $at, [
+                    'record_type' => 'site.inspection-grade-c',
+                    'record_id' => $decisionId,
+                    'business_version' => 1,
+                ],
             );
+
+            $handover = $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion);
+            $ownerAccountId = $handover?->designatedOwnerProjectManagerId;
+            $owner = is_string($ownerAccountId) ? $this->authority->activeCustomerAccountForId($ownerAccountId) : null;
+            if ($owner !== null && $owner->company_id === $contract->ownerCompanyId
+                && $this->access->allows(new ScopedAccessRequest(
+                    $owner->id, 'site.ncr.read', ScopedGrantScope::contract($contract->projectId, $contract->id), AppointmentRequirement::None,
+                    now(), ['owner-project-manager'], phase: 'Execution', discipline: $inspection->discipline, recordState: 'open',
+                ))) {
+                $this->notifications->record(
+                    $eventId, $owner->id, $contract->projectId, $contract->id, 'returned', 'A Site inspection outcome was recorded.',
+                    '/dashboard/site?projectId='.$contract->projectId.'&contractId='.$contract->id,
+                    'site.ncr.read', false, $inspection->discipline, $at, [
+                        'record_type' => 'site.inspection-grade-c',
+                        'record_id' => $decisionId,
+                        'business_version' => 1,
+                    ], 'site-grade-outcome-recorded',
+                );
+            }
 
             return ['status' => 'committed', 'result' => $result];
         }, 3);

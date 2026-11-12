@@ -59,11 +59,16 @@ final readonly class ReadTenderAddendumWorkspace
             'asked_at' => $item['asked_at'], 'response_version' => (int) $item['response_version'],
             'answer_text' => $item['answer_text'], 'answered_at' => $item['answered_at'],
         ], $this->addenda->pendingScopeChangeClarifications($tenderId));
+        $published = array_map(static fn (array $item): array => [
+            'number' => (int) $item['number'], 'business_version' => (int) $item['business_version'],
+            'issued_at' => $item['issued_at'], 'supersedes_number' => $item['supersedes_number'] === null ? null : (int) $item['supersedes_number'],
+        ], $this->addenda->publishedAddenda($tenderId));
 
         return ['status' => 'ready', 'data' => [
             'tender_id' => $tenderId, 'project_id' => $package['project_id'],
             'package_business_version' => (int) $package['business_version'], 'package_record_version' => (int) $package['record_version'],
-            'bid_deadline' => $this->addenda->bidDeadline($tenderId), 'current_documents' => $documents, 'pending_scope_changes' => $pending,
+            'bid_deadline' => $this->addenda->bidDeadline($tenderId), 'current_documents' => $documents,
+            'pending_scope_changes' => $pending, 'published_addenda' => $published,
         ]];
     }
 }

@@ -15,6 +15,69 @@ info:
 servers:
   - url: https://blueprint-authority.local
 paths:
+  /api/v1/contracts/{contractId}/variation-orders:
+    get:
+      operationId: listContractVariationOrderHistory
+      summary: Read scoped, immutable variation proposal versions and separate decisions.
+      description: Requires current contract.read authority for an Owner, awarded Contractor, or currently appointed execution company. Returns proposal facts, exact Contract/work-item pins, and RE/Owner decisions bound to each exact variation-order version. Submitted evidence file IDs are opaque references only; this slice does not deliver file bytes. A pair of approvals produces approvals-recorded-work-start-unverified because no authoritative changed-work start source exists. It never produces payment eligibility, a monetary result, or an IPC inclusion.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      responses:
+        '200': { description: Scoped immutable proposal history., content: { application/json: { schema: { $ref: '#/components/schemas/VariationOrderListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+    post:
+      operationId: raiseContractVariationOrder
+      summary: Record a Contractor Site Manager or appointed RE variation proposal.
+      description: Pins the proposal to the exact current Contract business version and an existing Contract work item. Estimate, currency, time impact and evidence file IDs are recorded as proposer-supplied facts; this operation does not calculate an amount, validate evidence bytes, amend signed terms or make the proposal eligible for IPC.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VariationOrderProposalCommand' } } } }
+      responses:
+        '201': { description: Immutable first proposal version., content: { application/json: { schema: { $ref: '#/components/schemas/VariationOrderCommandResult' } } } }
+        '200': { description: Historical result for an identical retry., content: { application/json: { schema: { $ref: '#/components/schemas/VariationOrderCommandResult' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+  /api/v1/contracts/{contractId}/variation-orders/{variationOrderId}/commands:revise:
+    post:
+      operationId: reviseContractVariationOrder
+      summary: Create a new immutable proposal version.
+      description: Only the original authorized proposer may revise the current exact version. Each revision is pinned to the current Contract and existing work item, and prior versions and decisions remain immutable. Revision is unavailable after both role approvals because work-start status cannot be verified.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - { $ref: '#/components/parameters/VariationOrderId' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VariationOrderRevisionCommand' } } } }
+      responses:
+        '201': { description: New immutable proposal version., content: { application/json: { schema: { $ref: '#/components/schemas/VariationOrderCommandResult' } } } }
+        '200': { description: Historical result for an identical retry., content: { application/json: { schema: { $ref: '#/components/schemas/VariationOrderCommandResult' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+  /api/v1/contracts/{contractId}/variation-orders/{variationOrderId}/commands:{decisionRole}:
+    post:
+      operationId: recordVariationOrderRoleDecision
+      summary: Record the exact-version RE scope or Owner CEO value decision.
+      description: The decisionRole path parameter is re-scope or owner-value. The first requires the currently appointed RE grant; the second requires the Owner CEO contract grant. Each role can record one immutable approved/rejected decision per exact version. Even two approvals remain pending work-start verification and do not make changed work IPC-eligible.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - { $ref: '#/components/parameters/VariationOrderId' }
+        - { name: decisionRole, in: path, required: true, schema: { type: string, enum: [re-scope, owner-value] } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VariationOrderDecisionCommand' } } } }
+      responses:
+        '202': { description: Immutable role decision recorded., content: { application/json: { schema: { $ref: '#/components/schemas/VariationOrderCommandResult' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
   /api/v1/contracts/{contractId}/payment-position:
     get:
       operationId: getPaymentPosition
@@ -31,11 +94,42 @@ paths:
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-status-history:
+    get:
+      operationId: listIpcPaymentStatusHistory
+      summary: Read immutable unpaid Owner instructions for one exact Contract.
+      description: Returns only Contract-scoped immutable Owner instruction history and its exact IPC, QS, and RE source versions. Each instruction remains OwnerApproved and Unpaid, with payment explicitly Unavailable until Contract payment terms, rate, deduction, due-date, bank-evidence, and transfer sources are defined. The read creates no amount, formula, due date, transfer, provider call, bank verification, or payment transition.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ContractId'
+      responses:
+        '200': { description: Current authorised immutable unpaid instruction history., content: { application/json: { schema: { $ref: '#/components/schemas/IpcPaymentStatusHistoryEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims/contractor-history:
+    get:
+      operationId: listContractorOwnIpcClaimHistory
+      summary: Read the awarded Contractor company's quantity-only IPC claim history.
+      description: Requires current contract.read authority for the awarded Contractor company and the exact Contract. Returns immutable claims submitted by that company, with only current matching QS, RE, Owner-instruction and RE-return decision references. Corrected IPC versions link to their prior returned version; prior decision history remains visible without implying payment eligibility. Historical Contract versions remain visible. Results use submittedAt-descending and claimId-ascending order with 50 rows per page. The projection omits other companies, reviewer identities, payment amounts, payment status, bank evidence, rates, due dates, and provider data.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ContractId'
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 1000000, default: 1 }
+      responses:
+        '200': { description: Contractor-company claim history scoped to the awarded company and exact Contract., content: { application/json: { schema: { $ref: '#/components/schemas/ContractorIpcClaimHistoryEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/contracts/{contractId}/payment-ipc-claims:
     post:
       operationId: submitContractorIpcQuantityClaim
       summary: Submit a quantity-only claim against exact accepted Site Grade A/B quantities.
-      description: The server binds each claim line to the current active Contract, completed handover, exact accepted Site quantity, its Grade A/B decision, work item and original evidence pins. Grade B conditions remain visible. This command creates no monetary amount, certification, due date, payment status, or transfer.
+      description: The server requires the exact active Contractor draft ID and business version; a submission without them is rejected. Each claim line must exactly match that immutable saved draft revision and is bound to the current active Contract, completed handover, exact accepted Site quantity, its Grade A/B decision, work item and original evidence pins. A correctly scoped Grade C/D source is rejected with SITE_GRADE_NOT_CLAIMABLE; stale, foreign or mismatched sources retain a generic conflict response. Grade B conditions remain visible. The active draft revision is atomically transitioned to a submitted revision, and that numbered history row and the claim source rows cannot be edited or deleted. A correction must provide both revisesClaimId and expectedRevisionBusinessVersion for an exact returned IPC along with a new active draft revision; it creates one new linked version and re-enters QS/RE review without mutating prior decisions. This command creates no monetary amount, certification, due date, payment status, or transfer.
       security: [{ BearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/ContractId'
@@ -44,7 +138,7 @@ paths:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimCreationEnvelope' } } }
       responses:
-        '201': { description: 'Submitted quantity claim with exact Site source references and no monetary effect.', content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimCreationResultEnvelope' } } } }
+        '201': { description: 'Immutable submitted quantity claim with exact Site source references and no monetary effect; any linked Contractor draft is locked in a submitted revision.', content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimCreationResultEnvelope' } } } }
         '200': { description: 'Historical result for an identical command retry.', content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimCreationResultEnvelope' } } } }
         '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
@@ -57,7 +151,7 @@ paths:
     post:
       operationId: certifySubmittedIpcClaimQuantityAsQs
       summary: Certify or reduce the exact submitted quantity-only IPC claim as the appointed QS.
-      description: Requires the current contract-scoped execution-quantity-surveyor grant and effective Consultant Execution appointment. The QS is distinct from the Contractor submitter. The server locks the exact submitted claim and its current business/concurrency versions, derives the submitted quantity from immutable claim lines, and requires a written reason for any reduction. This command creates no money, due date, Owner approval, or payment state.
+      description: Requires the current contract-scoped execution-quantity-surveyor grant and effective Consultant Execution appointment. The QS is distinct from the Contractor submitter. The server locks the exact submitted claim and its current business/concurrency versions, derives the submitted quantity from immutable claim lines, and requires a written reason for any reduction. It also rejects a certified total above the accepted Site quantity remaining after other submitted claims against the same exact accepted-quantity version; the QS queue exposes this supported ceiling and a non-blocking review warning for any already-submitted excess. This command creates no money, due date, Owner approval, or payment state.
       security: [{ BearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/ContractId'
@@ -76,11 +170,158 @@ paths:
         '409': { $ref: '#/components/responses/VersionConflict' }
         '422': { $ref: '#/components/responses/TransitionBlocked' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-quantity-disputes:
+    get:
+      operationId: listOwnerEscalatedIpcQuantityDisputes
+      summary: Read exact-version Contractor escalations awaiting or retaining Owner formal resolution.
+      description: Requires current Owner company Contract-read authority. Returns both parties' immutable positions, evidence references, decision actors/times, and unresolved or unaccepted disposition. It never changes an IPC line.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      responses:
+        '200': { description: Owner dispute queue for the exact current Contract version., content: { application/json: { schema: { $ref: '#/components/schemas/IpcQuantityDisputeQueueEnvelope' } } } }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+    post:
+      operationId: submitIpcQuantityDispute
+      summary: Record a Contractor's dispute of one exact QS-reduced IPC line.
+      description: Requires a current Contract-scoped Contractor Site Manager grant for the explicit dispute action. Pins the exact submitted IPC version, line quantities, QS reason, selected original FileVersion evidence references, actor and server timestamp. The IPC and both source positions remain unchanged.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/IpcQuantityDisputeSubmission' } } }
+      responses:
+        '201': { description: Immutable dispute record created., content: { application/json: { schema: { $ref: '#/components/schemas/IpcQuantityDisputeResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/TransitionBlocked' }
+  /api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{disputeId}/re-review:
+    post:
+      operationId: decideIpcQuantityDisputeAsRe
+      summary: Record the appointed RE's supported quantity and rationale within the configured Contract window.
+      description: Requires an explicitly configured non-null Contract review window and current scoped RE permission. The decision is immutable and preserves the Contractor and QS positions. An unset window or action capability denies the action.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/IpcQuantityDisputeReReview' } } } }
+      responses:
+        '201': { description: Immutable RE dispute decision recorded., content: { application/json: { schema: { $ref: '#/components/schemas/IpcQuantityDisputeResultEnvelope' } } } }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/TransitionBlocked' }
+  /api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{disputeId}/escalate:
+    post:
+      operationId: escalateIpcQuantityDisputeToOwner
+      summary: Escalate an RE-upheld line reduction for formal Owner resolution.
+      description: Requires the exact Contractor submitter, current scoped escalation permission and Contract capability. The immutable action retains the Contractor evidence, QS quantity/reason and RE decision evidence; the line remains unresolved.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/IpcQuantityDisputeVersionCommand' } } } }
+      responses:
+        '201': { description: Immutable unresolved Owner escalation recorded., content: { application/json: { schema: { $ref: '#/components/schemas/IpcQuantityDisputeResultEnvelope' } } } }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/TransitionBlocked' }
+  /api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{disputeId}/resolve:
+    post:
+      operationId: resolveIpcQuantityDisputeAsOwner
+      summary: Record formal Owner resolution when the Contract capability and current Owner grant allow it.
+      description: Fails closed by default. Requires the Contract's explicit owner-resolution action capability and a matching current scoped Owner grant; it never edits the IPC claim or converts the Contractor position into agreement.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/IpcQuantityDisputeReview' } } } }
+      responses:
+        '201': { description: Immutable Owner determination recorded., content: { application/json: { schema: { $ref: '#/components/schemas/IpcQuantityDisputeResultEnvelope' } } } }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/TransitionBlocked' }
+  /api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{audience}-queue:
+    get:
+      operationId: listActorIpcQuantityDisputes
+      summary: Read exact-version Contractor or RE quantity-dispute work for the current role.
+      description: Returns only the current actor's eligible Contractor dispute options/actions or pending RE reviews. Exact scope, role, current grant and configured action capability are required.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { name: audience, in: path, required: true, schema: { type: string, enum: [contractor, re] } }]
+      responses:
+        '200': { description: Current actor's quantity dispute queue., content: { application/json: { schema: { $ref: '#/components/schemas/IpcQuantityDisputeActorQueueEnvelope' } } } }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+  /api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{audience}/{disputeId}/evidence/{source}/{fileVersionId}:
+    get:
+      operationId: downloadIpcQuantityDisputeEvidence
+      summary: Stream one exact evidence FileVersion pinned to a visible Owner or RE quantity dispute.
+      description: Requires the caller's current Owner dispute-history or RE review-queue authority for this exact Contract. Audience is owner or re; source is contractor, qs, or re. The FileVersion must occur in that exact dispute's evidence refs and match the immutable project, Contract, owner tuple, and checksum. Guessed, stale, cross-company, cross-contract, replaced, and unrelated versions return the same not-found response. Bytes are streamed privately with no-store headers and audited at start and completion.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - { name: audience, in: path, required: true, schema: { type: string, enum: [re, owner] } }
+        - { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: source, in: path, required: true, schema: { type: string, enum: [contractor, qs, re] } }
+        - { name: fileVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Exact private dispute evidence bytes.
+          headers:
+            Content-Length: { schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/contractor-options/{claimId}/lines/{lineId}/evidence/{source}/{fileVersionId}:
+    get:
+      operationId: downloadContractorIpcDisputeOptionEvidence
+      summary: Stream exact evidence from the current Contractor dispute option.
+      description: Requires the caller's current Contractor option queue authority for this Contract. Only exact Contractor or QS FileVersions currently pinned to the selected claim line option are available. The immutable project, Contract, owner tuple, claim version, and checksum must match. Guessed, stale, cross-company, cross-contract, replaced, and unrelated versions return the same not-found response. Bytes are streamed privately with no-store headers and audited at start and completion.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - { $ref: '#/components/parameters/IpcClaimId' }
+        - { name: lineId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: source, in: path, required: true, schema: { type: string, enum: [contractor, qs] } }
+        - { name: fileVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Exact private dispute option evidence bytes.
+          headers:
+            Content-Length: { schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/lines/{lineId}/qs-evidence:
+    post:
+      operationId: uploadIpcQsDecisionEvidence
+      summary: Upload private QS evidence owned by the exact claim line version.
+      description: Requires the current appointed QS grant and an open submitted claim. The FileVersion is owned by this exact IPC claim line and claim version.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { $ref: '#/components/parameters/IpcClaimId' }, { name: lineId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, required: [file], properties: { file: { type: string, format: binary } }, additionalProperties: false } } } }
+      responses:
+        '201': { description: Exact-owned QS evidence uploaded., content: { application/json: { schema: { $ref: '#/components/schemas/PaymentEvidenceUploadResult' } } } }
+        '200': { description: Identical upload replayed., content: { application/json: { schema: { $ref: '#/components/schemas/PaymentEvidenceUploadResult' } } } }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+  /api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{disputeId}/re-evidence:
+    post:
+      operationId: uploadIpcQuantityDisputeReEvidence
+      summary: Upload private RE evidence owned by the exact quantity dispute IPC version.
+      description: Requires the current appointed RE, configured review window and action capability. A FileVersion owned by this dispute and IPC version is retained with the immutable RE decision.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, required: [file], properties: { file: { type: string, format: binary } }, additionalProperties: false } } } }
+      responses:
+        '201': { description: Exact-owned RE evidence uploaded., content: { application/json: { schema: { $ref: '#/components/schemas/PaymentEvidenceUploadResult' } } } }
+        '200': { description: Identical upload replayed., content: { application/json: { schema: { $ref: '#/components/schemas/PaymentEvidenceUploadResult' } } } }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
   /api/v1/contracts/{contractId}/payment-ipc-claims/qs-queue:
     get:
       operationId: listPendingSubmittedIpcClaimsForQs
       summary: List exact submitted quantity-only IPC claims pending QS certification for one Contract.
-      description: Requires the same current contract-scoped execution-quantity-surveyor grant and effective Consultant Execution appointment as QS certification, plus an active Contract and its completed current three-party handover. Returns only submitted claims without a QS decision. Each line carries its immutable open Grade B condition snapshot where present. The response omits Contractor identity and storage locators, and creates no money, due date, RE, Owner, or payment state.
+      description: Requires the same current contract-scoped execution-quantity-surveyor grant and effective Consultant Execution appointment as QS certification, plus an active Contract and its completed current three-party handover. Returns only submitted claims without a QS decision. Each line carries its immutable accepted Site quantity reference, quantity, pinned Contractor source-evidence FileVersion IDs, open Grade B condition snapshot where present, and exact current signed Contract item baseline when available. previouslyQsCertifiedQuantity sums only prior exact-source per-line QS decisions from the same Contract and project recorded before the current submission; legacy claim-total decisions without exact line provenance are excluded. This is historical QS context only, not RE/Owner approval or payment. The response omits Contractor identity and storage locators, and creates no money, due date, RE, Owner, or payment state.
       security: [{ BearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/ContractId' }]
       responses:
@@ -90,11 +331,47 @@ paths:
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims/qs-history:
+    get:
+      operationId: listIpcQsDecisionHistory
+      summary: Read immutable QS quantity decisions for one exact Contract.
+      description: Requires current scoped contract.read access or the current appointed execution-quantity-surveyor payments.ipc.qs-certify grant for this Contract. Returns exact stored QS decisions and immutable claim-line/Site accepted-quantity references, including the historical Contract and IPC business versions captured by each claim/decision. Older rows remain visible when the Contract advances. Results use stable decidedAt-descending and decisionId-ascending ordering with 100 decisions per page; request page starts at 1 and response metadata indicates previous/next pages. Exposes only recorded status, quantities, written reduction reasons, and timestamp; it omits QS actor identity, Contractor identity, storage locators, payment amounts, rates, due dates, Owner instructions, bank data, and provider behavior. The endpoint is read-only and does not change QS or later decision lifecycles.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ContractId'
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 1000000, default: 1 }
+      responses:
+        '200': { description: Immutable QS decision history scoped to the currently authorised exact Contract., content: { application/json: { schema: { $ref: '#/components/schemas/IpcQsDecisionHistoryEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-re-certification-history:
+    get:
+      operationId: listIpcReCertificationHistory
+      summary: Read immutable Resident Engineer certification results and payment-clock origins for one Contract.
+      description: Requires current contract.read permission and scoped project-Contract access on every request. Returns the exact immutable RE certification result, claim and historical Contract business versions, project, source QS decision, and its first recorded server certification timestamp. Older Contract versions remain visible. Results use stable clockStartedAt-descending and certificationId-ascending ordering with 100 rows per page; page starts at 1 and metadata indicates previous/next pages. Current payment period and due-date settings are not configured, so payment availability is explicitly Unavailable. This read-only endpoint does not infer a due date, amount, rate, Owner instruction, or payment status and does not create a return/revision loop.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ContractId'
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 1000000, default: 1 }
+      responses:
+        '200': { description: Immutable RE certification history scoped to the currently authorised exact Contract., content: { application/json: { schema: { $ref: '#/components/schemas/IpcReCertificationHistoryEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/contracts/{contractId}/payment-ipc-claims/re-queue:
     get:
       operationId: listPendingQsCertifiedIpcClaimsForResidentEngineer
       summary: List exact Contract claims pending Resident Engineer certification.
-      description: Requires the current contract-scoped payments.ipc.re-certify grant and effective Consultant Execution appointment, plus an active Contract and completed current three-party handover. Returns only submitted claims with a QS decision and no RE certification, excluding the Contractor submitter and QS actor. Each line carries its immutable open Grade B condition snapshot where present. Does not calculate a due date or amount.
+      description: Requires the current contract-scoped payments.ipc.re-certify grant and effective Consultant Execution appointment, plus an active Contract and completed current three-party handover. Returns only submitted claims with a current-version QS decision and no RE certification, excluding the Contractor submitter and QS actor. Each line carries its immutable claim-line ID, accepted Site quantity reference and quantity, the exact QS line certified quantity, optional measurement and reduction reason (or null for a legacy decision without a line row), open Grade B condition snapshot where present, and unique FileVersion IDs pinned to that exact QS line decision. No storage locator, due date, amount, or financial-envelope data is projected.
       security: [{ BearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/ContractId' }]
       responses:
@@ -104,11 +381,161 @@ paths:
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/lines/{lineId}/evidence/{fileVersionId}:
+    get:
+      operationId: downloadReQsDecisionEvidence
+      summary: Stream one exact QS evidence FileVersion for a currently pending RE claim line.
+      description: Requires the current contract-scoped payments.ipc.re-certify grant, effective Execution appointment, active Contract and completed current handover. The FileVersion must appear in the exact QS line decision for the current claim business version and match its immutable project, Contract, line owner and evidence-kind scope. Guessed, stale, cross-contract, replaced and unrelated versions return the same not-found response. Bytes are private, streamed, no-store and audited on start and complete.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: claimId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: lineId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fileVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Exact private QS decision evidence bytes.
+          headers:
+            Content-Length: { schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims/qs-queue/{claimId}/lines/{lineId}/source-evidence/{fileVersionId}:
+    get:
+      operationId: downloadQsClaimSourceEvidence
+      summary: Stream one exact Contractor source FileVersion pinned to a pending QS claim line.
+      description: Requires current QS claim-queue authority for the exact Contract. The FileVersion must appear on the exact pending claim line and match its immutable project, Contract, owner tuple, and checksum. Guessed, stale, cross-company, cross-contract, replaced, unrelated, and no-longer-pending versions return the same not-found response. No Contractor identity or storage locator is returned; bytes are private, streamed, no-store, and audited at start and completion.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - { $ref: '#/components/parameters/IpcClaimId' }
+        - { name: lineId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fileVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Exact private Contractor source evidence bytes.
+          headers:
+            Content-Length: { schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims/owner-queue/{claimId}/lines/{lineId}/evidence/{fileVersionId}:
+    get:
+      operationId: downloadOwnerQsDecisionEvidence
+      summary: Stream one exact QS evidence FileVersion for a currently pending Owner claim.
+      description: Requires the current contract-scoped payments.ipc.owner-approve grant for an Owner CEO or Owner Finance account, active Contract and completed current handover. The FileVersion must appear in the exact QS line decision for the current claim business version and match its immutable project, Contract, line owner and evidence-kind scope. Guessed, stale, cross-company, cross-contract, replaced and unrelated versions return the same not-found response. Bytes are private, streamed, no-store and audited on start and complete.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: claimId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: lineId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fileVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Exact private QS decision evidence bytes.
+          headers:
+            Content-Length: { schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims/owner-queue:
+    get:
+      operationId: listPendingReCertifiedIpcClaimsForOwner
+      summary: List exact RE-certified IPC claims awaiting an Owner instruction.
+      description: Requires a current contract-scoped payments.ipc.owner-approve grant for Owner CEO or Owner Finance, an active Contract, and a completed current three-party handover. Returns only submitted claims with exact current QS and RE decisions and no Owner instruction, excluding claims where the current Owner acted as submitter, QS, or RE. Each line includes only FileVersion IDs explicitly pinned to its exact current QS line decision for private preview, plus that exact line decision's certified quantity, optional measured quantity, and reduction reason. Legacy decisions without an immutable line decision return null. The response includes accepted Site quantities and review timestamps, but no monetary values, payment terms, bank evidence, or transfer controls.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      responses:
+        '200': { description: Pending RE-certified claims scoped to this exact current Contract., content: { application/json: { schema: { $ref: '#/components/schemas/PendingOwnerIpcClaimQueueEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-owner-disputes:
+    get:
+      operationId: listOwnerIpcDisputeHistory
+      summary: Read immutable Owner dispute history for one current Contract.
+      description: Requires current Owner CEO or Owner Finance scope. Returns each exact IPC, QS decision, RE certification, Owner reason, and optional RE response; never returns financial values or changes payment status.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      responses:
+        '200': { description: Current Contract's Owner dispute history., content: { application/json: { schema: { $ref: '#/components/schemas/OwnerIpcDisputeHistoryEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-owner-disputes/re-queue:
+    get:
+      operationId: listPendingOwnerIpcDisputesForResidentEngineer
+      summary: Read current Owner disputes awaiting RE re-review.
+      description: Requires the current Contract-scoped payments.ipc.re-certify grant and effective Execution appointment. Returns only unresolved disputes linked to the exact current IPC, QS, and RE versions, excluding the submitting Contractor, QS, and original Owner. The appointed RE who issued the referenced certification may respond. Amounts and payment effects are absent.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      responses:
+        '200': { description: Pending RE re-review work in the exact Contract scope., content: { application/json: { schema: { $ref: '#/components/schemas/PendingOwnerIpcDisputeQueueEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/owner-dispute:
+    post:
+      operationId: recordOwnerIpcDispute
+      summary: Record a reasoned Owner dispute against the exact current IPC review.
+      description: Requires current Owner CEO or Owner Finance authority, distinct from Contractor, QS, and RE actors. The command locks the exact current QS decision and RE certification and routes an immutable reason to the RE queue. Owner instruction is blocked until an RE response is recorded. No certified quantity, amount, payment status, or transfer changes.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - { $ref: '#/components/parameters/IpcClaimId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/OwnerIpcDisputeEnvelope' } } }
+      responses:
+        '201': { description: 'Immutable Owner dispute, audit, command receipt, and outbox event committed.', content: { application/json: { schema: { $ref: '#/components/schemas/OwnerIpcDisputeResultEnvelope' } } } }
+        '200': { description: Historical result for an identical retry., content: { application/json: { schema: { $ref: '#/components/schemas/OwnerIpcDisputeResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-owner-disputes/{disputeId}/re-review:
+    post:
+      operationId: recordResidentEngineerOwnerIpcDisputeReReview
+      summary: Record the RE's reasoned response to an Owner IPC dispute.
+      description: Requires current appointed Resident Engineer authority, distinct from the Contractor, QS, and disputing Owner. The immutable response remains linked to the exact disputed IPC, QS decision, and RE certification. It does not revise quantities or create payment effects.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - { $ref: '#/components/parameters/OwnerIpcDisputeId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/OwnerIpcDisputeReReviewEnvelope' } } }
+      responses:
+        '201': { description: 'Immutable RE response, audit, command receipt, and outbox event committed.', content: { application/json: { schema: { $ref: '#/components/schemas/OwnerIpcDisputeReReviewResultEnvelope' } } } }
+        '200': { description: Historical result for an identical retry., content: { application/json: { schema: { $ref: '#/components/schemas/OwnerIpcDisputeReReviewResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:re-certify:
     post:
       operationId: certifyQsApprovedIpcClaimAsResidentEngineer
       summary: Certify the exact QS-certified quantity and start the IPC payment clock.
-      description: Requires the current contract-scoped payments.ipc.re-certify grant and effective Consultant Execution appointment. The Resident Engineer must be distinct from the Contractor submitter and QS. The first committed server timestamp is the immutable clock origin; no due date, amount, payment position, Owner instruction, or transfer is calculated.
+      description: Requires the current contract-scoped payments.ipc.re-certify grant and effective Consultant Execution appointment. The Resident Engineer must be distinct from the Contractor submitter and QS. The command certifies only the current submitted IPC business version and its immutable QS decision; the RE certification stores that exact QS decision reference. Its first committed server timestamp is persisted as the immutable payment-clock origin and returned unchanged on an identical retry. A payment-period/calendar setting is currently unconfigured, so no due date is produced; no amount, payment position, Owner instruction, or transfer is calculated.
       security: [{ BearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/ContractId'
@@ -126,6 +553,28 @@ paths:
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:return-to-qs:
+    post:
+      operationId: returnQsCertifiedIpcClaimToQuantitySurveyor
+      summary: Return the exact QS-certified IPC to the QS with immutable written comments.
+      description: Requires the current appointed contract-scoped Resident Engineer authority, distinct from the Contractor submitter and QS. The command records the exact QS decision, IPC versions, actor, comments and server time with an immutable receipt, audit and outbox event. A returned claim cannot be RE-certified or Owner-approved. A corrected submission must be a new immutable IPC version linked to this return and pass QS and RE review again. The return itself starts no payment clock and changes no payment or amount state.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ContractId'
+        - $ref: '#/components/parameters/IpcClaimId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimReReturnEnvelope' } } }
+      responses:
+        '201': { description: 'Immutable RE return with exact QS source, receipt, audit and outbox committed together.', content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimReReturnResultEnvelope' } } } }
+        '200': { description: 'Historical result for an identical current-authority retry.', content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimReReturnResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/contracts/{contractId}/payment-ipc-claim-options:
     get:
       operationId: listContractorIpcClaimOptions
@@ -135,6 +584,69 @@ paths:
       parameters: [{ $ref: '#/components/parameters/ContractId' }]
       responses:
         '200': { description: Current accepted Site quantity sources available to claim., content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimOptionsEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claim-drafts:
+    get:
+      operationId: listContractorIpcClaimDrafts
+      summary: Read the current Contractor account's resumable quantity drafts.
+      description: Returns only the current Contractor account's drafts for the exact active Contract. Draft quantities are versioned, do not reserve accepted Site quantities, and never enter QS/RE/Owner queues or create payment state.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      responses:
+        '200': { description: Current private draft revisions for this Contractor account., content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimDraftListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claim-drafts/{workItemId}:
+    put:
+      operationId: saveContractorIpcClaimDraft
+      summary: Append a versioned quantity draft for one exact Contract work item.
+      description: Requires the current Contractor submit grant and exact current Contract/Site sources. The expected version prevents lost concurrent edits. Draft save does not reserve accepted quantity and emits no workflow outbox event.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ContractId'
+        - name: workItemId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimDraftSaveEnvelope' } } }
+      responses:
+        '201': { description: New immutable Contractor draft revision., content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimDraftResultEnvelope' } } } }
+        '200': { description: Identical command replay., content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimDraftResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/TransitionBlocked' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/TransitionBlocked' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/payment-ipc-claim-drafts/{workItemId}/commands:discard:
+    post:
+      operationId: discardContractorIpcClaimDraft
+      summary: Append a discard revision for one current Contractor draft.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ContractId'
+        - name: workItemId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimDraftDiscardEnvelope' } } }
+      responses:
+        '200': { description: Immutable discarded draft revision or identical retry., content: { application/json: { schema: { $ref: '#/components/schemas/IpcClaimDraftResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/TransitionBlocked' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
@@ -205,43 +717,142 @@ paths:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/OwnerApprovalEnvelope' }, examples: { approve: { $ref: '#/components/examples/OwnerApprovalCommand' } } } }
       responses:
-        '202': { description: 'Committed instruction result, not a bank transfer.', content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
+        '202': { description: 'Committed or idempotently replayed unpaid instruction; not a bank transfer.', content: { application/json: { schema: { $ref: '#/components/schemas/IpcOwnerInstructionResultEnvelope' } } } }
         '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
         '422': { $ref: '#/components/responses/TransitionBlocked' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
-  /api/v1/ipc-versions/{ipcVersionId}/commands/record-verified-payment:
+  /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/approved-payable:
+    post:
+      operationId: uploadOwnerApprovedPayableEvidence
+      summary: Upload one exact IPC source file for an Owner-approved payable.
+      description: Requires a current contract-scoped payments.ipc.owner-approve grant for an Owner CEO or Owner Finance account and separation from the Contractor submitter, QS, and RE. The claim, QS decision, RE certification, Contract, and business version must all be current, and no Owner instruction may exist. Stores only a private immutable FileVersion pinned to the exact IPC business version with evidence kind ipc-approved-payable. This operation records no amount, currency, payable, due date, instruction, or payment effect.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: ipcVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [businessVersion, expectedConcurrencyVersion, file]
+              properties:
+                businessVersion: { type: integer, minimum: 1 }
+                expectedConcurrencyVersion: { type: integer, minimum: 1, description: Exact immutable IPC record version, independent of businessVersion. }
+                file: { type: string, format: binary, description: One PDF/JPEG/PNG file up to 20 MiB. }
+              additionalProperties: false
+      responses:
+        '200': { description: Idempotent replay of this exact evidence upload., content: { application/json: { schema: { $ref: '#/components/schemas/UploadedPaymentEvidenceEnvelope' } } } }
+        '201': { description: Private immutable FileVersion created., content: { application/json: { schema: { $ref: '#/components/schemas/UploadedPaymentEvidenceEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+  /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/payment-transfer:
+    post:
+      operationId: uploadFinancePaymentTransferEvidence
+      summary: Upload exact IPC evidence for a separately verified manual installment.
+      description: Requires a current contract-scoped payment.installment.verify grant for Owner Finance, a prior exact Owner instruction and payable, exact current IPC/QS/RE versions, and separation from the Contractor submitter, QS, RE, and Owner approver. Stores only a private immutable FileVersion pinned to the exact IPC business version with evidence kind payment-transfer. It does not verify bank facts, initiate a transfer, or record an installment.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: ipcVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [businessVersion, expectedConcurrencyVersion, file]
+              properties:
+                businessVersion: { type: integer, minimum: 1 }
+                expectedConcurrencyVersion: { type: integer, minimum: 1, description: Exact immutable IPC record version, independent of businessVersion. }
+                file: { type: string, format: binary, description: One PDF/JPEG/PNG file up to 20 MiB. }
+              additionalProperties: false
+      responses:
+        '200': { description: Idempotent replay of this exact evidence upload., content: { application/json: { schema: { $ref: '#/components/schemas/UploadedPaymentEvidenceEnvelope' } } } }
+        '201': { description: Private immutable FileVersion created., content: { application/json: { schema: { $ref: '#/components/schemas/UploadedPaymentEvidenceEnvelope' } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+  /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/{evidenceKind}/{fileVersionId}:
+    get:
+      operationId: downloadIpcPaymentPositionEvidence
+      summary: Stream one exact approved-payable or verified-installment evidence file.
+      description: Requires a current Owner `ipc.owner-approve` or Owner Finance `payment.installment.verify` permission for approved-payable evidence. Finance may preview exact IPC transfer uploads under `payment.installment.verify`; the Owner and awarded Contractor may preview transfer evidence only when it is pinned to a verified installment and they hold current Contract read authority. The active Contract, immutable FileVersion, project, Contract, IPC owner record, business version, evidence kind, and checksum must match. Storage locators are never returned. The private inline stream is audited on start and only after the complete byte count is sent. No financial envelope or unrelated IPC evidence is exposed.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IpcVersionId' }
+        - { name: evidenceKind, in: path, required: true, schema: { type: string, enum: [approved-payable, payment-transfer] } }
+        - { name: fileVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Private exact file bytes for an authorized in-page preview.
+          headers:
+            Content-Length: { schema: { type: integer, minimum: 0 } }
+            Content-Disposition: { schema: { type: string } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/commands/record-verified-payment:
     post:
       operationId: recordVerifiedExternalPayment
       summary: Record one supplied verified external transfer against an Owner-approved IPC.
-      description: The system accepts an already-verified evidence reference only; receipt confirmation is separate.
+      description: Requires a current, separate Owner Finance grant for the exact Contract with permission payment.installment.verify. The Contract, IPC ID, business version, and concurrency version must all match current Owner/QS/RE sources. The command records one manually verified distinct transfer by its exact transfer ID only after an exact Owner-approved payable source exists; every evidence pin resolves to the exact IPC version. Cumulative verified installments cannot exceed that payable. The external reference is retained; duplicate-reference policy remains unconfigured. No provider, bank integration, transfer initiation, commission, fee, or contract due date is created; dueDate remains null while terms are unset. Contractor receipt remains a separate command.
       security: [{ BearerAuth: [] }]
-      parameters: [{ $ref: '#/components/parameters/IpcVersionId' }]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IpcVersionId' }
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/VerifiedPaymentEnvelope' }, examples: { installment: { $ref: '#/components/examples/VerifiedInstallmentCommand' } } } }
       responses:
-        '202': { description: 'Payment event committed; result reports PartiallyPaid or Paid from cumulative verified installments.', content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
+        '202': { description: 'One immutable installment and its audit/outbox record committed; result reports PartiallyPaid or Paid only from cumulative verified installments against the exact payable source.', content: { application/json: { schema: { $ref: '#/components/schemas/IpcPaymentInstallmentResultEnvelope' } } } }
         '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
         '422': { $ref: '#/components/responses/TransitionBlocked' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/payment-position:
+    get:
+      operationId: readIpcPaymentPosition
+      summary: Read the exact IPC approved payable, verified installment total, balance, due date, and receipt history.
+      description: Requires current contract.read for the Owner or awarded Contractor company on every request. Returns immutable, manually verified installment and separate Contractor receipt references for the exact IPC business version. Without an exact Owner-approved payable amount and evidence pin, paymentAvailability is Unavailable, balanceDueMinor is null, and paymentStatus remains Unpaid. dueDate is null while contract payment-period terms are unset. The projection performs no calculation for fees or commissions.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: ipcVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Exact immutable payment projection., content: { application/json: { schema: { $ref: '#/components/schemas/IpcPaymentPositionEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
   /api/v1/ipc-versions/{ipcVersionId}/commands/confirm-receipt:
     post:
       operationId: confirmContractorPaymentReceipt
       summary: Record the Contractor's separate receipt confirmation for one verified payment event.
-      description: The server resolves the exact verified payment event and dates this receipt independently; it cannot change PartiallyPaid or Paid status.
+      description: Requires the awarded Contractor's separate contract-scoped payment.receipt.confirm authority on the exact IPC. The server resolves one exact verified installment event and dates receipt independently; it cannot change PartiallyPaid or Paid status.
       security: [{ BearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/IpcVersionId' }]
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/ReceiptConfirmationEnvelope' }, examples: { receipt: { $ref: '#/components/examples/ReceiptConfirmationCommand' } } } }
       responses:
-        '202': { description: Separate dated receipt result; no transfer or payment-status mutation., content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' } } } }
+        '202': { description: Separate dated receipt result; no transfer or payment-status mutation., content: { application/json: { schema: { $ref: '#/components/schemas/IpcReceiptConfirmationResultEnvelope' } } } }
         '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
@@ -272,9 +883,11 @@ components:
   parameters:
     ContractId: { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
     IpcClaimId: { name: claimId, in: path, required: true, schema: { type: string, format: uuid } }
+    OwnerIpcDisputeId: { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }
     IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 3, maxLength: 128 } }
     IpcVersionId: { name: ipcVersionId, in: path, required: true, schema: { type: string, format: uuid } }
     FinalAccountVersionId: { name: finalAccountVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+    VariationOrderId: { name: variationOrderId, in: path, required: true, schema: { type: string, format: uuid } }
   responses:
     InvalidRequest: { description: 'Malformed command, opaque retry binding, or unsafe caller authority selector.', content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
     Unauthenticated: { description: Missing or invalid current authentication., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
@@ -283,6 +896,157 @@ components:
     TransitionBlocked: { description: Current authoritative gates or supplied evidence block the explicit command., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
     SourceUnavailable: { description: Required authoritative source cannot be evaluated., content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }
   schemas:
+    VariationOrderProposalCommand:
+      type: object
+      required: [command]
+      properties:
+        command:
+          type: object
+          required: [commandId, commandType, contractBusinessVersion, workItemId, origin, reason, changedScope, estimatedValue, currency, timeImpact, evidenceFileVersionIds]
+          properties:
+            commandId: { type: string, format: uuid }
+            commandType: { const: payments.variation-order.raise }
+            contractBusinessVersion: { type: integer, minimum: 1 }
+            workItemId: { type: string, format: uuid }
+            origin: { type: string, minLength: 1, maxLength: 2000 }
+            reason: { type: string, minLength: 1, maxLength: 4000 }
+            changedScope: { type: string, minLength: 1, maxLength: 8000 }
+            estimatedValue: { type: string, pattern: '^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$', description: Proposer-entered untrusted estimate; no rate, rounding, or monetary calculation is applied. }
+            currency: { type: string, minLength: 1, maxLength: 32, description: Proposer-entered currency label; no project or Contract currency is inferred. }
+            timeImpact: { type: string, minLength: 1, maxLength: 2000 }
+            evidenceFileVersionIds: { type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid }, description: Opaque references recorded as supplied; no private file delivery is exposed by this slice. }
+          additionalProperties: false
+      additionalProperties: false
+    VariationOrderRevisionCommand:
+      type: object
+      required: [command]
+      properties:
+        command:
+          type: object
+          required: [commandId, commandType, target, contractBusinessVersion, origin, reason, changedScope, estimatedValue, currency, timeImpact, evidenceFileVersionIds]
+          properties:
+            commandId: { type: string, format: uuid }
+            commandType: { const: payments.variation-order.revise }
+            target: { $ref: '#/components/schemas/VariationOrderSelector' }
+            contractBusinessVersion: { type: integer, minimum: 1 }
+            origin: { type: string, minLength: 1, maxLength: 2000 }
+            reason: { type: string, minLength: 1, maxLength: 4000 }
+            changedScope: { type: string, minLength: 1, maxLength: 8000 }
+            estimatedValue: { type: string, pattern: '^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$' }
+            currency: { type: string, minLength: 1, maxLength: 32 }
+            timeImpact: { type: string, minLength: 1, maxLength: 2000 }
+            evidenceFileVersionIds: { type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+          additionalProperties: false
+      additionalProperties: false
+    VariationOrderDecisionCommand:
+      type: object
+      required: [command]
+      properties:
+        command:
+          type: object
+          required: [commandId, commandType, target, contractBusinessVersion, decision, rationale]
+          properties:
+            commandId: { type: string, format: uuid }
+            commandType: { type: string, enum: [payments.variation-order.re-scope-decision, payments.variation-order.owner-value-decision] }
+            target: { $ref: '#/components/schemas/VariationOrderSelector' }
+            contractBusinessVersion: { type: integer, minimum: 1 }
+            decision: { type: string, enum: [approved, rejected] }
+            rationale: { type: string, minLength: 1, maxLength: 4000 }
+          additionalProperties: false
+      additionalProperties: false
+    VariationOrderSelector:
+      type: object
+      required: [recordType, recordId, businessVersion]
+      properties:
+        recordType: { const: variation-order }
+        recordId: { type: string, format: uuid }
+        businessVersion: { type: integer, minimum: 1 }
+      additionalProperties: false
+    VariationOrderCommandResult:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [outcome, state, reference, eventId]
+          properties:
+            outcome: { type: string, enum: [committed, historical-result] }
+            state: { type: string, enum: [proposed, re-scope-approved, owner-value-approved, rejected, approvals-recorded-work-start-unverified] }
+            reference:
+              type: object
+              required: [recordType, recordId, businessVersion]
+              properties:
+                recordType: { type: string, enum: [variation-order, variation-order-decision] }
+                recordId: { type: string, format: uuid }
+                businessVersion: { type: integer, minimum: 1 }
+              additionalProperties: false
+            target: { $ref: '#/components/schemas/VariationOrderSelector' }
+            eventId: { type: string, format: uuid }
+          additionalProperties: false
+      additionalProperties: false
+    VariationOrderListEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [contractId, projectId, items, paymentEligibility]
+          properties:
+            contractId: { type: string, format: uuid }
+            projectId: { type: string, format: uuid }
+            paymentEligibility: { const: unavailable-work-start-source-not-configured }
+            items:
+              type: array
+              items:
+                type: object
+                required: [variationOrderId, contractBusinessVersion, currentBusinessVersion, state, versions]
+                properties:
+                  variationOrderId: { type: string, format: uuid }
+                  contractBusinessVersion: { type: integer, minimum: 1 }
+                  currentBusinessVersion: { type: integer, minimum: 1 }
+                  state: { type: string, enum: [proposed, re-scope-approved, owner-value-approved, rejected, approvals-recorded-work-start-unverified] }
+                  versions:
+                    type: array
+                    items:
+                      type: object
+                      required: [businessVersion, contractBusinessVersion, workItem, origin, reason, changedScope, estimatedValue, currency, timeImpact, evidenceFileVersionIds, decisions, state, paymentEligibility]
+                      properties:
+                        businessVersion: { type: integer, minimum: 1 }
+                        contractBusinessVersion: { type: integer, minimum: 1 }
+                        workItem:
+                          type: object
+                          required: [id, sourceFileVersionId, itemCode]
+                          properties:
+                            id: { type: string, format: uuid }
+                            sourceFileVersionId: { type: string, format: uuid }
+                            itemCode: { type: string }
+                          additionalProperties: false
+                        origin: { type: string }
+                        reason: { type: string }
+                        changedScope: { type: string }
+                        estimatedValue: { type: string, description: Untrusted proposal fact; not a calculated or payable value. }
+                        currency: { type: string, description: Untrusted proposal fact. }
+                        timeImpact: { type: string, description: Untrusted proposal fact. }
+                        evidenceFileVersionIds: { type: array, items: { type: string, format: uuid }, description: Opaque references only; not downloadable through this API. }
+                        decisions:
+                          type: array
+                          items:
+                            type: object
+                            required: [decisionRole, decision, targetBusinessVersion, contractBusinessVersion, rationale, decidedAt]
+                            properties:
+                              decisionRole: { type: string, enum: [re-scope, owner-value] }
+                              decision: { type: string, enum: [approved, rejected] }
+                              targetBusinessVersion: { type: integer, minimum: 1 }
+                              contractBusinessVersion: { type: integer, minimum: 1 }
+                              rationale: { type: string }
+                              decidedAt: { type: string, format: date-time }
+                            additionalProperties: false
+                        state: { type: string, enum: [proposed, re-scope-approved, owner-value-approved, rejected, approvals-recorded-work-start-unverified] }
+                        paymentEligibility: { const: unavailable-work-start-source-not-configured }
+                      additionalProperties: false
+                additionalProperties: false
+          additionalProperties: false
+      additionalProperties: false
     DecimalQuantity:
       type: string
       pattern: '^(?:0|[1-9][0-9]{0,20})\.[0-9]{9}$'
@@ -297,26 +1061,152 @@ components:
       additionalProperties: false
     PendingQsIpcClaim:
       type: object
-      required: [claimId, businessVersion, concurrencyVersion, submittedAt, submittedQuantity, lines]
+      required: [claimId, businessVersion, concurrencyVersion, submittedAt, submittedQuantity, revisionContext, lines]
       properties:
         claimId: { type: string, format: uuid }
         businessVersion: { type: integer, minimum: 1 }
-        concurrencyVersion: { type: integer, minimum: 1 }
+        concurrencyVersion: { type: integer, minimum: 1, description: Immutable IPC record version used for optimistic concurrency; separate from businessVersion. }
         submittedAt: { type: string, format: date-time }
         submittedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        revisionContext:
+          oneOf:
+            - { type: 'null' }
+            - type: object
+              required: [previousClaimId, previousBusinessVersion, returnComments, returnedAt]
+              properties:
+                previousClaimId: { type: string, format: uuid }
+                previousBusinessVersion: { type: integer, minimum: 1 }
+                returnComments: { type: string, minLength: 5, maxLength: 4000 }
+                returnedAt: { type: string, format: date-time }
+              additionalProperties: false
         lines:
           type: array
           minItems: 1
-          items: { $ref: '#/components/schemas/PendingQsIpcClaimLine' }
+          items: { $ref: '#/components/schemas/PendingQsIpcReviewLine' }
       additionalProperties: false
-    PendingQsIpcClaimLine:
+    PendingQsIpcReviewLine:
       type: object
-      required: [workItemId, unit, submittedQuantity, conditions]
+      required: [claimLineId, workItemId, acceptedQuantityRef, acceptedQuantity, unit, submittedQuantity, maximumSupportedQuantity, previouslyQsCertifiedQuantity, evidenceFileVersionIds, contractBaseline, conditions]
       properties:
+        claimLineId: { type: string, format: uuid }
         workItemId: { type: string, format: uuid }
+        acceptedQuantityRef: { $ref: '#/components/schemas/AcceptedQuantitySelector' }
+        acceptedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
         unit: { type: string, minLength: 1, maxLength: 32 }
         submittedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        maximumSupportedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        previouslyQsCertifiedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        evidenceFileVersionIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
+        contractBaseline:
+          oneOf:
+            - { type: 'null' }
+            - { $ref: '#/components/schemas/ContractWorkItemBaseline' }
         conditions: { type: array, maxItems: 1, items: { $ref: '#/components/schemas/SiteGradeCondition' } }
+      additionalProperties: false
+    ContractWorkItemBaseline:
+      type: object
+      required: [itemCode, description, discipline, contractedQuantity, unit, termsFileVersionId]
+      properties:
+        itemCode: { type: string, minLength: 1, maxLength: 128 }
+        description: { type: string, maxLength: 500 }
+        discipline: { type: string, minLength: 1, maxLength: 32 }
+        contractedQuantity:
+          oneOf:
+            - { type: 'null' }
+            - { $ref: '#/components/schemas/DecimalQuantity' }
+        unit:
+          oneOf:
+            - { type: 'null' }
+            - { type: string, minLength: 1, maxLength: 32 }
+        termsFileVersionId: { type: string, format: uuid }
+      additionalProperties: false
+    IpcQsDecisionHistoryEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [items, page, pageSize, hasNext, hasPrevious]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/IpcQsDecisionHistoryItem' }
+            page: { type: integer, minimum: 1, maximum: 1000000 }
+            pageSize: { const: 100 }
+            hasNext: { type: boolean }
+            hasPrevious: { type: boolean }
+          additionalProperties: false
+      additionalProperties: false
+    IpcQsDecisionHistoryItem:
+      type: object
+      required: [decisionRef, claimRef, contractRef, projectId, claimBusinessVersion, status, certifiedQuantity, reductionReason, recordedAt, lines]
+      properties:
+        decisionRef: { $ref: '#/components/schemas/BusinessVersion' }
+        claimRef: { $ref: '#/components/schemas/IpcVersionSelector' }
+        contractRef: { $ref: '#/components/schemas/BusinessVersion' }
+        projectId: { type: string, format: uuid }
+        claimBusinessVersion: { type: integer, minimum: 1 }
+        status: { const: qs-certified }
+        certifiedQuantity: { type: string, pattern: '^(?:0|[1-9][0-9]{0,20})\\.[0-9]{9}$' }
+        reductionReason: { type: [string, 'null'], maxLength: 4000 }
+        recordedAt: { type: string, format: date-time }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/IpcQsDecisionHistoryLine' }
+      additionalProperties: false
+    IpcQsDecisionHistoryLine:
+      type: object
+      required: [claimLineId, workItemId, acceptedQuantityRef, acceptedQuantity, submittedQuantity, measuredQuantity, certifiedQuantity, reductionReason, unit]
+      properties:
+        claimLineId: { type: string, format: uuid }
+        workItemId: { type: string, format: uuid }
+        acceptedQuantityRef: { $ref: '#/components/schemas/AcceptedQuantitySelector' }
+        acceptedQuantity: { type: string, pattern: '^(?:0|[1-9][0-9]{0,20})\\.[0-9]{9}$' }
+        submittedQuantity: { type: string, pattern: '^(?:0|[1-9][0-9]{0,20})\\.[0-9]{9}$' }
+        measuredQuantity: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/DecimalQuantity' }] }
+        certifiedQuantity: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/DecimalQuantity' }] }
+        reductionReason: { type: [string, 'null'], maxLength: 4000 }
+        unit: { type: string, minLength: 1, maxLength: 32 }
+      additionalProperties: false
+    IpcReCertificationHistoryEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [items, page, pageSize, hasNext, hasPrevious]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/IpcReCertificationHistoryItem' }
+            page: { type: integer, minimum: 1, maximum: 1000000 }
+            pageSize: { const: 100 }
+            hasNext: { type: boolean }
+            hasPrevious: { type: boolean }
+          additionalProperties: false
+      additionalProperties: false
+    IpcReCertificationHistoryItem:
+      type: object
+      required: [certificationRef, claimRef, claimBusinessVersion, contractRef, projectId, qsDecisionRef, state, certifiedQuantity, clockStartedAt, paymentAvailability]
+      properties:
+        certificationRef: { $ref: '#/components/schemas/BusinessVersion' }
+        claimRef: { $ref: '#/components/schemas/IpcVersionSelector' }
+        claimBusinessVersion: { type: integer, minimum: 1 }
+        contractRef: { $ref: '#/components/schemas/BusinessVersion' }
+        projectId: { type: string, format: uuid }
+        qsDecisionRef: { $ref: '#/components/schemas/BusinessVersion' }
+        state: { const: re-certified }
+        certifiedQuantity: { type: string, pattern: '^(?:0|[1-9][0-9]{0,20})\\.[0-9]{9}$' }
+        clockStartedAt: { type: string, format: date-time }
+        paymentAvailability:
+          type: object
+          required: [status, missingSource]
+          properties:
+            status: { const: Unavailable }
+            missingSource: { type: string, minLength: 1 }
+          additionalProperties: false
       additionalProperties: false
     PendingReIpcClaimQueueEnvelope:
       type: object
@@ -332,7 +1222,7 @@ components:
       properties:
         claimId: { type: string, format: uuid }
         businessVersion: { type: integer, minimum: 1 }
-        concurrencyVersion: { type: integer, minimum: 1 }
+        concurrencyVersion: { type: integer, minimum: 1, description: Immutable IPC record version used for optimistic concurrency; separate from businessVersion. }
         submittedAt: { type: string, format: date-time }
         submittedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
         certifiedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
@@ -340,7 +1230,172 @@ components:
         lines:
           type: array
           minItems: 1
-          items: { $ref: '#/components/schemas/PendingQsIpcClaimLine' }
+          items: { $ref: '#/components/schemas/PendingReIpcClaimLine' }
+      additionalProperties: false
+    PendingReIpcClaimLine:
+      type: object
+      required: [claimLineId, workItemId, acceptedQuantityRef, acceptedQuantity, unit, submittedQuantity, conditions, qsEvidenceFileVersionIds, qsLineDecision]
+      properties:
+        claimLineId: { type: string, format: uuid }
+        workItemId: { type: string, format: uuid }
+        acceptedQuantityRef: { $ref: '#/components/schemas/AcceptedQuantitySelector' }
+        acceptedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        unit: { type: string, minLength: 1, maxLength: 32 }
+        submittedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        qsLineDecision:
+          oneOf:
+            - { type: 'null' }
+            - $ref: '#/components/schemas/IpcQsLineDecision'
+        conditions: { type: array, maxItems: 1, items: { $ref: '#/components/schemas/SiteGradeCondition' } }
+        qsEvidenceFileVersionIds: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+      additionalProperties: false
+    PendingOwnerIpcClaimQueueEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/PendingOwnerIpcClaim' }
+      additionalProperties: false
+    PendingOwnerIpcClaim:
+      type: object
+      required: [claimId, businessVersion, concurrencyVersion, submittedAt, submittedQuantity, certifiedQuantity, qsCertifiedAt, reCertifiedAt, lines]
+      properties:
+        claimId: { type: string, format: uuid }
+        businessVersion: { type: integer, minimum: 1 }
+        concurrencyVersion: { type: integer, minimum: 1, description: Immutable IPC record version used for optimistic concurrency; separate from businessVersion. }
+        submittedAt: { type: string, format: date-time }
+        submittedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        certifiedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        qsCertifiedAt: { type: string, format: date-time }
+        reCertifiedAt: { type: string, format: date-time }
+        lines:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/PendingOwnerIpcClaimLine' }
+      additionalProperties: false
+    PendingOwnerIpcClaimLine:
+      type: object
+      required: [claimLineId, workItemId, acceptedQuantityRef, acceptedQuantity, unit, submittedQuantity, remainingClaimableQuantity, conditions, qsEvidenceFileVersionIds, qsLineDecision]
+      properties:
+        claimLineId: { type: string, format: uuid }
+        workItemId: { type: string, format: uuid }
+        acceptedQuantityRef: { $ref: '#/components/schemas/AcceptedQuantitySelector' }
+        acceptedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        unit: { type: string, minLength: 1, maxLength: 32 }
+        submittedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        remainingClaimableQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        conditions: { type: array, maxItems: 1, items: { $ref: '#/components/schemas/SiteGradeCondition' } }
+        qsEvidenceFileVersionIds: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+        qsLineDecision:
+          oneOf:
+            - { type: 'null' }
+            - $ref: '#/components/schemas/IpcQsLineDecision'
+      additionalProperties: false
+    IpcQsLineDecision:
+      type: object
+      required: [certifiedQuantity, measuredQuantity, reductionReason]
+      properties:
+        certifiedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        measuredQuantity: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/DecimalQuantity' }] }
+        reductionReason: { oneOf: [{ type: 'null' }, { type: string, minLength: 1, maxLength: 4000 }] }
+      additionalProperties: false
+    OwnerIpcDisputeHistoryEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/OwnerIpcDisputeHistoryItem' } } }
+      additionalProperties: false
+    OwnerIpcDisputeHistoryItem:
+      type: object
+      required: [disputeId, claimRef, qsDecisionId, reCertificationId, ownerReason, ownerActorId, disputedAt, reResponse]
+      properties:
+        disputeId: { type: string, format: uuid }
+        claimRef: { $ref: '#/components/schemas/IpcVersionSelector' }
+        qsDecisionId: { type: string, format: uuid }
+        reCertificationId: { type: string, format: uuid }
+        ownerReason: { type: string, minLength: 5, maxLength: 4000 }
+        ownerActorId: { type: string, format: uuid }
+        disputedAt: { type: string, format: date-time }
+        reResponse: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/OwnerIpcDisputeResponse' }] }
+      additionalProperties: false
+    OwnerIpcDisputeResponse:
+      type: object
+      required: [reason, actorId, respondedAt]
+      properties:
+        reason: { type: string, minLength: 5, maxLength: 4000 }
+        actorId: { type: string, format: uuid }
+        respondedAt: { type: string, format: date-time }
+      additionalProperties: false
+    PendingOwnerIpcDisputeQueueEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/PendingOwnerIpcDispute' } } }
+      additionalProperties: false
+    PendingOwnerIpcDispute:
+      type: object
+      required: [disputeId, claimRef, qsDecisionId, reCertificationId, ownerReason, ownerActorId, disputedAt, certifiedQuantity, reCertifiedAt]
+      properties:
+        disputeId: { type: string, format: uuid }
+        claimRef: { $ref: '#/components/schemas/IpcVersionSelector' }
+        qsDecisionId: { type: string, format: uuid }
+        reCertificationId: { type: string, format: uuid }
+        ownerReason: { type: string, minLength: 5, maxLength: 4000 }
+        ownerActorId: { type: string, format: uuid }
+        disputedAt: { type: string, format: date-time }
+        certifiedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        reCertifiedAt: { type: string, format: date-time }
+      additionalProperties: false
+    OwnerIpcDisputeEnvelope:
+      type: object
+      required: [expectedBusinessVersion, expectedConcurrencyVersion, reason]
+      properties:
+        expectedBusinessVersion: { type: integer, minimum: 1 }
+        expectedConcurrencyVersion: { type: integer, minimum: 1 }
+        reason: { type: string, minLength: 5, maxLength: 4000 }
+      additionalProperties: false
+    OwnerIpcDisputeResultEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { $ref: '#/components/schemas/OwnerIpcDisputeResult' } }
+      additionalProperties: false
+    OwnerIpcDisputeResult:
+      type: object
+      required: [disputeId, target, qsDecisionId, reCertificationId, eventId, status, outcome]
+      properties:
+        disputeId: { type: string, format: uuid }
+        target: { $ref: '#/components/schemas/IpcVersionSelector' }
+        qsDecisionId: { type: string, format: uuid }
+        reCertificationId: { type: string, format: uuid }
+        eventId: { type: string, format: uuid }
+        status: { const: awaiting-re-review }
+        outcome: { enum: [committed, historical-result] }
+      additionalProperties: false
+    OwnerIpcDisputeReReviewEnvelope:
+      type: object
+      required: [expectedBusinessVersion, expectedConcurrencyVersion, responseReason]
+      properties:
+        expectedBusinessVersion: { type: integer, minimum: 1 }
+        expectedConcurrencyVersion: { type: integer, minimum: 1 }
+        responseReason: { type: string, minLength: 5, maxLength: 4000 }
+      additionalProperties: false
+    OwnerIpcDisputeReReviewResultEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { $ref: '#/components/schemas/OwnerIpcDisputeReReviewResult' } }
+      additionalProperties: false
+    OwnerIpcDisputeReReviewResult:
+      type: object
+      required: [responseId, disputeId, target, qsDecisionId, reCertificationId, eventId, status, outcome]
+      properties:
+        responseId: { type: string, format: uuid }
+        disputeId: { type: string, format: uuid }
+        target: { $ref: '#/components/schemas/IpcVersionSelector' }
+        qsDecisionId: { type: string, format: uuid }
+        reCertificationId: { type: string, format: uuid }
+        eventId: { type: string, format: uuid }
+        status: { const: re-reviewed }
+        outcome: { enum: [committed, historical-result] }
       additionalProperties: false
     IpcClaimReCertificationEnvelope:
       type: object
@@ -367,6 +1422,59 @@ components:
         certifiedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
         clockStartedAt: { type: string, format: date-time }
       additionalProperties: false
+    IpcClaimReReturnEnvelope:
+      type: object
+      required: [comments, expectedBusinessVersion, expectedConcurrencyVersion]
+      properties:
+        comments: { type: string, minLength: 5, maxLength: 4000 }
+        expectedBusinessVersion: { type: integer, minimum: 1 }
+        expectedConcurrencyVersion: { type: integer, minimum: 1 }
+      additionalProperties: false
+    IpcClaimReReturnResultEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { $ref: '#/components/schemas/IpcClaimReReturnResult' } }
+      additionalProperties: false
+    IpcClaimReReturnResult:
+      type: object
+      required: [reference, target, qsDecisionId, eventId, status, comments, returnedAt, outcome]
+      properties:
+        reference: { $ref: '#/components/schemas/BusinessVersion' }
+        target: { $ref: '#/components/schemas/BusinessVersion' }
+        qsDecisionId: { type: string, format: uuid }
+        eventId: { type: string, format: uuid }
+        status: { const: returned-to-qs }
+        comments: { type: string, minLength: 5, maxLength: 4000 }
+        returnedAt: { type: string, format: date-time }
+        outcome: { type: string, enum: [committed, historical-result] }
+      additionalProperties: false
+    IpcOwnerInstructionResultEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/IpcOwnerInstructionResult' }
+      additionalProperties: false
+    IpcOwnerInstructionResult:
+      type: object
+      required: [reference, outcome, status, paymentStatus, approvedPayableMinor, approvedPayableCurrency, paymentAvailability]
+      properties:
+        reference: { type: object, required: [resultId, eventId], properties: { resultId: { type: string, format: uuid }, eventId: { type: string, format: uuid } }, additionalProperties: false }
+        outcome: { type: string, enum: [committed, historical-result] }
+        status: { const: OwnerApproved }
+        paymentStatus: { const: Unpaid }
+        approvedPayableMinor: { oneOf: [{ type: 'null' }, { type: integer, minimum: 1 }] }
+        approvedPayableCurrency: { oneOf: [{ type: 'null' }, { type: string, pattern: '^[A-Z]{3}$' }] }
+        paymentAvailability:
+          oneOf:
+            - type: object
+              required: [status]
+              properties: { status: { const: Available } }
+              additionalProperties: false
+            - type: object
+              required: [status, missingSource]
+              properties: { status: { const: Unavailable }, missingSource: { type: string, minLength: 1 } }
+              additionalProperties: false
+      additionalProperties: false
     IpcClaimOptionsEnvelope:
       type: object
       required: [items]
@@ -392,14 +1500,23 @@ components:
       additionalProperties: false
     IpcClaimCreationEnvelope:
       type: object
-      required: [lines]
+      required: [draftId, draftBusinessVersion, lines]
       properties:
+        draftId: { type: string, format: uuid, description: Exact active Contractor server-draft identifier; must be paired with draftBusinessVersion. }
+        draftBusinessVersion: { type: integer, minimum: 1, description: Exact server-draft version submitted atomically with the claim. }
+        revisesClaimId: { type: string, format: uuid, description: The exact returned IPC version that this corrected immutable submission supersedes. }
+        expectedRevisionBusinessVersion: { type: integer, minimum: 1, description: Exact version of the RE-returned source claim. }
         lines:
           type: array
           minItems: 1
           maxItems: 100
           items: { $ref: '#/components/schemas/IpcClaimCreationLine' }
       additionalProperties: false
+      dependentRequired:
+        draftId: [draftBusinessVersion]
+        draftBusinessVersion: [draftId]
+        revisesClaimId: [expectedRevisionBusinessVersion]
+        expectedRevisionBusinessVersion: [revisesClaimId]
     IpcClaimCreationLine:
       type: object
       required: [acceptedQuantityId, acceptedQuantityBusinessVersion, claimedQuantity]
@@ -416,12 +1533,19 @@ components:
       additionalProperties: false
     IpcClaimCreationResult:
       type: object
-      required: [reference, eventId, outcome, state, lines, siteGradeConditions, siteWarnings]
+      required: [reference, eventId, outcome, state, revisedFrom, lines, siteGradeConditions, siteWarnings]
       properties:
         reference: { $ref: '#/components/schemas/BusinessVersion' }
         eventId: { type: string, format: uuid }
         outcome: { type: string, enum: [committed, historical-result] }
         state: { type: string, const: submitted }
+        revisedFrom:
+          oneOf:
+            - { type: 'null' }
+            - type: object
+              required: [recordType, recordId, businessVersion]
+              properties: { recordType: { const: ipc-version }, recordId: { type: string, format: uuid }, businessVersion: { type: integer, minimum: 1 } }
+              additionalProperties: false
         lines: { type: array, minItems: 1, items: { $ref: '#/components/schemas/IpcClaimCreationResultLine' } }
         siteGradeConditions: { type: array, items: { $ref: '#/components/schemas/SiteGradeCondition' } }
         siteWarnings: { type: array, items: { type: string } }
@@ -440,6 +1564,192 @@ components:
         conditions: { type: array, items: { $ref: '#/components/schemas/SiteGradeCondition' } }
         evidenceFileVersionIds: { type: array, minItems: 1, items: { type: string, format: uuid } }
       additionalProperties: false
+    IpcClaimDraftListEnvelope:
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/IpcClaimDraft' } } }
+      additionalProperties: false
+    IpcClaimDraft:
+      type: object
+      required: [draftId, workItemId, businessVersion, state, lines, recordedAt]
+      properties:
+        draftId: { type: string, format: uuid }
+        workItemId: { type: string, format: uuid }
+        businessVersion: { type: integer, minimum: 1 }
+        state: { type: string, enum: [active, discarded] }
+        lines: { type: array, items: { $ref: '#/components/schemas/IpcClaimDraftLine' } }
+        recordedAt: { type: string, format: date-time }
+      additionalProperties: false
+    IpcClaimDraftSaveEnvelope:
+      type: object
+      required: [expectedVersion, lines]
+      properties:
+        expectedVersion: { type: integer, minimum: 0 }
+        lines: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/IpcClaimDraftLine' } }
+      additionalProperties: false
+    IpcClaimDraftDiscardEnvelope:
+      type: object
+      required: [expectedVersion]
+      properties: { expectedVersion: { type: integer, minimum: 1 } }
+      additionalProperties: false
+    IpcClaimDraftLine:
+      type: object
+      required: [acceptedQuantityId, acceptedQuantityBusinessVersion, claimedQuantity]
+      properties:
+        acceptedQuantityId: { type: string, format: uuid }
+        acceptedQuantityBusinessVersion: { type: integer, minimum: 1 }
+        claimedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+      additionalProperties: false
+    IpcClaimDraftResultEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { $ref: '#/components/schemas/IpcClaimDraft' } }
+      additionalProperties: false
+    IpcQuantityDisputeSubmission:
+      type: object
+      required: [claimId, claimLineId, expectedBusinessVersion, evidenceFileVersionIds]
+      properties:
+        claimId: { type: string, format: uuid }
+        claimLineId: { type: string, format: uuid }
+        expectedBusinessVersion: { type: integer, minimum: 1 }
+        evidenceFileVersionIds: { type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+      additionalProperties: false
+    IpcQuantityDisputeVersionCommand:
+      type: object
+      required: [expectedBusinessVersion]
+      properties: { expectedBusinessVersion: { type: integer, minimum: 1 } }
+      additionalProperties: false
+    IpcQuantityDisputeReview:
+      type: object
+      required: [expectedBusinessVersion, supportedQuantity, rationale]
+      properties:
+        expectedBusinessVersion: { type: integer, minimum: 1 }
+        supportedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        rationale: { type: string, minLength: 1, maxLength: 4000 }
+      additionalProperties: false
+    IpcQuantityDisputeReReview:
+      type: object
+      required: [expectedBusinessVersion, supportedQuantity, rationale, evidenceFileVersionIds]
+      properties:
+        expectedBusinessVersion: { type: integer, minimum: 1 }
+        supportedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        rationale: { type: string, minLength: 1, maxLength: 4000 }
+        evidenceFileVersionIds: { type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+      additionalProperties: false
+    IpcQuantityDisputeActorQueueEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [options, items]
+          properties:
+            options: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/IpcQuantityDisputeOption' } }
+            items: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/IpcQuantityDisputeActorItem' } }
+          additionalProperties: false
+      additionalProperties: false
+    IpcQuantityDisputeOption:
+      type: object
+      required: [claimId, claimLineId, ipcBusinessVersion, originalClaimedQuantity, qsQuantity, qsReductionReason, contractorEvidenceFileVersionIds, qsEvidenceFileVersionIds]
+      properties:
+        claimId: { type: string, format: uuid }
+        claimLineId: { type: string, format: uuid }
+        ipcBusinessVersion: { type: integer, minimum: 1 }
+        originalClaimedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        qsQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        qsReductionReason: { type: [string, 'null'], maxLength: 4000 }
+        contractorEvidenceFileVersionIds: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+        qsEvidenceFileVersionIds: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+      additionalProperties: false
+    IpcQuantityDisputeActorItem:
+      type: object
+      required: [disputeId, claimId, claimLineId, ipcBusinessVersion, originalClaimedQuantity, qsQuantity, qsReductionReason, contractorEvidenceFileVersionIds, qsEvidenceFileVersionIds, reDecision, escalated]
+      properties:
+        disputeId: { type: string, format: uuid }
+        claimId: { type: string, format: uuid }
+        claimLineId: { type: string, format: uuid }
+        ipcBusinessVersion: { type: integer, minimum: 1 }
+        originalClaimedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        qsQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        qsReductionReason: { type: [string, 'null'], maxLength: 4000 }
+        contractorEvidenceFileVersionIds: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+        qsEvidenceFileVersionIds: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+        reDecision:
+          anyOf:
+            - type: 'null'
+            - type: object
+              required: [supportedQuantity, rationale, actorId, recordedAt, evidenceFileVersionIds]
+              properties:
+                supportedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+                rationale: { type: string, maxLength: 4000 }
+                actorId: { type: string, format: uuid }
+                recordedAt: { type: string, format: date-time }
+                evidenceFileVersionIds: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+              additionalProperties: false
+        escalated: { type: boolean }
+      additionalProperties: false
+    PaymentEvidenceUploadResult:
+      type: object
+      required: [data]
+      properties: { data: { type: object, required: [fileVersionId], properties: { fileVersionId: { type: string, format: uuid } }, additionalProperties: false } }
+      additionalProperties: false
+    IpcQuantityDisputeResultEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { type: object, additionalProperties: true } }
+      additionalProperties: false
+    IpcQuantityDisputeQueueEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [disputeId, claimRef, claimLineId, originalClaimedQuantity, qsQuantity, qsReductionReason, contractorEvidenceFileVersionIds, qsEvidenceFileVersionIds, submittedAt, reDecision, status, canResolve]
+            properties:
+              disputeId: { type: string, format: uuid }
+              claimRef: { $ref: '#/components/schemas/IpcVersionSelector' }
+              claimLineId: { type: string, format: uuid }
+              originalClaimedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+              qsQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+              qsReductionReason: { type: [string, 'null'], maxLength: 4000 }
+              contractorEvidenceFileVersionIds: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+              qsEvidenceFileVersionIds: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+              contractorActorId: { type: string, format: uuid }
+              submittedAt: { type: string, format: date-time }
+              qsActorId: { type: string, format: uuid }
+              qsDecidedAt: { type: [string, 'null'], format: date-time }
+              reDecision:
+                anyOf:
+                  - type: 'null'
+                  - type: object
+                    required: [supportedQuantity, rationale, actorId, recordedAt, evidenceFileVersionIds]
+                    properties:
+                      supportedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+                      rationale: { type: string }
+                      actorId: { type: string, format: uuid }
+                      recordedAt: { type: string, format: date-time }
+                      evidenceFileVersionIds: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+                    additionalProperties: false
+              status: { type: string, enum: [unresolved, owner-determined-unaccepted] }
+              canResolve: { type: boolean, description: 'True only when the Contract capability and current scoped Owner grant both permit resolution.' }
+              escalatedBy: { type: [string, 'null'], format: uuid }
+              escalatedAt: { type: [string, 'null'], format: date-time }
+              ownerDecision:
+                anyOf:
+                  - type: object
+                    required: [supportedQuantity, rationale, actorId, recordedAt]
+                    properties:
+                      supportedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+                      rationale: { type: string, maxLength: 4000 }
+                      actorId: { type: string, format: uuid }
+                      recordedAt: { type: string, format: date-time }
+                    additionalProperties: false
+                  - type: 'null'
+            additionalProperties: false
+      additionalProperties: false
     IpcClaimQsCertificationEnvelope:
       type: object
       required: [expectedBusinessVersion, expectedConcurrencyVersion, qsQuantity]
@@ -448,6 +1758,21 @@ components:
         expectedConcurrencyVersion: { type: integer, minimum: 1 }
         qsQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
         reductionReason: { type: string, minLength: 1, maxLength: 4000 }
+        lineDecisions:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/IpcClaimQsLineDecision' }
+      additionalProperties: false
+    IpcClaimQsLineDecision:
+      type: object
+      required: [claimLineId, certifiedQuantity]
+      properties:
+        claimLineId: { type: string, format: uuid }
+        certifiedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        measuredQuantity: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/DecimalQuantity' }] }
+        reductionReason: { type: string, minLength: 1, maxLength: 4000 }
+        evidenceFileVersionIds: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
       additionalProperties: false
     IpcClaimQsCertificationResultEnvelope:
       type: object
@@ -457,7 +1782,7 @@ components:
       additionalProperties: false
     IpcClaimQsCertificationResult:
       type: object
-      required: [reference, target, eventId, outcome, state, certifiedQuantity, reductionReason]
+      required: [reference, target, eventId, outcome, state, certifiedQuantity, reductionReason, lines]
       properties:
         reference: { $ref: '#/components/schemas/BusinessVersion' }
         target: { $ref: '#/components/schemas/BusinessVersion' }
@@ -466,6 +1791,21 @@ components:
         state: { type: string, const: qs-certified }
         certifiedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
         reductionReason: { type: [string, 'null'] }
+        lines:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/IpcClaimQsLineDecisionResult' }
+      additionalProperties: false
+    IpcClaimQsLineDecisionResult:
+      type: object
+      required: [claimLineId, claimedQuantity, measuredQuantity, certifiedQuantity, reductionReason]
+      properties:
+        claimLineId: { type: string, format: uuid }
+        claimedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        certifiedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        measuredQuantity: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/DecimalQuantity' }] }
+        reductionReason: { type: [string, 'null'] }
+        evidenceFileVersionIds: { type: array, items: { type: string, format: uuid } }
       additionalProperties: false
     IpcSubmissionEnvelope:
       type: object
@@ -517,6 +1857,230 @@ components:
       required: [data]
       properties: { data: { $ref: '#/components/schemas/PhaseIpcRead' } }
       additionalProperties: false
+    IpcPaymentPositionEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { $ref: '#/components/schemas/IpcPaymentPosition' } }
+      additionalProperties: false
+    UploadedPaymentEvidenceEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [fileVersionId]
+          properties: { fileVersionId: { type: string, format: uuid } }
+          additionalProperties: false
+      additionalProperties: false
+    IpcPaymentInstallmentResultEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { $ref: '#/components/schemas/IpcPaymentInstallmentResult' } }
+      additionalProperties: false
+    IpcReceiptConfirmationResultEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { $ref: '#/components/schemas/IpcReceiptConfirmationResult' } }
+      additionalProperties: false
+    IpcReceiptConfirmationResult:
+      type: object
+      required: [reference, paymentEventId, outcome, receivedAt, paymentStatusChanged]
+      properties:
+        reference: { $ref: '#/components/schemas/BusinessVersion' }
+        paymentEventId: { type: string, format: uuid }
+        outcome: { type: string, enum: [committed, historical-result] }
+        receivedAt: { type: string, format: date-time }
+        paymentStatusChanged: { const: false }
+      additionalProperties: false
+    IpcPaymentInstallmentResult:
+      type: object
+      required: [reference, ipcVersionRef, verifiedTransferId, eventId, outcome, paymentStatus, approvedPayableMinor, currency, verifiedPaidMinor, balanceDueMinor, dueDate]
+      properties:
+        reference: { $ref: '#/components/schemas/BusinessVersion' }
+        ipcVersionRef: { $ref: '#/components/schemas/IpcVersionSelector' }
+        verifiedTransferId: { type: string, format: uuid }
+        eventId: { type: string, format: uuid }
+        outcome: { type: string, enum: [committed, historical-result] }
+        paymentStatus: { type: string, enum: [PartiallyPaid, Paid] }
+        approvedPayableMinor: { type: integer, minimum: 1 }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        verifiedPaidMinor: { type: integer, minimum: 1 }
+        balanceDueMinor: { type: integer, minimum: 0 }
+        dueDate: { type: 'null' }
+      additionalProperties: false
+    IpcPaymentPosition:
+      type: object
+      required: [ipcVersionRef, recordVersion, ownerInstructionRef, status, paymentStatus, paymentAvailability, approvedPayableMinor, approvedPayableEvidenceFileVersionId, currency, verifiedPaidMinor, balanceDueMinor, dueClockOrigin, dueDate, canVerifyInstallment, installments]
+      properties:
+        ipcVersionRef: { $ref: '#/components/schemas/IpcVersionSelector' }
+        recordVersion: { type: integer, minimum: 1, description: Current concurrency version captured by the exact Owner instruction; distinct from the IPC business version. }
+        ownerInstructionRef: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/BusinessVersion' }] }
+        status: { type: string, enum: [OwnerApproved, PartiallyPaid, Paid] }
+        paymentStatus: { type: string, enum: [Unpaid, PartiallyPaid, Paid] }
+        paymentAvailability: { oneOf: [{ type: object, required: [status], properties: { status: { const: Available } }, additionalProperties: false }, { type: object, required: [status, missingSource], properties: { status: { const: Unavailable }, missingSource: { type: string, minLength: 1 } }, additionalProperties: false }] }
+        approvedPayableMinor: { oneOf: [{ type: 'null' }, { type: integer, minimum: 1 }] }
+        approvedPayableEvidenceFileVersionId: { oneOf: [{ type: 'null' }, { type: string, format: uuid }], description: Exact payable evidence FileVersion ID for Owner company readers; null for Contractor readers. }
+        currency: { oneOf: [{ type: 'null' }, { type: string, pattern: '^[A-Z]{3}$' }] }
+        verifiedPaidMinor: { type: integer, minimum: 0 }
+        balanceDueMinor: { oneOf: [{ type: 'null' }, { type: integer, minimum: 0 }] }
+        dueClockOrigin: { oneOf: [{ type: 'null' }, { type: string, format: date-time }] }
+        dueDate: { type: 'null' }
+        canVerifyInstallment: { type: boolean, description: Whether the current Owner Finance actor may record a distinct verified installment on this exact IPC version. }
+        installments: { type: array, maxItems: 1000, items: { $ref: '#/components/schemas/IpcPaymentInstallment' } }
+      additionalProperties: false
+    IpcPaymentInstallment:
+      type: object
+      required: [installmentRef, eventId, verifiedTransferId, transferReference, amountMinor, currency, transferredAt, verifiedAt, evidenceFileVersionIds, receiptReceivedAt, canConfirmReceipt]
+      properties:
+        installmentRef: { $ref: '#/components/schemas/BusinessVersion' }
+        eventId: { type: string, format: uuid, description: Immutable payment event ID used by the separate Contractor receipt command. }
+        verifiedTransferId: { type: string, format: uuid }
+        transferReference: { type: string, minLength: 3, maxLength: 128 }
+        amountMinor: { type: integer, minimum: 1 }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        transferredAt: { type: string, format: date-time }
+        verifiedAt: { type: string, format: date-time }
+        evidenceFileVersionIds: { type: array, minItems: 1, maxItems: 10, uniqueItems: true, items: { type: string, format: uuid } }
+        receiptReceivedAt: { oneOf: [{ type: 'null' }, { type: string, format: date-time }] }
+        canConfirmReceipt: { type: boolean, description: Whether the current Contractor actor may confirm receipt of this exact installment event. }
+      additionalProperties: false
+    IpcPaymentStatusHistoryEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              maxItems: 100
+              items: { $ref: '#/components/schemas/IpcPaymentStatusHistoryItem' }
+          additionalProperties: false
+      additionalProperties: false
+    IpcPaymentStatusHistoryItem:
+      type: object
+      required: [instructionRef, ipcVersionRef, qsDecisionRef, reCertificationRef, issuedAt, status, paymentStatus, paymentAvailability]
+      properties:
+        instructionRef: { $ref: '#/components/schemas/BusinessVersion' }
+        ipcVersionRef: { $ref: '#/components/schemas/IpcVersionSelector' }
+        qsDecisionRef: { $ref: '#/components/schemas/BusinessVersion' }
+        reCertificationRef: { $ref: '#/components/schemas/BusinessVersion' }
+        issuedAt: { type: string, format: date-time }
+        status: { const: OwnerApproved }
+        paymentStatus: { const: Unpaid }
+        paymentAvailability:
+          type: object
+          required: [status, missingSource]
+          properties:
+            status: { const: Unavailable }
+            missingSource: { type: string, minLength: 1 }
+          additionalProperties: false
+      additionalProperties: false
+    ContractorIpcClaimHistoryEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [items, page, pageSize, hasNext, hasPrevious]
+          properties:
+            items:
+              type: array
+              maxItems: 50
+              items: { $ref: '#/components/schemas/ContractorIpcClaimHistoryItem' }
+            page: { type: integer, minimum: 1, maximum: 1000000 }
+            pageSize: { const: 50 }
+            hasNext: { type: boolean }
+            hasPrevious: { type: boolean }
+          additionalProperties: false
+      additionalProperties: false
+    ContractorIpcClaimHistoryItem:
+      type: object
+      required: [claimRef, contractBusinessVersion, state, stage, submittedAt, submittedQuantity, qsDecision, reCertification, reReturn, revisionOf, supersededBy, ownerInstruction]
+      properties:
+        claimRef: { $ref: '#/components/schemas/IpcVersionSelector' }
+        contractBusinessVersion: { type: integer, minimum: 1 }
+        state: { const: submitted }
+        stage: { enum: [submitted, qs-certified, returned-to-qs, re-certified, owner-instructed] }
+        submittedAt: { type: string, format: date-time }
+        submittedQuantity: { type: string, pattern: '^(?:0|[1-9][0-9]{0,20})(?:\.[0-9]{1,9})?$' }
+        qsDecision:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [recordType, recordId, businessVersion, certifiedQuantity, decidedAt, lines]
+              properties:
+                recordType: { const: ipc-qs-decision }
+                recordId: { type: string, format: uuid }
+                businessVersion: { type: integer, minimum: 1 }
+                certifiedQuantity: { type: string, pattern: '^(?:0|[1-9][0-9]{0,20})(?:\.[0-9]{1,9})?$' }
+                decidedAt: { type: string, format: date-time }
+                lines:
+                  type: array
+                  maxItems: 500
+                  items: { $ref: '#/components/schemas/ContractorIpcQsLineDecision' }
+              additionalProperties: false
+        reCertification:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [recordType, recordId, businessVersion, certifiedAt]
+              properties:
+                recordType: { const: ipc-re-certification }
+                recordId: { type: string, format: uuid }
+                businessVersion: { type: integer, minimum: 1 }
+                certifiedAt: { type: string, format: date-time }
+              additionalProperties: false
+        reReturn:
+          oneOf:
+            - { type: 'null' }
+            - type: object
+              required: [recordType, recordId, businessVersion, comments, returnedAt]
+              properties:
+                recordType: { const: ipc-re-return }
+                recordId: { type: string, format: uuid }
+                businessVersion: { type: integer, minimum: 1 }
+                comments: { type: string, minLength: 5, maxLength: 4000 }
+                returnedAt: { type: string, format: date-time }
+              additionalProperties: false
+        revisionOf:
+          oneOf:
+            - { type: 'null' }
+            - { $ref: '#/components/schemas/IpcVersionSelector' }
+        supersededBy:
+          oneOf:
+            - { type: 'null' }
+            - { $ref: '#/components/schemas/IpcVersionSelector' }
+        ownerInstruction:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [recordType, recordId, businessVersion, issuedAt]
+              properties:
+                recordType: { const: ipc-owner-instruction }
+                recordId: { type: string, format: uuid }
+                businessVersion: { type: integer, minimum: 1 }
+                issuedAt: { type: string, format: date-time }
+              additionalProperties: false
+      additionalProperties: false
+    ContractorIpcQsLineDecision:
+      type: object
+      required: [claimLineId, unit, claimedQuantity, certifiedQuantity, measuredQuantity, reductionReason]
+      properties:
+        claimLineId: { type: string, format: uuid }
+        unit: { type: string, minLength: 1, maxLength: 32 }
+        claimedQuantity: { type: string, pattern: '^(?:0|[1-9][0-9]{0,20})(?:\.[0-9]{1,9})?$' }
+        certifiedQuantity: { type: string, pattern: '^(?:0|[1-9][0-9]{0,20})(?:\.[0-9]{1,9})?$' }
+        measuredQuantity:
+          oneOf:
+            - { type: 'null' }
+            - { type: string, pattern: '^(?:0|[1-9][0-9]{0,20})(?:\.[0-9]{1,9})?$' }
+        reductionReason:
+          oneOf:
+            - { type: 'null' }
+            - { type: string, minLength: 1, maxLength: 4000 }
+      additionalProperties: false
     BusinessVersion:
       type: object
       required: [recordType, recordId, businessVersion]
@@ -565,7 +2129,7 @@ components:
         commandId: { type: string, format: uuid }
         commandType: { type: string, enum: [ipc.submit, ipc.qs-certify, ipc.re-certify, ipc.owner-approve, ipc.payment-record, ipc.receipt-confirm, final-account.agree] }
         target: { $ref: '#/components/schemas/BusinessVersion' }
-        expectedConcurrencyVersion: { type: integer, minimum: 1 }
+        expectedConcurrencyVersion: { type: integer, minimum: 1, description: Exact immutable IPC record version, independent of the target businessVersion. }
         businessVersion: { $ref: '#/components/schemas/BusinessVersion' }
         evidenceFileVersionIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
         irVersion: { $ref: '#/components/schemas/BusinessVersion' }
@@ -575,9 +2139,29 @@ components:
         unit: { type: string, minLength: 1 }
         claimedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
         qsQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+        lineDecisions:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [claimLineId, certifiedQuantity]
+            properties:
+              claimLineId: { type: string, format: uuid }
+              certifiedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+              measuredQuantity: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/DecimalQuantity' }] }
+              reductionReason: { type: string, minLength: 1, maxLength: 4000 }
+            additionalProperties: false
         reductionReason: { type: string, minLength: 1 }
         verifiedTransferId: { type: string, format: uuid }
         verifiedPaymentEventId: { type: string, format: uuid }
+        transferReference: { type: string, minLength: 3, maxLength: 128 }
+        amountMinor: { type: integer, minimum: 1 }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        transferredAt: { type: string, format: date-time }
+        approvedPayableMinor: { type: integer, minimum: 1 }
+        approvedPayableCurrency: { type: string, pattern: '^[A-Z]{3}$' }
+        approvedPayableEvidenceFileVersionId: { type: string, format: uuid }
         retryKey: { type: string, pattern: '^[A-Za-z][A-Za-z0-9._:-]{2,127}$' }
       additionalProperties: false
     IpcSubmissionCommandSchema:
@@ -597,9 +2181,17 @@ components:
             claimedQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
             evidenceFileVersionIds: { type: array, minItems: 2, uniqueItems: true, items: { type: string, format: uuid } }
             qsQuantity: false
+            lineDecisions: false
             reductionReason: false
             verifiedTransferId: false
             verifiedPaymentEventId: false
+            transferReference: false
+            amountMinor: false
+            currency: false
+            transferredAt: false
+            approvedPayableMinor: false
+            approvedPayableCurrency: false
+            approvedPayableEvidenceFileVersionId: false
     QsCertificationCommandSchema:
       allOf:
         - $ref: '#/components/schemas/PhaseCommand'
@@ -617,9 +2209,17 @@ components:
             unit: false
             claimedQuantity: false
             qsQuantity: { $ref: '#/components/schemas/DecimalQuantity' }
+            lineDecisions: { $ref: '#/components/schemas/IpcClaimQsLineDecisions' }
             reductionReason: { type: string, minLength: 1 }
             verifiedTransferId: false
             verifiedPaymentEventId: false
+            transferReference: false
+            amountMinor: false
+            currency: false
+            transferredAt: false
+            approvedPayableMinor: false
+            approvedPayableCurrency: false
+            approvedPayableEvidenceFileVersionId: false
     ReCertificationCommandSchema:
       allOf:
         - $ref: '#/components/schemas/PhaseCommand'
@@ -637,9 +2237,22 @@ components:
             unit: false
             claimedQuantity: false
             qsQuantity: false
+            lineDecisions: false
             reductionReason: false
             verifiedTransferId: false
             verifiedPaymentEventId: false
+            transferReference: false
+            amountMinor: false
+            currency: false
+            transferredAt: false
+            approvedPayableMinor: false
+            approvedPayableCurrency: false
+            approvedPayableEvidenceFileVersionId: false
+    IpcClaimQsLineDecisions:
+      type: array
+      minItems: 1
+      maxItems: 100
+      items: { $ref: '#/components/schemas/IpcClaimQsLineDecision' }
     OwnerApprovalCommandSchema:
       allOf:
         - $ref: '#/components/schemas/PhaseCommand'
@@ -649,6 +2262,9 @@ components:
             commandType: { const: ipc.owner-approve }
             businessVersion: { $ref: '#/components/schemas/IpcVersionSelector' }
             evidenceFileVersionIds: { type: array, maxItems: 0 }
+            approvedPayableMinor: { type: integer, minimum: 1 }
+            approvedPayableCurrency: { type: string, pattern: '^[A-Z]{3}$' }
+            approvedPayableEvidenceFileVersionId: { type: string, format: uuid }
             irVersion: false
             operativeDecisionRef: false
             acceptedQuantityRef: false
@@ -656,15 +2272,27 @@ components:
             unit: false
             claimedQuantity: false
             qsQuantity: false
+            lineDecisions: false
             reductionReason: false
             verifiedTransferId: false
             verifiedPaymentEventId: false
+            transferReference: false
+            amountMinor: false
+            currency: false
+            transferredAt: false
             target: { $ref: '#/components/schemas/IpcVersionSelector' }
+      oneOf:
+        - not:
+            anyOf:
+              - required: [approvedPayableMinor]
+              - required: [approvedPayableCurrency]
+              - required: [approvedPayableEvidenceFileVersionId]
+        - required: [approvedPayableMinor, approvedPayableCurrency, approvedPayableEvidenceFileVersionId]
     VerifiedPaymentCommandSchema:
       allOf:
         - $ref: '#/components/schemas/PhaseCommand'
         - type: object
-          required: [commandType, target, evidenceFileVersionIds, verifiedTransferId]
+          required: [commandType, target, evidenceFileVersionIds, verifiedTransferId, transferReference, amountMinor, currency, transferredAt]
           properties:
             commandType: { const: ipc.payment-record }
             target: { $ref: '#/components/schemas/IpcVersionSelector' }
@@ -677,9 +2305,17 @@ components:
             unit: false
             claimedQuantity: false
             qsQuantity: false
+            lineDecisions: false
             reductionReason: false
+            transferReference: { type: string, minLength: 3, maxLength: 128 }
+            amountMinor: { type: integer, minimum: 1 }
+            currency: { type: string, pattern: '^[A-Z]{3}$' }
+            transferredAt: { type: string, format: date-time }
             verifiedTransferId: { type: string, format: uuid }
             verifiedPaymentEventId: false
+            approvedPayableMinor: false
+            approvedPayableCurrency: false
+            approvedPayableEvidenceFileVersionId: false
     ReceiptConfirmationCommandSchema:
       allOf:
         - $ref: '#/components/schemas/PhaseCommand'
@@ -697,9 +2333,17 @@ components:
             unit: false
             claimedQuantity: false
             qsQuantity: false
+            lineDecisions: false
             reductionReason: false
             verifiedTransferId: false
             verifiedPaymentEventId: { type: string, format: uuid }
+            transferReference: false
+            amountMinor: false
+            currency: false
+            transferredAt: false
+            approvedPayableMinor: false
+            approvedPayableCurrency: false
+            approvedPayableEvidenceFileVersionId: false
     FinalAgreementCommandSchema:
       allOf:
         - $ref: '#/components/schemas/PhaseCommand'
@@ -719,6 +2363,13 @@ components:
             reductionReason: false
             verifiedTransferId: false
             verifiedPaymentEventId: false
+            transferReference: false
+            amountMinor: false
+            currency: false
+            transferredAt: false
+            approvedPayableMinor: false
+            approvedPayableCurrency: false
+            approvedPayableEvidenceFileVersionId: false
             target: { $ref: '#/components/schemas/FinalAccountVersionSelector' }
     PhaseCommandResult:
       type: object
@@ -779,9 +2430,9 @@ components:
     ReCertificationCommand:
       value: { command: { commandId: '28000000-0000-0000-0000-000000000001', commandType: ipc.re-certify, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: [], retryKey: 'retry.re.certify.001' } }
     OwnerApprovalCommand:
-      value: { command: { commandId: '28000000-0000-0000-0000-000000000082', commandType: ipc.owner-approve, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: [], retryKey: 'owner.instruction.001' } }
+      value: { command: { commandId: '28000000-0000-0000-0000-000000000082', commandType: ipc.owner-approve, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: [], approvedPayableMinor: 10000, approvedPayableCurrency: EGP, approvedPayableEvidenceFileVersionId: '24000000-0000-0000-0000-000000000007', retryKey: 'owner.instruction.001' } }
     VerifiedInstallmentCommand:
-      value: { command: { commandId: '28000000-0000-0000-0000-000000000002', commandType: ipc.payment-record, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: ['24000000-0000-0000-0000-000000000004'], verifiedTransferId: '32000000-0000-0000-0000-000000000001', retryKey: 'payment.40' } }
+      value: { command: { commandId: '28000000-0000-0000-0000-000000000002', commandType: ipc.payment-record, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: ['24000000-0000-0000-0000-000000000004'], verifiedTransferId: '32000000-0000-0000-0000-000000000001', transferReference: 'transfer.40', amountMinor: 4000, currency: EGP, transferredAt: '2026-10-23T11:01:00+03:00', retryKey: 'payment.40' } }
     ReceiptConfirmationCommand:
       value: { command: { commandId: '28000000-0000-0000-0000-000000000087', commandType: ipc.receipt-confirm, target: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, expectedConcurrencyVersion: 4, businessVersion: { recordType: ipc-version, recordId: '23000000-0000-0000-0000-000000000001', businessVersion: 2 }, evidenceFileVersionIds: [], verifiedPaymentEventId: '26000000-0000-0000-0000-000000000002', retryKey: 'receipt.partial.001' } }
     FinalAgreementCommand:

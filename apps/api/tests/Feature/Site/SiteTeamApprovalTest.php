@@ -7,6 +7,7 @@ use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\Projects\Models\Project;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -78,6 +79,26 @@ final class SiteTeamApprovalTest extends TestCase
         $this->grant(self::CONTRACTOR_ACCOUNT, self::CONTRACTOR, 'contractor-site-manager', ['site.team.change.request', 'site.team.member.commence']);
         $this->grant(self::CONSULTANT_ACCOUNT, self::CONSULTANT, 'execution-site-engineer', ['site.team.change.review']);
         Passport::actingAs($this->contractor);
+    }
+
+    public function test_commencement_rechecks_the_login_account_mapping_inside_the_transaction(): void
+    {
+        $this->mock(CustomerAccountLoginIdentityRepository::class)
+            ->shouldReceive('findCustomerAccountIdForUser')
+            ->times(3)
+            ->with((int) $this->contractor->getAuthIdentifier())
+            ->andReturn(self::CONTRACTOR_ACCOUNT, self::CONTRACTOR_ACCOUNT, null);
+
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-members/'.self::MEMBER.'/commands:commence', [
+            'member_id' => self::MEMBER,
+            'team_version' => 1,
+            'approval_id' => (string) Str::uuid(),
+            'approval_version' => 1,
+        ], ['Idempotency-Key' => 'team-commence-remapped-account-001'])->assertNotFound();
+
+        $this->assertDatabaseCount('site_team_member_commencements', 0);
+        $this->assertDatabaseCount('site_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
     }
 
     public function test_cv_upload_is_pinned_and_replayed_with_site_audit_and_outbox(): void
@@ -152,10 +173,20 @@ final class SiteTeamApprovalTest extends TestCase
         $this->postJson($path, $input, ['Idempotency-Key' => $commandId])
             ->assertOk()
             ->assertJsonPath('data.change_id', $changeId);
+        self::assertSame(1, DB::table('site_team_change_requests')->where('id', $changeId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.team.change.request')->where('record_id', $changeId)->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'site.team-change')->where('aggregate_id', $changeId)->count());
 
         $this->postJson($path, array_replace($input, ['reason' => 'Different synthetic payload.']), ['Idempotency-Key' => $commandId])
             ->assertConflict()
             ->assertJsonPath('error.code', 'IDEMPOTENCY_CONFLICT');
+
+        $grant = DB::table('scoped_access_grants')->where('customer_account_id', self::CONTRACTOR_ACCOUNT)->where('role_id', 'contractor-site-manager')->first();
+        self::assertNotNull($grant);
+        DB::table('scoped_access_grants')->where('id', $grant->id)->update([
+            'scope_kind' => 'company', 'scope_company_id' => self::OWNER, 'scope_project_id' => null, 'scope_contract_id' => null,
+        ]);
+        $this->postJson($path, $input, ['Idempotency-Key' => $commandId])->assertNotFound();
 
         $this->assertDatabaseCount('site_team_change_requests', 1);
         $this->assertDatabaseCount('site_audits', 2);
@@ -170,12 +201,39 @@ final class SiteTeamApprovalTest extends TestCase
 
         $response = $this->get('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes/'.$changeId.'/cv')
             ->assertOk()
-            ->assertHeader('X-Content-Type-Options', 'nosniff');
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Content-Length', (string) strlen('Synthetic Site CV bytes.'));
         self::assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
         $this->assertDatabaseHas('site_audits', ['action' => 'site.team.cv.download.started', 'record_id' => $changeId]);
 
         Passport::actingAs($this->contractor);
         $this->get('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes/'.$changeId.'/cv')->assertNotFound();
+
+        $foreignCompanyId = 'b1000000-0000-4000-8000-000000000099';
+        $foreignAccountId = 'b1000000-0000-4000-8000-000000000099';
+        $foreignUser = User::factory()->create();
+        Company::query()->create(['id' => $foreignCompanyId, 'label' => 'Synthetic Rival Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $foreignAccountId, 'company_id' => $foreignCompanyId, 'label' => 'Synthetic Rival Reviewer', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $foreignAccountId, 'user_id' => $foreignUser->id]);
+        DB::table('execution_appointments')->insert(['id' => (string) Str::uuid(), 'project_id' => self::PROJECT, 'contract_id' => self::CONTRACT, 'company_id' => $foreignCompanyId, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(), 'status' => 'active', 'record_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        ScopedAccessGrant::query()->create([
+            'id' => (string) Str::uuid(), 'customer_account_id' => $foreignAccountId, 'company_id' => $foreignCompanyId,
+            'role_id' => 'execution-site-engineer', 'permission_ids' => ['site.team.change.review'], 'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['Active']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT, 'scope_tender_id' => null, 'scope_contract_id' => self::CONTRACT,
+            'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(), 'grantor_customer_account_id' => $foreignAccountId,
+            'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+        Passport::actingAs($foreignUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes/'.$changeId.'/cv')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'TEAM_CV_NOT_FOUND');
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.team.cv.download.started')->where('record_id', $changeId)->count());
+
+        DB::table('contracts')->where('id', self::CONTRACT)->update(['site_activation' => 'Unavailable']);
+        Passport::actingAs($this->consultant);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-changes/'.$changeId.'/cv')->assertNotFound();
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.team.cv.download.started')->where('record_id', $changeId)->count());
     }
 
     public function test_a_person_team_version_cannot_receive_a_second_cv_version_one(): void
@@ -262,9 +320,20 @@ final class SiteTeamApprovalTest extends TestCase
         $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-members/'.self::MEMBER.'/commands:commence', $stale, ['Idempotency-Key' => 'team-start-stale-version-001'])->assertUnprocessable();
         $this->assertDatabaseCount('site_team_member_commencements', 0);
         $commence['approval_id'] = $approvalId;
-        $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-members/'.self::MEMBER.'/commands:commence', $commence, ['Idempotency-Key' => 'team-start-approved-001'])->assertCreated()
+        $response = $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-members/'.self::MEMBER.'/commands:commence', $commence, ['Idempotency-Key' => 'team-start-approved-001'])->assertCreated()
             ->assertJsonPath('data.approval_id', $approvalId)->assertJsonPath('data.team_version', 1);
         $this->assertDatabaseHas('site_team_member_commencements', ['contract_id' => self::CONTRACT, 'member_id' => self::MEMBER, 'team_version' => 1, 'approval_id' => $approvalId, 'approval_version' => 1]);
+        $commencementId = $response->json('data.commencement_id');
+        $auditCount = DB::table('site_audits')->where('action', 'site.team.member.commence')->where('record_id', self::MEMBER)->count();
+        $outboxCount = DB::table('outbox_messages')->where('aggregate_type', 'site.team-member-commencement')->where('scope_project_id', self::PROJECT)->count();
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-members/'.self::MEMBER.'/commands:commence', $commence, ['Idempotency-Key' => 'team-start-approved-001'])
+            ->assertOk()
+            ->assertJsonPath('data.commencement_id', $commencementId)
+            ->assertJsonPath('data.approval_id', $approvalId)
+            ->assertJsonPath('data.team_version', 1);
+        $this->assertDatabaseCount('site_team_member_commencements', 1);
+        self::assertSame($auditCount, DB::table('site_audits')->where('action', 'site.team.member.commence')->where('record_id', self::MEMBER)->count());
+        self::assertSame($outboxCount, DB::table('outbox_messages')->where('aggregate_type', 'site.team-member-commencement')->where('scope_project_id', self::PROJECT)->count());
     }
 
     public function test_replacement_request_must_target_a_current_contract_team_member(): void

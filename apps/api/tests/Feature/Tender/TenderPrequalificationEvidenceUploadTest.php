@@ -107,7 +107,18 @@ final class TenderPrequalificationEvidenceUploadTest extends TestCase
             'bid_bond_required' => false,
             'bid_bond_requirement_text' => null,
             'required_evidence_kinds' => json_encode(['companyRegistration', 'projectHistory', 'employeeCount', 'equipment', 'financialStatements', 'solvencyLetter'], JSON_THROW_ON_ERROR),
-            'required_evidence_formats' => json_encode(['companyRegistration' => ['application/pdf']], JSON_THROW_ON_ERROR),
+            'required_evidence_formats' => json_encode([
+                'companyRegistration' => ['application/pdf'],
+                'projectHistory' => ['application/pdf'],
+            ], JSON_THROW_ON_ERROR),
+            'required_evidence_expiry' => json_encode([
+                'companyRegistration' => true,
+                'projectHistory' => false,
+                'employeeCount' => false,
+                'equipment' => false,
+                'financialStatements' => false,
+                'solvencyLetter' => false,
+            ], JSON_THROW_ON_ERROR),
             'configured_by_customer_account_id' => '66000000-0000-0000-0000-000000000001',
             'created_at' => now(),
         ]);
@@ -205,6 +216,64 @@ final class TenderPrequalificationEvidenceUploadTest extends TestCase
         self::assertSame([], Storage::disk('local')->allFiles('controlled-evidence/originals'));
     }
 
+    public function test_upload_denies_and_cleans_staged_file_if_login_identity_disappears_inside_transaction(): void
+    {
+        Passport::actingAs($this->contractor);
+        $mappingRemoved = false;
+
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved): void {
+            if ($mappingRemoved || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_account_login_identities')) {
+                return;
+            }
+
+            $mappingRemoved = true;
+            DB::table('customer_account_login_identities')->where('customer_account_id', self::CONTRACTOR_ACCOUNT_ID)->delete();
+        });
+
+        $this->post($this->uploadUrl(), $this->payload('companyRegistration'), ['Idempotency-Key' => 'prequal-upload-identity-loss'])
+            ->assertForbidden();
+
+        self::assertTrue($mappingRemoved, 'The upload must re-check the Contractor identity inside its storage transaction.');
+        $this->assertDatabaseCount('controlled_file_versions', 0);
+        $this->assertDatabaseCount('controlled_file_upload_receipts', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+        self::assertSame([], Storage::disk('local')->allFiles('controlled-evidence/originals'));
+    }
+
+    public function test_upload_enforces_the_package_expiry_requirement_without_creating_invalid_evidence(): void
+    {
+        Passport::actingAs($this->contractor);
+        $this->post($this->uploadUrl(), [
+            'evidence_kind' => 'companyRegistration',
+            'file' => UploadedFile::fake()->create('registration-without-expiry.pdf', 32, 'application/pdf'),
+        ], ['Idempotency-Key' => 'prequal-upload-expiry-required'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'EVIDENCE_EXPIRY_REQUIRED');
+        $this->post($this->uploadUrl(), [
+            'evidence_kind' => 'companyRegistration',
+            'expires_at' => now()->subDay()->toDateString(),
+            'file' => UploadedFile::fake()->create('expired.pdf', 32, 'application/pdf'),
+        ], ['Idempotency-Key' => 'prequal-upload-expired'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'EVIDENCE_EXPIRED');
+        $this->post($this->uploadUrl(), [
+            'evidence_kind' => 'projectHistory',
+            'expires_at' => now()->subDay()->toDateString(),
+            'file' => UploadedFile::fake()->create('expired-project-history.pdf', 32, 'application/pdf'),
+        ], ['Idempotency-Key' => 'prequal-upload-optional-expiry-past'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'EVIDENCE_EXPIRED');
+
+        $this->post($this->uploadUrl(), $this->payload('projectHistory'), ['Idempotency-Key' => 'prequal-upload-expiry-optional'])
+            ->assertCreated();
+        $this->assertDatabaseCount('controlled_file_versions', 1);
+        $this->assertDatabaseHas('controlled_file_versions', [
+            'evidence_kind' => 'projectHistory',
+            'expires_at' => null,
+        ]);
+    }
+
     public function test_reusing_an_upload_idempotency_key_with_different_evidence_conflicts(): void
     {
         Passport::actingAs($this->contractor);
@@ -212,7 +281,11 @@ final class TenderPrequalificationEvidenceUploadTest extends TestCase
         $headers = ['Idempotency-Key' => 'prequal-upload-conflict-01'];
 
         $this->post($url, $this->payload('companyRegistration'), $headers)->assertCreated();
-        $this->post($url, ['evidence_kind' => 'companyRegistration', 'file' => UploadedFile::fake()->create('different.pdf', 32, 'application/pdf')], $headers)
+        $this->post($url, [
+            'evidence_kind' => 'companyRegistration',
+            'expires_at' => now()->addYear()->toDateString(),
+            'file' => UploadedFile::fake()->create('different.pdf', 32, 'application/pdf'),
+        ], $headers)
             ->assertConflict()
             ->assertJsonPath('error.code', 'IDEMPOTENCY_CONFLICT');
 
@@ -227,9 +300,14 @@ final class TenderPrequalificationEvidenceUploadTest extends TestCase
         return '/api/v1/tenders/'.($tenderId ?? self::TENDER_ID).'/registrations/'.($registrationId ?? self::REGISTRATION_ID).'/commands:upload-prequalification-evidence';
     }
 
-    /** @return array{evidence_kind:string,file:UploadedFile} */
+    /** @return array{evidence_kind:string,file:UploadedFile,expires_at?:string} */
     private function payload(string $kind): array
     {
-        return ['evidence_kind' => $kind, 'file' => UploadedFile::fake()->create('evidence.pdf', 32, 'application/pdf')];
+        $payload = ['evidence_kind' => $kind, 'file' => UploadedFile::fake()->create('evidence.pdf', 32, 'application/pdf')];
+        if ($kind === 'companyRegistration') {
+            $payload['expires_at'] = now()->addYear()->toDateString();
+        }
+
+        return $payload;
     }
 }

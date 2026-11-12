@@ -35,7 +35,13 @@ final readonly class ConfigureTenderEvaluation
             return ['status' => 'invalid-configuration'];
         }
 
-        return DB::transaction(function () use ($actor, $tenderId, $input, $criteria, $committeeIds, $approverIds): array {
+        return DB::transaction(function () use ($user, $actor, $tenderId, $input, $criteria, $committeeIds, $approverIds): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
+                return ['status' => 'denied'];
+            }
+            $actor = $currentActor;
+
             $package = $this->evaluations->packageForUpdate($tenderId);
             if ($package === null || $package['state'] !== 'published' || $package['owner_company_id'] !== $actor->company_id) {
                 return ['status' => 'inaccessible'];
@@ -86,11 +92,13 @@ final readonly class ConfigureTenderEvaluation
             return null;
         }
         $ids = [];
+        $totalWeight = 0.0;
         foreach ($criteria as $criterion) {
-            if (array_diff(array_keys($criterion), ['criterion_id', 'category', 'label', 'weight', 'minimum_score', 'maximum_score', 'evidence_required']) !== []
+            if (array_diff(array_keys($criterion), ['criterion_id', 'category', 'label', 'label_ar', 'weight', 'minimum_score', 'maximum_score', 'evidence_required']) !== []
                 || ! is_string($criterion['criterion_id'] ?? null) || trim($criterion['criterion_id']) === '' || in_array($criterion['criterion_id'], $ids, true)
                 || ($criterion['category'] ?? null) !== 'technical'
                 || ! is_string($criterion['label'] ?? null) || trim($criterion['label']) === ''
+                || (isset($criterion['label_ar']) && (! is_string($criterion['label_ar']) || trim($criterion['label_ar']) === ''))
                 || ! is_numeric($criterion['weight'] ?? null) || (float) $criterion['weight'] < 0 || (float) $criterion['weight'] > 100
                 || ! is_numeric($criterion['minimum_score'] ?? null) || ! is_numeric($criterion['maximum_score'] ?? null)
                 || (float) $criterion['minimum_score'] >= (float) $criterion['maximum_score']
@@ -98,9 +106,10 @@ final readonly class ConfigureTenderEvaluation
                 return null;
             }
             $ids[] = $criterion['criterion_id'];
+            $totalWeight += (float) $criterion['weight'];
         }
 
-        return $criteria;
+        return $totalWeight > 0 ? $criteria : null;
     }
 
     /**

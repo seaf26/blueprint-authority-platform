@@ -19,14 +19,19 @@ final class ReadTenderOpeningWorkspaceController extends Controller
         $result = $service->execute($user, $tenderId);
 
         return match ($result['status']) {
-            'ready' => response()->json(['data' => $result['data']]),
+            'ready' => $this->privateResponse(response()->json(['data' => $result['data']])),
             'inaccessible' => $this->error('TENDER_NOT_FOUND', 404),
             default => $this->error('FORBIDDEN', 403),
         };
     }
 
+    private function privateResponse(JsonResponse $response): JsonResponse
+    {
+        return $response->header('Cache-Control', 'private, no-store');
+    }
+
     private function error(string $code, int $status): JsonResponse
     {
-        return response()->json(['error' => ['code' => $code, 'retryable' => false]], $status);
+        return $this->privateResponse(response()->json(['error' => ['code' => $code, 'retryable' => false]], $status));
     }
 }

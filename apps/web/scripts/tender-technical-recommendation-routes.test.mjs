@@ -1,39 +1,52 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import test from "node:test";
 
-const create = new URL("../src/app/api/tenders/[tenderId]/technical-recommendation/route.ts", import.meta.url);
-const decision = new URL(
+const createRoute = new URL("../src/app/api/tenders/[tenderId]/technical-recommendation/route.ts", import.meta.url);
+const decisionRoute = new URL(
   "../src/app/api/tenders/[tenderId]/technical-recommendation/[recommendationId]/decision/route.ts",
   import.meta.url,
 );
-const workflow = new URL(
-  "../../api/app/Modules/Tender/Services/TenderTechnicalRecommendationWorkflow.php",
+const recommendationWorkspace = new URL(
+  "../src/app/(main)/dashboard/tenders/[tenderId]/evaluation/recommendation/technical-recommendation-workspace.tsx",
   import.meta.url,
 );
+const technicalWorkspace = new URL(
+  "../src/app/(main)/dashboard/tenders/[tenderId]/evaluation/technical/technical-review-workspace.tsx",
+  import.meta.url,
+);
+const legacyPage = new URL(
+  "../src/app/(main)/dashboard/tenders/[tenderId]/evaluation/recommendation/page.tsx",
+  import.meta.url,
+);
+const bff = new URL("../src/server/auth/bff.ts", import.meta.url);
+const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
+const apiRoutes = new URL("../../api/routes/api.php", import.meta.url);
+const routeInventory = new URL("../../../contracts/fixtures/api-route-inventory.fixture.json", import.meta.url);
 
-test("technical recommendation writes require trusted origin, CSRF, exact references, and idempotency", async () => {
-  const createSource = await readFile(create, "utf8");
-  const decisionSource = await readFile(decision, "utf8");
-  for (const source of [createSource, decisionSource]) {
-    assert.match(source, /requestHasTrustedOrigin\(request\)\s*\|\|\s*!requestHasValidCsrf\(request\)/);
-    assert.match(source, /request\.headers\.get\("Idempotency-Key"\)/);
-    assert.match(source, /package_version/);
-    assert.match(source, /configuration_version/);
-    assert.doesNotMatch(source, /financial_envelope_id|total_price|award_value/);
+test("deferred Tender recommendation has no same-origin read or command routes", async () => {
+  for (const route of [createRoute, decisionRoute]) {
+    await assert.rejects(access(route), { code: "ENOENT" });
   }
-  assert.match(createSource, /assessment_id/);
-  assert.match(createSource, /preferred.*alternative.*clarification_required/s);
-  assert.match(decisionSource, /approved.*returned.*rejected/s);
+  assert.doesNotMatch(await readFile(bff, "utf8"), /tenderTechnicalRecommendation|technical-recommendations/);
+  assert.doesNotMatch(await readFile(apiRoutes, "utf8"), /tender[-_]technical[-_]recommendation|technical-recommendations/);
+  const inventory = JSON.parse(await readFile(routeInventory, "utf8"));
+  assert.equal(inventory.routes.some((route) => /tender[-_]technical[-_]recommendation|technical-recommendations/.test(route.uri + route.name)), false);
 });
 
-test("recommendation decision is a separate action with no Tender award side effect", async () => {
-  const source = await readFile(decision, "utf8");
-  const serviceSource = await readFile(workflow, "utf8");
-  assert.match(source, /decideTenderTechnicalRecommendation\(handle/);
-  assert.match(serviceSource, /'award_created'\s*=>\s*false/);
-  assert.doesNotMatch(
-    serviceSource,
-    /CreateAward|CreateLoa|openFinancial|decryptEnvelope|total_price|financial_envelope_id/,
-  );
+test("technical review does not link to an actionable recommendation workspace", async () => {
+  const source = await readFile(technicalWorkspace, "utf8");
+  assert.doesNotMatch(source, /evaluation\/recommendation/);
+  await assert.rejects(access(recommendationWorkspace), { code: "ENOENT" });
+  const legacySource = await readFile(legacyPage, "utf8");
+  assert.match(legacySource, /recommendationDeferred/);
+  assert.doesNotMatch(legacySource, /tenderTechnicalRecommendation|TechnicalRecommendationWorkspace|fetch\(/);
+});
+
+test("deferred recommendation metadata does not promise an unavailable award workflow", async () => {
+  const source = await readFile(locale, "utf8");
+  assert.match(source, /recommendationPageDescription:\s*\n\s*"Committee recommendation, approval, award, LOA, and Tender-to-Contracts handoff are unavailable in this phase\."/);
+  assert.match(source, /recommendationPageDescription:\s*\n\s*"توصية اللجنة والاعتماد والترسية وخطاب الترسية وتسليمها إلى العقود غير متاحة في هذه المرحلة\."/);
+  assert.doesNotMatch(source, /recommendationPageDescription: "Prepare and review the Tender committee recommendation\."/);
+  assert.doesNotMatch(source, /recommendationPageDescription: "إعداد توصية اللجنة ومراجعة قرار الاعتماد\."/);
 });

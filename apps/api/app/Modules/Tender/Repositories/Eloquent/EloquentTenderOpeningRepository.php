@@ -15,7 +15,20 @@ final readonly class EloquentTenderOpeningRepository implements TenderOpeningRep
             ->where('p.id', $tenderId)->lockForUpdate()
             ->first(['p.id', 'p.project_id', 'p.owner_company_id', 'p.state', 'p.business_version', 'c.bid_deadline', 'c.opening_at']);
 
-        return $row === null ? null : (array) $row;
+        if ($row === null) {
+            return null;
+        }
+
+        // Deadline extension commands lock the package before appending their immutable version.
+        // Read the version head under that same package lock so opening configuration uses the
+        // single effective cutoff observed by bid submission and status projections.
+        $extendedDeadline = DB::table('tender_bid_deadline_versions')
+            ->where('tender_package_id', $tenderId)
+            ->orderByDesc('business_version')
+            ->lockForUpdate()
+            ->value('deadline_at');
+
+        return [...(array) $row, 'bid_deadline' => $extendedDeadline ?? $row->bid_deadline];
     }
 
     public function configurationForCommandForUpdate(string $commandId): ?array

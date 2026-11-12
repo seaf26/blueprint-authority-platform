@@ -7,15 +7,296 @@ use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
+use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
+use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
+use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
+use App\Modules\Site\DTOs\SiteAcceptedQuantityForPayment;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\UploadedFile;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
+use Tests\Support\SeedsCompanyOperationalSubscription;
 
 final class CertifyIpcQuantityTest extends TestCase
 {
-    use DatabaseMigrations;
+    use RefreshDatabase;
+    use SeedsCompanyOperationalSubscription;
+
+    public function test_contractor_claim_history_read_fixture_excludes_another_company_under_the_same_contract(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        $otherCompanyId = 'a1000000-0000-0000-0000-000000000004';
+        $otherAccountId = 'a5000000-0000-0000-0000-000000000007';
+        $otherClaimId = 'a4000000-0000-0000-0000-000000000099';
+
+        Company::query()->create([
+            'id' => $otherCompanyId,
+            'label' => 'Synthetic other bidder',
+            'company_types' => ['Contractor'],
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccount::query()->create([
+            'id' => $otherAccountId,
+            'company_id' => $otherCompanyId,
+            'label' => 'Synthetic other bidder account',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        DB::table('payment_ipc_claims')->insert([
+            'id' => $otherClaimId,
+            'project_id' => 'a2000000-0000-0000-0000-000000000001',
+            'contract_id' => $context['contractId'],
+            'contract_business_version' => 1,
+            'contractor_company_id' => $otherCompanyId,
+            'submitted_by_customer_account_id' => $otherAccountId,
+            'state' => 'submitted',
+            'business_version' => 1,
+            'submitted_at' => now()->addSecond(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('payment_ipc_claim_lines')->insert([
+            'id' => 'aa000000-0000-0000-0000-000000000099',
+            'claim_id' => $otherClaimId,
+            'site_accepted_quantity_id' => 'ab000000-0000-0000-0000-000000000099',
+            'site_quantity_business_version' => 1,
+            'site_grade_decision_id' => 'ac000000-0000-0000-0000-000000000099',
+            'site_grade' => 'A',
+            'site_inspection_request_id' => 'ad000000-0000-0000-0000-000000000099',
+            'contract_work_item_id' => 'ae000000-0000-0000-0000-000000000001',
+            'contract_business_version' => 1,
+            'accepted_quantity' => '2.000000000',
+            'claimed_quantity' => '2.000000000',
+            'unit' => 'm3',
+            'condition_snapshot' => null,
+            'evidence_refs' => json_encode([], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        Passport::actingAs($context['contractorUser']);
+        $response = $this->getJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/contractor-history')->assertOk();
+
+        self::assertSame(
+            [$context['claimId']],
+            array_map(static fn (array $item): string => $item['claimRef']['recordId'], $response->json('data.items')),
+        );
+        self::assertStringNotContainsString($otherClaimId, $response->getContent());
+        self::assertStringNotContainsString('paymentStatus', $response->getContent());
+        self::assertStringNotContainsString('bankEvidence', $response->getContent());
+    }
+
+    public function test_re_can_return_to_qs_with_immutable_comments_then_contractor_submits_a_linked_revision_for_review_again(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        Passport::actingAs($context['qsUser']);
+        $this->postJson($this->commandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '9.000000000',
+        ], ['Idempotency-Key' => 're-return-qs-certify-001'])->assertCreated();
+
+        Passport::actingAs($context['reUser']);
+        $returnBody = [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'comments' => 'Please reconcile the measured quantity with the submitted site record.',
+        ];
+        $returnReceipt = $this->postJson($this->reReturnPath($context), $returnBody, ['Idempotency-Key' => 're-return-to-qs-001'])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'returned-to-qs')
+            ->assertJsonPath('data.comments', $returnBody['comments'])
+            ->assertJsonPath('data.target.businessVersion', 1)
+            ->assertJsonStructure(['data' => ['reference' => ['recordId'], 'qsDecisionId', 'returnedAt', 'eventId']]);
+        $this->postJson($this->reReturnPath($context), $returnBody, ['Idempotency-Key' => 're-return-to-qs-001'])
+            ->assertOk()->assertJsonPath('data.outcome', 'historical-result')
+            ->assertJsonPath('data.reference.recordId', $returnReceipt->json('data.reference.recordId'))
+            ->assertJsonPath('data.eventId', $returnReceipt->json('data.eventId'));
+
+        ScopedAccessGrant::query()->whereKey('a9000000-0000-0000-0000-000000000004')->update([
+            'status' => 'revoked', 'revoked_at' => now(), 'permission_ids' => [],
+        ]);
+        $this->postJson($this->reReturnPath($context), $returnBody, ['Idempotency-Key' => 're-return-to-qs-001'])
+            ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+        self::assertSame(1, DB::table('payment_ipc_claim_re_returns')->count());
+        self::assertSame(1, DB::table('payment_ipc_claim_re_return_commands')->count());
+        self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.re-return-to-qs')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-re-return')->count());
+        ScopedAccessGrant::query()->whereKey('a9000000-0000-0000-0000-000000000004')->update([
+            'status' => 'active', 'revoked_at' => null, 'permission_ids' => ['payments.ipc.re-certify'],
+        ]);
+
+        self::assertSame(1, DB::table('payment_ipc_claim_re_returns')->count());
+        self::assertSame(0, DB::table('payment_ipc_claim_re_certifications')->count());
+        self::assertSame(1, DB::table('payment_ipc_claim_re_return_commands')->count());
+        self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.re-return-to-qs')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-re-return')->count());
+        $this->postJson($this->reCommandPath($context), ['expectedBusinessVersion' => 1, 'expectedConcurrencyVersion' => 1], ['Idempotency-Key' => 're-return-after-return-denied'])
+            ->assertStatus(409);
+        $this->postJson($this->reReturnPath($context), [...$returnBody, 'comments' => 'Changed return comments for the same retry key.'], ['Idempotency-Key' => 're-return-to-qs-001'])
+            ->assertStatus(409);
+
+        ScopedAccessGrant::query()->create([
+            'id' => 'a9000000-0000-0000-0000-000000000007',
+            'customer_account_id' => $context['contractorAccountId'],
+            'company_id' => $context['contractorCompanyId'],
+            'role_id' => 'contractor-site-engineer',
+            'permission_ids' => ['payments.ipc.submit'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => 'a2000000-0000-0000-0000-000000000001',
+            'scope_tender_id' => null,
+            'scope_contract_id' => $context['contractId'],
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $context['contractorAccountId'],
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        $source = new SiteAcceptedQuantityForPayment(
+            'ab000000-0000-0000-0000-000000000001', 1, 'a2000000-0000-0000-0000-000000000001',
+            $context['contractId'], 1, 'ad000000-0000-0000-0000-000000000001', 1,
+            'ac000000-0000-0000-0000-000000000001', 1, 'A', 'ae000000-0000-0000-0000-000000000001',
+            '9.000000000', 'm3', null, [['fileVersionId' => 'af000000-0000-0000-0000-000000000099']],
+        );
+        $this->mock(SiteAcceptedQuantityForPaymentReader::class, function ($mock) use ($context, $source): void {
+            $mock->shouldReceive('findAcceptedQuantity')->times(4)
+                ->with($context['contractId'], 'ab000000-0000-0000-0000-000000000001', 1, true)
+                ->andReturn($source);
+        });
+
+        Passport::actingAs($context['contractorUser']);
+        $firstRevisionLines = [[
+            'acceptedQuantityId' => 'ab000000-0000-0000-0000-000000000001',
+            'acceptedQuantityBusinessVersion' => 1,
+            'claimedQuantity' => '8.000000000',
+        ]];
+        $draft = $this->putJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claim-drafts/ae000000-0000-0000-0000-000000000001', [
+            'expectedVersion' => 0,
+            'lines' => $firstRevisionLines,
+        ], ['Idempotency-Key' => 're-return-revision-draft-001'])->assertCreated();
+        $draftLink = ['draftId' => $draft->json('data.draftId'), 'draftBusinessVersion' => 1];
+        $revision = $this->postJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims', [
+            ...$draftLink,
+            'revisesClaimId' => $context['claimId'],
+            'expectedRevisionBusinessVersion' => 1,
+            'lines' => $firstRevisionLines,
+        ], ['Idempotency-Key' => 're-return-revised-claim-001'])
+            ->assertCreated()
+            ->assertJsonPath('data.reference.businessVersion', 2)
+            ->assertJsonPath('data.revisedFrom.recordId', $context['claimId'])
+            ->assertJsonPath('data.revisedFrom.businessVersion', 1);
+        $revisedClaimId = (string) $revision->json('data.reference.recordId');
+        self::assertSame($context['claimId'], DB::table('payment_ipc_claims')->where('id', $revisedClaimId)->value('revision_of_claim_id'));
+        self::assertSame(2, DB::table('payment_ipc_claims')->where('id', $revisedClaimId)->value('business_version'));
+        $this->postJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims', [
+            ...$draftLink,
+            'revisesClaimId' => $context['claimId'], 'expectedRevisionBusinessVersion' => 1,
+            'lines' => $firstRevisionLines,
+        ], ['Idempotency-Key' => 're-return-duplicate-correction-002'])->assertStatus(409);
+
+        $history = $this->getJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/contractor-history')->assertOk();
+        $historyItems = $history->json('data.items');
+        $returnedItem = collect($historyItems)->firstWhere('claimRef.recordId', $context['claimId']);
+        $revisionItem = collect($historyItems)->firstWhere('claimRef.recordId', $revisedClaimId);
+        self::assertNotNull($returnedItem);
+        self::assertNotNull($revisionItem);
+        self::assertSame('returned-to-qs', $returnedItem['stage']);
+        self::assertSame($returnBody['comments'], $returnedItem['reReturn']['comments']);
+        self::assertSame($revisedClaimId, $returnedItem['supersededBy']['recordId']);
+        self::assertSame($context['claimId'], $revisionItem['revisionOf']['recordId']);
+        self::assertSame(1, $revisionItem['revisionOf']['businessVersion']);
+
+        Passport::actingAs($context['qsUser']);
+        $this->getJson($this->queuePath($context))
+            ->assertOk()
+            ->assertJsonPath('data.0.claimId', $revisedClaimId)
+            ->assertJsonPath('data.0.businessVersion', 2)
+            ->assertJsonPath('data.0.revisionContext.previousClaimId', $context['claimId'])
+            ->assertJsonPath('data.0.revisionContext.returnComments', $returnBody['comments']);
+        $this->postJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$revisedClaimId.'/commands:qs-certify', [
+            'expectedBusinessVersion' => 2,
+            'expectedConcurrencyVersion' => 2,
+            'qsQuantity' => '8.000000000',
+        ], ['Idempotency-Key' => 're-return-revised-qs-001'])->assertCreated();
+
+        $secondReturnBody = [
+            'expectedBusinessVersion' => 2,
+            'expectedConcurrencyVersion' => 2,
+            'comments' => 'Please correct the quantity against the latest QS measurement.',
+        ];
+        $this->postJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$revisedClaimId.'/commands:return-to-qs', $secondReturnBody, ['Idempotency-Key' => 're-return-to-qs-second-001'])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'returned-to-qs')
+            ->assertJsonPath('data.target.businessVersion', 2)
+            ->assertJsonPath('data.comments', $secondReturnBody['comments']);
+
+        $secondRevisionLines = [[
+            'acceptedQuantityId' => 'ab000000-0000-0000-0000-000000000001',
+            'acceptedQuantityBusinessVersion' => 1,
+            'claimedQuantity' => '7.000000000',
+        ]];
+        $secondDraft = $this->putJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claim-drafts/ae000000-0000-0000-0000-000000000001', [
+            'expectedVersion' => 2,
+            'lines' => $secondRevisionLines,
+        ], ['Idempotency-Key' => 're-return-revision-draft-002'])->assertCreated();
+        $secondDraftLink = ['draftId' => $secondDraft->json('data.draftId'), 'draftBusinessVersion' => 3];
+        $secondRevision = $this->postJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims', [
+            ...$secondDraftLink,
+            'revisesClaimId' => $revisedClaimId,
+            'expectedRevisionBusinessVersion' => 2,
+            'lines' => $secondRevisionLines,
+        ], ['Idempotency-Key' => 're-return-second-correction-001'])
+            ->assertCreated()
+            ->assertJsonPath('data.reference.businessVersion', 3)
+            ->assertJsonPath('data.revisedFrom.recordId', $revisedClaimId)
+            ->assertJsonPath('data.revisedFrom.businessVersion', 2);
+        $secondRevisedClaimId = (string) $secondRevision->json('data.reference.recordId');
+
+        Passport::actingAs($context['qsUser']);
+        $this->getJson($this->queuePath($context))
+            ->assertOk()
+            ->assertJsonPath('data.0.claimId', $secondRevisedClaimId)
+            ->assertJsonPath('data.0.businessVersion', 3)
+            ->assertJsonPath('data.0.revisionContext.previousClaimId', $revisedClaimId)
+            ->assertJsonPath('data.0.revisionContext.returnComments', $secondReturnBody['comments']);
+        $this->postJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$secondRevisedClaimId.'/commands:qs-certify', [
+            'expectedBusinessVersion' => 3,
+            'expectedConcurrencyVersion' => 3,
+            'qsQuantity' => '7.000000000',
+        ], ['Idempotency-Key' => 're-return-second-qs-001'])->assertCreated();
+
+        Passport::actingAs($context['reUser']);
+        $this->postJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$secondRevisedClaimId.'/commands:re-certify', [
+            'expectedBusinessVersion' => 3,
+            'expectedConcurrencyVersion' => 3,
+        ], ['Idempotency-Key' => 're-return-second-re-001'])->assertCreated()->assertJsonPath('data.state', 're-certified');
+
+        Passport::actingAs($context['contractorUser']);
+        $secondHistory = $this->getJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/contractor-history')->assertOk()->json('data.items');
+        $firstReturned = collect($secondHistory)->firstWhere('claimRef.recordId', $context['claimId']);
+        $secondReturned = collect($secondHistory)->firstWhere('claimRef.recordId', $revisedClaimId);
+        $latestRevision = collect($secondHistory)->firstWhere('claimRef.recordId', $secondRevisedClaimId);
+        self::assertSame($revisedClaimId, $firstReturned['supersededBy']['recordId']);
+        self::assertSame('returned-to-qs', $secondReturned['stage']);
+        self::assertSame($secondReturnBody['comments'], $secondReturned['reReturn']['comments']);
+        self::assertSame($secondRevisedClaimId, $secondReturned['supersededBy']['recordId']);
+        self::assertSame($revisedClaimId, $latestRevision['revisionOf']['recordId']);
+        self::assertSame(2, $latestRevision['revisionOf']['businessVersion']);
+
+        self::assertSame(3, DB::table('payment_ipc_claim_qs_decisions')->count());
+        self::assertSame(1, DB::table('payment_ipc_claim_re_certifications')->count());
+        self::assertSame(2, DB::table('payment_ipc_claim_re_returns')->count());
+        self::assertSame($returnBody['comments'], DB::table('payment_ipc_claim_re_returns')->where('claim_id', $context['claimId'])->value('comments'));
+    }
 
     public function test_appointed_contract_scoped_qs_reduces_a_submitted_ipc_and_an_identical_retry_replays_it(): void
     {
@@ -27,6 +308,12 @@ final class CertifyIpcQuantityTest extends TestCase
             'expectedConcurrencyVersion' => 1,
             'qsQuantity' => '8.000000000',
             'reductionReason' => 'Site measurement supports eight units.',
+            'lineDecisions' => [[
+                'claimLineId' => 'aa000000-0000-0000-0000-000000000001',
+                'certifiedQuantity' => '8.000000000',
+                'measuredQuantity' => '8.500000000',
+                'reductionReason' => 'Site measurement supports eight units.',
+            ]],
         ];
 
         $this->postJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/commands:qs-certify', $body, ['Idempotency-Key' => 'qs-certify-reduced-001'])
@@ -34,11 +321,18 @@ final class CertifyIpcQuantityTest extends TestCase
             ->assertJsonPath('data.state', 'qs-certified')
             ->assertJsonPath('data.certifiedQuantity', '8.000000000')
             ->assertJsonPath('data.reductionReason', 'Site measurement supports eight units.')
+            ->assertJsonPath('data.lines.0.claimedQuantity', '10.000000000')
+            ->assertJsonPath('data.lines.0.certifiedQuantity', '8.000000000')
+            ->assertJsonPath('data.lines.0.measuredQuantity', '8.500000000')
+            ->assertJsonPath('data.lines.0.reductionReason', 'Site measurement supports eight units.')
             ->assertJsonMissingPath('data.amount')
             ->assertJsonMissingPath('data.paymentStatus');
 
         self::assertSame('8.000000000', DB::table('payment_ipc_claim_qs_decisions')->value('certified_quantity'));
         self::assertSame('Site measurement supports eight units.', DB::table('payment_ipc_claim_qs_decisions')->value('reduction_reason'));
+        self::assertSame('8.000000000', DB::table('payment_ipc_claim_qs_line_decisions')->value('certified_quantity'));
+        self::assertSame('8.500000000', DB::table('payment_ipc_claim_qs_line_decisions')->value('measured_quantity'));
+        self::assertSame('Site measurement supports eight units.', DB::table('payment_ipc_claim_qs_line_decisions')->value('reduction_reason'));
         self::assertSame(1, DB::table('payment_ipc_claim_qs_commands')->count());
         self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.qs-certify')->count());
         self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-claim-qs-decision')->count());
@@ -50,16 +344,195 @@ final class CertifyIpcQuantityTest extends TestCase
         self::assertEquals(['kind' => 'workflow-transition', 'transition' => 'ipc.qs-certify', 'result' => $event['source'], 'evidenceRefs' => []], $event['payload']);
         self::assertEquals(['projectId' => 'a2000000-0000-0000-0000-000000000001', 'companyId' => 'a1000000-0000-0000-0000-000000000003', 'contractId' => $context['contractId']], $event['scope']);
         self::assertSame($event['scope']['companyId'], $event['attribution']['organisationId']);
+        $decisionId = (string) DB::table('payment_ipc_claim_qs_decisions')->value('id');
 
         $this->postJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/commands:qs-certify', $body, ['Idempotency-Key' => 'qs-certify-reduced-001'])
             ->assertOk()
             ->assertJsonPath('data.outcome', 'historical-result')
+            ->assertJsonPath('data.reference.recordId', $decisionId)
             ->assertJsonPath('data.certifiedQuantity', '8.000000000');
 
+        $changedMeasurement = $body;
+        $changedMeasurement['lineDecisions'][0]['measuredQuantity'] = '8.250000000';
+        $this->postJson($this->commandPath($context), $changedMeasurement, ['Idempotency-Key' => 'qs-certify-reduced-001'])
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
+
         self::assertSame(1, DB::table('payment_ipc_claim_qs_decisions')->count());
+        self::assertSame(1, DB::table('payment_ipc_claim_qs_line_decisions')->count());
         self::assertSame(1, DB::table('payment_ipc_claim_qs_commands')->count());
         self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.qs-certify')->count());
         self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-claim-qs-decision')->count());
+    }
+
+    public function test_multi_line_reduction_requires_exact_line_positions_and_persists_each_reason(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        DB::table('payment_ipc_claim_lines')->insert([
+            'id' => 'aa000000-0000-0000-0000-000000000002',
+            'claim_id' => $context['claimId'],
+            'site_accepted_quantity_id' => 'ab000000-0000-0000-0000-000000000002',
+            'site_quantity_business_version' => 1,
+            'site_grade_decision_id' => 'ac000000-0000-0000-0000-000000000002',
+            'site_grade' => 'A',
+            'site_inspection_request_id' => 'ad000000-0000-0000-0000-000000000002',
+            'contract_work_item_id' => 'ae000000-0000-0000-0000-000000000001',
+            'contract_business_version' => 1,
+            'accepted_quantity' => '9.000000000',
+            'claimed_quantity' => '9.000000000',
+            'unit' => 'm3',
+            'condition_snapshot' => null,
+            'evidence_refs' => json_encode([], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        Passport::actingAs($context['qsUser']);
+
+        $this->postJson($this->commandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '17.000000000',
+            'reductionReason' => 'Aggregate reason is insufficient for line allocation.',
+        ], ['Idempotency-Key' => 'qs-multiline-ambiguous-001'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'QS_LINE_ALLOCATION_REQUIRED');
+        self::assertSame(0, DB::table('payment_ipc_claim_qs_decisions')->count());
+        self::assertSame(0, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.qs-certify')->count());
+
+        $this->postJson($this->commandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '17.000000000',
+            'lineDecisions' => [
+                ['claimLineId' => 'aa000000-0000-0000-0000-000000000001', 'certifiedQuantity' => '9.000000000'],
+                ['claimLineId' => 'aa000000-0000-0000-0000-000000000002', 'certifiedQuantity' => '8.000000000', 'measuredQuantity' => '8.5', 'reductionReason' => 'Measured line quantity is eight.'],
+            ],
+        ], ['Idempotency-Key' => 'qs-measured-invalid-format-001'])->assertBadRequest();
+        self::assertSame(0, DB::table('payment_ipc_claim_qs_decisions')->count());
+
+        $this->postJson($this->commandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '17.000000000',
+            'lineDecisions' => [
+                ['claimLineId' => 'aa000000-0000-0000-0000-000000000001', 'certifiedQuantity' => '9.000000000'],
+                ['claimLineId' => 'aa000000-0000-0000-0000-000000000002', 'certifiedQuantity' => '8.000000000', 'reductionReason' => 'Measured line quantity is eight.'],
+            ],
+        ], ['Idempotency-Key' => 'qs-multiline-explicit-001'])
+            ->assertCreated()
+            ->assertJsonPath('data.certifiedQuantity', '17.000000000')
+            ->assertJsonPath('data.lines.1.claimLineId', 'aa000000-0000-0000-0000-000000000002')
+            ->assertJsonPath('data.lines.1.reductionReason', 'Measured line quantity is eight.');
+
+        self::assertSame(2, DB::table('payment_ipc_claim_qs_line_decisions')->count());
+        self::assertSame('8.000000000', DB::table('payment_ipc_claim_qs_line_decisions')->where('claim_line_id', 'aa000000-0000-0000-0000-000000000002')->value('certified_quantity'));
+    }
+
+    public function test_quantity_dispute_submission_fails_closed_when_contract_action_capability_is_unset(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        Passport::actingAs($context['qsUser']);
+        $this->postJson($this->commandPath($context), ['expectedBusinessVersion' => 1, 'expectedConcurrencyVersion' => 1, 'qsQuantity' => '8.000000000', 'reductionReason' => 'Measured reduction.'], ['Idempotency-Key' => 'qs-dispute-gate-001'])->assertCreated();
+        ScopedAccessGrant::query()->create([
+            'id' => 'b1000000-0000-0000-0000-000000000009', 'customer_account_id' => 'a5000000-0000-0000-0000-000000000001',
+            'company_id' => 'a1000000-0000-0000-0000-000000000001', 'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['payments.ipc.quantity-dispute.submit'], 'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['submitted']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => 'a2000000-0000-0000-0000-000000000001',
+            'scope_tender_id' => null, 'scope_contract_id' => $context['contractId'], 'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(), 'grantor_customer_account_id' => 'a5000000-0000-0000-0000-000000000003',
+            'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+        Passport::actingAs($context['contractorUser']);
+        $this->postJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-quantity-disputes', [
+            'claimId' => $context['claimId'], 'claimLineId' => 'aa000000-0000-0000-0000-000000000001',
+            'expectedBusinessVersion' => 1, 'evidenceFileVersionIds' => ['af000000-0000-0000-0000-000000000099'],
+        ], ['Idempotency-Key' => 'contractor-quantity-dispute-gate-001'])->assertStatus(403)->assertJsonPath('error.code', 'FORBIDDEN');
+        self::assertSame(0, DB::table('payment_ipc_quantity_disputes')->count());
+        self::assertSame('submitted', DB::table('payment_ipc_claims')->where('id', $context['claimId'])->value('state'));
+        self::assertSame(1, DB::table('payment_ipc_claim_qs_line_decisions')->count());
+    }
+
+    public function test_contractor_dispute_options_expose_file_version_ids_without_internal_evidence_pins(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        DB::table('contracts')->where('id', $context['contractId'])->update([
+            'payment_quantity_dispute_contractor_action' => 'payments.ipc.quantity-dispute.submit',
+        ]);
+        ScopedAccessGrant::query()->create([
+            'id' => 'b1000000-0000-0000-0000-000000000010', 'customer_account_id' => $context['contractorAccountId'],
+            'company_id' => $context['contractorCompanyId'], 'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['payments.ipc.quantity-dispute.submit'], 'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['submitted']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => 'a2000000-0000-0000-0000-000000000001',
+            'scope_tender_id' => null, 'scope_contract_id' => $context['contractId'], 'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(), 'grantor_customer_account_id' => 'a5000000-0000-0000-0000-000000000003',
+            'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+
+        Passport::actingAs($context['qsUser']);
+        $this->postJson($this->commandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '8.000000000',
+            'reductionReason' => 'Measured quantity is eight.',
+        ], ['Idempotency-Key' => 'qs-dispute-option-projection-001'])->assertCreated();
+
+        Passport::actingAs($context['contractorUser']);
+        $this->getJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-quantity-disputes/contractor-queue')
+            ->assertOk()
+            ->assertJsonPath('data.options.0.claimId', $context['claimId'])
+            ->assertJsonPath('data.options.0.contractorEvidenceFileVersionIds', [])
+            ->assertJsonPath('data.options.0.qsEvidenceFileVersionIds', [])
+            ->assertJsonMissingPath('data.options.0.contractorEvidenceRefs')
+            ->assertJsonMissingPath('data.options.0.qsEvidenceRefs');
+    }
+
+    public function test_quantity_dispute_query_exception_does_not_replay_a_receipt_after_login_identity_is_lost(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        $accountId = (string) CustomerAccountLoginIdentity::query()
+            ->where('user_id', $context['contractorUser']->id)
+            ->value('customer_account_id');
+        $commandId = 'b2000000-0000-0000-0000-000000000001';
+        DB::table('payment_ipc_quantity_dispute_commands')->insert([
+            'command_id' => $commandId,
+            'action' => 'submit',
+            'dispute_id' => null,
+            'actor_customer_account_id' => $accountId,
+            'command_fingerprint' => str_repeat('a', 64),
+            'result' => json_encode(['status' => 'submitted', 'data' => ['disputeId' => 'b3000000-0000-0000-0000-000000000001']], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+        ]);
+
+        $identityAvailable = true;
+        $this->mock(CustomerAccountLoginIdentityRepository::class, function ($mock) use ($accountId, &$identityAvailable): void {
+            $mock->shouldReceive('findCustomerAccountIdForUser')->andReturnUsing(function () use (&$identityAvailable, $accountId): ?string {
+                return $identityAvailable ? $accountId : null;
+            });
+        });
+        $this->mock(SiteContractSourceReader::class, function ($mock) use (&$identityAvailable): void {
+            $mock->shouldReceive('contractForSiteForUpdate')->once()->andReturnUsing(
+                static function () use (&$identityAvailable): never {
+                    $identityAvailable = false;
+                    throw new \Illuminate\Database\QueryException('mysql', 'select 1', [], new \PDOException('Synthetic concurrent write.'));
+                },
+            );
+        });
+        Passport::actingAs($context['contractorUser']);
+
+        $this->postJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-quantity-disputes', [
+            'claimId' => $context['claimId'],
+            'claimLineId' => 'aa000000-0000-0000-0000-000000000001',
+            'expectedBusinessVersion' => 1,
+            'evidenceFileVersionIds' => ['af000000-0000-0000-0000-000000000099'],
+        ], ['Idempotency-Key' => $commandId])
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'FORBIDDEN');
+
+        self::assertSame(1, DB::table('payment_ipc_quantity_dispute_commands')->where('command_id', $commandId)->count());
+        self::assertSame(0, DB::table('payment_ipc_quantity_disputes')->count());
+        self::assertSame(0, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.quantity-dispute.submit')->count());
     }
 
     public function test_independent_appointed_re_certifies_qs_claim_and_retry_preserves_the_first_clock_origin(): void
@@ -86,11 +559,13 @@ final class CertifyIpcQuantityTest extends TestCase
                 ->assertJsonMissingPath('data.dueAt')
                 ->assertJsonMissingPath('data.amount');
             $clockOrigin = $response->json('data.clockStartedAt');
+            $certificationId = (string) DB::table('payment_ipc_claim_re_certifications')->value('id');
 
             Carbon::setTestNow($clockStartedAt->copy()->addMinutes(20));
             $this->postJson($this->reCommandPath($context), $body, ['Idempotency-Key' => 're-certify-clock-start-001'])
                 ->assertOk()
                 ->assertJsonPath('data.outcome', 'historical-result')
+                ->assertJsonPath('data.reference.recordId', $certificationId)
                 ->assertJsonPath('data.clockStartedAt', $clockOrigin);
         } finally {
             Carbon::setTestNow();
@@ -108,6 +583,303 @@ final class CertifyIpcQuantityTest extends TestCase
         self::assertEquals(['kind' => 'workflow-transition', 'transition' => 'ipc.re-certify', 'result' => $event['source'], 'evidenceRefs' => []], $event['payload']);
         self::assertEquals(['projectId' => 'a2000000-0000-0000-0000-000000000001', 'companyId' => 'a1000000-0000-0000-0000-000000000003', 'contractId' => $context['contractId']], $event['scope']);
         self::assertSame($event['scope']['companyId'], $event['attribution']['organisationId']);
+    }
+
+    public function test_re_certification_rejects_a_qs_decision_for_a_different_concurrency_version(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        DB::table('payment_ipc_claim_qs_decisions')->insert([
+            'id' => 'b2000000-0000-0000-0000-000000000001',
+            'claim_id' => $context['claimId'],
+            'contract_id' => $context['contractId'],
+            'target_business_version' => 1,
+            'target_concurrency_version' => 2,
+            'certified_quantity' => '8.000000000',
+            'reduction_reason' => null,
+            'qs_customer_account_id' => CustomerAccountLoginIdentity::query()
+                ->where('user_id', $context['qsUser']->id)->value('customer_account_id'),
+            'business_version' => 1,
+            'decided_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        Passport::actingAs($context['reUser']);
+
+        $this->postJson($this->reCommandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+        ], ['Idempotency-Key' => 're-certify-stale-qs-concurrency-001'])
+            ->assertConflict()->assertJsonPath('error.code', 'QS_DECISION_REQUIRED');
+
+        self::assertSame(0, DB::table('payment_ipc_claim_re_certifications')->count());
+        self::assertSame(0, DB::table('payment_ipc_claim_re_commands')->count());
+        self::assertSame(0, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.re-certify')->count());
+        self::assertSame(0, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-claim-re-certification')->count());
+    }
+
+    public function test_re_certification_history_requires_current_contract_read_and_keeps_the_recorded_contract_version_without_writes(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        $this->certifyThroughResidentEngineer($context);
+        $this->grantContractRead($context, $context['reUser']);
+
+        Passport::actingAs($context['reUser']);
+        $this->getJson($this->reHistoryPath($context))
+            ->assertOk()
+            ->assertJsonPath('data.page', 1)
+            ->assertJsonPath('data.pageSize', 100)
+            ->assertJsonPath('data.hasNext', false)
+            ->assertJsonPath('data.hasPrevious', false)
+            ->assertJsonPath('data.items.0.certificationRef.recordType', 'ipc-re-certification')
+            ->assertJsonPath('data.items.0.claimRef.recordId', $context['claimId'])
+            ->assertJsonPath('data.items.0.contractRef.recordId', $context['contractId'])
+            ->assertJsonPath('data.items.0.contractRef.businessVersion', 1)
+            ->assertJsonPath('data.items.0.qsDecisionRef.recordType', 'ipc-qs-decision')
+            ->assertJsonPath('data.items.0.certifiedQuantity', '9.000000000')
+            ->assertJsonPath('data.items.0.paymentAvailability.status', 'Unavailable')
+            ->assertJsonMissingPath('data.items.0.amount')
+            ->assertJsonMissingPath('data.items.0.dueAt');
+
+        DB::table('contracts')->where('id', $context['contractId'])->update(['business_version' => 2, 'record_version' => 2]);
+        $this->getJson($this->reHistoryPath($context))
+            ->assertOk()
+            ->assertJsonPath('data.items.0.contractRef.businessVersion', 1)
+            ->assertJsonPath('data.items.0.claimBusinessVersion', 1);
+        $this->getJson($this->reHistoryPath($context).'?page=0')->assertBadRequest()->assertJsonPath('error.code', 'VALIDATION_FAILED');
+
+        DB::table('scoped_access_grants')->where('id', 'a9000000-0000-0000-0000-000000000007')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->getJson($this->reHistoryPath($context))->assertNotFound()->assertJsonPath('error.code', 'CONTRACT_NOT_FOUND');
+        DB::table('scoped_access_grants')->where('id', 'a9000000-0000-0000-0000-000000000007')->update(['status' => 'active', 'revoked_at' => null]);
+        DB::table('execution_appointments')->where('contract_id', $context['contractId'])->update(['status' => 'revoked']);
+        $this->getJson($this->reHistoryPath($context))->assertNotFound()->assertJsonPath('error.code', 'CONTRACT_NOT_FOUND');
+
+        Passport::actingAs($context['contractorUser']);
+        $this->getJson($this->reHistoryPath($context))->assertNotFound()->assertJsonPath('error.code', 'CONTRACT_NOT_FOUND');
+
+        self::assertSame(1, DB::table('payment_ipc_claim_re_certifications')->count());
+        self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.re-certify')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-claim-re-certification')->count());
+    }
+
+    public function test_owner_ceo_locks_the_exact_qs_and_re_certified_claim_as_an_unpaid_instruction_and_replays_it(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        $this->certifyThroughResidentEngineer($context);
+
+        Passport::actingAs($context['ownerUser']);
+        $body = $this->ownerCommand($context, 'b9000000-0000-0000-0000-000000000001', 'owner.instruction.001');
+        $this->postJson($this->ownerCommandPath($context), $body)
+            ->assertStatus(202)
+            ->assertJsonPath('data.status', 'OwnerApproved')
+            ->assertJsonPath('data.paymentStatus', 'Unpaid')
+            ->assertJsonPath('data.paymentAvailability.status', 'Unavailable')
+            ->assertJsonPath('data.paymentAvailability.missingSource', 'Current contract payment terms, rate, deduction, due-date, bank-evidence, and transfer sources are required before payment can be available.')
+            ->assertJsonMissingPath('data.amount')
+            ->assertJsonMissingPath('data.dueAt')
+            ->assertJsonMissingPath('data.transferId')
+            ->assertJsonMissingPath('data.penalty');
+
+        self::assertSame(1, DB::table('payment_ipc_claim_owner_instructions')->count());
+        self::assertSame(1, DB::table('payment_ipc_claim_owner_commands')->count());
+        self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.owner-approve')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-claim-owner-instruction')->count());
+        $event = json_decode((string) DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-claim-owner-instruction')->value('payload'), true, 512, JSON_THROW_ON_ERROR);
+        $eventId = (string) DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-claim-owner-instruction')->value('event_id');
+        self::assertSame('workflow.transition.committed', $event['eventType']);
+        self::assertSame(2, $event['schemaVersion']);
+        self::assertEquals(['recordType' => 'ipc-version', 'recordId' => $context['claimId'], 'businessVersion' => 1], $event['source']);
+        self::assertEquals(['kind' => 'workflow-transition', 'transition' => 'ipc.owner-approve', 'result' => $event['source'], 'evidenceRefs' => []], $event['payload']);
+        self::assertSame('owner-ceo', $event['attribution']['roleReference']);
+        $instructionId = (string) DB::table('payment_ipc_claim_owner_instructions')->value('id');
+
+        $this->postJson($this->ownerCommandPath($context), $body)
+            ->assertStatus(202)
+            ->assertJsonPath('data.outcome', 'historical-result')
+            ->assertJsonPath('data.reference.resultId', $instructionId)
+            ->assertJsonPath('data.reference.eventId', $eventId)
+            ->assertJsonPath('data.paymentStatus', 'Unpaid');
+        self::assertSame(1, DB::table('payment_ipc_claim_owner_instructions')->count());
+        self::assertSame(1, DB::table('payment_ipc_claim_owner_commands')->count());
+    }
+
+    public function test_owner_dispute_records_reason_routes_to_re_and_blocks_instruction_until_immutable_response(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        $this->certifyThroughResidentEngineer($context);
+        $ownerDisputePath = '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/owner-dispute';
+        $body = ['expectedBusinessVersion' => 1, 'expectedConcurrencyVersion' => 1, 'reason' => 'Please review the certified quantity against the submitted records.'];
+
+        Passport::actingAs($context['ownerUser']);
+        $wrongContractPath = '/api/v1/contracts/f9000000-0000-0000-0000-000000000001/payment-ipc-claims/'.$context['claimId'].'/owner-dispute';
+        $this->postJson($wrongContractPath, $body, ['Idempotency-Key' => 'owner.dispute.wrong-contract'])->assertNotFound();
+        $this->postJson($ownerDisputePath, ['expectedBusinessVersion' => 2, 'expectedConcurrencyVersion' => 1, 'reason' => $body['reason']], ['Idempotency-Key' => 'owner.dispute.stale'])
+            ->assertConflict();
+        $this->postJson($ownerDisputePath, ['expectedBusinessVersion' => 1, 'expectedConcurrencyVersion' => 1, 'reason' => '     '], ['Idempotency-Key' => 'owner.dispute.empty'])
+            ->assertBadRequest();
+        self::assertSame(0, DB::table('payment_ipc_owner_disputes')->count());
+        $disputeReceipt = $this->postJson($ownerDisputePath, $body, ['Idempotency-Key' => 'owner.dispute.001'])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'awaiting-re-review')
+            ->assertJsonPath('data.target.recordId', $context['claimId'])
+            ->assertJsonMissingPath('data.amount');
+        $disputeId = $disputeReceipt->json('data.disputeId');
+        $disputeEventId = $disputeReceipt->json('data.eventId');
+        $this->postJson($ownerDisputePath, $body, ['Idempotency-Key' => 'owner.dispute.001'])
+            ->assertOk()->assertJsonPath('data.outcome', 'historical-result')
+            ->assertJsonPath('data.disputeId', $disputeId)->assertJsonPath('data.eventId', $disputeEventId);
+        $this->postJson($ownerDisputePath, [...$body, 'reason' => 'Changed reason under the same command key.'], ['Idempotency-Key' => 'owner.dispute.001'])
+            ->assertConflict();
+        self::assertSame(1, DB::table('payment_ipc_owner_disputes')->count());
+        self::assertSame(1, DB::table('payment_ipc_owner_dispute_commands')->where('action', 'owner-dispute')->count());
+        self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.owner-dispute')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-owner-dispute')->count());
+
+        $this->postJson($this->ownerCommandPath($context), $this->ownerCommand($context, 'b9000000-0000-0000-0000-000000000070', 'owner.blocked.by.dispute'))
+            ->assertConflict()->assertJsonPath('error.code', 'OWNER_DISPUTE_OPEN');
+        self::assertSame(0, DB::table('payment_ipc_claim_owner_instructions')->count());
+
+        Passport::actingAs($context['reUser']);
+        $queuePath = '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-owner-disputes/re-queue';
+        $this->getJson($queuePath)->assertOk()
+            ->assertJsonPath('data.0.disputeId', DB::table('payment_ipc_owner_disputes')->value('id'))
+            ->assertJsonPath('data.0.ownerReason', $body['reason'])
+            ->assertJsonMissingPath('data.0.amount');
+        DB::table('payment_ipc_claim_qs_decisions')->where('claim_id', $context['claimId'])->update(['target_concurrency_version' => 2]);
+        $this->getJson($queuePath)->assertOk()->assertJsonCount(0, 'data');
+        DB::table('payment_ipc_claim_qs_decisions')->where('claim_id', $context['claimId'])->update(['target_concurrency_version' => 1]);
+        DB::table('payment_ipc_claim_qs_decisions')->where('claim_id', $context['claimId'])->update(['target_business_version' => 2]);
+        $this->getJson($queuePath)->assertOk()->assertJsonCount(0, 'data');
+        DB::table('payment_ipc_claim_qs_decisions')->where('claim_id', $context['claimId'])->update(['target_business_version' => 1]);
+        DB::table('payment_ipc_claim_re_certifications')->where('claim_id', $context['claimId'])->update(['target_concurrency_version' => 2]);
+        $this->getJson($queuePath)->assertOk()->assertJsonCount(0, 'data');
+        DB::table('payment_ipc_claim_re_certifications')->where('claim_id', $context['claimId'])->update(['target_concurrency_version' => 1]);
+        DB::table('payment_ipc_claim_re_certifications')->where('claim_id', $context['claimId'])->update(['target_business_version' => 2]);
+        $this->getJson($queuePath)->assertOk()->assertJsonCount(0, 'data');
+        DB::table('payment_ipc_claim_re_certifications')->where('claim_id', $context['claimId'])->update(['target_business_version' => 1]);
+        $responseBody = ['expectedBusinessVersion' => 1, 'expectedConcurrencyVersion' => 1, 'responseReason' => 'Reviewed the exact source records; certification rationale stands.'];
+        $responsePath = '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-owner-disputes/'.DB::table('payment_ipc_owner_disputes')->value('id').'/re-review';
+
+        $this->postJson($responsePath, [...$responseBody, 'responseReason' => '     '], ['Idempotency-Key' => 're.dispute.review.empty'])
+            ->assertBadRequest();
+
+        $otherReAccountId = 'a5000000-0000-0000-0000-000000000010';
+        $otherReUser = User::factory()->create();
+        CustomerAccount::query()->create([
+            'id' => $otherReAccountId,
+            'company_id' => $context['consultantCompanyId'],
+            'label' => 'Other appointed Resident Engineer',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $otherReAccountId, 'user_id' => $otherReUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => 'a9000000-0000-0000-0000-000000000010',
+            'customer_account_id' => $otherReAccountId,
+            'company_id' => $context['consultantCompanyId'],
+            'role_id' => 'execution-resident-engineer',
+            'permission_ids' => ['payments.ipc.re-certify'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['qs-certified']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => 'a2000000-0000-0000-0000-000000000001',
+            'scope_tender_id' => null,
+            'scope_contract_id' => $context['contractId'],
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => 'a5000000-0000-0000-0000-000000000003',
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        Passport::actingAs($otherReUser);
+        $this->postJson($responsePath, $responseBody, ['Idempotency-Key' => 're.dispute.review.other-re'])
+            ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+        self::assertSame(0, DB::table('payment_ipc_owner_dispute_responses')->count());
+        self::assertSame(0, DB::table('payment_ipc_owner_dispute_commands')->where('action', 're-review')->count());
+        self::assertSame(0, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.owner-dispute.re-review')->count());
+        self::assertSame(0, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-owner-dispute-response')->count());
+
+        Passport::actingAs($context['reUser']);
+        $responseReceipt = $this->postJson($responsePath, $responseBody, ['Idempotency-Key' => 're.dispute.review.001'])
+            ->assertCreated()->assertJsonPath('data.status', 're-reviewed')->assertJsonMissingPath('data.amount');
+        $this->postJson($responsePath, $responseBody, ['Idempotency-Key' => 're.dispute.review.001'])
+            ->assertOk()->assertJsonPath('data.outcome', 'historical-result')
+            ->assertJsonPath('data.responseId', $responseReceipt->json('data.responseId'))
+            ->assertJsonPath('data.eventId', $responseReceipt->json('data.eventId'));
+        $this->postJson($responsePath, [...$responseBody, 'responseReason' => 'Changed response under the same command key.'], ['Idempotency-Key' => 're.dispute.review.001'])
+            ->assertConflict();
+
+        Passport::actingAs($context['ownerUser']);
+        $this->getJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-owner-disputes')
+            ->assertOk()->assertJsonPath('data.0.ownerReason', $body['reason'])
+            ->assertJsonPath('data.0.reResponse.reason', $responseBody['responseReason']);
+        Passport::actingAs($context['contractorUser']);
+        $this->getJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-owner-disputes')->assertForbidden();
+        Passport::actingAs($context['ownerUser']);
+        $this->getJson($this->ownerQueuePath($context))->assertOk()->assertJsonPath('data.0.claimId', $context['claimId']);
+        self::assertSame(0, DB::table('payment_ipc_claim_owner_instructions')->count());
+        self::assertSame(2, DB::table('outbox_messages')->whereIn('aggregate_type', ['payments.ipc-owner-dispute', 'payments.ipc-owner-dispute-response'])->count());
+        $event = json_decode((string) DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-owner-dispute')->value('payload'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('ipc.owner-dispute', $event['payload']['transition']);
+        self::assertSame('OwnerCeo', $event['attribution']['roleReference']);
+        self::assertSame($context['ownerCompanyId'], $event['scope']['companyId']);
+        $responseEvent = json_decode((string) DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-owner-dispute-response')->value('payload'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('ipc.owner-dispute.re-review', $responseEvent['payload']['transition']);
+        self::assertSame('ResidentEngineer', $responseEvent['attribution']['roleReference']);
+        self::assertSame($context['ownerCompanyId'], $responseEvent['scope']['companyId']);
+        self::assertSame($context['consultantCompanyId'], $responseEvent['attribution']['organisationId']);
+    }
+
+    public function test_owner_finance_requires_its_explicit_capability_and_the_owner_stage_denies_missing_or_stale_consultant_sources_without_writes(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        $body = $this->ownerCommand($context, 'b9000000-0000-0000-0000-000000000002', 'owner.no.re.001');
+
+        Passport::actingAs($context['ownerUser']);
+        $this->postJson($this->ownerCommandPath($context), $body)
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'RE_CERTIFICATION_REQUIRED');
+        $this->assertNoOwnerWrites();
+
+        $this->certifyThroughResidentEngineer($context);
+        Passport::actingAs($context['qsUser']);
+        $this->postJson($this->ownerCommandPath($context), $this->ownerCommand($context, 'b9000000-0000-0000-0000-000000000003', 'owner.same.qs.001'))->assertForbidden();
+        $this->assertNoOwnerWrites();
+
+        Passport::actingAs($context['reUser']);
+        $this->postJson($this->ownerCommandPath($context), $this->ownerCommand($context, 'b9000000-0000-0000-0000-000000000004', 'owner.same.re.001'))->assertForbidden();
+        $this->assertNoOwnerWrites();
+
+        Passport::actingAs($context['ownerUser']);
+        $this->postJson($this->ownerCommandPath($context), $this->ownerCommand($context, 'b9000000-0000-0000-0000-000000000005', 'owner.stale.001', 1, 2))
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'RE_CERTIFICATION_REQUIRED');
+        $this->assertNoOwnerWrites();
+
+        DB::table('scoped_access_grants')->where('id', $context['ownerGrantId'])->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->postJson($this->ownerCommandPath($context), $this->ownerCommand($context, 'b9000000-0000-0000-0000-000000000006', 'owner.revoked.001'))->assertForbidden();
+        $this->assertNoOwnerWrites();
+
+    }
+
+    public function test_separately_authorised_owner_finance_locks_an_unpaid_instruction(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        $this->certifyThroughResidentEngineer($context);
+
+        Passport::actingAs($context['financeUser']);
+        DB::table('scoped_access_grants')->where('id', $context['financeGrantId'])->update(['permission_ids' => json_encode([], JSON_THROW_ON_ERROR)]);
+        $this->postJson($this->ownerCommandPath($context), $this->ownerCommand($context, 'b9000000-0000-0000-0000-000000000007', 'owner.finance.denied.001'))
+            ->assertForbidden();
+        $this->assertNoOwnerWrites();
+
+        DB::table('scoped_access_grants')->where('id', $context['financeGrantId'])->update(['permission_ids' => json_encode(['ipc.owner-approve'], JSON_THROW_ON_ERROR)]);
+        $this->postJson($this->ownerCommandPath($context), $this->ownerCommand($context, 'b9000000-0000-0000-0000-000000000008', 'owner.finance.001'))
+            ->assertStatus(202)
+            ->assertJsonPath('data.paymentStatus', 'Unpaid')
+            ->assertJsonPath('data.paymentAvailability.status', 'Unavailable');
     }
 
     public function test_re_certification_requires_qs_source_current_scope_and_separate_actor_without_partial_writes(): void
@@ -139,20 +911,296 @@ final class CertifyIpcQuantityTest extends TestCase
     {
         $context = $this->seedSubmittedClaim();
         Passport::actingAs($context['qsUser']);
-        $this->postJson($this->commandPath($context), ['expectedBusinessVersion' => 1, 'expectedConcurrencyVersion' => 1, 'qsQuantity' => '9.000000000'], ['Idempotency-Key' => 're-queue-qs-first-001'])->assertCreated();
+        $this->postJson($this->commandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '8.500000000',
+            'lineDecisions' => [[
+                'claimLineId' => 'aa000000-0000-0000-0000-000000000001',
+                'certifiedQuantity' => '8.500000000',
+                'measuredQuantity' => '8.750000000',
+                'reductionReason' => 'Measurement supports a lower certified quantity.',
+            ]],
+        ], ['Idempotency-Key' => 're-queue-qs-first-001'])->assertCreated();
 
         Passport::actingAs($context['reUser']);
         $this->getJson($this->reQueuePath($context))
             ->assertOk()
             ->assertJsonPath('data.0.claimId', $context['claimId'])
-            ->assertJsonPath('data.0.certifiedQuantity', '9.000000000')
+            ->assertJsonPath('data.0.certifiedQuantity', '8.500000000')
+            ->assertJsonPath('data.0.lines.0.acceptedQuantityRef', [
+                'recordType' => 'accepted-quantity',
+                'recordId' => 'ab000000-0000-0000-0000-000000000001',
+                'businessVersion' => 1,
+            ])
+            ->assertJsonPath('data.0.lines.0.acceptedQuantity', '9.000000000')
+            ->assertJsonPath('data.0.lines.0.claimLineId', 'aa000000-0000-0000-0000-000000000001')
+            ->assertJsonPath('data.0.lines.0.qsEvidenceFileVersionIds', [])
+            ->assertJsonPath('data.0.lines.0.qsLineDecision', [
+                'certifiedQuantity' => '8.500000000',
+                'measuredQuantity' => '8.750000000',
+                'reductionReason' => 'Measurement supports a lower certified quantity.',
+            ])
             ->assertJsonMissingPath('data.0.submittedByCustomerAccountId')
             ->assertJsonMissingPath('data.0.qsCustomerAccountId')
             ->assertJsonMissingPath('data.0.storageLocator');
 
+        $this->getJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/aa000000-0000-0000-0000-000000000001/evidence/af000000-0000-0000-0000-000000000099')
+            ->assertNotFound();
+
         $this->postJson($this->reCommandPath($context), ['expectedBusinessVersion' => 1, 'expectedConcurrencyVersion' => 1], ['Idempotency-Key' => 're-queue-commit-001'])->assertCreated();
         $this->getJson($this->reQueuePath($context))->assertOk()->assertExactJson(['data' => []]);
         $this->getJson('/api/v1/contracts/a3000000-0000-0000-0000-000000000099/payment-ipc-claims/re-queue')->assertNotFound();
+    }
+
+    public function test_re_can_preview_only_the_exact_qs_evidence_pinned_to_the_pending_line(): void
+    {
+        Storage::fake('local');
+        $context = $this->seedSubmittedClaim();
+        $this->seedCompanyOperationalSubscription($context['consultantCompanyId'], 'a5000000-0000-0000-0000-000000000002');
+        $lineId = 'aa000000-0000-0000-0000-000000000001';
+
+        Passport::actingAs($context['qsUser']);
+        $upload = $this->post('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/qs-evidence', [
+            'file' => UploadedFile::fake()->createWithContent('qs-measurement.pdf', 'Synthetic QS evidence bytes.'),
+        ], ['Idempotency-Key' => 'qs-preview-evidence-upload-001'])->assertCreated();
+        $fileVersionId = $upload->json('data.fileVersionId');
+        $this->postJson($this->commandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '9.000000000',
+            'lineDecisions' => [[
+                'claimLineId' => $lineId,
+                'certifiedQuantity' => '9.000000000',
+                'evidenceFileVersionIds' => [$fileVersionId],
+            ]],
+        ], ['Idempotency-Key' => 'qs-preview-decision-001'])->assertCreated();
+
+        Passport::actingAs($context['reUser']);
+        $this->getJson($this->reQueuePath($context))
+            ->assertOk()
+            ->assertJsonPath('data.0.lines.0.claimLineId', $lineId)
+            ->assertJsonPath('data.0.lines.0.qsEvidenceFileVersionIds.0', $fileVersionId);
+
+        $path = '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/evidence/'.$fileVersionId;
+        $download = $this->get($path)
+            ->assertOk()
+            ->assertHeader('Content-Length', (string) strlen('Synthetic QS evidence bytes.'))
+            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        self::assertSame('Synthetic QS evidence bytes.', $download->streamedContent());
+        self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.qs-evidence.download.started')->count());
+        self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.qs-evidence.download.completed')->count());
+
+        $this->get('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/evidence/af000000-0000-0000-0000-000000000099')->assertNotFound();
+        self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.qs-evidence.download.started')->count());
+
+        DB::table('scoped_access_grants')->where('id', 'a9000000-0000-0000-0000-000000000004')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->get($path)->assertNotFound();
+        self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.qs-evidence.download.started')->count());
+    }
+
+    public function test_qs_evidence_upload_rejects_a_customer_account_switch_before_receipt_write(): void
+    {
+        Storage::fake('local');
+        $context = $this->seedSubmittedClaim();
+        $alternateAccountId = 'a5000000-0000-0000-0000-000000000007';
+        CustomerAccount::query()->create([
+            'id' => $alternateAccountId,
+            'company_id' => 'a1000000-0000-0000-0000-000000000003',
+            'label' => 'Alternate appointed QS account',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        ScopedAccessGrant::query()->create([
+            'id' => 'a9000000-0000-0000-0000-000000000008',
+            'customer_account_id' => $alternateAccountId,
+            'company_id' => 'a1000000-0000-0000-0000-000000000003',
+            'role_id' => 'execution-quantity-surveyor',
+            'permission_ids' => ['payments.ipc.qs-certify'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['submitted']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => 'a2000000-0000-0000-0000-000000000001',
+            'scope_tender_id' => null,
+            'scope_contract_id' => $context['contractId'],
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => 'a5000000-0000-0000-0000-000000000002',
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+
+        $identitySwitched = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$identitySwitched, $context, $alternateAccountId): void {
+            if ($identitySwitched || $connection->transactionLevel() < 1
+                || ! str_contains($query, 'customer_account_login_identities')) {
+                return;
+            }
+
+            $identitySwitched = true;
+            DB::table('customer_account_login_identities')
+                ->where('user_id', $context['qsUser']->id)
+                ->update(['customer_account_id' => $alternateAccountId]);
+        });
+
+        Passport::actingAs($context['qsUser']);
+        $this->post('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/aa000000-0000-0000-0000-000000000001/qs-evidence', [
+            'file' => UploadedFile::fake()->createWithContent('identity-switch.pdf', 'Synthetic identity-switch evidence.'),
+        ], ['Idempotency-Key' => 'qs-evidence-identity-switch-001'])->assertNotFound();
+
+        self::assertTrue($identitySwitched, 'The account mapping must switch during the upload receipt transaction.');
+        self::assertSame($alternateAccountId, DB::table('customer_account_login_identities')->where('user_id', $context['qsUser']->id)->value('customer_account_id'));
+        self::assertSame(0, DB::table('controlled_file_versions')->count());
+        self::assertSame(0, DB::table('controlled_file_upload_receipts')->count());
+    }
+
+    public function test_qs_source_evidence_preview_rejects_a_guessed_file_version_not_pinned_to_the_claim_line(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        Passport::actingAs($context['qsUser']);
+        $this->getJson($this->queuePath($context))
+            ->assertOk()
+            ->assertJsonPath('data.0.lines.0.evidenceFileVersionIds', []);
+
+        $path = '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/qs-queue/'.$context['claimId'].'/lines/aa000000-0000-0000-0000-000000000001/source-evidence/af000000-0000-0000-0000-000000000099';
+        $this->get($path)->assertNotFound();
+        self::assertSame(0, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.claim-source-evidence.download.started')->count());
+    }
+
+    public function test_owner_can_preview_only_exact_qs_evidence_for_a_pending_claim_and_revocation_hides_it(): void
+    {
+        Storage::fake('local');
+        $context = $this->seedSubmittedClaim();
+        $lineId = 'aa000000-0000-0000-0000-000000000001';
+
+        Passport::actingAs($context['qsUser']);
+        $upload = $this->post('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/lines/'.$lineId.'/qs-evidence', [
+            'file' => UploadedFile::fake()->createWithContent('owner-review-measurement.pdf', 'Synthetic owner review bytes.'),
+        ], ['Idempotency-Key' => 'owner-preview-evidence-upload-001'])->assertCreated();
+        $fileVersionId = $upload->json('data.fileVersionId');
+        $this->postJson($this->commandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '9.000000000',
+            'lineDecisions' => [[
+                'claimLineId' => $lineId,
+                'certifiedQuantity' => '9.000000000',
+                'evidenceFileVersionIds' => [$fileVersionId],
+            ]],
+        ], ['Idempotency-Key' => 'owner-preview-qs-decision-001'])->assertCreated();
+
+        Passport::actingAs($context['reUser']);
+        $this->postJson($this->reCommandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+        ], ['Idempotency-Key' => 'owner-preview-re-certification-001'])->assertCreated();
+
+        Passport::actingAs($context['ownerUser']);
+        $this->getJson($this->ownerQueuePath($context))
+            ->assertOk()
+            ->assertJsonPath('data.0.lines.0.qsEvidenceFileVersionIds.0', $fileVersionId);
+
+        $path = '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/owner-queue/'.$context['claimId'].'/lines/'.$lineId.'/evidence/'.$fileVersionId;
+        $download = $this->get($path)
+            ->assertOk()
+            ->assertHeader('Content-Length', (string) strlen('Synthetic owner review bytes.'))
+            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        self::assertSame('Synthetic owner review bytes.', $download->streamedContent());
+        self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.qs-evidence.download.started')->count());
+        self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.qs-evidence.download.completed')->count());
+
+        $this->get('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/owner-queue/'.$context['claimId'].'/lines/'.$lineId.'/evidence/af000000-0000-0000-0000-000000000099')->assertNotFound();
+        self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.qs-evidence.download.started')->count());
+
+        DB::table('scoped_access_grants')->where('id', $context['ownerGrantId'])->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->get($path)->assertNotFound();
+        self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.qs-evidence.download.started')->count());
+    }
+
+    public function test_quantity_dispute_evidence_route_hides_guessed_disputes_and_wrong_audience(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        DB::table('scoped_access_grants')->where('id', $context['ownerGrantId'])->update([
+            'permission_ids' => json_encode(['ipc.owner-approve', 'contract.read'], JSON_THROW_ON_ERROR),
+        ]);
+        $path = '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-quantity-disputes/owner/b3000000-0000-0000-0000-000000000099/evidence/qs/af000000-0000-0000-0000-000000000099';
+
+        Passport::actingAs($context['ownerUser']);
+        $this->get($path)->assertNotFound();
+
+        Passport::actingAs($context['contractorUser']);
+        $this->get(str_replace('/owner/', '/re/', $path))->assertNotFound();
+
+        self::assertSame(0, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.quantity-dispute.evidence.download.started')->count());
+    }
+
+    public function test_contractor_dispute_option_evidence_route_hides_guessed_or_unpinned_file_versions(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        Passport::actingAs($context['contractorUser']);
+        $path = '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-quantity-disputes/contractor-options/'.$context['claimId'].'/lines/aa000000-0000-0000-0000-000000000001/evidence/contractor/af000000-0000-0000-0000-000000000099';
+
+        $this->get($path)->assertNotFound();
+        self::assertSame(0, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.dispute-option-evidence.download.started')->count());
+    }
+
+    public function test_owner_queue_lists_only_re_certified_uninstructed_quantities_without_financial_data(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        $this->certifyThroughResidentEngineer($context, true);
+
+        Passport::actingAs($context['ownerUser']);
+        $this->getJson($this->ownerQueuePath($context))
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'private, no-store')
+            ->assertJsonPath('data.0.claimId', $context['claimId'])
+            ->assertJsonPath('data.0.certifiedQuantity', '9.000000000')
+            ->assertJsonPath('data.0.lines.0.claimLineId', 'aa000000-0000-0000-0000-000000000001')
+            ->assertJsonPath('data.0.lines.0.acceptedQuantityRef', [
+                'recordType' => 'accepted-quantity',
+                'recordId' => 'ab000000-0000-0000-0000-000000000001',
+                'businessVersion' => 1,
+            ])
+            ->assertJsonPath('data.0.lines.0.remainingClaimableQuantity', '0.000000000')
+            ->assertJsonPath('data.0.lines.0.qsLineDecision', [
+                'certifiedQuantity' => '9.000000000',
+                'measuredQuantity' => '9.500000000',
+                'reductionReason' => null,
+            ])
+            ->assertJsonMissingPath('data.0.amount')
+            ->assertJsonMissingPath('data.0.bankEvidence')
+            ->assertJsonMissingPath('data.0.submittedByCustomerAccountId')
+            ->assertJsonMissingPath('data.0.qsCustomerAccountId')
+            ->assertJsonMissingPath('data.0.reCustomerAccountId');
+
+        Passport::actingAs($context['qsUser']);
+        $this->getJson($this->ownerQueuePath($context))->assertForbidden()->assertHeader('Cache-Control', 'private, no-store');
+
+        Passport::actingAs($context['ownerUser']);
+        $this->postJson($this->ownerCommandPath($context), $this->ownerCommand($context, 'a4000000-0000-4000-8000-000000000099', 'owner-queue-approve-001'), ['Idempotency-Key' => 'a4000000-0000-4000-8000-000000000099'])
+            ->assertAccepted()
+            ->assertJsonPath('data.status', 'OwnerApproved')
+            ->assertJsonPath('data.paymentStatus', 'Unpaid')
+            ->assertJsonPath('data.paymentAvailability.status', 'Unavailable')
+            ->assertJsonMissingPath('data.amount');
+
+        $this->getJson($this->ownerQueuePath($context))->assertOk()->assertExactJson(['data' => []]);
+    }
+
+    public function test_owner_queue_marks_legacy_qs_decisions_without_line_breakdown(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        $this->certifyThroughResidentEngineer($context);
+
+        Passport::actingAs($context['ownerUser']);
+        $this->getJson($this->ownerQueuePath($context))
+            ->assertOk()
+            ->assertJsonPath('data.0.lines.0.qsLineDecision', null);
     }
 
     public function test_qs_and_re_queues_preserve_an_open_grade_b_condition_without_blocking_certification(): void
@@ -167,6 +1215,7 @@ final class CertifyIpcQuantityTest extends TestCase
         Passport::actingAs($context['qsUser']);
         $this->getJson($this->queuePath($context))
             ->assertOk()
+            ->assertHeader('Cache-Control', 'private, no-store')
             ->assertJsonPath('data.0.lines.0.conditions.0', $condition)
             ->assertJsonMissingPath('data.0.lines.0.storageLocator');
 
@@ -251,7 +1300,8 @@ final class CertifyIpcQuantityTest extends TestCase
         $this->postJson($this->commandPath($context), $body, ['Idempotency-Key' => 'qs-full-quantity-001'])
             ->assertCreated()
             ->assertJsonPath('data.certifiedQuantity', '9.000000000')
-            ->assertJsonPath('data.reductionReason', null);
+            ->assertJsonPath('data.reductionReason', null)
+            ->assertJsonPath('data.lines.0.measuredQuantity', null);
         self::assertSame(1, DB::table('payment_ipc_claim_qs_decisions')->count());
     }
 
@@ -284,6 +1334,12 @@ final class CertifyIpcQuantityTest extends TestCase
             ->assertJsonPath('data.0.concurrencyVersion', 1)
             ->assertJsonPath('data.0.submittedQuantity', '9.000000000')
             ->assertJsonPath('data.0.lines.0.workItemId', 'ae000000-0000-0000-0000-000000000001')
+            ->assertJsonPath('data.0.lines.0.acceptedQuantityRef', [
+                'recordType' => 'accepted-quantity',
+                'recordId' => 'ab000000-0000-0000-0000-000000000001',
+                'businessVersion' => 1,
+            ])
+            ->assertJsonPath('data.0.lines.0.acceptedQuantity', '9.000000000')
             ->assertJsonPath('data.0.lines.0.unit', 'm3')
             ->assertJsonPath('data.0.lines.0.submittedQuantity', '9.000000000')
             ->assertJsonMissingPath('data.0.contractorCompanyId')
@@ -292,17 +1348,268 @@ final class CertifyIpcQuantityTest extends TestCase
             ->assertJsonMissingPath('data.0.lines.0.storageLocator');
     }
 
+    public function test_contract_read_scoped_qs_history_retains_exact_immutable_results_after_contract_version_changes(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        Passport::actingAs($context['qsUser']);
+        $this->postJson($this->commandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '8.000000000',
+            'reductionReason' => 'Measured quantity supports eight units.',
+            'lineDecisions' => [[
+                'claimLineId' => 'aa000000-0000-0000-0000-000000000001',
+                'certifiedQuantity' => '8.000000000',
+                'measuredQuantity' => '8.500000000',
+                'reductionReason' => 'Measured quantity supports eight units.',
+            ]],
+        ], ['Idempotency-Key' => 'qs-history-decision-001'])->assertCreated();
+
+        $this->getJson($this->qsHistoryPath($context))
+            ->assertOk()
+            ->assertJsonPath('data.items.0.lines.0.measuredQuantity', '8.500000000')
+            ->assertJsonPath('data.items.0.lines.0.certifiedQuantity', '8.000000000')
+            ->assertJsonPath('data.items.0.lines.0.reductionReason', 'Measured quantity supports eight units.');
+
+        ScopedAccessGrant::query()->create([
+            'id' => 'a9000000-0000-0000-0000-000000000099',
+            'customer_account_id' => 'a5000000-0000-0000-0000-000000000005',
+            'company_id' => 'a1000000-0000-0000-0000-000000000002',
+            'role_id' => 'owner-ceo',
+            'permission_ids' => ['contract.read'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['Active']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => 'a2000000-0000-0000-0000-000000000001',
+            'scope_tender_id' => null,
+            'scope_contract_id' => $context['contractId'],
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => 'a5000000-0000-0000-0000-000000000005',
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+
+        $olderAt = now()->subMinute();
+        for ($index = 1; $index <= 100; $index++) {
+            $claimId = sprintf('a4100000-0000-0000-0000-%012d', $index);
+            DB::table('payment_ipc_claims')->insert([
+                'id' => $claimId,
+                'project_id' => 'a2000000-0000-0000-0000-000000000001',
+                'contract_id' => $context['contractId'],
+                'contract_business_version' => 1,
+                'contractor_company_id' => 'a1000000-0000-0000-0000-000000000001',
+                'submitted_by_customer_account_id' => 'a5000000-0000-0000-0000-000000000001',
+                'state' => 'submitted',
+                'business_version' => 1,
+                'submitted_at' => $olderAt,
+                'created_at' => $olderAt,
+                'updated_at' => $olderAt,
+            ]);
+            DB::table('payment_ipc_claim_lines')->insert([
+                'id' => sprintf('aa100000-0000-0000-0000-%012d', $index),
+                'claim_id' => $claimId,
+                'site_accepted_quantity_id' => sprintf('ab100000-0000-0000-0000-%012d', $index),
+                'site_quantity_business_version' => 1,
+                'site_grade_decision_id' => sprintf('ac100000-0000-0000-0000-%012d', $index),
+                'site_grade' => 'A',
+                'site_inspection_request_id' => sprintf('ad100000-0000-0000-0000-%012d', $index),
+                'contract_work_item_id' => sprintf('ae100000-0000-0000-0000-%012d', $index),
+                'contract_business_version' => 1,
+                'accepted_quantity' => '9.000000000',
+                'claimed_quantity' => '8.000000000',
+                'unit' => 'm3',
+                'condition_snapshot' => null,
+                'evidence_refs' => json_encode([], JSON_THROW_ON_ERROR),
+                'created_at' => $olderAt,
+                'updated_at' => $olderAt,
+            ]);
+            DB::table('payment_ipc_claim_qs_decisions')->insert([
+                'id' => sprintf('af100000-0000-0000-0000-%012d', $index),
+                'claim_id' => $claimId,
+                'contract_id' => $context['contractId'],
+                'target_business_version' => 1,
+                'target_concurrency_version' => 1,
+                'certified_quantity' => '8.000000000',
+                'reduction_reason' => null,
+                'qs_customer_account_id' => 'a5000000-0000-0000-0000-000000000002',
+                'business_version' => 1,
+                'decided_at' => $olderAt,
+                'created_at' => $olderAt,
+                'updated_at' => $olderAt,
+            ]);
+        }
+
+        DB::table('contracts')->where('id', $context['contractId'])->update(['business_version' => 2]);
+        Passport::actingAs($context['ownerUser']);
+        $this->getJson($this->qsHistoryPath($context))
+            ->assertOk()
+            ->assertJsonPath('data.page', 1)
+            ->assertJsonPath('data.pageSize', 100)
+            ->assertJsonCount(100, 'data.items')
+            ->assertJsonPath('data.hasNext', true)
+            ->assertJsonPath('data.hasPrevious', false)
+            ->assertJsonPath('data.items.0.claimRef', [
+                'recordType' => 'ipc-version',
+                'recordId' => $context['claimId'],
+                'businessVersion' => 1,
+            ])
+            ->assertJsonPath('data.items.0.contractRef.businessVersion', 1)
+            ->assertJsonPath('data.items.0.claimBusinessVersion', 1)
+            ->assertJsonPath('data.items.0.status', 'qs-certified')
+            ->assertJsonPath('data.items.0.certifiedQuantity', '8.000000000')
+            ->assertJsonPath('data.items.0.reductionReason', 'Measured quantity supports eight units.')
+            ->assertJsonPath('data.items.0.lines.0.claimLineId', 'aa000000-0000-0000-0000-000000000001')
+            ->assertJsonPath('data.items.0.lines.0.certifiedQuantity', '8.000000000')
+            ->assertJsonPath('data.items.0.lines.0.reductionReason', 'Measured quantity supports eight units.')
+            ->assertJsonPath('data.items.0.lines.0.acceptedQuantityRef', [
+                'recordType' => 'accepted-quantity',
+                'recordId' => 'ab000000-0000-0000-0000-000000000001',
+                'businessVersion' => 1,
+            ])
+            ->assertJsonMissingPath('data.items.0.qsCustomerAccountId')
+            ->assertJsonMissingPath('data.items.0.paymentAmount')
+            ->assertJsonMissingPath('data.items.0.storageLocator');
+
+        $this->getJson($this->qsHistoryPath($context).'?page=2')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.page', 2)
+            ->assertJsonPath('data.hasPrevious', true)
+            ->assertJsonPath('data.hasNext', false)
+            ->assertJsonPath('data.items.0.claimRef.recordId', 'a4100000-0000-0000-0000-000000000100')
+            ->assertJsonPath('data.items.0.lines.0.certifiedQuantity', null)
+            ->assertJsonPath('data.items.0.lines.0.reductionReason', null);
+        $this->getJson($this->qsHistoryPath($context).'?page=3')
+            ->assertOk()
+            ->assertExactJson(['data' => ['items' => [], 'page' => 3, 'pageSize' => 100, 'hasNext' => false, 'hasPrevious' => true]]);
+        $this->getJson($this->qsHistoryPath($context).'?page=0')->assertBadRequest();
+
+        DB::table('scoped_access_grants')->where('id', 'a9000000-0000-0000-0000-000000000099')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->getJson($this->qsHistoryPath($context))->assertNotFound();
+        $this->getJson('/api/v1/contracts/a3000000-0000-0000-0000-000000000099/payment-ipc-claims/qs-history')->assertNotFound();
+    }
+
     public function test_qs_queue_denies_a_revoked_contract_grant_or_execution_appointment(): void
     {
         $context = $this->seedSubmittedClaim();
         Passport::actingAs($context['qsUser']);
 
         DB::table('scoped_access_grants')->where('id', $context['grantId'])->update(['status' => 'revoked', 'revoked_at' => now()]);
-        $this->getJson($this->queuePath($context))->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+        $this->getJson($this->queuePath($context))->assertForbidden()->assertHeader('Cache-Control', 'private, no-store')->assertJsonPath('error.code', 'FORBIDDEN');
 
         DB::table('scoped_access_grants')->where('id', $context['grantId'])->update(['status' => 'active', 'revoked_at' => null]);
         DB::table('execution_appointments')->where('contract_id', $context['contractId'])->update(['status' => 'revoked']);
         $this->getJson($this->queuePath($context))->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+    }
+
+    public function test_qs_queue_includes_the_exact_signed_contract_item_baseline_without_financial_fields(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        Passport::actingAs($context['qsUser']);
+
+        $this->getJson($this->queuePath($context))
+            ->assertOk()
+            ->assertJsonPath('data.0.lines.0.contractBaseline.itemCode', 'STR-001')
+            ->assertJsonPath('data.0.lines.0.contractBaseline.description', 'Cast reinforced concrete to the approved foundation dimensions.')
+            ->assertJsonPath('data.0.lines.0.contractBaseline.discipline', 'Structural')
+            ->assertJsonPath('data.0.lines.0.contractBaseline.contractedQuantity', '25.000000000')
+            ->assertJsonPath('data.0.lines.0.contractBaseline.unit', 'm3')
+            ->assertJsonPath('data.0.lines.0.contractBaseline.termsFileVersionId', 'a7000000-0000-0000-0000-000000000001')
+            ->assertJsonMissingPath('data.0.lines.0.contractBaseline.unitRate')
+            ->assertJsonMissingPath('data.0.amount')
+            ->assertJsonMissingPath('data.0.paymentStatus');
+    }
+
+    public function test_qs_queue_shows_only_prior_exact_line_qs_certifications_before_current_submission(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        $priorClaimId = 'a4000000-0000-0000-0000-000000000002';
+        $priorLineId = 'aa000000-0000-0000-0000-000000000002';
+        $decisionId = 'ac100000-0000-0000-0000-000000000001';
+        $decidedAt = now()->subMinute();
+
+        DB::table('payment_ipc_claims')->insert([
+            'id' => $priorClaimId,
+            'project_id' => 'a2000000-0000-0000-0000-000000000001',
+            'contract_id' => $context['contractId'],
+            'contract_business_version' => 1,
+            'contractor_company_id' => $context['contractorCompanyId'],
+            'submitted_by_customer_account_id' => $context['contractorAccountId'],
+            'state' => 'submitted',
+            'business_version' => 1,
+            'submitted_at' => now()->subHours(2),
+            'created_at' => now()->subHours(2),
+            'updated_at' => now()->subHours(2),
+        ]);
+        DB::table('payment_ipc_claim_lines')->insert([
+            'id' => $priorLineId,
+            'claim_id' => $priorClaimId,
+            'site_accepted_quantity_id' => 'ab000000-0000-0000-0000-000000000001',
+            'site_quantity_business_version' => 1,
+            'site_grade_decision_id' => 'ac000000-0000-0000-0000-000000000001',
+            'site_grade' => 'A',
+            'site_inspection_request_id' => 'ad000000-0000-0000-0000-000000000001',
+            'contract_work_item_id' => 'ae000000-0000-0000-0000-000000000001',
+            'contract_business_version' => 1,
+            'accepted_quantity' => '9.000000000',
+            'claimed_quantity' => '4.000000000',
+            'unit' => 'm3',
+            'condition_snapshot' => null,
+            'evidence_refs' => json_encode([], JSON_THROW_ON_ERROR),
+            'created_at' => $decidedAt,
+            'updated_at' => $decidedAt,
+        ]);
+        DB::table('payment_ipc_claim_qs_decisions')->insert([
+            'id' => $decisionId,
+            'claim_id' => $priorClaimId,
+            'contract_id' => $context['contractId'],
+            'target_business_version' => 1,
+            'target_concurrency_version' => 1,
+            'certified_quantity' => '4.000000000',
+            'reduction_reason' => null,
+            'qs_customer_account_id' => 'a5000000-0000-0000-0000-000000000002',
+            'business_version' => 1,
+            'decided_at' => $decidedAt,
+            'created_at' => $decidedAt,
+            'updated_at' => $decidedAt,
+        ]);
+        DB::table('payment_ipc_claim_qs_line_decisions')->insert([
+            'id' => 'ac100000-0000-0000-0000-000000000002',
+            'decision_id' => $decisionId,
+            'claim_id' => $priorClaimId,
+            'claim_line_id' => $priorLineId,
+            'target_business_version' => 1,
+            'claimed_quantity' => '4.000000000',
+            'certified_quantity' => '3.500000000',
+            'reduction_reason' => 'Measured short quantity.',
+            'evidence_refs' => json_encode([], JSON_THROW_ON_ERROR),
+            'qs_customer_account_id' => 'a5000000-0000-0000-0000-000000000002',
+            'decided_at' => $decidedAt,
+            'created_at' => $decidedAt,
+            'updated_at' => $decidedAt,
+        ]);
+
+        Passport::actingAs($context['qsUser']);
+        $this->getJson($this->queuePath($context))
+            ->assertOk()
+            ->assertJsonPath('data.0.lines.0.maximumSupportedQuantity', '5.000000000')
+            ->assertJsonPath('data.0.lines.0.previouslyQsCertifiedQuantity', '3.500000000');
+
+        $this->postJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/commands:qs-certify', [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '9.000000000',
+            'lineDecisions' => [[
+                'claimLineId' => 'aa000000-0000-0000-0000-000000000001',
+                'certifiedQuantity' => '9.000000000',
+            ]],
+        ], ['Idempotency-Key' => 'qs-unsupported-excess-001'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'QS_UNSUPPORTED_EXCESS');
     }
 
     public function test_qs_queue_requires_the_current_completed_handover_and_does_not_disclose_another_contract(): void
@@ -332,9 +1639,107 @@ final class CertifyIpcQuantityTest extends TestCase
         $this->getJson($this->queuePath($context))->assertOk()->assertExactJson(['data' => []]);
     }
 
+    public function test_variation_proposal_and_separate_approvals_remain_outside_ipc_until_work_start_source_exists(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        $this->seedCompanyOperationalSubscription($context['contractorCompanyId'], $context['contractorAccountId']);
+        $this->seedCompanyOperationalSubscription($context['consultantCompanyId'], 'a5000000-0000-0000-0000-000000000004');
+        $this->seedCompanyOperationalSubscription($context['ownerCompanyId'], 'a5000000-0000-0000-0000-000000000005');
+        DB::table('scoped_access_grants')->where('id', 'a9000000-0000-0000-0000-000000000004')->update([
+            'permission_ids' => json_encode(['contract.read', 'payments.ipc.re-certify', 'payments.variation-order.propose', 'payments.variation-order.re-scope-approve'], JSON_THROW_ON_ERROR),
+            'restrictions' => json_encode(['phases' => ['Payment'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']], JSON_THROW_ON_ERROR),
+        ]);
+        DB::table('scoped_access_grants')->where('id', $context['ownerGrantId'])->update([
+            'permission_ids' => json_encode(['contract.read', 'ipc.owner-approve', 'payments.variation-order.owner-value-approve'], JSON_THROW_ON_ERROR),
+            'restrictions' => json_encode(['phases' => ['Payment'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']], JSON_THROW_ON_ERROR),
+        ]);
+        ScopedAccessGrant::query()->create([
+            'id' => 'a9000000-0000-0000-0000-000000000020', 'customer_account_id' => $context['contractorAccountId'],
+            'company_id' => $context['contractorCompanyId'], 'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['contract.read', 'payments.variation-order.propose'], 'context' => [],
+            'restrictions' => ['phases' => ['Payment'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => 'a2000000-0000-0000-0000-000000000001',
+            'scope_tender_id' => null, 'scope_contract_id' => $context['contractId'], 'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(), 'grantor_customer_account_id' => 'a5000000-0000-0000-0000-000000000003',
+            'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+
+        $proposal = [
+            'command' => [
+                'commandId' => 'b9000000-0000-0000-0000-000000000020', 'commandType' => 'payments.variation-order.raise',
+                'contractBusinessVersion' => 1, 'workItemId' => 'ae000000-0000-0000-0000-000000000001',
+                'origin' => 'Synthetic field condition', 'reason' => 'The issued detail conflicts with the verified existing condition.',
+                'changedScope' => 'Revise the foundation edge detail within the referenced work item.',
+                'estimatedValue' => '12500.75', 'currency' => 'EGP', 'timeImpact' => 'Three calendar days as entered by the proposer.',
+                'evidenceFileVersionIds' => ['a7000000-0000-0000-0000-000000000011'],
+            ],
+        ];
+        $path = '/api/v1/contracts/'.$context['contractId'].'/variation-orders';
+        Passport::actingAs($context['contractorUser']);
+        $created = $this->postJson($path, $proposal)->assertCreated()->assertJsonPath('data.state', 'proposed');
+        $variationId = $created->json('data.reference.recordId');
+        $this->postJson($path, $proposal)->assertOk()->assertJsonPath('data.outcome', 'historical-result');
+
+        $revision = ['command' => [
+            'commandId' => 'b9000000-0000-0000-0000-000000000023', 'commandType' => 'payments.variation-order.revise',
+            'target' => ['recordType' => 'variation-order', 'recordId' => $variationId, 'businessVersion' => 1],
+            'contractBusinessVersion' => 1, 'origin' => 'Synthetic revised field condition',
+            'reason' => 'The exact proposal was clarified before decisions.',
+            'changedScope' => 'Revise the foundation edge detail within the same referenced work item.',
+            'estimatedValue' => '12600.00', 'currency' => 'EGP', 'timeImpact' => 'Four calendar days as entered by the proposer.',
+            'evidenceFileVersionIds' => ['a7000000-0000-0000-0000-000000000012'],
+        ]];
+        $revisePath = $path.'/'.$variationId.'/commands:revise';
+        Passport::actingAs($context['contractorUser']);
+        $this->postJson($revisePath, $revision)->assertCreated()->assertJsonPath('data.reference.businessVersion', 2);
+        DB::table('scoped_access_grants')->where('id', 'a9000000-0000-0000-0000-000000000020')->update([
+            'status' => 'revoked', 'revoked_at' => now(),
+        ]);
+        $this->postJson($revisePath, $revision)->assertForbidden();
+        DB::table('scoped_access_grants')->where('id', 'a9000000-0000-0000-0000-000000000020')->update([
+            'status' => 'active', 'revoked_at' => null,
+        ]);
+        $this->postJson($revisePath, $revision)->assertOk()->assertJsonPath('data.outcome', 'historical-result')
+            ->assertJsonPath('data.reference.businessVersion', 2);
+
+        $decisionBase = ['target' => ['recordType' => 'variation-order', 'recordId' => $variationId, 'businessVersion' => 2], 'contractBusinessVersion' => 1, 'decision' => 'approved', 'rationale' => 'Synthetic exact-version review.'];
+        $reScopeCommand = ['command' => $decisionBase + [
+            'commandId' => 'b9000000-0000-0000-0000-000000000021', 'commandType' => 'payments.variation-order.re-scope-decision',
+        ]];
+        Passport::actingAs($context['reUser']);
+        $this->postJson($path.'/'.$variationId.'/commands:re-scope', $reScopeCommand)->assertStatus(202)->assertJsonPath('data.state', 're-scope-approved');
+        $ownerValueCommand = ['command' => $decisionBase + [
+            'commandId' => 'b9000000-0000-0000-0000-000000000022', 'commandType' => 'payments.variation-order.owner-value-decision',
+        ]];
+        Passport::actingAs($context['ownerUser']);
+        $this->postJson($path.'/'.$variationId.'/commands:owner-value', $ownerValueCommand)->assertStatus(202)->assertJsonPath('data.state', 'approvals-recorded-work-start-unverified');
+        $this->getJson($path)->assertOk()
+            ->assertJsonPath('data.items.0.versions.1.estimatedValue', '12600.00')
+            ->assertJsonPath('data.items.0.versions.1.paymentEligibility', 'unavailable-work-start-source-not-configured')
+            ->assertJsonMissingPath('data.items.0.versions.1.approvedValue')
+            ->assertJsonMissingPath('data.items.0.versions.1.actorCustomerAccountId');
+        DB::table('contracts')->where('id', $context['contractId'])->update(['business_version' => 2]);
+        $this->getJson($path)->assertOk()
+            ->assertJsonPath('data.items.0.contractBusinessVersion', 1)
+            ->assertJsonPath('data.items.0.versions.1.contractBusinessVersion', 1);
+        Passport::actingAs($context['contractorUser']);
+        $this->postJson($path, $proposal)->assertOk()->assertJsonPath('data.outcome', 'historical-result');
+        Passport::actingAs($context['reUser']);
+        $this->postJson($path.'/'.$variationId.'/commands:re-scope', $reScopeCommand)
+            ->assertStatus(202)->assertJsonPath('data.outcome', 'historical-result');
+        Passport::actingAs($context['ownerUser']);
+        $this->postJson($path.'/'.$variationId.'/commands:owner-value', $ownerValueCommand)
+            ->assertStatus(202)->assertJsonPath('data.outcome', 'historical-result');
+        self::assertSame(1, DB::table('payment_ipc_claims')->count());
+        self::assertSame(2, DB::table('payment_variation_order_versions')->count());
+        self::assertSame(2, DB::table('payment_variation_order_decisions')->count());
+        self::assertSame(3, DB::table('payment_variation_order_audits')->count());
+        self::assertSame(3, DB::table('outbox_messages')->where('aggregate_type', 'payments.variation-order')->count());
+    }
+
     /**
      * @param  null|array{description:string,responsibleCompanyId:string,status:'open'}  $conditionSnapshot
-     * @return array{contractId:string,claimId:string,contractorUser:User,qsUser:User,reUser:User,grantId:string}
+     * @return array{contractId:string,claimId:string,ownerCompanyId:string,consultantCompanyId:string,contractorCompanyId:string,contractorAccountId:string,contractorUser:User,qsUser:User,reUser:User,ownerUser:User,financeUser:User,grantId:string,ownerGrantId:string,financeGrantId:string}
      */
     private function seedSubmittedClaim(?array $conditionSnapshot = null): array
     {
@@ -352,6 +1757,8 @@ final class CertifyIpcQuantityTest extends TestCase
         $contractorUser = User::factory()->create();
         $qsUser = User::factory()->create();
         $reUser = User::factory()->create();
+        $ownerUser = User::factory()->create();
+        $financeUser = User::factory()->create();
 
         foreach ([[$contractorCompanyId, 'Contractor'], [$ownerCompanyId, 'Client'], [$consultantCompanyId, 'Consultant']] as [$companyId, $type]) {
             Company::query()->create(['id' => $companyId, 'label' => 'Synthetic '.$type, 'company_types' => [$type], 'status' => 'active', 'record_version' => 1]);
@@ -361,12 +1768,19 @@ final class CertifyIpcQuantityTest extends TestCase
         $reAccountId = 'a5000000-0000-0000-0000-000000000004';
         CustomerAccount::query()->create(['id' => $reAccountId, 'company_id' => $consultantCompanyId, 'label' => 'Appointed Resident Engineer', 'status' => 'active', 'record_version' => 1]);
         CustomerAccount::query()->create(['id' => $ownerPmAccountId, 'company_id' => $ownerCompanyId, 'label' => 'Owner project manager', 'status' => 'active', 'record_version' => 1]);
+        $ownerAccountId = 'a5000000-0000-0000-0000-000000000005';
+        $financeAccountId = 'a5000000-0000-0000-0000-000000000006';
+        CustomerAccount::query()->create(['id' => $ownerAccountId, 'company_id' => $ownerCompanyId, 'label' => 'Owner CEO', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $financeAccountId, 'company_id' => $ownerCompanyId, 'label' => 'Owner Finance', 'status' => 'active', 'record_version' => 1]);
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $contractorAccountId, 'user_id' => $contractorUser->id]);
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $qsAccountId, 'user_id' => $qsUser->id]);
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $reAccountId, 'user_id' => $reUser->id]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $ownerAccountId, 'user_id' => $ownerUser->id]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $financeAccountId, 'user_id' => $financeUser->id]);
 
         DB::table('projects')->insert(['id' => $projectId, 'label' => 'Synthetic QS Project', 'owner_company_id' => $ownerCompanyId, 'creator_customer_user_id' => $qsUser->id, 'status' => 'active', 'record_version' => 1, 'business_revision' => 1, 'settings_version' => 1, 'timezone' => 'Africa/Cairo', 'currency' => 'EGP', 'settings_source_refs' => json_encode(['fixture:qs-certification:v1'], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
         DB::table('contracts')->insert(['id' => $contractId, 'project_id' => $projectId, 'owner_company_id' => $ownerCompanyId, 'awarded_company_id' => $contractorCompanyId, 'tender_package_id' => 'a6000000-0000-0000-0000-000000000001', 'tender_business_version' => 1, 'accepted_loa_ref' => json_encode(['recordType' => 'tender.loa', 'recordId' => 'a6000000-0000-0000-0000-000000000002', 'businessVersion' => 1], JSON_THROW_ON_ERROR), 'terms_file_version_id' => 'a7000000-0000-0000-0000-000000000001', 'state' => 'Active', 'programme_status' => 'PendingApproval', 'site_activation' => 'Available', 'required_handover_ref' => json_encode(['recordType' => 'site-handover', 'recordId' => $handoverId, 'businessVersion' => 1], JSON_THROW_ON_ERROR), 'business_version' => 1, 'record_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('contract_work_items')->insert(['id' => 'ae000000-0000-0000-0000-000000000001', 'project_id' => $projectId, 'contract_id' => $contractId, 'contract_business_version' => 1, 'source_file_version_id' => 'a7000000-0000-0000-0000-000000000001', 'source_locator' => 'fixture:boq:structural-001', 'item_code' => 'STR-001', 'description' => 'Cast reinforced concrete to the approved foundation dimensions.', 'discipline' => 'Structural', 'unit' => 'm3', 'location' => 'Foundation', 'contracted_quantity' => '25.000000000', 'record_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
         DB::table('contract_site_handover_revisions')->insert(['id' => $handoverRevisionId, 'handover_id' => $handoverId, 'contract_id' => $contractId, 'project_id' => $projectId, 'business_version' => 1, 'contract_business_version' => 1, 'inspection_date' => now()->toDateString(), 'effective_date' => now()->toDateString(), 'site_conditions' => 'Synthetic completed handover.', 'constraints' => 'None.', 'observations' => 'None.', 'designated_owner_project_manager_id' => $ownerPmAccountId, 'designated_contractor_site_manager_id' => $contractorAccountId, 'created_by_customer_account_id' => $ownerPmAccountId, 'attachment_evidence_refs' => json_encode([], JSON_THROW_ON_ERROR), 'command_id' => 'qs-handover-seed-001', 'command_fingerprint' => str_repeat('0', 64), 'created_at' => now()]);
         foreach ([
             ['b1000000-0000-0000-0000-000000000001', $contractorAccountId, $contractorCompanyId, 'contractor-site-manager'],
@@ -379,10 +1793,15 @@ final class CertifyIpcQuantityTest extends TestCase
         $grantId = 'a9000000-0000-0000-0000-000000000001';
         ScopedAccessGrant::query()->create(['id' => $grantId, 'customer_account_id' => $qsAccountId, 'company_id' => $consultantCompanyId, 'role_id' => 'execution-quantity-surveyor', 'permission_ids' => ['payments.ipc.qs-certify'], 'context' => [], 'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['submitted']], 'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => $projectId, 'scope_tender_id' => null, 'scope_contract_id' => $contractId, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(), 'grantor_customer_account_id' => $qsAccountId, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null]);
         ScopedAccessGrant::query()->create(['id' => 'a9000000-0000-0000-0000-000000000004', 'customer_account_id' => $reAccountId, 'company_id' => $consultantCompanyId, 'role_id' => 'execution-resident-engineer', 'permission_ids' => ['payments.ipc.re-certify'], 'context' => [], 'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['qs-certified']], 'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => $projectId, 'scope_tender_id' => null, 'scope_contract_id' => $contractId, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(), 'grantor_customer_account_id' => $ownerPmAccountId, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null]);
+        $ownerGrantId = 'a9000000-0000-0000-0000-000000000005';
+        $financeGrantId = 'a9000000-0000-0000-0000-000000000006';
+        foreach ([[$ownerGrantId, $ownerAccountId, 'owner-ceo'], [$financeGrantId, $financeAccountId, 'owner-finance']] as [$id, $accountId, $role]) {
+            ScopedAccessGrant::query()->create(['id' => $id, 'customer_account_id' => $accountId, 'company_id' => $ownerCompanyId, 'role_id' => $role, 'permission_ids' => ['ipc.owner-approve'], 'context' => [], 'restrictions' => ['phases' => ['Payment'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['re-certified']], 'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => $projectId, 'scope_tender_id' => null, 'scope_contract_id' => $contractId, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(), 'grantor_customer_account_id' => $ownerPmAccountId, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null]);
+        }
         DB::table('payment_ipc_claims')->insert(['id' => $claimId, 'project_id' => $projectId, 'contract_id' => $contractId, 'contract_business_version' => 1, 'contractor_company_id' => $contractorCompanyId, 'submitted_by_customer_account_id' => $contractorAccountId, 'state' => 'submitted', 'business_version' => 1, 'submitted_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         DB::table('payment_ipc_claim_lines')->insert(['id' => 'aa000000-0000-0000-0000-000000000001', 'claim_id' => $claimId, 'site_accepted_quantity_id' => 'ab000000-0000-0000-0000-000000000001', 'site_quantity_business_version' => 1, 'site_grade_decision_id' => 'ac000000-0000-0000-0000-000000000001', 'site_grade' => $conditionSnapshot === null ? 'A' : 'B', 'site_inspection_request_id' => 'ad000000-0000-0000-0000-000000000001', 'contract_work_item_id' => 'ae000000-0000-0000-0000-000000000001', 'contract_business_version' => 1, 'accepted_quantity' => '9.000000000', 'claimed_quantity' => '9.000000000', 'unit' => 'm3', 'condition_snapshot' => $conditionSnapshot === null ? null : json_encode($conditionSnapshot, JSON_THROW_ON_ERROR), 'evidence_refs' => json_encode([], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
 
-        return compact('contractId', 'claimId', 'contractorUser', 'qsUser', 'reUser', 'grantId');
+        return compact('contractId', 'claimId', 'ownerCompanyId', 'consultantCompanyId', 'contractorCompanyId', 'contractorAccountId', 'contractorUser', 'qsUser', 'reUser', 'ownerUser', 'financeUser', 'grantId', 'ownerGrantId', 'financeGrantId');
     }
 
     /** @param array{contractId:string,claimId:string} $context */
@@ -398,15 +1817,116 @@ final class CertifyIpcQuantityTest extends TestCase
     }
 
     /** @param array{contractId:string} $context */
+    private function qsHistoryPath(array $context): string
+    {
+        return '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/qs-history';
+    }
+
+    /** @param array{contractId:string} $context */
     private function reQueuePath(array $context): string
     {
         return '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/re-queue';
+    }
+
+    /** @param array{contractId:string} $context */
+    private function ownerQueuePath(array $context): string
+    {
+        return '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/owner-queue';
+    }
+
+    /** @param array{contractId:string,reUser:User} $context */
+    private function reHistoryPath(array $context): string
+    {
+        return '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-re-certification-history';
     }
 
     /** @param array{contractId:string,claimId:string} $context */
     private function reCommandPath(array $context): string
     {
         return '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/commands:re-certify';
+    }
+
+    /** @param array{contractId:string,claimId:string} $context */
+    private function reReturnPath(array $context): string
+    {
+        return '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-claims/'.$context['claimId'].'/commands:return-to-qs';
+    }
+
+    /** @param array{contractId:string,claimId:string} $context */
+    private function ownerCommandPath(array $context): string
+    {
+        return '/api/v1/ipc-versions/'.$context['claimId'].'/commands/owner-approve';
+    }
+
+    /** @param array{claimId:string} $context */
+    private function ownerCommand(array $context, string $commandId, string $retryKey, int $businessVersion = 1, int $concurrencyVersion = 1): array
+    {
+        $target = ['recordType' => 'ipc-version', 'recordId' => $context['claimId'], 'businessVersion' => $businessVersion];
+
+        return ['command' => [
+            'commandId' => $commandId,
+            'commandType' => 'ipc.owner-approve',
+            'target' => $target,
+            'expectedConcurrencyVersion' => $concurrencyVersion,
+            'businessVersion' => $target,
+            'evidenceFileVersionIds' => [],
+            'retryKey' => $retryKey,
+        ]];
+    }
+
+    /** @param array{contractId:string,claimId:string,qsUser:User,reUser:User} $context */
+    private function certifyThroughResidentEngineer(array $context, bool $withLineDecision = false): void
+    {
+        Passport::actingAs($context['qsUser']);
+        $body = [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '9.000000000',
+        ];
+        if ($withLineDecision) {
+            $body['lineDecisions'] = [[
+                'claimLineId' => 'aa000000-0000-0000-0000-000000000001',
+                'certifiedQuantity' => '9.000000000',
+                'measuredQuantity' => '9.500000000',
+            ]];
+        }
+        $this->postJson($this->commandPath($context), $body, ['Idempotency-Key' => 'owner-test-qs-'.$context['claimId']])->assertCreated();
+
+        Passport::actingAs($context['reUser']);
+        $this->postJson($this->reCommandPath($context), [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+        ], ['Idempotency-Key' => 'owner-test-re-'.$context['claimId']])->assertCreated();
+    }
+
+    /** @param array{contractId:string,reUser:User} $context */
+    private function grantContractRead(array $context, User $user): void
+    {
+        $accountId = (string) CustomerAccountLoginIdentity::query()->where('user_id', $user->id)->value('customer_account_id');
+        $companyId = (string) CustomerAccount::query()->where('id', $accountId)->value('company_id');
+        $projectId = (string) DB::table('contracts')->where('id', $context['contractId'])->value('project_id');
+
+        ScopedAccessGrant::query()->create([
+            'id' => 'a9000000-0000-0000-0000-000000000007',
+            'customer_account_id' => $accountId,
+            'company_id' => $companyId,
+            'role_id' => 'execution-resident-engineer',
+            'permission_ids' => ['contract.read'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['Active']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => $projectId,
+            'scope_tender_id' => null,
+            'scope_contract_id' => $context['contractId'],
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $accountId,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
     }
 
     private function assertNoQsWrites(): void
@@ -423,5 +1943,13 @@ final class CertifyIpcQuantityTest extends TestCase
         self::assertSame(0, DB::table('payment_ipc_claim_re_commands')->count());
         self::assertSame(0, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.re-certify')->count());
         self::assertSame(0, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-claim-re-certification')->count());
+    }
+
+    private function assertNoOwnerWrites(): void
+    {
+        self::assertSame(0, DB::table('payment_ipc_claim_owner_instructions')->count());
+        self::assertSame(0, DB::table('payment_ipc_claim_owner_commands')->count());
+        self::assertSame(0, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.owner-approve')->count());
+        self::assertSame(0, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-claim-owner-instruction')->count());
     }
 }

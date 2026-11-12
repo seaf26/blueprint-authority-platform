@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { interpolate, type DashboardLocaleCopy } from "@/lib/i18n/dashboard-locale";
+import type { dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import type { TenderCriteriaVersionList, TenderSetupWorkField } from "@/server/auth/dashboard-data.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -30,18 +32,20 @@ function commandId(): string {
   return `tender-setup-${crypto.randomUUID()}`;
 }
 
-function responseMessage(status: number): string {
-  if (status === 401) return "Your session expired. Sign in again.";
-  if (status === 403) return "Your Platform Tender setup permission is missing or no longer active.";
-  if (status === 404) return "That record is not available for the selected Project and Work Field.";
-  if (status === 409) return "The command conflicted with a newer change. Refresh and try again.";
-  if (status === 422) return "The API rejected the supplied values. Check the fields and try again.";
-  return "The setup request could not be completed. Refresh and try again.";
+type Copy = DashboardLocaleCopy<(typeof dashboardMessages)["en"]["workspace"]["tenderSetup"]>;
+
+function responseMessage(status: number, copy: Copy["errors"]): string {
+  if (status === 401) return copy.sessionExpired;
+  if (status === 403) return copy.permissionMissing;
+  if (status === 404) return copy.recordUnavailable;
+  if (status === 409) return copy.conflict;
+  if (status === 422) return copy.rejectedValues;
+  return copy.requestFailed;
 }
 
-type Props = { initialWorkFields: TenderSetupWorkField[] };
+type Props = { initialWorkFields: TenderSetupWorkField[]; locale: "en" | "ar"; copy: Copy };
 
-export function TenderSetupWorkspace({ initialWorkFields }: Props) {
+export function TenderSetupWorkspace({ initialWorkFields, locale, copy }: Props) {
   const router = useRouter();
   const [workFields, setWorkFields] = useState(initialWorkFields);
   const [projectId, setProjectId] = useState("");
@@ -65,12 +69,12 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
         setWorkFields([]);
         setCriteria(null);
       }
-      setStatus({ kind: "message", text: responseMessage(response.status), error: true });
+      setStatus({ kind: "message", text: responseMessage(response.status, copy.errors), error: true });
       return;
     }
     const body = await response.json();
     if (body?.status !== "ready" || !Array.isArray(body.workFields)) {
-      setStatus({ kind: "message", text: "The live catalog response could not be read.", error: true });
+      setStatus({ kind: "message", text: copy.errors.catalogUnreadable, error: true });
       return;
     }
     setWorkFields(body.workFields as TenderSetupWorkField[]);
@@ -80,7 +84,7 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
   async function submitCommand(route: string, method: "POST" | "PATCH" | "PUT", payload: Record<string, unknown>) {
     const csrf = csrfToken();
     if (!csrf) {
-      setStatus({ kind: "message", text: "Refresh the page before changing Tender setup.", error: true });
+      setStatus({ kind: "message", text: copy.errors.refreshBeforeChange, error: true });
       return false;
     }
     const fingerprint = `${method}:${route}:${JSON.stringify(payload)}`;
@@ -110,16 +114,16 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
           setWorkFields([]);
           setCriteria(null);
         }
-        setStatus({ kind: "message", text: responseMessage(response.status), error: true });
+        setStatus({ kind: "message", text: responseMessage(response.status, copy.errors), error: true });
         return false;
       }
       retryCommands.current.delete(fingerprint);
-      setStatus({ kind: "message", text: "Saved." });
+      setStatus({ kind: "message", text: copy.errors.saved });
       return true;
     } catch {
       setStatus({
         kind: "message",
-        text: "The connection was interrupted. Retry the same change safely.",
+        text: copy.errors.interrupted,
         error: true,
       });
       return false;
@@ -130,7 +134,7 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
 
   async function loadCriteria() {
     if (!UUID.test(projectId) || !UUID.test(selectedWorkFieldId)) {
-      setStatus({ kind: "message", text: "Enter a valid Project ID and choose a Work Field.", error: true });
+      setStatus({ kind: "message", text: copy.errors.validProjectAndField, error: true });
       return;
     }
     setPending(true);
@@ -141,14 +145,14 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
       if (!response.ok || body?.status !== "ready") {
         setCriteria(null);
         if (response.status === 401) router.push("/auth/v2/login");
-        setStatus({ kind: "message", text: responseMessage(response.status), error: true });
+        setStatus({ kind: "message", text: responseMessage(response.status, copy.errors), error: true });
         return;
       }
       setCriteria(body as TenderCriteriaVersionList);
       setStatus({ kind: "idle" });
     } catch {
       setCriteria(null);
-      setStatus({ kind: "message", text: "Criteria history could not be loaded. Refresh and try again.", error: true });
+      setStatus({ kind: "message", text: copy.errors.historyLoadFailed, error: true });
     } finally {
       setPending(false);
     }
@@ -158,7 +162,7 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
     if (!criteria || criteria.projectId !== projectId || criteria.workFieldId !== selectedWorkFieldId) {
       setStatus({
         kind: "message",
-        text: "Load the exact Project and Work Field history before adding a version.",
+        text: copy.errors.loadBeforeAdding,
         error: true,
       });
       return;
@@ -167,11 +171,11 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
     try {
       document = JSON.parse(criteriaDocument);
     } catch {
-      setStatus({ kind: "message", text: "Enter a valid JSON object supplied by your organization.", error: true });
+      setStatus({ kind: "message", text: copy.errors.validJson, error: true });
       return;
     }
     if (!document || typeof document !== "object" || Array.isArray(document) || Object.keys(document).length === 0) {
-      setStatus({ kind: "message", text: "The criteria document must be a non-empty JSON object.", error: true });
+      setStatus({ kind: "message", text: copy.errors.nonEmptyJson, error: true });
       return;
     }
     const route = `/api/tender-setup/projects/${encodeURIComponent(projectId)}/work-fields/${encodeURIComponent(selectedWorkFieldId)}/criteria-versions`;
@@ -182,12 +186,10 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Tender setup</h1>
-        <p className="text-muted-foreground text-sm">
-          Manage the work-field list and the qualification rules attached to a specific project.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
+        <p className="text-muted-foreground text-sm">{copy.description}</p>
       </div>
 
       {status.kind === "message" ? (
@@ -198,11 +200,8 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Work Fields</CardTitle>
-          <CardDescription>
-            These labels identify the types of work used when setting up Tenders. Retired entries stay visible for
-            historical records.
-          </CardDescription>
+          <CardTitle>{copy.workFields}</CardTitle>
+          <CardDescription>{copy.workFieldsDescription}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5">
           <form
@@ -216,7 +215,7 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
               if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(code) || !label) {
                 setStatus({
                   kind: "message",
-                  text: "Use a lowercase code with letters, numbers or hyphens, plus a name.",
+                  text: copy.codeAndNameRequired,
                   error: true,
                 });
                 return;
@@ -230,19 +229,19 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
             }}
           >
             <label className="grid gap-1 text-sm" htmlFor="work-field-code">
-              Code
-              <Input id="work-field-code" name="code" maxLength={64} required />
+              {copy.code}
+              <Input id="work-field-code" name="code" dir="ltr" maxLength={64} required />
             </label>
             <label className="grid gap-1 text-sm" htmlFor="work-field-label">
-              Name
-              <Input id="work-field-label" name="label" maxLength={160} required />
+              {copy.name}
+              <Input id="work-field-label" name="label" dir="auto" maxLength={160} required />
             </label>
             <Button type="submit" disabled={pending}>
-              Add Work Field
+              {copy.addWorkField}
             </Button>
           </form>
           {workFields.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No Work Fields have been configured.</p>
+            <p className="text-muted-foreground text-sm">{copy.noWorkFields}</p>
           ) : null}
           <div className="grid gap-3">
             {workFields.map((field) => (
@@ -258,7 +257,7 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
                   if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(code) || !label) {
                     setStatus({
                       kind: "message",
-                      text: "Use a lowercase code with letters, numbers or hyphens, plus a name.",
+                      text: copy.codeAndNameRequired,
                       error: true,
                     });
                     return;
@@ -273,24 +272,24 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
                 }}
               >
                 <label className="grid gap-1 text-sm" htmlFor={`code-${field.id}`}>
-                  Code
-                  <Input id={`code-${field.id}`} name="code" defaultValue={field.code} maxLength={64} required />
+                  {copy.code}
+                  <Input id={`code-${field.id}`} name="code" dir="ltr" defaultValue={field.code} maxLength={64} required />
                 </label>
                 <label className="grid gap-1 text-sm" htmlFor={`label-${field.id}`}>
-                  Name
-                  <Input id={`label-${field.id}`} name="label" defaultValue={field.label} maxLength={160} required />
+                  {copy.name}
+                  <Input id={`label-${field.id}`} name="label" dir="auto" defaultValue={field.label} maxLength={160} required />
                 </label>
                 <label className="flex items-center gap-2 text-sm">
                   <input
-                    aria-label={`Active ${field.label}`}
+                    aria-label={`${copy.active} ${field.label}`}
                     type="checkbox"
                     name="active"
                     defaultChecked={field.active}
                   />{" "}
-                  Active
+                  {copy.active}
                 </label>
                 <Button type="submit" variant="outline" disabled={pending}>
-                  Save
+                  {copy.save}
                 </Button>
               </form>
             ))}
@@ -300,28 +299,26 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Project qualification rules</CardTitle>
-          <CardDescription>
-            Enter the Project ID and select a Work Field to review its exact criteria history. Supply the approved
-            criteria as JSON; Blueprint Authority does not invent scores or pass thresholds.
-          </CardDescription>
+          <CardTitle>{copy.projectQualificationRules}</CardTitle>
+          <CardDescription>{copy.qualificationDescription}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
           <div className="grid gap-3 md:grid-cols-[2fr_1fr_auto] md:items-end">
             <label className="grid gap-1 text-sm" htmlFor="criteria-project-id">
-              Project ID
+              {copy.projectId}
               <Input
                 id="criteria-project-id"
+                dir="ltr"
                 value={projectId}
                 onChange={(event) => {
                   setProjectId(event.target.value.trim());
                   setCriteria(null);
                 }}
-                placeholder="Project UUID"
+                placeholder={copy.projectIdPlaceholder}
               />
             </label>
             <label className="grid gap-1 text-sm" htmlFor="criteria-work-field">
-              Work Field
+              {copy.workField}
               <select
                 id="criteria-work-field"
                 className="border-input bg-background h-9 rounded-md border px-3 text-sm"
@@ -331,27 +328,27 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
                   setCriteria(null);
                 }}
               >
-                <option value="">Choose a Work Field</option>
+                <option value="">{copy.chooseWorkField}</option>
                 {workFields
                   .filter((field) => field.active)
                   .map((field) => (
-                    <option key={field.id} value={field.id}>
+                    <option key={field.id} value={field.id} dir="auto">
                       {field.label}
                     </option>
                   ))}
               </select>
             </label>
             <Button type="button" variant="outline" disabled={pending} onClick={() => void loadCriteria()}>
-              Load history
+              {copy.loadHistory}
             </Button>
           </div>
           {criteria ? (
             <>
               <div className="grid gap-3">
-                <h3 className="text-sm font-medium">Criteria versions</h3>
+                <h3 className="text-sm font-medium">{copy.criteriaVersions}</h3>
                 {criteria.versions.length === 0 ? (
                   <p className="text-muted-foreground text-sm">
-                    No criteria version exists for this exact Project and Work Field.
+                    {copy.noCriteriaVersions}
                   </p>
                 ) : (
                   criteria.versions.map((version) => (
@@ -361,10 +358,10 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
                     >
                       <div className="grid gap-2">
                         <p className="text-sm font-medium">
-                          Version {version.version}
-                          {version.active ? " · Active" : ""}
+                          {interpolate(copy.version, { version: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(version.version) })}
+                          {version.active ? copy.activeVersion : ""}
                         </p>
-                        <pre className="bg-muted max-h-56 overflow-auto rounded p-3 text-xs">
+                        <pre dir="ltr" className="bg-muted max-h-56 overflow-auto rounded p-3 text-xs">
                           {JSON.stringify(version.standardDocument, null, 2)}
                         </pre>
                       </div>
@@ -384,7 +381,7 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
                               await loadCriteria();
                           }}
                         >
-                          Make active
+                          {copy.makeActive}
                         </Button>
                       ) : null}
                     </div>
@@ -393,17 +390,18 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
               </div>
               <div className="grid gap-3 rounded-md border p-4">
                 <label className="grid gap-1 text-sm" htmlFor="criteria-json">
-                  New approved criteria version (JSON)
+                  {copy.newCriteriaVersion}
                   <Textarea
                     id="criteria-json"
+                    dir="ltr"
                     value={criteriaDocument}
                     onChange={(event) => setCriteriaDocument(event.target.value)}
                     rows={8}
-                    placeholder="Paste the approved criteria document"
+                    placeholder={copy.criteriaPlaceholder}
                   />
                 </label>
                 <p className="text-muted-foreground text-xs">
-                  A new version is saved as supplied and does not become active until explicitly selected.
+                  {copy.criteriaVersionDescription}
                 </p>
                 <div>
                   <Button
@@ -411,7 +409,7 @@ export function TenderSetupWorkspace({ initialWorkFields }: Props) {
                     disabled={pending || criteriaDocument.trim().length === 0}
                     onClick={() => void createCriteria()}
                   >
-                    Create criteria version
+                    {copy.createCriteriaVersion}
                   </Button>
                 </div>
               </div>

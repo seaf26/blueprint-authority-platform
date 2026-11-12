@@ -22,16 +22,67 @@ test("includes both endpoints in the period and groups progress, issues, inspect
           detail: { content: { completedActivities: ["Old"] } },
         },
       ]),
-      inspections: ready([{ id: "i1", activity: "Rebar inspection", submitted_at: "2026-11-01T09:00:00Z" }]),
-      routingRfis: ready([{ id: "route-1", subject: "Route this RFI", submittedAt: "2026-11-01T10:00:00Z" }]),
-      responseRfis: ready([{ id: "response-1", subject: "Answer this RFI", submittedAt: "2026-11-02T10:00:00Z" }]),
-      ncrs: ready([{ ref: { recordId: "n1" }, description: "Honeycomb", issuedAt: "2026-11-02T09:00:00Z" }]),
+      inspections: ready([{
+        id: "i1",
+        activity: "Rebar inspection",
+        submitted_at: "2026-11-01T09:00:00Z",
+        evidenceFileVersionIds: ["inspection-evidence-1"],
+      }]),
+      routingRfis: ready([{
+        id: "route-1", businessVersion: 1, subject: "Route this RFI", submittedAt: "2026-11-01T10:00:00Z",
+        questionAttachments: [{ fileVersionId: "rfi-question-file", filename: "question.pdf" }], answerAttachments: [],
+      }]),
+      responseRfis: ready([{
+        id: "response-1", businessVersion: 2, subject: "Answer this RFI", submittedAt: "2026-11-02T10:00:00Z",
+        questionAttachments: [], answerAttachments: [{ fileVersionId: "rfi-answer-file", filename: "answer.pdf" }],
+      }]),
+      ncrs: ready([
+        {
+          ref: { recordId: "n1", businessVersion: 1 },
+          discipline: "Structural",
+          location: "Grid A-4",
+          description: "Honeycomb",
+          correctiveAction: "Repair and submit evidence",
+          severity: "Major",
+          issuedAt: "2026-11-02T09:00:00Z",
+          deadlineAt: "2026-11-04T09:00:00Z",
+          state: "open",
+          evidence: [{ kind: "ncr", fileVersionId: "evidence-1" }],
+        },
+        {
+          ref: { recordId: "outside", businessVersion: 1 },
+          discipline: "Structural",
+          location: "Grid A-5",
+          description: "Outside report range",
+          correctiveAction: "Repair",
+          severity: "Minor",
+          issuedAt: "2026-10-30T09:00:00Z",
+          deadlineAt: "2026-11-04T09:00:00Z",
+          state: "open",
+          evidence: [],
+        },
+      ]),
       meetingDetails: ready([
         {
-          ref: { recordId: "m1" },
+          ref: { recordId: "m1", businessVersion: 1 },
           meetingDate: "2026-10-28",
-          openActions: [
-            { ref: { recordId: "a1" }, title: "Submit test results", dueDate: "2026-11-03", state: "open" },
+          actions: [
+            {
+              ref: { recordId: "a1", businessVersion: 1 },
+              title: "Submit test results",
+              dueDate: "2026-11-03",
+              state: "open",
+              completionEvidenceFileVersionIds: [],
+              completedAt: null,
+            },
+            {
+              ref: { recordId: "a2", businessVersion: 2 },
+              title: "Submit concrete test report",
+              dueDate: "2026-10-30",
+              state: "completed",
+              completionEvidenceFileVersionIds: ["meeting-evidence-1"],
+              completedAt: "2026-11-02T12:30:00Z",
+            },
           ],
         },
       ]),
@@ -44,9 +95,17 @@ test("includes both endpoints in the period and groups progress, issues, inspect
     ["r1"],
   );
   assert.deepEqual(report.completedActivities, ["Pouring"]);
-  assert.deepEqual(report.issues, ["Pump delay", "Honeycomb", "Route this RFI", "Answer this RFI"]);
+  assert.deepEqual(report.issues, ["Pump delay", "Route this RFI", "Answer this RFI"]);
+  assert.deepEqual(report.ncrs.map(({ ref }) => ref.recordId), ["n1"]);
+  assert.equal(report.ncrs[0].severity, "Major");
+  assert.equal(report.ncrs[0].location, "Grid A-4");
+  assert.equal(report.ncrs[0].correctiveAction, "Repair and submit evidence");
+  assert.deepEqual(report.ncrs[0].evidence, [{ kind: "ncr", fileVersionId: "evidence-1" }]);
   assert.equal(report.inspections.length, 1);
-  assert.equal(report.actions.length, 1);
+  assert.deepEqual(report.inspections[0].evidenceFileVersionIds, ["inspection-evidence-1"]);
+  assert.equal(report.actions.length, 2);
+  assert.deepEqual(report.actions.map(({ ref }) => ref.recordId), ["a1", "a2"]);
+  assert.deepEqual(report.actions[1].completionEvidenceFileVersionIds, ["meeting-evidence-1"]);
   assert.deepEqual(
     report.rfis.map(({ id, queue }) => ({ id, queue })),
     [
@@ -54,6 +113,8 @@ test("includes both endpoints in the period and groups progress, issues, inspect
       { id: "response-1", queue: "response" },
     ],
   );
+  assert.deepEqual(report.rfis[0].questionAttachments, [{ fileVersionId: "rfi-question-file", filename: "question.pdf" }]);
+  assert.deepEqual(report.rfis[1].answerAttachments, [{ fileVersionId: "rfi-answer-file", filename: "answer.pdf" }]);
   assert.deepEqual(report.supportingFiles, [{ reportId: "r1", fileVersionId: "file-1" }]);
 });
 
@@ -101,11 +162,89 @@ test("print view is localized and links back to protected source workflows", () 
     "utf8",
   );
   const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+  const locale = readFileSync(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8");
   assert.match(page, /data-site-print-root/);
   assert.match(page, /window\.print\(\)/);
   assert.match(page, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(page, /fileVersionId/);
+  assert.match(page, /site-ncr-\$\{encodeURIComponent\(item\.ref\.recordId\)\}/);
+  assert.match(page, /site-ncrs\/\$\{encodeURIComponent\(item\.ref\.recordId\)\}\/evidence/);
+  assert.match(page, /site-contractor-drawings\/\$\{encodeURIComponent\(item\.ref\.recordId\)\}\/source/);
+  assert.match(page, /item\.sourceFileVersionId/);
+  assert.match(page, /ncrCopy\.raise\.severity/);
+  assert.match(page, /ncrCopy\.history\.requiredAction/);
+  assert.match(locale, /ncrs: "Non-conformance reports"/);
+  assert.match(locale, /ncrs: "تقارير عدم المطابقة"/);
   assert.match(photoRoute, /downloadDailyProgressReportPhoto\(/);
   assert.match(photoRoute, /private, no-store/);
   assert.match(css, /data-site-print-root/);
+});
+
+test("inspection report previews use exact scoped inspection evidence and surface failed details as partial", () => {
+  const page = readFileSync(
+    new URL("../src/app/(main)/dashboard/site/report/site-period-report.tsx", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(page, /site-inspections\/\$\{encodeURIComponent\(item\.id\)\}/);
+  assert.match(page, /result\.inspection\?\.ref\?\.recordId !== item\.id/);
+  assert.match(page, /new Set\(evidenceFileVersionIds\)\.size !== evidenceFileVersionIds\.length/);
+  assert.match(page, /site-inspections\/\$\{encodeURIComponent\(item\.id\)\}\/evidence\/\$\{encodeURIComponent\(fileVersionId\)\}/);
+  assert.match(page, /failedDetail = true/);
+  assert.match(page, /<SiteEvidencePreview/);
+});
+
+test("meeting action detail is version-bound and previews exact completion evidence", () => {
+  const page = readFileSync(
+    new URL("../src/app/(main)/dashboard/site/report/site-period-report.tsx", import.meta.url),
+    "utf8",
+  );
+  const model = readFileSync(
+    new URL("../src/app/(main)/dashboard/site/site-period-report-model.mjs", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(page, /site-meeting-minutes\/\$\{encodeURIComponent\(summary\.ref\.recordId\)\}/);
+  assert.match(page, /item\?\.ref\?\.businessVersion !== summary\.ref\.businessVersion/);
+  assert.match(page, /item\?\.contractId !== contractId/);
+  assert.match(page, /item\?\.meetingDate !== summary\.meetingDate/);
+  assert.match(page, /item\?\.meetingType !== summary\.meetingType/);
+  assert.match(page, /completionEvidenceFileVersionIds/);
+  assert.match(page, /site-meeting-minutes\/\$\{encodeURIComponent\(item\.meeting\.ref\.recordId\)\}\/actions\/\$\{encodeURIComponent\(item\.ref\.recordId\)\}\/evidence/);
+  assert.match(model, /inRange\(action\.completedAt, startDate, endDate\)/);
+});
+
+test("RFI report attachments use the current scoped detail and private exact-file route", () => {
+  const page = readFileSync(
+    new URL("../src/app/(main)/dashboard/site/report/site-period-report.tsx", import.meta.url),
+    "utf8",
+  );
+  const route = readFileSync(
+    new URL("../src/app/api/contracts/[contractId]/site-rfis/[rfiId]/route.ts", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(page, /site-rfis\/\$\{encodeURIComponent\(item\.id\)\}/);
+  assert.match(page, /rfi\?\.businessVersion !== item\.businessVersion/);
+  assert.match(page, /rfi\?\.scope\?\.projectId !== projectId/);
+  assert.match(page, /rfi\?\.scope\?\.contractId !== contractId/);
+  assert.match(page, /site-rfis\/\$\{encodeURIComponent\(item\.id\)\}\/attachments\/\$\{attachment\.kind\}/);
+  assert.match(route, /readScopedSiteRfi\(handle, \{ projectId, contractId, rfiId \}\)/);
+});
+
+test("uses the permitted project locale and timezone for report dates and date-range defaults", () => {
+  const page = readFileSync(new URL("../src/app/(main)/dashboard/site/report/page.tsx", import.meta.url), "utf8");
+  const report = readFileSync(
+    new URL("../src/app/(main)/dashboard/site/report/site-period-report.tsx", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(page, /permittedProjectDetails\(handle, query\.projectId\)/);
+  assert.match(page, /project\.project\.settings\.uiLocale/);
+  assert.match(page, /project\.project\.settings\.timezone/);
+  assert.match(page, /generateMetadata\(\{ searchParams \}: Props\)/);
+  assert.match(report, /function dateInputValue\(date: Date, timeZone: string\)/);
+  assert.match(report, /daysAgo\(6, timeZone\)/);
+  assert.match(report, /setEndDate\(today\(timeZone\)\)/);
+  assert.match(report, /dateStyle: "medium", timeZone/);
 });

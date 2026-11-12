@@ -14,12 +14,15 @@ final class UploadSealedTenderBidEvidenceController extends Controller
     public function __invoke(Request $request, string $tenderId, UploadSealedTenderBidEvidence $service): JsonResponse
     {
         $providedKeys = array_merge(array_keys($request->input()), array_keys($request->allFiles()));
-        if (array_diff($providedKeys, ['envelope', 'file', 'member_id', 'name', 'role']) !== []) {
+        if (array_diff($providedKeys, ['envelope', 'file', 'member_id', 'name', 'role', 'bid_id']) !== []) {
             return $this->error('INVALID_REQUEST', 'Only declared bid evidence fields are accepted.', 422);
         }
-        $input = $request->validate(['envelope' => ['required', 'in:technical,financial,team_cv'], 'file' => ['required', 'file'], 'member_id' => ['required_if:envelope,team_cv', 'nullable', 'uuid'], 'name' => ['required_if:envelope,team_cv', 'nullable', 'string', 'min:1', 'max:240'], 'role' => ['required_if:envelope,team_cv', 'nullable', 'string', 'min:1', 'max:120']]);
+        $input = $request->validate(['envelope' => ['required', 'in:technical,financial,team_cv,revision_technical,revision_financial'], 'file' => ['required', 'file'], 'member_id' => ['required_if:envelope,team_cv', 'nullable', 'uuid'], 'name' => ['required_if:envelope,team_cv', 'nullable', 'string', 'min:1', 'max:240'], 'role' => ['required_if:envelope,team_cv', 'nullable', 'string', 'min:1', 'max:120'], 'bid_id' => ['required_if:envelope,revision_technical,revision_financial', 'nullable', 'uuid']]);
         if ($input['envelope'] !== 'team_cv' && array_intersect($providedKeys, ['member_id', 'name', 'role']) !== []) {
             return $this->error('INVALID_REQUEST', 'Team-member fields are accepted only for a team CV upload.', 422);
+        }
+        if (! in_array($input['envelope'], ['revision_technical', 'revision_financial'], true) && in_array('bid_id', $providedKeys, true)) {
+            return $this->error('INVALID_REQUEST', 'A bid ID is accepted only for bid revision evidence.', 422);
         }
         $user = $request->user();
         $commandId = $request->header('Idempotency-Key');
@@ -33,13 +36,14 @@ final class UploadSealedTenderBidEvidenceController extends Controller
         if (! $file instanceof UploadedFile) {
             return $this->error('INVALID_REQUEST', 'A bid document file is required.', 422);
         }
-        $outcome = $service->execute($user, $tenderId, $commandId, $input['envelope'], $file, $input['envelope'] === 'team_cv' ? ['member_id' => $input['member_id'], 'name' => $input['name'], 'role' => $input['role']] : null);
+        $outcome = $service->execute($user, $tenderId, $commandId, $input['envelope'], $file, $input['envelope'] === 'team_cv' ? ['member_id' => $input['member_id'], 'name' => $input['name'], 'role' => $input['role']] : (in_array($input['envelope'], ['revision_technical', 'revision_financial'], true) ? ['bid_id' => $input['bid_id']] : null));
 
         return match ($outcome['status']) {
             'created' => response()->json(['data' => $outcome['record']], 201),
             'replayed' => response()->json(['data' => $outcome['record']]),
             'retry-conflict' => $this->error('COMMAND_ID_REUSED', 'The idempotency key was used with different upload content.', 409),
             'envelope-already-uploaded' => $this->error('BID_ENVELOPE_ALREADY_UPLOADED', 'This envelope already has an immutable file version.', 409),
+            'stale-bid' => $this->error('BID_REVISION_SOURCE_STALE', 'The current bid changed or outstanding addenda must be acknowledged before revision evidence is uploaded.', 409),
             'member-cv-exists' => $this->error('BID_TEAM_MEMBER_ALREADY_UPLOADED', 'This named bid-team member already has an immutable CV version.', 409),
             'already-submitted' => $this->error('BID_ALREADY_SUBMITTED', 'The sealed bid can no longer be changed.', 409),
             'window-closed' => $this->error('TENDER_WINDOW_CLOSED', 'Bid evidence must be uploaded before the bid deadline.', 422),

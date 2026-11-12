@@ -4,7 +4,8 @@ const timestamp = (value) => {
   return Number.isNaN(parsed) ? null : parsed;
 };
 
-export function deriveSiteCommandCenter(data, now = Date.now()) {
+/** @param {object} data @param {number|null} [now] */
+export function deriveSiteCommandCenter(data, now = null) {
   const inspections = items(data.inspections);
   const routingRfis = items(data.routingRfis);
   const responseRfis = items(data.responseRfis);
@@ -22,8 +23,8 @@ export function deriveSiteCommandCenter(data, now = Date.now()) {
   });
   const pendingActions = actions.filter((action) => action.state === "open");
   const overdueInspections = inspections.filter((item) => {
-    const due = timestamp(item.due_at);
-    return item.state === "open" && due !== null && due < now;
+    const due = timestamp(item.adjusted_due_at ?? item.due_at);
+    return now !== null && item.state === "open" && due !== null && due < now;
   });
 
   return {
@@ -40,7 +41,7 @@ export function deriveSiteCommandCenter(data, now = Date.now()) {
   };
 }
 
-export function deriveSiteAlerts(data, now = Date.now()) {
+export function deriveSiteAlerts(data, now = null) {
   const alerts = [];
   const push = (category, id, title, href, date = null) => alerts.push({ category, id, title, href, date });
 
@@ -57,7 +58,7 @@ export function deriveSiteAlerts(data, now = Date.now()) {
         action.dueDate,
       );
       const due = timestamp(action.dueDate);
-      if (due !== null && due < now)
+      if (now !== null && due !== null && due < now)
         push(
           "overdue",
           `action-overdue-${action.ref.recordId}`,
@@ -94,13 +95,14 @@ export function deriveSiteAlerts(data, now = Date.now()) {
       );
   }
   for (const item of items(data.inspections)) {
-    const due = timestamp(item.due_at);
-    if (item.state === "open" && due !== null && due < now)
-      push("overdue", `inspection-overdue-${item.id}`, item.activity, `#site-inspection-queue`, item.due_at);
+    const dueAt = item.adjusted_due_at ?? item.due_at;
+    const due = timestamp(dueAt);
+    if (now !== null && item.state === "open" && due !== null && due < now)
+      push("overdue", `inspection-overdue-${item.id}`, item.activity, `#site-inspection-queue`, dueAt);
   }
   for (const item of items(data.ncrs)) {
     const due = timestamp(item.deadlineAt);
-    if (item.state === "open" && due !== null && due < now)
+    if (now !== null && item.state === "open" && due !== null && due < now)
       push(
         "overdue",
         `ncr-overdue-${item.ref.recordId}`,

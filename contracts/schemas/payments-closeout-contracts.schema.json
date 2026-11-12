@@ -17,12 +17,18 @@
                 "ipc.qs-certify",
                 "ipc.re-certify",
                 "ipc.owner-approve",
+                "ipc.owner-dispute",
+                "ipc.owner-dispute.re-review",
                 "ipc.payment-record",
                 "ipc.receipt-confirm",
                 "retention.release",
                 "final-account.agree",
                 "final-account.complete",
-                "penalty.reserve"
+                "penalty.reserve",
+                "payments.variation-order.raise",
+                "payments.variation-order.revise",
+                "payments.variation-order.re-scope-decision",
+                "payments.variation-order.owner-value-decision"
               ]
             },
             "target": {
@@ -33,7 +39,9 @@
                     "ipc-version",
                     "final-account-version",
                     "retention-release",
-                    "penalty-event"
+                    "penalty-event",
+                    "variation-order",
+                    "variation-order-decision"
                   ]
                 }
               }
@@ -306,7 +314,9 @@
                     "ipc-version",
                     "final-account-version",
                     "retention-release",
-                    "penalty-event"
+                    "penalty-event",
+                    "variation-order",
+                    "variation-order-decision"
                   ]
                 }
               }
@@ -323,12 +333,20 @@
                     "ipc.qs-certify",
                     "ipc.re-certify",
                     "ipc.owner-approve",
+                    "ipc.owner-dispute",
+                    "ipc.owner-dispute.re-review",
                     "ipc.payment-record",
                     "ipc.receipt-confirm",
                     "retention.release",
                     "final-account.agree",
                     "final-account.complete",
-                    "penalty.reserve"
+                    "penalty.reserve",
+                    "variation-order.proposed",
+                    "variation-order.revised",
+                    "variation-order.re-scope.approved",
+                    "variation-order.re-scope.rejected",
+                    "variation-order.owner-value.approved",
+                    "variation-order.owner-value.rejected"
                   ]
                 }
               }
@@ -464,6 +482,8 @@
                       "ipc.qs-certify",
                       "ipc.re-certify",
                       "ipc.owner-approve",
+                      "ipc.owner-dispute",
+                      "ipc.owner-dispute.re-review",
                       "ipc.payment-record",
                       "ipc.receipt-confirm"
                     ]

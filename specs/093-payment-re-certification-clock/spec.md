@@ -14,6 +14,31 @@ Allow a currently appointed Consultant Resident Engineer, distinct from the Cont
 - MySQL is authoritative. The API remains the authority; dashboard access uses the existing authenticated same-origin BFF, CSRF, and origin checks.
 - No grants are issued to real accounts. Tests use synthetic identities only.
 
+## F-02 slice checkpoint
+
+Source review confirms the current implementation covers the F-02 decision
+criteria:
+
+- A QS line decision below that line's submitted quantity requires a nonblank
+  written reduction reason. The aggregate-only request shape is accepted only
+  when line allocation is unambiguous; a reduced multi-line claim requires
+  explicit per-line decisions and matching totals.
+- RE certification reads the current immutable QS decision for the exact
+  submitted IPC business version, records that decision ID, and rejects stale
+  claim/QS versions. The current scoped RE permission, effective Execution
+  appointment, and separate Contractor/QS/RE actors are checked at command
+  time.
+- The first committed server timestamp is persisted as `clock_started_at` in
+  the immutable RE certification and returned as `clockStartedAt`. An exact
+  retry returns the original timestamp and does not create another event.
+- A payment period/calendar is not configured. Therefore no due date is
+  produced; due-date calculation remains unavailable until a contract-backed
+  setting exists. Approval remains separate from payment and transfer states.
+
+Regression source for these paths is present in the existing Payments feature
+coverage. Execution is intentionally deferred to the coordinated verification
+pass; this checkpoint does not mark F-02 complete or verified.
+
 ## Acceptance
 
 1. An authorized independent RE can certify only a current QS-certified claim for the exact Contract.

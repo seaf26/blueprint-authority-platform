@@ -29,12 +29,16 @@ final class DownloadIssuedTenderDocumentController extends Controller
 
         $delivery = $result['delivery'];
         $filename = $this->safeFilename($delivery->filename);
-        $response = response()->streamDownload(function () use ($delivery, $deliveryService): void {
+        $headRequest = $request->isMethod('HEAD');
+        if ($headRequest && is_resource($delivery->stream)) fclose($delivery->stream);
+        $response = response()->streamDownload(function () use ($delivery, $deliveryService, $headRequest): void {
+            if ($headRequest) {
+                if (is_resource($delivery->stream)) fclose($delivery->stream);
+                return;
+            }
             try {
                 $bytesSent = fpassthru($delivery->stream);
-                if (! connection_aborted()) {
-                    $deliveryService->recordCompleted($delivery, $bytesSent);
-                }
+                $deliveryService->recordCompleted($delivery, $bytesSent, connection_aborted() !== 0);
             } finally {
                 if (is_resource($delivery->stream)) {
                     fclose($delivery->stream);
@@ -42,6 +46,7 @@ final class DownloadIssuedTenderDocumentController extends Controller
             }
         }, $filename, [
             'Content-Type' => 'application/octet-stream',
+            'Content-Length' => (string) $delivery->expectedBytes,
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store, max-age=0',
             'Pragma' => 'no-cache',

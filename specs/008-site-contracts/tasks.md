@@ -1,5 +1,28 @@
 # Tasks
 
+### E-01/W-05 reassignment response-window visibility — 2026-11-10 (coding checkpoint; unverified)
+
+- The existing owner-approved four-hour calculation is now shared by the overdue scanner and authorized inspection queue. The queue returns the current response-window start/end, including the replacement's fresh window after an overdue reassignment; the bilingual page formats both in project timezone.
+- OpenAPI and the strict BFF projection are aligned. Regression sources assert the synthetic 13:00–17:00 replacement window and reject malformed/non-four-hour intervals. Reassignment feedback distinguishes the unchanged Contract due time from the restarted review window.
+- The same queue contract now declares the existing date-only proposed inspection window and due fields, and API serialization uses UTC ISO date-times for submitted/due timestamps.
+- No tests, validators, lint, typecheck, build, or browser walkthrough were run; include the API/MySQL lifecycle, web, contract, and EN/AR queue checks in the final bulk pass. E-01/W-05 remain open.
+
+### E-01 owner outage-evidence upload brief (2026-11-05; local implementation, not owner-accepted)
+
+- **Task:** provide an Owner-facing private upload path for the exact original Controlled Evidence FileVersion required by the existing verified-outage command.
+- **Current revision:** `5470a1ddabdfa7f816a6e1d375bc1f9bcc1df6c3` on `codex/site-grade-d-arabic`; preserve all existing worktree changes and `tmp/`.
+- **Owned files:** Site upload service/controller/route and focused MySQL regression; Site OpenAPI and any route-coverage fixture required for the new operation; authenticated Web BFF adapter/route, bilingual Site dashboard form/dictionary, and focused Web regression; this task entry and Site verification record.
+- **Contract:** allow only the current Owner company with an active Owner-administrator `site.outage.verify` grant scoped to the exact Active/Available Contract. Upload exactly one private file as original evidence owned by `system-outage` business version 1, with project/company/contract scope resolved by the server. The existing verify command remains the only operation that records an outage interval or adjusts an inspection deadline. Preserve idempotent replay/conflict handling; do not expose storage metadata, accept raw FileVersion IDs as evidence, fabricate handover/signature approval, or weaken activation gates.
+- **Checks:** focused serial MySQL API tests for allowed upload, exact scope, denied role/grant/Contract, private metadata and retry behavior; Site fixture/OpenAPI/route coverage; focused BFF/UI regressions in English and Arabic; changed-file Pint/Biome, Web typecheck/build when available, and `git diff --check`.
+- **Dependency:** existing Controlled Evidence private object store and the already-implemented `site/commands:verify-outage` API. No signature, handover, email, price, payment, production, or deployment behavior is in scope.
+
+### E-01 owner outage-evidence upload verification (2026-11-05; local, independently verified)
+
+- On `codex/site-grade-d-arabic` at `5470a1ddabdfa7f816a6e1d375bc1f9bcc1df6c3`, the Owner-admin upload route stores exactly one private original `system-outage` FileVersion against the proposed outage record, with scope resolved server-side. Upload alone does not verify an outage or change an inspection deadline; the existing verify command remains authoritative.
+- Fresh independent checks passed: focused serial MySQL upload/replay/verification and denied-grant tests (**2 tests / 23 assertions**); `node --test scripts/site-outage-evidence.test.mjs` (**5/5**); Node 24 typecheck; targeted Biome; API route/OpenAPI coverage (**7/7**); nine-document OpenAPI lint; Laravel route-list checks; and `git diff --check`. The verifier corrected one formatter issue; no behavior defect was confirmed.
+- Repository-wide `npm run validate` remains failing on PL-01 accepted-artifact pin and operation-reference mismatches for EV-TENDER, EV-CONTRACTS, and EV-SITE. No accepted pins were changed. A signed-in browser walkthrough of the new upload form and a production build were not run.
+- **Still open:** the four-continuous-hour RE grade/reassign window, breach identity/notice behavior, upstream Contract/handover/drawing dependencies, aggregate validation, and Owner review. E-01 remains In progress; this slice does not complete the task or authorize signatures, financial opening, payment, email, or deployment.
+
 ### SITE-GRADE-DISPUTE-CONTEXT-AND-UI-01 local checkpoint (2026-11-02; owner review pending)
 
 - **Goal:** enable an authorized Contractor Site Manager to submit a Grade C/D dispute from the inspection workspace.
@@ -514,3 +537,42 @@
 - **Boundary:** read-only; current Site inspection authorization remains the gate. Links must match exact predecessor/follow-up, Contract, handover, work item, drawing, submitter, claim and immutable business-version refs. Corrupt or cross-scope links fail closed. No grade, dispute, quantity, payment, or permission rule changed.
 - **Files:** scoped inspection read service, Site OpenAPI, dashboard allowlist/types, inspection detail, English/Arabic locale strings, and focused API/web regressions.
 - **Next dependency:** Seaf reviews this exact implementation and its verification; broader Site acceptance remains open.
+
+### E-01 verified outage clock brief (2026-11-05; active local work, owner review pending)
+
+- **Task:** record an Owner-administrator-verified system-outage interval from an exact controlled-evidence FileVersion and use only its non-overlapping continuous-hour duration to project Site inspection adjusted deadlines.
+- **Starting revision:** `5470a1ddabdfa7f816a6e1d375bc1f9bcc1df6c3` on `codex/site-grade-d-arabic`; the worktree was already dirty and all unrelated changes, including `tmp/`, remain preserved.
+- **Owned files:** new Site outage migration/repository/service/controller/test and the narrow Site queue/detail/scanner projection updates; Site OpenAPI and API-route inventory; this Site task/verification evidence. Contract SLA configuration remains another in-progress slice and is read only through its published reader.
+- **Required rules:** exact Owner company plus current `owner-administrator` / `site.outage.verify` contract grant; server-resolved original Controlled Evidence FileVersion pin; immutable outage/receipt/audit/outbox transaction; command replay with changed-retry conflict; `due_at` unchanged; adjusted due is original due plus the union of verified outage intersections, using continuous hours only.
+- **Checks:** RED then GREEN isolated MySQL feature coverage, focused Site API and contract/OpenAPI checks, Pint/PHPStan, relevant web validation if projections change, and `git diff --check`.
+- **Next dependency:** an Owner-facing secure upload flow for a `system-outage` original FileVersion is not currently exposed; this slice must not substitute a raw file ID as proof or add an untrusted upload path.
+
+### SITE-CONTRACTOR-DAILY-REPORT-HISTORY-01 (2026-11-07; code added, bulk verification deferred)
+
+- **Task brief:** `specs/129-site-contractor-daily-report-history/spec.md`. Expand E-05/BA-E12 to let the current awarded Contractor company read only its own issued daily reports with a current exact-Contract `site.daily-report.read` grant.
+- **Implementation:** list and detail now admit the awarded company under that grant; list rows must be authored by the awarded company, and detail additionally requires issued state/current Contract business version/exact company authorship. Existing photo delivery reuses the same detail gate and exact FileVersion membership checks. OpenAPI summaries were updated without schema changes. The local Contractor preview grant now carries only this exact-contract read permission; its deliberately locked Contract was not unlocked and no report was seeded around the handover gate.
+- **Regression sources added:** API coverage checks denial without the read grant, allowed Contractor list/detail, a rival Contractor with a grant-shaped ID receiving concealed not-found, allowed exact-photo streaming, and the existing appointed Consultant detail/photo paths. Sources are unrun under the code-first verification rule.
+- **Acceptance data:** synthetic fixture in `ExecutionAppointmentLookupTest.php`; local login identity `preview.contractor@example.test` is supplied by `LocalSiteAcceptancePreviewSeeder`, with password supplied privately by `SITE_PREVIEW_PASSWORD`. The local preview Contract remains locked, so browser acceptance requires a separate valid Active/Available synthetic Contract fixture.
+- **Remaining:** focused MySQL regressions, Site/OpenAPI checks, static/web bulk checks, bilingual browser walkthrough against an available synthetic Contract, and Owner review. E-05/BA-E12 remains open; no status or accepted evidence pin changed.
+
+### SITE-GRADE-DECISION-EVIDENCE-PREVIEW-01 (2026-11-07; implementation source added, bulk verification deferred)
+
+- **Task brief:** `specs/133-site-grade-decision-evidence-preview/spec.md` records scope, contract, acceptance criteria, data paths, local identity/secret sources, and deferred checks.
+- **Implementation source:** the existing private inspection evidence stream now admits only Grade C/D photo FileVersions pinned by that exact immutable decision and current scoped read; owner type, IR, original business version, project, Contract, and decision Consultant company are checked before bytes are streamed. Grade C/D correction-history evidence now uses the existing bounded, signature-detected preview component with download fallback in the detail page; the Site OpenAPI description reflects the allowed source.
+- **Regression sources added:** MySQL feature coverage includes Grade C and Grade D decision-photo streams plus unpinned-photo denial while retaining original Contractor evidence coverage. The focused Web localization/source regression checks preview wiring in the existing English/Arabic page. No tests or checks were run in this coding phase.
+- **Data/identity:** API synthetic evidence uses `ExecutionAppointmentLookupTest.php` helpers. Browser identities are `preview.consultant@example.test` and `preview.contractor@example.test`; password values stay only in private local env via `SITE_PREVIEW_PASSWORD`. The current preview seeder does not include Grade C/D decisions or an Active/Available contract, so browser acceptance remains deferred until a dedicated synthetic fixture exists.
+- **Remaining:** run the spec's bulk API/Web/contract/static/build checks, add or prepare the separate local browser fixture if needed, walk both locales, and obtain Owner review. E-03/W-05 remain open; no Notion status, accepted pin, deployment, email, or live workflow changed.
+
+### E-01 reassignment response-window checkpoint (2026-11-07; code added, bulk verification deferred)
+
+- Seaf confirmed that a replacement Site Engineer receives a fresh four-hour response window after a valid reassignment. The response window starts at the later of the outage-adjusted due time and that assignment's recorded start; the original Contract due time remains unchanged.
+- The deadline scanner now resolves the current claimant/reassignment by exact record version, rechecks it under the breach transaction, and records the current Consultant account on the immutable breach and Owner history response. Unclaimed inspections retain the due-time-based window.
+- Detailed acceptance, synthetic data/identity sources, and deferred checks are in `specs/152-site-reassignment-sla-window/spec.md`. Regression sources were added to `ExecutionAppointmentLookupTest.php` and `apps/web/scripts/site-consultant-sla-history.test.mjs`; none were run.
+- E-01 remains In progress pending the bulk verification phase, complete upstream dependencies, and Owner review. No email, payment, penalty, or production action was enabled.
+
+### E-04 local NCR preview roles (2026-11-10; synthetic grants added, bulk verification deferred)
+
+- Added separate exact-Contract local preview grants for RE NCR raise, Contractor response, and Site Engineer review in `LocalSiteAcceptancePreviewSeeder`. Existing grants are not widened, and no NCR or dependent business record is seeded.
+- Extended `apps/web/scripts/preview-login.test.mjs` to assert the three actor/action pairings, exact Contract scope, and absence of NCR row inserts.
+- The existing preview Contract is deliberately locked and NCR commands require completed handover. Do not attempt mutations on it or seed a bypass; complete the E-04 browser journey only if a valid synthetic Active/Available Contract is available through the ordinary handover path. Keep the API lifecycle fixture in the bulk verification plan.
+- E-04 remains Review; no test, seed, browser walk, Notion update, or status change was performed.

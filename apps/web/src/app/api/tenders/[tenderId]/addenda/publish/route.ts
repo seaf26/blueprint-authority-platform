@@ -38,6 +38,7 @@ export async function POST(request: Request, { params }: RouteContext) {
           "expected_concurrency_version",
           "business_version",
           "affected_file_version_ids",
+          "supersedes_number",
         ].includes(key),
     ) ||
     typeof input.source_clarification_id !== "string" ||
@@ -51,7 +52,8 @@ export async function POST(request: Request, { params }: RouteContext) {
     !Array.isArray(input.affected_file_version_ids) ||
     input.affected_file_version_ids.length < 1 ||
     input.affected_file_version_ids.length > 30 ||
-    input.affected_file_version_ids.some((id) => typeof id !== "string" || !UUID.test(id))
+    input.affected_file_version_ids.some((id) => typeof id !== "string" || !UUID.test(id)) ||
+    !(input.supersedes_number === undefined || input.supersedes_number === null || (Number.isSafeInteger(input.supersedes_number) && (input.supersedes_number as number) > 0))
   )
     return NextResponse.json({ status: "invalid" }, { status: 422 });
   const commandId = request.headers.get("Idempotency-Key");
@@ -64,6 +66,7 @@ export async function POST(request: Request, { params }: RouteContext) {
     expectedConcurrencyVersion: input.expected_concurrency_version as number,
     businessVersion: input.business_version as number,
     affectedFileVersionIds: input.affected_file_version_ids as string[],
+    supersedesNumber: input.supersedes_number as number | null | undefined,
     commandId,
   });
   const status =

@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 
 final readonly class DownloadTenderBidTeamCv
 {
-    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private FileVersionRepository $versions, private PrivateEvidenceDeliveryRepository $files, private PrivateEvidenceObjectStore $objects) {}
+    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private FileVersionRepository $versions, private PrivateEvidenceDeliveryRepository $files, private PrivateEvidenceObjectStore $objects, private ReadIssuedTenderDocuments $issuedDocuments) {}
 
     /** @return array<string,mixed> */
     public function execute(User $user, string $tenderId, string $bidId, string $memberId): array
@@ -26,25 +26,41 @@ final readonly class DownloadTenderBidTeamCv
         if ($actor === null || $package === null) {
             return ['status' => 'inaccessible'];
         }
+        $bid = DB::table('tender_sealed_bids as bid')->join('tender_registrations as registration', 'registration.id', '=', 'bid.registration_id')->leftJoin('tender_bid_revision_heads as head', 'head.base_bid_id', '=', 'bid.id')->where('bid.id', $bidId)->where('bid.tender_package_id', $tenderId)->where('bid.package_business_version', $package->business_version)->where('registration.state', 'registered')->whereExists(static fn ($q) => $q->selectRaw('1')->from('tender_prequalification_attempts as attempt')->join('tender_prequalification_decisions as decision', 'decision.attempt_id', '=', 'attempt.id')->whereColumn('attempt.registration_id', 'registration.id')->where('attempt.status', 'submitted')->where('decision.decision', 'Pass')->whereNotExists(static fn ($newer) => $newer->selectRaw('1')->from('tender_prequalification_attempts as later')->whereColumn('later.registration_id', 'attempt.registration_id')->whereColumn('later.attempt_number', '>', 'attempt.attempt_number')))->first(['bid.*', 'registration.company_id as registration_company_id', 'head.current_business_version as current_bid_version']);
         $config = DB::table('tender_evaluation_configurations')->where('tender_package_id', $tenderId)->where('package_business_version', $package->business_version)->orderByDesc('business_version')->first();
-        if ($config === null || ! DB::table('tender_evaluation_committee_members')->where('configuration_id', $config->id)->where('customer_account_id', $actor->id)->exists()
-            || ! $this->access->allows(new ScopedAccessRequest($actor->id, 'tender.evaluation.score', ScopedGrantScope::tender($package->project_id, $tenderId), AppointmentRequirement::None, now(), ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member', 'design-project-director'], phase: 'Tender', recordState: 'published'))) {
-            return ['status' => 'inaccessible'];
-        }
-        $bid = DB::table('tender_sealed_bids as bid')->join('tender_registrations as registration', 'registration.id', '=', 'bid.registration_id')->leftJoin('tender_bid_revision_heads as head', 'head.base_bid_id', '=', 'bid.id')->where('bid.id', $bidId)->where('bid.tender_package_id', $tenderId)->where('bid.package_business_version', $package->business_version)->where('registration.state', 'registered')->whereExists(static fn ($q) => $q->selectRaw('1')->from('tender_prequalification_attempts as attempt')->join('tender_prequalification_decisions as decision', 'decision.attempt_id', '=', 'attempt.id')->whereColumn('attempt.registration_id', 'registration.id')->where('attempt.status', 'submitted')->where('decision.decision', 'Pass')->whereNotExists(static fn ($newer) => $newer->selectRaw('1')->from('tender_prequalification_attempts as later')->whereColumn('later.registration_id', 'attempt.registration_id')->whereColumn('later.attempt_number', '>', 'attempt.attempt_number')))->first(['bid.*', 'head.current_business_version as current_bid_version']);
+        $committeeAuthorized = $config !== null
+            && DB::table('tender_evaluation_committee_members')->where('configuration_id', $config->id)->where('customer_account_id', $actor->id)->exists()
+            && $this->access->allows(new ScopedAccessRequest($actor->id, 'tender.evaluation.score', ScopedGrantScope::tender($package->project_id, $tenderId), AppointmentRequirement::None, now(), ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member', 'design-project-director'], phase: 'Tender', recordState: 'published'));
+        $bidderAuthorized = $bid !== null && $bid->company_id === $actor->company_id
+            && $bid->registration_company_id === $bid->company_id
+            && $package->owner_company_id !== $actor->company_id
+            && in_array('Contractor', $actor->company->company_types, true)
+            && $this->access->authorizedRoleIds(new ScopedAccessRequest(
+                $actor->id,
+                'tender.bid.submit',
+                ScopedGrantScope::tender($package->project_id, $tenderId),
+                AppointmentRequirement::None,
+                now(),
+                ['contractor-estimator'],
+                phase: 'Tender',
+                recordState: 'published',
+            )) !== []
+            && $this->issuedDocuments->execute($user, $tenderId)['status'] === 'ready';
         $member = DB::table('tender_bid_team_members')->where('sealed_bid_id', $bidId)->where('id', $memberId)->first();
-        if ($bid === null || $member === null || (int) $member->bid_version > (int) ($bid->current_bid_version ?? $bid->business_version)) {
+        if ($bid === null || (! $committeeAuthorized && ! $bidderAuthorized) || $member === null || (int) $member->bid_version > (int) ($bid->current_bid_version ?? $bid->business_version)) {
             return ['status' => 'inaccessible'];
         }
         $draft = DB::table('tender_bid_draft_team_members as member')->join('tender_bid_drafts as draft', 'draft.id', '=', 'member.draft_id')->where('member.cv_file_version_id', $member->cv_file_version_id)->where('draft.tender_package_id', $tenderId)->where('draft.company_id', $bid->company_id)->first(['draft.id']);
         $ownedByDraft = $draft !== null
-            && $this->versions->findOriginalVersionForOwner(
+            && $this->versions->findOriginalVersionForExactTenderOwner(
                 $member->cv_file_version_id,
                 $package->project_id,
                 $bid->company_id,
+                $tenderId,
                 'tender.bid-draft',
                 $draft->id,
                 1,
+                'tender-bid-team-cv',
             ) !== null;
         // The local demo seeds immutable bid evidence directly instead of creating contractor drafts.
         $localSyntheticEvidence = app()->environment('local')

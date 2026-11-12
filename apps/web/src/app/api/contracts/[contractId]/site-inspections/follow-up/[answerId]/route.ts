@@ -10,6 +10,7 @@ import {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isUuid = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
+const isDate = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 type Context = { params: Promise<{ contractId: string; answerId: string }> };
 
 export async function POST(request: Request, { params }: Context) {
@@ -59,13 +60,25 @@ export async function POST(request: Request, { params }: Context) {
     (rfiAnswerRef as Record<string, unknown>).id === answerId &&
     Number.isSafeInteger((rfiAnswerRef as Record<string, unknown>).businessVersion) &&
     ((rfiAnswerRef as Record<string, unknown>).businessVersion as number) > 0;
+  const inspectionWindow = value.inspectionWindow;
+  const validInspectionWindow = inspectionWindow === undefined || (
+    inspectionWindow !== null && typeof inspectionWindow === "object" && !Array.isArray(inspectionWindow)
+    && Object.keys(inspectionWindow).sort().join(",") === "endDate,startDate"
+    && isDate((inspectionWindow as Record<string, unknown>).startDate)
+    && isDate((inspectionWindow as Record<string, unknown>).endDate)
+    && (inspectionWindow as Record<string, string>).endDate >= (inspectionWindow as Record<string, string>).startDate
+  );
   const keys = Object.keys(value).sort().join(",");
+  const expectedKeys = expected.sort().join(",");
+  const expectedWithNcr = [...expected, "ncrRef"].sort().join(",");
+  const allowed = [expectedKeys, expectedWithNcr].flatMap((keySet) => [keySet, [...keySet.split(","), "inspectionWindow"].sort().join(",")]);
   if (
     !UUID.test(contractId) ||
     !UUID.test(answerId) ||
-    ![expected.sort().join(","), [...expected, "ncrRef"].sort().join(",")].includes(keys) ||
+    !allowed.includes(keys) ||
     !validNcrRef ||
     !validRfiAnswerRef ||
+    !validInspectionWindow ||
     !isUuid(value.commandId) ||
     !isUuid(value.inspectionId) ||
     !isUuid(value.workItemId) ||
@@ -88,6 +101,7 @@ export async function POST(request: Request, { params }: Context) {
     drawingBusinessVersion: value.drawingBusinessVersion as number,
     evidenceFileVersionIds: value.evidenceFileVersionIds as string[],
     locationGrid: value.locationGrid as string,
+    ...(inspectionWindow ? { inspectionWindow: inspectionWindow as { startDate: string; endDate: string } } : {}),
     activity: value.activity as string,
     discipline: value.discipline as string,
     inspectionType: value.inspectionType as "standard" | "complex",

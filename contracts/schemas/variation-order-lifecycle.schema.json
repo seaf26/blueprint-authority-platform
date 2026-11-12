@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/variation-order-lifecycle/v1",
+  "title": "Variation order lifecycle API",
+  "oneOf": [
+    { "$ref": "#/$defs/ProposalCommand" },
+    { "$ref": "#/$defs/RevisionCommand" },
+    { "$ref": "#/$defs/DecisionCommand" },
+    { "$ref": "#/$defs/ListResponse" }
+  ],
+  "$defs": {
+    "Selector": {
+      "type": "object",
+      "required": ["recordType", "recordId", "businessVersion"],
+      "properties": {
+        "recordType": { "const": "variation-order" },
+        "recordId": { "type": "string", "format": "uuid" },
+        "businessVersion": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "ProposalCommand": {
+      "type": "object",
+      "required": ["command"],
+      "properties": {
+        "command": {
+          "type": "object",
+          "required": ["commandId", "commandType", "contractBusinessVersion", "workItemId", "origin", "reason", "changedScope", "estimatedValue", "currency", "timeImpact", "evidenceFileVersionIds"],
+          "properties": {
+            "commandId": { "type": "string", "format": "uuid" },
+            "commandType": { "const": "payments.variation-order.raise" },
+            "contractBusinessVersion": { "type": "integer", "minimum": 1 },
+            "workItemId": { "type": "string", "format": "uuid" },
+            "origin": { "type": "string", "minLength": 1, "maxLength": 2000 },
+            "reason": { "type": "string", "minLength": 1, "maxLength": 4000 },
+            "changedScope": { "type": "string", "minLength": 1, "maxLength": 8000 },
+            "estimatedValue": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$", "description": "Untrusted proposer-entered fact; not calculated." },
+            "currency": { "type": "string", "minLength": 1, "maxLength": 32, "description": "Untrusted proposer-entered label; no default inferred." },
+            "timeImpact": { "type": "string", "minLength": 1, "maxLength": 2000 },
+            "evidenceFileVersionIds": { "type": "array", "minItems": 1, "maxItems": 20, "uniqueItems": true, "items": { "type": "string", "format": "uuid" }, "description": "Opaque IDs recorded as facts; private file delivery is not part of this API slice." }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "RevisionCommand": {
+      "type": "object",
+      "required": ["command"],
+      "properties": {
+        "command": {
+          "type": "object",
+          "required": ["commandId", "commandType", "target", "contractBusinessVersion", "origin", "reason", "changedScope", "estimatedValue", "currency", "timeImpact", "evidenceFileVersionIds"],
+          "properties": {
+            "commandId": { "type": "string", "format": "uuid" },
+            "commandType": { "const": "payments.variation-order.revise" },
+            "target": { "$ref": "#/$defs/Selector" },
+            "contractBusinessVersion": { "type": "integer", "minimum": 1 },
+            "origin": { "type": "string", "minLength": 1, "maxLength": 2000 },
+            "reason": { "type": "string", "minLength": 1, "maxLength": 4000 },
+            "changedScope": { "type": "string", "minLength": 1, "maxLength": 8000 },
+            "estimatedValue": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$" },
+            "currency": { "type": "string", "minLength": 1, "maxLength": 32 },
+            "timeImpact": { "type": "string", "minLength": 1, "maxLength": 2000 },
+            "evidenceFileVersionIds": { "type": "array", "minItems": 1, "maxItems": 20, "uniqueItems": true, "items": { "type": "string", "format": "uuid" } }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "DecisionCommand": {
+      "type": "object",
+      "required": ["command"],
+      "properties": {
+        "command": {
+          "type": "object",
+          "required": ["commandId", "commandType", "target", "contractBusinessVersion", "decision", "rationale"],
+          "properties": {
+            "commandId": { "type": "string", "format": "uuid" },
+            "commandType": { "enum": ["payments.variation-order.re-scope-decision", "payments.variation-order.owner-value-decision"] },
+            "target": { "$ref": "#/$defs/Selector" },
+            "contractBusinessVersion": { "type": "integer", "minimum": 1 },
+            "decision": { "enum": ["approved", "rejected"] },
+            "rationale": { "type": "string", "minLength": 1, "maxLength": 4000 }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "ListResponse": {
+      "type": "object",
+      "required": ["data"],
+      "properties": {
+        "data": {
+          "type": "object",
+          "required": ["contractId", "projectId", "paymentEligibility", "items"],
+          "properties": {
+            "contractId": { "type": "string", "format": "uuid" },
+            "projectId": { "type": "string", "format": "uuid" },
+            "paymentEligibility": { "const": "unavailable-work-start-source-not-configured" },
+            "items": { "type": "array", "items": { "type": "object" } }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

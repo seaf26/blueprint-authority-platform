@@ -29,6 +29,15 @@ test("Controlled Evidence publishes closed schemas and all connected synthetic o
     assert.deepEqual(evaluatePrivateAccess(fixture, item), item.expectedResponse, item.id);
 });
 
+test("approved exact-file stream is one authenticated tuple with no bulk or storage locator output", () => {
+  const openapi = readFileSync(new URL("openapi/v1.yaml", root), "utf8");
+  const routeInventory = json("fixtures/api-route-inventory.fixture.json");
+  assert.match(openapi, /\/api\/v1\/projects\/\{projectId\}\/evidence\/\{fileVersionId\}\/content:[\s\S]*?operationId: streamExactScopedEvidenceFileVersion/);
+  assert.match(openapi, /owningRecordType[\s\S]*?owningRecordId[\s\S]*?businessVersion/);
+  assert.match(openapi, /does not create a bulk archive,[\s\S]*?storage locator/);
+  assert.ok(routeInventory.routes.some((route) => route.method === "GET" && route.uri === "api/v1/projects/{projectId}/evidence/{fileVersionId}/content" && route.name === "controlled-evidence.exact-content"));
+});
+
 test("immutable file identity, owner, scope, uploader and correction provenance reject mutations", () => {
   rejects("reused ID with other bytes", (f) => {
     const reused = structuredClone(f.fileVersions[0]);

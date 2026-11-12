@@ -66,6 +66,7 @@ function checkDocument(document) {
   if (document.servers?.some((server) => /\/api\/v1\/?$/.test(server.url))) errors.push("OpenAPI: API prefix is duplicated in server URL");
   const required = [
     ["/api/v1/me", "getCurrentUser", ["200", "400", "401", "403", "503"]],
+    ["/api/v1/me/access-grants", "listCurrentAccountAccessGrantRecords", ["200", "401", "403", "503"]],
     ["/api/v1/projects", "listPermittedProjects", ["200", "400", "401", "403", "503"]],
     ["/api/v1/projects/{projectId}", "getPermittedProject", ["200", "400", "401", "403", "404", "503"]],
   ];
@@ -83,12 +84,23 @@ function checkDocument(document) {
     if (!operation || operation.operationId !== id) { errors.push(`OpenAPI: missing required GET ${path}`); continue; }
     if (JSON.stringify(operation.security) !== JSON.stringify([{ BearerAuth: [] }])) errors.push(`OpenAPI: ${path} must require sole BearerAuth`);
     for (const status of statuses) if (!operation.responses?.[status]?.content?.["application/json"]?.schema) errors.push(`OpenAPI: ${path} ${status} needs JSON schema`);
-    const successName = id === "getCurrentUser" ? "CurrentUserEnvelope" : id === "listPermittedProjects" ? "PermittedProjectListEnvelope" : "PermittedProjectEnvelope";
+    const successName = id === "getCurrentUser" ? "CurrentUserEnvelope"
+      : id === "listCurrentAccountAccessGrantRecords" ? "CurrentAccountAccessGrantsEnvelope"
+        : id === "listPermittedProjects" ? "PermittedProjectListEnvelope" : "PermittedProjectEnvelope";
     for (const status of statuses) {
       const expectedName = status === "200" ? successName : "ApiErrorEnvelope";
       const actual = operation.responses?.[status]?.content?.["application/json"]?.schema;
       if (actual && !isDeepStrictEqual(actual, document.components?.schemas?.[expectedName])) errors.push(`OpenAPI: ${path} ${status} must use ${expectedName}`);
     }
+  }
+  const issueGrant = document.paths?.["/api/v1/access-grants"]?.post;
+  if (!issueGrant || issueGrant.operationId !== "issueScopedAccessGrant") {
+    errors.push("OpenAPI: missing required POST /api/v1/access-grants issueScopedAccessGrant");
+  } else {
+    if (JSON.stringify(issueGrant.security) !== JSON.stringify([{ BearerAuth: [] }])) errors.push("OpenAPI: scoped grant issuance must require sole BearerAuth");
+    if (!issueGrant.requestBody?.content?.["application/json"]?.schema) errors.push("OpenAPI: scoped grant issuance needs a JSON request schema");
+    if (!issueGrant.responses?.["201"]?.content?.["application/json"]?.schema) errors.push("OpenAPI: scoped grant issuance needs a JSON 201 response schema");
+    if (!issueGrant.responses?.["409"]?.content?.["application/json"]?.schema) errors.push("OpenAPI: scoped grant issuance needs a JSON 409 idempotency-conflict schema");
   }
   for (const path of ["/api/v1/projects", "/api/v1/projects/{projectId}"]) {
     const parameters = [...(document.paths?.[path]?.parameters || []), ...(document.paths?.[path]?.get?.parameters || [])];
@@ -97,8 +109,10 @@ function checkDocument(document) {
   }
   if (!document.components?.schemas?.ApiFieldError?.properties?.field?.enum?.includes("design_discipline")) errors.push("OpenAPI: invalid Design selector needs a safe field error");
   for (const [name, fields] of [
-    ["CurrentCustomerUser", ["id", "label", "company_id", "record_version"]],
+    ["CurrentCustomerUser", ["id", "label", "company_id", "company_types", "record_version"]],
     ["ProjectReadReference", ["id", "label", "record_version"]],
+    ["ProjectRegionalSettings", ["settings_version", "timezone", "currency", "country", "ui_locale", "can_manage"]],
+    ["PermittedProjectDetail", ["id", "label", "record_version", "settings"]],
     ["RequestMetadata", ["correlation_id", "data_as_of", "source_version"]],
     ["PermittedProjectPage", ["item_count"]],
     ["ApiFieldError", ["field", "code"]],
@@ -242,6 +256,20 @@ function projectReference(project) {
   return { id: project.id, label: project.label, record_version: project.recordVersion };
 }
 
+function permittedProjectDetail(project) {
+  return {
+    ...projectReference(project),
+    settings: {
+      settings_version: project.settings.settingsVersion,
+      timezone: project.settings.timezone,
+      currency: project.settings.currency,
+      country: project.settings.country ?? null,
+      ui_locale: project.settings.uiLocale ?? null,
+      can_manage: false,
+    },
+  };
+}
+
 export function derivePermittedPage(sourceFixture, authority, query) {
   const pageSize = query.page_size ?? 25;
   const cursor = cursorMarker(sourceFixture, authority.principalId, query, pageSize);
@@ -278,7 +306,7 @@ function checkDesignApiCase(sourceFixture, fixtureCase, operationRecord) {
     const projectId = request.path.projectId;
     const allowed = derivePermittedDesignProjectIds(sourceFixture, authority, request.query).includes(projectId);
     const project = sourceFixture.projects.find((item) => item.id === projectId);
-    if (allowed && (response.status !== 200 || !isDeepStrictEqual(response.body.data, projectReference(project)))) errors.push("permitted Design detail differs from current project facts");
+    if (allowed && (response.status !== 200 || !isDeepStrictEqual(response.body.data, permittedProjectDetail(project)))) errors.push("permitted Design detail differs from current project facts");
     if (!allowed && response.status !== 404) errors.push("inaccessible Design detail must use safe 404");
   }
   if (response.status !== 200) {
@@ -318,15 +346,44 @@ function checkCaseSemantics(sourceFixture, fixtureCase) {
     if (response.status !== 400 && "field_errors" in (response.body.error || {})) errors.push(`response ${response.status}: field errors are only permitted for 400`);
     if (response.status === 400 && !response.body.error?.field_errors?.length) errors.push("response 400: bounded field errors are required");
   }
-  if (response.body.meta?.data_as_of !== sourceFixture.clock.now || response.body.meta?.source_version !== sourceFixture.projectionGeneration) errors.push("response meta: source timestamp or version differs from fixture facts");
+  const metaSourceVersion = request.operationId === "listCurrentAccountAccessGrantRecords"
+    ? sourceFixture.customerUsers.find((item) => item.id === authority.principalId)?.recordVersion
+    : sourceFixture.projectionGeneration;
+  if (response.body.meta?.data_as_of !== sourceFixture.clock.now || response.body.meta?.source_version !== metaSourceVersion) errors.push("response meta: source timestamp or version differs from fixture facts");
   if (request.operationId === "getCurrentUser" && response.status !== 400 && response.status !== 401 && response.status !== 503) {
     const user = sourceFixture.customerUsers.find((item) => item.id === authority.principalId);
     if (authority.principalKind === "platform-principal") {
       if (response.status !== 403) errors.push("platform principal: customer /me must be unsupported");
     } else if (user && response.status === 200) {
-      const expected = { id: user.id, label: user.label, company_id: user.companyId, record_version: user.recordVersion };
+      const company = sourceFixture.companies.find((item) => item.id === user.companyId);
+      const expected = { id: user.id, label: user.label, company_id: user.companyId, company_types: company?.companyTypes ?? [], record_version: user.recordVersion };
       if (JSON.stringify(response.body.data) !== JSON.stringify(expected)) errors.push("current user response: differs from source identity facts");
     }
+    return errors;
+  }
+  if (request.operationId === "listCurrentAccountAccessGrantRecords" && ![400, 401, 403, 503].includes(response.status)) {
+    const now = Date.parse(sourceFixture.clock.now);
+    const expected = sourceFixture.grants
+      .filter((grant) => grant.customerUserId === authority.principalId && grant.status === "active"
+        && Date.parse(grant.effectiveFrom) <= now && Date.parse(grant.effectiveUntil) > now)
+      .map((grant) => ({
+        grantId: grant.id,
+        roleId: grant.roleId,
+        permissionIds: grant.permissionIds,
+        scope: {
+          kind: grant.scope.kind,
+          companyId: grant.scope.companyId ?? null,
+          projectId: grant.scope.projectId ?? null,
+          tenderId: grant.scope.tenderId ?? null,
+          contractId: grant.scope.contractId ?? null,
+        },
+        context: grant.context ?? {},
+        restrictions: grant.restrictions ?? {},
+        effectiveFrom: new Date(grant.effectiveFrom).toISOString(),
+        effectiveUntil: new Date(grant.effectiveUntil).toISOString(),
+        recordVersion: grant.recordVersion,
+      }));
+    if (response.status !== 200 || !isDeepStrictEqual(response.body.data?.items, expected)) errors.push("current access grant inventory differs from authenticated account's time-effective source records");
     return errors;
   }
   if (!request.operationId.includes("PermittedProject") || response.status === 401 || response.status === 403 || response.status === 503) return errors;
@@ -348,7 +405,7 @@ function checkCaseSemantics(sourceFixture, fixtureCase) {
     const allowed = visibleIds.includes(projectId);
     if (allowed && response.status !== 200) errors.push("project detail: permitted record was not returned");
     if (!allowed && response.status !== 404) errors.push("project detail: inaccessible record must use safe not-found response");
-    if (allowed && JSON.stringify(response.body.data) !== JSON.stringify(projectReference(sourceFixture.projects.find((project) => project.id === projectId)))) errors.push("project detail: response differs from minimal permitted vocabulary");
+    if (allowed && JSON.stringify(response.body.data) !== JSON.stringify(permittedProjectDetail(sourceFixture.projects.find((project) => project.id === projectId)))) errors.push("project detail: response differs from current permitted regional settings");
   }
   return errors;
 }

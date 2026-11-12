@@ -3,14 +3,19 @@
 import { useRef, useState } from "react";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { interpolate, type DashboardLocale, type DashboardLocaleCopy, type dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
 type Props = {
   projectId: string;
   drawingId: string;
   revisionId: string;
+  locale: DashboardLocale;
+  copy: DashboardLocaleCopy<typeof dashboardMessages.en.workspace.design.revisionEvidenceUpload>;
 };
 
 type PartialUpload = {
@@ -32,22 +37,24 @@ function csrfToken(): string | null {
   }
 }
 
-function messageFor(status: string): string {
-  if (status === "unauthenticated") return "Your session has expired. Sign in again before uploading.";
-  if (status === "inaccessible") return "This revision is unavailable to your current account.";
-  if (status === "conflict")
-    return "This upload command was already used with different file content. Choose the file again to start a new upload.";
-  if (status === "invalid") return "The request could not be validated. Check the file and try again.";
-  if (status === "uploaded") return "The file version is stored, but it is not attached to the revision yet.";
-  return "The upload could not be completed. Try again.";
+function messageFor(status: string, copy: Props["copy"]): string {
+  if (status === "unauthenticated") return copy.sessionExpired;
+  if (status === "inaccessible") return copy.inaccessible;
+  if (status === "conflict") return copy.conflict;
+  if (status === "invalid") return copy.invalid;
+  if (status === "uploaded") return copy.uploaded;
+  return copy.failed;
 }
 
-export function EvidenceUploadForm({ projectId, drawingId, revisionId }: Props) {
+export function EvidenceUploadForm({ projectId, drawingId, revisionId, locale, copy }: Props) {
   const router = useRouter();
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
+  const dirtyKey = `design-revision-evidence-${revisionId}`;
   const formRef = useRef<HTMLFormElement>(null);
   const commandIds = useRef<{ upload: string; attach: string } | null>(null);
   const [partialUpload, setPartialUpload] = useState<PartialUpload | null>(null);
   const [message, setMessage] = useState("");
+  const [attached, setAttached] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const endpoint = `/api/design/projects/${encodeURIComponent(projectId)}/drawings/${encodeURIComponent(drawingId)}/revisions/${encodeURIComponent(revisionId)}/evidence`;
@@ -57,7 +64,7 @@ export function EvidenceUploadForm({ projectId, drawingId, revisionId }: Props) 
     const csrf = csrfToken();
     const file = formRef.current?.elements.namedItem("file");
     if (!csrf || !(file instanceof HTMLInputElement) || !file.files?.[0]) {
-      setMessage(!csrf ? "Refresh the page to restore the secure session." : "Choose a file to upload.");
+      setMessage(!csrf ? copy.refreshSession : copy.chooseFile);
       return;
     }
 
@@ -67,6 +74,7 @@ export function EvidenceUploadForm({ projectId, drawingId, revisionId }: Props) 
     body.set("attach_command_id", commandIds.current.attach);
     setSubmitting(true);
     setMessage("");
+    setAttached(false);
     try {
       const response = await fetch(endpoint, {
         method: "POST",
@@ -78,18 +86,20 @@ export function EvidenceUploadForm({ projectId, drawingId, revisionId }: Props) 
       if (result?.status === "attached") {
         setPartialUpload(null);
         commandIds.current = null;
-        setMessage("Evidence attached to this revision.");
+        setMessage(copy.attached);
+        setAttached(true);
         formRef.current?.reset();
+        clearDirty(dirtyKey);
         router.refresh();
       } else if (result?.status === "uploaded" && typeof result.fileVersionId === "string") {
         setPartialUpload({ fileVersionId: result.fileVersionId, attachCommandId: commandIds.current.attach });
-        setMessage("The file was uploaded, but the revision has not been updated yet.");
+        setMessage(copy.partial);
       } else {
         if (result?.status === "conflict") commandIds.current = null;
-        setMessage(messageFor(typeof result?.status === "string" ? result.status : "unavailable"));
+        setMessage(messageFor(typeof result?.status === "string" ? result.status : "unavailable", copy));
       }
     } catch {
-      setMessage("The request could not reach the server. You can retry with the same file.");
+      setMessage(copy.networkUpload);
     } finally {
       setSubmitting(false);
     }
@@ -98,7 +108,7 @@ export function EvidenceUploadForm({ projectId, drawingId, revisionId }: Props) 
   async function retryAttach() {
     const csrf = csrfToken();
     if (!csrf || !partialUpload) {
-      setMessage("Refresh the page to restore the secure session.");
+      setMessage(copy.refreshSession);
       return;
     }
 
@@ -117,42 +127,53 @@ export function EvidenceUploadForm({ projectId, drawingId, revisionId }: Props) 
       if (result?.status === "attached") {
         setPartialUpload(null);
         commandIds.current = null;
-        setMessage("Evidence attached to this revision.");
+        setMessage(copy.attached);
+        setAttached(true);
         formRef.current?.reset();
+        clearDirty(dirtyKey);
         router.refresh();
       } else {
-        setMessage(messageFor(typeof result?.status === "string" ? result.status : "unavailable"));
+        setMessage(messageFor(typeof result?.status === "string" ? result.status : "unavailable", copy));
       }
     } catch {
-      setMessage("The attachment could not reach the server. You can retry it.");
+      setMessage(copy.networkAttach);
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="flex min-w-64 flex-col gap-2">
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="flex min-w-64 flex-col gap-2">
       <form className="flex flex-wrap items-end gap-2" onSubmit={submitUpload} ref={formRef}>
         <label className="flex min-w-52 flex-col gap-1 text-xs font-medium" htmlFor={`evidence-file-${revisionId}`}>
-          Evidence file
+          {copy.fileLabel}
           <Input
             id={`evidence-file-${revisionId}`}
             name="file"
             type="file"
             disabled={submitting || partialUpload !== null}
+            onChange={(event) => {
+              if (event.currentTarget.files?.length) markDirty(dirtyKey);
+              else if (!partialUpload) clearDirty(dirtyKey);
+            }}
           />
         </label>
         <Button type="submit" size="sm" disabled={submitting || partialUpload !== null}>
-          {submitting ? "Uploading…" : "Upload and attach"}
+          {submitting ? copy.uploading : copy.uploadAndAttach}
         </Button>
       </form>
+      {hasUnsavedChanges ? <p className="text-muted-foreground text-xs" role="status">{copy.unsavedChanges}</p> : null}
       {partialUpload ? (
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-muted-foreground text-xs break-all" role="status">
-            Uploaded version {partialUpload.fileVersionId}; attachment is still pending.
-          </p>
+          <div className="text-muted-foreground text-xs" role="status">
+            <span>{copy.uploaded}</span>
+            <details className="mt-1">
+              <summary className="cursor-pointer">{copy.fileReference}</summary>
+              <code className="mt-1 block break-all" dir="ltr">{interpolate(copy.uploadedVersion, { id: partialUpload.fileVersionId })}</code>
+            </details>
+          </div>
           <Button type="button" variant="outline" size="sm" disabled={submitting} onClick={retryAttach}>
-            Retry attachment
+            {copy.retryAttachment}
           </Button>
         </div>
       ) : null}
@@ -160,6 +181,14 @@ export function EvidenceUploadForm({ projectId, drawingId, revisionId }: Props) 
         <p className="text-muted-foreground text-xs" role="status" aria-live="polite">
           {message}
         </p>
+      ) : null}
+      {attached ? (
+        <Link
+          className="text-primary text-xs underline underline-offset-4"
+          href={`/dashboard/projects/${encodeURIComponent(projectId)}/design/comments?drawingId=${encodeURIComponent(drawingId)}`}
+        >
+          {copy.reviewComments}
+        </Link>
       ) : null}
     </div>
   );

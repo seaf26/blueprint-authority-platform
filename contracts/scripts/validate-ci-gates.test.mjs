@@ -70,6 +70,9 @@ test("PL-10 workflow runs the exact MySQL-focused API paths with the service env
     "tests/Feature/Design/DesignDrawingRegistrationTest.php",
     "tests/Feature/Design/DesignTransmittalTest.php",
     "tests/Feature/Tender/TenderPackagePublicationTest.php",
+    "tests/Feature/Tender/TenderOpeningConfigurationTest.php",
+    "tests/Feature/Tender/TenderAddendumBidRevisionTest.php",
+    "tests/Feature/Payments/CertifyIpcQuantityTest.php",
   ]) {
     assert.ok(focusedSuite.includes(requiredGate), `missing focused API path: ${requiredGate}`);
   }
@@ -78,6 +81,11 @@ test("PL-10 workflow runs the exact MySQL-focused API paths with the service env
     assert.ok(fullSuite.includes(requiredSetting), `full API suite missing MySQL/Redis setting: ${requiredSetting}`);
     assert.ok(focusedSuite.includes(requiredSetting), `focused API suite missing MySQL/Redis setting: ${requiredSetting}`);
   }
+
+  assert.ok(
+    api.indexOf("- run: >-") < api.indexOf("- run: php artisan test"),
+    "focused authorization/version/transaction boundaries must fail before the full API suite",
+  );
 
   assert.match(api, /composer run format:check/);
   assert.match(api, /composer run analyse/);

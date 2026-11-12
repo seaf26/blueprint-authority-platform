@@ -1,7 +1,7 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
 
@@ -10,7 +10,9 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDateTime, projectDateInputValue } from "@/lib/i18n/project-date";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const values = (value: string) =>
@@ -21,18 +23,16 @@ const values = (value: string) =>
 
 type Submission = { reportId: string; reportDate: string; submittedAt: string; businessVersion: number };
 
-function formatSubmittedAt(locale: DashboardLocale) {
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date());
+function formatSubmittedAt(locale: DashboardLocale, timeZone: string) {
+  return formatProjectDateTime(new Date().toISOString(), locale, timeZone);
 }
 
-export function DailyProgressReportForm({ locale }: { locale: DashboardLocale }) {
+export function DailyProgressReportForm({ locale, timeZone, initialReportDate }: { locale: DashboardLocale; timeZone: string; initialReportDate: string }) {
   const search = useSearchParams();
   const contractId = search.get("contractId") ?? "";
   const copy = dashboardMessages[locale].siteDailyProgressReport;
-  const [reportDate, setReportDate] = useState(new Date().toISOString().slice(0, 10));
+  const navigation = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
+  const [reportDate, setReportDate] = useState(initialReportDate);
   const [weather, setWeather] = useState("");
   const [labourCount, setLabourCount] = useState("");
   const [equipment, setEquipment] = useState("");
@@ -56,6 +56,10 @@ export function DailyProgressReportForm({ locale }: { locale: DashboardLocale })
   const [message, setMessage] = useState("");
   const csrf =
     typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
+
+  useEffect(() => {
+    setReportDate(projectDateInputValue(timeZone));
+  }, [timeZone]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -111,8 +115,9 @@ export function DailyProgressReportForm({ locale }: { locale: DashboardLocale })
       const result = await response.json().catch(() => null);
       setBusy(false);
       if (response.ok) {
+        navigation.clearDirty("site-daily-report-draft");
         setHistory((current) => [
-          { reportId: nextReportId, reportDate, submittedAt: formatSubmittedAt(locale), businessVersion: 1 },
+          { reportId: nextReportId, reportDate, submittedAt: formatSubmittedAt(locale, timeZone), businessVersion: 1 },
           ...current,
         ]);
         setMessage(copy.messages.submitSucceeded);
@@ -210,7 +215,7 @@ export function DailyProgressReportForm({ locale }: { locale: DashboardLocale })
             {
               reportId: revisedId,
               reportDate,
-              submittedAt: formatSubmittedAt(locale),
+              submittedAt: formatSubmittedAt(locale, timeZone),
               businessVersion: revisedVersion,
             },
             ...current,
@@ -221,6 +226,7 @@ export function DailyProgressReportForm({ locale }: { locale: DashboardLocale })
         setCorrectionUploadCommandId("");
         setCorrectionCommandId("");
         setCorrectionPhotoFileVersionIds([]);
+        navigation.clearDirty("site-daily-report-correction");
         setMessage(copy.messages.correctionSucceeded);
         return;
       }
@@ -246,7 +252,16 @@ export function DailyProgressReportForm({ locale }: { locale: DashboardLocale })
         <CardTitle>{copy.title}</CardTitle>
         <CardDescription>{copy.description}</CardDescription>
       </CardHeader>
-      <form className="flex flex-col gap-4 px-6 pb-6" onSubmit={submit}>
+      {navigation.hasUnsavedChanges ? (
+        <p role="status" className="px-6 text-sm text-muted-foreground">
+          {copy.unsavedChanges}
+        </p>
+      ) : null}
+      <form
+        className="flex flex-col gap-4 px-6 pb-6"
+        onChange={() => navigation.markDirty("site-daily-report-draft")}
+        onSubmit={submit}
+      >
         <div className="grid gap-4 sm:grid-cols-2">
           <Label>
             {copy.reportDate}
@@ -352,7 +367,10 @@ export function DailyProgressReportForm({ locale }: { locale: DashboardLocale })
               })}
             </p>
           ))}
-          <div className="mt-4 flex flex-col gap-2">
+          <div
+            className="mt-4 flex flex-col gap-2"
+            onChange={() => navigation.markDirty("site-daily-report-correction")}
+          >
             <Label>
               {copy.correctionReason}
               <Textarea

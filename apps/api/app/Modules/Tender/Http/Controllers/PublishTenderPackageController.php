@@ -18,24 +18,38 @@ final class PublishTenderPackageController extends Controller
             'scope.kind' => ['required', 'in:full_project,sections'],
             'scope.section_refs' => ['present', 'array'],
             'scope.section_refs.*' => ['string', 'min:1', 'max:128', 'not_regex:/^\s*$/'],
-            'boq_file_version_id' => ['nullable', 'uuid'],
+            'boq_file_version_id' => ['required', 'nullable', 'uuid'],
+            'penalty_rules_file_version_id' => ['sometimes', 'nullable', 'uuid'],
             'condition_file_version_ids' => ['present', 'array'],
-            'condition_file_version_ids.*' => ['uuid', 'distinct'],
+            'condition_file_version_ids.*' => ['uuid'],
             'specification_file_version_ids' => ['required', 'array', 'min:1'],
-            'specification_file_version_ids.*' => ['uuid', 'distinct'],
+            'specification_file_version_ids.*' => ['uuid'],
             'proposed_penalty_text' => ['required', 'string', 'min:1', 'max:10000'],
             'bid_bond_required' => ['required', 'boolean'],
             'bid_bond_requirement_text' => ['nullable', 'string', 'max:10000', 'required_if:bid_bond_required,true'],
             'required_evidence_formats' => ['required', 'array'],
             'required_evidence_formats.*' => ['required', 'array', 'min:1'],
             'required_evidence_formats.*.*' => ['required', 'string', 'min:3', 'max:127'],
+            'required_evidence_expiry' => ['required', 'array'],
+            'required_evidence_expiry.*' => ['required', 'boolean'],
             'prequalification' => ['required', 'array'],
             'prequalification.initial_deadline' => ['required', 'date_format:Y-m-d\\TH:i:sP'],
             'prequalification.resubmission_deadline' => ['required', 'date_format:Y-m-d\\TH:i:sP'],
+            'prequalification.resubmission_rule' => ['required', 'in:not_allowed,after_fail_until_deadline'],
             'prequalification.clarification_deadline' => ['nullable', 'date_format:Y-m-d\\TH:i:sP'],
             'bid_deadline' => ['required', 'date_format:Y-m-d\\TH:i:sP'],
             'opening_at' => ['required', 'date_format:Y-m-d\\TH:i:sP'],
         ]);
+        $allowedRootKeys = [
+            'work_field_id', 'scope', 'boq_file_version_id', 'penalty_rules_file_version_id', 'condition_file_version_ids',
+            'specification_file_version_ids', 'proposed_penalty_text', 'bid_bond_required',
+            'bid_bond_requirement_text', 'required_evidence_formats', 'required_evidence_expiry',
+            'prequalification', 'bid_deadline', 'opening_at',
+        ];
+        $unknownRootKeys = array_values(array_diff(array_keys($request->all()), $allowedRootKeys));
+        if ($unknownRootKeys !== []) {
+            return $this->error('INVALID_REQUEST', 'Tender publication request contains unsupported fields.', 422);
+        }
         if (! is_string($commandId) || ! preg_match('/^[A-Za-z0-9._:-]{3,128}$/', $commandId)) {
             return $this->error('INVALID_IDEMPOTENCY_KEY', 'A valid Idempotency-Key header is required.', 422);
         }
@@ -48,7 +62,7 @@ final class PublishTenderPackageController extends Controller
         }
         $prequalificationKeys = array_keys($input['prequalification'] ?? []);
         sort($prequalificationKeys);
-        if (! in_array($prequalificationKeys, [['initial_deadline', 'resubmission_deadline'], ['clarification_deadline', 'initial_deadline', 'resubmission_deadline']], true)) {
+        if (! in_array($prequalificationKeys, [['initial_deadline', 'resubmission_deadline', 'resubmission_rule'], ['clarification_deadline', 'initial_deadline', 'resubmission_deadline', 'resubmission_rule']], true)) {
             return $this->error('INVALID_REQUEST', 'Prequalification windows are invalid.', 422);
         }
         $user = $request->user();
@@ -60,12 +74,14 @@ final class PublishTenderPackageController extends Controller
             'work_field_id' => $input['work_field_id'],
             'scope' => ['kind' => $input['scope']['kind'], 'section_refs' => $input['scope']['section_refs']],
             'boq_file_version_id' => $input['boq_file_version_id'] ?? null,
+            'penalty_rules_file_version_id' => $input['penalty_rules_file_version_id'] ?? null,
             'condition_file_version_ids' => $input['condition_file_version_ids'],
             'specification_file_version_ids' => $input['specification_file_version_ids'],
             'proposed_penalty_text' => $input['proposed_penalty_text'] ?? null,
             'bid_bond_required' => (bool) $input['bid_bond_required'],
             'bid_bond_requirement_text' => $input['bid_bond_requirement_text'] ?? null,
             'required_evidence_formats' => $input['required_evidence_formats'],
+            'required_evidence_expiry' => $input['required_evidence_expiry'],
             'prequalification' => $input['prequalification'] + ['clarification_deadline' => null],
             'bid_deadline' => $input['bid_deadline'],
             'opening_at' => $input['opening_at'],

@@ -27,6 +27,7 @@ test("Site team workspace supports English and Arabic localized copy", async () 
   assert.match(workspace, /dashboardMessages\[locale\]\.siteTeam/);
   assert.match(workspace, /copy\.commencementGate/);
   assert.match(workspace, /copy\.changeReplacement/);
+  assert.match(workspace, /<p dir="auto" className="text-sm">\{item\.reason\}<\/p>/);
 });
 
 test("Consultant CV preview stays in the authenticated page and does not open a new tab", async () => {
@@ -65,9 +66,11 @@ test("contractor can choose an existing current member as the replacement target
   assert.match(workspace, /currentTeam/);
   assert.match(workspace, /changeType === "replacement"/);
   assert.match(workspace, /replacesMemberId/);
-  assert.match(workspace, /<option key=\{member\.member_id\} value=\{member\.member_id\}>/);
+  assert.match(workspace, /<option key=\{member\.member_id\} value=\{member\.member_id\} dir="auto">/);
   assert.match(workspace, /copy\.professionalBody/);
   assert.match(workspace, /copy\.projectExperience/);
+  assert.match(workspace, /<CardTitle className="text-base"><bdi dir="auto">\{member\.name\}<\/bdi><\/CardTitle>/);
+  assert.match(workspace, /<bdi dir="auto">\{member\.role\}<\/bdi>/);
   assert.match(bff, /current_team\?: unknown/);
   assert.match(bff, /currentTeam: currentTeam as SiteTeamRosterMember\[\]/);
   assert.match(bff, /replaces_member_id: input\.replacesMemberId/);
@@ -75,4 +78,23 @@ test("contractor can choose an existing current member as the replacement target
     route,
     /changeType,commandId,cvFileVersionId,cvVersion,memberId,name,reason,replacesMemberId,role,teamVersion/,
   );
+});
+
+test("team proposal and Consultant review drafts are protected until confirmed", async () => {
+  const [workspace, locale] = await Promise.all([readFile(workspaceFile, "utf8"), readFile(localeFile, "utf8")]);
+  assert.match(workspace, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
+  assert.match(workspace, /onChange=\{\(\) => markDirty\("site-team:proposal"\)\}/);
+  assert.match(workspace, /clearDirty\("site-team:proposal"\)/);
+  assert.match(workspace, /markDirty\(`site-team:review:\$\{item\.id\}`\)/);
+  assert.match(workspace, /clearDirty\(`site-team:review:\$\{item\.id\}`\)/);
+  assert.match(workspace, /reviewAttempts\.current\.get\(fingerprint\) \?\? crypto\.randomUUID\(\)/);
+  assert.match(workspace, /commandId,\s*teamVersion: item\.team_version/);
+  assert.match(workspace, /reviewAttempts\.current\.delete\(fingerprint\)/);
+  assert.match(workspace, /const actionPending = useRef\(false\)/);
+  assert.match(workspace, /if \(actionPending\.current\) return;/);
+  assert.match(workspace, /disabled=\{pendingId !== ""\}/);
+  assert.match(workspace, /onChange=\{\(event\) => \{\s*attempt\.current = null;\s*setFile\(event\.target\.files\?\.\[0\] \?\? null\);/);
+  assert.match(workspace, /role="status">\{copy\.unsavedStatus\}/);
+  assert.match(locale, /Leave this page and discard the unsubmitted team change or review reason\?/);
+  assert.match(locale, /هل تريد مغادرة الصفحة والتخلص من طلب تغيير الفريق أو سبب المراجعة غير المرسل؟/);
 });

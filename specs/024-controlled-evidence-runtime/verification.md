@@ -25,7 +25,8 @@ Tests use Laravel's isolated SQLite database. A disposable MySQL service was not
 
 ## Limits and next dependency
 
-- There is no public API route or metadata ingestion service. Test records are seeded directly into SQLite. No source/provider is currently selected to supply authoritative object-version IDs and checksums.
+- This file records the original metadata-only slice. Later implementation adds scoped upload/replacement commands and private byte delivery through `PrivateEvidenceObjectStore`, with a local adapter; this does not make the storage adapter a production provider or supply production credentials.
 - The repository lookup does not authorize a caller. An exact ID match is not access permission.
-- Immutability is enforced for Eloquent model-instance update/delete calls. Query-builder/raw SQL writes are outside this guard, so no database-level immutable-row guarantee is claimed; a future trusted ingestion path must define and test append-only persistence.
-- Design drawing registration now consumes the existing Identity appointment boundary, but no revision-membership command or upload path is exposed. Revision ingestion still needs a source/provider contract and a separate implementation slice.
+- Database-level update/delete protection was added later and is documented with focused evidence in [Task 041](../041-controlled-evidence-append-only/verification.md). Its MySQL/MariaDB branch still needs execution in the coordinated MySQL verification pass.
+- Upload services and domain workflows now persist exact immutable FileVersion metadata, but no universal unscoped file-management endpoint exists. Each feature remains responsible for its own authorization, record/version binding, and evidence kind.
+- Provider-hosted storage, external signing links, retention/deletion policy, and Autodesk integration remain outside the verified implementation. Do not infer any of these from the local adapter or synthetic fixtures.

@@ -23,8 +23,8 @@ final class CheckInTenderOpeningController extends Controller
         $result = $service->execute($user, $tenderId, $input['commandId']);
 
         return match ($result['status']) {
-            'created' => response()->json(['data' => $result['data']], 201),
-            'replayed' => response()->json(['data' => $result['data']]),
+            'created' => $this->privateResponse(response()->json(['data' => $result['data']], 201)),
+            'replayed' => $this->privateResponse(response()->json(['data' => $result['data']])),
             'already-attended' => $this->error('TENDER_OPENING_ALREADY_ATTENDED', 409),
             'not-scheduled' => $this->error('TENDER_OPENING_NOT_SCHEDULED', 422),
             'retry-conflict' => $this->error('COMMAND_ID_REUSED', 409),
@@ -33,8 +33,13 @@ final class CheckInTenderOpeningController extends Controller
         };
     }
 
+    private function privateResponse(JsonResponse $response): JsonResponse
+    {
+        return $response->header('Cache-Control', 'private, no-store');
+    }
+
     private function error(string $code, int $status): JsonResponse
     {
-        return response()->json(['error' => ['code' => $code, 'retryable' => $status === 409]], $status);
+        return $this->privateResponse(response()->json(['error' => ['code' => $code, 'retryable' => $status === 409]], $status));
     }
 }

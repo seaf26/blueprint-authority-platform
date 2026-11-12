@@ -1383,6 +1383,8 @@
         "settingsVersion": 1,
         "timezone": "Africa/Cairo",
         "currency": "EGP",
+        "country": null,
+        "uiLocale": "en",
         "sourceRefs": [
           "approved-site-synthetic-fixture"
         ]

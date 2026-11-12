@@ -9,6 +9,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Tender\Models\TenderPrequalificationConfiguration;
 use App\Modules\Tender\Repositories\Contracts\TenderPrequalificationRepository;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,8 @@ final readonly class SubmitTenderPrequalification
 {
     /** @var list<string> */
     private const AUTHORIZED_ROLE_IDS = ['contractor-contracts-manager'];
+
+    private const LEGACY_RESUBMISSION_RULE = 'after_fail_until_deadline';
 
     public function __construct(
         private CurrentCustomerAuthority $authority,
@@ -69,13 +72,60 @@ final readonly class SubmitTenderPrequalification
             $prior = $this->prequalification->commandForUpdate($commandId);
             if ($prior !== null) {
                 if ($prior['tender_package_id'] !== $tenderId || $prior['registration_id'] !== $context['registration_id']
-                    || $prior['actor_customer_account_id'] !== $actor->id || ! hash_equals($prior['command_fingerprint'], $fingerprint)) {
+                    || $prior['project_id'] !== $context['project_id'] || $prior['actor_customer_account_id'] !== $actor->id
+                    || ! hash_equals($prior['command_fingerprint'], $fingerprint)) {
                     return ['status' => 'retry-conflict'];
                 }
 
-                $result = json_decode($prior['result'], true, 512, JSON_THROW_ON_ERROR);
+                try {
+                    $result = json_decode($prior['result'], true, 512, JSON_THROW_ON_ERROR);
+                } catch (JsonException) {
+                    return ['status' => 'retry-conflict'];
+                }
+                if (! is_array($result) || ($result['outcome'] ?? null) !== 'committed' || ! is_string($result['result_id'] ?? null)) {
+                    return ['status' => 'retry-conflict'];
+                }
 
-                return ['status' => $prior['command_type'] === 'late-submit' ? 'late-replayed' : 'replayed', 'result' => $result];
+                if ($prior['command_type'] === 'late-submit') {
+                    $late = $this->prequalification->lateAttemptForCommandForUpdate($commandId);
+                    try {
+                        $lateFileIds = $late === null ? null : json_decode($late['requested_file_version_ids'], true, 512, JSON_THROW_ON_ERROR);
+                    } catch (JsonException) {
+                        $lateFileIds = null;
+                    }
+                    if ($late === null || $late['id'] !== $result['result_id'] || $late['tender_package_id'] !== $tenderId
+                        || $late['registration_id'] !== $context['registration_id'] || $late['company_id'] !== $actor->company_id
+                        || $late['attempted_by_customer_account_id'] !== $actor->id || $late['command_id'] !== $commandId
+                        || ! hash_equals($late['command_fingerprint'], $fingerprint) || $lateFileIds !== $canonicalFileIds
+                        || ! is_string($result['event_id'] ?? null)) {
+                        return ['status' => 'retry-conflict'];
+                    }
+
+                    return ['status' => 'late-replayed', 'result' => $result];
+                }
+                if ($prior['command_type'] !== 'submit') {
+                    return ['status' => 'retry-conflict'];
+                }
+
+                $attempt = $this->prequalification->attemptForCommandForUpdate($commandId);
+                try {
+                    $pins = $attempt === null ? null : json_decode($attempt['evidence_pins'], true, 512, JSON_THROW_ON_ERROR);
+                } catch (JsonException) {
+                    $pins = null;
+                }
+                $pinnedFileIds = is_array($pins) ? array_column($pins, 'fileVersionId') : [];
+                sort($pinnedFileIds, SORT_STRING);
+                if ($attempt === null || $attempt['id'] !== $result['result_id'] || $attempt['tender_package_id'] !== $tenderId
+                    || $attempt['registration_id'] !== $context['registration_id'] || $attempt['company_id'] !== $actor->company_id
+                    || $attempt['submitted_by_customer_account_id'] !== $actor->id
+                    || $attempt['status'] !== 'submitted' || (int) $attempt['package_business_version'] !== $businessVersion
+                    || (int) $attempt['registration_business_version'] !== (int) $context['registration_business_version']
+                    || $attempt['command_id'] !== $commandId || ! hash_equals($attempt['command_fingerprint'], $fingerprint)
+                    || $pinnedFileIds !== $canonicalFileIds || ! is_string($result['event_id'] ?? null)) {
+                    return ['status' => 'retry-conflict'];
+                }
+
+                return ['status' => 'replayed', 'result' => $result];
             }
 
             if ($businessVersion !== (int) $context['package_business_version']) {
@@ -100,7 +150,8 @@ final readonly class SubmitTenderPrequalification
             $deadline = $attemptNumber === 1 ? Carbon::parse($context['initial_deadline']) : Carbon::parse($context['resubmission_deadline']);
             if ($attemptNumber === 2) {
                 $previousDecision = $attempts[0]['decision'] ?? null;
-                if ($previousDecision !== 'Fail') {
+                $resubmissionRule = $context['resubmission_rule'] ?? self::LEGACY_RESUBMISSION_RULE;
+                if ($resubmissionRule !== self::LEGACY_RESUBMISSION_RULE || $previousDecision !== 'Fail') {
                     return ['status' => 'resubmission-not-permitted'];
                 }
             }
@@ -115,6 +166,7 @@ final readonly class SubmitTenderPrequalification
                 'package_business_version' => (int) $context['package_business_version'],
                 'registration_business_version' => (int) $context['registration_business_version'],
                 'registration_record_version' => (int) $context['registration_record_version'],
+                'requirements_version_id' => $context['requirements_version_id'],
                 'role_reference' => $roles[0],
                 'file_version_ids' => $canonicalFileIds,
             ];
@@ -125,7 +177,8 @@ final readonly class SubmitTenderPrequalification
 
             $requiredKinds = $this->decodeStringList($context['required_evidence_kinds'] ?? null);
             $formats = $this->decodeFormatMap($context['required_evidence_formats'] ?? null);
-            if ($requiredKinds === null || $formats === null) {
+            $expiryRequirements = TenderPrequalificationConfiguration::expiryRequirementsFor($requiredKinds ?? [], $context['required_evidence_expiry'] ?? null);
+            if ($requiredKinds === null || $formats === null || $expiryRequirements === null) {
                 return ['status' => 'source-unavailable'];
             }
             if (count($canonicalFileIds) !== count(array_unique($canonicalFileIds))
@@ -152,6 +205,9 @@ final readonly class SubmitTenderPrequalification
                     || isset($pinsByKind[$version->evidenceKind]) || ! isset($formats[$version->evidenceKind])
                     || ! in_array($version->mediaType, $formats[$version->evidenceKind], true)) {
                     return ['status' => 'evidence-incomplete'];
+                }
+                if ($expiryRequirements[$version->evidenceKind] && $version->expiresAt === null) {
+                    return ['status' => 'evidence-expiry-required'];
                 }
                 if ($version->expiresAt !== null && Carbon::parse($version->expiresAt)->startOfDay()->lessThan($now->copy()->startOfDay())) {
                     return ['status' => 'evidence-expired'];

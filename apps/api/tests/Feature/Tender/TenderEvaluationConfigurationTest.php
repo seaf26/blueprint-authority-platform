@@ -32,6 +32,12 @@ final class TenderEvaluationConfigurationTest extends TestCase
 
     private const BIDDER_ACCOUNT = 'ad000000-0000-4000-8000-000000000007';
 
+    private const CONSULTANT = 'ad000000-0000-4000-8000-000000000009';
+
+    private const CONSULTANT_ACCOUNT = 'ad000000-0000-4000-8000-000000000010';
+
+    private const UNASSIGNED_CONSULTANT_ACCOUNT = 'ad000000-0000-4000-8000-000000000013';
+
     private User $procurement;
 
     protected function setUp(): void
@@ -62,21 +68,176 @@ final class TenderEvaluationConfigurationTest extends TestCase
     {
         $payload = $this->payload('evaluation-config-v1');
         $payload['amendmentAllowed'] = true;
+        $payload['criteria'][0]['labelAr'] = 'القدرة الفنية';
         $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $payload)
             ->assertCreated()
             ->assertJsonPath('data.version', 1)
             ->assertJsonPath('data.package_version', 2)
+            ->assertJsonPath('data.expected_version', 0)
             ->assertJsonPath('data.amendment_allowed', true)
-            ->assertJsonPath('data.criteria.0.category', 'technical');
+            ->assertJsonPath('data.criteria.0.category', 'technical')
+            ->assertJsonPath('data.criteria.0.label_ar', 'القدرة الفنية');
 
         $this->assertDatabaseHas('tender_evaluation_configurations', [
             'tender_package_id' => self::TENDER, 'business_version' => 1, 'package_business_version' => 2,
         ]);
         $this->assertDatabaseCount('tender_evaluation_criteria', 2);
+        $this->assertDatabaseHas('tender_evaluation_criteria', ['criterion_key' => 'technical-capacity', 'label_ar' => 'القدرة الفنية']);
         $this->assertDatabaseCount('tender_evaluation_committee_members', 1);
         $this->assertDatabaseHas('tender_evaluation_configurations', ['tender_package_id' => self::TENDER, 'amendment_allowed' => true]);
         $this->assertDatabaseHas('tender_package_audits', ['action' => 'tender.evaluation.configure', 'tender_package_id' => self::TENDER]);
         $this->assertDatabaseHas('outbox_messages', ['aggregate_type' => 'tender.evaluation-configuration']);
+    }
+
+    public function test_owner_procurement_workspace_reads_current_criteria_and_only_scoped_authority_candidates(): void
+    {
+        Company::query()->create(['id' => self::CONSULTANT, 'label' => 'Synthetic Consultant', 'company_types' => ['Consultant'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => self::CONSULTANT_ACCOUNT, 'company_id' => self::CONSULTANT, 'label' => 'Synthetic Consultant Evaluator', 'status' => 'active', 'record_version' => 1]);
+        $this->grantForCompany(self::CONSULTANT_ACCOUNT, self::CONSULTANT, 'design-project-director', ['tender.evaluation.score']);
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $this->payload('evaluation-config-read-workspace'))
+            ->assertCreated();
+
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configuration')
+            ->assertOk()
+            ->assertJsonPath('data.tender_id', self::TENDER)
+            ->assertJsonPath('data.package_version', 2)
+            ->assertJsonPath('data.configuration.version', 1)
+            ->assertJsonPath('data.configuration.criteria.0.label', 'Technical capacity')
+            ->assertJsonPath('data.configuration.criteria.0.label_ar', null)
+            ->assertJsonPath('data.committee_candidates.0.account_id', self::MEMBER)
+            ->assertJsonFragment(['account_id' => self::CONSULTANT_ACCOUNT, 'label' => 'Synthetic Consultant Evaluator', 'role_reference' => 'design-project-director'])
+            ->assertJsonPath('data.approval_candidates.0.account_id', self::PROCUREMENT)
+            ->assertJsonMissingPath('data.bids')
+            ->assertJsonMissingPath('data.financial_envelopes');
+    }
+
+    public function test_new_package_uses_latest_configuration_version_as_expected_version_without_reusing_old_package_criteria(): void
+    {
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $this->payload('evaluation-config-prior-package'))
+            ->assertCreated();
+        DB::table('tender_packages')->where('id', self::TENDER)->update(['business_version' => 3, 'record_version' => 4]);
+
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configuration')
+            ->assertOk()
+            ->assertJsonPath('data.package_version', 3)
+            ->assertJsonPath('data.expected_version', 1)
+            ->assertJsonPath('data.configuration', null)
+            ->assertJsonMissingPath('data.financial_envelopes');
+    }
+
+    public function test_workspace_hides_revoked_candidates_but_preserves_immutable_configured_membership(): void
+    {
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $this->payload('evaluation-config-revoked-candidate'))
+            ->assertCreated();
+        DB::table('scoped_access_grants')->where('customer_account_id', self::MEMBER)->update(['status' => 'revoked']);
+
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configuration')
+            ->assertOk()
+            ->assertJsonPath('data.configuration.committee_account_ids.0', self::MEMBER)
+            ->assertJsonMissing(['account_id' => self::MEMBER])
+            ->assertJsonPath('data.committee_candidates', []);
+    }
+
+    public function test_workspace_lists_only_issued_addendum_versions_for_criteria_amendment(): void
+    {
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $this->payload('evaluation-config-addendum-read'))
+            ->assertCreated();
+        $this->seedPublishedAddendumAndBidder();
+
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configuration')
+            ->assertOk()
+            ->assertJsonPath('data.published_addenda.0.number', 1)
+            ->assertJsonPath('data.published_addenda.0.business_version', 1)
+            ->assertJsonMissingPath('data.published_addenda.0.file_version_id');
+    }
+
+    public function test_owner_procurement_workspace_denies_cross_company_and_non_configurator_accounts(): void
+    {
+        $this->account('ad000000-0000-4000-8000-000000000008', 'Unprivileged Owner');
+        Company::query()->create(['id' => 'ad000000-0000-4000-8000-000000000011', 'label' => 'Synthetic Other Owner', 'company_types' => ['Client'], 'status' => 'active', 'record_version' => 1]);
+        $otherProcurement = User::factory()->create();
+        CustomerAccount::query()->create(['id' => 'ad000000-0000-4000-8000-000000000012', 'company_id' => 'ad000000-0000-4000-8000-000000000011', 'label' => 'Other Owner Procurement', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => 'ad000000-0000-4000-8000-000000000012', 'user_id' => $otherProcurement->id]);
+        $this->grantForCompany('ad000000-0000-4000-8000-000000000012', 'ad000000-0000-4000-8000-000000000011', 'owner-procurement-manager', ['tender.evaluation.configure']);
+        Passport::actingAs(User::query()->whereKey(CustomerAccountLoginIdentity::query()->where('customer_account_id', 'ad000000-0000-4000-8000-000000000008')->value('user_id'))->firstOrFail());
+
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configuration')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'FORBIDDEN');
+
+        Passport::actingAs($otherProcurement);
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configuration')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'TENDER_NOT_FOUND');
+
+        $this->getJson('/api/v1/tenders/'.(string) Str::uuid().'/evaluation-configuration')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'TENDER_NOT_FOUND');
+    }
+
+    public function test_evaluation_configuration_denies_if_owner_login_identity_disappears_inside_transaction(): void
+    {
+        $mappingRemoved = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved): void {
+            if ($mappingRemoved || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_account_login_identities')
+                || ! in_array($this->procurement->id, $bindings, false)) {
+                return;
+            }
+
+            $mappingRemoved = true;
+            DB::table('customer_account_login_identities')->where('customer_account_id', self::PROCUREMENT)->delete();
+        });
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $this->payload('identity-loss-evaluation-config'))
+            ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+
+        self::assertTrue($mappingRemoved, 'The test must remove the Owner login mapping during evaluation configuration.');
+        $this->assertDatabaseCount('tender_evaluation_configurations', 0);
+        $this->assertDatabaseCount('tender_evaluation_criteria', 0);
+        $this->assertDatabaseCount('tender_evaluation_committee_members', 0);
+        $this->assertDatabaseCount('tender_package_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_evaluation_criteria_amendment_denies_if_owner_login_identity_disappears_inside_transaction(): void
+    {
+        $initial = $this->payload('identity-loss-amendment-initial');
+        $initial['amendmentAllowed'] = true;
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $initial)->assertCreated();
+        $this->seedPublishedAddendumAndBidder();
+        $auditCount = DB::table('tender_package_audits')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+
+        $mappingRemoved = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved): void {
+            if ($mappingRemoved || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_account_login_identities')
+                || ! in_array($this->procurement->id, $bindings, false)) {
+                return;
+            }
+
+            $mappingRemoved = true;
+            DB::table('customer_account_login_identities')->where('customer_account_id', self::PROCUREMENT)->delete();
+        });
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations/commands:amend', [
+            'expected_configuration_version' => 1,
+            'package_version' => 2,
+            'addendum_number' => 1,
+            'addendum_version' => 1,
+            'criteria' => [
+                ['criterion_id' => 'technical-capacity', 'category' => 'technical', 'label' => 'Amended capacity', 'weight' => 60, 'minimum_score' => 0, 'maximum_score' => 5, 'evidence_required' => true],
+                ['criterion_id' => 'technical-safety', 'category' => 'technical', 'label' => 'Technical safety', 'weight' => 40, 'minimum_score' => 0, 'maximum_score' => 5, 'evidence_required' => true],
+            ],
+        ], ['Idempotency-Key' => 'identity-loss-criteria-amend-001'])
+            ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+
+        self::assertTrue($mappingRemoved, 'The test must remove the Owner login mapping during criteria amendment.');
+        $this->assertDatabaseCount('tender_evaluation_configurations', 1);
+        $this->assertDatabaseCount('tender_evaluation_criteria', 2);
+        $this->assertDatabaseCount('tender_package_audits', $auditCount);
+        $this->assertDatabaseCount('outbox_messages', $outboxCount);
     }
 
     public function test_rejects_invalid_weights_scales_or_duplicate_criteria_without_partial_records(): void
@@ -84,6 +245,10 @@ final class TenderEvaluationConfigurationTest extends TestCase
         foreach ([
             fn (array $payload): array => array_replace_recursive($payload, ['criteria' => [['weight' => 101]]]),
             fn (array $payload): array => array_replace_recursive($payload, ['criteria' => [['maximumScore' => 0]]]),
+            fn (array $payload): array => array_replace($payload, ['criteria' => [
+                ['criterionId' => 'technical-capacity', 'category' => 'technical', 'label' => 'Technical capacity', 'weight' => 0, 'minimumScore' => 0, 'maximumScore' => 5, 'evidenceRequired' => true],
+                ['criterionId' => 'technical-safety', 'category' => 'technical', 'label' => 'Technical safety', 'weight' => 0, 'minimumScore' => 0, 'maximumScore' => 5, 'evidenceRequired' => true],
+            ]]),
             function (array $payload): array {
                 $payload['criteria'][1]['criterionId'] = $payload['criteria'][0]['criterionId'];
 
@@ -130,7 +295,9 @@ final class TenderEvaluationConfigurationTest extends TestCase
 
     public function test_assigned_committee_reads_a_technical_only_workspace_for_the_exact_package(): void
     {
-        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $this->payload('evaluation-config-review-workspace'))->assertCreated();
+        $payload = $this->payload('evaluation-config-review-workspace');
+        $payload['criteria'][0]['labelAr'] = 'القدرة الفنية';
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $payload)->assertCreated();
         Passport::actingAs(User::query()->whereKey(CustomerAccountLoginIdentity::query()->where('customer_account_id', self::MEMBER)->value('user_id'))->firstOrFail());
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/technical-review')
             ->assertOk()
@@ -138,8 +305,77 @@ final class TenderEvaluationConfigurationTest extends TestCase
             ->assertJsonPath('data.package_version', 2)
             ->assertJsonPath('data.configuration_version', 1)
             ->assertJsonPath('data.criteria.0.criterion_id', 'technical-capacity')
+            ->assertJsonPath('data.criteria.0.label_ar', 'القدرة الفنية')
             ->assertJsonPath('data.bids', [])
             ->assertJsonMissingPath('data.financial_envelopes');
+    }
+
+    public function test_assigned_consultant_design_director_lists_only_current_committee_tenders(): void
+    {
+        Company::query()->create([
+            'id' => self::CONSULTANT,
+            'label' => 'Synthetic Consultant',
+            'company_types' => ['Consultant'],
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        $consultantUser = User::factory()->create();
+        CustomerAccount::query()->create([
+            'id' => self::CONSULTANT_ACCOUNT,
+            'company_id' => self::CONSULTANT,
+            'label' => 'Synthetic Consultant Evaluator',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => self::CONSULTANT_ACCOUNT,
+            'user_id' => $consultantUser->id,
+        ]);
+        $this->grantForCompany(self::CONSULTANT_ACCOUNT, self::CONSULTANT, 'design-project-director', ['tender.evaluation.score']);
+
+        $unassignedConsultant = User::factory()->create();
+        CustomerAccount::query()->create([
+            'id' => self::UNASSIGNED_CONSULTANT_ACCOUNT,
+            'company_id' => self::CONSULTANT,
+            'label' => 'Synthetic Unassigned Consultant Evaluator',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => self::UNASSIGNED_CONSULTANT_ACCOUNT,
+            'user_id' => $unassignedConsultant->id,
+        ]);
+        $this->grantForCompany(self::UNASSIGNED_CONSULTANT_ACCOUNT, self::CONSULTANT, 'design-project-director', ['tender.evaluation.score']);
+
+        $payload = $this->payload('consultant-technical-review-list');
+        $payload['committeeAccountIds'] = [self::MEMBER, self::CONSULTANT_ACCOUNT];
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $payload)->assertCreated();
+
+        $ownerEvaluator = CustomerAccountLoginIdentity::query()
+            ->where('customer_account_id', self::MEMBER)
+            ->value('user_id');
+        Passport::actingAs(User::query()->findOrFail($ownerEvaluator));
+        $this->getJson('/api/v1/tenders/my-technical-review-tenders')
+            ->assertOk()
+            ->assertJsonPath('data.0.tender_id', self::TENDER);
+
+        Passport::actingAs($unassignedConsultant);
+        $this->getJson('/api/v1/tenders/my-technical-review-tenders')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        Passport::actingAs($consultantUser);
+        $this->getJson('/api/v1/tenders/my-technical-review-tenders')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.tender_id', self::TENDER)
+            ->assertJsonMissingPath('data.0.project_id')
+            ->assertJsonMissingPath('data.0.financial_envelope_id');
+
+        ScopedAccessGrant::query()
+            ->where('customer_account_id', self::CONSULTANT_ACCOUNT)
+            ->update(['status' => 'revoked']);
+        $this->getJson('/api/v1/tenders/my-technical-review-tenders')->assertForbidden();
     }
 
     public function test_amendment_disabled_configuration_rejects_criteria_change_without_new_versions(): void
@@ -171,24 +407,32 @@ final class TenderEvaluationConfigurationTest extends TestCase
             ->assertCreated();
         $addendumId = $this->seedPublishedAddendumAndBidder();
         $criteria = [
-            ['criterion_id' => 'technical-capacity', 'category' => 'technical', 'label' => 'Amended technical capacity', 'weight' => 60, 'minimum_score' => 0, 'maximum_score' => 5, 'evidence_required' => true],
+            ['criterion_id' => 'technical-capacity', 'category' => 'technical', 'label' => 'Amended technical capacity', 'label_ar' => 'القدرة الفنية بعد التعديل', 'weight' => 60, 'minimum_score' => 0, 'maximum_score' => 5, 'evidence_required' => true],
             ['criterion_id' => 'technical-safety', 'category' => 'technical', 'label' => 'Technical safety', 'weight' => 40, 'minimum_score' => 0, 'maximum_score' => 5, 'evidence_required' => true],
         ];
-        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations/commands:amend', [
+        $amendmentCommand = [
             'expected_configuration_version' => 1, 'package_version' => 2, 'addendum_number' => 1, 'addendum_version' => 1,
             'criteria' => $criteria,
-        ], ['Idempotency-Key' => 'criteria-amend-enabled-001'])
-            ->assertCreated()->assertJsonPath('data.version', 2)->assertJsonPath('data.criteria_addendum_id', $addendumId);
+        ];
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations/commands:amend', $amendmentCommand, ['Idempotency-Key' => 'criteria-amend-enabled-001'])
+            ->assertCreated()->assertJsonPath('data.version', 2)->assertJsonPath('data.criteria_addendum_id', $addendumId)
+            ->assertJsonPath('data.criteria.0.label_ar', 'القدرة الفنية بعد التعديل');
+        $auditCount = DB::table('tender_package_audits')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations/commands:amend', $amendmentCommand, ['Idempotency-Key' => 'criteria-amend-enabled-001'])
+            ->assertOk()->assertJsonPath('data.version', 2);
 
         $this->assertDatabaseCount('tender_evaluation_configurations', 2);
         $this->assertDatabaseHas('tender_evaluation_configurations', ['tender_package_id' => self::TENDER, 'business_version' => 2, 'criteria_addendum_id' => $addendumId]);
-        $this->assertDatabaseHas('tender_evaluation_criteria', ['configuration_id' => DB::table('tender_evaluation_configurations')->where('business_version', 2)->value('id'), 'label' => 'Amended technical capacity']);
+        $this->assertDatabaseHas('tender_evaluation_criteria', ['configuration_id' => DB::table('tender_evaluation_configurations')->where('business_version', 2)->value('id'), 'label' => 'Amended technical capacity', 'label_ar' => 'القدرة الفنية بعد التعديل']);
         $this->assertDatabaseHas('tender_evaluation_criteria', ['configuration_id' => DB::table('tender_evaluation_configurations')->where('business_version', 1)->value('id'), 'label' => 'Technical capacity']);
         $amendmentEvent = DB::table('outbox_messages')->where('aggregate_type', 'tender.evaluation-configuration')->get()
             ->map(static fn (object $row): array => json_decode($row->payload, true, flags: JSON_THROW_ON_ERROR))
             ->first(static fn (array $event): bool => ($event['payload']['transition'] ?? null) === 'tender.evaluation.criteria-amend');
         self::assertNotNull($amendmentEvent);
         self::assertSame([self::BIDDER], $amendmentEvent['payload']['audienceCompanyIds']);
+        $this->assertDatabaseCount('tender_package_audits', $auditCount);
+        $this->assertDatabaseCount('outbox_messages', $outboxCount);
     }
 
     public function test_financial_criteria_amendment_is_rejected_without_mutating_configuration(): void
@@ -213,6 +457,28 @@ final class TenderEvaluationConfigurationTest extends TestCase
         $this->assertDatabaseCount('tender_evaluation_criteria', 2);
         $this->assertDatabaseCount('tender_package_audits', 1);
         $this->assertDatabaseCount('outbox_messages', 1);
+    }
+
+    public function test_zero_total_weight_amendment_is_rejected_without_mutating_configuration(): void
+    {
+        $initial = $this->payload('evaluation-config-zero-weight-amendment');
+        $initial['amendmentAllowed'] = true;
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations', $initial)->assertCreated();
+        $this->seedPublishedAddendumAndBidder();
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/evaluation-configurations/commands:amend', [
+            'expected_configuration_version' => 1, 'package_version' => 2, 'addendum_number' => 1, 'addendum_version' => 1,
+            'criteria' => [
+                ['criterion_id' => 'technical-capacity', 'category' => 'technical', 'label' => 'Capacity', 'weight' => 0, 'minimum_score' => 0, 'maximum_score' => 5, 'evidence_required' => true],
+                ['criterion_id' => 'technical-safety', 'category' => 'technical', 'label' => 'Safety', 'weight' => 0, 'minimum_score' => 0, 'maximum_score' => 5, 'evidence_required' => true],
+            ],
+        ], ['Idempotency-Key' => 'zero-weight-criteria-amendment'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'TENDER_EVALUATION_CONFIGURATION_INVALID');
+
+        $this->assertDatabaseCount('tender_evaluation_configurations', 1);
+        $this->assertDatabaseCount('tender_evaluation_criteria', 2);
+        $this->assertDatabaseCount('tender_package_audits', 1);
     }
 
     /** @return array<string,mixed> */
@@ -241,11 +507,17 @@ final class TenderEvaluationConfigurationTest extends TestCase
     /** @param list<string> $permissions */
     private function grant(string $accountId, string $roleId, array $permissions): void
     {
+        $this->grantForCompany($accountId, self::OWNER, $roleId, $permissions);
+    }
+
+    /** @param list<string> $permissions */
+    private function grantForCompany(string $accountId, string $companyId, string $roleId, array $permissions): void
+    {
         ScopedAccessGrant::query()->create([
-            'id' => (string) Str::uuid(), 'customer_account_id' => $accountId, 'company_id' => self::OWNER,
+            'id' => (string) Str::uuid(), 'customer_account_id' => $accountId, 'company_id' => $companyId,
             'role_id' => $roleId, 'permission_ids' => $permissions, 'context' => [],
             'restrictions' => ['phases' => ['Tender'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
-            'scope_kind' => 'tender', 'scope_company_id' => self::OWNER, 'scope_project_id' => self::PROJECT,
+            'scope_kind' => 'tender', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT,
             'scope_tender_id' => self::TENDER, 'scope_contract_id' => null,
             'grant_version' => 1,
             'record_version' => 1,

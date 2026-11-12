@@ -45,6 +45,95 @@ final class WorkflowOutboxRelayTest extends TestCase
         self::assertSame('Internal event handoff failed.', $message->last_error);
     }
 
+    public function test_unhandled_site_event_stays_pending_when_no_internal_consumer_is_registered(): void
+    {
+        $id = $this->insertSiteEventWithoutNoticeIntent();
+
+        self::assertSame(1, Artisan::call('outbox:relay'));
+
+        $message = DB::table('outbox_messages')->where('id', $id)->first();
+        self::assertNotNull($message);
+        self::assertNull($message->published_at);
+        self::assertSame(1, (int) $message->attempts);
+        self::assertSame('Internal event handoff failed.', $message->last_error);
+        self::assertDatabaseCount('site_notifications', 0);
+    }
+
+    public function test_explicit_in_app_delivery_records_a_fail_closed_attempt_and_deduplicates_the_event_receipt(): void
+    {
+        $id = (string) Str::uuid();
+        $eventId = (string) Str::uuid();
+        DB::table('outbox_messages')->insert([
+            'id' => $id,
+            'event_id' => $eventId,
+            'event_type' => 'communications.in-app.requested',
+            'schema_version' => 1,
+            'aggregate_type' => 'site.rfi',
+            'aggregate_id' => (string) Str::uuid(),
+            'scope_company_id' => (string) Str::uuid(),
+            'scope_project_id' => (string) Str::uuid(),
+            'payload' => json_encode(['in_app_notification' => ['recipient_account_id' => (string) Str::uuid()]], JSON_THROW_ON_ERROR),
+            'occurred_at' => now(),
+            'attempts' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        self::assertSame(0, Artisan::call('outbox:relay'));
+        self::assertDatabaseHas('outbox_messages', ['id' => $id]);
+        self::assertNotNull(DB::table('outbox_messages')->where('id', $id)->value('published_at'));
+        self::assertDatabaseHas('workflow_event_inbox', ['consumer_id' => 'site.in-app-notification.v1', 'event_id' => $eventId]);
+        self::assertDatabaseHas('in_app_notification_delivery_attempts', ['event_id' => $eventId, 'attempt_number' => 1, 'outcome' => 'failed', 'failure_code' => 'invalid-intent']);
+        self::assertDatabaseCount('site_notifications', 0);
+
+        self::assertSame(0, Artisan::call('outbox:relay'));
+        self::assertDatabaseCount('workflow_event_inbox', 1);
+        self::assertDatabaseCount('in_app_notification_delivery_attempts', 1);
+    }
+
+    public function test_guessed_or_stale_generic_notice_source_is_suppressed_without_materializing_or_mutating_a_notice(): void
+    {
+        $id = (string) Str::uuid();
+        $eventId = (string) Str::uuid();
+        $projectId = (string) Str::uuid();
+        $contractId = (string) Str::uuid();
+        $sourceId = (string) Str::uuid();
+        DB::table('outbox_messages')->insert([
+            'id' => $id,
+            'event_id' => $eventId,
+            'event_type' => 'communications.in-app.requested',
+            'schema_version' => 1,
+            'aggregate_type' => 'site.rfi',
+            'aggregate_id' => $sourceId,
+            'scope_company_id' => (string) Str::uuid(),
+            'scope_project_id' => $projectId,
+            'payload' => json_encode(['in_app_notification' => [
+                'source_event_key' => (string) Str::uuid(),
+                'recipient_account_id' => (string) Str::uuid(),
+                'project_id' => $projectId,
+                'contract_id' => $contractId,
+                'contract_business_version' => 1,
+                'source' => ['record_type' => 'site.rfi', 'record_id' => $sourceId, 'business_version' => 1],
+                'category' => 'assigned',
+                'title' => 'RFI assigned',
+                'target_path' => "/dashboard/site?projectId={$projectId}&contractId={$contractId}",
+                'required_permission_id' => 'site.rfi.receive',
+                'requires_execution_appointment' => true,
+                'discipline' => 'Structural',
+                'record_state' => 'routed',
+            ]], JSON_THROW_ON_ERROR),
+            'occurred_at' => now(),
+            'attempts' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        self::assertSame(0, Artisan::call('outbox:relay'));
+        self::assertDatabaseHas('in_app_notification_delivery_attempts', ['event_id' => $eventId, 'outcome' => 'suppressed', 'failure_code' => 'current-authority-unavailable']);
+        self::assertDatabaseCount('site_notifications', 0);
+        self::assertDatabaseMissing('site_notifications', ['source_record_id' => $sourceId]);
+    }
+
     public function test_rolled_back_outbox_insert_is_invisible_to_the_relay(): void
     {
         $published = [];
@@ -138,6 +227,33 @@ final class WorkflowOutboxRelayTest extends TestCase
             'scope_company_id' => (string) Str::uuid(),
             'scope_project_id' => (string) Str::uuid(),
             'payload' => json_encode(['kind' => 'workflow-transition', 'transition' => 'design.freeze'], JSON_THROW_ON_ERROR),
+            'occurred_at' => now(),
+            'attempts' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $id;
+    }
+
+    private function insertSiteEventWithoutNoticeIntent(): string
+    {
+        $id = (string) Str::uuid();
+        DB::table('outbox_messages')->insert([
+            'id' => $id,
+            'event_id' => (string) Str::uuid(),
+            'event_type' => 'workflow.transition.committed',
+            'schema_version' => 2,
+            'aggregate_type' => 'site.rfi',
+            'aggregate_id' => (string) Str::uuid(),
+            'scope_company_id' => (string) Str::uuid(),
+            'scope_project_id' => (string) Str::uuid(),
+            'payload' => json_encode([
+                'eventId' => (string) Str::uuid(),
+                'eventType' => 'workflow.transition.committed',
+                'schemaVersion' => 2,
+                'payload' => ['kind' => 'workflow-transition', 'transition' => 'site.rfi.assign'],
+            ], JSON_THROW_ON_ERROR),
             'occurred_at' => now(),
             'attempts' => 0,
             'created_at' => now(),

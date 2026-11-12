@@ -8,8 +8,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-date";
 import type { TenderEvaluationQueue } from "@/server/auth/dashboard-data.mjs";
 
+import { TenderPrivateFilePreview } from "../documents/private-file-preview";
 import { TenderPrequalificationDecisionForm } from "./decision-form";
 
 function labelFor(value: string) {
@@ -20,68 +24,28 @@ function labelFor(value: string) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-function CriteriaValue({ value, depth = 0 }: { value: unknown; depth?: number }) {
-  if (value === null || typeof value !== "object") {
-    return <span className="text-foreground">{value === null ? "Not specified" : String(value)}</span>;
-  }
-
-  if (Array.isArray(value)) {
-    if (value.length === 0) return <span className="text-muted-foreground">No entries</span>;
-    return (
-      <div className="grid gap-2">
-        {value.map((item, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: This immutable criteria snapshot has no row state to preserve.
-          <div className="rounded-lg border px-3 py-2" key={`${index}-${JSON.stringify(item)}`}>
-            <CriteriaValue depth={depth + 1} value={item} />
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  const entries = Object.entries(value as Record<string, unknown>);
-  if (entries.length === 0) return <span className="text-muted-foreground">No details configured</span>;
-  if (depth >= 3) {
-    return <pre className="overflow-x-auto text-xs whitespace-pre-wrap">{JSON.stringify(value, null, 2)}</pre>;
-  }
-
-  return (
-    <dl className="grid gap-3 sm:grid-cols-2">
-      {entries.map(([key, entry]) => (
-        <div className="min-w-0 space-y-1" key={key}>
-          <dt className="text-muted-foreground text-xs font-medium">{labelFor(key)}</dt>
-          <dd className="text-sm">
-            <CriteriaValue depth={depth + 1} value={entry} />
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function evidenceLabel(kind: string) {
-  const labels: Record<string, string> = {
-    companyRegistration: "Commercial registration",
-    projectHistory: "Project references and experience",
-    employeeCount: "Workforce capacity",
-    equipment: "Equipment schedule",
-    financialStatements: "Financial statements",
-    solvencyLetter: "Solvency evidence",
-    bidBond: "Bid bond",
-  };
+function evidenceLabel(kind: string, locale: DashboardLocale) {
+  const labels = dashboardMessages[locale].prequalificationReview.evidenceKinds as Record<string, string>;
   return labels[kind] ?? labelFor(kind);
 }
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
-}
-
-export function TenderReviewWorkspace({ tenderId, queue }: { tenderId: string; queue: TenderEvaluationQueue }) {
+export function TenderReviewWorkspace({
+  locale,
+  tenderId,
+  queue,
+  timeZone,
+}: {
+  locale: DashboardLocale;
+  tenderId: string;
+  queue: TenderEvaluationQueue;
+  timeZone: string;
+}) {
+  const copy = dashboardMessages[locale].prequalificationReview;
   const [query, setQuery] = useState("");
   const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(null);
   const submissions = queue.submissions;
   const filteredSubmissions = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase();
+    const normalizedQuery = query.trim().toLocaleLowerCase(locale === "ar" ? "ar-EG" : "en-GB");
     if (!normalizedQuery) return submissions;
     return submissions.filter((submission) => {
       const searchable = [
@@ -90,10 +54,10 @@ export function TenderReviewWorkspace({ tenderId, queue }: { tenderId: string; q
         ...submission.evidence.flatMap((item) => [item.evidenceKind, item.filename]),
       ]
         .join(" ")
-        .toLocaleLowerCase();
+        .toLocaleLowerCase(locale === "ar" ? "ar-EG" : "en-GB");
       return searchable.includes(normalizedQuery);
     });
-  }, [query, submissions]);
+  }, [locale, query, submissions]);
 
   const selectedSubmission =
     filteredSubmissions.find((submission) => submission.attemptId === selectedAttemptId) ??
@@ -105,17 +69,17 @@ export function TenderReviewWorkspace({ tenderId, queue }: { tenderId: string; q
   if (submissions.length === 0) {
     submissionContent = (
       <div className="rounded-xl border border-dashed p-6 text-center">
-        <p className="font-medium">No submissions awaiting review</p>
+        <p className="font-medium">{copy.noPendingTitle}</p>
         <p className="text-muted-foreground mt-1 text-sm">
-          Submitted attempts appear here after their evidence is received and frozen.
+          {copy.noPendingDescription}
         </p>
       </div>
     );
   } else if (filteredSubmissions.length === 0) {
     submissionContent = (
       <div className="rounded-xl border border-dashed p-6 text-center">
-        <p className="font-medium">No matching contractors</p>
-        <p className="text-muted-foreground mt-1 text-sm">Change the search to see other submissions.</p>
+        <p className="font-medium">{copy.noMatchingTitle}</p>
+        <p className="text-muted-foreground mt-1 text-sm">{copy.noMatchingDescription}</p>
       </div>
     );
   } else {
@@ -123,12 +87,12 @@ export function TenderReviewWorkspace({ tenderId, queue }: { tenderId: string; q
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Contractor</TableHead>
-            <TableHead>Attempt</TableHead>
-            <TableHead>Received</TableHead>
-            <TableHead>Evidence</TableHead>
+            <TableHead>{copy.contractor}</TableHead>
+            <TableHead>{copy.attempt}</TableHead>
+            <TableHead>{copy.received}</TableHead>
+            <TableHead>{copy.evidence}</TableHead>
             <TableHead>
-              <span className="sr-only">Action</span>
+              <span className="sr-only">{copy.action}</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -138,16 +102,16 @@ export function TenderReviewWorkspace({ tenderId, queue }: { tenderId: string; q
             return (
               <TableRow aria-selected={selected} key={submission.attemptId}>
                 <TableCell>
-                  <span className="font-medium">Company {submission.companyId.slice(0, 8)}</span>
+                  <span className="font-medium" dir="auto">{copy.company.replace("{id}", submission.companyId.slice(0, 8))}</span>
                 </TableCell>
                 <TableCell>
-                  <Badge variant="outline">{submission.attemptNumber} of 2</Badge>
+                  <Badge variant="outline">{copy.attemptOf.replace("{attempt}", String(submission.attemptNumber))}</Badge>
                 </TableCell>
                 <TableCell className="text-muted-foreground">
-                  <time dateTime={submission.submittedAt}>{formatDate(submission.submittedAt)}</time>
+                  <time dateTime={submission.submittedAt}>{formatProjectDateTime(submission.submittedAt, locale, timeZone)}</time>
                 </TableCell>
-                <TableCell>{submission.evidence.length} files</TableCell>
-                <TableCell className="text-right">
+                <TableCell>{copy.fileCount.replace("{count}", String(submission.evidence.length))}</TableCell>
+                <TableCell className="text-end">
                   <Button
                     aria-pressed={selected}
                     onClick={() => setSelectedAttemptId(submission.attemptId)}
@@ -155,7 +119,7 @@ export function TenderReviewWorkspace({ tenderId, queue }: { tenderId: string; q
                     type="button"
                     variant={selected ? "secondary" : "outline"}
                   >
-                    {selected ? "Selected" : "Review dossier"}
+                    {selected ? copy.selected : copy.reviewDossier}
                   </Button>
                 </TableCell>
               </TableRow>
@@ -167,78 +131,68 @@ export function TenderReviewWorkspace({ tenderId, queue }: { tenderId: string; q
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-3xl space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">Initial Pass/Fail gate</Badge>
-            {queue.criteria ? <Badge variant="outline">Criteria v{queue.criteria.version}</Badge> : null}
+            <Badge variant="secondary">{copy.preliminaryGate}</Badge>
+            <Badge variant="outline">{copy.requirementsBadge}</Badge>
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">Prequalification review</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{copy.titleHeading}</h1>
           <p className="text-muted-foreground text-sm leading-relaxed">
-            Review each submitted contractor dossier against this Tender’s configured requirements. The queue contains
-            pending submissions only; each decision is recorded against the exact submission and criteria version.
+            {copy.introHeading}
           </p>
         </div>
         <p className="text-muted-foreground max-w-xs text-xs leading-relaxed">
-          This screen covers the preliminary qualification gate. It does not display BOQ prices or make an award.
+          {copy.noAwardNotice}
         </p>
       </header>
 
-      <section aria-label="Review summary" className="grid gap-3 sm:grid-cols-3">
+      <section aria-label={copy.reviewSummaryRegion} className="grid gap-3 sm:grid-cols-3">
         <Card size="sm">
-          <CardContent className="space-y-1 pt-3">
-            <p className="text-muted-foreground text-xs">Pending submissions</p>
+        <CardContent className="space-y-1 pt-3">
+            <p className="text-muted-foreground text-xs">{copy.pendingSubmissions}</p>
             <p className="text-2xl font-semibold tabular-nums">{submissions.length}</p>
           </CardContent>
         </Card>
         <Card size="sm">
           <CardContent className="space-y-1 pt-3">
-            <p className="text-muted-foreground text-xs">Submitted evidence files</p>
+            <p className="text-muted-foreground text-xs">{copy.submittedEvidenceFiles}</p>
             <p className="text-2xl font-semibold tabular-nums">{evidenceCount}</p>
           </CardContent>
         </Card>
         <Card size="sm">
           <CardContent className="space-y-1 pt-3">
-            <p className="text-muted-foreground text-xs">Tender reference</p>
-            <p className="font-mono text-sm">{tenderId.slice(0, 8)}</p>
+            <p className="text-muted-foreground text-xs">{copy.tenderReference}</p>
+            <p className="font-mono text-sm" dir="ltr">{tenderId.slice(0, 8)}</p>
           </CardContent>
         </Card>
       </section>
 
       <Card>
         <CardHeader>
-          <CardTitle>Requirements for this Tender</CardTitle>
-          <CardDescription>
-            {queue.criteria
-              ? `Current configured criteria, version ${queue.criteria.version}. The display follows the saved structure so Tender-specific fields can evolve.`
-              : "No active criteria are configured for this Project and Work Field. Decision entry is unavailable."}
-          </CardDescription>
+          <CardTitle>{copy.requirementsTitle}</CardTitle>
+          <CardDescription>{copy.requirementsDescription}</CardDescription>
         </CardHeader>
-        {queue.criteria ? (
-          <CardContent>
-            <CriteriaValue value={queue.criteria.document} />
-          </CardContent>
-        ) : null}
       </Card>
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,0.85fr)]">
         <Card className="min-w-0">
           <CardHeader>
-            <CardTitle>Contractor submissions</CardTitle>
-            <CardDescription>Search by company reference, evidence type, or submitted filename.</CardDescription>
+            <CardTitle>{copy.contractorSubmissions}</CardTitle>
+            <CardDescription>{copy.searchDescription}</CardDescription>
             <div className="grid gap-2 pt-2">
-              <Label htmlFor="tender-submission-search">Search submissions</Label>
+              <Label htmlFor="tender-submission-search">{copy.searchSubmissions}</Label>
               <Input
                 autoComplete="off"
                 id="tender-submission-search"
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Company reference or document"
+                placeholder={copy.searchPlaceholder}
                 type="search"
                 value={query}
               />
               <p aria-live="polite" className="text-muted-foreground text-xs">
-                Showing {filteredSubmissions.length} of {submissions.length} pending submissions.
+                {interpolate(copy.showingPending, { shown: filteredSubmissions.length, total: submissions.length })}
               </p>
             </div>
           </CardHeader>
@@ -250,48 +204,51 @@ export function TenderReviewWorkspace({ tenderId, queue }: { tenderId: string; q
             <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
-                  <CardTitle>Contractor dossier</CardTitle>
-                  <CardDescription>Company {selectedSubmission.companyId.slice(0, 8)}</CardDescription>
+                  <CardTitle>{copy.dossier}</CardTitle>
+                  <CardDescription dir="auto">{copy.company.replace("{id}", selectedSubmission.companyId.slice(0, 8))}</CardDescription>
                 </div>
-                <Badge variant="secondary">Attempt {selectedSubmission.attemptNumber}</Badge>
+                <Badge variant="secondary">{copy.attempt} {selectedSubmission.attemptNumber}</Badge>
               </div>
               <CardDescription>
-                Received{" "}
-                <time dateTime={selectedSubmission.submittedAt}>{formatDate(selectedSubmission.submittedAt)}</time>
-                {" · "}package version {selectedSubmission.packageBusinessVersion}
+                {copy.received}{" "}
+                <time dateTime={selectedSubmission.submittedAt}>{formatProjectDateTime(selectedSubmission.submittedAt, locale, timeZone)}</time>
+                {" · "}{copy.packageVersion.replace("{version}", String(selectedSubmission.packageBusinessVersion))}
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4">
               <div className="grid gap-2">
-                <h3 className="text-sm font-medium">Submitted evidence</h3>
+                <h3 className="text-sm font-medium">{copy.submittedEvidence}</h3>
                 {selectedSubmission.evidence.map((item) => (
                   <div className="grid gap-2 rounded-xl border p-3" key={item.fileVersionId}>
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-sm font-medium">{evidenceLabel(item.evidenceKind)}</p>
-                        <p className="text-muted-foreground mt-1 text-xs break-all">{item.filename}</p>
+                        <p className="text-sm font-medium">{evidenceLabel(item.evidenceKind, locale)}</p>
+                        <p className="text-muted-foreground mt-1 text-xs break-all" dir="auto">
+                          {item.filename}
+                        </p>
                       </div>
                       <Badge variant="outline">v{item.fileVersionId.slice(0, 8)}</Badge>
                     </div>
                     <p className="text-muted-foreground text-xs">
-                      {item.mediaType} · recorded {formatDate(item.serverRecordedAt)}
-                      {item.expiresAt ? ` · expires ${item.expiresAt}` : ""}
+                      <span dir="auto">{item.mediaType}</span> · {interpolate(copy.recordedAt, { date: formatProjectDateTime(item.serverRecordedAt, locale, timeZone) })}
+                      {item.expiresAt ? ` · ${interpolate(copy.expiration, { date: formatProjectDate(item.expiresAt, locale, timeZone) })}` : ""}
                     </p>
-                    <a
-                      className="text-primary w-fit text-sm font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
-                      href={`/api/tenders/${encodeURIComponent(tenderId)}/prequalification/evidence/${encodeURIComponent(item.fileVersionId)}/download`}
-                    >
-                      Download this version
-                    </a>
+                    <TenderPrivateFilePreview
+                      copy={copy}
+                      fileLabel={evidenceLabel(item.evidenceKind, locale)}
+                      fileUrl={`/api/tenders/${encodeURIComponent(tenderId)}/prequalification/evidence/${encodeURIComponent(item.fileVersionId)}/download`}
+                      locale={locale}
+                    />
                   </div>
                 ))}
               </div>
               <TenderPrequalificationDecisionForm
                 attemptId={selectedSubmission.attemptId}
                 attemptVersion={selectedSubmission.attemptNumber}
-                criteria={queue.criteria}
+                locale={locale}
                 packageBusinessVersion={selectedSubmission.packageBusinessVersion}
                 registrationRecordVersion={selectedSubmission.registrationRecordVersion}
+                requirementsVersionId={queue.requirementsVersionId}
                 tenderId={tenderId}
               />
             </CardContent>

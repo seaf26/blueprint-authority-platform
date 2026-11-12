@@ -48,7 +48,13 @@ final readonly class ConfigureTenderOpening
             return ['status' => 'invalid-schedule'];
         }
 
-        return DB::transaction(function () use ($actor, $tenderId, $input, $memberIds, $openingAt): array {
+        return DB::transaction(function () use ($user, $actor, $tenderId, $input, $memberIds, $openingAt): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
+                return ['status' => 'denied'];
+            }
+            $actor = $currentActor;
+
             $package = $this->openings->packageForUpdate($tenderId);
             if ($package === null || $package['state'] !== 'published' || $package['owner_company_id'] !== $actor->company_id) {
                 return ['status' => 'inaccessible'];

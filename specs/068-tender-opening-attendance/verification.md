@@ -30,7 +30,19 @@ Additional evidence: `TenderOpeningConfigurationTest` — 9 tests / 72 assertion
 
 - Added a durable `/dashboard/tenders/openings` navigation page backed by `GET /api/v1/tenders/my-openings`. The API returns only published Tenders where the current Owner account has a current exact-Tender procurement or committee role; the server BFF projects only package number, opening time and the current role. The page links back into each readiness workspace.
 
+The Tender openings queue metadata now uses the same localized EN/AR dictionary title and description as its visible page. Deferred source regression covers both values; no checks were run.
+
+## Effective extended bid-deadline guard — implementation added, verification deferred
+
+Opening configuration now reads the latest immutable bid-deadline version while holding the Tender package lock, matching the lock order used by deadline extension and the effective cutoff used by bid submission/status projections. A scheduled opening before that latest cutoff is rejected; a schedule after it remains eligible. If a later extension passes an already configured opening, the readiness projection adds `opening-before-current-bid-deadline` so the committee sees that it must be rescheduled. Added API regression cases for these boundaries plus a BFF parser and EN/AR copy regression source. The regression sources have not been run; T-05 remains open pending the coordinated verification and review.
+
 This is separate from the still-blocked official envelope opening and signed minutes noted below.
+
+## Private response and project locale follow-up — 2026-11-10
+
+- The readiness workspace and Owner opening queue contain scoped committee member labels, roles, attendance, and scheduled opening information. Route middleware now sets `Cache-Control: private, no-store` on all responses for the opening workspace, Owner opening queue, configuration, and self check-in, including framework-generated authentication and validation failures.
+- The opening-workspace document title now resolves the Tender's project locale, matching the page body when it differs from the account locale. Unauthenticated or unavailable project context falls back to the existing dashboard locale.
+- Added deferred API assertions in `TenderOpeningConfigurationTest` for successful private responses and request-validation errors, plus a web source regression in `apps/web/scripts/tender-opening-private-workspace.test.mjs`. No checks or browser walkthrough were run; T-05 remains open for the coordinated bulk verification and full role/state acceptance.
 
 ### Still open
 

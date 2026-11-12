@@ -12,6 +12,11 @@ interface SiteManualNcrRepository
 
     public function latestResponse(string $ncrId): ?object;
 
+    public function latestDeadlineRevision(string $ncrId): ?object;
+
+    /** @return list<object> */
+    public function deadlineRevisionsForNcr(string $ncrId): array;
+
     /** @return list<object> */
     public function responsesForNcr(string $ncrId): array;
 
@@ -24,6 +29,8 @@ interface SiteManualNcrRepository
 
     public function decisionExists(string $decisionId): bool;
 
+    public function deadlineRevisionExists(string $revisionId): bool;
+
     /** @return list<object> */
     public function forContract(string $contractId): array;
 
@@ -35,6 +42,9 @@ interface SiteManualNcrRepository
 
     /** @param array<string,mixed> $decision */
     public function createDecision(array $decision): void;
+
+    /** @param array<string,mixed> $revision */
+    public function createDeadlineRevision(array $revision): void;
 
     public function advance(string $ncrId, int $expectedVersion, string $expectedState, string $state, string $at): bool;
 

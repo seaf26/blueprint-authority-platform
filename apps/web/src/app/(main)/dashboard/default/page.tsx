@@ -11,13 +11,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { permittedProjects, SESSION_COOKIE } from "@/server/auth/bff";
 
-export const metadata: Metadata = {
-  title: "Projects | Blueprint Authority",
-  description: "Projects currently available to your account.",
-  alternates: {
-    canonical: "/dashboard/default",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = resolveDashboardLocale((await cookies()).get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].workspace.projectList;
+  return {
+    title: copy.metadataTitle,
+    description: copy.metadataDescription,
+    alternates: {
+      canonical: "/dashboard/projects",
+    },
+  };
+}
 
 const designDisciplines = ["architectural", "structural", "mep", "low-current", "civil"] as const;
 
@@ -77,10 +81,13 @@ export default async function Page({ searchParams }: PageProps) {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{copy.title}</h1>
-        <p className="text-muted-foreground max-w-3xl text-sm leading-6">{copy.description}</p>
-      </div>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{copy.title}</h1>
+          <p className="text-muted-foreground max-w-3xl text-sm leading-6">{copy.description}</p>
+        </div>
+        <Button asChild><Link href="/dashboard/projects/new">{copy.createProject}</Link></Button>
+      </header>
 
       {showTemplateNotice ? (
         <Alert>
@@ -91,11 +98,11 @@ export default async function Page({ searchParams }: PageProps) {
 
       <nav className="flex flex-wrap items-center gap-2" aria-label={copy.filterLabel}>
         <Button asChild size="sm" variant={selectedDiscipline === null ? "default" : "outline"}>
-          <Link href="/dashboard/default">{copy.allAccess}</Link>
+          <Link href="/dashboard/projects">{copy.allAccess}</Link>
         </Button>
         {designDisciplines.map((code) => (
           <Button asChild key={code} size="sm" variant={selectedDiscipline === code ? "default" : "outline"}>
-            <Link href={`/dashboard/default?phase=Design&design_discipline=${encodeURIComponent(code)}`}>
+            <Link href={`/dashboard/projects?phase=Design&design_discipline=${encodeURIComponent(code)}`}>
               {copy.disciplines[code]}
             </Link>
           </Button>
@@ -114,29 +121,38 @@ export default async function Page({ searchParams }: PageProps) {
               <p className="text-muted-foreground mt-1 text-sm">{copy.noProjectsHelp}</p>
             </div>
           ) : (
-            <ul className="divide-y">
+            <ul className="grid gap-3 md:grid-cols-2">
               {result.projects.map((project) => (
-                <li
-                  className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"
-                  key={project.id}
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{project.label}</p>
-                    <p className="text-muted-foreground mt-1 truncate text-xs">{project.id}</p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Badge variant="secondary">
-                      {dashboardMessages[locale].workspace.projectList.recordVersion.replace(
-                        "{version}",
-                        String(project.recordVersion),
-                      )}
-                    </Badge>
-                    <Button asChild size="sm" variant="outline">
-                      <Link href={`/dashboard/projects/${encodeURIComponent(project.id)}${scopeQuery}`}>
-                        {copy.open}
-                      </Link>
-                    </Button>
-                  </div>
+                <li key={project.id}>
+                  <Card className="h-full transition-colors hover:border-primary/40">
+                    <CardContent className="flex h-full flex-col justify-between gap-5 p-5">
+                      <div className="min-w-0 space-y-2">
+                        <Link
+                          className="block truncate text-base font-semibold underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          href={`/dashboard/projects/${encodeURIComponent(project.id)}${scopeQuery}`}
+                        >
+                          {project.label}
+                        </Link>
+                        <details className="text-xs">
+                          <summary className="text-muted-foreground w-fit cursor-pointer">{copy.projectIdentifier}</summary>
+                          <bdi className="mt-1 block break-all text-muted-foreground" dir="ltr">{project.id}</bdi>
+                        </details>
+                        <Badge variant="secondary">
+                          {dashboardMessages[locale].workspace.projectList.recordVersion.replace(
+                            "{version}",
+                            String(project.recordVersion),
+                          )}
+                        </Badge>
+                      </div>
+                      <div className="flex justify-end">
+                        <Button asChild size="sm" variant="outline">
+                          <Link href={`/dashboard/projects/${encodeURIComponent(project.id)}${scopeQuery}`}>
+                            {copy.open}
+                          </Link>
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
                 </li>
               ))}
             </ul>
@@ -148,7 +164,7 @@ export default async function Page({ searchParams }: PageProps) {
         <div className="flex justify-end">
           <Button asChild variant="outline">
             <Link
-              href={`/dashboard/default${scopeQuery ? `${scopeQuery}&` : "?"}cursor=${encodeURIComponent(result.nextCursor)}`}
+              href={`/dashboard/projects${scopeQuery ? `${scopeQuery}&` : "?"}cursor=${encodeURIComponent(result.nextCursor)}`}
             >
               {copy.next}
             </Link>
@@ -170,7 +186,7 @@ function ProjectStatus({ message, locale }: { message: string; locale: "en" | "a
         </CardHeader>
         <CardContent>
           <Button asChild variant="outline">
-            <Link href="/dashboard/default">{copy.reloadProjects}</Link>
+            <Link href="/dashboard/projects">{copy.reloadProjects}</Link>
           </Button>
         </CardContent>
       </Card>

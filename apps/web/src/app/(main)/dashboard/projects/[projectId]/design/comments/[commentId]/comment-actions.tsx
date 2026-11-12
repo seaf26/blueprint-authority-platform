@@ -5,11 +5,16 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
+import type { DashboardLocale, DashboardLocaleCopy, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 import type { DesignCommentAction } from "@/server/auth/dashboard-data.mjs";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
 type Action = "respond" | "resolve" | "close" | "dispute";
 type CorrectionOption = { revisionId: string; revisionCode: string; businessVersion: number };
+type Copy = DashboardLocaleCopy<(typeof dashboardMessages)["en"]["workspace"]["design"]["commentWorkspace"]>;
 type Props = {
+  locale: DashboardLocale;
+  copy: Copy;
   projectId: string;
   commentId: string;
   recordVersion: number;
@@ -36,18 +41,9 @@ function actionName(action: Action): DesignCommentAction {
   return `design.comment.${action}` as DesignCommentAction;
 }
 
-function actionLabel(action: Action): string {
-  const labels: Record<Action, string> = {
-    respond: "Submit response",
-    resolve: "Resolve with correcting evidence",
-    close: "Close comment",
-    dispute: "Dispute response",
-  };
-  return labels[action];
-}
-
 export function CommentActions(props: Props) {
   const router = useRouter();
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(props.copy.leaveUnsavedConfirm);
   const commandIds = useRef<Record<string, string>>({});
   const [pending, setPending] = useState<Action | null>(null);
   const [message, setMessage] = useState("");
@@ -55,7 +51,7 @@ export function CommentActions(props: Props) {
   async function submit(action: Action, form: HTMLFormElement) {
     const csrf = csrfToken();
     if (!csrf) {
-      setMessage("Refresh the page to restore the secure session.");
+      setMessage(props.copy.refreshSession);
       return;
     }
     const values = new FormData(form);
@@ -63,11 +59,11 @@ export function CommentActions(props: Props) {
     const explanation = String(values.get("explanation") ?? "").trim();
     const correctingRevisionId = String(values.get("correcting_revision_id") ?? "");
     if (action === "respond" && text.length === 0) {
-      setMessage("Enter a response before submitting.");
+      setMessage(props.copy.enterResponse);
       return;
     }
     if (action === "dispute" && explanation.length === 0) {
-      setMessage("Explain why the response is disputed.");
+      setMessage(props.copy.explainDispute);
       return;
     }
 
@@ -84,7 +80,7 @@ export function CommentActions(props: Props) {
       body.correcting_revision_id = correctingRevisionId || null;
     } else if (action === "resolve") {
       if (!props.resolveFileVersionId) {
-        setMessage("The exact correcting file version is unavailable, so this action cannot be submitted.");
+        setMessage(props.copy.exactFileUnavailable);
         return;
       }
       body.file_version_ids = [props.resolveFileVersionId];
@@ -107,24 +103,23 @@ export function CommentActions(props: Props) {
       const result = await response.json();
       if (result?.status === "submitted") {
         delete commandIds.current[fingerprint];
-        setMessage("The comment was updated.");
+        clearDirty(`design-comment-${props.commentId}-${action}`);
+        setMessage(props.copy.updated);
         router.refresh();
       } else {
         const textByStatus: Record<string, string> = {
-          denied: "Your current role or project access does not allow this action.",
-          inaccessible: "This comment is no longer available to your account.",
-          conflict: "The comment changed. Refresh to review its current state before trying again.",
-          invalid: "The request was not accepted. Check the form and current evidence, then try again.",
-          unauthenticated: "Your session expired. Sign in again before continuing.",
+          denied: props.copy.denied,
+          inaccessible: props.copy.inaccessibleAction,
+          conflict: props.copy.conflict,
+          invalid: props.copy.invalid,
+          unauthenticated: props.copy.unauthenticated,
         };
-        setMessage(
-          textByStatus[result?.status] ?? "The action could not be completed. Retry to use the same command safely.",
-        );
+        setMessage(textByStatus[result?.status] ?? props.copy.actionFailed);
         if (result?.status === "conflict" || result?.status === "invalid") delete commandIds.current[fingerprint];
         if (result?.status === "conflict") router.refresh();
       }
     } catch {
-      setMessage("The request could not reach the server. Retry to use the same command safely.");
+      setMessage(props.copy.networkFailed);
     } finally {
       setPending(null);
     }
@@ -136,98 +131,90 @@ export function CommentActions(props: Props) {
   );
   if (visibleActions.length === 0) {
     return (
-      <p className="text-muted-foreground text-sm" role="status">
-        No actions are available to your current account for this comment.
+      <p lang={props.locale} dir={props.locale === "ar" ? "rtl" : "ltr"} className="text-muted-foreground text-sm" role="status">
+        {props.copy.noActions}
       </p>
     );
   }
 
   return (
-    <div className="space-y-5">
-      {visibleActions.map((action) => {
-        const label = actionLabel(action);
-        return (
-          <form
-            className="space-y-3 rounded-md border p-4"
-            key={action}
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submit(action, event.currentTarget);
-            }}
-          >
-            <div>
-              <h3 className="font-medium capitalize">{action === "respond" ? "Respond" : action}</h3>
-              {action === "respond" ? (
-                <p className="text-muted-foreground mt-1 text-xs">
-                  You may reference an exact correcting revision; the API checks its ownership and evidence.
-                </p>
-              ) : null}
-              {action === "resolve" ? (
-                <p className="text-muted-foreground mt-1 text-xs">
-                  Resolution uses the exact file version from your latest correcting revision.
-                </p>
-              ) : null}
-            </div>
-            {action === "respond" ? (
-              <>
-                <label className="block space-y-1 text-sm">
-                  <span>Response</span>
-                  <textarea
-                    className="border-input bg-background min-h-24 w-full rounded-md border px-3 py-2 text-sm"
-                    name="text"
-                    maxLength={10000}
-                    required
-                  />
-                </label>
-                <label className="block space-y-1 text-sm">
-                  <span>Correcting revision (optional)</span>
-                  <select
-                    className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
-                    name="correcting_revision_id"
-                    defaultValue=""
-                  >
-                    <option value="">No correction attached</option>
-                    {props.correctionOptions.map((revision) => (
-                      <option key={revision.revisionId} value={revision.revisionId}>
-                        {revision.revisionCode} · {revision.revisionId}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </>
-            ) : null}
-            {action === "dispute" ? (
+    <div lang={props.locale} dir={props.locale === "ar" ? "rtl" : "ltr"} className="space-y-5">
+      {visibleActions.map((action) => (
+        <form
+          className="space-y-3 rounded-md border p-4"
+          key={action}
+          onChange={() => {
+            if (action === "respond" || action === "dispute") markDirty(`design-comment-${props.commentId}-${action}`);
+          }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit(action, event.currentTarget);
+          }}
+        >
+          <div>
+            <h3 className="font-medium">{props.copy.actionTitles[action]}</h3>
+            {action === "respond" ? <p className="text-muted-foreground mt-1 text-xs">{props.copy.respondHelp}</p> : null}
+            {action === "resolve" ? <p className="text-muted-foreground mt-1 text-xs">{props.copy.resolveHelp}</p> : null}
+          </div>
+          {action === "respond" ? (
+            <>
               <label className="block space-y-1 text-sm">
-                <span>Reason</span>
+                <span>{props.copy.responseField}</span>
                 <textarea
-                  className="border-input bg-background min-h-20 w-full rounded-md border px-3 py-2 text-sm"
-                  name="explanation"
+                  className="border-input bg-background min-h-24 w-full rounded-md border px-3 py-2 text-sm"
+                  name="text"
                   maxLength={10000}
                   required
+                  dir="auto"
                 />
               </label>
-            ) : null}
-            {action === "resolve" && !props.resolveFileVersionId ? (
-              <p className="text-muted-foreground text-sm" role="status">
-                Exact correcting evidence is unavailable. Refresh or check that the latest response references an
-                attached revision.
-              </p>
-            ) : null}
-            <Button
-              type="submit"
-              size="sm"
-              disabled={pending !== null || (action === "resolve" && !props.resolveFileVersionId)}
-            >
-              {pending === action ? "Submitting…" : label}
-            </Button>
-          </form>
-        );
-      })}
+              <label className="block space-y-1 text-sm">
+                <span>{props.copy.correctingRevisionField}</span>
+                <select
+                  className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+                  name="correcting_revision_id"
+                  defaultValue=""
+                >
+                  <option value="">{props.copy.noCorrection}</option>
+                  {props.correctionOptions.map((revision) => (
+                    <option dir="ltr" key={revision.revisionId} value={revision.revisionId}>
+                      {revision.revisionCode} · v{new Intl.NumberFormat(props.locale === "ar" ? "ar-EG" : "en-GB").format(revision.businessVersion)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          ) : null}
+          {action === "dispute" ? (
+            <label className="block space-y-1 text-sm">
+              <span>{props.copy.reasonField}</span>
+              <textarea
+                className="border-input bg-background min-h-20 w-full rounded-md border px-3 py-2 text-sm"
+                name="explanation"
+                maxLength={10000}
+                required
+                dir="auto"
+              />
+            </label>
+          ) : null}
+          {action === "resolve" && !props.resolveFileVersionId ? (
+            <p className="text-muted-foreground text-sm" role="status">{props.copy.exactEvidenceUnavailable}</p>
+          ) : null}
+          <Button
+            type="submit"
+            size="sm"
+            disabled={pending !== null || (action === "resolve" && !props.resolveFileVersionId)}
+          >
+            {pending === action ? props.copy.submitting : props.copy.actionLabels[action]}
+          </Button>
+        </form>
+      ))}
       {message ? (
-        <p className="text-muted-foreground text-sm" role="status" aria-live="polite">
+        <p className="text-muted-foreground text-sm" role="status" aria-live="polite" dir="auto">
           {message}
         </p>
       ) : null}
+      {hasUnsavedChanges ? <p className="text-muted-foreground text-sm" role="status">{props.copy.unsavedChanges}</p> : null}
     </div>
   );
 }

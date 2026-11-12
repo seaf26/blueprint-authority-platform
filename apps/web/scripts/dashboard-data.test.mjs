@@ -7,12 +7,11 @@ import {
   checkInTenderOpening,
   configureTenderOpening,
   createContractSiteHandover,
-  createTenderTechnicalRecommendation,
-  decideTenderTechnicalRecommendation,
   downloadDailyProgressReportPhoto,
   downloadGradeCCorrectionEvidence,
   downloadGradeDSiteNcrResponseEvidence,
   downloadIssuedTenderDocument,
+  downloadIssuedPenaltyRulesSource,
   downloadSiteInspectionEvidence,
   downloadSiteRfiAttachment,
   evaluateTenderPrequalification,
@@ -22,13 +21,19 @@ import {
   loadContractFieldDocuments,
   loadContractSiteHandover,
   loadContractSiteHandoverEligibleSigners,
+  submitContractCompletionCommand,
   loadCurrentCustomer,
+  loadCurrentAccessGrants,
+  loadManageableScopedAccessGrants,
+  issueScopedAccessGrant,
+  mutateScopedAccessGrant,
   loadIssuedTenderDocuments,
   loadMySealedTenderBid,
   loadMySiteInspectionRequests,
   loadMyTenderEvaluations,
   loadMyTenderOpenings,
   loadMyTenderRegistrations,
+  loadTenderStatus,
   loadPaymentIpcClaimOptions,
   loadPendingQsIpcClaims,
   loadPermittedProjects,
@@ -36,7 +41,9 @@ import {
   loadProjectDesignComment,
   loadProjectDesignComments,
   loadProjectDesignDrawingRevisions,
+  submitDesignDrawingRevision,
   loadProjectDesignDrawings,
+  loadProjectDesignDependencies,
   loadProjectDesignEligibleReviewers,
   loadProjectDesignReceiptInbox,
   loadProjectDesignReviewQueue,
@@ -45,10 +52,13 @@ import {
   loadProjectDocuments,
   loadSiteDailyProgressReports,
   loadSiteInspection,
+  loadSiteInspectionQueue,
   loadSiteInspectionSubmissionOptions,
   loadSiteMeetingMinutesHistory,
   loadSiteNotifications,
   loadSiteRfiHistory,
+  loadScopedSiteRfi,
+  loadShopDrawingRejectionCandidates,
   loadSiteRfiResponseOptions,
   loadSiteRfiRoutingOptions,
   loadSiteRfiSubmissionOptions,
@@ -61,7 +71,6 @@ import {
   loadTenderPrequalification,
   loadTenderSetupCriteriaVersions,
   loadTenderSetupWorkFields,
-  loadTenderTechnicalRecommendation,
   loadTenderTechnicalReview,
   markAllSiteNotificationsRead,
   markSiteNotificationRead,
@@ -120,6 +129,32 @@ const projectsResponse = (status, body) => new Response(JSON.stringify(body), { 
 const nextCursor = `c1_${Buffer.from(JSON.stringify({ v: 1 })).toString("base64url")}.${"0".repeat(64)}`;
 const tenderId = "00000000-0000-4000-8000-000000000101";
 const fileVersionId = "00000000-0000-4000-8000-000000000102";
+
+test("Site inspection queue preserves the API server-time anchor for deadline display", async () => {
+  const serverTime = "2026-11-11T10:30:00.000Z";
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestSiteQueue: async () => Response.json({ data: { items: [] }, meta: { data_as_of: serverTime } }),
+  };
+
+  assert.deepEqual(await loadSiteInspectionQueue("opaque-session", dependencies, tenderId), {
+    status: "ready",
+    items: [],
+    serverTime,
+  });
+
+  assert.deepEqual(await loadSiteInspectionQueue("opaque-session", {
+    ...dependencies,
+    requestSiteQueue: async () => Response.json({ data: { items: [] } }),
+  }, tenderId), { status: "unavailable" });
+
+  assert.deepEqual(await loadSiteInspectionQueue("opaque-session", {
+    ...dependencies,
+    requestSiteQueue: async () => Response.json({ data: { items: [] }, meta: { data_as_of: "not-a-timestamp" } }),
+  }, tenderId), { status: "unavailable" });
+});
 
 test("preserves the committed daily-report revision reference for dashboard history", async () => {
   const input = {
@@ -348,7 +383,13 @@ test("resubmits correction work with only the documented opaque references", asy
       rotateSession: async () => false,
       requestSiteCorrectionResubmission: async (token, input) => {
         submitted = { token, input };
-        return projectsResponse(201, { data: { outcome: "committed" } });
+        return projectsResponse(201, {
+          data: {
+            outcome: "committed",
+            record_ref: { recordType: "inspection-request", recordId: input.inspectionId, businessVersion: 1 },
+            inspection_number: 9,
+          },
+        });
       },
     },
     { contractId, inspectionId, commandId, businessVersion: 3, evidenceFileVersionIds: [evidenceFileVersionId] },
@@ -597,6 +638,7 @@ test("Site inspection detail strips authority fields and fails closed on malform
   const response = {
     data: {
       ref: { recordType: "inspection-request", recordId: inspectionId, businessVersion: 2 },
+      inspectionNumber: 9,
       scope: { projectId, contractId, companyId: "must-not-escape" },
       workItemId: "00000000-0000-4000-8000-000000000324",
       locationGrid: "A-1",
@@ -617,6 +659,7 @@ test("Site inspection detail strips authority fields and fails closed on malform
             recordId: "00000000-0000-4000-8000-000000000320",
             businessVersion: 3,
           },
+          inspectionNumber: 8,
           predecessorRef: null,
           state: "correction-required",
           gradeCDecision: {
@@ -633,6 +676,7 @@ test("Site inspection detail strips authority fields and fails closed on malform
         },
         {
           ref: { recordType: "inspection-request", recordId: inspectionId, businessVersion: 2 },
+          inspectionNumber: 9,
           predecessorRef: {
             recordType: "inspection-request",
             recordId: "00000000-0000-4000-8000-000000000320",
@@ -675,12 +719,14 @@ test("Site inspection detail strips authority fields and fails closed on malform
   };
   const result = await loadSiteInspection("opaque-session", dependencies, { projectId, contractId, inspectionId });
   assert.equal(result.status, "ready");
+  assert.equal(result.inspection.inspectionNumber, 9);
   assert.deepEqual(result.inspection.linkedNcrRef, {
     recordId: "00000000-0000-4000-8000-000000000327",
     businessVersion: 1,
   });
   assert.deepEqual(result.inspection.linkedRfiAnswerRef, { recordId: answerId, businessVersion: 2 });
   assert.equal(result.inspection.correctionHistory[1].ref.recordId, inspectionId);
+  assert.equal(result.inspection.correctionHistory[0].inspectionNumber, 8);
   assert.equal(result.inspection.correctionHistory[0].gradeCDecision.reason, "Correct the column reinforcement.");
   assert.equal(result.inspection.correctionHistory[1].gradeABOutcome.grade, "B");
   assert.equal(
@@ -698,6 +744,16 @@ test("Site inspection detail strips authority fields and fails closed on malform
     { projectId, contractId, inspectionId },
   );
   assert.deepEqual(malformed, { status: "unavailable" });
+
+  const malformedNumber = await loadSiteInspection(
+    "opaque-session",
+    {
+      ...dependencies,
+      requestSiteInspection: async () => projectsResponse(200, { data: { ...response.data, inspectionNumber: 0 } }),
+    },
+    { projectId, contractId, inspectionId },
+  );
+  assert.deepEqual(malformedNumber, { status: "unavailable" });
 
   const malformedChain = await loadSiteInspection(
     "opaque-session",
@@ -842,6 +898,16 @@ test("Site inspection detail exposes Grade D response capability only from valid
       canRespond: false,
       responseRef: { recordType: "ncr-response", recordId: responseId, businessVersion: 1 },
       responseEvidenceFileVersionIds: ["00000000-0000-4000-8000-000000000338"],
+      responseHistory: [
+        {
+          ref: { recordType: "ncr-response", recordId: responseId, businessVersion: 1 },
+          actionTaken: "Completed the correction.",
+          completedAt: "2030-01-01T10:00:00Z",
+          submittedAt: "2030-01-01T10:05:00Z",
+          evidenceFileVersionIds: ["00000000-0000-4000-8000-000000000338"],
+        },
+      ],
+      decisionHistory: [],
       nextResponseBusinessVersion: null,
       canReview: true,
       canClose: false,
@@ -856,10 +922,14 @@ test("Site inspection detail exposes Grade D response capability only from valid
     getSessionCredentials: async () => session(),
     refreshTokens: async () => null,
     rotateSession: async () => false,
-    requestSiteInspection: async () => projectsResponse(200, { data }),
+    requestSiteInspection: async () => projectsResponse(200, {
+      data,
+      meta: { data_as_of: "2030-01-02T10:00:00.000Z" },
+    }),
   };
   const loaded = await loadSiteInspection("opaque-session", dependencies, { projectId, contractId, inspectionId });
   assert.equal(loaded.status, "ready");
+  assert.equal(loaded.serverTime, "2030-01-02T10:00:00.000Z");
   assert.deepEqual(loaded.inspection.ncr.ref, { recordId: ncrId, businessVersion: 1 });
   assert.equal(loaded.inspection.ncr.canRespond, false);
   assert.deepEqual(loaded.inspection.correctionHistory[0].gradeDDecision.linkedNcrRef, {
@@ -868,6 +938,8 @@ test("Site inspection detail exposes Grade D response capability only from valid
   });
   assert.deepEqual(loaded.inspection.ncr.responseRef, { recordId: responseId, businessVersion: 1 });
   assert.deepEqual(loaded.inspection.ncr.responseEvidenceFileVersionIds, ["00000000-0000-4000-8000-000000000338"]);
+  assert.equal(loaded.inspection.ncr.responseHistory[0].actionTaken, "Completed the correction.");
+  assert.deepEqual(loaded.inspection.ncr.decisionHistory, []);
   assert.equal(JSON.stringify(loaded).includes("must-not-escape"), false);
 
   const closedNcrData = structuredClone(data);
@@ -884,6 +956,18 @@ test("Site inspection detail exposes Grade D response capability only from valid
       businessVersion: 3,
     },
   };
+  closedNcrData.ncr.decisionHistory = [
+    {
+      ref: closedNcrData.ncr.latestDecision.ref,
+      responseRef: closedNcrData.ncr.latestDecision.responseRef,
+      decision: "closed",
+      reason: "Accepted Grade A reinspection completed.",
+      furtherInstructions: null,
+      decidedAt: "2030-01-02T10:00:00Z",
+      evidenceFileVersionIds: ["00000000-0000-4000-8000-000000000342"],
+      redoInspectionRef: closedNcrData.ncr.latestDecision.redoInspectionRef,
+    },
+  ];
   closedNcrData.ncr.redoInspectionRef = closedNcrData.ncr.latestDecision.redoInspectionRef;
   closedNcrData.ncr.acceptedQuantityRef = {
     recordType: "accepted-quantity",
@@ -901,6 +985,7 @@ test("Site inspection detail exposes Grade D response capability only from valid
   assert.equal(closedProjection.status, "ready");
   assert.equal(closedProjection.inspection.ncr.state, "closed");
   assert.equal(closedProjection.inspection.ncr.latestDecision.decision, "closed");
+  assert.equal(closedProjection.inspection.ncr.decisionHistory[0].decision, "closed");
   assert.deepEqual(closedProjection.inspection.ncr.acceptedQuantityRef, {
     recordId: "00000000-0000-4000-8000-000000000341",
     businessVersion: 1,
@@ -916,6 +1001,36 @@ test("Site inspection detail exposes Grade D response capability only from valid
     { projectId, contractId, inspectionId },
   );
   assert.deepEqual(malformed, { status: "unavailable" });
+
+  const brokenDecision = {
+    ref: { recordType: "ncr-decision", recordId: "00000000-0000-4000-8000-000000000343", businessVersion: 1 },
+    responseRef: { recordType: "ncr-response", recordId: "00000000-0000-4000-8000-000000000344", businessVersion: 1 },
+    decision: "further-instructions",
+    reason: "The response needs more work.",
+    furtherInstructions: "Provide a clearer repair photo.",
+    decidedAt: "2030-01-02T10:00:00Z",
+    evidenceFileVersionIds: ["00000000-0000-4000-8000-000000000342"],
+    redoInspectionRef: null,
+  };
+  const brokenLink = await loadSiteInspection(
+    "opaque-session",
+    {
+      ...dependencies,
+      requestSiteInspection: async () =>
+        projectsResponse(200, {
+          data: {
+            ...data,
+            ncr: {
+              ...data.ncr,
+              latestDecision: brokenDecision,
+              decisionHistory: [brokenDecision],
+            },
+          },
+        }),
+    },
+    { projectId, contractId, inspectionId },
+  );
+  assert.deepEqual(brokenLink, { status: "unavailable" });
 });
 
 test("inspection evidence download requires exact IDs and a private attachment response", async () => {
@@ -999,6 +1114,7 @@ test("daily report photo download requires exact IDs and private attachment head
 test("Site notification inbox validates the current account projection and acknowledges one exact item", async () => {
   const contractId = "00000000-0000-4000-8000-000000000371";
   const notificationId = "00000000-0000-4000-8000-000000000372";
+  const gradeDNotificationId = "00000000-0000-4000-8000-000000000375";
   const dependencies = {
     getSessionCredentials: async () => session(),
     refreshTokens: async () => null,
@@ -1015,10 +1131,21 @@ test("Site notification inbox validates the current account projection and ackno
               id: notificationId,
               category: "assigned",
               title: "Review an RFI",
+              systemNoticeCode: null,
               targetPath:
                 "/dashboard/site?projectId=00000000-0000-4000-8000-000000000373&contractId=00000000-0000-4000-8000-000000000371#site-rfi-response-00000000-0000-4000-8000-000000000374",
               readAt: null,
               occurredAt: "2026-11-01T10:00:00.000Z",
+            },
+            {
+              id: gradeDNotificationId,
+              category: "approved",
+              title: "A Contractor response was submitted for your Grade D NCR.",
+              systemNoticeCode: "grade-d-ncr-response-submitted",
+              targetPath:
+                "/dashboard/site/inspections/00000000-0000-4000-8000-000000000376?projectId=00000000-0000-4000-8000-000000000373&contractId=00000000-0000-4000-8000-000000000371",
+              readAt: null,
+              occurredAt: "2026-11-01T10:01:00.000Z",
             },
           ],
         },
@@ -1035,6 +1162,13 @@ test("Site notification inbox validates the current account projection and ackno
   assert.equal(inbox.status, "ready");
   assert.equal(inbox.unreadCount, 1);
   assert.equal(inbox.items[0].id, notificationId);
+  assert.equal(inbox.items[1].id, gradeDNotificationId);
+  assert.equal(inbox.items[0].systemNoticeCode, null);
+  assert.equal(inbox.items[1].systemNoticeCode, "grade-d-ncr-response-submitted");
+  assert.equal(
+    inbox.items[1].targetPath,
+    "/dashboard/site/inspections/00000000-0000-4000-8000-000000000376?projectId=00000000-0000-4000-8000-000000000373&contractId=00000000-0000-4000-8000-000000000371",
+  );
   assert.deepEqual(await markSiteNotificationRead("opaque-session", dependencies, contractId, notificationId), {
     status: "ready",
   });
@@ -1198,6 +1332,12 @@ test("Contractor inspection history is session-bound and accepts only exact scop
         gradeDDecision: null,
       },
     ],
+    coordinationInstructions: [{
+      decisionType: "sequence",
+      instruction: "Start after the shared access lane is clear.",
+      sequencePosition: 1,
+      recordedAt: "2026-10-27T08:15:00.000Z",
+    }],
   };
   const result = await loadMySiteInspectionRequests(
     "opaque-session",
@@ -1216,6 +1356,7 @@ test("Contractor inspection history is session-bound and accepts only exact scop
   assert.deepEqual(requested, { token: "server-access-token", id: contractId });
   assert.equal(result.items[0].ref.recordId, inspectionId);
   assert.equal(result.items[0].dueAt, null);
+  assert.deepEqual(result.items[0].coordinationInstructions, projection.coordinationInstructions);
 
   const malformed = await loadMySiteInspectionRequests(
     "opaque-session",
@@ -1229,6 +1370,21 @@ test("Contractor inspection history is session-bound and accepts only exact scop
     contractId,
   );
   assert.deepEqual(malformed, { status: "unavailable" });
+
+  const invalidPrivateInstruction = await loadMySiteInspectionRequests(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestMySiteInspectionRequests: async () => Response.json({ data: { items: [{
+        ...projection,
+        coordinationInstructions: [{ ...projection.coordinationInstructions[0], instruction: 17 }],
+      }] } }),
+    },
+    contractId,
+  );
+  assert.deepEqual(invalidPrivateInstruction, { status: "unavailable" });
 });
 
 test("Grade D NCR evidence download is pinned to an exact response and private server session", async () => {
@@ -1739,6 +1895,7 @@ test("loads only exact issued Tender document references and excludes private ev
         return projectsResponse(200, {
           data: {
             package_id: tenderId,
+            project_id: "00000000-0000-0000-0000-000000000107",
             package_business_version: 3,
             package_record_version: 2,
             issued_at: "2029-01-01T00:00:00Z",
@@ -1768,6 +1925,7 @@ test("loads only exact issued Tender document references and excludes private ev
     status: "ready",
     package: {
       packageId: tenderId,
+      projectId: "00000000-0000-0000-0000-000000000107",
       packageBusinessVersion: 3,
       packageRecordVersion: 2,
       issuedAt: "2029-01-01T00:00:00Z",
@@ -1802,6 +1960,10 @@ test("loads bidder-scoped committee clarification history without private dispat
         assert.equal(token, "server-access-token");
         assert.equal(id, tenderId);
         return projectsResponse(200, {
+          meta: {
+            correlation_id: "00000000-0000-4000-8000-000000000223",
+            data_as_of: "2029-01-03T00:00:00+00:00",
+          },
           data: [
             {
               request_id: requestId,
@@ -1830,6 +1992,7 @@ test("loads bidder-scoped committee clarification history without private dispat
   );
   assert.deepEqual(result, {
     status: "ready",
+    serverTime: "2029-01-03T00:00:00+00:00",
     requests: [
       {
         requestId,
@@ -1850,6 +2013,52 @@ test("loads bidder-scoped committee clarification history without private dispat
       },
     ],
   });
+});
+
+test("committee clarification inbox requires valid server time metadata", async () => {
+  const result = await loadTenderCommitteeClarifications(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestTenderCommitteeClarifications: async () => projectsResponse(200, {
+        meta: { correlation_id: "not-a-uuid", data_as_of: "not-a-timestamp" },
+        data: [],
+      }),
+    },
+    tenderId,
+  );
+  assert.deepEqual(result, { status: "unavailable" });
+});
+
+test("committee clarification inbox rejects malformed source timestamps", async () => {
+  const result = await loadTenderCommitteeClarifications(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestTenderCommitteeClarifications: async () => projectsResponse(200, {
+        meta: {
+          correlation_id: "00000000-0000-4000-8000-000000000223",
+          data_as_of: "2029-01-03T00:00:00+00:00",
+        },
+        data: [{
+          request_id: "00000000-0000-4000-8000-000000000224",
+          bid_id: fileVersionId,
+          bid_version: 1,
+          package_version: 1,
+          content: "Clarify the delivery sequence.",
+          response_deadline: null,
+          requested_at: "not-a-timestamp",
+          responses: [],
+        }],
+      }),
+    },
+    tenderId,
+  );
+  assert.deepEqual(result, { status: "unavailable" });
 });
 
 test("loads a scoped Tender clarification inbox for a bidder or appointed Project Director and conceals invalid access", async () => {
@@ -1978,6 +2187,10 @@ test("loads the Owner addendum workspace with current document versions and pend
                 answered_at: "2029-01-02T00:00:00Z",
               },
             ],
+            published_addenda: [
+              { number: 1, business_version: 1, issued_at: "2029-01-02T12:00:00Z", supersedes_number: null },
+              { number: 2, business_version: 1, issued_at: "2029-01-03T12:00:00Z", supersedes_number: 1 },
+            ],
           },
         });
       },
@@ -1988,6 +2201,7 @@ test("loads the Owner addendum workspace with current document versions and pend
   assert.equal(result.status, "ready");
   assert.equal(result.workspace.currentDocuments[0].fileVersionId, "00000000-0000-4000-8000-000000000103");
   assert.equal(result.workspace.pendingScopeChanges[0].responseVersion, 1);
+  assert.deepEqual(result.workspace.publishedAddenda.map((item) => item.supersedesNumber), [null, 1]);
   assert.equal(JSON.stringify(result).includes("storage_key"), false);
 });
 
@@ -2005,6 +2219,7 @@ test("loads the Tender opening roster and blockers without passing financial dat
         return projectsResponse(200, {
           data: {
             tender_id: tenderId,
+            project_id: "00000000-0000-4000-8000-000000000206",
             eligible_members: [
               {
                 account_id: "00000000-0000-4000-8000-000000000204",
@@ -2068,6 +2283,43 @@ test("loads the Tender opening roster and blockers without passing financial dat
     "financial-envelope-protection-unvalidated",
   ]);
   assert.equal(JSON.stringify(result).includes("must not reach browser state"), false);
+});
+
+test("accepts the localized rescheduling blocker when an extension passes the configured opening", async () => {
+  const accountId = "00000000-0000-4000-8000-000000000201";
+  const result = await loadTenderOpeningWorkspace(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestTenderOpeningWorkspace: async () => projectsResponse(200, {
+        data: {
+          tender_id: tenderId,
+          project_id: "00000000-0000-4000-8000-000000000206",
+          eligible_members: [],
+          configuration: null,
+          attendance: { present_count: 0, required_count: null },
+          readiness: {
+            can_open: false,
+            time_reached: false,
+            quorum_met: false,
+            blockers: ["opening-before-current-bid-deadline", "financial-envelope-protection-unvalidated"],
+          },
+          financial_envelope_protection: "unvalidated",
+          viewer_account_id: accountId,
+          viewer_role: "owner-procurement-manager",
+        },
+      }),
+    },
+    tenderId,
+  );
+
+  assert.equal(result.status, "ready");
+  assert.deepEqual(result.workspace.readiness.blockers, [
+    "opening-before-current-bid-deadline",
+    "financial-envelope-protection-unvalidated",
+  ]);
 });
 
 test("records an opening check-in through the current server session", async () => {
@@ -2147,7 +2399,8 @@ test("publishes an addendum from exact response and current file-version referen
         assert.equal(token, "server-access-token");
         assert.deepEqual(input.affectedFileVersionIds, [fileVersionId]);
         assert.equal(input.responseVersion, 2);
-        return new Response(JSON.stringify({ data: { number: 1, business_version: 1 } }), { status: 202 });
+        assert.equal(input.supersedesNumber, 1);
+        return new Response(JSON.stringify({ data: { number: 1, business_version: 1, supersedes_number: 1 } }), { status: 202 });
       },
     },
     {
@@ -2158,9 +2411,10 @@ test("publishes an addendum from exact response and current file-version referen
       expectedConcurrencyVersion: 2,
       businessVersion: 3,
       affectedFileVersionIds: [fileVersionId],
+      supersedesNumber: 1,
     },
   );
-  assert.deepEqual(result, { status: "published", number: 1, businessVersion: 1 });
+  assert.deepEqual(result, { status: "published", number: 1, businessVersion: 1, supersedesNumber: 1 });
 });
 
 test("submits one exact Tender clarification through the current BFF session and validates its result", async () => {
@@ -2336,6 +2590,13 @@ test("loads only the current bidder's own draft references and sealed receipt", 
             package_record_version: 1,
             draft_id: "00000000-0000-4000-8000-000000000106",
             status: "submitted",
+            revision: {
+              current_bid_id: "00000000-0000-4000-8000-000000000108",
+              current_bid_version: 1,
+              expected_concurrency_version: 1,
+              deadline_at: "2029-01-02T00:00:00Z",
+              deadline_version: 1,
+            },
             team_members: [
               {
                 member_id: "00000000-0000-4000-8000-000000000109",
@@ -2382,6 +2643,7 @@ test("submits a sealed bid from two distinct exact versions and accepts only a r
       rotateSession: async () => false,
       requestSubmitSealedBid: async (token, input) => {
         assert.equal(token, "server-access-token");
+        assert.equal(input.packageVersion, 1);
         assert.notEqual(input.technicalFileVersionId, input.financialEnvelopeId);
         assert.equal(input.financialEnvelopeId, "00000000-0000-4000-8000-000000000107");
         return new Response(
@@ -2403,6 +2665,7 @@ test("submits a sealed bid from two distinct exact versions and accepts only a r
       commandId: "bid-submit-001",
       expectedConcurrencyVersion: 1,
       businessVersion: 1,
+      packageVersion: 1,
       technicalFileVersionId: fileVersionId,
       financialEnvelopeId: "00000000-0000-4000-8000-000000000107",
     },
@@ -2411,6 +2674,61 @@ test("submits a sealed bid from two distinct exact versions and accepts only a r
     status: "submitted",
     receipt: { recordId: tenderId, businessVersion: 1, serverReceivedAt: "2029-01-01T00:00:00Z" },
   });
+});
+
+test("rejects a missing or malformed sealed-bid package version before contacting the API", async () => {
+  let requests = 0;
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestSubmitSealedBid: async () => {
+      requests += 1;
+      return new Response(JSON.stringify({ data: { record_type: "tender.bid" } }), { status: 202 });
+    },
+  };
+  const base = {
+    tenderId,
+    commandId: "bid-submit-package-version-001",
+    expectedConcurrencyVersion: 1,
+    businessVersion: 1,
+    technicalFileVersionId: fileVersionId,
+    financialEnvelopeId: "00000000-0000-4000-8000-000000000107",
+  };
+
+  assert.deepEqual(await submitSealedTenderBid("opaque-session", dependencies, base), { status: "invalid" });
+  assert.deepEqual(
+    await submitSealedTenderBid("opaque-session", dependencies, { ...base, packageVersion: "1" }),
+    { status: "invalid" },
+  );
+  assert.equal(requests, 0);
+});
+
+test("identifies only the explicit addendum acknowledgement rejection from a sealed-bid 422", async () => {
+  const input = {
+    tenderId,
+    commandId: "bid-submit-addenda-001",
+    expectedConcurrencyVersion: 1,
+    businessVersion: 1,
+    packageVersion: 1,
+    technicalFileVersionId: fileVersionId,
+    financialEnvelopeId: "00000000-0000-4000-8000-000000000107",
+  };
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestSubmitSealedBid: async () =>
+      new Response(JSON.stringify({ error: { code: "ADDENDA_ACKNOWLEDGEMENT_REQUIRED" } }), { status: 422 }),
+  };
+
+  assert.deepEqual(await submitSealedTenderBid("opaque-session", dependencies, input), {
+    status: "addenda-unacknowledged",
+  });
+
+  dependencies.requestSubmitSealedBid = async () =>
+    new Response(JSON.stringify({ error: { code: "BID_EVIDENCE_INVALID" } }), { status: 422 });
+  assert.deepEqual(await submitSealedTenderBid("opaque-session", dependencies, input), { status: "invalid" });
 });
 
 test("streams Tender document bytes through the current server token and conceals upstream credentials", async () => {
@@ -2442,6 +2760,45 @@ test("streams Tender document bytes through the current server token and conceal
   assert.equal(requestedUrl, `${tenderId}/${fileVersionId}`);
   assert.equal(result.status, "ready");
   assert.equal(await result.response.text(), "synthetic private bytes");
+});
+
+test("streams only bounded private penalty-rule source responses through the current server token", async () => {
+  const contractId = "00000000-0000-4000-8000-000000000181";
+  const fileVersionId = "00000000-0000-4000-8000-000000000182";
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestIssuedPenaltyRulesSource: async (token, requestedContract, requestedVersion) => {
+      assert.equal(token, "server-access-token");
+      assert.equal(requestedContract, contractId);
+      assert.equal(requestedVersion, fileVersionId);
+      return new Response("synthetic rules file", {
+        status: 200,
+        headers: {
+          "content-type": "application/octet-stream",
+          "content-disposition": "attachment; filename=penalty-rules.pdf",
+          "content-length": "20",
+          "cache-control": "private, no-store, max-age=0",
+          "x-content-type-options": "nosniff",
+        },
+      });
+    },
+  };
+  const ready = await downloadIssuedPenaltyRulesSource("opaque-session", dependencies, contractId, fileVersionId);
+  assert.equal(ready.status, "ready");
+  assert.equal(await ready.response.text(), "synthetic rules file");
+
+  dependencies.requestIssuedPenaltyRulesSource = async () => new Response("unbounded", {
+    status: 200,
+    headers: {
+      "content-type": "application/octet-stream",
+      "content-disposition": "attachment; filename=penalty-rules.pdf",
+      "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
+    },
+  });
+  assert.deepEqual(await downloadIssuedPenaltyRulesSource("opaque-session", dependencies, contractId, fileVersionId), { status: "unavailable" });
 });
 
 test("loads only contracts returned through the current project and contract grants", async () => {
@@ -2503,6 +2860,81 @@ test("rejects malformed scoped contract projections instead of rendering partial
     projectId,
   );
   assert.deepEqual(result, { status: "unavailable" });
+});
+
+test("preserves every OpenAPI Contract status and record ID byte-for-byte", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000081";
+  const scenarios = [
+    {
+      wire: { contract_id: "00000000-0000-0000-0000-000000000101", business_version: 1, state: "Draft", programme_status: "PendingApproval", site_activation: "Locked" },
+      expected: { id: "00000000-0000-0000-0000-000000000101", businessVersion: 1, state: "Draft", programmeStatus: "PendingApproval", siteActivation: "Locked" },
+    },
+    {
+      wire: { contract_id: "00000000-0000-0000-0000-000000000102", business_version: 2, state: "Draft", programme_status: "PendingApproval", site_activation: "Available" },
+      expected: { id: "00000000-0000-0000-0000-000000000102", businessVersion: 2, state: "Draft", programmeStatus: "PendingApproval", siteActivation: "Available" },
+    },
+    {
+      wire: { contract_id: "00000000-0000-0000-0000-000000000103", business_version: 3, state: "Draft", programme_status: "BaselineLocked", site_activation: "Locked" },
+      expected: { id: "00000000-0000-0000-0000-000000000103", businessVersion: 3, state: "Draft", programmeStatus: "BaselineLocked", siteActivation: "Locked" },
+    },
+    {
+      wire: { contract_id: "00000000-0000-0000-0000-000000000104", business_version: 4, state: "Draft", programme_status: "BaselineLocked", site_activation: "Available" },
+      expected: { id: "00000000-0000-0000-0000-000000000104", businessVersion: 4, state: "Draft", programmeStatus: "BaselineLocked", siteActivation: "Available" },
+    },
+    {
+      wire: { contract_id: "00000000-0000-0000-0000-000000000105", business_version: 5, state: "Active", programme_status: "PendingApproval", site_activation: "Locked" },
+      expected: { id: "00000000-0000-0000-0000-000000000105", businessVersion: 5, state: "Active", programmeStatus: "PendingApproval", siteActivation: "Locked" },
+    },
+    {
+      wire: { contract_id: "00000000-0000-0000-0000-000000000106", business_version: 6, state: "Active", programme_status: "PendingApproval", site_activation: "Available" },
+      expected: { id: "00000000-0000-0000-0000-000000000106", businessVersion: 6, state: "Active", programmeStatus: "PendingApproval", siteActivation: "Available" },
+    },
+    {
+      wire: { contract_id: "00000000-0000-0000-0000-000000000107", business_version: 7, state: "Active", programme_status: "BaselineLocked", site_activation: "Locked" },
+      expected: { id: "00000000-0000-0000-0000-000000000107", businessVersion: 7, state: "Active", programmeStatus: "BaselineLocked", siteActivation: "Locked" },
+    },
+    {
+      wire: { contract_id: "00000000-0000-0000-0000-000000000108", business_version: 8, state: "Active", programme_status: "BaselineLocked", site_activation: "Available" },
+      expected: { id: "00000000-0000-0000-0000-000000000108", businessVersion: 8, state: "Active", programmeStatus: "BaselineLocked", siteActivation: "Available" },
+    },
+  ];
+  const result = await loadProjectContracts(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestContracts: async () => projectsResponse(200, { data: scenarios.map(({ wire }) => wire) }),
+      now: () => Date.parse("2029-01-01T00:00:00Z"),
+    },
+    projectId,
+  );
+
+  assert.deepEqual(result, { status: "ready", contracts: scenarios.map(({ expected }) => expected) });
+});
+
+test("rejects unsupported Contract statuses as unavailable instead of rendering them", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000081";
+  const unsupportedStatusProjections = [
+    { contract_id: "00000000-0000-0000-0000-000000000109", business_version: 1, state: "Archived", programme_status: "PendingApproval", site_activation: "Locked" },
+    { contract_id: "00000000-0000-0000-0000-000000000110", business_version: 1, state: "Active", programme_status: "Rebaselined", site_activation: "Locked" },
+    { contract_id: "00000000-0000-0000-0000-000000000111", business_version: 1, state: "Active", programme_status: "PendingApproval", site_activation: "Open" },
+  ];
+
+  for (const projection of unsupportedStatusProjections) {
+    const result = await loadProjectContracts(
+      "opaque-session",
+      {
+        getSessionCredentials: async () => session(),
+        refreshTokens: async () => null,
+        rotateSession: async () => false,
+        requestContracts: async () => projectsResponse(200, { data: [projection] }),
+        now: () => Date.parse("2029-01-01T00:00:00Z"),
+      },
+      projectId,
+    );
+    assert.deepEqual(result, { status: "unavailable" });
+  }
 });
 
 test("loads only the current company's accepted plan and current period through the server session", async () => {
@@ -2576,16 +3008,20 @@ test("loads the current company's Tender evidence workspace and returns only app
         return projectsResponse(200, {
           data: {
             tender_id: tenderId,
+            project_id: "00000000-0000-0000-0000-000000000015",
             registration_id: registrationId,
             registration_state: "registered",
             package_business_version: 2,
+            requirements_version_id: "00000000-0000-0000-0000-000000000014",
             registration_business_version: 1,
             registration_record_version: 3,
+            server_time: "2029-01-01T00:00:00Z",
             deadlines: {
               initial: "2030-01-01T00:00:00Z",
               resubmission: "2030-01-02T00:00:00Z",
               bid: "2030-01-03T00:00:00Z",
             },
+            resubmission_rule: "after_fail_until_deadline",
             required_evidence: [
               "companyRegistration",
               "projectHistory",
@@ -2593,7 +3029,11 @@ test("loads the current company's Tender evidence workspace and returns only app
               "equipment",
               "financialStatements",
               "solvencyLetter",
-            ].map((evidence_kind) => ({ evidence_kind, accepted_media_types: ["application/pdf"] })),
+            ].map((evidence_kind) => ({
+              evidence_kind,
+              accepted_media_types: ["application/pdf"],
+              expiry_required: evidence_kind === "companyRegistration",
+            })),
             evidence_versions: [
               {
                 file_version_id: fileVersionId,
@@ -2612,11 +3052,9 @@ test("loads the current company's Tender evidence workspace and returns only app
                 attempt_number: 1,
                 status: "submitted",
                 package_business_version: 2,
+                requirements_version_id: "00000000-0000-0000-0000-000000000014",
                 submitted_at: "2029-01-01T00:00:00Z",
                 decision: "Fail",
-                score: 42,
-                criteria_id: "00000000-0000-0000-0000-000000000014",
-                criteria_version: 4,
                 reason: "Experience record missing.",
                 evaluated_at: "2029-01-02T00:00:00Z",
               },
@@ -2631,16 +3069,20 @@ test("loads the current company's Tender evidence workspace and returns only app
 
   assert.equal(requestedToken, "server-access-token");
   assert.equal(result.status, "ready");
+  assert.equal(result.workspace.projectId, "00000000-0000-0000-0000-000000000015");
   assert.equal(result.workspace.evidenceVersions[0].fileVersionId, fileVersionId);
-  assert.equal(result.workspace.attempts[0].criteriaVersion, 4);
-  assert.equal(result.workspace.attempts[0].score, 42);
+  assert.equal(result.workspace.requirementsVersionId, "00000000-0000-0000-0000-000000000014");
+  assert.equal(result.workspace.resubmissionRule, "after_fail_until_deadline");
+  assert.equal(result.workspace.serverTime, "2029-01-01T00:00:00Z");
+  assert.equal(result.workspace.requiredEvidence[0].expiryRequired, true);
+  assert.equal(result.workspace.attempts[0].requirementsVersionId, "00000000-0000-0000-0000-000000000014");
   assert.equal(result.workspace.attempts[0].reason, "Experience record missing.");
   assert.equal(JSON.stringify(result).includes("private-object"), false);
   assert.equal(JSON.stringify(result).includes("private-checksum"), false);
   assert.equal(JSON.stringify(result).includes("server-access-token"), false);
 });
 
-test("loads only current-company Tender registrations through the BFF session and drops authority metadata", async () => {
+test("loads current-company Tender registrations through the BFF session and drops authority metadata", async () => {
   const tenderId = "00000000-0000-0000-0000-000000000041";
   const registrationId = "00000000-0000-0000-0000-000000000042";
   let tokenSeen;
@@ -2654,9 +3096,10 @@ test("loads only current-company Tender registrations through the BFF session an
         data: [
           {
             tender_id: tenderId,
+            project_id: "00000000-0000-4000-8000-000000000043",
             registration_id: registrationId,
             package_number: "TND-2026-004",
-            initial_deadline: "2030-01-01T00:00:00Z",
+            initial_deadline: null,
             package_business_version: 2,
             registration_record_version: 3,
             owner_company_id: "must-not-leak",
@@ -2672,9 +3115,10 @@ test("loads only current-company Tender registrations through the BFF session an
     registrations: [
       {
         tenderId,
+        projectId: "00000000-0000-4000-8000-000000000043",
         registrationId,
         packageNumber: "TND-2026-004",
-        initialDeadline: "2030-01-01T00:00:00Z",
+        initialDeadline: null,
         packageBusinessVersion: 2,
         registrationRecordVersion: 3,
       },
@@ -2698,13 +3142,14 @@ test("loads public tender opportunity details without propagating bid or financi
             project_id: projectId,
             project_label: "Synthetic Project",
             package_number: "TND-2026-051",
-            scope: { kind: "selected_sections", sections: ["A-01"] },
+            scope: { kind: "sections", sections: ["A-01"] },
             issued_at: "2029-01-01T00:00:00Z",
             initial_deadline: "2030-01-01T00:00:00Z",
             resubmission_deadline: "2030-01-02T00:00:00Z",
             bid_deadline: "2030-01-03T00:00:00Z",
             required_evidence: ["companyRegistration"],
             accepted_evidence_formats: { companyRegistration: ["application/pdf"] },
+            required_evidence_expiry: { companyRegistration: true },
             business_version: 1,
             record_version: 1,
             registered: false,
@@ -2718,7 +3163,43 @@ test("loads public tender opportunity details without propagating bid or financi
   assert.equal(result.status, "ready");
   assert.equal(result.opportunities[0].tenderId, tenderId);
   assert.equal(result.opportunities[0].canRegister, true);
+  assert.deepEqual(result.opportunities[0].requiredEvidenceExpiry, { companyRegistration: true });
+  assert.deepEqual(result.opportunities[0].acceptedEvidenceFormats, { companyRegistration: ["application/pdf"] });
   assert.equal(JSON.stringify(result).includes("must-not-propagate"), false);
+});
+
+test("rejects malformed Tender opportunity scope sections instead of displaying opaque objects", async () => {
+  const tenderId = "00000000-0000-0000-0000-000000000071";
+  const projectId = "00000000-0000-0000-0000-000000000072";
+  const result = await loadTenderOpportunities("opaque-session", {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestTenderOpportunities: async () =>
+      projectsResponse(200, {
+        data: [
+          {
+            tender_id: tenderId,
+            project_id: projectId,
+            project_label: "Synthetic Project",
+            package_number: "TND-2026-071",
+            scope: { kind: "sections", sections: [{ section_ref: "A-01", internal_id: "hidden" }] },
+            issued_at: null,
+            initial_deadline: null,
+            resubmission_deadline: null,
+            bid_deadline: null,
+            required_evidence: [],
+            accepted_evidence_formats: {},
+            business_version: 1,
+            record_version: 1,
+            registered: false,
+            can_register: true,
+          },
+        ],
+      }),
+    now: () => Date.parse("2029-01-01T00:00:00Z"),
+  });
+  assert.deepEqual(result, { status: "unavailable" });
 });
 
 test("registers for a Tender using the active server session and an idempotent versioned command", async () => {
@@ -2765,10 +3246,10 @@ test("loads only current-grant Tender evaluator entries and removes unexpected a
         data: [
           {
             tender_id: tenderId,
+            project_id: "00000000-0000-4000-8000-000000000062",
             package_number: "TND-2026-007",
             package_business_version: 2,
             initial_deadline: "2030-01-01T00:00:00Z",
-            project_id: "must-not-leak",
           },
         ],
       });
@@ -2778,7 +3259,7 @@ test("loads only current-grant Tender evaluator entries and removes unexpected a
   assert.deepEqual(result, {
     status: "ready",
     tenders: [
-      { tenderId, packageNumber: "TND-2026-007", packageBusinessVersion: 2, initialDeadline: "2030-01-01T00:00:00Z" },
+      { tenderId, projectId: "00000000-0000-4000-8000-000000000062", packageNumber: "TND-2026-007", packageBusinessVersion: 2, initialDeadline: "2030-01-01T00:00:00Z" },
     ],
   });
   assert.equal(JSON.stringify(result).includes("must-not-leak"), false);
@@ -2795,6 +3276,7 @@ test("loads only current-grant Tender openings through the server session and re
         data: [
           {
             tender_id: tenderId,
+            project_id: "00000000-0000-4000-8000-000000000206",
             package_number: "TND-2026-001",
             opening_at: "2029-02-01T08:00:00Z",
             viewer_role: "owner-procurement-manager",
@@ -2810,6 +3292,7 @@ test("loads only current-grant Tender openings through the server session and re
     openings: [
       {
         tenderId,
+        projectId: "00000000-0000-4000-8000-000000000206",
         packageNumber: "TND-2026-001",
         openingAt: "2029-02-01T08:00:00Z",
         viewerRole: "owner-procurement-manager",
@@ -2819,7 +3302,7 @@ test("loads only current-grant Tender openings through the server session and re
   assert.equal(JSON.stringify(result).includes("must not be projected"), false);
 });
 
-test("loads only validated evaluator queue metadata and removes storage fields", async () => {
+test("loads only the exact package requirements version for Pass/Fail review and removes storage fields", async () => {
   const tenderId = "00000000-0000-0000-0000-000000000051";
   const result = await loadTenderEvaluationQueue(
     "opaque-session",
@@ -2833,14 +3316,8 @@ test("loads only validated evaluator queue metadata and removes storage fields",
         return projectsResponse(200, {
           data: {
             tender_id: tenderId,
-            criteria: {
-              id: "00000000-0000-0000-0000-000000000056",
-              version: 3,
-              document: {
-                source: "synthetic-approved-criteria",
-                items: [{ id: "experience", label: "Relevant experience" }],
-              },
-            },
+            project_id: "00000000-0000-0000-0000-000000000057",
+            requirements_version_id: "00000000-0000-0000-0000-000000000056",
             submissions: [
               {
                 attempt_id: "00000000-0000-0000-0000-000000000052",
@@ -2873,11 +3350,9 @@ test("loads only validated evaluator queue metadata and removes storage fields",
     tenderId,
   );
   assert.equal(result.status, "ready");
-  assert.deepEqual(result.queue.criteria, {
-    id: "00000000-0000-0000-0000-000000000056",
-    version: 3,
-    document: { source: "synthetic-approved-criteria", items: [{ id: "experience", label: "Relevant experience" }] },
-  });
+  assert.equal(result.queue.requirementsVersionId, "00000000-0000-0000-0000-000000000056");
+  assert.equal(result.queue.projectId, "00000000-0000-0000-0000-000000000057");
+  assert.equal("criteria" in result.queue, false);
   assert.equal(result.queue.submissions[0].registrationBusinessVersion, 2);
   assert.equal(result.queue.submissions[0].registrationRecordVersion, 5);
   assert.equal(result.queue.submissions[0].evidence[0].fileVersionId, "00000000-0000-0000-0000-000000000055");
@@ -2885,10 +3360,10 @@ test("loads only validated evaluator queue metadata and removes storage fields",
   assert.equal(JSON.stringify(result).includes("private-checksum"), false);
 });
 
-test("sends an exact Tender evaluation command through the current server session", async () => {
+test("sends a package requirements-version Pass/Fail evaluation command without central criteria or score", async () => {
   const tenderId = "00000000-0000-0000-0000-000000000061";
   const attemptId = "00000000-0000-0000-0000-000000000062";
-  const criteriaId = "00000000-0000-0000-0000-000000000063";
+  const requirementsVersionId = "00000000-0000-0000-0000-000000000063";
   const resultId = "00000000-0000-0000-0000-000000000064";
   let sent;
   const result = await evaluateTenderPrequalification(
@@ -2910,16 +3385,16 @@ test("sends an exact Tender evaluation command through the current server sessio
       businessVersion: 2,
       attemptId,
       attemptVersion: 1,
-      criteriaId,
-      criteriaVersion: 7,
+      requirementsVersionId,
       decision: "Fail",
-      score: 42,
       reason: "Missing required experience evidence.",
     },
   );
   assert.deepEqual(result, { status: "submitted", resultId });
   assert.equal(sent.attemptId, attemptId);
-  assert.equal(sent.criteriaId, criteriaId);
+  assert.equal(sent.requirementsVersionId, requirementsVersionId);
+  assert.equal("criteriaId" in sent, false);
+  assert.equal("score" in sent, false);
   assert.equal(sent.expectedConcurrencyVersion, 5);
 });
 
@@ -2943,10 +3418,8 @@ test("requires a reason for a failed Tender qualification decision", async () =>
       businessVersion: 2,
       attemptId: "00000000-0000-0000-0000-000000000062",
       attemptVersion: 1,
-      criteriaId: "00000000-0000-0000-0000-000000000063",
-      criteriaVersion: 7,
+      requirementsVersionId: "00000000-0000-0000-0000-000000000063",
       decision: "Fail",
-      score: 42,
       reason: "  ",
     },
   );
@@ -2999,10 +3472,6 @@ test("submits only unique exact Tender evidence IDs with current versions and id
   const ids = [
     "00000000-0000-0000-0000-000000000031",
     "00000000-0000-0000-0000-000000000032",
-    "00000000-0000-0000-0000-000000000033",
-    "00000000-0000-0000-0000-000000000034",
-    "00000000-0000-0000-0000-000000000035",
-    "00000000-0000-0000-0000-000000000036",
   ];
   const result = await submitTenderPrequalification(
     "opaque-session",
@@ -3347,6 +3816,71 @@ test("loads eligible Owner reviewers and assigned review queue through the curre
   assert.deepEqual(queue, { status: "ready", items: [] });
 });
 
+test("preserves coherent Design transmittal SLA status in the assigned review queue", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000001";
+  const responseBody = {
+    data: {
+      projectId,
+      items: [
+        {
+          transmittalId: "00000000-0000-0000-0000-000000000002",
+          projectId,
+          issueNumber: "DT-0001",
+          status: "under-review",
+          sentAt: "2026-10-25T08:00:00Z",
+          receivedAt: "2026-10-25T09:00:00Z",
+          reviewSlaDurationSeconds: 3600,
+          reviewDueAt: "2026-10-25T10:00:00Z",
+          reviewSlaStatus: "overdue",
+          overdue: true,
+          sourceBusinessVersion: 1,
+          coverLetterFileVersionId: "00000000-0000-0000-0000-000000000003",
+          includedRevisions: [
+            {
+              revisionId: "00000000-0000-0000-0000-000000000004",
+              drawingId: "00000000-0000-0000-0000-000000000005",
+              discipline: "architectural",
+              revisionCode: "A",
+              businessVersion: 1,
+              fileVersionId: "00000000-0000-0000-0000-000000000006",
+            },
+          ],
+        },
+      ],
+    },
+  };
+  const dependencies = {
+    ...base,
+    requestReviewQueue: async () => projectsResponse(200, responseBody),
+  };
+
+  const queue = await loadProjectDesignReviewQueue("opaque-session", dependencies, projectId);
+
+  assert.equal(queue.status, "ready");
+  assert.equal(queue.items[0].reviewSlaDurationSeconds, 3600);
+  assert.equal(queue.items[0].reviewDueAt, "2026-10-25T10:00:00Z");
+  assert.equal(queue.items[0].reviewSlaStatus, "overdue");
+  assert.equal(queue.items[0].overdue, true);
+
+  responseBody.data.items[0].reviewSlaStatus = "within-sla";
+  responseBody.data.items[0].overdue = false;
+  const withinSlaQueue = await loadProjectDesignReviewQueue("opaque-session", dependencies, projectId);
+  assert.equal(withinSlaQueue.status, "ready");
+  assert.equal(withinSlaQueue.items[0].reviewSlaStatus, "within-sla");
+
+  responseBody.data.items[0].reviewSlaDurationSeconds = null;
+  responseBody.data.items[0].reviewDueAt = null;
+  responseBody.data.items[0].reviewSlaStatus = "not-configured";
+  responseBody.data.items[0].overdue = null;
+  const unconfiguredQueue = await loadProjectDesignReviewQueue("opaque-session", dependencies, projectId);
+  assert.equal(unconfiguredQueue.status, "ready");
+  assert.equal(unconfiguredQueue.items[0].reviewSlaStatus, "not-configured");
+
+  responseBody.data.items[0].reviewSlaStatus = "overdue";
+  responseBody.data.items[0].overdue = false;
+  assert.deepEqual(await loadProjectDesignReviewQueue("opaque-session", dependencies, projectId), { status: "unavailable" });
+});
+
 test("loads scoped Design comment inbox data without exposing private evidence locators", async () => {
   const projectId = "00000000-0000-0000-0000-000000000001";
   const commentId = "00000000-0000-0000-0000-000000000002";
@@ -3387,6 +3921,11 @@ test("loads scoped Design comment inbox data without exposing private evidence l
             ],
           },
           page: { itemCount: 1, nextCursor: null },
+          meta: {
+            correlation_id: "00000000-0000-0000-0000-000000000007",
+            data_as_of: "2026-10-25T09:00:00+03:00",
+            source_version: 1,
+          },
         });
       },
       now: () => Date.parse("2026-10-25T07:00:00.000Z"),
@@ -3407,6 +3946,68 @@ test("loads scoped Design comment inbox data without exposing private evidence l
   assert.equal(result.comments[0].viewerActions[0], "design.comment.respond");
   assert.equal(JSON.stringify(result).includes("must-not-leak"), false);
   assert.equal(JSON.stringify(result).includes("server-access-token"), false);
+});
+
+test("fails closed for incomplete or contradictory Design comment inbox envelopes", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000001";
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    now: () => Date.parse("2026-10-25T07:00:00.000Z"),
+  };
+  const body = {
+    data: { projectId, comments: [] },
+    page: { itemCount: 0, nextCursor: null },
+    meta: {
+      correlation_id: "00000000-0000-0000-0000-000000000007",
+      data_as_of: "2026-10-25T09:00:00Z",
+      source_version: 1,
+    },
+  };
+
+  assert.deepEqual(
+    await loadProjectDesignComments(
+      "opaque-session",
+      { ...dependencies, requestComments: async () => projectsResponse(200, body) },
+      projectId,
+    ),
+    { status: "ready", comments: [], nextCursor: null },
+  );
+  assert.deepEqual(
+    await loadProjectDesignComments(
+      "opaque-session",
+      { ...dependencies, requestComments: async () => projectsResponse(200, { ...body, meta: undefined }) },
+      projectId,
+    ),
+    { status: "unavailable" },
+  );
+  assert.deepEqual(
+    await loadProjectDesignComments(
+      "opaque-session",
+      {
+        ...dependencies,
+        requestComments: async () => projectsResponse(200, { ...body, page: { itemCount: 1, nextCursor: null } }),
+      },
+      projectId,
+    ),
+    { status: "unavailable" },
+  );
+  for (const [statusCode, expected] of [
+    [401, { status: "unauthenticated" }],
+    [403, { status: "inaccessible" }],
+    [404, { status: "inaccessible" }],
+    [503, { status: "unavailable" }],
+  ]) {
+    assert.deepEqual(
+      await loadProjectDesignComments(
+        "opaque-session",
+        { ...dependencies, requestComments: async () => projectsResponse(statusCode, {}) },
+        projectId,
+      ),
+      expected,
+    );
+  }
 });
 
 test("loads current Design comment detail and drops non-contract evidence metadata", async () => {
@@ -3628,6 +4229,176 @@ test("loads only allowlisted Design drawing metadata using the current server se
   assert.equal(JSON.stringify(result).includes("server-access-token"), false);
 });
 
+test("loads only the scoped, open Design dependency projection using the current server session", async () => {
+  let request;
+  const result = await loadProjectDesignDependencies(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestDependencies: async (token, projectId) => {
+        request = { token, projectId };
+        return projectsResponse(200, {
+          data: {
+            project_id: "00000000-0000-0000-0000-000000000001",
+            dependencies: [
+              {
+                id: "00000000-0000-0000-0000-000000000002",
+                project_id: "00000000-0000-0000-0000-000000000001",
+                upstream_discipline: "architectural",
+                blocked_discipline: "structural",
+                reason: "Coordinate the transfer opening before freezing the package.",
+                responsible_customer_account_id: "00000000-0000-0000-0000-000000000003",
+                status: "open",
+                record_version: 1,
+                business_revision: 1,
+                recorded_by_customer_account_id: "00000000-0000-0000-0000-000000000004",
+                recorded_at: "2026-11-07T09:00:00+03:00",
+                internal_audit_id: "private",
+              },
+            ],
+          },
+          meta: {
+            correlation_id: "00000000-0000-0000-0000-000000000005",
+            data_as_of: "2026-11-07T09:00:00+03:00",
+            source_version: 1,
+          },
+        });
+      },
+      now: () => Date.parse("2029-01-01T00:00:00.000Z"),
+    },
+    "00000000-0000-0000-0000-000000000001",
+  );
+
+  assert.deepEqual(request, { token: "server-access-token", projectId: "00000000-0000-0000-0000-000000000001" });
+  assert.deepEqual(result, {
+    status: "ready",
+    dependencies: [
+      {
+        id: "00000000-0000-0000-0000-000000000002",
+        upstreamDiscipline: "architectural",
+        blockedDiscipline: "structural",
+        reason: "Coordinate the transfer opening before freezing the package.",
+        responsibleCustomerAccountId: "00000000-0000-0000-0000-000000000003",
+        recordedByCustomerAccountId: "00000000-0000-0000-0000-000000000004",
+        status: "open",
+        recordVersion: 1,
+        businessRevision: 1,
+        recordedAt: "2026-11-07T09:00:00+03:00",
+      },
+    ],
+  });
+  assert.equal(JSON.stringify(result).includes("internal_audit_id"), false);
+  assert.equal(JSON.stringify(result).includes("server-access-token"), false);
+});
+
+test("fails closed on inaccessible or malformed Design dependency responses", async () => {
+  const base = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    now: () => Date.parse("2029-01-01T00:00:00.000Z"),
+  };
+  const projectId = "00000000-0000-0000-0000-000000000001";
+
+  assert.deepEqual(
+    await loadProjectDesignDependencies(
+      null,
+      { ...base, requestDependencies: async () => projectsResponse(200, {}) },
+      projectId,
+    ),
+    { status: "unauthenticated" },
+  );
+  assert.deepEqual(
+    await loadProjectDesignDependencies(
+      "opaque-session",
+      { ...base, requestDependencies: async () => projectsResponse(404, {}) },
+      projectId,
+    ),
+    { status: "inaccessible" },
+  );
+  assert.deepEqual(
+    await loadProjectDesignDependencies(
+      "opaque-session",
+      { ...base, requestDependencies: async () => projectsResponse(401, {}) },
+      projectId,
+    ),
+    { status: "unauthenticated" },
+  );
+  assert.deepEqual(
+    await loadProjectDesignDependencies(
+      "opaque-session",
+      { ...base, requestDependencies: async () => projectsResponse(503, {}) },
+      projectId,
+    ),
+    { status: "unavailable" },
+  );
+  assert.deepEqual(
+    await loadProjectDesignDependencies(
+      "opaque-session",
+      {
+        ...base,
+        requestDependencies: async () =>
+          projectsResponse(200, {
+            data: {
+              project_id: projectId,
+              dependencies: [
+                {
+                  id: "00000000-0000-0000-0000-000000000002",
+                  project_id: projectId,
+                  upstream_discipline: "architectural",
+                  blocked_discipline: "architectural",
+                  reason: "Invalid same-discipline dependency.",
+                  responsible_customer_account_id: "00000000-0000-0000-0000-000000000003",
+                  status: "open",
+                  record_version: 1,
+                  business_revision: 1,
+                  recorded_by_customer_account_id: "00000000-0000-0000-0000-000000000004",
+                  recorded_at: "2026-11-07T09:00:00Z",
+                },
+              ],
+            },
+            meta: {
+              correlation_id: "00000000-0000-0000-0000-000000000005",
+              data_as_of: "2026-11-07T09:00:00Z",
+              source_version: 1,
+            },
+          }),
+      },
+      projectId,
+    ),
+    { status: "unavailable" },
+  );
+  assert.deepEqual(
+    await loadProjectDesignDependencies(
+      "opaque-session",
+      {
+        ...base,
+        requestDependencies: async () =>
+          projectsResponse(200, {
+            data: { project_id: projectId, dependencies: [] },
+            meta: {
+              correlation_id: "00000000-0000-0000-0000-000000000005",
+              data_as_of: "2026-11-07T09:00:00Z",
+              source_version: 0,
+            },
+          }),
+      },
+      projectId,
+    ),
+    { status: "unavailable" },
+  );
+  assert.deepEqual(
+    await loadProjectDesignDependencies(
+      "opaque-session",
+      { ...base, requestDependencies: async () => projectsResponse(200, {}) },
+      "not-a-project-id",
+    ),
+    { status: "inaccessible" },
+  );
+});
+
 test("loads five-discipline readiness and keeps freeze actions from the scoped API projection", async () => {
   const projectId = "00000000-0000-0000-0000-000000000001";
   let requested;
@@ -3643,6 +4414,10 @@ test("loads five-discipline readiness and keeps freeze actions from the scoped A
           data: {
             ready: false,
             missing: ["architectural", "structural", "mep", "low-current", "civil"],
+            blockers: ["architectural", "structural", "mep", "low-current", "civil"].map((discipline) => ({
+              discipline,
+              reasons: [{ type: "package-not-frozen" }],
+            })),
             freezeRefs: [],
             packages: ["architectural", "structural", "mep", "low-current", "civil"].map((discipline, index) => ({
               discipline,
@@ -3670,6 +4445,132 @@ test("loads five-discipline readiness and keeps freeze actions from the scoped A
   assert.equal(JSON.stringify(result).includes("server-access-token"), false);
 });
 
+test("keeps the server-authorized per-discipline readiness reasons, nested blockers, and revision snapshots", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000001";
+  const disciplines = ["architectural", "structural", "mep", "low-current", "civil"];
+  const packageId = (index) => `00000000-0000-0000-0000-${String(index + 10).padStart(12, "0")}`;
+  const revision = (index) => ({
+    drawingId: `00000000-0000-0000-0000-${String(index + 100).padStart(12, "0")}`,
+    revisionId: `00000000-0000-0000-0000-${String(index + 200).padStart(12, "0")}`,
+    businessVersion: index + 1,
+    fileVersionId: `00000000-0000-0000-0000-${String(index + 300).padStart(12, "0")}`,
+  });
+  const frozenRevision = revision(1);
+  const currentRevision = revision(2);
+  const response = {
+    data: {
+      ready: false,
+      missing: ["architectural"],
+      blockers: [
+        {
+          discipline: "architectural",
+          reasons: [
+            {
+              type: "freeze-conditions-blocked",
+              blockers: [
+                {
+                  type: "drawing-not-approved",
+                  drawingId: frozenRevision.drawingId,
+                  drawingNumber: "A-101",
+                  currentRevisionId: frozenRevision.revisionId,
+                  currentRevisionStatus: "submitted",
+                },
+                {
+                  type: "major-comment-not-closed",
+                  drawingId: frozenRevision.drawingId,
+                  drawingNumber: "A-101",
+                  commentId: "00000000-0000-0000-0000-000000000401",
+                  commentState: "in-progress",
+                },
+              ],
+            },
+            {
+              type: "freeze-snapshot-stale",
+              frozenSnapshot: [frozenRevision],
+              currentSnapshot: [currentRevision],
+            },
+          ],
+        },
+      ],
+      freezeRefs: disciplines.slice(1).map((discipline, index) => ({
+        discipline,
+        package: { recordType: "design.discipline-package", recordId: packageId(index + 1), businessVersion: 2 },
+        includedRevisions: [],
+      })),
+      packages: disciplines.map((discipline, index) => ({
+        discipline,
+        recordId: packageId(index),
+        state: "frozen",
+        businessVersion: 2,
+        concurrencyVersion: 3,
+      })),
+      freezeAllowedDisciplines: [],
+      unfreezeAllowedDisciplines: ["architectural"],
+    },
+  };
+  const result = await loadProjectDesignTenderReadiness(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestTenderReadiness: async () => projectsResponse(200, response),
+    },
+    projectId,
+  );
+
+  assert.equal(result.status, "ready");
+  assert.deepEqual(result.blockers, response.data.blockers);
+
+  const malformedReason = structuredClone(response);
+  malformedReason.data.blockers[0].reasons[0].type = "unknown-reason";
+  assert.deepEqual(
+    await loadProjectDesignTenderReadiness(
+      "opaque-session",
+      {
+        getSessionCredentials: async () => session(),
+        refreshTokens: async () => null,
+        rotateSession: async () => false,
+        requestTenderReadiness: async () => projectsResponse(200, malformedReason),
+      },
+      projectId,
+    ),
+    { status: "unavailable" },
+  );
+
+  const malformedNestedBlocker = structuredClone(response);
+  malformedNestedBlocker.data.blockers[0].reasons[0].blockers[0].currentRevisionStatus = "unrecognized";
+  assert.deepEqual(
+    await loadProjectDesignTenderReadiness(
+      "opaque-session",
+      {
+        getSessionCredentials: async () => session(),
+        refreshTokens: async () => null,
+        rotateSession: async () => false,
+        requestTenderReadiness: async () => projectsResponse(200, malformedNestedBlocker),
+      },
+      projectId,
+    ),
+    { status: "unavailable" },
+  );
+
+  const malformedSnapshot = structuredClone(response);
+  malformedSnapshot.data.blockers[0].reasons[1].currentSnapshot[0].revisionId = "not-a-uuid";
+  assert.deepEqual(
+    await loadProjectDesignTenderReadiness(
+      "opaque-session",
+      {
+        getSessionCredentials: async () => session(),
+        refreshTokens: async () => null,
+        rotateSession: async () => false,
+        requestTenderReadiness: async () => projectsResponse(200, malformedSnapshot),
+      },
+      projectId,
+    ),
+    { status: "unavailable" },
+  );
+});
+
 test("fails closed when a readiness projection contradicts its five-discipline G1 blockers or hides the project", async () => {
   const projectId = "00000000-0000-0000-0000-000000000001";
   const base = {
@@ -3686,6 +4587,10 @@ test("fails closed when a readiness projection contradicts its five-discipline G
           data: {
             ready: true,
             missing: ["architectural", "structural", "mep", "low-current", "civil"],
+            blockers: ["architectural", "structural", "mep", "low-current", "civil"].map((discipline) => ({
+              discipline,
+              reasons: [{ type: "package-not-frozen" }],
+            })),
             freezeRefs: [],
             packages: ["architectural", "structural", "mep", "low-current", "civil"].map((discipline, index) => ({
               discipline,
@@ -3724,6 +4629,7 @@ test("fails closed when a purported frozen package reference does not bind to it
           data: {
             ready: true,
             missing: [],
+            blockers: [],
             freezeRefs: ["architectural", "structural", "mep", "low-current", "civil"].map((discipline, index) => ({
               discipline,
               package: {
@@ -3923,6 +4829,7 @@ test("loads only scoped Design revision metadata and drops Evidence details usin
           data: {
             project_id: "00000000-0000-0000-0000-000000000001",
             drawing_id: "00000000-0000-0000-0000-000000000002",
+            can_submit: true,
             revisions: [
               {
                 revision_id: "00000000-0000-0000-0000-000000000003",
@@ -3932,6 +4839,9 @@ test("loads only scoped Design revision metadata and drops Evidence details usin
                 file_version_id: "00000000-0000-0000-0000-000000000004",
                 evidence_uploader_actor_id: "00000000-0000-0000-0000-000000000006",
                 evidence_uploaded_at: "2026-10-25T06:20:30Z",
+                submission_id: null,
+                submitted_at: null,
+                can_raise_comment: true,
                 record_version: 2,
                 business_version: 1,
                 created_at: "2026-10-25T09:00:00+03:00",
@@ -3946,6 +4856,9 @@ test("loads only scoped Design revision metadata and drops Evidence details usin
                 file_version_id: null,
                 evidence_uploader_actor_id: null,
                 evidence_uploaded_at: null,
+                submission_id: null,
+                submitted_at: null,
+                can_raise_comment: false,
                 record_version: 1,
                 business_version: 1,
                 created_at: "2026-10-25T10:00:00+03:00",
@@ -3969,6 +4882,7 @@ test("loads only scoped Design revision metadata and drops Evidence details usin
     status: "ready",
     projectId: "00000000-0000-0000-0000-000000000001",
     drawingId: "00000000-0000-0000-0000-000000000002",
+    canSubmit: true,
     revisions: [
       {
         revisionId: "00000000-0000-0000-0000-000000000003",
@@ -3977,6 +4891,9 @@ test("loads only scoped Design revision metadata and drops Evidence details usin
         fileVersionId: "00000000-0000-0000-0000-000000000004",
         evidenceUploaderActorId: "00000000-0000-0000-0000-000000000006",
         evidenceUploadedAt: "2026-10-25T06:20:30Z",
+        submissionId: null,
+        submittedAt: null,
+        canRaiseComment: true,
         recordVersion: 2,
         businessVersion: 1,
         createdAt: "2026-10-25T09:00:00+03:00",
@@ -3988,6 +4905,9 @@ test("loads only scoped Design revision metadata and drops Evidence details usin
         fileVersionId: null,
         evidenceUploaderActorId: null,
         evidenceUploadedAt: null,
+        submissionId: null,
+        submittedAt: null,
+        canRaiseComment: false,
         recordVersion: 1,
         businessVersion: 1,
         createdAt: "2026-10-25T10:00:00+03:00",
@@ -4010,6 +4930,7 @@ test("loads revisions through the CEO decision states without exposing private e
           data: {
             project_id: "00000000-0000-0000-0000-000000000001",
             drawing_id: "00000000-0000-0000-0000-000000000002",
+            can_submit: false,
             revisions: ["pending-ceo-approval", "approved", "rejected"].map((status, index) => ({
               revision_id: `00000000-0000-4000-8000-00000000000${index + 3}`,
               drawing_id: "00000000-0000-0000-0000-000000000002",
@@ -4018,6 +4939,9 @@ test("loads revisions through the CEO decision states without exposing private e
               file_version_id: "00000000-0000-0000-0000-000000000004",
               evidence_uploader_actor_id: "00000000-0000-0000-0000-000000000006",
               evidence_uploaded_at: "2026-10-25T06:20:30Z",
+              submission_id: null,
+              submitted_at: null,
+              can_raise_comment: false,
               record_version: 3,
               business_version: 2,
               created_at: "2026-10-25T09:00:00+03:00",
@@ -4039,6 +4963,57 @@ test("loads revisions through the CEO decision states without exposing private e
   assert.equal("storageKey" in result.revisions[0], false);
 });
 
+test("projects only a complete immutable Design submission receipt with its exact revision", async () => {
+  const result = await loadProjectDesignDrawingRevisions(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestRevisions: async () => projectsResponse(200, {
+        data: {
+          project_id: "00000000-0000-0000-0000-000000000001",
+          drawing_id: "00000000-0000-0000-0000-000000000002",
+          can_submit: false,
+          revisions: [{
+            revision_id: "00000000-0000-0000-0000-000000000003",
+            drawing_id: "00000000-0000-0000-0000-000000000002",
+            revision_code: "C",
+            status: "submitted",
+            submission_id: "00000000-0000-0000-0000-000000000009",
+            submitted_at: "2026-10-25T10:00:00Z",
+            can_raise_comment: false,
+            file_version_id: "00000000-0000-0000-0000-000000000004",
+            evidence_uploader_actor_id: "00000000-0000-0000-0000-000000000006",
+            evidence_uploaded_at: "2026-10-25T09:00:00Z",
+            record_version: 2,
+            business_version: 1,
+            created_at: "2026-10-25T08:00:00Z",
+          }],
+        },
+      }),
+    },
+    "00000000-0000-0000-0000-000000000001",
+    "00000000-0000-0000-0000-000000000002",
+  );
+  assert.equal(result.status, "ready");
+  assert.equal(result.canSubmit, false);
+  assert.deepEqual(result.revisions[0], {
+    revisionId: "00000000-0000-0000-0000-000000000003",
+    revisionCode: "C",
+    status: "submitted",
+    fileVersionId: "00000000-0000-0000-0000-000000000004",
+    evidenceUploaderActorId: "00000000-0000-0000-0000-000000000006",
+    evidenceUploadedAt: "2026-10-25T09:00:00Z",
+    submissionId: "00000000-0000-0000-0000-000000000009",
+    submittedAt: "2026-10-25T10:00:00Z",
+    canRaiseComment: false,
+    recordVersion: 2,
+    businessVersion: 1,
+    createdAt: "2026-10-25T08:00:00Z",
+  });
+});
+
 test("fails closed when a decided Design revision has no exact evidence version", async () => {
   const result = await loadProjectDesignDrawingRevisions(
     "opaque-session",
@@ -4051,6 +5026,7 @@ test("fails closed when a decided Design revision has no exact evidence version"
           data: {
             project_id: "00000000-0000-0000-0000-000000000001",
             drawing_id: "00000000-0000-0000-0000-000000000002",
+            can_submit: false,
             revisions: [
               {
                 revision_id: "00000000-0000-4000-8000-000000000003",
@@ -4060,6 +5036,9 @@ test("fails closed when a decided Design revision has no exact evidence version"
                 file_version_id: null,
                 evidence_uploader_actor_id: null,
                 evidence_uploaded_at: null,
+                submission_id: null,
+                submitted_at: null,
+                can_raise_comment: false,
                 record_version: 3,
                 business_version: 2,
                 created_at: "2026-10-25T09:00:00+03:00",
@@ -4073,6 +5052,97 @@ test("fails closed when a decided Design revision has no exact evidence version"
   );
 
   assert.deepEqual(result, { status: "unavailable" });
+});
+
+test("submits an exact Design revision and accepts only matching commit or replay receipts", async () => {
+  const input = {
+    projectId: "00000000-0000-0000-0000-000000000001",
+    drawingId: "00000000-0000-0000-0000-000000000002",
+    revisionId: "00000000-0000-0000-0000-000000000003",
+    commandId: "00000000-0000-0000-0000-000000000008",
+    businessVersion: 4,
+    concurrencyVersion: 7,
+  };
+  let request;
+  const base = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestSubmission: async (token, command) => {
+      request = { token, command };
+      return projectsResponse(201, {
+        data: {
+          result: {
+            resultId: "00000000-0000-0000-0000-000000000010",
+            eventId: "00000000-0000-0000-0000-000000000011",
+          },
+          outcome: "committed",
+          record: { recordType: "design.drawing-revision", recordId: input.revisionId, businessVersion: input.businessVersion },
+          versions: { businessVersion: input.businessVersion, concurrencyVersion: input.concurrencyVersion },
+        },
+      });
+    },
+  };
+
+  assert.deepEqual(await submitDesignDrawingRevision("opaque-session", base, input), { status: "submitted" });
+  assert.deepEqual(request, { token: "server-access-token", command: input });
+  assert.deepEqual(
+    await submitDesignDrawingRevision("opaque-session", {
+      ...base,
+      requestSubmission: async () => projectsResponse(200, {
+        data: {
+          result: { resultId: "00000000-0000-0000-0000-000000000010", eventId: "00000000-0000-0000-0000-000000000011" },
+          outcome: "historical-result",
+          record: { recordType: "design.drawing-revision", recordId: input.revisionId, businessVersion: input.businessVersion },
+          versions: { businessVersion: input.businessVersion, concurrencyVersion: input.concurrencyVersion },
+        },
+      }),
+    }, input),
+    { status: "replayed" },
+  );
+  assert.deepEqual(
+    await submitDesignDrawingRevision("opaque-session", base, { ...input, businessVersion: 0 }),
+    { status: "invalid" },
+  );
+  assert.deepEqual(
+    await submitDesignDrawingRevision("opaque-session", {
+      ...base,
+      requestSubmission: async () => projectsResponse(201, {
+        data: {
+          result: { resultId: "00000000-0000-0000-0000-000000000010", eventId: "00000000-0000-0000-0000-000000000011" },
+          outcome: "committed",
+          record: { recordType: "design.drawing-revision", recordId: input.drawingId, businessVersion: input.businessVersion },
+          versions: { businessVersion: input.businessVersion, concurrencyVersion: input.concurrencyVersion },
+        },
+      }),
+    }, input),
+    { status: "unavailable" },
+  );
+});
+
+test("preserves the two Architectural concept-gate blockers for localized revision guidance", async () => {
+  const input = {
+    projectId: "00000000-0000-0000-0000-000000000001",
+    drawingId: "00000000-0000-0000-0000-000000000002",
+    revisionId: "00000000-0000-0000-0000-000000000003",
+    commandId: "00000000-0000-0000-0000-000000000008",
+    businessVersion: 1,
+    concurrencyVersion: 1,
+  };
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestSubmission: async () => projectsResponse(422, { error: { code: "CONCEPT_GATE_UNCONFIGURED" } }),
+  };
+  assert.deepEqual(await submitDesignDrawingRevision("opaque-session", dependencies, input), { status: "concept-gate-unconfigured" });
+  assert.deepEqual(
+    await submitDesignDrawingRevision("opaque-session", {
+      ...dependencies,
+      requestSubmission: async () => projectsResponse(422, { error: { code: "CONCEPT_APPROVAL_REQUIRED" } }),
+    }, input),
+    { status: "concept-approval-required" },
+  );
 });
 
 test("submits Design sign-off and CEO decisions with the exact current revision through the server session", async () => {
@@ -4190,6 +5260,7 @@ test("loads only the current permitted project summary through the server sessio
             id: projectId,
             label: "North Tower",
             record_version: 4,
+            settings: { settings_version: 2, timezone: "Africa/Cairo", currency: "EGP", country: null, ui_locale: null, can_manage: false },
             owner_company_id: "not-public",
             settings_source_refs: ["not-public"],
           },
@@ -4208,7 +5279,12 @@ test("loads only the current permitted project summary through the server sessio
   });
   assert.deepEqual(result, {
     status: "ready",
-    project: { id: "00000000-0000-0000-0000-000000000001", label: "North Tower", recordVersion: 4 },
+    project: {
+      id: "00000000-0000-0000-0000-000000000001",
+      label: "North Tower",
+      recordVersion: 4,
+      settings: { settingsVersion: 2, timezone: "Africa/Cairo", currency: "EGP", country: null, uiLocale: null, canManage: false },
+    },
   });
   assert.equal(JSON.stringify(result).includes("owner_company_id"), false);
   assert.equal(JSON.stringify(result).includes("server-access-token"), false);
@@ -4269,6 +5345,7 @@ test("loads only the authenticated customer account fields from the server sessi
           id: "60000000-0000-0000-0000-000000000001",
           label: "Current customer account",
           company_id: "50000000-0000-0000-0000-000000000001",
+          company_types: ["Contractor"],
           record_version: 3,
           email: "must-not-be-exposed@example.test",
           permissions: ["admin"],
@@ -4285,6 +5362,7 @@ test("loads only the authenticated customer account fields from the server sessi
       id: "60000000-0000-0000-0000-000000000001",
       label: "Current customer account",
       companyId: "50000000-0000-0000-0000-000000000001",
+      companyTypes: ["Contractor"],
       recordVersion: 3,
     },
   });
@@ -4311,10 +5389,327 @@ test("current customer lookup denies unsupported principals and fails closed on 
     await loadCurrentCustomer("opaque-session", {
       ...base,
       requestCurrentCustomer: async () =>
-        projectsResponse(200, { data: { id: "x", label: "", company_id: "y", record_version: 0 } }),
+        projectsResponse(200, { data: { id: "x", label: "", company_id: "y", company_types: ["Contractor"], record_version: 0 } }),
     }),
     { status: "unavailable" },
   );
+});
+
+test("current access grant inventory is scoped to exact self records and rejects malformed grant shapes", async () => {
+  const request = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    now: () => Date.parse("2029-01-01T00:00:00.000Z"),
+  };
+  const grant = {
+    grantId: "70000000-0000-4000-8000-000000000001",
+    roleId: "consultant-site-engineer",
+    permissionIds: ["site.ir.claim", "site.ir.grade-a"],
+    scope: {
+      kind: "contract",
+      companyId: null,
+      projectId: "60000000-0000-0000-0000-000000000001",
+      tenderId: null,
+      contractId: "70000000-0000-4000-8000-000000000002",
+    },
+    context: {},
+    restrictions: { phases: ["Execution"], disciplines: ["ALL_DISCIPLINES"], recordStates: ["ALL_RECORD_STATES"] },
+    effectiveFrom: "2028-12-01T00:00:00Z",
+    effectiveUntil: "2029-12-01T00:00:00Z",
+    recordVersion: 2,
+  };
+  const result = await loadCurrentAccessGrants("opaque-session", {
+    ...request,
+    requestCurrentAccessGrants: async () => projectsResponse(200, { data: { items: [grant] } }),
+  });
+  assert.deepEqual(result, { status: "ready", grants: [grant] });
+  const validScopes = [
+    {
+      kind: "company",
+      companyId: "50000000-0000-0000-0000-000000000002",
+      projectId: null,
+      tenderId: null,
+      contractId: null,
+    },
+    {
+      kind: "project",
+      companyId: null,
+      projectId: "60000000-0000-0000-0000-000000000001",
+      tenderId: null,
+      contractId: null,
+    },
+    {
+      kind: "tender",
+      companyId: null,
+      projectId: "60000000-0000-0000-0000-000000000001",
+      tenderId: "70000000-0000-4000-8000-000000000003",
+      contractId: null,
+    },
+    grant.scope,
+  ];
+  for (const scope of validScopes) {
+    const accepted = await loadCurrentAccessGrants("opaque-session", {
+      ...request,
+      requestCurrentAccessGrants: async () => projectsResponse(200, { data: { items: [{ ...grant, scope }] } }),
+    });
+    assert.deepEqual(accepted, { status: "ready", grants: [{ ...grant, scope }] });
+  }
+  assert.deepEqual(
+    await loadCurrentAccessGrants("opaque-session", {
+      ...request,
+      requestCurrentAccessGrants: async () => projectsResponse(200, { data: { items: [{ ...grant, companyId: "other" }] } }),
+    }),
+    { status: "unavailable" },
+  );
+
+  for (const invalidScope of [
+    { ...grant.scope, companyId: "50000000-0000-0000-0000-000000000002" },
+    { ...grant.scope, projectId: null },
+    { ...grant.scope, tenderId: "70000000-0000-4000-8000-000000000003" },
+    { ...grant.scope, contractId: null },
+  ]) {
+    const malformed = await loadCurrentAccessGrants("opaque-session", {
+      ...request,
+      requestCurrentAccessGrants: async () => projectsResponse(200, { data: { items: [{ ...grant, scope: invalidScope }] } }),
+    });
+    assert.deepEqual(malformed, { status: "unavailable" });
+  }
+
+  const duplicatePermissions = await loadCurrentAccessGrants("opaque-session", {
+    ...request,
+    requestCurrentAccessGrants: async () =>
+      projectsResponse(200, { data: { items: [{ ...grant, permissionIds: ["site.ir.claim", "site.ir.claim"] }] } }),
+  });
+  assert.deepEqual(duplicatePermissions, { status: "unavailable" });
+
+  const emptyPermissions = await loadCurrentAccessGrants("opaque-session", {
+    ...request,
+    requestCurrentAccessGrants: async () => projectsResponse(200, { data: { items: [{ ...grant, permissionIds: [] }] } }),
+  });
+  assert.deepEqual(emptyPermissions, { status: "unavailable" });
+
+  const reversedInterval = await loadCurrentAccessGrants("opaque-session", {
+    ...request,
+    requestCurrentAccessGrants: async () =>
+      projectsResponse(200, { data: { items: [{ ...grant, effectiveFrom: grant.effectiveUntil }] } }),
+  });
+  assert.deepEqual(reversedInterval, { status: "unavailable" });
+});
+
+test("manageable access grants parse exact scope tuples, versions and pagination cursors", async () => {
+  const grant = {
+    id: "71000000-0000-4000-8000-000000000051",
+    target_account_id: "71000000-0000-4000-8000-000000000052",
+    company_id: "71000000-0000-4000-8000-000000000053",
+    role_id: "design-discipline-engineer",
+    permission_ids: ["design.workspace.read"],
+    scope: { kind: "project", project_id: "71000000-0000-4000-8000-000000000054" },
+    effective_from: "2029-01-01T00:00:00Z",
+    effective_until: "2029-06-01T00:00:00Z",
+    status: "active",
+    record_version: 2,
+  };
+  let submittedCursor;
+  const result = await loadManageableScopedAccessGrants("opaque-session", {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestManageableScopedAccessGrants: async (token, cursor) => {
+      assert.equal(token, "server-access-token");
+      submittedCursor = cursor;
+      return projectsResponse(200, {
+        data: { items: [grant] },
+        page: { next_cursor: "71000000-0000-4000-8000-000000000055" },
+        meta: {
+          correlation_id: "71000000-0000-4000-8000-000000000057",
+          data_as_of: "2029-02-01T00:00:00Z",
+          source_version: 1,
+        },
+      });
+    },
+  });
+
+  assert.equal(submittedCursor, null);
+  assert.deepEqual(result, {
+    status: "ready",
+    grants: [{
+      grantId: grant.id,
+      targetAccountId: grant.target_account_id,
+      companyId: grant.company_id,
+      roleId: grant.role_id,
+      permissionIds: grant.permission_ids,
+      scope: { kind: "project", companyId: null, projectId: grant.scope.project_id, tenderId: null, contractId: null },
+      effectiveFrom: grant.effective_from,
+      effectiveUntil: grant.effective_until,
+      status: "active",
+      recordVersion: 2,
+    }],
+    nextCursor: "71000000-0000-4000-8000-000000000055",
+  });
+
+  const malformed = await loadManageableScopedAccessGrants("opaque-session", {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestManageableScopedAccessGrants: async () => projectsResponse(200, {
+      data: { items: [{ ...grant, scope: { ...grant.scope, contract_id: "71000000-0000-4000-8000-000000000056" } }] },
+      page: { next_cursor: null },
+      meta: {
+        correlation_id: "71000000-0000-4000-8000-000000000057",
+        data_as_of: "2029-02-01T00:00:00Z",
+        source_version: 1,
+      },
+    }),
+  });
+  assert.deepEqual(malformed, { status: "unavailable" });
+});
+
+test("scoped grant issuance sends an exact delegated permission request with API-compatible timestamps", async () => {
+  const input = {
+    commandId: "71000000-0000-4000-8000-000000000001",
+    targetAccountId: "71000000-0000-4000-8000-000000000002",
+    roleId: "consultant-site-engineer",
+    permissionIds: ["site.ir.claim"],
+    scope: { kind: "project", projectId: "71000000-0000-4000-8000-000000000003" },
+    effectiveFrom: "2029-01-02T03:04:00.000Z",
+    effectiveUntil: "2029-06-02T03:04:00.000Z",
+    context: {},
+    restrictions: { phases: ["Execution"] },
+    reason: "Synthetic project staffing setup",
+  };
+  let submitted;
+  const result = await issueScopedAccessGrant("opaque-session", {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    now: () => Date.parse("2029-01-01T00:00:00.000Z"),
+    requestIssueScopedAccessGrant: async (token, command, commandId) => {
+      submitted = { token, command, commandId };
+      return projectsResponse(201, {
+        data: {
+          id: input.commandId,
+          target_account_id: input.targetAccountId,
+          role_id: input.roleId,
+          permission_ids: input.permissionIds,
+          scope: { kind: "project", project_id: input.scope.projectId },
+          record_version: 1,
+        },
+        meta: { source_version: 2 },
+      });
+    },
+  }, input);
+  assert.deepEqual(result, { status: "issued", grantId: input.commandId, recordVersion: 1 });
+  assert.equal(submitted.token, "server-access-token");
+  assert.equal(submitted.commandId, input.commandId);
+  assert.equal(submitted.command.scope.kind, "project");
+  assert.equal(submitted.command.scope.project_id, input.scope.projectId);
+  assert.match(submitted.command.effective_from, /^2029-01-02T03:04:00\+00:00$/);
+  assert.match(submitted.command.effective_until, /^2029-06-02T03:04:00\+00:00$/);
+  assert.deepEqual(submitted.command.permission_ids, input.permissionIds);
+});
+
+test("scoped grant issuance rejects malformed scope or duplicate permissions before the API call", async () => {
+  let called = false;
+  const base = {
+    commandId: "71000000-0000-4000-8000-000000000011",
+    targetAccountId: "71000000-0000-4000-8000-000000000012",
+    roleId: "consultant-site-engineer",
+    permissionIds: ["site.ir.claim"],
+    scope: { kind: "project", projectId: "71000000-0000-4000-8000-000000000013" },
+    effectiveFrom: "2029-01-02T03:04:00.000Z",
+    effectiveUntil: "2029-06-02T03:04:00.000Z",
+    context: {},
+    restrictions: {},
+    reason: "Synthetic project staffing setup",
+  };
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestIssueScopedAccessGrant: async () => { called = true; return projectsResponse(201, {}); },
+  };
+  assert.deepEqual(await issueScopedAccessGrant("opaque-session", dependencies, { ...base, scope: { ...base.scope, tenderId: "71000000-0000-4000-8000-000000000014" } }), { status: "invalid" });
+  assert.deepEqual(await issueScopedAccessGrant("opaque-session", dependencies, { ...base, permissionIds: ["site.ir.claim", "site.ir.claim"] }), { status: "invalid" });
+  assert.equal(called, false);
+});
+
+test("scoped grant narrowing sends only a reduced permission interval with the expected version", async () => {
+  const grantId = "71000000-0000-4000-8000-000000000021";
+  let submitted;
+  const result = await mutateScopedAccessGrant("opaque-session", {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestMutateScopedAccessGrant: async (token, command) => {
+      submitted = { token, command };
+      return projectsResponse(200, { data: { id: grantId, status: "active", record_version: 4 } });
+    },
+  }, {
+    action: "narrow",
+    grantId,
+    expectedRecordVersion: 3,
+    permissionIds: ["site.ir.claim"],
+    effectiveFrom: "2029-01-02T03:04:00.000Z",
+    effectiveUntil: "2029-05-02T03:04:00.000Z",
+    reason: "Reduce temporary assignment scope",
+  });
+
+  assert.deepEqual(result, { status: "narrowed", grantId, recordVersion: 4 });
+  assert.equal(submitted.token, "server-access-token");
+  assert.deepEqual(submitted.command, {
+    expected_record_version: 3,
+    permission_ids: ["site.ir.claim"],
+    effective_from: "2029-01-02T03:04:00+00:00",
+    effective_until: "2029-05-02T03:04:00+00:00",
+    reason: "Reduce temporary assignment scope",
+  });
+});
+
+test("scoped grant revocation sends no replacement scope and binds the expected version", async () => {
+  const grantId = "71000000-0000-4000-8000-000000000031";
+  let submitted;
+  const result = await mutateScopedAccessGrant("opaque-session", {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestMutateScopedAccessGrant: async (token, command) => {
+      submitted = { token, command };
+      return projectsResponse(200, { data: { id: grantId, status: "revoked", record_version: 5 } });
+    },
+  }, {
+    action: "revoke",
+    grantId,
+    expectedRecordVersion: 4,
+    reason: "Assignment ended",
+  });
+
+  assert.deepEqual(result, { status: "revoked", grantId, recordVersion: 5 });
+  assert.equal(submitted.token, "server-access-token");
+  assert.deepEqual(submitted.command, { expected_record_version: 4, reason: "Assignment ended" });
+});
+
+test("scoped grant maintenance rejects invalid or broadened-looking commands before transport", async () => {
+  let called = false;
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestMutateScopedAccessGrant: async () => { called = true; return projectsResponse(200, {}); },
+  };
+  const base = {
+    action: "narrow",
+    grantId: "71000000-0000-4000-8000-000000000041",
+    expectedRecordVersion: 1,
+    permissionIds: ["site.ir.claim"],
+    effectiveFrom: "2029-01-02T03:04:00.000Z",
+    effectiveUntil: "2029-05-02T03:04:00.000Z",
+    reason: "Reduce scope",
+  };
+  assert.deepEqual(await mutateScopedAccessGrant("opaque-session", dependencies, { ...base, action: "issue" }), { status: "invalid" });
+  assert.deepEqual(await mutateScopedAccessGrant("opaque-session", dependencies, { ...base, permissionIds: ["site.ir.claim", "site.ir.claim"] }), { status: "invalid" });
+  assert.deepEqual(await mutateScopedAccessGrant("opaque-session", dependencies, { ...base, expectedRecordVersion: 0 }), { status: "invalid" });
+  assert.equal(called, false);
 });
 
 test("uploads then attaches exact Design evidence through separate API commands without returning credentials", async () => {
@@ -4525,6 +5920,7 @@ test("publishes an Owner Tender package through the current session and returns 
     workFieldId: "00000000-0000-4000-8000-000000000094",
     scope: { kind: "sections", sectionRefs: ["02"] },
     boqFileVersionId: "00000000-0000-4000-8000-000000000095",
+    penaltyRulesFileVersionId: "00000000-0000-4000-8000-000000000098",
     specificationFileVersionIds: ["00000000-0000-4000-8000-000000000096"],
     conditionFileVersionIds: ["00000000-0000-4000-8000-000000000097"],
     proposedPenaltyText: "Owner supplied tender terms",
@@ -4538,7 +5934,15 @@ test("publishes an Owner Tender package through the current session and returns 
       financialStatements: ["application/pdf"],
       solvencyLetter: ["application/pdf"],
     },
-    prequalification: { initialDeadline: "2030-01-01T00:00:00Z", resubmissionDeadline: "2030-01-02T00:00:00Z" },
+    requiredEvidenceExpiry: {
+      companyRegistration: true,
+      projectHistory: false,
+      employeeCount: false,
+      equipment: false,
+      financialStatements: true,
+      solvencyLetter: true,
+    },
+    prequalification: { initialDeadline: "2030-01-01T00:00:00Z", resubmissionDeadline: "2030-01-02T00:00:00Z", resubmissionRule: "not_allowed" },
     bidDeadline: "2030-01-03T00:00:00Z",
     openingAt: "2030-01-04T00:00:00Z",
   };
@@ -4554,6 +5958,9 @@ test("publishes an Owner Tender package through the current session and returns 
         assert.equal(commandId, input.commandId);
         assert.equal(payload.work_field_id, input.workFieldId);
         assert.deepEqual(payload.scope, { kind: "sections", section_refs: ["02"] });
+        assert.equal(payload.penalty_rules_file_version_id, input.penaltyRulesFileVersionId);
+        assert.deepEqual(payload.required_evidence_expiry, input.requiredEvidenceExpiry);
+        assert.equal(payload.prequalification.resubmission_rule, "not_allowed");
         return projectsResponse(201, { data: { record: { recordId: tenderId }, packageNumber: "TND-20300101-001" } });
       },
       now: () => Date.parse("2029-01-01T00:00:00Z"),
@@ -4585,7 +5992,15 @@ test("preserves Tender publication gate blockers and rejects an invalid project 
       financialStatements: ["application/pdf"],
       solvencyLetter: ["application/pdf"],
     },
-    prequalification: { initialDeadline: "2030-01-01T00:00:00Z", resubmissionDeadline: "2030-01-02T00:00:00Z" },
+    requiredEvidenceExpiry: {
+      companyRegistration: false,
+      projectHistory: false,
+      employeeCount: false,
+      equipment: false,
+      financialStatements: false,
+      solvencyLetter: false,
+    },
+    prequalification: { initialDeadline: "2030-01-01T00:00:00Z", resubmissionDeadline: "2030-01-02T00:00:00Z", resubmissionRule: "after_fail_until_deadline" },
     bidDeadline: "2030-01-03T00:00:00Z",
     openingAt: "2030-01-04T00:00:00Z",
   };
@@ -4618,6 +6033,13 @@ test("preserves Tender publication gate blockers and rejects an invalid project 
     await publishTenderPackage("opaque-session", dependencies, projectId, {
       ...input,
       scope: { kind: "sections", sectionRefs: ["01", "02"] },
+    }),
+    { status: "invalid" },
+  );
+  assert.deepEqual(
+    await publishTenderPackage("opaque-session", dependencies, projectId, {
+      ...input,
+      penaltyRulesFileVersionId: "not-a-version-id",
     }),
     { status: "invalid" },
   );
@@ -4874,7 +6296,12 @@ test("Contractor inspection evidence upload and submission use only the current 
         assert.deepEqual(value.evidenceFileVersionIds, [fileVersionId]);
         assert.deepEqual(value.ncrRef, { id: ncrId, businessVersion: 1 });
         assert.deepEqual(value.rfiAnswerRef, { id: answerId, businessVersion: 2 });
-        return projectsResponse(201, { data: { outcome: "committed" } });
+        return projectsResponse(201, { data: {
+          outcome: "committed",
+          state: "submitted",
+          record_ref: { recordType: "inspection-request", recordId: input.inspectionId, businessVersion: 1 },
+          inspection_number: 9,
+        } });
       },
     },
     {
@@ -4893,7 +6320,7 @@ test("Contractor inspection evidence upload and submission use only the current 
       rfiAnswerRef: { id: answerId, businessVersion: 2 },
     },
   );
-  assert.deepEqual(submitted, { status: "submitted" });
+  assert.deepEqual(submitted, { status: "submitted", inspectionNumber: 9 });
 
   const invalidNcr = await submitSiteInspection(
     "opaque-session",
@@ -5004,12 +6431,69 @@ test("Site RFI adapters allowlist current drawing sources and preserve retry-saf
       requestSiteRfiSubmit: async (token, command) => {
         assert.equal(token, "server-access-token");
         assert.deepEqual(command, input);
-        return projectsResponse(201, { data: { state: "submitted" } });
+        return projectsResponse(201, { data: {
+          outcome: "committed",
+          state: "submitted",
+          record_ref: { recordType: "site-rfi", recordId: rfiId, businessVersion: 1 },
+          submittedAt: "2029-01-01T00:00:00.000Z",
+        } });
       },
     },
     input,
   );
   assert.deepEqual(submitted, { status: "submitted" });
+
+  const mismatchedReceipt = await submitSiteRfiQuestion(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestSiteRfiSubmit: async () => projectsResponse(201, { data: {
+        outcome: "committed",
+        state: "submitted",
+        record_ref: { recordType: "site-rfi", recordId: contractId, businessVersion: 1 },
+        submittedAt: "2029-01-01T00:00:00.000Z",
+      } }),
+    },
+    input,
+  );
+  assert.deepEqual(mismatchedReceipt, { status: "unavailable" });
+
+  const replayed = await submitSiteRfiQuestion(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestSiteRfiSubmit: async () => projectsResponse(200, { data: {
+        outcome: "historical-result",
+        state: "submitted",
+        record_ref: { recordType: "site-rfi", recordId: rfiId, businessVersion: 1 },
+        submittedAt: "2029-01-01T00:00:00.000Z",
+      } }),
+    },
+    input,
+  );
+  assert.deepEqual(replayed, { status: "submitted" });
+
+  for (const receipt of [
+    { outcome: "unknown", state: "submitted", record_ref: { recordType: "site-rfi", recordId: rfiId, businessVersion: 1 }, submittedAt: "2029-01-01T00:00:00.000Z" },
+    { outcome: "committed", state: "submitted", record_ref: { recordType: "site-rfi", recordId: rfiId, businessVersion: 2 }, submittedAt: "2029-01-01T00:00:00.000Z" },
+    { outcome: "committed", state: "submitted", record_ref: { recordType: "site-rfi", recordId: rfiId, businessVersion: 1 }, submittedAt: "Jan 1 2029" },
+  ]) {
+    const malformedReceipt = await submitSiteRfiQuestion(
+      "opaque-session",
+      {
+        getSessionCredentials: async () => session(),
+        refreshTokens: async () => null,
+        rotateSession: async () => false,
+        requestSiteRfiSubmit: async () => projectsResponse(201, { data: receipt }),
+      },
+      input,
+    );
+    assert.deepEqual(malformedReceipt, { status: "unavailable" });
+  }
 
   const inaccessible = await loadSiteRfiSubmissionOptions(
     "opaque-session",
@@ -5086,6 +6570,132 @@ test("Site RFI routing adapter allowlists submitted questions and eligible accou
     ),
     { status: "routed" },
   );
+});
+
+test("scoped Site RFI detail returns only exact question and formal-answer attachment references", async () => {
+  const projectId = "00000000-0000-4000-8000-000000000131";
+  const contractId = "00000000-0000-4000-8000-000000000132";
+  const rfiId = "00000000-0000-4000-8000-000000000133";
+  const questionFileId = "00000000-0000-4000-8000-000000000134";
+  const answerFileId = "00000000-0000-4000-8000-000000000135";
+  const answerId = "00000000-0000-4000-8000-000000000136";
+  const drawingId = "00000000-0000-4000-8000-000000000137";
+  const result = await loadScopedSiteRfi(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestScopedSiteRfi: async (token, input) => {
+        assert.equal(token, "server-access-token");
+        assert.deepEqual(input, { projectId, contractId, rfiId });
+        return projectsResponse(200, { data: {
+          ref: { recordType: "site-rfi", recordId: rfiId, businessVersion: 2 },
+          scope: { projectId, contractId },
+          subject: "Clarify reinforcement detail",
+          question: "Confirm the approved spacing.",
+          drawingRefs: [],
+          attachmentRefs: [{ fileVersionId: questionFileId, filename: "question.pdf" }],
+          state: "answered",
+          answer: {
+            ref: { recordType: "site-rfi-answer", recordId: answerId, businessVersion: 1 },
+            answer: "Follow the exact issued revision.",
+            requiresReinspection: false,
+            drawingRef: { recordType: "design-drawing-revision", recordId: drawingId, businessVersion: 3 },
+            attachmentRefs: [{ fileVersionId: answerFileId, filename: "answer.pdf" }],
+          },
+        } });
+      },
+    },
+    { projectId, contractId, rfiId },
+  );
+  assert.deepEqual(result, {
+    status: "ready",
+    rfi: {
+      id: rfiId,
+      businessVersion: 2,
+      scope: { projectId, contractId },
+      state: "answered",
+      questionAttachments: [{ fileVersionId: questionFileId, filename: "question.pdf" }],
+      answerAttachments: [{ fileVersionId: answerFileId, filename: "answer.pdf" }],
+    },
+  });
+});
+
+test("scoped Site RFI detail rejects a cross-Project response and duplicate attachment IDs", async () => {
+  const projectId = "00000000-0000-4000-8000-000000000141";
+  const contractId = "00000000-0000-4000-8000-000000000142";
+  const rfiId = "00000000-0000-4000-8000-000000000143";
+  const fileVersionId = "00000000-0000-4000-8000-000000000144";
+  const base = {
+    ref: { recordType: "site-rfi", recordId: rfiId, businessVersion: 1 },
+    scope: { projectId, contractId },
+    subject: "Clarify",
+    question: "Confirm",
+    drawingRefs: [],
+    attachmentRefs: [{ fileVersionId, filename: "question.pdf" }],
+    state: "submitted",
+    answer: null,
+  };
+  const dependencies = (data) => ({
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestScopedSiteRfi: async () => projectsResponse(200, { data }),
+  });
+  assert.deepEqual(await loadScopedSiteRfi("opaque-session", dependencies({
+    ...base,
+    scope: { ...base.scope, projectId: "00000000-0000-4000-8000-000000000145" },
+  }), { projectId, contractId, rfiId }), { status: "unavailable" });
+  assert.deepEqual(await loadScopedSiteRfi("opaque-session", dependencies({
+    ...base,
+    attachmentRefs: [base.attachmentRefs[0], base.attachmentRefs[0]],
+  }), { projectId, contractId, rfiId }), { status: "unavailable" });
+});
+
+test("shop drawing penalty candidate adapter preserves exact third-rejection history without financial fields", async () => {
+  const contractId = "00000000-0000-4000-8000-000000000151";
+  const history = [1, 2, 3].map((rejection_number) => ({
+    source_ref: { recordType: "site-contractor-drawing-review", recordId: `00000000-0000-4000-8000-00000000015${rejection_number + 2}`, businessVersion: 1 },
+    drawing_ref: { recordType: "shop-drawing", recordId: `00000000-0000-4000-8000-00000000015${rejection_number + 1}`, businessVersion: 1 },
+    rejection_number,
+    decision: rejection_number === 1 ? "revise-and-resubmit" : "rejected",
+    reason: `Reason ${rejection_number}`,
+    decided_at: `2026-11-0${rejection_number}T10:00:00Z`,
+  }));
+  const candidate = {
+    source_ref: history[2].source_ref,
+    drawing_ref: { recordType: "shop-drawing", recordId: history[2].drawing_ref.recordId, businessVersion: 1 },
+    rejection_number: 3,
+    decision: "rejected",
+    reason: "Reason 3",
+    discipline: "Structural",
+    drawing_number: "SD-152",
+    title: "Reinforcement detail",
+    series_revision: 3,
+    decided_at: history[2].decided_at,
+    history,
+    status: "source-only-no-penalty-event",
+    issued_penalty_rules_ref: null,
+  };
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestShopDrawingRejectionCandidates: async (token, id) => {
+      assert.equal(token, "server-access-token");
+      assert.equal(id, contractId);
+      return projectsResponse(200, { data: { items: [candidate] } });
+    },
+  };
+  const result = await loadShopDrawingRejectionCandidates("opaque-session", dependencies, contractId);
+  assert.equal(result.status, "ready");
+  assert.deepEqual(result.items[0], candidate);
+  const unsafe = { ...candidate, amount: 100 };
+  assert.deepEqual(await loadShopDrawingRejectionCandidates("opaque-session", {
+    ...dependencies,
+    requestShopDrawingRejectionCandidates: async () => projectsResponse(200, { data: { items: [unsafe] } }),
+  }, contractId), { status: "unavailable" });
 });
 
 test("Site RFI history adapter exposes the submitter's formal answer without private evidence fields", async () => {
@@ -5407,7 +7017,20 @@ test("Payment claim submission binds the server session and exact quantity lines
           commandId,
           lines: [{ acceptedQuantityId, acceptedQuantityBusinessVersion: 1, claimedQuantity: "2.500000000" }],
         });
-        return projectsResponse(201, { data: { state: "submitted", amount: "private/unexpected" } });
+        return projectsResponse(201, {
+          data: {
+            state: "submitted",
+            outcome: "committed",
+            revisedFrom: null,
+            lines: [
+              {
+                acceptedQuantityRef: { recordType: "accepted-quantity", recordId: acceptedQuantityId, businessVersion: 1 },
+                claimedQuantity: "2.500000000",
+              },
+            ],
+            amount: "private/unexpected",
+          },
+        });
       },
     },
     {
@@ -5417,6 +7040,144 @@ test("Payment claim submission binds the server session and exact quantity lines
     },
   );
   assert.deepEqual(result, { status: "submitted" });
+
+  const mismatchedSourceVersion = await submitPaymentIpcClaim(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestPaymentIpcClaimSubmission: async () =>
+        projectsResponse(201, {
+          data: {
+            state: "submitted",
+            outcome: "committed",
+            lines: [
+              {
+                acceptedQuantityRef: { recordType: "accepted-quantity", recordId: acceptedQuantityId, businessVersion: 2 },
+                claimedQuantity: "2.500000000",
+              },
+            ],
+          },
+        }),
+    },
+    {
+      contractId,
+      commandId,
+      lines: [{ acceptedQuantityId, acceptedQuantityBusinessVersion: 1, claimedQuantity: "2.500000000" }],
+    },
+  );
+  assert.deepEqual(mismatchedSourceVersion, { status: "unavailable" });
+
+  const malformedSuccess = await submitPaymentIpcClaim(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestPaymentIpcClaimSubmission: async () =>
+        projectsResponse(201, {
+          data: {
+            state: "submitted",
+            lines: [
+              {
+                acceptedQuantityRef: { recordType: "accepted-quantity", recordId: acceptedQuantityId, businessVersion: 1 },
+                claimedQuantity: "2.500000000",
+              },
+            ],
+          },
+        }),
+    },
+    {
+      contractId,
+      commandId,
+      lines: [{ acceptedQuantityId, acceptedQuantityBusinessVersion: 1, claimedQuantity: "2.500000000" }],
+    },
+  );
+  assert.deepEqual(malformedSuccess, { status: "unavailable" });
+});
+
+test("Payment claim submission maps only known validation codes to specific safe outcomes", async () => {
+  const baseDependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+  };
+  const input = {
+    contractId: "00000000-0000-4000-8000-000000000181",
+    commandId: "00000000-0000-4000-8000-000000000182",
+    lines: [{ acceptedQuantityId: "00000000-0000-4000-8000-000000000183", acceptedQuantityBusinessVersion: 1, claimedQuantity: "2.500000000" }],
+  };
+  for (const [code, status] of [
+    ["CLAIM_QUANTITY_EXCEEDED", "quantity-exceeded"],
+    ["IPC_LINES_MUST_SHARE_WORK_ITEM", "work-item-mismatch"],
+    ["SITE_GRADE_NOT_CLAIMABLE", "grade-not-claimable"],
+    ["OTHER_VALIDATION_FAILURE", "blocked"],
+  ]) {
+    const result = await submitPaymentIpcClaim("opaque-session", {
+      ...baseDependencies,
+      requestPaymentIpcClaimSubmission: async () => projectsResponse(422, { error: { code, message: "Private server detail." } }),
+    }, input);
+    assert.deepEqual(result, { status });
+  }
+});
+
+test("Payment claim submission preserves the explicit subscription-required recovery state", async () => {
+  const result = await submitPaymentIpcClaim(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestPaymentIpcClaimSubmission: async () =>
+        projectsResponse(403, {
+          error: {
+            code: "COMPANY_SUBSCRIPTION_REQUIRED",
+            message: "An active company subscription is required for this operation.",
+            retryable: false,
+            recovery_path: "/dashboard/billing",
+          },
+        }),
+    },
+    {
+      contractId: "00000000-0000-4000-8000-000000000181",
+      commandId: "00000000-0000-4000-8000-000000000182",
+      lines: [{
+        acceptedQuantityId: "00000000-0000-4000-8000-000000000183",
+        acceptedQuantityBusinessVersion: 1,
+        claimedQuantity: "2.500000000",
+      }],
+    },
+  );
+
+  assert.deepEqual(result, { status: "subscription-required" });
+});
+
+test("QS payment certification preserves subscription-required and ordinary denied responses separately", async () => {
+  const input = {
+    contractId: "00000000-0000-4000-8000-000000000191",
+    claimId: "00000000-0000-4000-8000-000000000192",
+    commandId: "00000000-0000-4000-8000-000000000193",
+    expectedBusinessVersion: 1,
+    expectedConcurrencyVersion: 1,
+    qsQuantity: "2.500000000",
+    reductionReason: null,
+  };
+  const request = (problem) => ({
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestPaymentIpcQsCertification: async () => projectsResponse(403, problem),
+  });
+
+  assert.deepEqual(
+    await certifyPaymentIpcClaimQuantity("opaque-session", request({ error: { code: "COMPANY_SUBSCRIPTION_REQUIRED" } }), input),
+    { status: "subscription-required" },
+  );
+  assert.deepEqual(
+    await certifyPaymentIpcClaimQuantity("opaque-session", request({ error: { code: "FORBIDDEN" } }), input),
+    { status: "denied" },
+  );
 });
 
 test("QS queue and certification keep the server session, exact queue versions, and canonical decimal command", async () => {
@@ -5438,11 +7199,30 @@ test("QS queue and certification keep the server session, exact queue versions, 
             concurrencyVersion: 3,
             submittedAt: "2026-10-28T09:30:00.000Z",
             submittedQuantity: "9.000000000",
+            revisionContext: null,
             lines: [
               {
+                claimLineId: "00000000-0000-4000-8000-000000000198",
                 workItemId: "00000000-0000-4000-8000-000000000194",
+                acceptedQuantityRef: {
+                  recordType: "accepted-quantity",
+                  recordId: "00000000-0000-4000-8000-000000000196",
+                  businessVersion: 2,
+                },
+                acceptedQuantity: "9.000000000",
                 unit: "m3",
+                maximumSupportedQuantity: "9.000000000",
+                previouslyQsCertifiedQuantity: "0.000000000",
                 submittedQuantity: "9.000000000",
+                evidenceFileVersionIds: [],
+                contractBaseline: {
+                  itemCode: "STR-001",
+                  description: "Cast reinforced concrete to the approved foundation dimensions.",
+                  discipline: "Structural",
+                  contractedQuantity: "25.000000000",
+                  unit: "m3",
+                  termsFileVersionId: "00000000-0000-4000-8000-000000000197",
+                },
                 conditions: [
                   {
                     description: "Repair the exposed starter bars before the next pour.",
@@ -5469,12 +7249,14 @@ test("QS queue and certification keep the server session, exact queue versions, 
         expectedConcurrencyVersion: 3,
         qsQuantity: "8.000000000",
         reductionReason: "Measured quantity is eight units.",
+        lineDecisions: [{ claimLineId: "00000000-0000-4000-8000-000000000198", certifiedQuantity: "8.000000000", measuredQuantity: null, reductionReason: "Measured quantity is eight units.", evidenceFileVersionIds: [] }],
       });
       return projectsResponse(201, {
         data: {
           state: "qs-certified",
           certifiedQuantity: "8.000000000",
           reductionReason: "Measured quantity is eight units.",
+          lines: [{ claimLineId: "00000000-0000-4000-8000-000000000198", claimedQuantity: "9.000000000", certifiedQuantity: "8.000000000", reductionReason: "Measured quantity is eight units." }],
           paymentStatus: "must-not-escape",
         },
       });
@@ -5490,11 +7272,29 @@ test("QS queue and certification keep the server session, exact queue versions, 
         concurrencyVersion: 3,
         submittedAt: "2026-10-28T09:30:00.000Z",
         submittedQuantity: "9.000000000",
+        revisionContext: null,
         lines: [
           {
+            claimLineId: "00000000-0000-4000-8000-000000000198",
             workItemId: "00000000-0000-4000-8000-000000000194",
+            acceptedQuantityRef: {
+              recordId: "00000000-0000-4000-8000-000000000196",
+              businessVersion: 2,
+            },
+            acceptedQuantity: "9.000000000",
             unit: "m3",
+            maximumSupportedQuantity: "9.000000000",
+            previouslyQsCertifiedQuantity: "0.000000000",
             submittedQuantity: "9.000000000",
+            evidenceFileVersionIds: [],
+            contractBaseline: {
+              itemCode: "STR-001",
+              description: "Cast reinforced concrete to the approved foundation dimensions.",
+              discipline: "Structural",
+              contractedQuantity: "25.000000000",
+              unit: "m3",
+              termsFileVersionId: "00000000-0000-4000-8000-000000000197",
+            },
             conditions: [
               {
                 description: "Repair the exposed starter bars before the next pour.",
@@ -5517,6 +7317,7 @@ test("QS queue and certification keep the server session, exact queue versions, 
       expectedConcurrencyVersion: 3,
       qsQuantity: "8.000000000",
       reductionReason: "Measured quantity is eight units.",
+      lineDecisions: [{ claimLineId: "00000000-0000-4000-8000-000000000198", certifiedQuantity: "8.000000000", reductionReason: "Measured quantity is eight units.", evidenceFileVersionIds: [] }],
     }),
     {
       status: "certified",
@@ -5534,6 +7335,22 @@ test("QS queue and certification keep the server session, exact queue versions, 
       reductionReason: null,
     }),
     { status: "invalid" },
+  );
+  assert.deepEqual(
+    await certifyPaymentIpcClaimQuantity("opaque-session", {
+      ...dependencies,
+      requestPaymentIpcQsCertification: async () => projectsResponse(422, { error: { code: "QS_UNSUPPORTED_EXCESS" } }),
+    }, {
+      contractId,
+      claimId,
+      commandId: "00000000-0000-4000-8000-000000000195",
+      expectedBusinessVersion: 3,
+      expectedConcurrencyVersion: 3,
+      qsQuantity: "5.000000000",
+      reductionReason: "Reduce to supported remaining quantity.",
+      lineDecisions: [{ claimLineId: "00000000-0000-4000-8000-000000000198", certifiedQuantity: "5.000000000", reductionReason: "Reduce to supported remaining quantity.", evidenceFileVersionIds: [] }],
+    }),
+    { status: "unsupported-excess" },
   );
 });
 
@@ -5555,9 +7372,20 @@ test("QS queue fails closed when an open Grade B condition snapshot is malformed
               submittedQuantity: "9.000000000",
               lines: [
                 {
+                  claimLineId: "00000000-0000-4000-8000-000000000200",
                   workItemId: "00000000-0000-4000-8000-000000000197",
+                  acceptedQuantityRef: {
+                    recordType: "accepted-quantity",
+                    recordId: "00000000-0000-4000-8000-000000000199",
+                    businessVersion: 1,
+                  },
+                  acceptedQuantity: "9.000000000",
                   unit: "m3",
+                  maximumSupportedQuantity: "9.000000000",
+                  previouslyQsCertifiedQuantity: "9.000000000",
                   submittedQuantity: "9.000000000",
+                  evidenceFileVersionIds: [],
+                  contractBaseline: null,
                   conditions: [
                     {
                       description: "Repair the exposed starter bars before the next pour.",
@@ -5572,6 +7400,50 @@ test("QS queue fails closed when an open Grade B condition snapshot is malformed
         }),
     },
     "00000000-0000-4000-8000-000000000199",
+  );
+
+  assert.deepEqual(result, { status: "unavailable" });
+});
+
+test("QS queue fails closed when Contract baseline includes uncontracted financial fields", async () => {
+  const result = await loadPendingQsIpcClaims(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestPendingQsIpcClaims: async () => projectsResponse(200, {
+        data: [{
+          claimId: "00000000-0000-4000-8000-000000000211",
+          businessVersion: 1,
+          concurrencyVersion: 1,
+          submittedAt: "2026-10-28T09:30:00.000Z",
+          submittedQuantity: "1.000000000",
+          lines: [{
+            claimLineId: "00000000-0000-4000-8000-000000000212",
+            workItemId: "00000000-0000-4000-8000-000000000213",
+            acceptedQuantityRef: { recordType: "accepted-quantity", recordId: "00000000-0000-4000-8000-000000000214", businessVersion: 1 },
+            acceptedQuantity: "1.000000000",
+            unit: "m3",
+            maximumSupportedQuantity: "1.000000000",
+            previouslyQsCertifiedQuantity: "1.000000000",
+            submittedQuantity: "1.000000000",
+            evidenceFileVersionIds: [],
+            contractBaseline: {
+              itemCode: "STR-001",
+              description: "Synthetic concrete work item.",
+              discipline: "Structural",
+              contractedQuantity: "25.000000000",
+              unit: "m3",
+              termsFileVersionId: "00000000-0000-4000-8000-000000000215",
+              unitRate: "must-not-be-read",
+            },
+            conditions: [],
+          }],
+        }],
+      }),
+    },
+    "00000000-0000-4000-8000-000000000216",
   );
 
   assert.deepEqual(result, { status: "unavailable" });
@@ -5727,6 +7599,7 @@ test("loads technical assessment criteria and exact bid/team references without 
         projectsResponse(200, {
           data: {
             tender_id: id,
+            project_id: "00000000-0000-4000-8000-000000000010",
             package_version: 3,
             package_record_version: 4,
             configuration_version: 2,
@@ -5760,105 +7633,9 @@ test("loads technical assessment criteria and exact bid/team references without 
     tenderId,
   );
   assert.equal(result.status, "ready");
+  assert.equal(result.workspace.projectId, "00000000-0000-4000-8000-000000000010");
   assert.equal(result.workspace.criteria[0].criterionId, "capacity");
   assert.equal(JSON.stringify(result).includes("financial_envelope"), false);
-});
-
-test("loads a technical recommendation with exact bid and assessment versions while keeping awards absent", async () => {
-  const tenderId = "a0000000-0000-4000-8000-000000000111";
-  const bidId = "a0000000-0000-4000-8000-000000000112";
-  const assessmentId = "a0000000-0000-4000-8000-000000000113";
-  const recommendationId = "a0000000-0000-4000-8000-000000000114";
-  const result = await loadTenderTechnicalRecommendation(
-    "opaque-session",
-    {
-      getSessionCredentials: async () => session(),
-      refreshTokens: async () => null,
-      rotateSession: async () => false,
-      requestTenderTechnicalRecommendation: async () =>
-        projectsResponse(200, {
-          data: {
-            tender_id: tenderId,
-            package_version: 2,
-            configuration_version: 3,
-            can_decide: true,
-            recommendation: {
-              recommendation_id: recommendationId,
-              recommendation_version: 1,
-              package_version: 2,
-              configuration_version: 3,
-              status: "pending-approval",
-              award_created: false,
-              decision_rationale: null,
-              items: [
-                {
-                  bid_id: bidId,
-                  bid_version: 4,
-                  assessment_id: assessmentId,
-                  assessment_version: 2,
-                  position: 1,
-                  disposition: "preferred",
-                  rationale: "Strong technical evidence.",
-                },
-              ],
-            },
-          },
-        }),
-    },
-    tenderId,
-  );
-  assert.equal(result.status, "ready");
-  assert.equal(result.workspace.canDecide, true);
-  assert.equal(result.workspace.recommendation.items[0].bidVersion, 4);
-  assert.equal(result.workspace.recommendation.awardCreated, false);
-  assert.equal("financialEnvelopeId" in result.workspace.recommendation.items[0], false);
-});
-
-test("creates technical recommendations and approval decisions only through the current session", async () => {
-  const input = {
-    tenderId: "a0000000-0000-4000-8000-000000000121",
-    recommendationId: "a0000000-0000-4000-8000-000000000122",
-    commandId: "technical-recommendation-local-01",
-    packageVersion: 1,
-    configurationVersion: 1,
-    items: [{ bidId: "a0000000-0000-4000-8000-000000000124" }],
-    decision: "approved",
-    rationale: "Technical recommendation approved.",
-  };
-  let createToken;
-  const created = await createTenderTechnicalRecommendation(
-    "opaque-session",
-    {
-      getSessionCredentials: async () => session(),
-      refreshTokens: async () => null,
-      rotateSession: async () => false,
-      requestCreateTenderTechnicalRecommendation: async (token, command) => {
-        createToken = token;
-        assert.equal(command.tenderId, input.tenderId);
-        return projectsResponse(201, { data: { recommendation_id: "a0000000-0000-4000-8000-000000000123" } });
-      },
-    },
-    input,
-  );
-  assert.equal(createToken, "server-access-token");
-  assert.deepEqual(created, { status: "created", recommendationId: "a0000000-0000-4000-8000-000000000123" });
-
-  let decisionToken;
-  const decided = await decideTenderTechnicalRecommendation(
-    "opaque-session",
-    {
-      getSessionCredentials: async () => session(),
-      refreshTokens: async () => null,
-      rotateSession: async () => false,
-      requestDecideTenderTechnicalRecommendation: async (token) => {
-        decisionToken = token;
-        return projectsResponse(200, { data: { status: "approved", award_created: false } });
-      },
-    },
-    input,
-  );
-  assert.equal(decisionToken, "server-access-token");
-  assert.deepEqual(decided, { status: "decided", decision: "approved" });
 });
 
 test("records only an exact technical assessment command and strips untrusted response metadata", async () => {
@@ -5916,6 +7693,7 @@ test("loads draft named-team members before sealed submission without exposing p
             package_record_version: 2,
             draft_id: "00000000-0000-4000-8000-000000000214",
             status: "open",
+            revision: null,
             technical_file_version_id: fileVersionId,
             financial_envelope_id: "00000000-0000-4000-8000-000000000215",
             receipt: null,
@@ -5937,6 +7715,96 @@ test("loads draft named-team members before sealed submission without exposing p
   assert.equal(result.status, "ready");
   assert.equal(result.bid.teamMembers[0].name, "Construction Manager");
   assert.equal(JSON.stringify(result).includes("object_version_id"), false);
+});
+
+test("loads owner bid-deadline versions needed by the append-only extension command", async () => {
+  const result = await loadTenderStatus(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestTenderStatus: async () => projectsResponse(200, {
+        data: {
+          audience: "owner",
+          packageId: tenderId,
+          projectId: "00000000-0000-0000-0000-000000000071",
+          packageBusinessVersion: 3,
+          bidDeadlineVersion: 2,
+          stage: "published",
+          counts: { registered: 4, qualified: 3, disqualified: 1, bidSubmitted: 1, noBidQualified: 2 },
+          deadlines: {
+            prequalification: "2026-11-01T10:00:00Z",
+            bid: "2026-11-15T10:00:00Z",
+            opening: "2026-11-16T10:00:00Z",
+          },
+          pendingItems: [],
+        },
+      }),
+    },
+    tenderId,
+  );
+  assert.equal(result.status, "ready");
+  assert.equal(result.workspace.audience, "owner");
+  assert.equal(result.workspace.projectId, "00000000-0000-0000-0000-000000000071");
+  assert.equal(result.workspace.packageBusinessVersion, 3);
+  assert.equal(result.workspace.bidDeadlineVersion, 2);
+});
+
+test("loads the contractor status project context and exact package/deadline versions", async () => {
+  const tenderId = "00000000-0000-0000-0000-000000000073";
+  const projectId = "00000000-0000-0000-0000-000000000072";
+  const result = await loadTenderStatus("opaque-session", {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestTenderStatus: async () => projectsResponse(200, { data: {
+      audience: "contractor",
+      packageId: tenderId,
+      projectId,
+      stage: "published",
+      packageBusinessVersion: 2,
+      bidDeadlineVersion: 3,
+      bidDeadline: "2026-11-20T10:00:00Z",
+      registration: "registered",
+      qualification: "Pass",
+      acknowledgedAddendumNumbers: [1],
+      bidStatus: "submitted",
+      clarificationIds: [],
+    } }),
+  }, tenderId);
+  assert.equal(result.status, "ready");
+  assert.equal(result.workspace.projectId, projectId);
+  assert.equal(result.workspace.stage, "published");
+  assert.equal(result.workspace.packageBusinessVersion, 2);
+  assert.equal(result.workspace.bidDeadlineVersion, 3);
+  assert.equal(result.workspace.bidDeadline, "2026-11-20T10:00:00Z");
+});
+
+test("accepts the contractor not-submitted status while the effective bid window is open", async () => {
+  const result = await loadTenderStatus("opaque-session", {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestTenderStatus: async () => projectsResponse(200, { data: {
+      audience: "contractor",
+      packageId: tenderId,
+      projectId: "00000000-0000-0000-0000-000000000072",
+      stage: "published",
+      packageBusinessVersion: 2,
+      bidDeadlineVersion: 3,
+      bidDeadline: "2026-11-20T10:00:00Z",
+      registration: "registered",
+      qualification: "Pass",
+      acknowledgedAddendumNumbers: [1],
+      bidStatus: "not-submitted",
+      clarificationIds: [],
+    } }),
+  }, tenderId);
+
+  assert.equal(result.status, "ready");
+  assert.equal(result.workspace.audience, "contractor");
+  assert.equal(result.workspace.bidStatus, "not-submitted");
 });
 
 test("uploads one exact named-team CV using only the current session", async () => {
@@ -5985,4 +7853,88 @@ test("uploads one exact named-team CV using only the current session", async () 
     envelope: "team_cv",
   });
   assert.equal(JSON.stringify(result).includes("storage_key"), false);
+});
+
+test("accepts only a new technical FileVersion bound to the current bidder's revision target", async () => {
+  const bidId = "00000000-0000-4000-8000-000000000219";
+  const result = await uploadSealedTenderBidEvidence(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestUploadSealedBidEvidence: async (_token, input) => {
+        assert.equal(input.envelope, "revision_technical");
+        assert.equal(input.bidId, bidId);
+        return projectsResponse(201, { data: { bid_id: bidId, envelope: "revision_technical", file_version_id: fileVersionId } });
+      },
+    },
+    { tenderId, commandId: "revision-tech-001", envelope: "revision_technical", bidId, file: new Blob(["synthetic revised technical offer"]) },
+  );
+  assert.deepEqual(result, { status: "uploaded", bidId, fileVersionId, envelope: "revision_technical" });
+});
+
+test("accepts only an encrypted financial envelope bound to the current bidder revision", async () => {
+  const bidId = "00000000-0000-4000-8000-000000000219";
+  const envelopeId = "00000000-0000-4000-8000-000000000220";
+  const result = await uploadSealedTenderBidEvidence(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestUploadSealedBidEvidence: async (_token, input) => {
+        assert.equal(input.envelope, "revision_financial");
+        assert.equal(input.bidId, bidId);
+        return projectsResponse(201, { data: { draft_id: bidId, envelope: "revision_financial", financial_envelope_id: envelopeId } });
+      },
+    },
+    { tenderId, commandId: "revision-financial-001", envelope: "revision_financial", bidId, file: new Blob(["synthetic sealed data"]) },
+  );
+  assert.deepEqual(result, { status: "uploaded", draftId: bidId, financialEnvelopeId: envelopeId, envelope: "revision_financial" });
+
+  const foreignResult = await uploadSealedTenderBidEvidence(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestUploadSealedBidEvidence: async () => projectsResponse(201, {
+        data: { draft_id: "00000000-0000-4000-8000-000000000221", envelope: "revision_financial", financial_envelope_id: envelopeId },
+      }),
+    },
+    { tenderId, commandId: "revision-financial-foreign", envelope: "revision_financial", bidId, file: new Blob(["synthetic sealed data"]) },
+  );
+  assert.deepEqual(foreignResult, { status: "unavailable" });
+});
+
+test("completion command forwarding is session-bound, strict, and preserves create versus replay status", async () => {
+  const contractId = "00000000-0000-4000-8000-000000000230";
+  const commandId = "00000000-0000-4000-8000-000000000231";
+  const calls = [];
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestContractCompletionCommand: async (token, input) => {
+      calls.push({ token, input });
+      return projectsResponse(201, { data: { contract_id: contractId, record_version: 2 } });
+    },
+  };
+  const input = { contractId, commandId, action: "configure", body: { expected_configuration_record_version: 0, defects_liability_duration_days: null, defect_closure_authority_role_id: null } };
+  assert.deepEqual(await submitContractCompletionCommand("opaque-session", dependencies, input), {
+    status: "created", data: { contract_id: contractId, record_version: 2 },
+  });
+  assert.equal(calls[0].token, "server-access-token");
+  assert.equal(calls[0].input.commandId, commandId);
+
+  assert.deepEqual(await submitContractCompletionCommand("opaque-session", {
+    ...dependencies,
+    requestContractCompletionCommand: async () => projectsResponse(200, { data: { contract_id: contractId, record_version: 2 } }),
+  }, input), { status: "replayed", data: { contract_id: contractId, record_version: 2 } });
+
+  assert.deepEqual(await submitContractCompletionCommand("opaque-session", dependencies, {
+    ...input, body: { ...input.body, actor_id: "caller-supplied" },
+  }), { status: "invalid" });
+  assert.equal(calls.length, 1);
 });

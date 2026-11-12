@@ -88,15 +88,31 @@ test("meeting-minutes dashboard localizes projected actions and reopens persiste
   assert.match(source, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(source, /lang=\{locale\}/);
   assert.match(source, /copy\[action\.state\]/);
+  assert.match(source, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
+  assert.match(source, /navigation\.markDirty\("site-meeting-minutes-draft"\)/);
+  assert.match(source, /navigation\.markDirty\(`site-meeting-action-\$\{action\.ref\.recordId\}`\)/);
+  assert.match(source, /navigation\.clearDirty\("site-meeting-minutes-draft"\)/);
+  assert.match(source, /navigation\.clearDirty\(`site-meeting-action-\$\{action\.ref\.recordId\}`\)/);
+  assert.match(source, /issueDraftLocked/);
+  assert.match(source, /issue-record:\$\{contractId\}/);
+  assert.match(source, /catch \{\s*setMessage\(copy\.issueInterrupted\);\s*\} finally \{\s*setBusy\(false\);/);
+  assert.match(source, /catch \{\s*setMessage\(copy\.evidenceFailed\);\s*\} finally \{\s*setBusy\(false\);/);
+  assert.match(source, /catch \{\s*setMessage\(copy\.completionFailed\);\s*\} finally \{\s*setBusy\(false\);/);
   const copyKeys = [
     "title",
     "description",
+    "unsavedChanges",
+    "leaveUnsavedConfirm",
     "meetingType",
     "meetingDate",
     "attendees",
     "agenda",
+    "decisionActionsSummary",
+    "decisionActionsDescription",
     "decisions",
     "actions",
+    "filesSignaturesSummary",
+    "filesSignaturesDescription",
     "issuedFiles",
     "requiredSignatures",
     "followUp",
@@ -108,20 +124,25 @@ test("meeting-minutes dashboard localizes projected actions and reopens persiste
     "followUpIssued",
     "issueForbidden",
     "issueFailed",
+    "issueInterrupted",
     "recordUnavailable",
     "recordLoadFailed",
     "historyTitle",
     "historyDescription",
+    "historyLoading",
     "historyEmpty",
-    "historyItem",
+    "historyUnavailable",
+    "historyLoadFailed",
+    "issuedAtLabel",
     "recordTitle",
-    "recordItem",
     "recordDecisions",
     "actionStatus",
-    "actionDetails",
+    "actionOwnerLabel",
+    "actionDueLabel",
     "open",
     "completed",
-    "completionDetails",
+    "completionDateLabel",
+    "completionEvidenceCount",
     "uploadEvidence",
     "recordCompletion",
     "evidenceRecorded",
@@ -141,6 +162,10 @@ test("meeting-minutes dashboard localizes projected actions and reopens persiste
   }
   assert.match(source, /historyPath/);
   assert.match(source, /loadHistory/);
+  assert.match(source, /historyStatus === "loading"/);
+  assert.match(source, /historyStatus === "inaccessible"/);
+  assert.match(source, /historyStatus === "unavailable"/);
+  assert.match(source, /response\.status === 401 \|\| response\.status === 403 \|\| response\.status === 404/);
   assert.match(source, /meetingMinutesId=/);
   assert.match(source, /completionEvidenceFileVersionIds/);
   assert.match(source, /SiteEvidencePreview/);

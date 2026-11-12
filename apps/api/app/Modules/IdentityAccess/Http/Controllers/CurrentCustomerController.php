@@ -26,6 +26,7 @@ final class CurrentCustomerController extends Controller
                 'id' => $customerAccount->id,
                 'label' => $customerAccount->label,
                 'company_id' => $customerAccount->company_id,
+                'company_types' => $customerAccount->company->company_types,
                 'record_version' => $customerAccount->record_version,
             ],
             'meta' => $this->metadata($customerAccount),

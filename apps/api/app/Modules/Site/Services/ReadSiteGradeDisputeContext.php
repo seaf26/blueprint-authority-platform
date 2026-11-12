@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
+use Illuminate\Support\Facades\DB;
 
 /** Returns only the exact Contractor-owned facts needed to submit a Grade C/D dispute. */
 final readonly class ReadSiteGradeDisputeContext
@@ -35,19 +36,31 @@ final readonly class ReadSiteGradeDisputeContext
         if ($account === null || $inspection === null || $contract === null || $contract->projectId !== $projectId
             || $inspection->project_id !== $projectId || $inspection->contract_id !== $contractId
             || $contract->state !== 'Active' || $contract->siteActivation !== 'Available'
-            || (int) $inspection->contract_business_version !== $contract->businessVersion
-            || $account->company_id !== $contract->awardedCompanyId
-            || ! $this->access->allows(new ScopedAccessRequest(
+            || (int) $inspection->contract_business_version !== $contract->businessVersion) {
+            return ['status' => 'inaccessible'];
+        }
+
+        $scope = ScopedGrantScope::contract($projectId, $contractId);
+        $canSubmit = $account->company_id === $contract->awardedCompanyId && $this->access->allows(new ScopedAccessRequest(
                 $account->id,
                 'site.ir.dispute',
-                ScopedGrantScope::contract($projectId, $contractId),
+                $scope,
                 AppointmentRequirement::None,
                 now(),
                 self::ROLES,
                 phase: 'Execution',
                 discipline: $inspection->discipline,
                 recordState: $inspection->state,
-            ))) {
+            ));
+        $canReview = $this->contracts->activeExecutionAppointmentId($account->company_id, $projectId, $contractId, now()) !== null
+            && $this->access->allows(new ScopedAccessRequest($account->id, 'site.ir.dispute.review', $scope, AppointmentRequirement::Execution, now(), ['execution-resident-engineer'], phase: 'Execution', discipline: $inspection->discipline, recordState: $inspection->state));
+        $canEscalate = $account->company_id === $contract->awardedCompanyId
+            && $this->access->allows(new ScopedAccessRequest($account->id, 'site.ir.dispute.escalate', $scope, AppointmentRequirement::None, now(), ['contractor-site-manager'], phase: 'Execution', discipline: $inspection->discipline, recordState: $inspection->state));
+        $canFinalize = $account->company_id === $contract->ownerCompanyId
+            && $this->access->allows(new ScopedAccessRequest($account->id, 'site.ir.dispute.finalize', $scope, AppointmentRequirement::None, now(), ['owner-ceo'], phase: 'Execution', discipline: $inspection->discipline, recordState: $inspection->state));
+        $canRelease = $account->company_id === $contract->ownerCompanyId
+            && $this->access->allows(new ScopedAccessRequest($account->id, 'site.ir.dispute.release', $scope, AppointmentRequirement::None, now(), ['owner-ceo'], phase: 'Execution', discipline: $inspection->discipline, recordState: $inspection->state));
+        if (! ($canSubmit || $canReview || $canEscalate || $canFinalize || $canRelease)) {
             return ['status' => 'inaccessible'];
         }
 
@@ -57,9 +70,19 @@ final readonly class ReadSiteGradeDisputeContext
             return ['status' => 'inaccessible'];
         }
 
+        $dispute = DB::table('site_grade_disputes')->where('inspection_request_id', $inspection->id)->orderByDesc('created_at')->first();
+        $children = $canRelease ? DB::table('site_inspection_requests')->where('predecessor_inspection_request_id', $inspection->id)
+            ->orderBy('created_at')->get(['id', 'business_version', 'state'])->map(static fn (object $child): array => [
+                'ref' => ['recordType' => 'inspection-request', 'recordId' => $child->id, 'businessVersion' => (int) $child->business_version],
+                'state' => $child->state,
+            ])->all() : [];
+
         return ['status' => 'ready', 'context' => [
             'ref' => $this->ref('inspection-request', $inspection->id, (int) $inspection->business_version),
             'scope' => ['projectId' => $projectId, 'contractId' => $contractId],
+            'disputeRef' => $dispute === null ? null : $this->ref('grade-dispute', $dispute->id, (int) $dispute->business_version),
+            'allowedActions' => ['submit' => $canSubmit, 'review' => $canReview, 'escalate' => $canEscalate, 'decide' => $canFinalize, 'release' => $canRelease],
+            'dependentInspections' => $children,
             'discipline' => $inspection->discipline,
             'state' => $inspection->state,
             'decision' => [

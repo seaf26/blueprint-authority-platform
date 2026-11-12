@@ -7,6 +7,7 @@ use App\Modules\Design\Providers\DesignServiceProvider;
 use App\Modules\Foundation\Providers\FoundationServiceProvider;
 use App\Modules\IdentityAccess\Providers\IdentityAccessServiceProvider;
 use App\Modules\Payments\Providers\PaymentsServiceProvider;
+use App\Modules\Penalties\Providers\PenaltiesServiceProvider;
 use App\Modules\Projects\Providers\ProjectsServiceProvider;
 use App\Modules\Site\Providers\SiteServiceProvider;
 use App\Modules\Tender\Providers\TenderServiceProvider;
@@ -24,4 +25,5 @@ return [
     CompanySubscriptionsServiceProvider::class,
     SiteServiceProvider::class,
     PaymentsServiceProvider::class,
+    PenaltiesServiceProvider::class,
 ];

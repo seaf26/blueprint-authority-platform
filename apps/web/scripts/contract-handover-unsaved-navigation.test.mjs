@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+test("Contract handover create, revision, and attachment drafts use the shared navigation guard", () => {
+  const panel = read("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/handover/site-handover-panel.tsx");
+  const locale = read("../src/lib/i18n/dashboard-locale.ts");
+
+  assert.match(panel, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
+  assert.match(panel, /markDirty\("handover:create"\)/);
+  assert.match(panel, /clearDirty\("handover:create"\)/);
+  assert.match(panel, /markDirty\("handover:revision"\)/);
+  assert.match(panel, /clearDirty\("handover:revision"\)/);
+  assert.match(panel, /markDirty\("handover:attachment"\)/);
+  assert.match(panel, /clearDirty\("handover:attachment"\)/);
+  assert.match(panel, /role="status">\{copy\.unsavedStatus\}/);
+  assert.match(panel, /revisionCommandId\.current = ""/);
+  assert.match(locale, /Leave this page and discard the unsubmitted handover, revision, or evidence upload\?/);
+  assert.match(locale, /هل تريد مغادرة الصفحة والتخلص من محضر التسليم أو المراجعة أو رفع المستند غير المرسل؟/);
+});
+
+test("Contract handover drafts clear only after a confirmed matching server result", () => {
+  const panel = read("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/handover/site-handover-panel.tsx");
+  const create = panel.slice(panel.indexOf("async function create("), panel.indexOf("async function uploadAttachment("));
+  const upload = panel.slice(panel.indexOf("async function uploadAttachment("), panel.indexOf("async function revise("));
+  const revise = panel.slice(panel.indexOf("async function revise("), panel.indexOf("let signoffContent"));
+
+  assert.ok(create.indexOf('body?.status !== "created"') < create.indexOf('clearDirty("handover:create")'));
+  assert.ok(upload.indexOf('body?.status !== "uploaded"') < upload.indexOf('clearDirty("handover:attachment")'));
+  assert.ok(revise.indexOf('body?.status !== "revised"') < revise.indexOf('clearDirty("handover:revision")'));
+  assert.match(create, /createCommandId\.current = ""/);
+  assert.match(upload, /attachmentCommandId\.current = ""/);
+  assert.match(revise, /revisionCommandId\.current = ""/);
+});

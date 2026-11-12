@@ -62,7 +62,7 @@ function mappedIdentity(data, principalId) {
     !versioned(mapping.version) || !versioned(company.version) ||
     !Array.isArray(authorityAccount.companyIds) || !authorityAccount.companyIds.includes(mapping.authorityCompanyId) ||
     byId(source.companies, mapping.publicCompanyId)?.status !== "active") return null;
-  return { mapping, companyMapping: company, publicUser, authorityAccount, source };
+  return { mapping, companyMapping: company, publicUser, publicCompany: byId(source.companies, mapping.publicCompanyId), authorityAccount, source };
 }
 
 // Evidence arrives from a trusted adapter.  The public caller can select only an
@@ -142,7 +142,7 @@ export function deriveCurrentUserResponse(data, evidenceId) {
   if (identity) {
     currentUser.authority = { principalKind: "customer-user", principalId: evidence.principalId, snapshotId: identity.mapping.readSnapshotId, authenticationState: "valid" };
     currentUser.sourceScenarioIds = [identity.mapping.readScenarioId];
-    currentUser.response.body.data = { id: identity.publicUser.id, label: identity.publicUser.label, company_id: identity.publicUser.companyId, record_version: identity.publicUser.recordVersion };
+    currentUser.response.body.data = { id: identity.publicUser.id, label: identity.publicUser.label, company_id: identity.publicUser.companyId, company_types: identity.publicCompany.companyTypes, record_version: identity.publicUser.recordVersion };
   } else {
     if (authenticationState === "valid") authenticationState = "invalid";
     const unauthenticated = byId(apiFixture.cases, "API-ME-UNAUTHENTICATED");

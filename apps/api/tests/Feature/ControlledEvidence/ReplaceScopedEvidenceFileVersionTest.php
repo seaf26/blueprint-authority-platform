@@ -8,7 +8,8 @@ use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\ControlledEvidence\Services\ReplaceScopedEvidenceFileVersion;
 use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -19,7 +20,7 @@ use Tests\TestCase;
 
 final class ReplaceScopedEvidenceFileVersionTest extends TestCase
 {
-    use DatabaseMigrations;
+    use RefreshDatabase;
 
     public function test_replacement_appends_a_distinct_exact_version_and_preserves_the_original_pin(): void
     {
@@ -179,6 +180,12 @@ final class ReplaceScopedEvidenceFileVersionTest extends TestCase
     {
         $originalId = '19000000-0000-4000-8000-000000000014';
         $this->insertOriginal($originalId);
+        // The forked workers need to observe the exact original record created above.
+        // Mark the shared schema stale so the next test starts from a fresh migration.
+        if (DB::connection()->transactionLevel() > 0) {
+            DB::connection()->commit();
+            RefreshDatabaseState::$migrated = false;
+        }
         $storagePath = sys_get_temp_dir().'/controlled-replacement-race-'.bin2hex(random_bytes(8));
         mkdir($storagePath, 0700, true);
         $workers = [];

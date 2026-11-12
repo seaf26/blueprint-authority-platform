@@ -1,0 +1,146 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDateTime } from "@/lib/i18n/project-date";
+import type { ContractorIpcClaimHistoryItem } from "@/server/auth/dashboard-data.mjs";
+
+type Response = { status: string; items?: ContractorIpcClaimHistoryItem[]; hasNext?: boolean };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { contractId: string; locale: DashboardLocale; timeZone: string }) {
+  const copy = dashboardMessages[locale].workspace.payments.claimHistory;
+  const [state, setState] = useState<"loading" | "ready" | "hidden" | "unavailable">("loading");
+  const [items, setItems] = useState<ContractorIpcClaimHistoryItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [hasNext, setHasNext] = useState(false);
+
+  const refresh = useCallback(async (requestedPage: number, alive?: () => boolean) => {
+    setState("loading");
+    try {
+      const response = await fetch(
+        `/api/contracts/${encodeURIComponent(contractId)}/payment-ipc-claims/contractor-history?page=${requestedPage}`,
+        { cache: "no-store" },
+      );
+      const body = (await response.json().catch(() => null)) as Response | null;
+      if (alive && !alive()) return;
+      if (response.status === 401 || response.status === 403 || response.status === 404) return setState("hidden");
+      if (!response.ok || !Array.isArray(body?.items)) return setState("unavailable");
+      setItems(body.items);
+      setHasNext(body.hasNext === true);
+      setState("ready");
+    } catch {
+      if (!alive || alive()) setState("unavailable");
+    }
+  }, [contractId]);
+
+  useEffect(() => {
+    let alive = true;
+    if (!UUID.test(contractId)) {
+      setState("hidden");
+      return;
+    }
+    void refresh(page, () => alive);
+    const onClaimChange = () => {
+      if (page === 1) void refresh(1, () => alive);
+      else setPage(1);
+    };
+    window.addEventListener("payment-ipc-claim-history:refresh", onClaimChange);
+    return () => {
+      alive = false;
+      window.removeEventListener("payment-ipc-claim-history:refresh", onClaimChange);
+    };
+  }, [contractId, page, refresh]);
+
+  const direction = locale === "ar" ? "rtl" : "ltr";
+  if (state === "hidden") return <p lang={locale} dir={direction} role="status">{copy.inaccessible}</p>;
+  if (state === "loading") return <p lang={locale} dir={direction} role="status">{copy.loading}</p>;
+  if (state === "unavailable") return <p lang={locale} dir={direction} role="status">{copy.unavailable}</p>;
+  if (items.length === 0) {
+    return (
+      <div className="flex flex-col gap-3" lang={locale} dir={direction}>
+        <Card><CardContent className="pt-6 text-sm">{copy.empty}</CardContent></Card>
+        <nav aria-label={copy.title} className="flex items-center gap-2">
+          <Button type="button" variant="outline" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>
+            {copy.previous}
+          </Button>
+        </nav>
+      </div>
+    );
+  }
+
+  const formatDate = (value: string) => formatProjectDateTime(value, locale, timeZone);
+  const stageCopy = (stage: ContractorIpcClaimHistoryItem["stage"]) => ({
+    submitted: copy.submitted,
+    "qs-certified": copy.qsCertified,
+    "returned-to-qs": copy.returnedToQs,
+    "re-certified": copy.reCertified,
+    "owner-instructed": copy.ownerInstructed,
+  })[stage];
+
+  return (
+    <section lang={locale} dir={direction} aria-labelledby="contractor-ipc-claim-history-title" className="flex flex-col gap-4">
+      <div>
+        <h2 id="contractor-ipc-claim-history-title" className="text-xl font-semibold tracking-tight">{copy.title}</h2>
+        <p className="text-muted-foreground text-sm">{copy.description}</p>
+      </div>
+      <p className="text-muted-foreground text-xs">{copy.latest} · {copy.page.replace("{page}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(page))}</p>
+      {items.map((item) => (
+        <Card key={item.claimRef.recordId}>
+          <CardHeader>
+            <CardTitle className="flex flex-wrap items-center justify-between gap-3 text-base">
+              <span>{copy.claim} <bdi dir="ltr">{item.claimRef.recordId.slice(0, 8)}</bdi></span>
+              <Badge variant="secondary">{stageCopy(item.stage)}</Badge>
+            </CardTitle>
+            <CardDescription>
+              {copy.contractVersion} <bdi dir="ltr">{item.contractBusinessVersion}</bdi> · {copy.submittedQuantity} <bdi dir="auto">{item.submittedQuantity}</bdi>
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <p>{copy.submitted}: <time dateTime={item.submittedAt}>{formatDate(item.submittedAt)}</time></p>
+            {item.qsDecision ? (
+              <div className="space-y-2">
+                <p>{copy.qsCertified}: <time dateTime={item.qsDecision.decidedAt}>{formatDate(item.qsDecision.decidedAt)}</time> · {copy.certifiedQuantity} <bdi dir="ltr">{item.qsDecision.certifiedQuantity}</bdi></p>
+                {item.qsDecision.lines.length > 0 ? (
+                  <div className="rounded-md border p-3">
+                    <h3 className="mb-2 font-medium">{copy.lineDecisions}</h3>
+                    <ul className="space-y-3">
+                      {item.qsDecision.lines.map((line) => (
+                        <li key={line.claimLineId} className="border-t pt-2 first:border-0 first:pt-0">
+                          <p>{copy.claimedLineQuantity}: <bdi dir="ltr">{line.claimedQuantity} {line.unit}</bdi> · {copy.certifiedLineQuantity}: <bdi dir="ltr">{line.certifiedQuantity} {line.unit}</bdi></p>
+                          {line.measuredQuantity !== null ? <p>{copy.measuredLineQuantity}: <bdi dir="ltr">{line.measuredQuantity} {line.unit}</bdi></p> : null}
+                          {line.reductionReason ? <p className="text-muted-foreground whitespace-pre-wrap" dir="auto">{copy.reductionReason}: {line.reductionReason}</p> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+            {item.reCertification ? <p>{copy.reCertified}: <time dateTime={item.reCertification.certifiedAt}>{formatDate(item.reCertification.certifiedAt)}</time></p> : null}
+            {item.reReturn ? <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3">
+              <p>{copy.returnedToQs}: <time dateTime={item.reReturn.returnedAt}>{formatDate(item.reReturn.returnedAt)}</time></p>
+              <p dir="auto" className="mt-1 whitespace-pre-wrap">{item.reReturn.comments}</p>
+            </div> : null}
+            {item.revisionOf ? <p>{copy.revisionOf}: <bdi dir="ltr">{item.revisionOf.recordId.slice(0, 8)}</bdi> · {copy.version} <bdi dir="ltr">{item.revisionOf.businessVersion}</bdi></p> : null}
+            {item.supersededBy ? <p>{copy.correctedBy}: <bdi dir="ltr">{item.supersededBy.recordId.slice(0, 8)}</bdi> · {copy.version} <bdi dir="ltr">{item.supersededBy.businessVersion}</bdi></p> : null}
+            {item.stage === "returned-to-qs" && !item.supersededBy ? <Button type="button" variant="outline" onClick={() => window.dispatchEvent(new CustomEvent("payment-ipc-claim-revision:select", { detail: { claimId: item.claimRef.recordId, businessVersion: item.claimRef.businessVersion } }))}>{copy.prepareCorrection}</Button> : null}
+            {item.ownerInstruction ? <p>{copy.ownerInstructed}: <time dateTime={item.ownerInstruction.issuedAt}>{formatDate(item.ownerInstruction.issuedAt)}</time></p> : null}
+          </CardContent>
+        </Card>
+      ))}
+      <nav aria-label={copy.title} className="flex items-center gap-2">
+        <Button type="button" variant="outline" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>
+          {copy.previous}
+        </Button>
+        <Button type="button" variant="outline" disabled={!hasNext} onClick={() => setPage((current) => current + 1)}>
+          {copy.next}
+        </Button>
+      </nav>
+    </section>
+  );
+}

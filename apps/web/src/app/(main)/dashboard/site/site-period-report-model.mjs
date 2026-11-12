@@ -23,6 +23,7 @@ export function deriveSitePeriodReport(data, startDate, endDate) {
       inspections: [],
       actions: [],
       drawings: [],
+      ncrs: [],
       rfis: [],
       supportingFiles: [],
     };
@@ -33,9 +34,6 @@ export function deriveSitePeriodReport(data, startDate, endDate) {
   const completedActivities = progressReports.flatMap((report) => textList(report.content?.completedActivities));
   const issues = [
     ...progressReports.flatMap((report) => [...textList(report.content?.issues), ...textList(report.content?.delays)]),
-    ...values(data.ncrs)
-      .filter((item) => inWindow(item, ["issuedAt"], startDate, endDate))
-      .map((item) => item.description),
     ...values(data.routingRfis)
       .filter((item) => inWindow(item, ["submittedAt"], startDate, endDate))
       .map((item) => item.subject),
@@ -47,13 +45,16 @@ export function deriveSitePeriodReport(data, startDate, endDate) {
     inWindow(item, ["submitted_at", "due_at"], startDate, endDate),
   );
   const actions = values(data.meetingDetails).flatMap((meeting) =>
-    (Array.isArray(meeting.openActions) ? meeting.openActions : [])
+    (Array.isArray(meeting.actions) ? meeting.actions : [])
       .filter(
-        (action) => inRange(action.dueDate, startDate, endDate) || inRange(meeting.meetingDate, startDate, endDate),
+        (action) => inRange(action.dueDate, startDate, endDate) ||
+          inRange(action.completedAt, startDate, endDate) ||
+          inRange(meeting.meetingDate, startDate, endDate),
       )
       .map((action) => ({ ...action, meeting })),
   );
   const drawings = values(data.drawings).filter((item) => inWindow(item, ["submittedAt"], startDate, endDate));
+  const ncrs = values(data.ncrs).filter((item) => inWindow(item, ["issuedAt"], startDate, endDate));
   const rfis = [
     ...values(data.routingRfis)
       .filter((item) => inWindow(item, ["submittedAt"], startDate, endDate))
@@ -82,6 +83,7 @@ export function deriveSitePeriodReport(data, startDate, endDate) {
     inspections,
     actions,
     drawings,
+    ncrs,
     rfis,
     supportingFiles,
     unavailableSections,

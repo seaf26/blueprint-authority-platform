@@ -25,6 +25,27 @@ final class EloquentProjectDocumentRepository implements ProjectDocumentReposito
             ])->all();
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    public function findExactVersion(string $projectId, string $documentId, int $businessVersion, string $fileVersionId): ?array
+    {
+        $row = DB::table('project_documents as d')
+            ->join('project_document_versions as v', 'v.project_document_id', '=', 'd.id')
+            ->where('d.project_id', $projectId)
+            ->where('d.id', $documentId)
+            ->where('v.business_version', $businessVersion)
+            ->where('v.file_version_id', $fileVersionId)
+            ->first(['d.owner_company_id', 'd.project_id', 'v.business_version', 'v.file_version_id']);
+
+        return $row === null ? null : [
+            'owner_company_id' => $row->owner_company_id,
+            'project_id' => $row->project_id,
+            'business_version' => (int) $row->business_version,
+            'file_version_id' => $row->file_version_id,
+        ];
+    }
+
     public function findForUpdate(string $documentId, string $projectId): ?array
     {
         $row = DB::table('project_documents')->where('id', $documentId)->where('project_id', $projectId)->lockForUpdate()->first();
@@ -76,7 +97,7 @@ final class EloquentProjectDocumentRepository implements ProjectDocumentReposito
             ->join('controlled_file_versions as f', 'f.file_version_id', '=', 'v.file_version_id')
             ->where('d.project_id', $projectId)->whereIn('v.file_version_id', $fileVersionIds)
             ->whereColumn('v.business_version', 'd.current_version')
-            ->whereIn('d.document_kind', ['boq', 'conditions', 'specifications'])
+            ->whereIn('d.document_kind', ['boq', 'conditions', 'specifications', 'penaltyRules'])
             ->lockForUpdate()->get(['v.file_version_id', 'd.document_kind', 'd.id', 'v.business_version'])
             ->mapWithKeys(static fn (object $row): array => [$row->file_version_id => [
                 'file_version_id' => $row->file_version_id, 'kind' => $row->document_kind,

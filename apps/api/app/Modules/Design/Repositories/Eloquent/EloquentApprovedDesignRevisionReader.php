@@ -70,6 +70,13 @@ final readonly class EloquentApprovedDesignRevisionReader implements ApprovedDes
             || $ceoDecision === null) {
             return null;
         }
+        if (DB::table('design_comments')
+            ->where('drawing_id', $drawingId)
+            ->where('classification', 'major')
+            ->where('state', '!=', 'closed')
+            ->exists()) {
+            return null;
+        }
 
         $evidence = $this->fileVersions->findOriginalDesignRevisionVersion(
             $fileVersionId,

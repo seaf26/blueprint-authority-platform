@@ -6,9 +6,12 @@ use App\Models\User;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
+use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Tender\Services\ReviseSealedTenderBid;
+use App\Modules\Tender\Services\ReadIssuedTenderDocuments;
+use App\Modules\Tender\Services\SubmitSealedTenderBid;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +39,8 @@ final class TenderBidRevisionConcurrencyTest extends TestCase
     private const DRAFT = 'ac000000-0000-4000-8000-000000000008';
 
     private const TECHNICAL = 'ac000000-0000-4000-8000-000000000009';
+
+    private const REVISION_TECHNICAL = 'ac000000-0000-4000-8000-000000000012';
 
     private const ENVELOPE = 'ac000000-0000-4000-8000-000000000010';
 
@@ -102,6 +107,16 @@ final class TenderBidRevisionConcurrencyTest extends TestCase
             'owning_record_id' => self::DRAFT, 'owning_business_version' => 1, 'lifecycle' => 'original', 'replaces_file_version_id' => null,
             'source_design_evidence_ref' => null, 'correction' => null, 'evidence_kind' => null, 'expires_at' => now()->addYear()->toDateString(), 'created_at' => now(),
         ]);
+        DB::table('controlled_file_versions')->insert([
+            'id' => 'file:'.self::REVISION_TECHNICAL, 'file_version_id' => self::REVISION_TECHNICAL, 'file_id' => (string) Str::uuid(),
+            'filename' => 'synthetic-revision-technical.pdf', 'media_type' => 'application/pdf', 'uploader_actor_id' => self::ACCOUNT,
+            'uploader_company_id' => self::BIDDER, 'server_recorded_at' => now(), 'object_version_id' => 'synthetic-race-revision-version',
+            'checksum_sha256' => hash('sha256', self::REVISION_TECHNICAL), 'project_id' => self::PROJECT, 'scope_company_id' => self::BIDDER,
+            'scope_contract_id' => null, 'scope_tender_id' => self::TENDER, 'owning_record_type' => 'tender.bid',
+            'owning_record_id' => self::BID, 'owning_business_version' => 2, 'lifecycle' => 'original',
+            'replaces_file_version_id' => null, 'source_design_evidence_ref' => null, 'correction' => null,
+            'evidence_kind' => 'sealed-bid-revision-technical', 'expires_at' => null, 'created_at' => now(),
+        ]);
         DB::table('tender_bid_drafts')->insert([
             'id' => self::DRAFT, 'tender_package_id' => self::TENDER, 'project_id' => self::PROJECT, 'company_id' => self::BIDDER,
             'registration_id' => self::REGISTRATION, 'created_by_customer_account_id' => self::ACCOUNT, 'package_business_version' => 1,
@@ -117,9 +132,66 @@ final class TenderBidRevisionConcurrencyTest extends TestCase
 
     protected function tearDown(): void
     {
-        parent::tearDown();
-        // DatabaseMigrations rolls the schema back; let later RefreshDatabase tests re-migrate it.
-        RefreshDatabaseState::$migrated = false;
+        try {
+            parent::tearDown();
+        } finally {
+            // Keep later RefreshDatabase tests from trusting a schema when migration rollback failed.
+            RefreshDatabaseState::$migrated = false;
+        }
+    }
+
+    public function test_bid_revision_denies_if_login_account_is_lost_before_transactional_receipt_lookup(): void
+    {
+        $this->mock(CustomerAccountLoginIdentityRepository::class)
+            ->shouldReceive('findCustomerAccountIdForUser')
+            ->twice()
+            ->with((int) $this->bidder->getAuthIdentifier())
+            ->andReturn(self::ACCOUNT, null);
+
+        $result = app(ReviseSealedTenderBid::class)->execute($this->bidder, self::TENDER, [
+            'command_id' => 'revision-identity-loss-001',
+            'expected_concurrency_version' => 1,
+            'business_version' => 1,
+            'current_bid_id' => self::BID,
+            'current_bid_version' => 1,
+            'package_version' => 1,
+            'technical_file_version_id' => self::REVISION_TECHNICAL,
+            'financial_envelope_id' => self::ENVELOPE,
+        ]);
+
+        self::assertSame('denied', $result['status']);
+        self::assertDatabaseCount('tender_bid_revisions', 0);
+        self::assertDatabaseCount('tender_bid_revision_heads', 0);
+        self::assertDatabaseMissing('outbox_messages', ['aggregate_type' => 'tender.bid', 'aggregate_id' => self::BID]);
+    }
+
+    public function test_sealed_bid_submission_denies_if_login_account_is_lost_before_transactional_package_lookup(): void
+    {
+        $this->mock(ReadIssuedTenderDocuments::class)
+            ->shouldReceive('execute')
+            ->once()
+            ->with($this->bidder, self::TENDER)
+            ->andReturn(['status' => 'ready']);
+        $this->mock(CustomerAccountLoginIdentityRepository::class)
+            ->shouldReceive('findCustomerAccountIdForUser')
+            ->twice()
+            ->with((int) $this->bidder->getAuthIdentifier())
+            ->andReturn(self::ACCOUNT, null);
+
+        $result = app(SubmitSealedTenderBid::class)->execute($this->bidder, self::TENDER, [
+            'command_id' => 'sealed-bid-identity-loss-001',
+            'expected_concurrency_version' => 1,
+            'business_version' => 1,
+            'package_version' => 1,
+            'technical_file_version_id' => self::TECHNICAL,
+            'financial_envelope_id' => self::ENVELOPE,
+        ]);
+
+        self::assertSame('denied', $result['status']);
+        self::assertDatabaseCount('tender_bid_revisions', 0);
+        self::assertDatabaseCount('tender_bid_revision_heads', 0);
+        self::assertSame(0, DB::table('tender_sealed_bids')->where('command_id', 'sealed-bid-identity-loss-001')->count());
+        self::assertDatabaseMissing('outbox_messages', ['aggregate_type' => 'tender.bid', 'aggregate_id' => self::BID]);
     }
 
     public function test_two_mysql_revision_commands_serialize_and_only_one_advances_the_current_head(): void
@@ -149,7 +221,7 @@ final class TenderBidRevisionConcurrencyTest extends TestCase
                         $result = app(ReviseSealedTenderBid::class)->execute($user, self::TENDER, [
                             'command_id' => 'concurrent-revision-'.$index.'-'.$suffix,
                             'expected_concurrency_version' => 1, 'business_version' => 1, 'current_bid_id' => self::BID,
-                            'current_bid_version' => 1, 'package_version' => 1, 'technical_file_version_id' => self::TECHNICAL,
+                            'current_bid_version' => 1, 'package_version' => 1, 'technical_file_version_id' => self::REVISION_TECHNICAL,
                             'financial_envelope_id' => self::ENVELOPE,
                         ]);
                         file_put_contents($output, json_encode($result, JSON_THROW_ON_ERROR));
@@ -231,7 +303,7 @@ final class TenderBidRevisionConcurrencyTest extends TestCase
                         'current_bid_id' => self::BID,
                         'current_bid_version' => 1,
                         'package_version' => 1,
-                        'technical_file_version_id' => self::TECHNICAL,
+                        'technical_file_version_id' => self::REVISION_TECHNICAL,
                         'financial_envelope_id' => self::ENVELOPE,
                     ]);
                     file_put_contents($resultPath, json_encode($result, JSON_THROW_ON_ERROR));

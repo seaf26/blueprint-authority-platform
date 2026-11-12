@@ -8,8 +8,6 @@ use Carbon\CarbonImmutable;
 
 final readonly class CompanyMutationEntitlement
 {
-    private const GRACE_DAYS = 7;
-
     public function __construct(private CompanyMutationEntitlementRepository $subscriptions) {}
 
     public function forCompany(string $companyId, ?CarbonImmutable $at = null): CompanyMutationEntitlementResult
@@ -32,7 +30,8 @@ final readonly class CompanyMutationEntitlement
             return new CompanyMutationEntitlementResult('active', true, $subscription['plan_version_id'], $endsAt);
         }
 
-        if ($now->lt($endsAt->addDays(self::GRACE_DAYS))) {
+        $graceDays = filter_var(config('company-subscriptions.grace_days'), FILTER_VALIDATE_INT);
+        if (is_int($graceDays) && $graceDays > 0 && $now->lt($endsAt->addDays($graceDays))) {
             return new CompanyMutationEntitlementResult('grace', true, $subscription['plan_version_id'], $endsAt);
         }
 

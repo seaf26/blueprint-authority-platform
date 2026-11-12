@@ -4,7 +4,37 @@ import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { type dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import type { IssuedTenderDocumentPackage } from "@/server/auth/dashboard-data.mjs";
+
+import { TenderIssuedFilePreview } from "./private-file-preview";
+
+type IssuedDocumentsCopy = {
+  [Key in keyof (typeof dashboardMessages)["en"]["issuedDocuments"]]: string;
+};
+
+type AcknowledgementErrorCopy = Pick<
+  IssuedDocumentsCopy,
+  | "refreshSession"
+  | "acknowledgementDenied"
+  | "acknowledgementUnavailable"
+  | "acknowledgementConflict"
+  | "acknowledgementFailed"
+  | "acknowledgementInvalid"
+  | "acknowledgementUnconfirmed"
+>;
+
+export function acknowledgementErrorForStatus(status: number, copy: AcknowledgementErrorCopy): string {
+  if (status === 401) return copy.refreshSession;
+  if (status === 403) return copy.acknowledgementDenied;
+  if (status === 404) return copy.acknowledgementUnavailable;
+  if (status === 409) return copy.acknowledgementConflict;
+  if (status === 422) return copy.acknowledgementInvalid;
+  if (status >= 500) return copy.acknowledgementUnconfirmed;
+  return copy.acknowledgementFailed;
+}
 
 function csrfToken(): string | null {
   if (typeof document === "undefined") return null;
@@ -12,169 +42,228 @@ function csrfToken(): string | null {
     .split(";")
     .map((item) => item.trim())
     .find((item) => item.startsWith("ba_csrf="));
-  return cookie ? decodeURIComponent(cookie.slice("ba_csrf=".length)) : null;
+  if (!cookie) return null;
+  try { return decodeURIComponent(cookie.slice("ba_csrf=".length)); } catch { return null; }
 }
 
 export function TenderDocumentActions({
   tenderId,
   packageData,
+  packageNumber,
+  copy,
+  locale,
 }: {
   tenderId: string;
   packageData: IssuedTenderDocumentPackage;
+  packageNumber: string | null;
+  copy: IssuedDocumentsCopy;
+  locale: DashboardLocale;
 }) {
-  const command = useRef<string | null>(null);
+  const command = useRef<{ fingerprint: string; id: string } | null>(null);
+  const clarificationDraftKey = `tender:clarification:${tenderId}`;
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.clarificationLeaveConfirm);
+  const acknowledgementCommands = useRef(new Map<number, string>());
   const [pending, setPending] = useState(false);
+  const [uncertainClarification, setUncertainClarification] = useState(false);
   const [message, setMessage] = useState("");
 
   async function ask(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setMessage("");
     const form = event.currentTarget;
     const csrf = csrfToken();
     if (!csrf) {
-      setMessage("Refresh this page to restore the secure session.");
+      setMessage(copy.refreshSession);
       return;
     }
     const data = new FormData(event.currentTarget);
     const fileVersionId = data.get("source-file-version-id");
     const question = data.get("question-text");
     if (typeof fileVersionId !== "string" || typeof question !== "string" || !question.trim()) return;
-    command.current ??= crypto.randomUUID();
+    const payload = {
+      expected_concurrency_version: packageData.packageRecordVersion,
+      business_version: packageData.packageBusinessVersion,
+      source_file_version_id: fileVersionId,
+      question_text: question.trim(),
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (command.current?.fingerprint !== fingerprint) command.current = { fingerprint, id: crypto.randomUUID() };
+    const attempt = command.current!;
     setPending(true);
     try {
       const response = await fetch(`/api/tenders/${encodeURIComponent(tenderId)}/clarifications`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Idempotency-Key": command.current },
-        body: JSON.stringify({
-          expected_concurrency_version: 1,
-          business_version: packageData.packageBusinessVersion,
-          source_file_version_id: fileVersionId,
-          question_text: question.trim(),
-        }),
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Idempotency-Key": attempt.id },
+        body: JSON.stringify(payload),
       });
       const body = await response.json();
       if (response.status === 201 && typeof body.clarificationId === "string") {
         command.current = null;
         form.reset();
-        setMessage(
-          `Question recorded (${body.clarificationId}). It is visible to your account and the appointed Project Director.`,
-        );
+        clearDirty(clarificationDraftKey);
+        setMessage(interpolate(copy.clarificationRecorded, { id: body.clarificationId }));
       } else {
         if ([403, 404, 409, 422].includes(response.status)) command.current = null;
-        if (response.status === 403) setMessage("Your current account cannot submit a clarification.");
-        else if (response.status === 422)
-          setMessage("The clarification window may be closed, or the request needs correction.");
-        else setMessage("The clarification could not be submitted. Refresh and try again.");
+        else if (response.status >= 500 || response.ok) setUncertainClarification(true);
+        if (response.status === 403) setMessage(copy.clarificationDenied);
+        else if (response.status === 422) setMessage(copy.clarificationClosed);
+        else setMessage(copy.clarificationFailed);
       }
     } catch {
-      setMessage("The request could not reach the server. Retry with the same details.");
+      setUncertainClarification(true);
+      setMessage(copy.clarificationUnavailable);
     } finally {
       setPending(false);
     }
   }
 
   async function acknowledge(number: number, addendumVersion: number) {
+    setMessage("");
     const csrf = csrfToken();
     if (!csrf) {
-      setMessage("Refresh this page to restore the secure session.");
+      setMessage(copy.refreshSession);
       return;
     }
+    const commandId = acknowledgementCommands.current.get(number) ?? crypto.randomUUID();
+    acknowledgementCommands.current.set(number, commandId);
     setPending(true);
     try {
       const response = await fetch(`/api/tenders/${encodeURIComponent(tenderId)}/addenda/${number}/acknowledge`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Idempotency-Key": crypto.randomUUID() },
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Idempotency-Key": commandId },
         body: JSON.stringify({
-          expected_concurrency_version: 1,
+          expected_concurrency_version: packageData.packageRecordVersion,
           business_version: packageData.packageBusinessVersion,
           addendum_version: addendumVersion,
         }),
       });
-      if (response.status === 202) {
+      if (response.status === 202 || response.status === 200) {
+        acknowledgementCommands.current.delete(number);
         window.location.reload();
         return;
       }
-      if (response.status === 403)
-        setMessage("Your current qualified Estimator role cannot acknowledge this addendum.");
-      else if (response.status === 409) setMessage("This addendum is already acknowledged or has changed.");
-      else setMessage("The acknowledgement could not be recorded.");
+      if ([401, 403, 404, 409, 422].includes(response.status)) acknowledgementCommands.current.delete(number);
+      setMessage(acknowledgementErrorForStatus(response.status, copy));
     } catch {
-      setMessage("The request could not reach the server. Refresh to check the current acknowledgement status.");
+      setMessage(copy.acknowledgementUnconfirmed);
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+      {packageNumber ? (
+        <p className="text-sm font-medium">{interpolate(copy.packageNumber, { number: packageNumber })}</p>
+      ) : null}
       {packageData.addenda.length ? (
         <Card>
           <CardHeader>
-            <CardTitle>Issued addenda</CardTitle>
-            <CardDescription>
-              Review each exact replacement file. Your company must acknowledge every addendum before submitting a bid.
-            </CardDescription>
+            <CardTitle>{copy.addendaTitle}</CardTitle>
+            <CardDescription>{copy.addendaDescription}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {packageData.addenda.map((addendum) => (
-              <div
-                key={addendum.number}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
-              >
-                <div className="text-sm">
-                  <p className="font-medium">
-                    Addendum {addendum.number} · version {addendum.businessVersion}
-                  </p>
-                  <p className="text-muted-foreground">
-                    {addendum.changedFileVersionIds.length} exact changed file versions
-                  </p>
+              <div key={addendum.number} className="space-y-3 rounded-md border p-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                  <div>
+                    <p className="font-medium">
+                      {interpolate(copy.addendumVersion, {
+                        number: addendum.number,
+                        version: addendum.businessVersion,
+                      })}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {interpolate(copy.changedFileCount, { count: addendum.changedFileVersionIds.length })}
+                    </p>
+                    {addendum.supersedesNumber !== undefined ? (
+                      <p className="text-muted-foreground text-xs">
+                        {copy.supersedesAddendum.split("{number}")[0]}
+                        <bdi dir="ltr">{new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(addendum.supersedesNumber)}</bdi>
+                        {copy.supersedesAddendum.split("{number}")[1]}
+                      </p>
+                    ) : null}
+                  </div>
+                  {addendum.acknowledged ? (
+                    <span className="font-medium">{copy.acknowledged}</span>
+                  ) : (
+                    <Button
+                      size="sm"
+                      disabled={pending}
+                      onClick={() => acknowledge(addendum.number, addendum.businessVersion)}
+                    >
+                      {copy.acknowledge}
+                    </Button>
+                  )}
                 </div>
-                {addendum.acknowledged ? (
-                  <span className="text-sm font-medium">Acknowledged</span>
-                ) : (
-                  <Button
-                    size="sm"
-                    disabled={pending}
-                    onClick={() => acknowledge(addendum.number, addendum.businessVersion)}
-                  >
-                    Acknowledge
-                  </Button>
-                )}
+                <ul className="space-y-2">
+                  {addendum.changedFileVersionIds.map((fileVersionId, index) => (
+                    <li
+                      key={fileVersionId}
+                      className="bg-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-md p-3"
+                    >
+                      <div className="min-w-0 space-y-1 text-sm">
+                        <p className="font-medium">{interpolate(copy.replacementFile, { number: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1) })}</p>
+                        <details className="text-muted-foreground text-xs">
+                          <summary className="w-fit cursor-pointer">{copy.fileReference}</summary>
+                          <code className="mt-1 block break-all" dir="ltr">{interpolate(copy.versionId, { id: fileVersionId })}</code>
+                        </details>
+                      </div>
+                      <TenderIssuedFilePreview
+                        copy={copy}
+                        fileLabel={interpolate(copy.replacementFile, { number: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1) })}
+                        fileVersionId={fileVersionId}
+                        locale={locale}
+                        tenderId={tenderId}
+                      />
+                    </li>
+                  ))}
+                </ul>
               </div>
             ))}
           </CardContent>
         </Card>
       ) : null}
+      {message ? (
+        <p role="status" className="text-muted-foreground text-sm">
+          {message}
+        </p>
+      ) : null}
       <Card>
         <CardHeader>
-          <CardTitle>Ask about an issued document</CardTitle>
-          <CardDescription>
-            Questions refer to one exact file version. Questions and answers stay with your company and the appointed
-            Project Director until an Owner publishes a numbered addendum.
-          </CardDescription>
+          <CardTitle>{copy.clarificationTitle}</CardTitle>
+          <CardDescription>{copy.clarificationDescription}</CardDescription>
         </CardHeader>
         <CardContent>
-          <form className="grid gap-3" onSubmit={ask}>
+          <form className="grid gap-3" onChange={() => markDirty(clarificationDraftKey)} onSubmit={ask}>
+            {hasUnsavedChanges ? <p role="status" className="text-muted-foreground text-sm">{copy.clarificationUnsavedStatus}</p> : null}
+            {uncertainClarification ? <p role="alert" className="text-destructive text-sm">{copy.clarificationUnconfirmed}</p> : null}
+            <fieldset disabled={pending || uncertainClarification} className="contents">
             <label className="grid gap-2 text-sm font-medium" htmlFor="source-file-version-id">
-              Document version
+              {copy.documentVersion}
               <select
                 id="source-file-version-id"
                 name="source-file-version-id"
                 required
                 className="border-input bg-background h-9 rounded-lg border px-3 text-sm"
               >
-                <option value="">Choose an issued document</option>
-                {packageData.documents.map((document) => (
+                <option value="">{copy.chooseDocument}</option>
+                {packageData.documents.map((document, index) => (
                   <option key={document.fileVersionId} value={document.fileVersionId}>
-                    {document.kind} · {document.fileVersionId}
+                    {interpolate(copy.documentOption, {
+                      kind: copy[document.kind as keyof typeof copy] ?? document.kind,
+                      number: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1),
+                    })}
                   </option>
                 ))}
               </select>
             </label>
             <label className="grid gap-2 text-sm font-medium" htmlFor="question-text">
-              Your question
+              {copy.yourQuestion}
               <textarea
                 id="question-text"
                 name="question-text"
+                dir="auto"
                 required
                 maxLength={10000}
                 rows={3}
@@ -182,15 +271,11 @@ export function TenderDocumentActions({
               />
             </label>
             <div>
-              <Button type="submit" disabled={pending}>
-                {pending ? "Submitting…" : "Submit clarification"}
+              <Button type="submit" disabled={pending || uncertainClarification}>
+                {pending ? copy.submittingClarification : copy.submitClarification}
               </Button>
             </div>
-            {message ? (
-              <p role="status" className="text-muted-foreground text-sm">
-                {message}
-              </p>
-            ) : null}
+            </fieldset>
           </form>
         </CardContent>
       </Card>

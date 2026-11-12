@@ -8,45 +8,65 @@ import type { Metadata } from "next";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { myTenderEvaluations, SESSION_COOKIE } from "@/server/auth/bff";
+import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDateTime } from "@/lib/i18n/project-date";
+import { myTenderEvaluations, permittedProjectDetails, SESSION_COOKIE } from "@/server/auth/bff";
 
-export const metadata: Metadata = {
-  title: "Prequalification review | Blueprint Authority",
-  description: "Tender packages your current Owner evaluator grants allow you to review.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = resolveDashboardLocale((await cookies()).get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].prequalificationReview;
+  return { title: copy.queuePageTitle, description: copy.queuePageDescription };
+}
 
 export default async function Page() {
-  const handle = (await cookies()).get(SESSION_COOKIE)?.value;
+  const cookieStore = await cookies();
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].prequalificationReview;
+  const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
   const result = await myTenderEvaluations(handle);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
+  const tenderPresentation = result.status === "ready"
+    ? await Promise.all(result.tenders.map(async (tender) => {
+        const projectResult = await permittedProjectDetails(handle, tender.projectId);
+        const projectLocale = projectResult.status === "ready"
+          ? resolveDashboardLocale(projectResult.project.settings.uiLocale ?? locale)
+          : locale;
+        return {
+          ...tender,
+          locale: projectLocale,
+          timeZone: projectResult.status === "ready" ? projectResult.project.settings.timezone : "UTC",
+          copy: dashboardMessages[projectLocale].prequalificationReview,
+        };
+      }))
+    : [];
 
   let reviewList: ReactNode;
   if (result.status === "ready" && result.tenders.length === 0) {
     reviewList = (
       <Card>
         <CardHeader>
-          <CardTitle>No Tender reviews available</CardTitle>
-          <CardDescription>No published Tender has a current evaluator grant for your account.</CardDescription>
+          <CardTitle>{copy.queueEmptyTitle}</CardTitle>
+          <CardDescription>{copy.queueEmptyDescription}</CardDescription>
         </CardHeader>
       </Card>
     );
   } else if (result.status === "ready") {
     reviewList = (
       <div className="grid gap-4">
-        {result.tenders.map((tender) => (
-          <Card key={tender.tenderId}>
+        {tenderPresentation.map((tender) => (
+          <Card key={tender.tenderId} lang={tender.locale} dir={tender.locale === "ar" ? "rtl" : "ltr"}>
             <CardHeader>
               <CardTitle>{tender.packageNumber}</CardTitle>
               <CardDescription>
-                Initial prequalification deadline {new Date(tender.initialDeadline).toLocaleString()}
+                {tender.copy.queueDeadline.replace("{date}", formatProjectDateTime(tender.initialDeadline, tender.locale, tender.timeZone ?? "UTC"))}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-muted-foreground text-xs">Tender {tender.tenderId}</p>
+              <p className="text-muted-foreground text-xs">{copy.queueTenderReference.replace("{id}", tender.tenderId)}</p>
               <Button asChild>
                 <Link href={`/dashboard/tenders/${encodeURIComponent(tender.tenderId)}/evaluation`}>
-                  Review submissions
+                  {tender.copy.queueReviewAction}
                 </Link>
               </Button>
             </CardContent>
@@ -59,9 +79,9 @@ export default async function Page() {
     reviewList = (
       <Card>
         <CardHeader>
-          <CardTitle>{denied ? "Evaluator access required" : "Tenders could not be loaded"}</CardTitle>
+          <CardTitle>{denied ? copy.queueDeniedTitle : copy.queueUnavailableTitle}</CardTitle>
           <CardDescription>
-            {denied ? "This view is available only to Owner Technical Evaluators." : "Refresh the page to try again."}
+            {denied ? copy.queueDeniedDescription : copy.queueUnavailableDescription}
           </CardDescription>
         </CardHeader>
       </Card>
@@ -71,9 +91,9 @@ export default async function Page() {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Prequalification review</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{copy.queueHeading}</h1>
         <p className="text-muted-foreground text-sm">
-          Published Tender packages where your current Owner Technical Evaluator grant allows review.
+          {copy.queueIntro}
         </p>
       </div>
       {reviewList}

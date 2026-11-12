@@ -3,15 +3,19 @@
 namespace Tests\Feature\Contracts;
 
 use App\Models\User;
+use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
+use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
+use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
 use App\Modules\Site\Repositories\Contracts\SiteGradeDNcrRepository;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
 use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
@@ -24,6 +28,11 @@ use App\Modules\Site\Services\DownloadManualSiteNcrEvidence;
 use App\Modules\Site\Services\DownloadSiteInspectionEvidence;
 use App\Modules\Site\Services\DownloadSiteRfiAttachment;
 use App\Modules\Site\Services\GradeDSiteNcrEvidenceDelivery;
+use App\Modules\Site\Services\ListSiteNotifications;
+use App\Modules\Site\Services\RecordSiteNotification;
+use App\Modules\Site\Services\ReassignSiteInspection;
+use App\Modules\Site\Services\ScanSiteNotificationDeadlines;
+use App\Modules\Site\Services\SiteInspectionDeadline;
 use App\Modules\Site\Services\SiteInspectionEvidenceDelivery;
 use App\Modules\Site\Services\SiteManualNcrEvidenceDelivery;
 use App\Modules\Site\Services\SiteRfiAttachmentDelivery;
@@ -31,7 +40,8 @@ use App\Modules\Site\Services\SubmitSiteContractorDrawing;
 use App\Modules\Site\Services\SubmitSiteGradeDispute;
 use App\Modules\Site\Services\SubmitSiteInspection;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -43,7 +53,7 @@ use Tests\TestCase;
 
 final class ExecutionAppointmentLookupTest extends TestCase
 {
-    use DatabaseMigrations;
+    use RefreshDatabase;
     use SeedsCompanyOperationalSubscription;
 
     private User $consultantUser;
@@ -258,6 +268,463 @@ final class ExecutionAppointmentLookupTest extends TestCase
         ])->assertStatus(409)->assertJsonPath('error.code', 'INSPECTION_ALREADY_CLAIMED');
     }
 
+    public function test_claim_receipt_replay_denies_after_current_execution_grant_is_revoked(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $inspectionId = '81000000-0000-0000-0000-000000000001';
+        $commandId = '82000000-0000-0000-0000-000000000011';
+        Passport::actingAs($this->consultantUser);
+
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:claim', [], [
+            'Idempotency-Key' => $commandId,
+        ])->assertCreated();
+
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')
+            ->update(['status' => 'revoked', 'revoked_at' => now(), 'permission_ids' => []]);
+
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:claim', [], [
+            'Idempotency-Key' => $commandId,
+        ])->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+
+        self::assertSame(1, DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $inspectionId)->where('action', 'site.ir.claim')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $inspectionId)->where('event_type', 'workflow.transition.committed')->count());
+    }
+
+    public function test_claimed_site_inspection_can_be_reassigned_without_changing_its_contract_due_time(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $inspectionId = '81000000-0000-0000-0000-000000000001';
+        $original = DB::table('site_inspection_requests')->where('id', $inspectionId)->first();
+        $this->claimSeededInspection($inspectionId);
+
+        $targetUser = User::factory()->create();
+        $targetAccountId = '65000000-0000-0000-0000-000000000009';
+        CustomerAccount::query()->create([
+            'id' => $targetAccountId,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic Reassigned Site Engineer',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $targetAccountId, 'user_id' => $targetUser->id]);
+        $targetGrant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000001')->replicate();
+        $targetGrant->id = '95000000-0000-0000-8000-000000000009';
+        $targetGrant->customer_account_id = $targetAccountId;
+        $targetGrant->save();
+
+        Passport::actingAs($this->residentEngineerUser());
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/queue')
+            ->assertOk()->assertJsonPath('data.items.0.state', 'claimed')
+            ->assertJsonPath('data.items.0.current_assignee.id', self::CONSULTANT_ACCOUNT_ID)
+            ->assertJsonPath('data.items.0.assignable_accounts.0.id', $targetAccountId);
+        $commandId = '82000000-0000-0000-0000-000000000009';
+        $payload = ['targetAccountId' => $targetAccountId, 'recordVersion' => 2];
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign', $payload, [
+            'Idempotency-Key' => $commandId,
+        ])->assertCreated()->assertJsonPath('data.assignedTo.accountId', $targetAccountId)
+            ->assertJsonPath('data.assignmentRef.recordType', 'inspection-assignment')
+            ->assertJsonPath('data.inspectionRef.businessVersion', 3)
+            ->assertJsonPath('data.assignmentRef.businessVersion', 1);
+
+        $reassigned = DB::table('site_inspection_requests')->where('id', $inspectionId)->first();
+        self::assertSame($original->submitted_at, $reassigned->submitted_at);
+        self::assertSame($original->due_at, $reassigned->due_at);
+        self::assertSame($targetAccountId, DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionId)->value('customer_account_id'));
+        self::assertSame(1, DB::table('site_inspection_reassignments')->where('command_id', $commandId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $inspectionId)->where('action', 'site.ir.reassign')->count());
+        self::assertSame(1, DB::table('site_notifications')->where('recipient_customer_account_id', $targetAccountId)->where('category', 'assigned')->count());
+        $reassignmentNotice = DB::table('site_notifications')->where('recipient_customer_account_id', $targetAccountId)->where('category', 'assigned')->first();
+        self::assertNotNull($reassignmentNotice);
+        self::assertSame('site.inspection-reassignment', $reassignmentNotice->source_record_type);
+        self::assertSame(1, (int) $reassignmentNotice->source_business_version);
+        $reassignmentEvent = DB::table('outbox_messages')->where('aggregate_id', $inspectionId)->get()
+            ->map(fn (object $row): array => json_decode((string) $row->payload, true, 512, JSON_THROW_ON_ERROR))
+            ->first(fn (array $event): bool => ($event['payload']['transition'] ?? null) === 'site.ir.reassign');
+        $reassignmentEventRow = DB::table('outbox_messages')->where('event_id', $reassignmentEvent['eventId'])->first();
+        self::assertNotNull($reassignmentEventRow);
+        self::assertSame(3, $reassignmentEvent['source']['businessVersion']);
+        self::assertSame(3, $reassignmentEvent['payload']['result']['businessVersion']);
+        self::assertSame(1, $reassignmentEvent['payload']['assignmentRef']['businessVersion']);
+        Passport::actingAs($targetUser);
+        self::assertContains($reassignmentNotice->id, array_column(app(ListSiteNotifications::class)->list($targetUser, self::CONTRACT_ID)['items'], 'id'));
+        DB::table('site_notifications')->where('id', $reassignmentNotice->id)->update(['source_business_version' => 2]);
+        self::assertNotContains($reassignmentNotice->id, array_column(app(ListSiteNotifications::class)->list($targetUser, self::CONTRACT_ID)['items'], 'id'));
+        DB::table('site_notifications')->where('id', $reassignmentNotice->id)->update(['source_business_version' => 1]);
+
+        $targetGrant->restrictions = ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['submitted']];
+        $targetGrant->save();
+        self::assertNotContains($reassignmentNotice->id, array_column(app(ListSiteNotifications::class)->list($targetUser, self::CONTRACT_ID)['items'], 'id'));
+
+        $targetGrant->restrictions = ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['claimed']];
+        $targetGrant->save();
+        self::assertContains($reassignmentNotice->id, array_column(app(ListSiteNotifications::class)->list($targetUser, self::CONTRACT_ID)['items'], 'id'));
+
+        DB::table('execution_appointments')->where('id', '77000000-0000-0000-0000-000000000001')
+            ->update(['effective_until' => '2026-10-26 10:30:00']);
+        DB::table('execution_appointments')->insert([
+            'id' => '77000000-0000-0000-0000-000000000009',
+            'project_id' => self::PROJECT_ID,
+            'contract_id' => self::CONTRACT_ID,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'effective_from' => '2026-10-26 10:30:00',
+            'effective_until' => '2026-10-26 11:00:00',
+            'status' => 'active',
+            'record_version' => 1,
+            'created_at' => '2026-10-26 10:30:00',
+            'updated_at' => '2026-10-26 10:30:00',
+        ]);
+        self::assertNotContains($reassignmentNotice->id, array_column(app(ListSiteNotifications::class)->list($targetUser, self::CONTRACT_ID)['items'], 'id'));
+
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign', $payload, [
+            'Idempotency-Key' => $commandId,
+        ])->assertOk()->assertJsonPath('data.outcome', 'historical-result');
+        self::assertSame(1, DB::table('site_inspection_reassignments')->where('command_id', $commandId)->count());
+        $mismatchedEvent = $reassignmentEvent;
+        $mismatchedEvent['payload']['transition'] = 'site.ir.claim';
+        DB::table('outbox_messages')->where('event_id', $reassignmentEventRow->event_id)->update(['payload' => json_encode($mismatchedEvent, JSON_THROW_ON_ERROR)]);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign', $payload, [
+            'Idempotency-Key' => $commandId,
+        ])->assertStatus(409)->assertJsonPath('error.code', 'IDEMPOTENCY_CONFLICT');
+        DB::table('outbox_messages')->where('event_id', $reassignmentEventRow->event_id)->update(['payload' => $reassignmentEventRow->payload]);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign', [
+            'targetAccountId' => self::CONSULTANT_ACCOUNT_ID, 'recordVersion' => 2,
+        ], ['Idempotency-Key' => $commandId])->assertStatus(409)->assertJsonPath('error.code', 'IDEMPOTENCY_CONFLICT');
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000008')->update([
+            'scope_kind' => 'company', 'scope_company_id' => self::OWNER_COMPANY_ID, 'scope_project_id' => null, 'scope_contract_id' => null,
+        ]);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign', $payload, [
+            'Idempotency-Key' => $commandId,
+        ])->assertNotFound();
+        self::assertSame(1, DB::table('site_inspection_reassignments')->where('command_id', $commandId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $inspectionId)->where('action', 'site.ir.reassign')->count());
+    }
+
+    public function test_only_an_appointed_resident_engineer_can_reassign_a_claimed_inspection_to_an_eligible_site_engineer(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $inspectionId = '81000000-0000-0000-0000-000000000001';
+        $this->claimSeededInspection($inspectionId);
+
+        $targetAccountId = '65000000-0000-0000-0000-000000000009';
+        CustomerAccount::query()->create(['id' => $targetAccountId, 'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic Replacement Site Engineer', 'status' => 'active', 'record_version' => 1]);
+        $targetGrant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000001')->replicate();
+        $targetGrant->id = '95000000-0000-0000-0000-000000000009';
+        $targetGrant->customer_account_id = $targetAccountId;
+        $targetGrant->save();
+
+        $reUser = User::factory()->create();
+        $reAccountId = '65000000-0000-0000-0000-000000000008';
+        CustomerAccount::query()->create(['id' => $reAccountId, 'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic Resident Engineer', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $reAccountId, 'user_id' => $reUser->id]);
+        $reGrant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000001')->replicate();
+        $reGrant->id = '95000000-0000-0000-0000-000000000008';
+        $reGrant->customer_account_id = $reAccountId;
+        $reGrant->role_id = 'execution-resident-engineer';
+        $reGrant->save();
+
+        $payload = ['targetAccountId' => $targetAccountId, 'recordVersion' => 2];
+        Passport::actingAs($this->consultantUser);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign', $payload, [
+            'Idempotency-Key' => '82000000-0000-0000-0000-000000000070',
+        ])->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+        self::assertSame(0, DB::table('site_inspection_reassignments')->count());
+
+        Passport::actingAs($reUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/queue')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.current_assignee.id', self::CONSULTANT_ACCOUNT_ID)
+            ->assertJsonPath('data.items.0.assignable_accounts.0.id', $targetAccountId);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign', $payload, [
+            'Idempotency-Key' => '82000000-0000-0000-0000-000000000071',
+        ])->assertCreated()->assertJsonPath('data.assignedTo.accountId', $targetAccountId);
+
+        self::assertSame(1, DB::table('site_inspection_reassignments')->count());
+        self::assertSame($reAccountId, DB::table('site_inspection_reassignments')->value('actor_customer_account_id'));
+        self::assertSame($targetAccountId, DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionId)->value('customer_account_id'));
+    }
+
+    public function test_reassignment_is_denied_when_resident_engineer_login_mapping_disappears_inside_transaction(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $inspectionId = '81000000-0000-0000-0000-000000000001';
+        $this->claimSeededInspection($inspectionId);
+
+        $targetAccountId = '65000000-0000-0000-0000-000000000009';
+        CustomerAccount::query()->create(['id' => $targetAccountId, 'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic Replacement Site Engineer', 'status' => 'active', 'record_version' => 1]);
+        $targetGrant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000001')->replicate();
+        $targetGrant->id = '95000000-0000-0000-0000-000000000009';
+        $targetGrant->customer_account_id = $targetAccountId;
+        $targetGrant->save();
+
+        $residentUser = $this->residentEngineerUser();
+        $residentAccountId = (string) CustomerAccountLoginIdentity::query()
+            ->where('user_id', $residentUser->id)->value('customer_account_id');
+        $inspectionBefore = DB::table('site_inspection_requests')->where('id', $inspectionId)->first();
+        $claimBefore = DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionId)->first();
+        $auditCount = DB::table('site_audits')->where('action', 'site.ir.reassign')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+        $notificationCount = DB::table('site_notifications')->where('category', 'assigned')->count();
+
+        $this->mock(CustomerAccountLoginIdentityRepository::class)
+            ->shouldReceive('findCustomerAccountIdForUser')
+            ->times(3)
+            ->with((int) $residentUser->getAuthIdentifier())
+            ->andReturn($residentAccountId, $residentAccountId, null);
+        Passport::actingAs($residentUser);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign', [
+            'targetAccountId' => $targetAccountId, 'recordVersion' => (int) $inspectionBefore->record_version,
+        ], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000072'])
+            ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+
+        $inspectionAfter = DB::table('site_inspection_requests')->where('id', $inspectionId)->first();
+        $claimAfter = DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionId)->first();
+        self::assertSame($inspectionBefore->record_version, $inspectionAfter->record_version);
+        self::assertSame($inspectionBefore->business_version, $inspectionAfter->business_version);
+        self::assertSame($claimBefore->customer_account_id, $claimAfter->customer_account_id);
+        self::assertSame($claimBefore->record_version, $claimAfter->record_version);
+        self::assertSame(0, DB::table('site_inspection_reassignments')->where('command_id', '82000000-0000-0000-0000-000000000072')->count());
+        self::assertSame($auditCount, DB::table('site_audits')->where('action', 'site.ir.reassign')->count());
+        self::assertSame($outboxCount, DB::table('outbox_messages')->count());
+        self::assertSame($notificationCount, DB::table('site_notifications')->where('category', 'assigned')->count());
+    }
+
+    public function test_reassignment_retry_does_not_replay_after_resident_engineer_login_mapping_disappears(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $inspectionId = '81000000-0000-0000-0000-000000000001';
+        $this->claimSeededInspection($inspectionId);
+
+        $targetAccountId = '65000000-0000-0000-0000-000000000009';
+        CustomerAccount::query()->create(['id' => $targetAccountId, 'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic Replacement Site Engineer', 'status' => 'active', 'record_version' => 1]);
+        $targetGrant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000001')->replicate();
+        $targetGrant->id = '95000000-0000-0000-0000-000000000009';
+        $targetGrant->customer_account_id = $targetAccountId;
+        $targetGrant->save();
+
+        $residentUser = $this->residentEngineerUser();
+        $residentAccountId = (string) CustomerAccountLoginIdentity::query()
+            ->where('user_id', $residentUser->id)->value('customer_account_id');
+        $commandId = '82000000-0000-0000-0000-000000000073';
+        $payload = ['targetAccountId' => $targetAccountId, 'recordVersion' => 2];
+        Passport::actingAs($residentUser);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign', $payload, [
+            'Idempotency-Key' => $commandId,
+        ])->assertCreated();
+
+        $inspectionBefore = DB::table('site_inspection_requests')->where('id', $inspectionId)->first();
+        $claimBefore = DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionId)->first();
+        $auditCount = DB::table('site_audits')->where('action', 'site.ir.reassign')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+        $notificationCount = DB::table('site_notifications')->where('category', 'assigned')->count();
+        $this->mock(CustomerAccountLoginIdentityRepository::class)
+            ->shouldReceive('findCustomerAccountIdForUser')
+            ->times(3)
+            ->with((int) $residentUser->getAuthIdentifier())
+            ->andReturn($residentAccountId, $residentAccountId, null);
+
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign', $payload, [
+            'Idempotency-Key' => $commandId,
+        ])->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN')->assertJsonMissingPath('data');
+
+        $inspectionAfter = DB::table('site_inspection_requests')->where('id', $inspectionId)->first();
+        $claimAfter = DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionId)->first();
+        self::assertSame($inspectionBefore->record_version, $inspectionAfter->record_version);
+        self::assertSame($inspectionBefore->business_version, $inspectionAfter->business_version);
+        self::assertSame($claimBefore->customer_account_id, $claimAfter->customer_account_id);
+        self::assertSame($claimBefore->record_version, $claimAfter->record_version);
+        self::assertSame(1, DB::table('site_inspection_reassignments')->where('command_id', $commandId)->count());
+        self::assertSame($auditCount, DB::table('site_audits')->where('action', 'site.ir.reassign')->count());
+        self::assertSame($outboxCount, DB::table('outbox_messages')->count());
+        self::assertSame($notificationCount, DB::table('site_notifications')->where('category', 'assigned')->count());
+    }
+
+    public function test_reassignment_after_the_continuous_four_hour_window_keeps_the_original_consultant_breach(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $inspectionId = '81000000-0000-0000-0000-000000000001';
+        $this->claimSeededInspection($inspectionId);
+        $targetUser = User::factory()->create();
+        $targetAccountId = '65000000-0000-0000-0000-000000000009';
+        CustomerAccount::query()->create(['id' => $targetAccountId, 'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic Reassigned Site Engineer', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $targetAccountId, 'user_id' => $targetUser->id]);
+        $targetGrant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000001')->replicate();
+        $targetGrant->id = '95000000-0000-0000-0000-000000000009';
+        $targetGrant->customer_account_id = $targetAccountId;
+        $targetGrant->save();
+
+        DB::table('execution_appointments')->where('id', '77000000-0000-0000-0000-000000000001')->update(['effective_until' => '2026-10-28 00:00:00']);
+        ScopedAccessGrant::query()->whereIn('customer_account_id', [self::CONSULTANT_ACCOUNT_ID, $targetAccountId])
+            ->update(['effective_until' => '2026-10-28 00:00:00']);
+        Carbon::setTestNow('2026-10-27 14:31:00');
+        $this->app->make(ScanSiteNotificationDeadlines::class)->scanContract(self::CONTRACT_ID);
+        self::assertSame(1, DB::table('site_consultant_sla_breaches')->where('inspection_request_id', $inspectionId)->count());
+
+        Passport::actingAs($this->residentEngineerUser());
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign', [
+            'targetAccountId' => $targetAccountId, 'recordVersion' => 2,
+        ], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000010'])->assertCreated();
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/queue')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.submitted_at', '2026-10-26T10:30:00.000000Z')
+            ->assertJsonPath('data.items.0.due_at', '2026-10-27T10:30:00.000000Z')
+            ->assertJsonPath('data.items.0.response_window_started_at', '2026-10-27T10:30:00.000000Z')
+            ->assertJsonPath('data.items.0.response_window_ends_at', '2026-10-27T14:30:00.000000Z');
+
+        self::assertSame(1, DB::table('site_consultant_sla_breaches')->where('inspection_request_id', $inspectionId)->count());
+        self::assertSame($targetAccountId, DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionId)->value('customer_account_id'));
+    }
+
+    public function test_reassignment_during_the_response_window_gives_the_replacement_a_fresh_four_hours_without_changing_due_time(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $inspectionId = '81000000-0000-0000-0000-000000000001';
+        $original = DB::table('site_inspection_requests')->where('id', $inspectionId)->first();
+        $this->claimSeededInspection($inspectionId);
+
+        DB::table('execution_appointments')->where('id', '77000000-0000-0000-0000-000000000001')
+            ->update(['effective_until' => '2026-10-27 18:00:00']);
+
+        $targetUser = User::factory()->create();
+        $targetAccountId = '65000000-0000-0000-0000-000000000009';
+        CustomerAccount::query()->create(['id' => $targetAccountId, 'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic Replacement Site Engineer', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $targetAccountId, 'user_id' => $targetUser->id]);
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000001')
+            ->update(['effective_until' => '2026-10-27 18:00:00']);
+        $targetGrant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000001')->replicate();
+        $targetGrant->id = '95000000-0000-0000-8000-000000000009';
+        $targetGrant->customer_account_id = $targetAccountId;
+        $targetGrant->effective_until = '2026-10-27 18:00:00';
+        $targetGrant->save();
+
+        Carbon::setTestNow('2026-10-27 13:00:00');
+        Passport::actingAs($this->residentEngineerUser());
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign', [
+            'targetAccountId' => $targetAccountId, 'recordVersion' => 2,
+        ], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000011'])->assertCreated();
+
+        $reassignment = DB::table('site_inspection_reassignments')
+            ->where('inspection_request_id', $inspectionId)
+            ->where('to_customer_account_id', $targetAccountId)
+            ->first();
+        self::assertNotNull($reassignment);
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/queue')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.submitted_at', '2026-10-26T10:30:00.000000Z')
+            ->assertJsonPath('data.items.0.due_at', '2026-10-27T10:30:00.000000Z')
+            ->assertJsonPath('data.items.0.current_assignee.id', $targetAccountId)
+            ->assertJsonPath('data.items.0.response_window_started_at', '2026-10-27T13:00:00.000000Z')
+            ->assertJsonPath('data.items.0.response_window_ends_at', '2026-10-27T17:00:00.000000Z');
+        self::assertSame(
+            Carbon::parse($reassignment->occurred_at)->format('Y-m-d\TH:i:s.u\Z'),
+            '2026-10-27T13:00:00.000000Z',
+        );
+
+        $reassigned = DB::table('site_inspection_requests')->where('id', $inspectionId)->first();
+        self::assertSame($original->due_at, $reassigned->due_at);
+
+        $scanner = app(ScanSiteNotificationDeadlines::class);
+        Carbon::setTestNow('2026-10-27 14:30:01');
+        $scanner->scanContract(self::CONTRACT_ID);
+        self::assertSame(0, DB::table('site_consultant_sla_breaches')->where('inspection_request_id', $inspectionId)->count());
+
+        Carbon::setTestNow('2026-10-27 17:00:00');
+        $scanner->scanContract(self::CONTRACT_ID);
+        self::assertSame(0, DB::table('site_consultant_sla_breaches')->where('inspection_request_id', $inspectionId)->count());
+
+        Carbon::setTestNow('2026-10-27 17:00:01');
+        $scanner->scanContract(self::CONTRACT_ID);
+        $breach = DB::table('site_consultant_sla_breaches')->where('inspection_request_id', $inspectionId)->first();
+        self::assertNotNull($breach);
+        self::assertSame($targetAccountId, $breach->responsible_customer_account_id);
+        self::assertSame('2026-10-27 17:00:00', Carbon::parse($breach->escalation_due_at)->format('Y-m-d H:i:s'));
+    }
+
+    public function test_concurrent_site_inspection_reassignments_allow_only_one_current_record_version_to_win(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $inspectionId = '81000000-0000-0000-0000-000000000001';
+        $this->claimSeededInspection($inspectionId);
+        $targetIds = ['65000000-0000-0000-0000-000000000009', '65000000-0000-0000-0000-000000000010'];
+        foreach ($targetIds as $index => $targetId) {
+            CustomerAccount::query()->create(['id' => $targetId, 'company_id' => self::CONSULTANT_COMPANY_ID,
+                'label' => 'Synthetic Concurrent Site Engineer '.($index + 1), 'status' => 'active', 'record_version' => 1]);
+            $grant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000001')->replicate();
+            $grant->id = sprintf('95000000-0000-0000-0000-%012d', $index + 9);
+            $grant->customer_account_id = $targetId;
+            $grant->save();
+        }
+
+        $this->assertParallelCommandStatuses(
+            ReassignSiteInspection::class,
+            $this->residentEngineerUser()->id,
+            ['command_id' => '82000000-0000-0000-0000-000000000011', 'inspection_id' => $inspectionId,
+                'target_account_id' => $targetIds[0], 'record_version' => 2],
+            ['command_id' => '82000000-0000-0000-0000-000000000012', 'inspection_id' => $inspectionId,
+                'target_account_id' => $targetIds[1], 'record_version' => 2],
+            'contracts', self::CONTRACT_ID, ['reassigned', 'source-changed'], [self::CONTRACT_ID],
+        );
+
+        self::assertSame(1, DB::table('site_inspection_reassignments')->where('inspection_request_id', $inspectionId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $inspectionId)->where('action', 'site.ir.reassign')->count());
+        self::assertContains(DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionId)->value('customer_account_id'), $targetIds);
+    }
+
+    public function test_site_inspection_reassignment_rejects_revoked_foreign_and_wrong_discipline_targets_and_revoked_actor(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $inspectionId = '81000000-0000-0000-0000-000000000001';
+        $this->claimSeededInspection($inspectionId);
+        $targetId = '65000000-0000-0000-0000-000000000009';
+        CustomerAccount::query()->create(['id' => $targetId, 'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic Reassignment Target', 'status' => 'active', 'record_version' => 1]);
+        $targetGrant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000001')->replicate();
+        $targetGrant->id = '95000000-0000-0000-0000-000000000009';
+        $targetGrant->customer_account_id = $targetId;
+        $targetGrant->save();
+        Passport::actingAs($this->residentEngineerUser());
+
+        $command = 20;
+        $request = function (string $accountId) use (&$command, $inspectionId): \Illuminate\Testing\TestResponse {
+            $id = sprintf('82000000-0000-0000-0000-%012d', $command++);
+
+            return $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign',
+                ['targetAccountId' => $accountId, 'recordVersion' => 2], ['Idempotency-Key' => $id]);
+        };
+
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000009')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $request($targetId)->assertStatus(409)->assertJsonPath('error.code', 'ASSIGNEE_NOT_AVAILABLE');
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000009')->update(['status' => 'active', 'revoked_at' => null,
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Electrical'], 'recordStates' => ['claimed']]]);
+        $request($targetId)->assertStatus(409)->assertJsonPath('error.code', 'ASSIGNEE_NOT_AVAILABLE');
+        CustomerAccount::query()->whereKey($targetId)->update(['company_id' => self::CONTRACTOR_COMPANY_ID]);
+        $request($targetId)->assertStatus(409)->assertJsonPath('error.code', 'ASSIGNEE_NOT_AVAILABLE');
+
+        CustomerAccount::query()->whereKey($targetId)->update(['company_id' => self::CONSULTANT_COMPANY_ID]);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000009')->update([
+            'status' => 'active', 'revoked_at' => null, 'restrictions' => [],
+        ]);
+        Carbon::setTestNow('2026-10-29 12:00:00');
+        DB::table('execution_appointments')->where('id', '77000000-0000-0000-0000-000000000001')
+            ->update(['effective_until' => '2026-10-28 00:00:00']);
+        $request($targetId)->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000008')->update([
+            'status' => 'revoked', 'revoked_at' => now(), 'permission_ids' => [],
+        ]);
+        $request($targetId)->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+        self::assertSame(0, DB::table('site_inspection_reassignments')->where('inspection_request_id', $inspectionId)->count());
+        self::assertSame(self::CONSULTANT_ACCOUNT_ID, DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionId)->value('customer_account_id'));
+    }
+
     public function test_concurrent_site_first_claim_commits_only_one_claim_audit_and_outbox_event(): void
     {
         $this->seedClaimableSiteInspection();
@@ -321,18 +788,71 @@ final class ExecutionAppointmentLookupTest extends TestCase
     public function test_contractor_submits_a_current_inspection_request_with_pinned_evidence_and_it_enters_the_consultant_queue(): void
     {
         $this->seedClaimableSiteInspection();
+        self::assertNull(DB::table('site_inspection_requests')->where('id', '81000000-0000-0000-0000-000000000001')->value('inspection_number'));
         $this->actAsContractorSubmitter();
+        $wrongDisciplineAccountId = '65000000-0000-0000-0000-000000000006';
+        CustomerAccount::query()->create(['id' => $wrongDisciplineAccountId, 'company_id' => self::CONSULTANT_COMPANY_ID, 'label' => 'Synthetic Architectural Engineer', 'status' => 'active', 'record_version' => 1]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000002',
+            'customer_account_id' => $wrongDisciplineAccountId,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'role_id' => 'execution-site-engineer',
+            'permission_ids' => ['site.ir.claim'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Architectural'], 'recordStates' => ['submitted']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => Carbon::parse('2026-10-26 10:00:00'),
+            'effective_until' => Carbon::parse('2026-10-26 11:00:00'),
+            'grantor_customer_account_id' => self::CONSULTANT_ACCOUNT_ID,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        $unappointedCompanyId = '55000000-0000-0000-0000-000000000004';
+        $unappointedAccountId = '65000000-0000-0000-0000-000000000008';
+        Company::query()->create(['id' => $unappointedCompanyId, 'label' => 'Synthetic Unappointed Consultant', 'company_types' => ['Consultant'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $unappointedAccountId, 'company_id' => $unappointedCompanyId, 'label' => 'Synthetic Unappointed Engineer', 'status' => 'active', 'record_version' => 1]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000003',
+            'customer_account_id' => $unappointedAccountId,
+            'company_id' => $unappointedCompanyId,
+            'role_id' => 'execution-site-engineer',
+            'permission_ids' => ['site.ir.claim'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['submitted']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => Carbon::parse('2026-10-26 10:00:00'),
+            'effective_until' => Carbon::parse('2026-10-26 11:00:00'),
+            'grantor_customer_account_id' => self::CONSULTANT_ACCOUNT_ID,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
         $inspectionId = '81000000-0000-0000-0000-000000000011';
         $this->seedSubmissionEvidence($inspectionId);
 
-        $this->postJson('/api/v1/site/inspection-requests', $this->submissionPayload($inspectionId), $this->submissionHeaders('submit-success-01'))
+        $payload = $this->submissionPayload($inspectionId);
+        $headers = $this->submissionHeaders('submit-success-01');
+        $this->postJson('/api/v1/site/inspection-requests', $payload, $headers)
             ->assertCreated()
             ->assertJsonPath('data.outcome', 'committed')
             ->assertJsonPath('data.record_ref.recordId', $inspectionId)
-            ->assertJsonPath('data.record_ref.businessVersion', 1);
+            ->assertJsonPath('data.record_ref.businessVersion', 1)
+            ->assertJsonPath('data.inspection_number', 1);
 
         $this->assertDatabaseHas('site_inspection_requests', [
             'id' => $inspectionId,
+            'inspection_number' => 1,
             'contract_id' => self::CONTRACT_ID,
             'state' => 'submitted',
             'submitted_by_customer_account_id' => '65000000-0000-0000-0000-000000000007',
@@ -344,13 +864,100 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame('88000000-0000-0000-0000-000000000005', $event['payload']['evidenceRefs'][0]['fileVersionId']);
         self::assertSame('PendingApproval', DB::table('contracts')->where('id', self::CONTRACT_ID)->value('programme_status'));
 
+        $notification = DB::table('site_notifications')->where('recipient_customer_account_id', self::CONSULTANT_ACCOUNT_ID)->where('category', 'assigned')->first();
+        self::assertNotNull($notification);
+        self::assertSame(self::PROJECT_ID, $notification->project_id);
+        self::assertSame(self::CONTRACT_ID, $notification->contract_id);
+        self::assertSame('site.ir.claim', $notification->required_permission_id);
+        self::assertSame(1, (int) $notification->requires_execution_appointment);
+        self::assertSame('Structural', $notification->discipline);
+        self::assertSame('site.inspection-request', $notification->source_record_type);
+        self::assertSame($inspectionId, $notification->source_record_id);
+        self::assertSame(1, (int) $notification->source_business_version);
+        self::assertSame('/dashboard/site/inspections/'.$inspectionId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID, $notification->target_path);
+        self::assertSame(0, DB::table('site_notifications')->where('recipient_customer_account_id', $wrongDisciplineAccountId)->count());
+        self::assertSame(0, DB::table('site_notifications')->where('recipient_customer_account_id', $unappointedAccountId)->count());
+        $this->postJson('/api/v1/site/inspection-requests', $payload, $headers)
+            ->assertOk()
+            ->assertJsonPath('data.outcome', 'historical-result')
+            ->assertJsonPath('data.inspection_number', 1);
+        self::assertSame(1, DB::table('site_inspection_requests')->where('id', $inspectionId)->count());
+        self::assertSame(1, DB::table('site_inspection_commands')->where('command_id', 'submit-success-01')->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $inspectionId)->where('action', 'site.ir.submit')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $inspectionId)->where('aggregate_type', 'site.inspection-request')->count());
+        self::assertSame(1, DB::table('site_notifications')->where('recipient_customer_account_id', self::CONSULTANT_ACCOUNT_ID)->where('category', 'assigned')->count());
+
+        $secondInspectionId = '81000000-0000-0000-0000-000000000012';
+        $this->seedSubmissionEvidence($secondInspectionId);
+        $this->postJson('/api/v1/site/inspection-requests', $this->submissionPayload($secondInspectionId), $this->submissionHeaders('submit-success-02'))
+            ->assertCreated()
+            ->assertJsonPath('data.inspection_number', 2);
+        self::assertSame(2, (int) DB::table('site_inspection_requests')->where('id', $secondInspectionId)->value('inspection_number'));
+        self::assertSame(1, app(SiteInspectionRepository::class)->nextInspectionNumberForContract(self::FOREIGN_CONTRACT_ID));
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/my-inspection-requests')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.inspectionNumber', 2);
+        $this->getJson('/api/v1/site/inspection-requests/'.$inspectionId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertOk()
+            ->assertJsonPath('data.inspectionNumber', 1);
+        try {
+            DB::table('site_inspection_requests')->where('id', $inspectionId)->update(['inspection_number' => 99]);
+            self::fail('The database allowed an inspection number to change after submission.');
+        } catch (QueryException) {
+            self::assertTrue(true);
+        }
+
         Passport::actingAs($this->consultantUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.category', 'assigned')
+            ->assertJsonPath('data.items.0.title', 'Completed concrete work');
+        DB::table('site_notifications')->where('id', $notification->id)->update(['source_business_version' => 2]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items', []);
+        DB::table('site_notifications')->where('id', $notification->id)->update(['source_business_version' => 1]);
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/queue')
             ->assertOk()
-            ->assertJsonFragment(['id' => $inspectionId, 'state' => 'open']);
+            ->assertJsonFragment(['id' => $inspectionId, 'inspection_number' => 1, 'state' => 'open']);
         $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:claim', [], [
             'Idempotency-Key' => '82000000-0000-0000-0000-000000000011',
         ])->assertCreated();
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000001')->update([
+            'status' => 'revoked',
+            'revoked_at' => Carbon::parse('2026-10-26 10:31:00'),
+        ]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertNotFound();
+    }
+
+    public function test_inspection_submission_rechecks_current_login_identity_before_receipt_replay_or_write(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $user = $this->actAsContractorSubmitter();
+        $inspectionId = '81000000-0000-0000-0000-000000000019';
+        $commandId = 'submit-remapped-account-01';
+        $payload = $this->submissionPayload($inspectionId);
+        $headers = $this->submissionHeaders($commandId);
+        $this->seedSubmissionEvidence($inspectionId);
+        $this->postJson('/api/v1/site/inspection-requests', $payload, $headers)->assertCreated();
+        self::assertSame(1, DB::table('site_inspection_commands')->where('command_id', $commandId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $inspectionId)->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'site.inspection-request')->where('aggregate_id', $inspectionId)->count());
+
+        $this->mock(CustomerAccountLoginIdentityRepository::class)
+            ->shouldReceive('findCustomerAccountIdForUser')
+            ->times(3)
+            ->with((int) $user->getAuthIdentifier())
+            ->andReturn('65000000-0000-0000-0000-000000000007', '65000000-0000-0000-0000-000000000007', null);
+
+        $this->postJson('/api/v1/site/inspection-requests', $payload, $headers)
+            ->assertForbidden();
+
+        self::assertSame(1, DB::table('site_inspection_requests')->where('id', $inspectionId)->count());
+        self::assertSame(1, DB::table('site_inspection_commands')->where('command_id', $commandId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $inspectionId)->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'site.inspection-request')->where('aggregate_id', $inspectionId)->count());
     }
 
     public function test_contractor_can_submit_a_new_inspection_linked_to_its_exact_issued_rfi_answer(): void
@@ -583,7 +1190,9 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.items.0.ref.recordId', $drawingId)
             ->assertJsonPath('data.items.0.ref.businessVersion', 1)
-            ->assertJsonPath('data.items.0.discipline', 'Structural');
+            ->assertJsonPath('data.items.0.discipline', 'Structural')
+            ->assertJsonPath('data.items.0.sourceFileVersionId', '88000000-0000-0000-0000-000000000006')
+            ->assertJsonPath('data.items.0.submittedAt', Carbon::parse('2026-10-26 10:30:00')->toISOString());
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawings/review-queue')
             ->assertOk()
             ->assertJsonPath('data.items.0.ref.recordId', $drawingId);
@@ -604,11 +1213,36 @@ final class ExecutionAppointmentLookupTest extends TestCase
 
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawings/'.$drawingId)
             ->assertOk()
-            ->assertJsonPath('data.ref.recordId', $drawingId);
+            ->assertJsonPath('data.ref.recordId', $drawingId)
+            ->assertJsonPath('data.sourceFileVersionId', '88000000-0000-0000-0000-000000000006');
+
+        $sourceBytes = '%PDF-1.4 synthetic submitted shop drawing';
+        $this->app->instance(\App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore::class, new class($sourceBytes) implements \App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore {
+            public function __construct(private string $bytes) {}
+            public function store(UploadedFile $file, string $objectVersionId): \App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion { throw new \RuntimeException('Unexpected evidence upload.'); }
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                if ($objectVersionId !== 'site-drawing-v1' || ! hash_equals(str_repeat('6', 64), $expectedChecksumSha256)) return false;
+                $stream = fopen('php://temp', 'w+b'); fwrite($stream, $this->bytes); rewind($stream); return $stream;
+            }
+            public function discardUncommitted(string $objectVersionId): void { throw new \RuntimeException('Unexpected object cleanup.'); }
+        });
+        $sourcePath = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawings/'.$drawingId.'/source/88000000-0000-0000-0000-000000000006/content';
+        $this->get($sourcePath)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Content-Length', (string) strlen($sourceBytes))->assertStreamedContent($sourceBytes);
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.submission.preview.started')->where('record_id', $drawingId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.submission.preview.completed')->where('record_id', $drawingId)->count());
+        $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawings/'.$drawingId.'/source/88000000-0000-0000-0000-000000000999/content')->assertNotFound();
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.submission.preview.started')->where('record_id', $drawingId)->count());
+        Passport::actingAs($contractorUser);
+        $this->get($sourcePath)->assertNotFound();
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.submission.preview.started')->where('record_id', $drawingId)->count());
+        Passport::actingAs($this->consultantUser);
 
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update(['status' => 'revoked', 'revoked_at' => now()]);
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawings/review-queue')->assertNotFound();
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawings/'.$drawingId)->assertNotFound();
+        $this->get($sourcePath)->assertNotFound();
     }
 
     public function test_contractor_history_lists_only_own_currently_authorized_requests_and_stored_deadlines(): void
@@ -676,17 +1310,30 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->grantGradeCAuthority();
         $this->getJson('/api/v1/site/inspection-requests/'.$inspectionId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)->assertOk();
         $consultantDownload = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/evidence/'.$fileVersionId);
-        $consultantDownload->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $consultantDownload->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('Content-Length', (string) strlen($expectedBytes));
         self::assertStringContainsString('private', (string) $consultantDownload->headers->get('Cache-Control'));
         self::assertStringContainsString('no-store', (string) $consultantDownload->headers->get('Cache-Control'));
         self::assertSame($expectedBytes, $consultantDownload->streamedContent());
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.ir.evidence.download.started')->where('record_id', $inspectionId)->count());
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.ir.evidence.download.completed')->where('record_id', $inspectionId)->count());
 
-        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000158', '89000000-0000-0000-0000-000000000158', inspectionId: $inspectionId);
-        $gradePayload = $this->gradeCPayload('88000000-0000-0000-0000-000000000158', '89000000-0000-0000-0000-000000000158');
+        $consultantPhotoId = '88000000-0000-0000-0000-000000000158';
+        $consultantPhoto = UploadedFile::fake()->image('grade-c-consultant-evidence.jpg', 1, 1);
+        $consultantPhotoBytes = file_get_contents($consultantPhoto->getRealPath());
+        $this->seedConsultantInspectionPhoto($consultantPhotoId, '89000000-0000-0000-0000-000000000158', inspectionId: $inspectionId);
+        Storage::disk('local')->put('controlled-evidence/originals/consultant-inspection-photo-v1', $consultantPhotoBytes);
+        DB::table('controlled_file_versions')->where('file_version_id', $consultantPhotoId)->update(['checksum_sha256' => hash('sha256', $consultantPhotoBytes)]);
+        $gradePayload = $this->gradeCPayload($consultantPhotoId, '89000000-0000-0000-0000-000000000158');
         $gradePayload['target']['recordId'] = $inspectionId;
         $this->postJson('/api/v1/site/inspection-requests/'.$inspectionId.'/grades', $gradePayload, $this->gradeCHeaders('site-ir-download-grade-c-01'))->assertCreated();
+        $this->getJson('/api/v1/site/inspection-requests/'.$inspectionId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertOk()->assertJsonPath('data.decision.photoFileVersionIds.0', $consultantPhotoId);
+        $gradeCDownload = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/evidence/'.$consultantPhotoId);
+        $gradeCDownload->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('Content-Length', (string) strlen($consultantPhotoBytes));
+        self::assertSame($consultantPhotoBytes, $gradeCDownload->streamedContent());
+        $unattachedConsultantPhotoId = '88000000-0000-0000-0000-000000000157';
+        $this->seedConsultantInspectionPhoto($unattachedConsultantPhotoId, '89000000-0000-0000-0000-000000000157', inspectionId: $inspectionId);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/evidence/'.$unattachedConsultantPhotoId)->assertNotFound();
 
         Passport::actingAs($this->contractorUser);
         $this->grantGradeDisputeAuthority();
@@ -697,13 +1344,13 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $disputeManagerDownload->assertOk();
         self::assertSame($expectedBytes, $disputeManagerDownload->streamedContent());
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/evidence/88000000-0000-0000-0000-000000000158')->assertNotFound();
-        $this->assertEvidenceDownloadStartedCount($inspectionId, 2);
+        $this->assertEvidenceDownloadStartedCount($inspectionId, 3);
 
         Passport::actingAs($this->consultantUser);
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update(['status' => 'revoked', 'revoked_at' => now()]);
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/evidence/'.$fileVersionId)->assertNotFound();
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/evidence/79000000-0000-0000-0000-000000000002')->assertNotFound();
-        $this->assertEvidenceDownloadStartedCount($inspectionId, 2);
+        $this->assertEvidenceDownloadStartedCount($inspectionId, 3);
     }
 
     public function test_grade_c_correction_evidence_download_is_bound_to_the_exact_follow_up_and_current_reader(): void
@@ -752,7 +1399,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('data.correctionFollowUp.ref.recordId', $correctionId)
             ->assertJsonPath('data.correctionFollowUp.evidenceFileVersionIds.0', $fileVersionId);
         $download = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$parentId.'/correction-follow-ups/'.$correctionId.'/evidence/'.$fileVersionId);
-        $download->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $download->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('Content-Length', (string) strlen($expectedBytes));
         self::assertStringContainsString('private', (string) $download->headers->get('Cache-Control'));
         self::assertStringContainsString('no-store', (string) $download->headers->get('Cache-Control'));
         self::assertSame($expectedBytes, $download->streamedContent());
@@ -956,6 +1603,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('data.record_ref.businessVersion', 3)
             ->assertJsonPath('data.operative_decision_ref.recordType', 'inspection-grade')
             ->assertJsonPath('data.correction_ir_ref.recordType', 'inspection-request')
+            ->assertJsonPath('data.correction_ir_number', 1)
             ->assertJsonMissingPath('data.accepted_quantity_ref')
             ->assertJsonMissingPath('data.linked_ncr_ref');
 
@@ -967,15 +1615,96 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame('86000000-0000-0000-0000-000000000001', $decision->site_contractor_drawing_id);
         self::assertSame(2, (int) $decision->drawing_business_version);
         self::assertSame('88000000-0000-0000-0000-000000000040', json_decode($decision->inspection_photo_evidence_refs, true, 512, JSON_THROW_ON_ERROR)[0]['fileVersionId']);
+        $notification = DB::table('site_notifications')->where('source_record_id', $decision->id)->first();
+        self::assertNotNull($notification);
+        self::assertSame('site.inspection-grade-c', $notification->source_record_type);
+        self::assertSame(1, (int) $notification->source_business_version);
+        self::assertSame('site.ir.submit', $notification->required_permission_id);
         self::assertSame(1, DB::table('site_inspection_requests')->where('predecessor_inspection_request_id', '81000000-0000-0000-0000-000000000001')->where('state', 'correction-required')->count());
+        self::assertSame(1, (int) DB::table('site_inspection_requests')->where('predecessor_inspection_request_id', '81000000-0000-0000-0000-000000000001')->value('inspection_number'));
         self::assertSame(1, DB::table('site_inspection_grade_c_commands')->where('command_id', 'grade-c-success-01')->count());
         self::assertSame(1, DB::table('site_audits')->where('record_id', $decision->id)->where('action', 'site.ir.grade-c')->count());
         $event = json_decode((string) DB::table('outbox_messages')->where('aggregate_id', $decision->id)->value('payload'), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('site.ir.grade-c', $event['payload']['transition']);
         self::assertArrayNotHasKey('acceptedQuantityRef', $event['payload']);
         self::assertArrayNotHasKey('linkedNcrRef', $event['payload']);
+        $this->actAsContractorSubmitter();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['draft', 'correction-required', 'submitted']],
+        ]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.id', $notification->id);
+        DB::table('site_notifications')->where('id', $notification->id)->update(['source_business_version' => 2]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items', []);
+        $otherContractorUser = User::factory()->create();
+        $otherContractorAccountId = '65000000-0000-0000-0000-000000000010';
+        CustomerAccount::query()->create([
+            'id' => $otherContractorAccountId,
+            'company_id' => self::CONTRACTOR_COMPANY_ID,
+            'label' => 'Synthetic Other Contractor Site Engineer',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => $otherContractorAccountId,
+            'user_id' => $otherContractorUser->id,
+        ]);
+        $otherContractorGrant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000007')->replicate();
+        $otherContractorGrant->id = '95000000-0000-0000-0000-000000000010';
+        $otherContractorGrant->customer_account_id = $otherContractorAccountId;
+        $otherContractorGrant->save();
+        DB::table('site_notifications')->where('id', $notification->id)->update([
+            'source_business_version' => 1,
+            'recipient_customer_account_id' => $otherContractorAccountId,
+        ]);
+        Passport::actingAs($otherContractorUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items', []);
         self::assertSame(0, DB::table('site_accepted_quantities')->count());
         self::assertSame(0, DB::table('site_ncrs')->count());
+    }
+
+    public function test_grade_c_notifies_the_currently_designated_owner_with_current_site_read_authority(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->claimSeededInspection();
+        $this->grantGradeCAuthority();
+        $this->grantGradeDNoticeReadAuthority();
+        $ownerUser = User::factory()->create();
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => '65000000-0000-0000-0000-000000000004',
+            'user_id' => $ownerUser->id,
+        ]);
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000049', '89000000-0000-0000-0000-000000000049');
+
+        $this->postJson(
+            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
+            $this->gradeCPayload('88000000-0000-0000-0000-000000000049', '89000000-0000-0000-0000-000000000049'),
+            $this->gradeCHeaders('owner-grade-c-notice-01'),
+        )->assertCreated();
+        $decisionId = DB::table('site_inspection_grade_c_decisions')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->value('id');
+        $notice = DB::table('site_notifications')->where('source_record_id', $decisionId)
+            ->where('recipient_customer_account_id', '65000000-0000-0000-0000-000000000004')->first();
+
+        self::assertNotNull($notice);
+        self::assertSame('site.inspection-grade-c', $notice->source_record_type);
+        self::assertSame('site.ncr.read', $notice->required_permission_id);
+        self::assertSame('site-grade-outcome-recorded', $notice->system_notice_code);
+        Passport::actingAs($ownerUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.id', $notice->id)
+            ->assertJsonPath('data.items.0.systemNoticeCode', 'site-grade-outcome-recorded');
+
+        DB::table('site_notifications')->where('id', $notice->id)->update(['source_business_version' => 2]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')->assertOk()->assertJsonPath('data.items', []);
+        DB::table('site_notifications')->where('id', $notice->id)->update(['source_business_version' => 1]);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000041')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')->assertNotFound();
     }
 
     public function test_grade_a_denies_verified_quantity_above_the_signed_contract_work_item_total(): void
@@ -1000,6 +1729,43 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame('claimed', DB::table('site_inspection_requests')->where('id', '81000000-0000-0000-0000-000000000001')->value('state'));
         self::assertSame(0, DB::table('site_audits')->where('action', 'site.ir.grade-a')->count());
         self::assertSame(0, DB::table('outbox_messages')->where('payload', 'like', '%site.ir.grade-a%')->count());
+    }
+
+    public function test_grade_ab_command_denies_when_consultant_login_mapping_disappears_inside_transaction(): void
+    {
+        $this->seedClaimableSiteInspection('100.000000000');
+        $this->claimSeededInspection();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'permission_ids' => ['contract.read', 'site.ir.claim', 'site.drawing.review', 'site.ir.grade-a'],
+        ]);
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000043', '89000000-0000-0000-0000-000000000043');
+        $payload = $this->gradeCPayload('88000000-0000-0000-0000-000000000043', '89000000-0000-0000-0000-000000000043');
+        $payload['grade'] = 'A';
+        $payload['verifiedQuantity'] = '60.250000001';
+        unset($payload['reason']);
+
+        $inspectionId = '81000000-0000-0000-0000-000000000001';
+        $auditCount = DB::table('site_audits')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+        $notificationCount = DB::table('site_notifications')->count();
+        $this->mock(CustomerAccountLoginIdentityRepository::class)
+            ->shouldReceive('findCustomerAccountIdForUser')
+            ->times(3)
+            ->with((int) $this->consultantUser->getAuthIdentifier())
+            ->andReturn(self::CONSULTANT_ACCOUNT_ID, self::CONSULTANT_ACCOUNT_ID, null);
+        Passport::actingAs($this->consultantUser);
+
+        $this->postJson('/api/v1/site/inspection-requests/'.$inspectionId.'/grades', $payload, [
+            'Idempotency-Key' => 'grade-ab-identity-loss-01', 'If-Match' => '"2"',
+        ])->assertForbidden();
+
+        self::assertSame('claimed', DB::table('site_inspection_requests')->where('id', $inspectionId)->value('state'));
+        self::assertSame(0, DB::table('site_inspection_grade_ab_decisions')->where('inspection_request_id', $inspectionId)->count());
+        self::assertSame(0, DB::table('site_accepted_quantities')->where('inspection_request_id', $inspectionId)->count());
+        self::assertSame(0, DB::table('site_inspection_grade_ab_commands')->where('command_id', 'grade-ab-identity-loss-01')->count());
+        self::assertSame($auditCount, DB::table('site_audits')->count());
+        self::assertSame($outboxCount, DB::table('outbox_messages')->count());
+        self::assertSame($notificationCount, DB::table('site_notifications')->count());
     }
 
     public function test_grade_a_accepts_quantity_within_the_signed_contract_work_item_total(): void
@@ -1028,6 +1794,57 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertNotNull($decision);
         self::assertNull($decision->reason);
         self::assertSame(1, $decision->business_version);
+        $notification = DB::table('site_notifications')->where('source_record_id', $decision->id)->first();
+        self::assertNotNull($notification);
+        self::assertSame('site.inspection-grade-ab', $notification->source_record_type);
+        self::assertSame(1, (int) $notification->source_business_version);
+        self::assertSame('site.ir.submit', $notification->required_permission_id);
+        $this->actAsContractorSubmitter();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['draft', 'correction-required', 'submitted']],
+        ]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.id', $notification->id);
+        DB::table('site_notifications')->where('id', $notification->id)->update(['source_business_version' => 2]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items', []);
+        DB::table('site_notifications')->where('id', $notification->id)->update([
+            'source_business_version' => 1,
+            'recipient_customer_account_id' => self::CONSULTANT_ACCOUNT_ID,
+        ]);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'permission_ids' => ['contract.read', 'site.ir.claim', 'site.drawing.review', 'site.ir.submit'],
+        ]);
+        Passport::actingAs($this->consultantUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items', []);
+        $otherContractorUser = User::factory()->create();
+        $otherContractorAccountId = '65000000-0000-0000-0000-000000000010';
+        CustomerAccount::query()->create([
+            'id' => $otherContractorAccountId,
+            'company_id' => self::CONTRACTOR_COMPANY_ID,
+            'label' => 'Synthetic Other Contractor Site Engineer',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => $otherContractorAccountId,
+            'user_id' => $otherContractorUser->id,
+        ]);
+        $otherContractorGrant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000007')->replicate();
+        $otherContractorGrant->id = '95000000-0000-0000-0000-000000000010';
+        $otherContractorGrant->customer_account_id = $otherContractorAccountId;
+        $otherContractorGrant->save();
+        DB::table('site_notifications')->where('id', $notification->id)->update([
+            'recipient_customer_account_id' => $otherContractorAccountId,
+        ]);
+        Passport::actingAs($otherContractorUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items', []);
         $quantity = DB::table('site_accepted_quantities')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->first();
         self::assertNotNull($quantity);
         self::assertSame('60.250000001', $quantity->verified_quantity);
@@ -1044,6 +1861,153 @@ final class ExecutionAppointmentLookupTest extends TestCase
             self::fail('An accepted Grade A quantity must reject mutation.');
         } catch (QueryException) {
         }
+        try {
+            DB::table('site_inspection_grade_ab_decisions')->where('id', $decision->id)->delete();
+            self::fail('A persisted Grade A decision must reject deletion.');
+        } catch (QueryException) {
+        }
+        try {
+            DB::table('site_accepted_quantities')->where('id', $quantity->id)->delete();
+            self::fail('An accepted Grade A quantity must reject deletion.');
+        } catch (QueryException) {
+        }
+        $this->assertDatabaseHas('site_inspection_grade_ab_decisions', ['id' => $decision->id]);
+        $this->assertDatabaseHas('site_accepted_quantities', ['id' => $quantity->id]);
+    }
+
+    public function test_grade_a_receipt_replay_denies_after_current_execution_grant_is_revoked(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->claimSeededInspection();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'permission_ids' => ['contract.read', 'site.ir.claim', 'site.drawing.review', 'site.ir.grade-a'],
+        ]);
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000043', '89000000-0000-0000-0000-000000000043');
+        $payload = $this->gradeCPayload('88000000-0000-0000-0000-000000000043', '89000000-0000-0000-0000-000000000043');
+        $payload['grade'] = 'A';
+        unset($payload['reason']);
+        $headers = ['Idempotency-Key' => 'grade-a-revoked-replay-01', 'If-Match' => '"2"'];
+
+        $this->postJson(
+            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
+            $payload,
+            $headers,
+        )->assertCreated();
+
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'status' => 'revoked', 'revoked_at' => now(), 'permission_ids' => [],
+        ]);
+
+        $this->postJson(
+            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
+            $payload,
+            $headers,
+        )->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+
+        $decisionId = DB::table('site_inspection_grade_ab_decisions')
+            ->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')
+            ->value('id');
+        self::assertNotNull($decisionId);
+        self::assertSame(1, DB::table('site_inspection_grade_ab_commands')->count());
+        self::assertSame(1, DB::table('site_accepted_quantities')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $decisionId)->where('action', 'site.ir.grade-a')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'site.inspection-grade')->where('aggregate_id', $decisionId)->count());
+    }
+
+    public function test_grade_c_receipt_replay_denies_after_current_execution_grant_is_revoked(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->claimSeededInspection();
+        $this->grantGradeCAuthority();
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000044', '89000000-0000-0000-0000-000000000044');
+        $payload = $this->gradeCPayload('88000000-0000-0000-0000-000000000044', '89000000-0000-0000-0000-000000000044');
+        $headers = $this->gradeCHeaders('grade-c-revoked-replay-01');
+
+        $this->postJson(
+            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
+            $payload,
+            $headers,
+        )->assertCreated();
+
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'status' => 'revoked', 'revoked_at' => now(), 'permission_ids' => [],
+        ]);
+
+        $this->postJson(
+            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
+            $payload,
+            $headers,
+        )->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+
+        $decisionId = DB::table('site_inspection_grade_c_decisions')
+            ->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')
+            ->value('id');
+        self::assertNotNull($decisionId);
+        self::assertSame(1, DB::table('site_inspection_grade_c_commands')->count());
+        self::assertSame(1, DB::table('site_inspection_requests')->where('predecessor_inspection_request_id', '81000000-0000-0000-0000-000000000001')->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $decisionId)->where('action', 'site.ir.grade-c')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'site.inspection-grade')->where('aggregate_id', $decisionId)->count());
+    }
+
+    public function test_grade_a_notifies_only_the_currently_designated_owner_with_current_site_read_authority(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->claimSeededInspection();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'permission_ids' => ['contract.read', 'site.ir.claim', 'site.drawing.review', 'site.ir.grade-a'],
+        ]);
+        $this->grantGradeDNoticeReadAuthority();
+        $ownerUser = User::factory()->create();
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => '65000000-0000-0000-0000-000000000004',
+            'user_id' => $ownerUser->id,
+        ]);
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000048', '89000000-0000-0000-0000-000000000048');
+        $payload = $this->gradeCPayload('88000000-0000-0000-0000-000000000048', '89000000-0000-0000-0000-000000000048');
+        $payload['grade'] = 'A';
+        $payload['verifiedQuantity'] = '10.000000000';
+        unset($payload['reason']);
+
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades', $payload, $this->gradeCHeaders('owner-grade-outcome-notice-01'))
+            ->assertCreated();
+        $decisionId = DB::table('site_inspection_grade_ab_decisions')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->value('id');
+        $notice = DB::table('site_notifications')->where('source_record_id', $decisionId)
+            ->where('recipient_customer_account_id', '65000000-0000-0000-0000-000000000004')->first();
+
+        self::assertNotNull($notice);
+        self::assertSame('site.inspection-grade-ab', $notice->source_record_type);
+        self::assertSame('site.ncr.read', $notice->required_permission_id);
+        self::assertSame('site-grade-outcome-recorded', $notice->system_notice_code);
+        Passport::actingAs($ownerUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.id', $notice->id)
+            ->assertJsonPath('data.items.0.systemNoticeCode', 'site-grade-outcome-recorded');
+
+        DB::table('site_notifications')->where('id', $notice->id)->update(['source_business_version' => 2]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')->assertOk()->assertJsonPath('data.items', []);
+        DB::table('site_notifications')->where('id', $notice->id)->update(['source_business_version' => 1]);
+        $otherOwnerAccountId = '65000000-0000-0000-0000-000000000011';
+        $otherOwnerUser = User::factory()->create();
+        CustomerAccount::query()->create([
+            'id' => $otherOwnerAccountId,
+            'company_id' => self::OWNER_COMPANY_ID,
+            'label' => 'Synthetic Non-designated Owner PM',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $otherOwnerAccountId, 'user_id' => $otherOwnerUser->id]);
+        $otherOwnerGrant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000041')->replicate();
+        $otherOwnerGrant->id = '95000000-0000-0000-0000-000000000043';
+        $otherOwnerGrant->customer_account_id = $otherOwnerAccountId;
+        $otherOwnerGrant->save();
+        DB::table('site_notifications')->where('id', $notice->id)->update(['recipient_customer_account_id' => $otherOwnerAccountId]);
+        Passport::actingAs($otherOwnerUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')->assertOk()->assertJsonPath('data.items', []);
+        DB::table('site_notifications')->where('id', $notice->id)->update(['recipient_customer_account_id' => '65000000-0000-0000-0000-000000000004']);
+        Passport::actingAs($ownerUser);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000041')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/notifications')->assertNotFound();
     }
 
     public function test_grade_a_blocks_quantity_that_would_push_cumulative_acceptance_over_the_signed_contract_total(): void
@@ -1179,6 +2143,79 @@ final class ExecutionAppointmentLookupTest extends TestCase
             self::fail('An accepted Grade B quantity must reject mutation.');
         } catch (QueryException) {
         }
+        try {
+            DB::table('site_inspection_grade_ab_decisions')->where('id', $decision->id)->delete();
+            self::fail('A persisted Grade B decision must reject deletion.');
+        } catch (QueryException) {
+        }
+        try {
+            DB::table('site_accepted_quantities')->where('id', $quantity->id)->delete();
+            self::fail('An accepted Grade B quantity must reject deletion.');
+        } catch (QueryException) {
+        }
+        $this->assertDatabaseHas('site_inspection_grade_ab_decisions', ['id' => $decision->id]);
+        $this->assertDatabaseHas('site_accepted_quantities', ['id' => $quantity->id]);
+    }
+
+    public function test_grade_ab_insert_triggers_reject_invalid_reason_and_zero_business_versions(): void
+    {
+        $this->seedClaimableSiteInspection('100.000000000');
+        $this->claimSeededInspection();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'permission_ids' => ['contract.read', 'site.ir.claim', 'site.drawing.review', 'site.ir.grade-b'],
+        ]);
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000047', '89000000-0000-0000-0000-000000000047');
+        $payload = $this->gradeCPayload('88000000-0000-0000-0000-000000000047', '89000000-0000-0000-0000-000000000047');
+        $payload['grade'] = 'B';
+        $payload['verifiedQuantity'] = '10';
+        $payload['reason'] = 'Minor edge repair remains open';
+
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades', $payload, [
+            'Idempotency-Key' => 'grade-b-db-invariant-01', 'If-Match' => '"2"',
+        ])->assertCreated();
+
+        $decision = (array) DB::table('site_inspection_grade_ab_decisions')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->first();
+        $decisionCases = [
+            ['id' => '81000000-0000-0000-0000-000000000011', 'reason' => 'Grade A must not have a reason.', 'grade' => 'A', 'outcome_state' => 'accepted', 'condition_description' => null, 'condition_status' => null, 'condition_responsible_company_id' => null],
+            ['id' => '81000000-0000-0000-0000-000000000012', 'reason' => 'A different description.', 'condition_description' => 'Minor edge repair remains open'],
+            ['reason' => '   ', 'condition_description' => '   '],
+            ['business_version' => 0],
+        ];
+
+        foreach ($decisionCases as $index => $changes) {
+            $inspectionId = sprintf('81000000-0000-0000-0000-%012d', 11 + $index);
+            $this->cloneInspectionRequest('81000000-0000-0000-0000-000000000001', $inspectionId);
+            $row = array_replace($decision, ['id' => $inspectionId], $changes, ['inspection_request_id' => $inspectionId]);
+            try {
+                DB::table('site_inspection_grade_ab_decisions')->insert($row);
+                self::fail('The Grade A/B decision insert trigger must reject inconsistent immutable facts.');
+            } catch (QueryException $exception) {
+                self::assertStringContainsString('Site Grade A/B decision facts are inconsistent', $exception->getMessage());
+            }
+        }
+
+        $inspectionId = '81000000-0000-0000-0000-000000000020';
+        $this->cloneInspectionRequest('81000000-0000-0000-0000-000000000001', $inspectionId);
+        $validDecisionId = '82000000-0000-0000-0000-000000000020';
+        $validDecision = array_replace($decision, [
+            'id' => $validDecisionId,
+            'inspection_request_id' => $inspectionId,
+        ]);
+        DB::table('site_inspection_grade_ab_decisions')->insert($validDecision);
+
+        $quantity = (array) DB::table('site_accepted_quantities')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->first();
+        $invalidQuantity = array_replace($quantity, [
+            'id' => '83000000-0000-0000-0000-000000000020',
+            'grade_ab_decision_id' => $validDecisionId,
+            'inspection_request_id' => $inspectionId,
+            'business_version' => 0,
+        ]);
+        try {
+            DB::table('site_accepted_quantities')->insert($invalidQuantity);
+            self::fail('The accepted-quantity insert trigger must reject a zero business version.');
+        } catch (QueryException $exception) {
+            self::assertStringContainsString('Accepted Site quantity must be positive and at most its signed Contract quantity', $exception->getMessage());
+        }
     }
 
     public function test_grade_b_cannot_push_cumulative_accepted_quantity_over_the_signed_contract_total(): void
@@ -1219,14 +2256,24 @@ final class ExecutionAppointmentLookupTest extends TestCase
 
     public function test_appointed_consultant_records_grade_d_with_one_linked_ncr_and_exact_consultant_evidence(): void
     {
+        Storage::fake('local');
         $this->seedClaimableSiteInspection();
+        $this->residentEngineerUser();
+        DB::table('contract_site_handover_revisions')->where('id', '83000000-0000-0000-0000-000000000002')
+            ->update(['created_by_customer_account_id' => '65000000-0000-0000-0000-000000000008']);
         $this->claimSeededInspection();
         $this->grantGradeDAuthority();
-        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000060', '89000000-0000-0000-0000-000000000060');
+        $this->grantGradeDNoticeReadAuthority('65000000-0000-0000-0000-000000000008');
+        $consultantPhotoId = '88000000-0000-0000-0000-000000000060';
+        $consultantPhoto = UploadedFile::fake()->image('grade-d-consultant-evidence.jpg', 1, 1);
+        $consultantPhotoBytes = file_get_contents($consultantPhoto->getRealPath());
+        $this->seedConsultantInspectionPhoto($consultantPhotoId, '89000000-0000-0000-0000-000000000060');
+        Storage::disk('local')->put('controlled-evidence/originals/consultant-inspection-photo-v1', $consultantPhotoBytes);
+        DB::table('controlled_file_versions')->where('file_version_id', $consultantPhotoId)->update(['checksum_sha256' => hash('sha256', $consultantPhotoBytes)]);
 
         $this->postJson(
             '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
-            $this->gradeDPayload('88000000-0000-0000-0000-000000000060', '89000000-0000-0000-0000-000000000060'),
+            $this->gradeDPayload($consultantPhotoId, '89000000-0000-0000-0000-000000000060'),
             $this->gradeDHeaders('grade-d-success-01'),
         )->assertCreated()
             ->assertJsonPath('data.outcome', 'committed')
@@ -1240,18 +2287,53 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $decision = DB::table('site_inspection_grade_d_decisions')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->first();
         self::assertNotNull($decision);
         self::assertSame('Grade D defect requires NCR.', $decision->reason);
-        self::assertSame('88000000-0000-0000-0000-000000000060', json_decode($decision->inspection_photo_evidence_refs, true, 512, JSON_THROW_ON_ERROR)[0]['fileVersionId']);
+        self::assertSame($consultantPhotoId, json_decode($decision->inspection_photo_evidence_refs, true, 512, JSON_THROW_ON_ERROR)[0]['fileVersionId']);
+        $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertOk()->assertJsonPath('data.decision.photoFileVersionIds.0', $consultantPhotoId);
+        $gradeDDownload = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/81000000-0000-0000-0000-000000000001/evidence/'.$consultantPhotoId);
+        $gradeDDownload->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('Content-Length', (string) strlen($consultantPhotoBytes));
+        self::assertSame($consultantPhotoBytes, $gradeDDownload->streamedContent());
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/81000000-0000-0000-0000-000000000001/evidence/88000000-0000-0000-0000-000000000059')->assertNotFound();
         $ncr = DB::table('site_ncrs')->where('grade_d_decision_id', $decision->id)->first();
         self::assertNotNull($ncr);
         self::assertSame($decision->id, $ncr->grade_d_decision_id);
         self::assertSame('81000000-0000-0000-0000-000000000001', $ncr->inspection_request_id);
         self::assertSame('Grade D defect requires NCR.', $ncr->reason);
-        self::assertSame('88000000-0000-0000-0000-000000000060', json_decode($ncr->inspection_photo_evidence_refs, true, 512, JSON_THROW_ON_ERROR)[0]['fileVersionId']);
+        self::assertSame($consultantPhotoId, json_decode($ncr->inspection_photo_evidence_refs, true, 512, JSON_THROW_ON_ERROR)[0]['fileVersionId']);
         self::assertSame(1, DB::table('site_inspection_grade_d_commands')->where('command_id', 'grade-d-success-01')->count());
         self::assertSame(1, DB::table('site_audits')->where('record_id', $decision->id)->where('action', 'site.ir.grade-d')->count());
-        $event = json_decode((string) DB::table('outbox_messages')->where('aggregate_id', $decision->id)->value('payload'), true, 512, JSON_THROW_ON_ERROR);
+        $workflow = DB::table('outbox_messages')->where('aggregate_id', $decision->id)->where('event_type', 'workflow.transition.committed')->first();
+        self::assertNotNull($workflow);
+        $event = json_decode((string) $workflow->payload, true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('site.ir.grade-d', $event['payload']['transition']);
         self::assertSame($ncr->id, $event['payload']['linkedNcrRef']['recordId']);
+        $noticeIntents = DB::table('outbox_messages')->where('aggregate_id', $decision->id)
+            ->where('event_type', 'communications.in-app.requested')->orderBy('id')->get();
+        self::assertCount(3, $noticeIntents);
+        $notices = $noticeIntents->map(static fn (object $row): array => json_decode((string) $row->payload, true, 512, JSON_THROW_ON_ERROR)['in_app_notification'])->all();
+        self::assertSame([
+            '65000000-0000-0000-0000-000000000008',
+            '65000000-0000-0000-0000-000000000004',
+            '65000000-0000-0000-0000-000000000005',
+        ], collect($notices)->pluck('recipient_account_id')->sort()->values()->all());
+        self::assertNotContains(self::CONSULTANT_ACCOUNT_ID, collect($notices)->pluck('recipient_account_id')->all());
+        self::assertSame([$workflow->event_id], collect($notices)->pluck('source_event_key')->unique()->values()->all());
+        self::assertSame(3, collect($notices)->pluck('recipient_account_id')->unique()->count());
+        foreach ($notices as $notice) {
+            self::assertSame(self::PROJECT_ID, $notice['project_id']);
+            self::assertSame(self::CONTRACT_ID, $notice['contract_id']);
+            self::assertSame(1, $notice['contract_business_version']);
+            self::assertSame(['record_type' => 'site.inspection-grade', 'record_id' => $decision->id, 'business_version' => 1], $notice['source']);
+            self::assertSame(['record_id' => $ncr->id, 'business_version' => 1], $notice['ncr']);
+            self::assertSame('site.ncr.read', $notice['required_permission_id']);
+            self::assertSame('open', $notice['record_state']);
+            self::assertStringNotContainsString('Grade D defect requires NCR.', json_encode($notice, JSON_THROW_ON_ERROR));
+            self::assertStringNotContainsString($consultantPhotoId, json_encode($notice, JSON_THROW_ON_ERROR));
+        }
+        self::assertSame('execution-resident-engineer', collect($notices)->firstWhere('recipient_account_id', '65000000-0000-0000-0000-000000000008')['recipient_role']);
+        self::assertSame('contractor-site-manager', collect($notices)->firstWhere('recipient_account_id', '65000000-0000-0000-0000-000000000005')['recipient_role']);
+        self::assertSame('owner-project-manager', collect($notices)->firstWhere('recipient_account_id', '65000000-0000-0000-0000-000000000004')['recipient_role']);
+        self::assertSame(0, DB::table('site_accepted_quantities')->count());
     }
 
     public function test_grade_d_replays_only_the_exact_command_and_keeps_decision_and_ncr_immutable(): void
@@ -1268,12 +2350,129 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertOk()->assertJsonPath('data.outcome', 'historical-result');
         $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades', [...$payload, 'reason' => 'Changed reason'], $headers)
             ->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'status' => 'revoked', 'revoked_at' => now(), 'permission_ids' => [],
+        ]);
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades', $payload, $headers)
+            ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
         self::assertSame(1, DB::table('site_inspection_grade_d_decisions')->count());
         self::assertSame(1, DB::table('site_ncrs')->count());
 
         $ncrId = (string) DB::table('site_ncrs')->value('id');
         $this->expectException(QueryException::class);
         DB::table('site_ncrs')->where('id', $ncrId)->update(['reason' => 'Rewritten NCR']);
+    }
+
+    public function test_grade_d_notice_materialization_rechecks_revocation_and_deduplicates_each_recipient(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->residentEngineerUser();
+        DB::table('contract_site_handover_revisions')->where('id', '83000000-0000-0000-0000-000000000002')
+            ->update(['created_by_customer_account_id' => '65000000-0000-0000-0000-000000000008']);
+        $this->claimSeededInspection();
+        $this->grantGradeDAuthority();
+        $this->grantGradeDNoticeReadAuthority('65000000-0000-0000-0000-000000000008');
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000093', '89000000-0000-0000-0000-000000000093');
+
+        $this->postJson(
+            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
+            $this->gradeDPayload('88000000-0000-0000-0000-000000000093', '89000000-0000-0000-0000-000000000093'),
+            $this->gradeDHeaders('grade-d-notice-revocation-01'),
+        )->assertCreated();
+
+        $decisionId = (string) DB::table('site_inspection_grade_d_decisions')->value('id');
+        $workflowEventId = (string) DB::table('outbox_messages')->where('aggregate_id', $decisionId)
+            ->where('event_type', 'workflow.transition.committed')->value('event_id');
+        $ownerIntent = DB::table('outbox_messages')->where('aggregate_id', $decisionId)
+            ->where('event_type', 'communications.in-app.requested')->get()->first(
+                static fn (object $row): bool => json_decode((string) $row->payload, true, 512, JSON_THROW_ON_ERROR)['in_app_notification']['recipient_account_id'] === '65000000-0000-0000-0000-000000000004',
+            );
+        self::assertNotNull($ownerIntent);
+        $ownerIntentEventId = (string) $ownerIntent->event_id;
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000041')->update(['status' => 'revoked', 'revoked_at' => now()]);
+
+        \Illuminate\Support\Facades\Artisan::call('outbox:relay');
+
+        self::assertSame(2, DB::table('site_notifications')->where('source_record_id', $decisionId)->whereIn('recipient_customer_account_id', [
+            '65000000-0000-0000-0000-000000000008', '65000000-0000-0000-0000-000000000005',
+        ])->count());
+        self::assertSame(0, DB::table('site_notifications')->where('source_record_id', $decisionId)->where('recipient_customer_account_id', '65000000-0000-0000-0000-000000000004')->count());
+        self::assertDatabaseHas('in_app_notification_delivery_attempts', [
+            'event_id' => $ownerIntentEventId, 'outcome' => 'suppressed', 'failure_code' => 'current-authority-unavailable',
+        ]);
+
+        $recipient = '65000000-0000-0000-0000-000000000008';
+        $notice = DB::table('site_notifications')->where('source_record_id', $decisionId)->where('recipient_customer_account_id', $recipient)->first();
+        self::assertNotNull($notice);
+        app(RecordSiteNotification::class)->record($workflowEventId, $recipient, self::PROJECT_ID, self::CONTRACT_ID,
+            'returned', 'A Grade D NCR was recorded.', $notice->target_path, 'site.ncr.read', true, 'Structural', now(),
+            ['record_type' => 'site.inspection-grade', 'record_id' => $decisionId, 'business_version' => 1], 'grade-d-ncr-recorded');
+        self::assertSame(1, DB::table('site_notifications')->where('source_record_id', $decisionId)->where('recipient_customer_account_id', $recipient)->count());
+    }
+
+    public function test_grade_d_notice_is_suppressed_after_closure_and_hidden_from_an_existing_inbox(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $residentEngineer = $this->residentEngineerUser();
+        DB::table('contract_site_handover_revisions')->where('id', '83000000-0000-0000-0000-000000000002')
+            ->update(['created_by_customer_account_id' => '65000000-0000-0000-0000-000000000008']);
+        $this->claimSeededInspection();
+        $this->grantGradeDAuthority();
+        $this->grantGradeDNoticeReadAuthority('65000000-0000-0000-0000-000000000008');
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000094', '89000000-0000-0000-0000-000000000094');
+
+        $this->postJson(
+            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
+            $this->gradeDPayload('88000000-0000-0000-0000-000000000094', '89000000-0000-0000-0000-000000000094'),
+            $this->gradeDHeaders('grade-d-notice-closed-01'),
+        )->assertCreated();
+
+        $gradeDecisionId = (string) DB::table('site_inspection_grade_d_decisions')->value('id');
+        $ncr = DB::table('site_ncrs')->where('grade_d_decision_id', $gradeDecisionId)->first();
+        self::assertNotNull($ncr);
+        $workflow = DB::table('outbox_messages')->where('aggregate_id', $gradeDecisionId)
+            ->where('event_type', 'workflow.transition.committed')->first();
+        self::assertNotNull($workflow);
+        $residentIntent = DB::table('outbox_messages')->where('aggregate_id', $gradeDecisionId)
+            ->where('event_type', 'communications.in-app.requested')->get()->first(
+                static fn (object $row): bool => json_decode((string) $row->payload, true, 512, JSON_THROW_ON_ERROR)['in_app_notification']['recipient_account_id'] === '65000000-0000-0000-0000-000000000008',
+            );
+        self::assertNotNull($residentIntent);
+        $intent = json_decode((string) $residentIntent->payload, true, 512, JSON_THROW_ON_ERROR)['in_app_notification'];
+        self::assertSame('grade-d-ncr-recorded', $intent['system_notice_code']);
+        app(RecordSiteNotification::class)->record(
+            $intent['source_event_key'], $intent['recipient_account_id'], $intent['project_id'], $intent['contract_id'],
+            $intent['category'], $intent['title'], $intent['target_path'], $intent['required_permission_id'],
+            $intent['requires_execution_appointment'], $intent['discipline'], now(), $intent['source'], $intent['system_notice_code'],
+        );
+        $persistedNotice = DB::table('site_notifications')->where('source_record_id', $gradeDecisionId)
+            ->where('recipient_customer_account_id', '65000000-0000-0000-0000-000000000008')->first();
+        self::assertNotNull($persistedNotice);
+        self::assertContains($persistedNotice->id, array_column(app(ListSiteNotifications::class)->list($residentEngineer, self::CONTRACT_ID)['items'], 'id'));
+
+        $responseId = '86000000-0000-0000-0000-000000000094';
+        DB::table('site_grade_d_ncr_responses')->insert([
+            'id' => $responseId, 'ncr_id' => $ncr->id, 'action_taken' => 'Synthetic closure source.',
+            'completed_at' => now(), 'submitted_at' => now(), 'evidence_refs' => json_encode([], JSON_THROW_ON_ERROR),
+            'submitted_by_customer_account_id' => '65000000-0000-0000-0000-000000000005', 'submitted_by_company_id' => self::CONTRACTOR_COMPANY_ID,
+            'business_version' => 1, 'created_at' => now(),
+        ]);
+        DB::table('site_grade_d_ncr_decisions')->insert([
+            'id' => '86000000-0000-0000-0000-000000000095', 'ncr_id' => $ncr->id, 'response_id' => $responseId,
+            'response_business_version' => 1, 'decision' => 'closed', 'reason' => 'Synthetic closure source.',
+            'further_instructions' => null, 'redo_inspection_request_id' => null, 'redo_inspection_business_version' => null,
+            'evidence_refs' => json_encode([], JSON_THROW_ON_ERROR), 'decided_by_customer_account_id' => self::CONSULTANT_ACCOUNT_ID,
+            'decided_by_company_id' => self::CONSULTANT_COMPANY_ID, 'business_version' => 1, 'decided_at' => now(), 'created_at' => now(),
+        ]);
+
+        \Illuminate\Support\Facades\Artisan::call('outbox:relay');
+
+        self::assertDatabaseHas('in_app_notification_delivery_attempts', [
+            'event_id' => $residentIntent->event_id, 'outcome' => 'suppressed', 'failure_code' => 'current-authority-unavailable',
+        ]);
+        $afterClose = app(ListSiteNotifications::class)->list($residentEngineer, self::CONTRACT_ID);
+        self::assertNotContains($persistedNotice->id, array_column($afterClose['items'], 'id'));
+        self::assertSame(1, DB::table('site_notifications')->where('id', $persistedNotice->id)->count());
     }
 
     public function test_contractor_site_manager_can_append_an_exact_evidence_response_to_a_grade_d_ncr(): void
@@ -1288,7 +2487,6 @@ final class ExecutionAppointmentLookupTest extends TestCase
             $this->gradeDHeaders('grade-d-response-setup'),
         )->assertCreated();
         $ncrId = (string) $grade->json('data.linked_ncr_ref.recordId');
-
         $this->actAsContractorSubmitter();
         $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/grade-d-ncrs/'.$ncrId.'/evidence/response/86000000-0000-0000-0000-000000000062', [
             'file' => UploadedFile::fake()->image('unauthorized-repair.jpg'),
@@ -1363,12 +2561,114 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('data.state', 'open')
             ->assertJsonPath('data.responseRef.recordId', $responseId)
             ->assertJsonMissingPath('data.late');
+        $responseNotification = DB::table('site_notifications')
+            ->where('recipient_customer_account_id', self::CONSULTANT_ACCOUNT_ID)
+            ->where('required_permission_id', 'site.ir.grade-d')
+            ->first();
+        self::assertNotNull($responseNotification);
+        self::assertSame('approved', $responseNotification->category);
+        self::assertSame(1, (int) $responseNotification->requires_execution_appointment);
+        self::assertSame('site.ncr-response', $responseNotification->source_record_type);
+        self::assertSame($responseId, $responseNotification->source_record_id);
+        self::assertSame(1, (int) $responseNotification->source_business_version);
+        self::assertSame(
+            '/dashboard/site/inspections/81000000-0000-0000-0000-000000000001?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID,
+            $responseNotification->target_path,
+        );
+        $engineerInbox = app(ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
+        self::assertContains($responseNotification->id, array_column($engineerInbox['items'], 'id'));
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update(['role_id' => 'execution-resident-engineer']);
+        $wrongRoleEngineerInbox = app(ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
+        self::assertNotContains($responseNotification->id, array_column($wrongRoleEngineerInbox['items'], 'id'));
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update(['role_id' => 'execution-site-engineer']);
+        $workflow = DB::table('outbox_messages')->where('event_type', 'workflow.transition.committed')->where('aggregate_id', $responseId)->where('aggregate_type', 'site.ncr-response')->first();
+        $notificationIntent = DB::table('outbox_messages')->where('event_type', 'communications.in-app.requested')->where('aggregate_id', $responseId)->where('aggregate_type', 'site.ncr-response')->first();
+        self::assertNotNull($workflow);
+        self::assertNotNull($notificationIntent);
+        $intentPayload = json_decode((string) $notificationIntent->payload, true, 512, JSON_THROW_ON_ERROR);
+        $intent = $intentPayload['in_app_notification'];
+        $intentKeys = array_keys($intent);
+        sort($intentKeys);
+        self::assertSame(['category', 'contract_business_version', 'contract_id', 'discipline', 'ncr', 'project_id', 'recipient_account_id', 'record_state', 'required_permission_id', 'requires_execution_appointment', 'source', 'source_event_key', 'system_notice_code', 'target_path', 'title'], $intentKeys);
+        self::assertSame('grade-d-ncr-response-submitted', $intent['system_notice_code']);
+        self::assertSame($workflow->event_id, $intent['source_event_key']);
+        self::assertSame(self::CONSULTANT_ACCOUNT_ID, $intent['recipient_account_id']);
+        self::assertSame(self::PROJECT_ID, $intent['project_id']);
+        self::assertSame(self::CONTRACT_ID, $intent['contract_id']);
+        self::assertSame(1, $intent['contract_business_version']);
+        self::assertSame(['record_type' => 'site.ncr-response', 'record_id' => $responseId, 'business_version' => 1], $intent['source']);
+        self::assertSame(['record_id' => $ncrId, 'business_version' => 1], $intent['ncr']);
+        self::assertSame('approved', $intent['category']);
+        self::assertSame('A Contractor response was submitted for your Grade D NCR.', $intent['title']);
+        self::assertSame($responseNotification->target_path, $intent['target_path']);
+        self::assertSame('site.ir.grade-d', $intent['required_permission_id']);
+        self::assertTrue($intent['requires_execution_appointment']);
+        self::assertSame('Structural', $intent['discipline']);
+        self::assertSame('rejected', $intent['record_state']);
+        self::assertSame(2, DB::table('outbox_messages')->where('aggregate_id', $responseId)->where('aggregate_type', 'site.ncr-response')->count());
+        self::assertSame(hash('sha256', implode('|', [$workflow->event_id, self::CONSULTANT_ACCOUNT_ID])), $responseNotification->dedupe_key);
+        self::assertStringNotContainsString($payload['actionTaken'], json_encode($intentPayload, JSON_THROW_ON_ERROR));
+        self::assertStringNotContainsString($fileVersionId, json_encode($intentPayload, JSON_THROW_ON_ERROR));
+
+        $alternateEngineerId = '65000000-0000-0000-0000-000000000098';
+        $alternateEngineerUser = User::factory()->create();
+        CustomerAccount::query()->create(['id' => $alternateEngineerId, 'company_id' => self::CONSULTANT_COMPANY_ID, 'label' => 'Synthetic alternate engineer', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $alternateEngineerId, 'user_id' => $alternateEngineerUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000098', 'customer_account_id' => $alternateEngineerId, 'company_id' => self::CONSULTANT_COMPANY_ID,
+            'role_id' => 'execution-site-engineer', 'permission_ids' => ['site.ir.grade-d'], 'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['rejected']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT_ID, 'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID, 'effective_from' => '2026-10-26 10:00:00', 'effective_until' => '2026-10-26 11:00:00',
+            'grantor_customer_account_id' => self::CONSULTANT_ACCOUNT_ID, 'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+        DB::table('site_notifications')->where('id', $responseNotification->id)->update(['recipient_customer_account_id' => $alternateEngineerId]);
+        $alternateInbox = app(ListSiteNotifications::class)->list($alternateEngineerUser, self::CONTRACT_ID);
+        self::assertNotContains($responseNotification->id, array_column($alternateInbox['items'], 'id'));
+
+        $misdirectedIntent = $intentPayload;
+        $misdirectedIntent['in_app_notification']['recipient_account_id'] = $alternateEngineerId;
+        app(\App\Modules\Site\Services\MaterializeInAppNotification::class)->consume(new \App\Modules\Foundation\Events\WorkflowOutboxMessagePublished(
+            (string) $notificationIntent->event_id, (string) $notificationIntent->event_type, (int) $notificationIntent->schema_version,
+            (string) $notificationIntent->aggregate_type, (string) $notificationIntent->aggregate_id, $notificationIntent->scope_company_id,
+            $notificationIntent->scope_project_id, $misdirectedIntent, now()->toISOString(), 0,
+        ));
+        self::assertDatabaseHas('in_app_notification_delivery_attempts', [
+            'event_id' => $notificationIntent->event_id, 'recipient_customer_account_id' => $alternateEngineerId,
+            'outcome' => 'suppressed', 'failure_code' => 'current-authority-unavailable',
+        ]);
+        self::assertSame(1, DB::table('site_notifications')->where('source_record_id', $responseId)->count());
+        DB::table('site_notifications')->where('id', $responseNotification->id)->update(['recipient_customer_account_id' => self::CONSULTANT_ACCOUNT_ID]);
+
+        app(RecordSiteNotification::class)->record(
+            $intent['source_event_key'], $intent['recipient_account_id'], $intent['project_id'], $intent['contract_id'],
+            $intent['category'], $intent['title'], $intent['target_path'], $intent['required_permission_id'],
+            $intent['requires_execution_appointment'], $intent['discipline'], now(), $intent['source'], $intent['system_notice_code'],
+        );
+        self::assertSame(1, DB::table('site_notifications')->where('recipient_customer_account_id', self::CONSULTANT_ACCOUNT_ID)->where('source_record_id', $responseId)->count());
+        $consultantInbox = app(ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
+        self::assertSame('ready', $consultantInbox['status']);
+        self::assertSame($responseNotification->id, $consultantInbox['items'][0]['id']);
         $this->postJson('/api/v1/site/grade-d-ncrs/'.$ncrId.'/commands:respond', $payload, $headers)
             ->assertOk()->assertJsonPath('data.outcome', 'historical-result');
         $this->postJson('/api/v1/site/grade-d-ncrs/'.$ncrId.'/commands:respond', [...$payload, 'actionTaken' => 'Changed action.'], $headers)
             ->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
         $this->postJson('/api/v1/site/grade-d-ncrs/'.$ncrId.'/commands:respond', [...$payload, 'responseRef' => ['recordType' => 'ncr-response', 'recordId' => '86000000-0000-0000-0000-000000000063', 'businessVersion' => 1]], ['Idempotency-Key' => 'grade-d-response-second', 'If-Match' => '"1"'])
             ->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000008')->update([
+            'status' => 'revoked', 'revoked_at' => now(), 'permission_ids' => [],
+        ]);
+        Passport::actingAs($managerUser);
+        $this->postJson('/api/v1/site/grade-d-ncrs/'.$ncrId.'/commands:respond', $payload, $headers)
+            ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+        self::assertSame(1, DB::table('site_grade_d_ncr_responses')->where('ncr_id', $ncrId)->count());
+        self::assertSame(1, DB::table('site_grade_d_ncr_commands')->where('command_id', 'grade-d-response-01')->count());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.grade-d-ncr.respond')->where('record_id', $responseId)->count());
+        self::assertSame(2, DB::table('outbox_messages')->where('aggregate_id', $responseId)->where('aggregate_type', 'site.ncr-response')->count());
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000008')->update([
+            'status' => 'active', 'revoked_at' => null, 'permission_ids' => ['site.ncr.respond'],
+        ]);
 
         $response = DB::table('site_grade_d_ncr_responses')->where('ncr_id', $ncrId)->first();
         self::assertNotNull($response);
@@ -1385,10 +2685,13 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $downloadedGradeDEvidence = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/grade-d-ncrs/'.$ncrId.'/responses/'.$responseId.'/evidence/'.$fileVersionId);
         $downloadedGradeDEvidence->assertOk()
             ->assertHeader('X-Content-Type-Options', 'nosniff')
-            ->assertHeader('Content-Type', 'application/octet-stream');
+            ->assertHeader('Content-Type', 'application/octet-stream')
+            ->assertHeader('Content-Length');
         self::assertStringContainsString('private', (string) $downloadedGradeDEvidence->headers->get('Cache-Control'));
         self::assertStringContainsString('no-store', (string) $downloadedGradeDEvidence->headers->get('Cache-Control'));
-        self::assertNotSame('', $downloadedGradeDEvidence->streamedContent());
+        $gradeDEvidenceBytes = $downloadedGradeDEvidence->streamedContent();
+        self::assertNotSame('', $gradeDEvidenceBytes);
+        self::assertSame((string) strlen($gradeDEvidenceBytes), $downloadedGradeDEvidence->headers->get('Content-Length'));
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.grade-d-ncr.evidence.download.completed')->where('record_id', $ncrId)->count());
         $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/grade-d-ncrs/'.$ncrId.'/responses/'.$responseId.'/evidence/79000000-0000-0000-0000-000000000002')->assertNotFound();
         self::assertSame(1, DB::table('site_audits')->where('action', 'site.grade-d-ncr.evidence.download.started')->where('record_id', $ncrId)->count());
@@ -1429,10 +2732,58 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('data.state', 'open')
             ->assertJsonPath('data.decisionRef.recordId', '86000000-0000-0000-0000-000000000064')
             ->assertJsonPath('data.acceptedQuantityRef', null);
+        $returnedNcrNotification = DB::table('site_notifications')
+            ->where('recipient_customer_account_id', '65000000-0000-0000-0000-000000000008')
+            ->where('category', 'returned')
+            ->where('required_permission_id', 'site.ncr.respond')
+            ->first();
+        self::assertNotNull($returnedNcrNotification);
+        self::assertSame(0, (int) $returnedNcrNotification->requires_execution_appointment);
+        self::assertSame('site.ncr-decision', $returnedNcrNotification->source_record_type);
+        self::assertSame('86000000-0000-0000-0000-000000000064', $returnedNcrNotification->source_record_id);
+        self::assertSame(1, (int) $returnedNcrNotification->source_business_version);
+        self::assertSame(
+            '/dashboard/site/inspections/81000000-0000-0000-0000-000000000001?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID,
+            $returnedNcrNotification->target_path,
+        );
+        $managerAccount = app(CurrentCustomerAuthority::class)->customerAccountFor($managerUser);
+        self::assertSame('65000000-0000-0000-0000-000000000008', $managerAccount?->id);
+        self::assertTrue(app(ScopedAccessPolicy::class)->allows(new ScopedAccessRequest(
+            '65000000-0000-0000-0000-000000000008', 'site.ncr.respond', ScopedGrantScope::contract(self::PROJECT_ID, self::CONTRACT_ID),
+            AppointmentRequirement::None, now(), ['contractor-site-manager'], phase: 'Execution', discipline: 'Structural', recordState: 'open',
+        )));
+        $notificationContract = app(SiteContractSourceReader::class)->contractForSite(self::CONTRACT_ID);
+        self::assertSame('Active', $notificationContract?->state);
+        self::assertSame('Available', $notificationContract?->siteActivation);
+        $contractorInbox = app(ListSiteNotifications::class)->list($managerUser, self::CONTRACT_ID);
+        self::assertSame('ready', $contractorInbox['status']);
+        self::assertContains($returnedNcrNotification->id, array_column($contractorInbox['items'], 'id'));
+        $notificationService = app(ListSiteNotifications::class);
+        self::assertSame(['status' => 'ready', 'changedCount' => 1], $notificationService->markAllRead($managerUser, self::CONTRACT_ID));
+        self::assertSame(0, $notificationService->list($managerUser, self::CONTRACT_ID)['unreadCount']);
+        self::assertSame(['status' => 'ready', 'mutedCategories' => ['returned']], $notificationService->updatePreferences($managerUser, self::CONTRACT_ID, ['returned']));
+        DB::table('site_notifications')->where('id', $returnedNcrNotification->id)->update(['source_business_version' => 2]);
+        self::assertNotContains($returnedNcrNotification->id, array_column($notificationService->list($managerUser, self::CONTRACT_ID)['items'], 'id'));
         $this->postJson('/api/v1/site/grade-d-ncrs/'.$ncrId.'/commands:review', $reviewPayload, $reviewHeaders)
             ->assertOk()->assertJsonPath('data.outcome', 'historical-result');
         $this->postJson('/api/v1/site/grade-d-ncrs/'.$ncrId.'/commands:review', [...$reviewPayload, 'reason' => 'Changed review'], $reviewHeaders)
             ->assertStatus(409)->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        $reviewDecisionId = DB::table('site_grade_d_ncr_decisions')->where('ncr_id', $ncrId)->value('id');
+        self::assertNotNull($reviewDecisionId);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'status' => 'revoked', 'revoked_at' => now(), 'permission_ids' => [],
+        ]);
+        Passport::actingAs($this->consultantUser);
+        $this->postJson('/api/v1/site/grade-d-ncrs/'.$ncrId.'/commands:review', $reviewPayload, $reviewHeaders)
+            ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+        self::assertSame(1, DB::table('site_grade_d_ncr_decisions')->where('ncr_id', $ncrId)->count());
+        self::assertSame(1, DB::table('site_grade_d_ncr_commands')->where('command_id', 'grade-d-review-01')->count());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.grade-d-ncr.review')->where('record_id', $reviewDecisionId)->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'site.ncr-decision')->where('aggregate_id', $reviewDecisionId)->count());
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'status' => 'active', 'revoked_at' => null,
+            'permission_ids' => ['contract.read', 'site.ir.claim', 'site.drawing.review', 'site.ir.grade-d', 'site.ncr.close'],
+        ]);
         Passport::actingAs($managerUser);
         $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
             ->assertOk()->assertJsonPath('data.ncr.canRespond', true)
@@ -1503,6 +2854,16 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
             ->assertOk()->assertJsonPath('data.ncr.canClose', true)
             ->assertJsonPath('data.ncr.redoInspectionRef.recordId', $redoId);
+        $this->postJson('/api/v1/site/grade-d-ncrs/'.$ncrId.'/commands:review', [
+            ...$reviewPayload,
+            'responseRef' => ['recordType' => 'ncr-response', 'recordId' => $secondResponseId, 'businessVersion' => 2],
+            'decisionRef' => ['recordType' => 'ncr-decision', 'recordId' => '86000000-0000-0000-0000-000000000072', 'businessVersion' => 2],
+            'decision' => 'closed',
+            'reason' => '   ',
+            'furtherInstructions' => '',
+            'redoInspectionRef' => ['recordType' => 'inspection-request', 'recordId' => $redoId, 'businessVersion' => 3],
+        ], ['Idempotency-Key' => 'grade-d-close-blank-reason', 'If-Match' => '"1"'])->assertStatus(400);
+        self::assertSame(1, DB::table('site_grade_d_ncr_decisions')->where('ncr_id', $ncrId)->count());
         $closeResponse = $this->postJson('/api/v1/site/grade-d-ncrs/'.$ncrId.'/commands:review', [
             ...$reviewPayload,
             'responseRef' => ['recordType' => 'ncr-response', 'recordId' => $secondResponseId, 'businessVersion' => 2],
@@ -1516,6 +2877,43 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $closeResponse->assertJsonPath('data.state', 'closed')
             ->assertJsonPath('data.redoInspectionRef.recordId', $redoId)
             ->assertJsonPath('data.acceptedQuantityRef.recordId', $gradeA->json('data.accepted_quantity_ref.recordId'));
+        Passport::actingAs($this->consultantUser);
+        $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertOk()
+            ->assertJsonCount(2, 'data.ncr.responseHistory')
+            ->assertJsonPath('data.ncr.responseHistory.0.ref.recordId', $responseId)
+            ->assertJsonPath('data.ncr.responseHistory.0.ref.businessVersion', 1)
+            ->assertJsonPath('data.ncr.responseHistory.0.evidenceFileVersionIds.0', $fileVersionId)
+            ->assertJsonPath('data.ncr.responseHistory.1.ref.recordId', $secondResponseId)
+            ->assertJsonPath('data.ncr.responseHistory.1.ref.businessVersion', 2)
+            ->assertJsonPath('data.ncr.responseHistory.1.evidenceFileVersionIds.0', $secondFileVersionId)
+            ->assertJsonCount(2, 'data.ncr.decisionHistory')
+            ->assertJsonPath('data.ncr.decisionHistory.0.responseRef.recordId', $responseId)
+            ->assertJsonPath('data.ncr.decisionHistory.0.decision', 'further-instructions')
+            ->assertJsonPath('data.ncr.decisionHistory.1.responseRef.recordId', $secondResponseId)
+            ->assertJsonPath('data.ncr.decisionHistory.1.decision', 'closed')
+            ->assertJsonPath('data.ncr.decisionHistory.1.redoInspectionRef.recordId', $redoId);
+        $closedNcrNotification = DB::table('site_notifications')
+            ->where('recipient_customer_account_id', '65000000-0000-0000-0000-000000000008')
+            ->where('category', 'approved')
+            ->where('required_permission_id', 'site.ncr.respond')
+            ->first();
+        self::assertNotNull($closedNcrNotification);
+        self::assertSame(
+            '/dashboard/site/inspections/81000000-0000-0000-0000-000000000001?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID,
+            $closedNcrNotification->target_path,
+        );
+        $closedContractorInbox = app(ListSiteNotifications::class)->list($managerUser, self::CONTRACT_ID);
+        self::assertSame('ready', $closedContractorInbox['status']);
+        self::assertContains($closedNcrNotification->id, array_column($closedContractorInbox['items'], 'id'));
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000008')->update([
+            'status' => 'revoked',
+            'revoked_at' => now(),
+        ]);
+        $revokedContractorInbox = app(ListSiteNotifications::class)->list($managerUser, self::CONTRACT_ID);
+        self::assertSame('inaccessible', $revokedContractorInbox['status']);
+        self::assertSame([], $revokedContractorInbox['items']);
+        self::assertSame(1, DB::table('site_notifications')->where('id', $closedNcrNotification->id)->count());
         $this->getJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
             ->assertOk()->assertJsonPath('data.ncr.state', 'closed')->assertJsonPath('data.ncr.canClose', false)
             ->assertJsonPath('data.ncr.acceptedQuantityRef.recordId', $gradeA->json('data.accepted_quantity_ref.recordId'));
@@ -1526,6 +2924,14 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame('site.grade-d-ncr.close', $closeEvent['payload']['transition']);
         self::assertSame($gradeA->json('data.accepted_quantity_ref.recordId'), $closeEvent['payload']['acceptedQuantityRef']['recordId']);
         self::assertSame(json_decode((string) DB::table('site_inspection_grade_ab_decisions')->where('inspection_request_id', $redoId)->value('inspection_photo_evidence_refs'), true, 512, JSON_THROW_ON_ERROR), $closeEvent['payload']['evidenceRefs']);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'status' => 'revoked',
+            'revoked_at' => now(),
+        ]);
+        $revokedConsultantInbox = app(ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
+        self::assertSame('inaccessible', $revokedConsultantInbox['status']);
+        self::assertSame([], $revokedConsultantInbox['items']);
+        self::assertSame(1, DB::table('site_notifications')->where('id', $responseNotification->id)->count());
         $this->expectException(QueryException::class);
         DB::table('site_grade_d_ncr_responses')->where('id', $responseId)->update(['action_taken' => 'Rewritten response.']);
     }
@@ -1563,9 +2969,11 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $headers = ['Idempotency-Key' => 'grade-d-redo-submit-01', 'If-Match' => '"1"'];
         $this->postJson('/api/v1/site/inspection-requests', $payload, $headers)
             ->assertCreated()
-            ->assertJsonPath('data.linked_ncr_ref.recordId', $ncrId);
+            ->assertJsonPath('data.linked_ncr_ref.recordId', $ncrId)
+            ->assertJsonPath('data.inspection_number', 1);
 
         $redo = DB::table('site_inspection_requests')->where('id', $targetId)->first();
+        self::assertSame(1, (int) $redo->inspection_number);
         self::assertNotNull($redo);
         self::assertSame($ncrId, $redo->grade_d_ncr_id);
         self::assertSame('81000000-0000-0000-0000-000000000001', $redo->predecessor_inspection_request_id);
@@ -1760,6 +3168,273 @@ final class ExecutionAppointmentLookupTest extends TestCase
         DB::table('site_grade_disputes')->where('id', $dispute->id)->update(['reason' => 'Rewritten dispute reason']);
     }
 
+    public function test_resident_engineer_can_append_an_uphold_decision_to_an_exact_grade_dispute(): void
+    {
+        $this->createGradeCCorrection('88000000-0000-0000-0000-000000000199', '89000000-0000-0000-0000-000000000199');
+        $this->actAsContractorSubmitter();
+        $this->grantGradeDisputeAuthority();
+        $decisionId = (string) DB::table('site_inspection_grade_c_decisions')->value('id');
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/commands:dispute-grade',
+            $this->gradeDisputePayload($decisionId, 3), ['Idempotency-Key' => 'grade-dispute-adjudication-intake-01'])->assertCreated();
+        $dispute = DB::table('site_grade_disputes')->first();
+        self::assertNotNull($dispute);
+
+        Passport::actingAs($this->consultantUser);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'role_id' => 'execution-resident-engineer', 'permission_ids' => ['site.ir.dispute.review'],
+        ]);
+        $payload = [
+            'target' => ['recordType' => 'grade-dispute', 'recordId' => $dispute->id, 'businessVersion' => 1],
+            'sourceRef' => ['recordType' => 'inspection-grade', 'recordId' => $decisionId, 'businessVersion' => 1],
+            'outcome' => 'upheld', 'reason' => 'The submitted evidence does not change the observed grade.',
+            'evidenceFileVersionIds' => ['88000000-0000-0000-0000-000000000002'],
+        ];
+        $this->postJson('/api/v1/site/grade-disputes/'.$dispute->id.'/commands:review', [...$payload, 'outcome' => 'rejected'],
+            ['Idempotency-Key' => 'grade-dispute-invalid-review-01'])->assertBadRequest();
+        $this->postJson('/api/v1/site/grade-disputes/'.$dispute->id.'/commands:review', [...$payload, 'evidenceFileVersionIds' => []],
+            ['Idempotency-Key' => 'grade-dispute-missing-review-evidence-01'])->assertBadRequest();
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000001')->update(['scope_contract_id' => self::FOREIGN_CONTRACT_ID]);
+        $this->postJson('/api/v1/site/grade-disputes/'.$dispute->id.'/commands:review', $payload,
+            ['Idempotency-Key' => 'grade-dispute-wrong-contract-review-01'])->assertForbidden();
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000001')->update(['scope_contract_id' => self::CONTRACT_ID]);
+        $stalePayload = $payload;
+        $stalePayload['target']['businessVersion'] = 2;
+        $this->postJson('/api/v1/site/grade-disputes/'.$dispute->id.'/commands:review', $stalePayload,
+            ['Idempotency-Key' => 'grade-dispute-stale-review-01'])->assertStatus(409);
+        $review = $this->postJson('/api/v1/site/grade-disputes/'.$dispute->id.'/commands:review', $payload,
+            ['Idempotency-Key' => 'grade-dispute-re-review-01'])->assertCreated()->assertJsonPath('data.outcome', 'committed');
+        $this->postJson('/api/v1/site/grade-disputes/'.$dispute->id.'/commands:review', $payload,
+            ['Idempotency-Key' => 'grade-dispute-re-review-01'])->assertOk()->assertJsonPath('data.outcome', 'historical-result');
+
+        $notice = DB::table('site_notifications')->where('source_record_id', $review->json('data.record_ref.recordId'))->first();
+        self::assertNotNull($notice);
+        self::assertSame('site.grade-dispute-action', $notice->source_record_type);
+        self::assertSame(1, (int) $notice->source_business_version);
+        Passport::actingAs($this->contractorUser);
+        self::assertContains($notice->id, array_column(app(ListSiteNotifications::class)->list($this->contractorUser, self::CONTRACT_ID)['items'], 'id'));
+        DB::table('site_notifications')->where('id', $notice->id)->update(['source_business_version' => 2]);
+        self::assertNotContains($notice->id, array_column(app(ListSiteNotifications::class)->list($this->contractorUser, self::CONTRACT_ID)['items'], 'id'));
+        DB::table('site_notifications')->where('id', $notice->id)->update(['source_business_version' => 1]);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['rejected']],
+        ]);
+        self::assertNotContains($notice->id, array_column(app(ListSiteNotifications::class)->list($this->contractorUser, self::CONTRACT_ID)['items'], 'id'));
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['correction-required']],
+        ]);
+        $reviewAction = (array) DB::table('site_grade_dispute_actions')->where('id', $review->json('data.record_ref.recordId'))->first();
+        foreach ([
+            ['id' => '86000000-0000-0000-0000-000000000299', 'command' => 'grade-dispute-corrupt-source-type-01', 'sourceType' => 'site-grade-dispute-action', 'sourceId' => $decisionId, 'sourceVersion' => 1, 'sequence' => 2],
+            ['id' => '86000000-0000-0000-0000-000000000302', 'command' => 'grade-dispute-corrupt-source-id-01', 'sourceType' => 'inspection-grade', 'sourceId' => '86000000-0000-0000-0000-000000000298', 'sourceVersion' => 1, 'sequence' => 3],
+            ['id' => '86000000-0000-0000-0000-000000000303', 'command' => 'grade-dispute-corrupt-source-version-01', 'sourceType' => 'inspection-grade', 'sourceId' => $decisionId, 'sourceVersion' => 99, 'sequence' => 4],
+        ] as $variant) {
+            $corruptAction = $reviewAction;
+            $corruptAction['id'] = $variant['id'];
+            $corruptAction['source_record_type'] = $variant['sourceType'];
+            $corruptAction['source_record_id'] = $variant['sourceId'];
+            $corruptAction['source_business_version'] = $variant['sourceVersion'];
+            $corruptAction['timeline_sequence'] = $variant['sequence'];
+            $corruptAction['command_id'] = $variant['command'];
+            DB::table('site_grade_dispute_actions')->insert($corruptAction);
+            app(RecordSiteNotification::class)->record(
+                'site-grade-dispute:'.$variant['command'],
+                '65000000-0000-0000-0000-000000000007',
+                self::PROJECT_ID,
+                self::CONTRACT_ID,
+                'returned',
+                'Grade dispute decision recorded',
+                '/dashboard/site/inspections/81000000-0000-0000-0000-000000000001?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID,
+                'site.ir.dispute',
+                false,
+                'Structural',
+                now(),
+                ['record_type' => 'site.grade-dispute-action', 'record_id' => $corruptAction['id'], 'business_version' => 1],
+            );
+            $corruptNotice = DB::table('site_notifications')->where('source_record_id', $corruptAction['id'])->first();
+            self::assertNotNull($corruptNotice);
+            self::assertNotContains($corruptNotice->id, array_column(app(ListSiteNotifications::class)->list($this->contractorUser, self::CONTRACT_ID)['items'], 'id'));
+        }
+        $versionMismatchedDispute = (array) DB::table('site_grade_disputes')->where('id', $dispute->id)->first();
+        $versionMismatchedDispute['id'] = '86000000-0000-0000-0000-000000000300';
+        $versionMismatchedDispute['original_decision_business_version'] = 2;
+        DB::table('site_grade_disputes')->insert($versionMismatchedDispute);
+        $versionMismatchedAction = $reviewAction;
+        $versionMismatchedAction['id'] = '86000000-0000-0000-0000-000000000301';
+        $versionMismatchedAction['grade_dispute_id'] = $versionMismatchedDispute['id'];
+        $versionMismatchedAction['source_record_type'] = 'inspection-grade';
+        $versionMismatchedAction['source_record_id'] = $decisionId;
+        $versionMismatchedAction['source_business_version'] = 2;
+        $versionMismatchedAction['command_id'] = 'grade-dispute-corrupt-resolved-version-01';
+        DB::table('site_grade_dispute_actions')->insert($versionMismatchedAction);
+        app(RecordSiteNotification::class)->record(
+            'site-grade-dispute:corrupt-resolved-version-01',
+            '65000000-0000-0000-0000-000000000007',
+            self::PROJECT_ID,
+            self::CONTRACT_ID,
+            'returned',
+            'Grade dispute decision recorded',
+            '/dashboard/site/inspections/81000000-0000-0000-0000-000000000001?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID,
+            'site.ir.dispute',
+            false,
+            'Structural',
+            now(),
+            ['record_type' => 'site.grade-dispute-action', 'record_id' => $versionMismatchedAction['id'], 'business_version' => 1],
+        );
+        $versionMismatchedNotice = DB::table('site_notifications')->where('source_record_id', $versionMismatchedAction['id'])->first();
+        self::assertNotNull($versionMismatchedNotice);
+        self::assertNotContains($versionMismatchedNotice->id, array_column(app(ListSiteNotifications::class)->list($this->contractorUser, self::CONTRACT_ID)['items'], 'id'));
+
+        self::assertSame(4, DB::table('site_grade_dispute_actions')->where('grade_dispute_id', $dispute->id)->where('decision_level', 're')->count());
+        self::assertSame(1, DB::table('site_grade_dispute_actions')->where('command_id', 'grade-dispute-re-review-01')->count());
+        self::assertNotNull($review->json('data.record_ref.recordId'));
+        self::assertSame($decisionId, DB::table('site_grade_disputes')->value('original_decision_id'));
+        self::assertSame('C', DB::table('site_grade_disputes')->value('original_grade'));
+    }
+
+    public function test_contractor_escalation_owner_final_decision_and_exact_dependent_release_are_linked_and_idempotent(): void
+    {
+        $dependentId = $this->createGradeCCorrection('88000000-0000-0000-0000-000000000198', '89000000-0000-0000-0000-000000000198');
+        $this->actAsContractorSubmitter();
+        $this->grantGradeDisputeAuthority();
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/commands:dispute-grade',
+            $this->gradeDisputePayload((string) DB::table('site_inspection_grade_c_decisions')->value('id'), 3),
+            ['Idempotency-Key' => 'grade-dispute-escalation-intake-01'])->assertCreated();
+        $dispute = DB::table('site_grade_disputes')->first();
+        self::assertNotNull($dispute);
+
+        Passport::actingAs($this->consultantUser);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'role_id' => 'execution-resident-engineer', 'permission_ids' => ['site.ir.dispute.review'],
+        ]);
+        $reviewPayload = $this->disputeActionPayload($dispute->id, $dispute->original_decision_id, 'inspection-grade', 'upheld', 'review');
+        $review = $this->postJson('/api/v1/site/grade-disputes/'.$dispute->id.'/commands:review', $reviewPayload, ['Idempotency-Key' => 'grade-dispute-review-esc-01'])
+            ->assertCreated()->assertJsonPath('data.operative_decision_ref.recordId', $dispute->original_decision_id);
+        $reviewRef = $review->json('data.record_ref');
+        $this->getJson('/api/v1/site/grade-disputes/'.$dispute->id.'/history?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertOk()->assertJsonPath('data.operativeDecisionRef.recordType', 'inspection-grade')
+            ->assertJsonPath('data.operativeDecisionRef.recordId', $dispute->original_decision_id);
+
+        Passport::actingAs($this->contractorUser);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'role_id' => 'contractor-site-manager', 'permission_ids' => ['site.ir.dispute', 'site.ir.dispute.escalate'],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['correction-required', 'rejected']],
+        ]);
+        $escalationPayload = $this->disputeActionPayload($dispute->id, $reviewRef['recordId'], 'site-grade-dispute-action', null, 'escalate');
+        $escalation = $this->postJson('/api/v1/site/grade-disputes/'.$dispute->id.'/commands:escalate', $escalationPayload,
+            ['Idempotency-Key' => 'grade-dispute-escalate-01'])->assertCreated();
+        $escalationRef = $escalation->json('data.record_ref');
+
+        $owner = $this->actAsOwnerOutageAdministrator();
+        DB::table('scoped_access_grants')->where('id', '95200000-0000-0000-0000-000000000001')->update([
+            'role_id' => 'owner-ceo', 'permission_ids' => json_encode(['site.ir.dispute.finalize', 'site.ir.dispute.release'], JSON_THROW_ON_ERROR),
+        ]);
+        self::assertSame('upheld', DB::table('site_grade_dispute_actions')->where('grade_dispute_id', $dispute->id)->where('decision_level', 're')->value('outcome'));
+        self::assertSame(1, DB::table('site_grade_dispute_actions')->where('grade_dispute_id', $dispute->id)->where('action_type', 'escalate')->count());
+        Passport::actingAs($owner);
+        $finalPayload = $this->disputeActionPayload($dispute->id, $escalationRef['recordId'], 'site-grade-dispute-action', 'overturned', 'decide');
+        DB::table('scoped_access_grants')->where('id', '95200000-0000-0000-0000-000000000001')->update(['scope_contract_id' => self::FOREIGN_CONTRACT_ID]);
+        $this->postJson('/api/v1/site/grade-disputes/'.$dispute->id.'/commands:decide', $finalPayload,
+            ['Idempotency-Key' => 'grade-dispute-owner-wrong-contract-01'])->assertForbidden();
+        DB::table('scoped_access_grants')->where('id', '95200000-0000-0000-0000-000000000001')->update(['scope_contract_id' => self::CONTRACT_ID]);
+        $final = $this->postJson('/api/v1/site/grade-disputes/'.$dispute->id.'/commands:decide', $finalPayload,
+            ['Idempotency-Key' => 'grade-dispute-owner-final-01']);
+        self::assertSame(201, $final->status(), $final->getContent());
+        $final->assertJsonPath('data.operative_decision_ref.recordType', 'site-grade-dispute-action');
+        $finalRef = $final->json('data.record_ref');
+        $escalationId = (string) DB::table('site_grade_dispute_actions')->where('grade_dispute_id', $dispute->id)->where('action_type', 'escalate')->value('id');
+        self::assertSame($escalationId, DB::table('site_grade_dispute_actions')->where('grade_dispute_id', $dispute->id)->where('decision_level', 'owner')->value('prior_action_id'));
+        $finalNotice = DB::table('site_notifications')->where('source_record_id', $finalRef['recordId'])->first();
+        self::assertNotNull($finalNotice);
+        self::assertSame('site.grade-dispute-action', $finalNotice->source_record_type);
+        self::assertSame('grade-dispute-decision-recorded', $finalNotice->system_notice_code);
+        Passport::actingAs($this->contractorUser);
+        self::assertContains($finalNotice->id, array_column(app(ListSiteNotifications::class)->list($this->contractorUser, self::CONTRACT_ID)['items'], 'id'));
+        DB::table('site_notifications')->where('id', $finalNotice->id)->update(['source_business_version' => 2]);
+        self::assertNotContains($finalNotice->id, array_column(app(ListSiteNotifications::class)->list($this->contractorUser, self::CONTRACT_ID)['items'], 'id'));
+        DB::table('site_notifications')->where('id', $finalNotice->id)->update(['source_business_version' => 1]);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        self::assertNotContains($finalNotice->id, array_column(app(ListSiteNotifications::class)->list($this->contractorUser, self::CONTRACT_ID)['items'], 'id'));
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update(['status' => 'active', 'revoked_at' => null]);
+
+        $this->grantConsultantClaimAuthority();
+        Passport::actingAs($this->consultantUser);
+        $this->seedCorrectionEvidence($dependentId, '88000000-0000-0000-0000-000000000197', 'grade-dispute-dependent-resubmission');
+        Passport::actingAs($this->contractorUser);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'role_id' => 'contractor-site-engineer', 'permission_ids' => ['site.ir.submit'],
+        ]);
+        $evidenceVersionCount = DB::table('controlled_file_versions')->where('owning_record_id', $dependentId)->count();
+        $this->post('/api/v1/site/inspection-requests/'.$dependentId.'/correction-evidence', [
+            'file' => UploadedFile::fake()->image('pre-release-correction.jpg', 1, 1),
+        ], ['Idempotency-Key' => 'grade-dispute-dependent-upload-before-release-01'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'INSPECTION_RELEASE_REQUIRED');
+        self::assertSame($evidenceVersionCount, DB::table('controlled_file_versions')->where('owning_record_id', $dependentId)->count());
+        $correctionResubmission = $this->correctionResubmissionPayload($dependentId, '88000000-0000-0000-0000-000000000197');
+        $this->postJson('/api/v1/site/inspection-requests/'.$dependentId.'/commands:resubmit-correction', $correctionResubmission,
+            $this->correctionResubmissionHeaders('grade-dispute-dependent-resubmit-before-release-01'))
+            ->assertStatus(409)->assertJsonPath('error.code', 'INSPECTION_RELEASE_REQUIRED');
+        self::assertSame('correction-required', DB::table('site_inspection_requests')->where('id', $dependentId)->value('state'));
+        self::assertSame(1, (int) DB::table('site_inspection_requests')->where('id', $dependentId)->value('business_version'));
+        self::assertSame(0, DB::table('site_inspection_correction_commands')->where('inspection_request_id', $dependentId)->count());
+        Passport::actingAs($this->consultantUser);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$dependentId.'/commands:claim', [],
+            ['Idempotency-Key' => '82000000-0000-0000-0000-000000000201'])->assertStatus(409)->assertJsonPath('error.code', 'INSPECTION_RELEASE_REQUIRED');
+        self::assertSame(0, DB::table('site_inspection_claims')->where('inspection_request_id', $dependentId)->count());
+
+        Passport::actingAs($owner);
+        $releasePayload = $this->disputeActionPayload($dispute->id, $finalRef['recordId'], 'site-grade-dispute-action', null, 'release');
+        $releasePayload['dependentInspectionRef'] = ['recordType' => 'inspection-request', 'recordId' => $dependentId, 'businessVersion' => 1];
+        $staleReleasePayload = $releasePayload;
+        $staleReleasePayload['dependentInspectionRef']['businessVersion'] = 2;
+        $this->postJson('/api/v1/site/grade-disputes/'.$dispute->id.'/commands:release', $staleReleasePayload,
+            ['Idempotency-Key' => 'grade-dispute-release-stale-dependent-01'])->assertStatus(409);
+        self::assertSame(0, DB::table('site_grade_dispute_actions')->where('action_type', 'release')->where('dependent_inspection_request_id', $dependentId)->count());
+        $this->postJson('/api/v1/site/grade-disputes/'.$dispute->id.'/commands:release', $releasePayload,
+            ['Idempotency-Key' => 'grade-dispute-release-dependent-01'])->assertCreated();
+        self::assertSame(1, DB::table('site_grade_dispute_actions')->where('action_type', 'release')->where('dependent_inspection_request_id', $dependentId)->count());
+        $this->getJson('/api/v1/site/grade-disputes/'.$dispute->id.'/history?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertOk()->assertJsonPath('data.originalDecisionRef.recordId', $dispute->original_decision_id)
+            ->assertJsonPath('data.operativeDecisionRef.recordType', 'site-grade-dispute-action')
+            ->assertJsonPath('data.operativeDecisionRef.recordId', $finalRef['recordId'])
+            ->assertJsonPath('data.items.0.sequence', 1)->assertJsonPath('data.items.3.action', 'release');
+
+        Passport::actingAs($this->contractorUser);
+        $this->postJson('/api/v1/site/inspection-requests/'.$dependentId.'/commands:resubmit-correction', $correctionResubmission,
+            $this->correctionResubmissionHeaders('grade-dispute-dependent-resubmit-after-release-01'))
+            ->assertCreated();
+        Passport::actingAs($this->consultantUser);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$dependentId.'/commands:claim', [],
+            ['Idempotency-Key' => '82000000-0000-0000-0000-000000000202'])->assertCreated();
+        $releasedChild = DB::table('site_inspection_requests')->where('id', $dependentId)->first();
+        self::assertNotNull($releasedChild);
+        $releasedChildVersion = (int) $releasedChild->business_version;
+        self::assertGreaterThan(2, $releasedChildVersion);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'permission_ids' => ['contract.read', 'site.ir.claim', 'site.drawing.review', 'site.ir.grade-a'],
+        ]);
+        $this->seedConsultantInspectionPhoto(
+            '88000000-0000-0000-0000-000000000297',
+            '89000000-0000-0000-0000-000000000297',
+            inspectionId: $dependentId,
+            businessVersion: $releasedChildVersion,
+        );
+        $followUpGrade = $this->gradeCPayload('88000000-0000-0000-0000-000000000297', '89000000-0000-0000-0000-000000000297');
+        $followUpGrade['target'] = ['recordType' => 'inspection-request', 'recordId' => $dependentId, 'businessVersion' => $releasedChildVersion];
+        $followUpGrade['grade'] = 'A';
+        $followUpGrade['verifiedQuantity'] = '1.000000000';
+        unset($followUpGrade['reason']);
+        $this->postJson('/api/v1/site/inspection-requests/'.$dependentId.'/grades', $followUpGrade,
+            ['Idempotency-Key' => 'grade-dispute-dependent-grade-after-release-01', 'If-Match' => '"'.$releasedChildVersion.'"'])
+            ->assertCreated()->assertJsonPath('data.grade', 'A');
+        self::assertSame('accepted', DB::table('site_inspection_requests')->where('id', $dependentId)->value('state'));
+        self::assertSame(1, DB::table('site_accepted_quantities')->where('inspection_request_id', $dependentId)->count());
+        self::assertSame(2, DB::table('site_grade_dispute_actions')->where('grade_dispute_id', $dispute->id)->where('action_type', 'decision')->count());
+        self::assertSame('overturned', DB::table('site_grade_dispute_actions')->where('grade_dispute_id', $dispute->id)->where('decision_level', 'owner')->value('outcome'));
+        self::assertSame((string) $dispute->original_decision_id, (string) DB::table('site_grade_disputes')->value('original_decision_id'));
+        self::assertSame('C', DB::table('site_grade_disputes')->value('original_grade'));
+        self::assertSame(0, DB::table('site_accepted_quantities')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->count());
+    }
+
     public function test_contractor_site_manager_can_submit_a_grade_d_dispute_without_changing_its_ncr_or_rejected_inspection(): void
     {
         $this->seedClaimableSiteInspection();
@@ -1802,6 +3477,24 @@ final class ExecutionAppointmentLookupTest extends TestCase
             self::fail('A persisted Grade D dispute must reject deletion.');
         } catch (QueryException) {
         }
+
+        Passport::actingAs($this->consultantUser);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'role_id' => 'execution-resident-engineer',
+            'permission_ids' => ['site.ir.dispute.review'],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['rejected']],
+        ]);
+        $review = $this->postJson(
+            '/api/v1/site/grade-disputes/'.$dispute->id.'/commands:review',
+            $this->disputeActionPayload($dispute->id, $decisionId, 'inspection-grade', 'upheld', 'review'),
+            ['Idempotency-Key' => 'grade-d-dispute-re-review-01'],
+        )->assertCreated()->assertJsonPath('data.original_decision_ref.recordId', $decisionId);
+
+        self::assertSame('D', DB::table('site_grade_disputes')->where('id', $dispute->id)->value('original_grade'));
+        self::assertSame($decisionId, DB::table('site_grade_disputes')->where('id', $dispute->id)->value('original_decision_id'));
+        self::assertSame($ncrId, DB::table('site_ncrs')->value('id'));
+        self::assertSame(1, DB::table('site_grade_dispute_actions')->where('grade_dispute_id', $dispute->id)->count());
+        self::assertSame($decisionId, $review->json('data.operative_decision_ref.recordId'));
     }
 
     public function test_site_grade_dispute_context_grant_reads_only_the_exact_contractor_inspection_decision_and_evidence(): void
@@ -2174,6 +3867,70 @@ final class ExecutionAppointmentLookupTest extends TestCase
         ])->assertCreated();
     }
 
+    public function test_grade_c_follow_up_requires_its_own_accepted_grade_before_it_can_supply_payment_quantity(): void
+    {
+        $this->seedClaimableSiteInspection('100.000000000');
+        $this->claimSeededInspection();
+        $this->grantGradeCAuthority();
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000072', '89000000-0000-0000-0000-000000000072');
+
+        $gradeC = $this->postJson(
+            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
+            $this->gradeCPayload('88000000-0000-0000-0000-000000000072', '89000000-0000-0000-0000-000000000072'),
+            $this->gradeCHeaders('grade-c-payment-lineage-01'),
+        )->assertCreated()->assertJsonMissingPath('data.accepted_quantity_ref');
+
+        $followUpId = (string) $gradeC->json('data.correction_ir_ref.recordId');
+        self::assertNotSame('81000000-0000-0000-0000-000000000001', $followUpId);
+        self::assertSame('81000000-0000-0000-0000-000000000001', DB::table('site_inspection_requests')->where('id', $followUpId)->value('predecessor_inspection_request_id'));
+        self::assertSame(0, DB::table('site_accepted_quantities')->count());
+
+        $this->actAsContractorSubmitter();
+        $this->seedCorrectionEvidence($followUpId, '88000000-0000-0000-0000-000000000073', 'site-correction-payment-lineage');
+        $this->postJson(
+            '/api/v1/site/inspection-requests/'.$followUpId.'/commands:resubmit-correction',
+            $this->correctionResubmissionPayload($followUpId, '88000000-0000-0000-0000-000000000073'),
+            $this->correctionResubmissionHeaders('correction-payment-lineage-01'),
+        )->assertCreated()->assertJsonPath('data.record_ref.businessVersion', 2);
+
+        Passport::actingAs($this->consultantUser);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$followUpId.'/commands:claim', [], [
+            'Idempotency-Key' => '82000000-0000-0000-0000-000000000072',
+        ])->assertCreated();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'permission_ids' => ['contract.read', 'site.ir.claim', 'site.drawing.review', 'site.ir.grade-a'],
+        ]);
+        $photoId = '88000000-0000-0000-0000-000000000074';
+        $this->seedConsultantInspectionPhoto($photoId, '89000000-0000-0000-0000-000000000074', 'image/jpeg', $followUpId, 3);
+        $gradeA = $this->gradeCPayload($photoId, '89000000-0000-0000-0000-000000000074');
+        $gradeA['target']['recordId'] = $followUpId;
+        $gradeA['target']['businessVersion'] = 3;
+        $gradeA['grade'] = 'A';
+        $gradeA['verifiedQuantity'] = '12.500000000';
+        unset($gradeA['reason']);
+
+        $accepted = $this->postJson('/api/v1/site/inspection-requests/'.$followUpId.'/grades', $gradeA, [
+            'Idempotency-Key' => 'grade-a-correction-lineage-01', 'If-Match' => '"3"',
+        ])->assertCreated()
+            ->assertJsonPath('data.grade', 'A')
+            ->assertJsonPath('data.accepted_quantity_ref.recordType', 'accepted-quantity');
+
+        $quantityId = (string) $accepted->json('data.accepted_quantity_ref.recordId');
+        $quantity = DB::table('site_accepted_quantities')->where('id', $quantityId)->first();
+        self::assertNotNull($quantity);
+        self::assertSame($followUpId, $quantity->inspection_request_id);
+        self::assertSame(1, DB::table('site_accepted_quantities')->count());
+        self::assertSame('correction-required', DB::table('site_inspection_requests')->where('id', '81000000-0000-0000-0000-000000000001')->value('state'));
+        self::assertSame(1, (int) DB::table('site_inspection_grade_c_decisions')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->count());
+
+        $source = app(SiteAcceptedQuantityForPaymentReader::class)->findAcceptedQuantity(self::CONTRACT_ID, $quantityId, 1);
+        self::assertNotNull($source);
+        self::assertSame($followUpId, $source->inspectionRequestId);
+        self::assertSame('A', $source->grade);
+        self::assertSame('85000000-0000-0000-0000-000000000001', $source->contractWorkItemId);
+        self::assertSame('12.500000000', $source->acceptedQuantity);
+    }
+
     public function test_contractor_uploads_correction_evidence_for_the_exact_next_follow_up_version(): void
     {
         $correctionId = $this->createGradeCCorrection('88000000-0000-0000-0000-000000000060', '89000000-0000-0000-0000-000000000060');
@@ -2372,6 +4129,23 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame(1, DB::table('site_inspection_requests')->where('id', $conflictInspectionId)->count());
         self::assertSame(1, DB::table('site_inspection_commands')->where('command_id', 'parallel-ir-conflict')->count());
 
+        $parallelAId = '81000000-0000-0000-0000-000000000023';
+        $parallelBId = '81000000-0000-0000-0000-000000000024';
+        $this->seedSubmissionEvidence($parallelAId, '88000000-0000-0000-0000-000000000023', 'site-ir-evidence-meta-23');
+        $this->seedSubmissionEvidence($parallelBId, '88000000-0000-0000-0000-000000000024', 'site-ir-evidence-meta-24');
+        $this->assertParallelCommandStatuses(
+            SubmitSiteInspection::class,
+            $contractor->id,
+            $this->inspectionCommandInput($parallelAId, 'parallel-ir-distinct-a'),
+            $this->inspectionCommandInput($parallelBId, 'parallel-ir-distinct-b'),
+            'contracts',
+            self::CONTRACT_ID,
+            ['submitted', 'submitted'],
+        );
+        $parallelNumbers = DB::table('site_inspection_requests')->whereIn('id', [$parallelAId, $parallelBId])->orderBy('inspection_number')->pluck('inspection_number')->map(static fn ($number): int => (int) $number)->all();
+        self::assertCount(2, array_unique($parallelNumbers));
+        self::assertSame($parallelNumbers[0] + 1, $parallelNumbers[1]);
+
         $drawingId = '86000000-0000-0000-0000-000000000018';
         $this->seedContractorDrawingEvidence($drawingId, '88000000-0000-0000-0000-000000000028', 'site-drawing-file-meta-18');
         $drawing = $this->drawingCommandInput($drawingId, 'parallel-drawing-identical', '88000000-0000-0000-0000-000000000028');
@@ -2426,6 +4200,19 @@ final class ExecutionAppointmentLookupTest extends TestCase
             $this->postJson('/api/v1/site/inspection-requests', $this->submissionPayloadForEvidence($inspectionOutboxId, '88000000-0000-0000-0000-000000000021'), $this->submissionHeaders('rollback-ir-outbox'))->assertStatus(500);
         });
         $this->assertNoInspectionCommandState($inspectionOutboxId, 'rollback-ir-outbox');
+
+        $inspectionNotificationId = '81000000-0000-0000-0000-000000000022';
+        $this->seedSubmissionEvidence($inspectionNotificationId, '88000000-0000-0000-0000-000000000022', 'site-ir-evidence-meta-22');
+        $this->withFailingSiteInsert('site_notifications', 'site_reliability_ir_notification_failure', "NEW.recipient_customer_account_id = '".self::CONSULTANT_ACCOUNT_ID."' AND NEW.category = 'assigned'", function () use ($inspectionNotificationId): void {
+            $this->postJson('/api/v1/site/inspection-requests', $this->submissionPayloadForEvidence($inspectionNotificationId, '88000000-0000-0000-0000-000000000022'), $this->submissionHeaders('rollback-ir-notification'))->assertStatus(500);
+        });
+        $this->assertNoInspectionCommandState($inspectionNotificationId, 'rollback-ir-notification');
+
+        $afterRollbackId = '81000000-0000-0000-0000-000000000025';
+        $this->seedSubmissionEvidence($afterRollbackId, '88000000-0000-0000-0000-000000000025', 'site-ir-evidence-meta-25');
+        $this->postJson('/api/v1/site/inspection-requests', $this->submissionPayloadForEvidence($afterRollbackId, '88000000-0000-0000-0000-000000000025'), $this->submissionHeaders('after-ir-rollback'))
+            ->assertCreated()
+            ->assertJsonPath('data.inspection_number', 1);
 
         $drawingAuditId = '86000000-0000-0000-0000-000000000020';
         $this->seedContractorDrawingEvidence($drawingAuditId, '88000000-0000-0000-0000-000000000030', 'site-drawing-file-meta-20');
@@ -2614,6 +4401,85 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->assertNoDrawingSubmitCommandState($drawingId, $commandId);
     }
 
+    public function test_revoked_drawing_authority_denies_identical_submit_and_review_replays_without_new_effects(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $drawingId = '86000000-0000-0000-0000-000000000241';
+        $fileVersionId = '88000000-0000-0000-0000-000000000241';
+        $submitCommandId = 'drawing-submit-replay-revoked-01';
+        $reviewCommandId = 'drawing-review-replay-revoked-01';
+        $this->seedContractorDrawingEvidence($drawingId, $fileVersionId, 'site-drawing-file-meta-241');
+
+        $this->actAsContractorSubmitter();
+        $this->postJson('/api/v1/site/contractor-drawings', $this->contractorDrawingPayloadForEvidence($drawingId, $fileVersionId), $this->drawingHeaders($submitCommandId, 1))
+            ->assertCreated();
+        $this->postJson('/api/v1/site/contractor-drawings', $this->contractorDrawingPayloadForEvidence($drawingId, $fileVersionId), $this->drawingHeaders($submitCommandId, 1))
+            ->assertOk()
+            ->assertJsonPath('data.outcome', 'historical-result');
+        self::assertSame(1, DB::table('site_contractor_drawing_commands')->where('command_id', $submitCommandId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $drawingId)->where('action', 'site.drawing.submit')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $drawingId)->count());
+
+        DB::table('site_contractor_drawing_commands')->where('command_id', $submitCommandId)->update([
+            'drawing_id' => '86000000-0000-0000-0000-000000000001',
+        ]);
+        $this->postJson('/api/v1/site/contractor-drawings', $this->contractorDrawingPayloadForEvidence($drawingId, $fileVersionId), $this->drawingHeaders($submitCommandId, 1))
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        self::assertSame(1, DB::table('site_contractor_drawings')->where('id', $drawingId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $drawingId)->where('action', 'site.drawing.submit')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $drawingId)->count());
+
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'status' => 'revoked',
+            'revoked_at' => now(),
+        ]);
+        $this->postJson('/api/v1/site/contractor-drawings', $this->contractorDrawingPayloadForEvidence($drawingId, $fileVersionId), $this->drawingHeaders($submitCommandId, 1))
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'FORBIDDEN');
+        self::assertSame(1, DB::table('site_contractor_drawing_commands')->where('command_id', $submitCommandId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $drawingId)->where('action', 'site.drawing.submit')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $drawingId)->count());
+
+        Passport::actingAs($this->consultantUser);
+        $this->postJson('/api/v1/site/contractor-drawings/'.$drawingId.'/commands:review', $this->reviewPayload($drawingId), $this->drawingHeaders($reviewCommandId, 1))
+            ->assertCreated();
+        $notificationCount = DB::table('site_notifications')->count();
+        $this->postJson('/api/v1/site/contractor-drawings/'.$drawingId.'/commands:review', $this->reviewPayload($drawingId), $this->drawingHeaders($reviewCommandId, 1))
+            ->assertOk()
+            ->assertJsonPath('data.outcome', 'historical-result');
+        self::assertSame(1, DB::table('site_contractor_drawing_commands')->where('command_id', $reviewCommandId)->count());
+        self::assertSame(1, DB::table('site_contractor_drawing_reviews')->where('drawing_id', $drawingId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $drawingId)->where('action', 'site.drawing.review')->count());
+        self::assertSame(2, DB::table('outbox_messages')->where('aggregate_id', $drawingId)->count());
+        self::assertSame($notificationCount, DB::table('site_notifications')->count());
+
+        DB::table('site_contractor_drawings')->where('id', $drawingId)->update([
+            'status' => 'submitted', 'business_version' => 3, 'record_version' => 3,
+        ]);
+        $this->postJson('/api/v1/site/contractor-drawings/'.$drawingId.'/commands:review', $this->reviewPayload($drawingId), $this->drawingHeaders($reviewCommandId, 1))
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
+        self::assertSame(1, DB::table('site_contractor_drawing_commands')->where('command_id', $reviewCommandId)->count());
+        self::assertSame(1, DB::table('site_contractor_drawing_reviews')->where('drawing_id', $drawingId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $drawingId)->where('action', 'site.drawing.review')->count());
+        self::assertSame(2, DB::table('outbox_messages')->where('aggregate_id', $drawingId)->count());
+        self::assertSame($notificationCount, DB::table('site_notifications')->count());
+
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'status' => 'revoked',
+            'revoked_at' => now(),
+        ]);
+        $this->postJson('/api/v1/site/contractor-drawings/'.$drawingId.'/commands:review', $this->reviewPayload($drawingId), $this->drawingHeaders($reviewCommandId, 1))
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'FORBIDDEN');
+        self::assertSame(1, DB::table('site_contractor_drawing_commands')->where('command_id', $reviewCommandId)->count());
+        self::assertSame(1, DB::table('site_contractor_drawing_reviews')->where('drawing_id', $drawingId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $drawingId)->where('action', 'site.drawing.review')->count());
+        self::assertSame(2, DB::table('outbox_messages')->where('aggregate_id', $drawingId)->count());
+        self::assertSame($notificationCount, DB::table('site_notifications')->count());
+    }
+
     public function test_contractor_submits_and_an_appointed_consultant_approves_the_exact_drawing_consumed_by_inspection_submission(): void
     {
         $this->seedClaimableSiteInspection();
@@ -2713,7 +4579,21 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame(2, DB::table('outbox_messages')->where('aggregate_id', $drawingId)->count());
         self::assertSame(0, DB::table('outbox_messages')->where('aggregate_id', $drawingId)->where('payload', 'like', '%penalt%')->count());
 
+        Passport::actingAs($this->consultantUser);
+        $this->postJson('/api/v1/site/contractor-drawings/'.$drawingId.'/commands:review', [
+            'target' => ['recordType' => 'shop-drawing', 'recordId' => $drawingId, 'businessVersion' => 1],
+            'decision' => 'rejected',
+            'reason' => 'The reinforcement note does not match the approved Design revision.',
+        ], $this->drawingHeaders('drawing-rejection-review-01', 1));
+        self::assertSame(1, DB::table('site_notifications')->where('source_record_id', DB::table('site_contractor_drawing_reviews')->where('drawing_id', $drawingId)->value('id'))->where('system_notice_code', 'shop-drawing-first-rejection-warning')->count());
+
         Passport::actingAs($this->contractorUser);
+        $this->assertDatabaseHas('site_notifications', [
+            'recipient_customer_account_id' => '65000000-0000-0000-0000-000000000007',
+            'source_record_type' => 'site.contractor-drawing-review',
+            'source_business_version' => 1,
+            'system_notice_code' => 'shop-drawing-first-rejection-warning',
+        ]);
         $reviewId = (string) DB::table('site_contractor_drawing_reviews')->where('drawing_id', $drawingId)->value('id');
         $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-options')
             ->assertOk()
@@ -2807,10 +4687,11 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $crossContractPayload = $this->contractorDrawingRevisionPayload($crossContractChildId, '88000000-0000-0000-0000-000000000207', $parentReviewId);
         $crossContractPayload['contractId'] = self::FOREIGN_CONTRACT_ID;
         $this->postJson('/api/v1/site/contractor-drawings', $crossContractPayload, $this->drawingHeaders('drawing-revision-cross-contract-01', 1))
-            ->assertStatus(409)
-            ->assertJsonPath('error.code', 'VERSION_CONFLICT');
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'FORBIDDEN');
         self::assertSame(0, DB::table('site_contractor_drawings')->where('id', $crossContractChildId)->count());
 
+        Passport::actingAs($this->consultantUser);
         $this->postJson('/api/v1/site/contractor-drawings/'.$parentDrawingId.'/commands:review', [
             'target' => ['recordType' => 'shop-drawing', 'recordId' => $parentDrawingId, 'businessVersion' => 1],
             'decision' => 'rejected',
@@ -2819,6 +4700,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertStatus(409)
             ->assertJsonPath('error.code', 'VERSION_CONFLICT');
 
+        Passport::actingAs($this->contractorUser);
         $approvedDrawingId = '86000000-0000-0000-0000-000000000205';
         $this->seedContractorDrawingEvidence($approvedDrawingId, '88000000-0000-0000-0000-000000000205', 'site-drawing-file-meta-205');
         $approvedPayload = $this->contractorDrawingPayloadForEvidence($approvedDrawingId, '88000000-0000-0000-0000-000000000205');
@@ -2862,6 +4744,52 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->assertDatabaseHas('site_contractor_drawings', ['id' => $drawingId, 'status' => 'submitted', 'business_version' => 1]);
         self::assertSame(0, DB::table('site_audits')->where('record_id', $drawingId)->where('action', 'site.drawing.review')->count());
         self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $drawingId)->count());
+    }
+
+    public function test_contractor_drawing_submission_rechecks_login_identity_before_receipt_replay(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $drawingId = '86000000-0000-0000-0000-000000000041';
+        $this->seedContractorDrawingEvidence($drawingId);
+        $user = $this->actAsContractorSubmitter();
+        $payload = $this->contractorDrawingPayload($drawingId);
+        $headers = $this->drawingHeaders('drawing-identity-replay-041', 1);
+        $this->postJson('/api/v1/site/contractor-drawings', $payload, $headers)->assertCreated();
+
+        $this->mock(CustomerAccountLoginIdentityRepository::class)
+            ->shouldReceive('findCustomerAccountIdForUser')
+            ->times(3)
+            ->with((int) $user->getAuthIdentifier())
+            ->andReturn('65000000-0000-0000-0000-000000000007', '65000000-0000-0000-0000-000000000007', null);
+        $this->postJson('/api/v1/site/contractor-drawings', $payload, $headers)->assertForbidden();
+        self::assertSame(1, DB::table('site_contractor_drawings')->where('id', $drawingId)->count());
+        self::assertSame(1, DB::table('site_contractor_drawing_commands')->where('command_id', 'drawing-identity-replay-041')->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $drawingId)->where('action', 'site.drawing.submit')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $drawingId)->count());
+    }
+
+    public function test_consultant_drawing_review_rechecks_login_identity_before_receipt_replay(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $drawingId = '86000000-0000-0000-0000-000000000042';
+        $this->seedContractorDrawingEvidence($drawingId);
+        $this->actAsContractorSubmitter();
+        $this->postJson('/api/v1/site/contractor-drawings', $this->contractorDrawingPayload($drawingId), $this->drawingHeaders('drawing-identity-submit-042', 1))->assertCreated();
+
+        Passport::actingAs($this->consultantUser);
+        $payload = $this->reviewPayload($drawingId);
+        $headers = $this->drawingHeaders('drawing-identity-review-042', 1);
+        $this->postJson('/api/v1/site/contractor-drawings/'.$drawingId.'/commands:review', $payload, $headers)->assertCreated();
+        $this->mock(CustomerAccountLoginIdentityRepository::class)
+            ->shouldReceive('findCustomerAccountIdForUser')
+            ->times(3)
+            ->with((int) $this->consultantUser->getAuthIdentifier())
+            ->andReturn(self::CONSULTANT_ACCOUNT_ID, self::CONSULTANT_ACCOUNT_ID, null);
+        $this->postJson('/api/v1/site/contractor-drawings/'.$drawingId.'/commands:review', $payload, $headers)->assertForbidden();
+        self::assertSame(1, DB::table('site_contractor_drawings')->where('id', $drawingId)->count());
+        self::assertSame(1, DB::table('site_contractor_drawing_commands')->where('command_id', 'drawing-identity-review-042')->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $drawingId)->where('action', 'site.drawing.review')->count());
+        self::assertSame(2, DB::table('outbox_messages')->where('aggregate_id', $drawingId)->count());
     }
 
     public function test_contractor_drawing_review_requires_a_matching_consultant_grant(): void
@@ -3308,6 +5236,28 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $childPayload['drawingNumber'] = 'SD-220';
         $this->postJson('/api/v1/site/contractor-drawings', $childPayload, $this->drawingHeaders('drawing-history-child-submit-01', 1))->assertCreated();
 
+        Passport::actingAs($this->consultantUser);
+        $this->postJson('/api/v1/site/contractor-drawings/'.$childDrawingId.'/commands:review', [
+            'target' => ['recordType' => 'shop-drawing', 'recordId' => $childDrawingId, 'businessVersion' => 1],
+            'decision' => 'rejected',
+            'reason' => 'The revised reinforcement schedule still conflicts with the approved detail.',
+        ], $this->drawingHeaders('drawing-history-child-review-01', 1))->assertCreated();
+        $secondReview = DB::table('site_contractor_drawing_reviews')->where('drawing_id', $childDrawingId)->first();
+
+        Passport::actingAs($this->contractorUser);
+        $thirdDrawingId = '86000000-0000-0000-0000-000000000223';
+        $this->seedContractorDrawingEvidence($thirdDrawingId, '88000000-0000-0000-0000-000000000223', 'site-drawing-file-meta-223');
+        $thirdPayload = $this->contractorDrawingRevisionPayload($thirdDrawingId, '88000000-0000-0000-0000-000000000223', (string) $secondReview->id);
+        $thirdPayload['drawingNumber'] = 'SD-220';
+        $this->postJson('/api/v1/site/contractor-drawings', $thirdPayload, $this->drawingHeaders('drawing-history-third-submit-01', 1))->assertCreated();
+
+        Passport::actingAs($this->consultantUser);
+        $this->postJson('/api/v1/site/contractor-drawings/'.$thirdDrawingId.'/commands:review', [
+            'target' => ['recordType' => 'shop-drawing', 'recordId' => $thirdDrawingId, 'businessVersion' => 1],
+            'decision' => 'rejected',
+            'reason' => 'The third revision still does not satisfy the approved detail.',
+        ], $this->drawingHeaders('drawing-history-third-review-01', 1))->assertCreated();
+
         $foreignCompanyId = '55000000-0000-0000-0000-000000000004';
         Company::query()->create(['id' => $foreignCompanyId, 'label' => 'Synthetic Other Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
         $foreignDrawingId = '86000000-0000-0000-0000-000000000222';
@@ -3336,8 +5286,93 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('data.items.0.reviewRef', ['recordType' => 'site-contractor-drawing-review', 'recordId' => $review->id, 'businessVersion' => 1])
             ->assertJsonPath('data.items.0.reason', 'Revise the reinforcement schedule before resubmission.')
             ->assertJsonPath('data.items.0.seriesRevision', 1)
+            ->assertJsonPath('data.items.0.rejectionNumber', 1)
+            ->assertJsonPath('data.items.0.warningIssued', true)
+            ->assertJsonPath('data.items.1.rejectionNumber', 2)
+            ->assertJsonPath('data.items.1.warningIssued', true)
+            ->assertJsonPath('data.items.2.rejectionNumber', 3)
+            ->assertJsonPath('data.items.2.warningIssued', false)
             ->assertJsonMissing(['recordId' => $foreignDrawingId])
             ->assertJsonMissing(['recordId' => $foreignReviewId]);
+        $this->assertDatabaseHas('site_notifications', [
+            'source_record_id' => $secondReview->id,
+            'system_notice_code' => 'shop-drawing-second-rejection-warning',
+        ]);
+        $thirdReviewId = DB::table('site_contractor_drawing_reviews')->where('drawing_id', $thirdDrawingId)->value('id');
+        $candidateSourceEvent = DB::table('outbox_messages')
+            ->where('event_type', 'site.drawing.negative-review-candidate.recorded')
+            ->where('aggregate_id', $thirdReviewId)
+            ->first();
+        self::assertNotNull($candidateSourceEvent);
+        self::assertSame(1, (int) $candidateSourceEvent->schema_version);
+        $candidateSourceEnvelope = json_decode($candidateSourceEvent->payload, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('site-contractor-drawing-review', $candidateSourceEnvelope['source']['recordType']);
+        self::assertSame($thirdReviewId, $candidateSourceEnvelope['source']['recordId']);
+        self::assertSame($thirdDrawingId, $candidateSourceEnvelope['payload']['drawingRef']['recordId']);
+        self::assertSame(3, $candidateSourceEnvelope['payload']['rejectionNumber']);
+        self::assertSame('rejected', $candidateSourceEnvelope['payload']['decision']);
+        self::assertSame(1, DB::table('site_notifications')->where('recipient_customer_account_id', self::CONSULTANT_ACCOUNT_ID)
+            ->where('source_record_id', $thirdReviewId)->where('system_notice_code', 'shop-drawing-third-rejection-escalation')->count());
+        $thirdEscalation = DB::table('site_notifications')->where('recipient_customer_account_id', self::CONSULTANT_ACCOUNT_ID)
+            ->where('source_record_id', $thirdReviewId)->where('system_notice_code', 'shop-drawing-third-rejection-escalation')->first();
+        self::assertSame('site.contractor-drawing-review', $thirdEscalation->source_record_type);
+        self::assertSame('site.drawing.review', $thirdEscalation->required_permission_id);
+        self::assertSame(1, (int) $thirdEscalation->requires_execution_appointment);
+        $consultantInbox = app(ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
+        self::assertContains($thirdEscalation->id, array_column($consultantInbox['items'], 'id'));
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-escalations')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.drawingRef.recordId', $thirdDrawingId)
+            ->assertJsonPath('data.items.0.reviewRef.recordId', $thirdReviewId)
+            ->assertJsonPath('data.items.0.rejectionNumber', 3)
+            ->assertJsonPath('data.items.0.warningIssued', false)
+            ->assertJsonPath('data.items.0.history.0.reason', 'Revise the reinforcement schedule before resubmission.')
+            ->assertJsonPath('data.items.0.history.2.reason', 'The third revision still does not satisfy the approved detail.');
+        $ownerAccountId = '65000000-0000-0000-0000-000000000004';
+        $ownerUser = User::factory()->create();
+        CustomerAccount::query()->create(['id' => $ownerAccountId, 'company_id' => self::OWNER_COMPANY_ID, 'label' => 'Synthetic Owner Administrator', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $ownerAccountId, 'user_id' => $ownerUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000004',
+            'customer_account_id' => $ownerAccountId,
+            'company_id' => self::OWNER_COMPANY_ID,
+            'role_id' => 'owner-administrator',
+            'permission_ids' => ['contract.read'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['rejected']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $ownerAccountId,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        Passport::actingAs($ownerUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-escalations')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.reviewRef.recordId', $thirdReviewId);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/shop-drawing-rejection-candidates')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.source_ref.recordId', $thirdReviewId)
+            ->assertJsonPath('data.items.0.drawing_ref.recordId', $thirdDrawingId)
+            ->assertJsonPath('data.items.0.rejection_number', 3)
+            ->assertJsonPath('data.items.0.status', 'source-only-no-penalty-event')
+            ->assertJsonPath('data.items.0.issued_penalty_rules_ref', null)
+            ->assertJsonPath('data.items.0.history.0.rejection_number', 1)
+            ->assertJsonPath('data.items.0.history.2.reason', 'The third revision still does not satisfy the approved detail.')
+            ->assertJsonMissingPath('data.items.0.amount')
+            ->assertJsonMissingPath('data.items.0.currency')
+            ->assertJsonMissingPath('data.items.0.deduction');
+        Passport::actingAs($this->contractorUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/shop-drawing-rejection-candidates')->assertNotFound();
+        Passport::actingAs($this->consultantUser);
+        self::assertSame(0, DB::table('outbox_messages')->whereIn('aggregate_id', [$parentDrawingId, $childDrawingId, $thirdDrawingId])->where('payload', 'like', '%penalt%')->count());
         self::assertSame($before, [
             'drawings' => DB::table('site_contractor_drawings')->count(),
             'reviews' => DB::table('site_contractor_drawing_reviews')->count(),
@@ -3346,7 +5381,116 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'outbox' => DB::table('outbox_messages')->count(),
         ]);
 
+        Passport::actingAs($this->contractorUser);
+        $drawingPreviewBytes = '%PDF-1.4 synthetic shop drawing';
+        $this->app->instance(\App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore::class, new class($drawingPreviewBytes) implements \App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore {
+            public function __construct(private string $bytes) {}
+            public function store(\Illuminate\Http\UploadedFile $file, string $objectVersionId): \App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion { throw new \RuntimeException('Unexpected evidence upload.'); }
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                if ($objectVersionId !== 'site-drawing-v1' || ! hash_equals(str_repeat('6', 64), $expectedChecksumSha256)) return false;
+                $stream = fopen('php://temp', 'w+b');
+                fwrite($stream, $this->bytes);
+                rewind($stream);
+                return $stream;
+            }
+            public function discardUncommitted(string $objectVersionId): void { throw new \RuntimeException('Unexpected object cleanup.'); }
+        });
+        $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-reviews/'.$thirdReviewId.'/evidence/88000000-0000-0000-0000-000000000223/content')
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Content-Length', (string) strlen($drawingPreviewBytes))
+            ->assertStreamedContent($drawingPreviewBytes);
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.evidence.preview.started')->where('record_id', $thirdReviewId)->count());
+        $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-reviews/'.$review->id.'/evidence/88000000-0000-0000-0000-000000000223/content')
+            ->assertNotFound();
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.evidence.preview.started')->where('record_id', $thirdReviewId)->count());
+
+        $disputePath = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-reviews/'.$thirdReviewId.'/disputes';
+        $disputePayload = [
+            'reason' => 'The submitted drawing follows the issued detail and the review may have referenced an older revision.',
+            'evidenceFileVersionIds' => ['88000000-0000-0000-0000-000000000223'],
+        ];
+        $disputeHeaders = $this->drawingHeaders('drawing-dispute-third-review-01', 1);
+        $this->postJson($disputePath, [
+            ...$disputePayload,
+            'evidenceFileVersionIds' => ['88000000-0000-0000-0000-000000000999'],
+        ], $this->drawingHeaders('drawing-dispute-wrong-evidence-01', 1))->assertStatus(409);
+        $this->assertDatabaseMissing('site_contractor_drawing_disputes', ['review_id' => $thirdReviewId]);
+        $this->postJson('/api/v1/contracts/'.self::FOREIGN_CONTRACT_ID.'/site/contractor-drawing-reviews/'.$thirdReviewId.'/disputes', $disputePayload, $disputeHeaders)->assertNotFound();
+        $this->postJson($disputePath, $disputePayload, $disputeHeaders)
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'submitted');
+        $disputeId = DB::table('site_contractor_drawing_disputes')->where('review_id', $thirdReviewId)->value('id');
+        self::assertNotNull($disputeId);
+        $this->postJson($disputePath, $disputePayload, $disputeHeaders)->assertOk()->assertJsonPath('data.result_id', $disputeId);
+        $this->postJson($disputePath, $disputePayload, $this->drawingHeaders('drawing-dispute-third-review-02', 1))->assertStatus(409);
+        $this->assertDatabaseHas('site_contractor_drawing_disputes', [
+            'id' => $disputeId,
+            'review_id' => $thirdReviewId,
+            'drawing_id' => $thirdDrawingId,
+            'status' => 'submitted',
+            'submitted_by_company_id' => self::CONTRACTOR_COMPANY_ID,
+        ]);
+        $updateRejected = false;
+        try {
+            DB::table('site_contractor_drawing_disputes')->where('id', $disputeId)->update(['reason' => 'Changed after submission']);
+        } catch (QueryException) {
+            $updateRejected = true;
+        }
+        self::assertTrue($updateRejected);
+        $deleteRejected = false;
+        try {
+            DB::table('site_contractor_drawing_disputes')->where('id', $disputeId)->delete();
+        } catch (QueryException) {
+            $deleteRejected = true;
+        }
+        self::assertTrue($deleteRejected);
+        $this->assertDatabaseHas('site_contractor_drawing_disputes', ['id' => $disputeId, 'reason' => $disputePayload['reason']]);
+        self::assertSame(1, DB::table('site_contractor_drawing_dispute_commands')->where('command_id', 'drawing-dispute-third-review-01')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $disputeId)->where('aggregate_type', 'site.contractor-drawing-dispute')->count());
+        self::assertSame(0, DB::table('site_notifications')->where('source_record_id', $disputeId)->whereIn('system_notice_code', ['site-penalty', 'site-payment'])->count());
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->postJson($disputePath, $disputePayload, $disputeHeaders)->assertForbidden();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update(['status' => 'active', 'revoked_at' => null]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-history')
+            ->assertOk()
+            ->assertJsonPath('data.items.2.disputeRef', ['recordType' => 'site-contractor-drawing-dispute', 'recordId' => $disputeId, 'businessVersion' => 1])
+            ->assertJsonPath('data.items.2.disputeStatus', 'submitted');
+
+        Passport::actingAs($this->consultantUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawings/review-queue')
+            ->assertOk()
+            ->assertJsonPath('data.submittedDisputes.0.disputeRef', ['recordType' => 'site-contractor-drawing-dispute', 'recordId' => $disputeId, 'businessVersion' => 1])
+            ->assertJsonPath('data.submittedDisputes.0.drawingRef.recordId', $thirdDrawingId)
+            ->assertJsonPath('data.submittedDisputes.0.reviewRef.recordId', $thirdReviewId)
+            ->assertJsonPath('data.submittedDisputes.0.reason', $disputePayload['reason'])
+            ->assertJsonPath('data.submittedDisputes.0.status', 'submitted')
+            ->assertJsonPath('data.submittedDisputes.0.evidenceFileVersionIds', ['88000000-0000-0000-0000-000000000223'])
+            ->assertJsonMissingPath('data.submittedDisputes.0.adjudication');
+        $disputeEvidencePath = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-disputes/'.$disputeId.'/evidence/88000000-0000-0000-0000-000000000223/content';
+        $this->get($disputeEvidencePath)
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertStreamedContent($drawingPreviewBytes);
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.dispute-evidence.preview.started')->where('record_id', $disputeId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.dispute-evidence.preview.completed')->where('record_id', $disputeId)->count());
+        $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-disputes/'.$disputeId.'/evidence/88000000-0000-0000-0000-000000000999/content')->assertNotFound();
+        $this->get('/api/v1/contracts/'.self::FOREIGN_CONTRACT_ID.'/site/contractor-drawing-disputes/'.$disputeId.'/evidence/88000000-0000-0000-0000-000000000223/content')->assertNotFound();
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.drawing.dispute-evidence.preview.started')->where('record_id', $disputeId)->count());
         $this->getJson('/api/v1/contracts/'.self::FOREIGN_CONTRACT_ID.'/site/contractor-drawing-history')->assertNotFound();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Architectural'], 'recordStates' => ['rejected']],
+        ]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawings/review-queue')->assertNotFound();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+        ]);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update(['permission_ids' => ['contract.read']]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawings/review-queue')->assertNotFound();
+        $this->get($disputeEvidencePath)->assertNotFound();
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-escalations')->assertNotFound();
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
             'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Architectural'], 'recordStates' => ['draft', 'correction-required']],
         ]);
@@ -3355,7 +5499,868 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('data.items', []);
     }
 
+    public function test_site_submission_rejects_incomplete_or_reversed_proposed_windows_before_writes(): void
+    {
+        $this->actAsContractorSubmitter();
+        foreach ([
+            ['startDate' => '2026-11-14'],
+            ['startDate' => '2026-11-16', 'endDate' => '2026-11-14'],
+        ] as $index => $window) {
+            $inspectionId = sprintf('81000000-0000-0000-0000-%012d', 254 + $index);
+            $payload = $this->submissionPayload($inspectionId);
+            $payload['inspectionWindow'] = $window;
+            $this->postJson('/api/v1/site/inspection-requests', $payload, $this->submissionHeaders('submit-invalid-window-0'.$index))
+                ->assertBadRequest();
+            $this->assertDatabaseMissing('site_inspection_requests', ['id' => $inspectionId]);
+        }
+    }
+
+    public function test_site_submission_records_optional_proposed_window_as_immutable_source_data(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->actAsContractorSubmitter();
+        $inspectionId = '81000000-0000-0000-0000-000000000253';
+        $this->seedSubmissionEvidence($inspectionId);
+        $payload = $this->submissionPayload($inspectionId);
+        $payload['inspectionWindow'] = ['startDate' => '2026-11-14', 'endDate' => '2026-11-16'];
+
+        $this->postJson('/api/v1/site/inspection-requests', $payload, $this->submissionHeaders('submit-window-source-01'))
+            ->assertCreated();
+
+        $this->postJson('/api/v1/site/inspection-requests', $payload, $this->submissionHeaders('submit-window-source-01'))
+            ->assertOk();
+        $changedWindow = $payload;
+        $changedWindow['inspectionWindow']['endDate'] = '2026-11-17';
+        $this->postJson('/api/v1/site/inspection-requests', $changedWindow, $this->submissionHeaders('submit-window-source-01'))
+            ->assertConflict();
+
+        $inspection = DB::table('site_inspection_requests')->where('id', $inspectionId)->first();
+        self::assertSame('2026-11-14', Carbon::parse($inspection->inspection_window_start_date)->toDateString());
+        self::assertSame('2026-11-16', Carbon::parse($inspection->inspection_window_end_date)->toDateString());
+
+        try {
+            DB::table('site_inspection_requests')->where('id', $inspectionId)->update([
+                'inspection_window_start_date' => '2026-11-15',
+            ]);
+            self::fail('Submitted inspection window source data must be immutable.');
+        } catch (QueryException) {
+            self::assertTrue(true);
+        }
+    }
+
     /** @param list<array<string,mixed>>|null $evidenceRefs */
+    public function test_site_submission_uses_versioned_contract_sla_and_work_item_classification(): void
+    {
+        $this->seedClaimableSiteInspection();
+        DB::table('contract_work_items')->where('id', '85000000-0000-0000-0000-000000000001')->update(['inspection_class' => 'standard']);
+        DB::table('contract_site_inspection_sla_terms')->insert([
+            'id' => '86000000-0000-0000-0000-000000000251',
+            'contract_id' => self::CONTRACT_ID,
+            'contract_business_version' => 1,
+            'terms_version' => 1,
+            'standard_hours' => 2.500,
+            'complex_hours' => 9.000,
+            'created_at' => '2026-10-26 10:00:00',
+        ]);
+        $this->actAsContractorSubmitter();
+        $inspectionId = '81000000-0000-0000-0000-000000000251';
+        $this->seedSubmissionEvidence($inspectionId);
+        $payload = $this->submissionPayload($inspectionId);
+        $payload['inspectionType'] = 'complex';
+
+        $this->postJson('/api/v1/site/inspection-requests', $payload, $this->submissionHeaders('submit-contract-sla-01'))
+            ->assertCreated();
+
+        $inspection = DB::table('site_inspection_requests')->where('id', $inspectionId)->first();
+        self::assertSame('standard', $inspection->inspection_type);
+        self::assertSame('2026-10-26 13:00:00', Carbon::parse($inspection->due_at)->toDateTimeString());
+    }
+
+    public function test_contract_site_inspection_sla_hours_must_be_positive_in_the_database(): void
+    {
+        $invalidTerms = [
+            ['standard_hours' => 0, 'complex_hours' => 9.000],
+            ['standard_hours' => -0.001, 'complex_hours' => 9.000],
+            ['standard_hours' => 2.500, 'complex_hours' => 0],
+            ['standard_hours' => 2.500, 'complex_hours' => -0.001],
+        ];
+
+        foreach ($invalidTerms as $index => $hours) {
+            try {
+                DB::table('contract_site_inspection_sla_terms')->insert([
+                    'id' => sprintf('86000000-0000-0000-0000-%012d', 260 + $index),
+                    'contract_id' => self::CONTRACT_ID,
+                    'contract_business_version' => 1,
+                    'terms_version' => $index + 1,
+                    ...$hours,
+                    'created_at' => '2026-10-26 10:00:00',
+                ]);
+                self::fail('The database accepted nonpositive contract inspection SLA hours.');
+            } catch (QueryException) {
+                self::assertTrue(true);
+            }
+        }
+    }
+
+    public function test_grade_c_follow_up_deadline_uses_the_contract_sla_for_the_work_item_classification(): void
+    {
+        $this->seedClaimableSiteInspection();
+        DB::table('contract_work_items')->where('id', '85000000-0000-0000-0000-000000000001')->update(['inspection_class' => 'complex']);
+        DB::table('contract_site_inspection_sla_terms')->insert([
+            'id' => '86000000-0000-0000-0000-000000000252', 'contract_id' => self::CONTRACT_ID,
+            'contract_business_version' => 1, 'terms_version' => 1, 'standard_hours' => 2.500,
+            'complex_hours' => 9.000, 'created_at' => '2026-10-26 10:00:00',
+        ]);
+        $this->claimSeededInspection();
+        $this->grantGradeCAuthority();
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000052', '89000000-0000-0000-0000-000000000052');
+
+        $this->postJson(
+            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
+            $this->gradeCPayload('88000000-0000-0000-0000-000000000052', '89000000-0000-0000-0000-000000000052'),
+            $this->gradeCHeaders('grade-c-contract-sla-01'),
+        )->assertCreated();
+
+        $correction = DB::table('site_inspection_requests')->where('predecessor_inspection_request_id', '81000000-0000-0000-0000-000000000001')->first();
+        self::assertNotNull($correction);
+        self::assertSame(
+            Carbon::parse($correction->submitted_at)->addHours(9)->toDateTimeString(),
+            Carbon::parse($correction->due_at)->toDateTimeString(),
+        );
+    }
+
+    public function test_site_submission_has_no_deadline_when_contract_sla_terms_are_missing(): void
+    {
+        $this->seedClaimableSiteInspection();
+        DB::table('contract_work_items')->where('id', '85000000-0000-0000-0000-000000000001')->update(['inspection_class' => 'standard']);
+        $this->actAsContractorSubmitter();
+        $inspectionId = '81000000-0000-0000-0000-000000000253';
+        $this->seedSubmissionEvidence($inspectionId);
+
+        $this->postJson('/api/v1/site/inspection-requests', $this->submissionPayload($inspectionId), $this->submissionHeaders('submit-no-contract-sla-01'))
+            ->assertCreated();
+
+        self::assertNull(DB::table('site_inspection_requests')->where('id', $inspectionId)->value('due_at'));
+    }
+
+    public function test_site_submission_has_no_deadline_when_work_item_classification_is_missing(): void
+    {
+        $this->seedClaimableSiteInspection();
+        DB::table('contract_site_inspection_sla_terms')->insert([
+            'id' => '86000000-0000-0000-0000-000000000254', 'contract_id' => self::CONTRACT_ID,
+            'contract_business_version' => 1, 'terms_version' => 1, 'standard_hours' => 2.500,
+            'complex_hours' => 9.000, 'created_at' => '2026-10-26 10:00:00',
+        ]);
+        $this->actAsContractorSubmitter();
+        $inspectionId = '81000000-0000-0000-0000-000000000254';
+        $this->seedSubmissionEvidence($inspectionId);
+
+        $this->postJson('/api/v1/site/inspection-requests', $this->submissionPayload($inspectionId), $this->submissionHeaders('submit-no-class-sla-01'))
+            ->assertCreated();
+
+        self::assertNull(DB::table('site_inspection_requests')->where('id', $inspectionId)->value('due_at'));
+    }
+
+    public function test_owner_verified_overlapping_outages_extend_only_the_adjusted_inspection_clock(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->actAsOwnerOutageAdministrator();
+        DB::table('scoped_access_grants')->where('id', '95200000-0000-0000-0000-000000000001')->update(['effective_until' => '2026-10-28 13:00:00']);
+        Carbon::setTestNow('2026-10-27 11:40:00');
+        $storedDueAt = DB::table('site_inspection_requests')->where('id', '81000000-0000-0000-0000-000000000001')->value('due_at');
+
+        $firstOutageId = '81200000-0000-0000-0000-000000000001';
+        $secondOutageId = '81200000-0000-0000-0000-000000000002';
+        $this->seedOwnerOutageEvidence($firstOutageId, '88200000-0000-0000-0000-000000000001');
+        $this->seedOwnerOutageEvidence($secondOutageId, '88200000-0000-0000-0000-000000000002');
+
+        $firstPayload = [
+            'endAt' => '2026-10-27T11:15:00Z',
+            'evidenceFileVersionId' => '88200000-0000-0000-0000-000000000001',
+            'startAt' => '2026-10-27T10:15:00Z',
+            'target' => ['recordType' => 'system-outage', 'recordId' => $firstOutageId, 'businessVersion' => 1],
+        ];
+        $firstHeaders = ['Idempotency-Key' => 'verify-outage-01', 'If-Match' => '"1"'];
+        $firstResult = $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/commands:verify-outage', $firstPayload, $firstHeaders)
+            ->assertCreated()
+            ->assertJsonPath('data.record_ref.recordType', 'system-outage');
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/commands:verify-outage', $firstPayload, $firstHeaders)
+            ->assertOk()
+            ->assertExactJson(['data' => $firstResult->json('data')]);
+        self::assertSame(1, DB::table('site_verified_outages')->where('id', $firstOutageId)->count());
+        self::assertSame(1, DB::table('site_verified_outage_commands')->where('command_id', 'verify-outage-01')->count());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.outage.verify')->where('record_id', $firstOutageId)->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'site.system-outage')->where('aggregate_id', $firstOutageId)->count());
+        $changedRetry = $firstPayload;
+        $changedRetry['endAt'] = '2026-10-27T11:16:00Z';
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/commands:verify-outage', $changedRetry, $firstHeaders)
+            ->assertStatus(409);
+
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/commands:verify-outage', [
+            'target' => ['recordType' => 'system-outage', 'recordId' => $secondOutageId, 'businessVersion' => 1],
+            'startAt' => '2026-10-27T11:00:00Z',
+            'endAt' => '2026-10-27T11:30:00Z',
+            'evidenceFileVersionId' => '88200000-0000-0000-0000-000000000002',
+        ], ['Idempotency-Key' => 'verify-outage-02', 'If-Match' => '"1"'])->assertCreated();
+
+        self::assertSame(2, DB::table('site_verified_outages')->count());
+        self::assertSame(2, DB::table('site_verified_outage_commands')->count());
+        self::assertSame(2, DB::table('site_audits')->where('action', 'site.outage.verify')->count());
+        self::assertSame(2, DB::table('outbox_messages')->where('aggregate_type', 'site.system-outage')->count());
+        self::assertSame($storedDueAt, DB::table('site_inspection_requests')->where('id', '81000000-0000-0000-0000-000000000001')->value('due_at'));
+        $evidenceRef = json_decode((string) DB::table('site_verified_outages')->where('id', $firstOutageId)->value('evidence_ref'), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('88200000-0000-0000-0000-000000000001', $evidenceRef['fileVersionId']);
+
+        try {
+            DB::table('site_verified_outages')->where('id', $firstOutageId)->update(['ended_at' => '2026-10-27 11:16:00']);
+            self::fail('A verified outage must reject mutation.');
+        } catch (QueryException $exception) {
+            self::assertStringContainsString('immutable', strtolower($exception->getMessage()));
+        }
+        self::assertSame('2026-10-27T11:15:00.000000Z', Carbon::parse(DB::table('site_verified_outages')->where('id', $firstOutageId)->value('ended_at'))->toISOString());
+
+        $clock = app(SiteInspectionDeadline::class)->forInspection(
+            DB::table('site_inspection_requests')->where('id', '81000000-0000-0000-0000-000000000001')->first(),
+        );
+        self::assertSame('2026-10-27T10:30:00.000000Z', $clock['originalDueAt']?->toISOString());
+        self::assertSame('2026-10-27T11:45:00.000000Z', $clock['adjustedDueAt']?->toISOString());
+
+        app(ScanSiteNotificationDeadlines::class)->scanContract(self::CONTRACT_ID);
+        self::assertSame(0, DB::table('site_notifications')->where('category', 'overdue')->where('recipient_customer_account_id', '65000000-0000-0000-0000-000000000005')->count());
+        Carbon::setTestNow('2026-10-27 11:46:00');
+        app(ScanSiteNotificationDeadlines::class)->scanContract(self::CONTRACT_ID);
+        self::assertSame(1, DB::table('site_notifications')->where('category', 'overdue')->where('recipient_customer_account_id', '65000000-0000-0000-0000-000000000005')->count());
+    }
+
+    public function test_verified_outage_retry_rechecks_current_owner_login_identity_before_replay(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $owner = $this->actAsOwnerOutageAdministrator();
+        Carbon::setTestNow('2026-10-27 11:40:00');
+        $outageId = '81200000-0000-0000-0000-000000000021';
+        $fileVersionId = '88200000-0000-0000-0000-000000000021';
+        $this->seedOwnerOutageEvidence($outageId, $fileVersionId);
+        $payload = [
+            'endAt' => '2026-10-27T11:15:00Z',
+            'evidenceFileVersionId' => $fileVersionId,
+            'startAt' => '2026-10-27T10:15:00Z',
+            'target' => ['recordType' => 'system-outage', 'recordId' => $outageId, 'businessVersion' => 1],
+        ];
+        $headers = ['Idempotency-Key' => 'verify-outage-remapped-account-01', 'If-Match' => '"1"'];
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/commands:verify-outage', $payload, $headers)->assertCreated();
+
+        $this->mock(CustomerAccountLoginIdentityRepository::class)
+            ->shouldReceive('findCustomerAccountIdForUser')
+            ->times(3)
+            ->with((int) $owner->getAuthIdentifier())
+            ->andReturn('65000000-0000-0000-0000-000000000004', '65000000-0000-0000-0000-000000000004', null);
+
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/commands:verify-outage', $payload, $headers)->assertForbidden();
+
+        self::assertSame(1, DB::table('site_verified_outages')->where('id', $outageId)->count());
+        self::assertSame(1, DB::table('site_verified_outage_commands')->where('command_id', 'verify-outage-remapped-account-01')->count());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.outage.verify')->where('record_id', $outageId)->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'site.system-outage')->where('aggregate_id', $outageId)->count());
+    }
+
+    public function test_overdue_inspection_notifies_only_a_current_scoped_consultant_engineer(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $wrongDisciplineAccountId = '65000000-0000-0000-0000-000000000006';
+        CustomerAccount::query()->create(['id' => $wrongDisciplineAccountId, 'company_id' => self::CONSULTANT_COMPANY_ID, 'label' => 'Synthetic Out-of-Discipline Engineer', 'status' => 'active', 'record_version' => 1]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000002',
+            'customer_account_id' => $wrongDisciplineAccountId,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'role_id' => 'execution-site-engineer',
+            'permission_ids' => ['site.ir.claim'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Architectural'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => '2026-10-26 10:00:00',
+            'effective_until' => '2026-10-28 16:00:00',
+            'grantor_customer_account_id' => self::CONSULTANT_ACCOUNT_ID,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        DB::table('execution_appointments')->where('contract_id', self::CONTRACT_ID)->update(['effective_until' => '2026-10-28 16:00:00']);
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000001')->update(['effective_until' => '2026-10-28 16:00:00']);
+        Carbon::setTestNow('2026-10-27 10:31:00');
+
+        app(ScanSiteNotificationDeadlines::class)->scanContract(self::CONTRACT_ID);
+
+        $notification = DB::table('site_notifications')
+            ->where('recipient_customer_account_id', self::CONSULTANT_ACCOUNT_ID)
+            ->where('category', 'overdue')
+            ->first();
+        self::assertNotNull($notification);
+        self::assertSame('site.ir.claim', $notification->required_permission_id);
+        self::assertSame(1, (int) $notification->requires_execution_appointment);
+        self::assertSame('Structural', $notification->discipline);
+        self::assertSame('site.inspection-request', $notification->source_record_type);
+        self::assertSame('81000000-0000-0000-0000-000000000001', $notification->source_record_id);
+        self::assertSame(1, (int) $notification->source_business_version);
+        $inbox = app(\App\Modules\Site\Services\ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
+        self::assertSame('ready', $inbox['status']);
+        self::assertTrue(collect($inbox['items'])->contains('id', $notification->id));
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000001')->update(['role_id' => 'execution-resident-engineer']);
+        $wrongRoleInbox = app(\App\Modules\Site\Services\ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
+        self::assertFalse(collect($wrongRoleInbox['items'])->contains('id', $notification->id));
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000001')->update(['role_id' => 'execution-site-engineer']);
+        DB::table('site_notifications')->where('id', $notification->id)->update(['source_business_version' => 2]);
+        $staleInbox = app(\App\Modules\Site\Services\ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
+        self::assertFalse(collect($staleInbox['items'])->contains('id', $notification->id));
+        DB::table('site_notifications')->where('id', $notification->id)->update(['source_business_version' => 1]);
+        self::assertSame(0, DB::table('site_notifications')->where('recipient_customer_account_id', $wrongDisciplineAccountId)->count());
+    }
+
+    public function test_site_inspection_consultant_breach_is_persisted_once_after_the_four_hour_window(): void
+    {
+        $this->seedClaimableSiteInspection();
+        DB::table('execution_appointments')->where('contract_id', self::CONTRACT_ID)->update(['effective_until' => '2026-10-28 16:00:00']);
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000001')->update(['effective_until' => '2026-10-28 16:00:00']);
+        Carbon::setTestNow('2026-10-27 14:30:00');
+
+        $scanner = app(ScanSiteNotificationDeadlines::class);
+        $scanner->scanContract(self::CONTRACT_ID);
+        self::assertSame(0, DB::table('site_consultant_sla_breaches')->count());
+
+        Carbon::setTestNow('2026-10-27 14:30:01');
+        $scanner->scanContract(self::CONTRACT_ID);
+        $scanner->scanContract(self::CONTRACT_ID);
+
+        $breach = DB::table('site_consultant_sla_breaches')->first();
+        self::assertNotNull($breach);
+        self::assertSame('81000000-0000-0000-0000-000000000001', $breach->inspection_request_id);
+        self::assertSame(self::CONSULTANT_COMPANY_ID, $breach->responsible_company_id);
+        self::assertNull($breach->responsible_customer_account_id);
+        self::assertSame('2026-10-27 10:30:00', Carbon::parse($breach->adjusted_due_at)->format('Y-m-d H:i:s'));
+        self::assertSame('2026-10-27 14:30:00', Carbon::parse($breach->escalation_due_at)->format('Y-m-d H:i:s'));
+        self::assertSame(1, DB::table('site_consultant_sla_breaches')->count());
+
+        $event = DB::table('outbox_messages')->where('event_type', 'site.inspection.consultant-breach.recorded')->first();
+        self::assertNotNull($event);
+        self::assertSame(1, (int) $event->schema_version);
+        $payload = json_decode((string) $event->payload, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('consultant-sla-breach', $payload['source']['recordType']);
+        self::assertSame($breach->id, $payload['source']['recordId']);
+        self::assertSame('Consultant', $payload['payload']['responsibility']);
+        self::assertSame(1, DB::table('outbox_messages')->where('event_type', 'site.inspection.consultant-breach.recorded')->count());
+
+        $breachNotice = DB::table('site_notifications')
+            ->where('recipient_customer_account_id', self::CONSULTANT_ACCOUNT_ID)
+            ->where('source_record_type', 'site.consultant-sla-breach')
+            ->where('source_record_id', $breach->id)
+            ->first();
+        self::assertNotNull($breachNotice);
+        self::assertSame('site.ir.claim', $breachNotice->required_permission_id);
+        self::assertSame('site-inspection-sla-breach-recorded', $breachNotice->system_notice_code);
+        $consultantInbox = app(ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
+        self::assertSame('ready', $consultantInbox['status']);
+        self::assertContains($breachNotice->id, array_column($consultantInbox['items'], 'id'));
+        DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000001')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $revokedInbox = app(ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
+        self::assertNotContains($breachNotice->id, array_column($revokedInbox['items'], 'id'));
+
+        try {
+            DB::table('site_consultant_sla_breaches')->where('id', $breach->id)->update(['recorded_at' => now()]);
+            self::fail('A consultant SLA breach record must be immutable.');
+        } catch (QueryException $exception) {
+            self::assertStringContainsString('immutable', strtolower($exception->getMessage()));
+        }
+    }
+
+    public function test_site_notification_rejects_partial_or_invalid_immutable_source_tuples(): void
+    {
+        foreach ([
+            ['record_type' => 'site.consultant-sla-breach', 'record_id' => '81000000-0000-0000-0000-000000000001'],
+            ['record_type' => 'site.consultant-sla-breach', 'record_id' => 'not-a-uuid', 'business_version' => 1],
+            ['record_type' => 'site.consultant-sla-breach', 'record_id' => '81000000-0000-0000-0000-000000000001', 'business_version' => 0],
+            ['record_type' => 'site.consultant-sla-breach', 'record_id' => '81000000-0000-0000-0000-000000000001', 'business_version' => 4_294_967_296],
+            ['record_type' => 'site.consultant-sla-breach', 'record_id' => '81000000-0000-0000-0000-000000000001', 'business_version' => '1'],
+            ['record_type' => 'Site Consultant breach', 'record_id' => '81000000-0000-0000-0000-000000000001', 'business_version' => 1],
+        ] as $source) {
+            try {
+                app(RecordSiteNotification::class)->record(
+                    'site-source-validation', self::CONSULTANT_ACCOUNT_ID, self::PROJECT_ID, self::CONTRACT_ID,
+                    'overdue', 'A Site inspection response exceeded its four-hour window.',
+                    '/dashboard/site/inspections/81000000-0000-0000-0000-000000000001?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID,
+                    'site.ir.claim', true, 'Structural', now(), $source, 'site-inspection-sla-breach-recorded',
+                );
+                self::fail('An invalid immutable source tuple must be rejected before persistence.');
+            } catch (\InvalidArgumentException $exception) {
+                self::assertSame('Site notification data is invalid.', $exception->getMessage());
+            }
+        }
+
+        self::assertSame(0, DB::table('site_notifications')->count());
+    }
+
+    public function test_owner_sla_history_keeps_the_original_breach_visible_after_a_later_grade(): void
+    {
+        $this->seedClaimableSiteInspection('100.000000000');
+        $this->claimSeededInspection();
+        DB::table('execution_appointments')->where('contract_id', self::CONTRACT_ID)->update(['effective_until' => '2026-10-28 16:00:00']);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'permission_ids' => ['contract.read', 'site.ir.claim', 'site.drawing.review', 'site.ir.grade-a'],
+            'effective_until' => '2026-10-28 16:00:00',
+        ]);
+
+        Carbon::setTestNow('2026-10-27 14:30:01');
+        app(ScanSiteNotificationDeadlines::class)->scanContract(self::CONTRACT_ID);
+        self::assertSame(1, DB::table('site_consultant_sla_breaches')->count());
+        self::assertSame(self::CONSULTANT_ACCOUNT_ID, DB::table('site_consultant_sla_breaches')->value('responsible_customer_account_id'));
+        $assignedBreach = DB::table('site_consultant_sla_breaches')->first();
+        self::assertNotNull($assignedBreach);
+        $assignedNotice = DB::table('site_notifications')
+            ->where('recipient_customer_account_id', self::CONSULTANT_ACCOUNT_ID)
+            ->where('source_record_type', 'site.consultant-sla-breach')
+            ->where('source_record_id', $assignedBreach->id)
+            ->first();
+        self::assertNotNull($assignedNotice);
+        $assignedInbox = app(ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
+        self::assertContains($assignedNotice->id, array_column($assignedInbox['items'], 'id'));
+
+        $this->seedConsultantInspectionPhoto('88000000-0000-0000-0000-000000000042', '89000000-0000-0000-0000-000000000042');
+        $payload = $this->gradeCPayload('88000000-0000-0000-0000-000000000042', '89000000-0000-0000-0000-000000000042');
+        $payload['grade'] = 'A';
+        $payload['verifiedQuantity'] = '60.250000001';
+        unset($payload['reason']);
+        $this->postJson('/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades', $payload, [
+            'Idempotency-Key' => 'sla-history-grade-after-breach-01', 'If-Match' => '"2"',
+        ])->assertCreated();
+
+        $owner = $this->actAsOwnerOutageAdministrator();
+        ScopedAccessGrant::query()->create([
+            'id' => '95200000-0000-0000-0000-000000000002',
+            'customer_account_id' => '65000000-0000-0000-0000-000000000004',
+            'company_id' => self::OWNER_COMPANY_ID,
+            'role_id' => 'owner-administrator',
+            'permission_ids' => ['contract.read'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null, 'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => '2026-10-26 10:00:00', 'effective_until' => '2026-10-28 16:00:00',
+            'grantor_customer_account_id' => self::CONSULTANT_ACCOUNT_ID, 'grant_version' => 1,
+            'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+        Storage::fake('local');
+        $rulesFileVersionId = '96000000-0000-0000-0000-000000000201';
+        $rulesFileId = '97000000-0000-0000-0000-000000000201';
+        $rulesDocumentId = '97000000-0000-0000-0000-000000000202';
+        $rulesRecordId = '98000000-0000-0000-0000-000000000201';
+        $rulesBytes = "%PDF-1.7\nSynthetic issued penalty rules\n";
+        $rulesObjectVersionId = 'penalty-rules-source-object-v1';
+        $rulesChecksum = hash('sha256', $rulesBytes);
+        Storage::disk('local')->put('controlled-evidence/originals/'.$rulesObjectVersionId, $rulesBytes);
+        DB::table('tender_packages')->insert([
+            'id' => '78000000-0000-0000-0000-000000000001', 'project_id' => self::PROJECT_ID,
+            'owner_company_id' => self::OWNER_COMPANY_ID, 'package_number' => 'SYN-001', 'scope_kind' => 'full_project',
+            'section_refs' => json_encode([], JSON_THROW_ON_ERROR), 'state' => 'published', 'business_version' => 1,
+            'record_version' => 1, 'published_by_customer_account_id' => '65000000-0000-0000-0000-000000000004',
+            'publisher_role_reference' => 'owner-procurement-manager', 'command_id' => 'penalty-rule-source-package-001',
+            'command_fingerprint' => str_repeat('c', 64), 'issued_at' => '2026-10-26 10:00:00',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('controlled_file_versions')->insert([
+            'id' => 'controlled:'.$rulesFileVersionId, 'file_version_id' => $rulesFileVersionId, 'file_id' => $rulesFileId,
+            'filename' => 'issued-penalty-rules.pdf', 'media_type' => 'application/pdf',
+            'uploader_actor_id' => '65000000-0000-0000-0000-000000000004', 'uploader_company_id' => self::OWNER_COMPANY_ID,
+            'server_recorded_at' => now(), 'object_version_id' => $rulesObjectVersionId, 'checksum_sha256' => $rulesChecksum,
+            'project_id' => self::PROJECT_ID, 'scope_company_id' => null, 'scope_contract_id' => null, 'scope_tender_id' => null,
+            'owning_record_type' => 'project-document', 'owning_record_id' => $rulesDocumentId, 'owning_business_version' => 1,
+            'lifecycle' => 'original', 'replaces_file_version_id' => null, 'source_design_evidence_ref' => null,
+            'correction' => null, 'created_at' => now(),
+        ]);
+        DB::table('tender_package_file_versions')->insert([
+            'id' => '79000000-0000-0000-0000-000000000201', 'tender_package_id' => '78000000-0000-0000-0000-000000000001',
+            'file_version_id' => $rulesFileVersionId, 'kind' => 'penaltyRules',
+            'source_ref' => json_encode(['recordType' => 'project-document', 'recordId' => $rulesDocumentId, 'businessVersion' => 1], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+        ]);
+        DB::table('penalty_rule_version_provenance_sources')->insert([
+            'id' => '99000000-0000-0000-0000-000000000201', 'project_id' => self::PROJECT_ID,
+            'tender_package_id' => '78000000-0000-0000-0000-000000000001', 'package_business_version' => 1,
+            'rules_record_type' => 'penalty-rules', 'rules_record_id' => $rulesRecordId, 'rules_business_version' => 1,
+            'issued_file_version_id' => $rulesFileVersionId, 'issued_file_id' => $rulesFileId,
+            'issued_object_version_id' => $rulesObjectVersionId, 'issued_checksum_sha256' => $rulesChecksum,
+            'owning_record_type' => 'project-document', 'owning_record_id' => $rulesDocumentId,
+            'owning_business_version' => 1, 'created_at' => now(),
+        ]);
+        Passport::actingAs($owner);
+        $path = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/consultant-sla/breaches';
+        $response = $this->getJson($path)
+            ->assertOk()
+            ->assertJsonPath('data.items.0.inspection_ref.recordId', '81000000-0000-0000-0000-000000000001')
+            ->assertJsonPath('data.items.0.responsible_company_id', self::CONSULTANT_COMPANY_ID)
+            ->assertJsonPath('data.items.0.responsible_customer_account_id', self::CONSULTANT_ACCOUNT_ID)
+            ->assertJsonPath('data.items.0.grade_outcome.grade', 'A')
+            ->assertJsonPath('meta.page', 1)
+            ->assertJsonPath('meta.has_more', false);
+
+        $breachCount = DB::table('site_consultant_sla_breaches')->count();
+        $auditCount = DB::table('site_audits')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+        $fileDownloadCount = DB::table('controlled_file_download_audits')->count();
+        $this->getJson($path)
+            ->assertOk()
+            ->assertJsonPath('data.items.0.breach_ref.recordId', $response->json('data.items.0.breach_ref.recordId'))
+            ->assertJsonPath('data.items.0.grade_outcome.grade', 'A');
+        $candidatePath = '/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/consultant-sla-candidates';
+        $candidateResponse = $this->getJson($candidatePath)
+            ->assertOk()
+            ->assertJsonPath('data.items.0.source_ref.recordId', $response->json('data.items.0.breach_ref.recordId'))
+            ->assertJsonPath('data.items.0.inspection_ref.recordId', '81000000-0000-0000-0000-000000000001')
+            ->assertJsonPath('data.items.0.status', 'pending-review')
+            ->assertJsonPath('data.items.0.penalty_rules_ref.fileVersionId', $rulesFileVersionId)
+            ->assertJsonPath('data.items.0.response_grade', 'A')
+            ->assertJsonMissingPath('data.items.0.amount')
+            ->assertJsonMissingPath('data.items.0.currency')
+            ->assertJsonMissingPath('data.items.0.formula')
+            ->assertJsonMissingPath('data.items.0.payment_status')
+            ->assertJsonMissingPath('data.items.0.deduction');
+        self::assertGreaterThanOrEqual(4, $candidateResponse->json('data.items.0.elapsed_hours_at_breach'));
+        self::assertSame(0.0, $candidateResponse->json('data.items.0.verified_outage_hours'));
+        self::assertSame($response->json('data.items.0.grade_outcome.graded_at'), $candidateResponse->json('data.items.0.response_at'));
+        self::assertGreaterThanOrEqual(4, $candidateResponse->json('data.items.0.elapsed_hours_until_response'));
+        self::assertCount(1, $candidateResponse->json('data.items'));
+        $rulesDownload = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/rules/'.$rulesFileVersionId.'/content');
+        $rulesDownload->assertOk()->assertHeader('Content-Length', (string) strlen($rulesBytes))
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        self::assertSame($rulesBytes, $rulesDownload->streamedContent());
+        self::assertStringContainsString('private', (string) $rulesDownload->headers->get('Cache-Control'));
+        self::assertStringContainsString('no-store', (string) $rulesDownload->headers->get('Cache-Control'));
+        self::assertSame(1, DB::table('controlled_file_download_audits')->where('file_version_id', $rulesFileVersionId)->where('event_type', 'started')->count());
+        self::assertSame(1, DB::table('controlled_file_download_audits')->where('file_version_id', $rulesFileVersionId)->where('event_type', 'completed')->count());
+        DB::table('contracts')->where('id', self::CONTRACT_ID)->update(['tender_business_version' => 2]);
+        $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/rules/'.$rulesFileVersionId.'/content')->assertNotFound();
+        DB::table('contracts')->where('id', self::CONTRACT_ID)->update(['tender_business_version' => 1]);
+        $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/rules/96000000-0000-0000-0000-000000000299/content')->assertNotFound();
+        self::assertSame(1, DB::table('controlled_file_download_audits')->where('file_version_id', $rulesFileVersionId)->where('event_type', 'started')->count());
+        $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/rules/95000000-0000-0000-0000-000000000091/content')
+            ->assertNotFound();
+        self::assertSame($breachCount, DB::table('site_consultant_sla_breaches')->count());
+        self::assertSame($fileDownloadCount + 2, DB::table('controlled_file_download_audits')->count());
+
+        $contractBusinessVersion = (int) DB::table('contracts')->where('id', self::CONTRACT_ID)->value('business_version');
+        $overdueNcrId = '91000000-0000-0000-0000-000000000001';
+        $timelyNcrId = '91000000-0000-0000-0000-000000000002';
+        foreach ([[$overdueNcrId, 'open'], [$timelyNcrId, 'closed']] as [$ncrId, $state]) {
+            DB::table('site_manual_ncrs')->insert([
+                'id' => $ncrId, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID,
+                'contract_business_version' => $contractBusinessVersion, 'discipline' => 'Structural', 'location' => 'Grid A1',
+                'description' => 'Synthetic corrective action deadline', 'severity' => 'major',
+                'required_corrective_action' => 'Complete the recorded corrective action.', 'deadline_at' => '2026-10-27 10:00:00',
+                'evidence_refs' => json_encode([], JSON_THROW_ON_ERROR), 'origin' => 'manual', 'state' => $state,
+                'issued_by_customer_account_id' => self::CONSULTANT_ACCOUNT_ID, 'issuer_company_id' => self::CONSULTANT_COMPANY_ID,
+                'issued_at' => '2026-10-26 10:30:00', 'business_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        ScopedAccessGrant::query()->create([
+            'id' => '95200000-0000-0000-0000-000000000003',
+            'customer_account_id' => self::CONTRACTOR_ENTITLEMENT_ACCOUNT_ID,
+            'company_id' => self::CONTRACTOR_COMPANY_ID,
+            'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['site.ncr.respond'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['open']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null, 'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => '2026-10-26 10:00:00', 'effective_until' => '2026-10-28 16:00:00',
+            'grantor_customer_account_id' => self::CONSULTANT_ACCOUNT_ID, 'grant_version' => 1,
+            'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+        app(ScanSiteNotificationDeadlines::class)->scanContract(self::CONTRACT_ID);
+        $initialDeadlineCandidateEvents = DB::table('outbox_messages')
+            ->where('event_type', 'site.ncr.response-deadline-candidate.recorded')
+            ->where('aggregate_id', $overdueNcrId);
+        self::assertSame(1, (clone $initialDeadlineCandidateEvents)->count());
+        $initialDeadlineCandidate = (clone $initialDeadlineCandidateEvents)->first();
+        $initialDeadlineCandidateEnvelope = json_decode($initialDeadlineCandidate->payload, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('ncr-deadline', $initialDeadlineCandidateEnvelope['source']['recordType']);
+        self::assertSame($overdueNcrId, $initialDeadlineCandidateEnvelope['payload']['ncrRef']['recordId']);
+        $initialNcrNotice = DB::table('site_notifications')->where('recipient_customer_account_id', self::CONTRACTOR_ENTITLEMENT_ACCOUNT_ID)
+            ->where('source_record_type', 'site.manual-ncr-deadline')->where('source_record_id', $overdueNcrId)->first();
+        self::assertNotNull($initialNcrNotice);
+        self::assertSame(1, (int) $initialNcrNotice->source_business_version);
+        $initialContractorInbox = app(ListSiteNotifications::class)->list($this->contractorUser, self::CONTRACT_ID);
+        self::assertContains($initialNcrNotice->id, array_column($initialContractorInbox['items'], 'id'));
+        ScopedAccessGrant::query()->whereKey('95200000-0000-0000-0000-000000000003')->update(['role_id' => 'contractor-site-engineer']);
+        $wrongRoleContractorInbox = app(ListSiteNotifications::class)->list($this->contractorUser, self::CONTRACT_ID);
+        self::assertNotContains($initialNcrNotice->id, array_column($wrongRoleContractorInbox['items'], 'id'));
+        ScopedAccessGrant::query()->whereKey('95200000-0000-0000-0000-000000000003')->update(['role_id' => 'contractor-site-manager']);
+        DB::table('site_manual_ncr_responses')->insert([
+            'id' => '92000000-0000-0000-0000-000000000002', 'ncr_id' => $timelyNcrId,
+            'action_taken' => 'Synthetic timely response', 'completed_at' => '2026-10-27 09:50:00',
+            'submitted_at' => '2026-10-27 09:55:00', 'late' => false, 'evidence_refs' => json_encode([], JSON_THROW_ON_ERROR),
+            'linked_inspection_request_id' => null, 'submitted_by_customer_account_id' => self::CONTRACTOR_ENTITLEMENT_ACCOUNT_ID,
+            'submitted_by_company_id' => self::CONTRACTOR_COMPANY_ID, 'business_version' => 1, 'created_at' => now(),
+        ]);
+        $ncrCandidateResponse = $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/ncr-response-deadline-candidates')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.ncr_ref.recordId', $overdueNcrId)
+            ->assertJsonPath('data.items.0.first_response_ref', null)
+            ->assertJsonPath('data.items.0.response_was_timely', false)
+            ->assertJsonPath('data.items.0.event_status', 'awaiting-active-contract-rule')
+            ->assertJsonPath('data.items.0.issued_penalty_rules_ref.fileVersionId', $rulesFileVersionId)
+            ->assertJsonPath('data.items.1.ncr_ref.recordId', $timelyNcrId)
+            ->assertJsonPath('data.items.1.response_was_timely', true)
+            ->assertJsonPath('data.items.1.event_status', 'no-missed-response')
+            ->assertJsonMissingPath('data.items.0.amount')
+            ->assertJsonMissingPath('data.items.0.currency')
+            ->assertJsonMissingPath('data.items.0.financial_amount');
+        self::assertCount(2, $ncrCandidateResponse->json('data.items'));
+
+        $deadlineChangePath = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/ncrs/'.$overdueNcrId.'/commands:change-deadline';
+        $deadlineChangePayload = [
+            'target' => ['recordType' => 'ncr', 'recordId' => $overdueNcrId, 'businessVersion' => 1],
+            'revisionRef' => ['recordType' => 'ncr-deadline-revision', 'recordId' => '93000000-0000-0000-0000-000000000001', 'businessVersion' => 2],
+            'deadlineAt' => '2026-10-27T13:00:00+00:00',
+            'reason' => 'Synthetic recorded extension after review.',
+        ];
+        $deadlineChangeHeaders = ['Idempotency-Key' => 'ncr-deadline-change-01', 'If-Match' => '"1"'];
+        $this->postJson($deadlineChangePath, $deadlineChangePayload, $deadlineChangeHeaders)->assertForbidden();
+        ScopedAccessGrant::query()->whereKey('95200000-0000-0000-0000-000000000002')->update([
+            'permission_ids' => ['contract.read', 'site.ncr.deadline.change'],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+        ]);
+        $deadlineChange = $this->postJson($deadlineChangePath, $deadlineChangePayload, $deadlineChangeHeaders)
+            ->assertCreated()
+            ->assertJsonPath('data.deadlineRevisionRef.recordId', '93000000-0000-0000-0000-000000000001')
+            ->assertJsonPath('data.previousDeadlineAt', '2026-10-27T10:00:00.000000Z')
+            ->assertJsonPath('data.revisedDeadlineAt', '2026-10-27T13:00:00.000000Z')
+            ->assertJsonPath('data.penaltyEffect', 'unavailable-until-active-contract-rule')
+            ->assertJsonMissingPath('data.amount')
+            ->assertJsonMissingPath('data.currency');
+        $this->postJson($deadlineChangePath, $deadlineChangePayload, $deadlineChangeHeaders)
+            ->assertOk()
+            ->assertJsonPath('data.outcome', 'historical-result')
+            ->assertJsonPath('data.deadlineRevisionRef.recordId', $deadlineChange->json('data.deadlineRevisionRef.recordId'));
+        self::assertSame('2026-10-27 10:00:00', DB::table('site_manual_ncrs')->where('id', $overdueNcrId)->value('deadline_at'));
+        self::assertSame(1, DB::table('site_manual_ncr_deadline_revisions')->where('ncr_id', $overdueNcrId)->count());
+        app(ScanSiteNotificationDeadlines::class)->scanContract(self::CONTRACT_ID);
+        $revisedNcrNotice = DB::table('site_notifications')->where('recipient_customer_account_id', self::CONTRACTOR_ENTITLEMENT_ACCOUNT_ID)
+            ->where('source_record_type', 'site.manual-ncr-deadline')->where('source_record_id', $overdueNcrId)
+            ->where('source_business_version', 2)->first();
+        self::assertNotNull($revisedNcrNotice);
+        $revisedContractorInbox = app(ListSiteNotifications::class)->list($this->contractorUser, self::CONTRACT_ID);
+        $visibleNcrNotices = array_column($revisedContractorInbox['items'], 'id');
+        self::assertNotContains($initialNcrNotice->id, $visibleNcrNotices);
+        self::assertContains($revisedNcrNotice->id, $visibleNcrNotices);
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.ncr.deadline.change')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $overdueNcrId)->where('event_type', 'workflow.transition.committed')->count());
+        self::assertSame(2, DB::table('outbox_messages')->where('aggregate_id', $overdueNcrId)->where('event_type', 'site.ncr.response-deadline-candidate.recorded')->count());
+        $revisedDeadlineCandidate = DB::table('outbox_messages')
+            ->where('aggregate_id', $overdueNcrId)
+            ->where('event_type', 'site.ncr.response-deadline-candidate.recorded')
+            ->where('event_id', '!=', $initialDeadlineCandidate->event_id)
+            ->first();
+        $revisedDeadlineCandidateEnvelope = json_decode($revisedDeadlineCandidate->payload, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('ncr-deadline-revision', $revisedDeadlineCandidateEnvelope['source']['recordType']);
+        self::assertSame('93000000-0000-0000-0000-000000000001', $revisedDeadlineCandidateEnvelope['source']['recordId']);
+        self::assertSame(2, $revisedDeadlineCandidateEnvelope['source']['businessVersion']);
+        $this->postJson($deadlineChangePath, [
+            'target' => ['recordType' => 'ncr', 'recordId' => $overdueNcrId, 'businessVersion' => 1],
+            'revisionRef' => ['recordType' => 'ncr-deadline-revision', 'recordId' => '93000000-0000-0000-0000-000000000002', 'businessVersion' => 2],
+            'deadlineAt' => '2026-10-30T10:00:00+00:00',
+            'reason' => 'Synthetic conflicting revision.',
+        ], ['Idempotency-Key' => 'ncr-deadline-change-02', 'If-Match' => '"1"'])->assertStatus(409);
+        $afterRevision = $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/ncr-response-deadline-candidates')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.ncr_ref.recordId', $timelyNcrId)
+            ->assertJsonPath('data.items.0.response_history.0.response_was_timely', true)
+            ->assertJsonPath('data.items.1.ncr_ref.recordId', $overdueNcrId)
+            ->assertJsonPath('data.items.1.deadline_at', '2026-10-27T10:00:00.000000Z')
+            ->assertJsonPath('data.items.1.current_deadline_at', '2026-10-27T13:00:00.000000Z')
+            ->assertJsonPath('data.items.1.deadline_revisions.0.revision_ref.recordId', '93000000-0000-0000-0000-000000000001')
+            ->assertJsonPath('data.items.1.response_history', [])
+            ->assertJsonMissingPath('data.items.1.financial_amount');
+        self::assertCount(2, $afterRevision->json('data.items'));
+        $this->getJson('/api/v1/contracts/'.self::FOREIGN_CONTRACT_ID.'/penalties/consultant-sla-candidates')->assertNotFound();
+        Passport::actingAs($this->consultantUser);
+        $this->getJson($candidatePath)->assertNotFound();
+        $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/rules/95000000-0000-0000-0000-000000000091/content')->assertNotFound();
+        self::assertSame($breachCount, DB::table('site_consultant_sla_breaches')->count());
+        self::assertSame($auditCount, DB::table('site_audits')->count());
+        self::assertSame($outboxCount, DB::table('outbox_messages')->count());
+    }
+
+    public function test_owner_uploads_private_outage_evidence_bound_to_exact_contract_and_replays_safely(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->actAsOwnerOutageAdministrator();
+        $outageId = '81200000-0000-0000-0000-000000000020';
+        $path = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/outages/'.$outageId.'/evidence';
+        $headers = ['Idempotency-Key' => 'owner-outage-upload-020'];
+        $file = UploadedFile::fake()->createWithContent('utility-outage-report.pdf', '%PDF-1.7 synthetic outage evidence');
+
+        $response = $this->post($path, ['file' => $file], $headers)->assertCreated();
+        $fileVersionId = $response->json('data.file_version_id');
+        self::assertIsString($fileVersionId);
+        self::assertSame(['data' => ['file_version_id' => $fileVersionId]], $response->json());
+
+        $metadata = DB::table('controlled_file_versions')->where('file_version_id', $fileVersionId)->first();
+        self::assertNotNull($metadata);
+        self::assertSame(self::PROJECT_ID, $metadata->project_id);
+        self::assertSame(self::OWNER_COMPANY_ID, $metadata->uploader_company_id);
+        self::assertSame(self::OWNER_COMPANY_ID, $metadata->scope_company_id);
+        self::assertSame(self::CONTRACT_ID, $metadata->scope_contract_id);
+        self::assertSame('system-outage', $metadata->owning_record_type);
+        self::assertSame($outageId, $metadata->owning_record_id);
+        self::assertSame(1, (int) $metadata->owning_business_version);
+        self::assertSame('system-outage', $metadata->evidence_kind);
+
+        $this->post($path, ['file' => $file], $headers)->assertOk()->assertJsonPath('data.file_version_id', $fileVersionId);
+        $this->post($path, ['file' => UploadedFile::fake()->createWithContent('changed.pdf', '%PDF-1.7 changed bytes')], $headers)
+            ->assertStatus(409)->assertJsonPath('error.code', 'IDEMPOTENCY_CONFLICT');
+
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/commands:verify-outage', [
+            'target' => ['recordType' => 'system-outage', 'recordId' => $outageId, 'businessVersion' => 1],
+            'startAt' => '2026-10-26T10:15:00Z',
+            'endAt' => '2026-10-26T10:20:00Z',
+            'evidenceFileVersionId' => $fileVersionId,
+        ], ['Idempotency-Key' => 'verify-uploaded-outage-020', 'If-Match' => '"1"'])->assertCreated();
+        $evidenceRef = json_decode((string) DB::table('site_verified_outages')->where('id', $outageId)->value('evidence_ref'), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame($fileVersionId, $evidenceRef['fileVersionId']);
+
+        ScopedAccessGrant::query()->whereKey('95200000-0000-0000-0000-000000000001')->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $this->post('/api/v1/contracts/'.self::CONTRACT_ID.'/site/outages/81200000-0000-0000-0000-000000000021/evidence', [
+            'file' => UploadedFile::fake()->createWithContent('revoked.pdf', '%PDF-1.7 revoked'),
+        ], ['Idempotency-Key' => 'owner-outage-upload-revoked'])->assertNotFound();
+    }
+
+    public function test_outage_evidence_upload_requires_owner_grant_and_available_contract(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $path = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/outages/81200000-0000-0000-0000-000000000022/evidence';
+        $file = fn () => UploadedFile::fake()->createWithContent('outage.pdf', '%PDF-1.7 synthetic');
+
+        $this->actAsContractorSubmitter();
+        $this->post($path, ['file' => $file()], ['Idempotency-Key' => 'outage-upload-contractor'])->assertNotFound();
+
+        $owner = $this->actAsOwnerOutageAdministrator();
+        DB::table('contracts')->where('id', self::CONTRACT_ID)->update(['site_activation' => 'Locked']);
+        $this->post($path, ['file' => $file()], ['Idempotency-Key' => 'outage-upload-locked'])->assertNotFound();
+
+        DB::table('contracts')->where('id', self::CONTRACT_ID)->update(['site_activation' => 'Available']);
+        DB::table('scoped_access_grants')->where('id', '95200000-0000-0000-0000-000000000001')->update(['scope_contract_id' => self::FOREIGN_CONTRACT_ID]);
+        Passport::actingAs($owner);
+        $this->post($path, ['file' => $file()], ['Idempotency-Key' => 'outage-upload-foreign-grant'])->assertNotFound();
+
+        self::assertSame(0, DB::table('controlled_file_versions')->where('owning_record_type', 'system-outage')->count());
+    }
+
+    public function test_site_outage_verification_denies_non_owner_and_owner_with_wrong_contract_grant(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $outageId = '81200000-0000-0000-0000-000000000010';
+        $this->seedOwnerOutageEvidence($outageId, '88200000-0000-0000-0000-000000000010');
+        $payload = [
+            'target' => ['recordType' => 'system-outage', 'recordId' => $outageId, 'businessVersion' => 1],
+            'startAt' => '2026-10-27T10:15:00Z',
+            'endAt' => '2026-10-27T11:15:00Z',
+            'evidenceFileVersionId' => '88200000-0000-0000-0000-000000000010',
+        ];
+
+        $this->actAsContractorSubmitter();
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/commands:verify-outage', $payload, ['Idempotency-Key' => 'outage-denied-contractor', 'If-Match' => '"1"'])
+            ->assertForbidden();
+
+        $ownerUser = $this->actAsOwnerOutageAdministrator();
+        DB::table('scoped_access_grants')->where('id', '95200000-0000-0000-0000-000000000001')
+            ->update(['scope_contract_id' => self::FOREIGN_CONTRACT_ID]);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/commands:verify-outage', $payload, ['Idempotency-Key' => 'outage-denied-wrong-contract', 'If-Match' => '"1"'])
+            ->assertForbidden();
+
+        DB::table('scoped_access_grants')->where('id', '95200000-0000-0000-0000-000000000001')
+            ->update(['scope_contract_id' => self::CONTRACT_ID, 'permission_ids' => json_encode(['site.notifications.read'], JSON_THROW_ON_ERROR)]);
+        Passport::actingAs($ownerUser);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/commands:verify-outage', $payload, ['Idempotency-Key' => 'outage-denied-wrong-permission', 'If-Match' => '"1"'])
+            ->assertForbidden();
+
+        self::assertSame(0, DB::table('site_verified_outages')->count());
+        self::assertSame(0, DB::table('site_verified_outage_commands')->count());
+        self::assertSame(0, DB::table('site_audits')->where('action', 'site.outage.verify')->count());
+        self::assertSame(0, DB::table('outbox_messages')->where('aggregate_type', 'site.system-outage')->count());
+    }
+
+    public function test_site_outage_verification_rolls_back_when_outbox_persistence_fails(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $this->actAsOwnerOutageAdministrator();
+        DB::table('scoped_access_grants')->where('id', '95200000-0000-0000-0000-000000000001')->update(['effective_until' => '2026-10-28 13:00:00']);
+        Carbon::setTestNow('2026-10-27 10:30:00');
+        $outageId = '81200000-0000-0000-0000-000000000011';
+        $this->seedOwnerOutageEvidence($outageId, '88200000-0000-0000-0000-000000000011');
+
+        $this->withFailingSiteInsert(
+            'outbox_messages',
+            'site_outage_outbox_failure',
+            "NEW.aggregate_type = 'site.system-outage' AND NEW.aggregate_id = '{$outageId}'",
+            function () use ($outageId): void {
+                $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/commands:verify-outage', [
+                    'target' => ['recordType' => 'system-outage', 'recordId' => $outageId, 'businessVersion' => 1],
+                    'startAt' => '2026-10-27T10:15:00Z',
+                    'endAt' => '2026-10-27T10:20:00Z',
+                    'evidenceFileVersionId' => '88200000-0000-0000-0000-000000000011',
+                ], ['Idempotency-Key' => 'verify-outage-rollback-01', 'If-Match' => '"1"'])->assertStatus(500);
+            },
+        );
+
+        self::assertSame(0, DB::table('site_verified_outages')->where('id', $outageId)->count());
+        self::assertSame(0, DB::table('site_verified_outage_commands')->where('command_id', 'verify-outage-rollback-01')->count());
+        self::assertSame(0, DB::table('site_audits')->where('record_id', $outageId)->where('action', 'site.outage.verify')->count());
+        self::assertSame(0, DB::table('outbox_messages')->where('aggregate_type', 'site.system-outage')->where('aggregate_id', $outageId)->count());
+    }
+
+    private function actAsOwnerOutageAdministrator(): User
+    {
+        $user = User::factory()->create();
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => '65000000-0000-0000-0000-000000000004',
+            'user_id' => $user->id,
+        ]);
+        $this->seedCompanyOperationalSubscription(self::OWNER_COMPANY_ID, '65000000-0000-0000-0000-000000000004');
+        ScopedAccessGrant::query()->create([
+            'id' => '95200000-0000-0000-0000-000000000001',
+            'customer_account_id' => '65000000-0000-0000-0000-000000000004',
+            'company_id' => self::OWNER_COMPANY_ID,
+            'role_id' => 'owner-administrator',
+            'permission_ids' => ['site.outage.verify'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null, 'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => '2026-10-26 10:00:00', 'effective_until' => '2026-10-26 13:00:00',
+            'grantor_customer_account_id' => self::CONSULTANT_ACCOUNT_ID, 'grant_version' => 1,
+            'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
+        Passport::actingAs($user);
+
+        return $user;
+    }
+
+    private function seedOwnerOutageEvidence(string $outageId, string $fileVersionId): void
+    {
+        DB::table('controlled_file_versions')->insert([
+            'id' => 'outage-evidence-meta-'.substr($outageId, -1), 'file_version_id' => $fileVersionId,
+            'file_id' => '89200000-0000-0000-0000-'.substr($outageId, -12), 'filename' => 'outage-evidence.pdf',
+            'media_type' => 'application/pdf', 'uploader_actor_id' => '65000000-0000-0000-0000-000000000004',
+            'uploader_company_id' => self::OWNER_COMPANY_ID, 'server_recorded_at' => '2026-10-26 11:59:00',
+            'object_version_id' => 'outage-evidence-v'.substr($outageId, -1), 'checksum_sha256' => str_repeat('d', 64),
+            'project_id' => self::PROJECT_ID, 'scope_company_id' => self::OWNER_COMPANY_ID, 'scope_contract_id' => self::CONTRACT_ID,
+            'owning_record_type' => 'system-outage', 'owning_record_id' => $outageId, 'owning_business_version' => 1,
+            'lifecycle' => 'original', 'evidence_kind' => 'system-outage', 'created_at' => '2026-10-26 11:59:00',
+        ]);
+    }
+
     private function seedClaimableSiteInspection(?string $contractedQuantity = null, ?array $evidenceRefs = null): void
     {
         $ownerAccountId = '65000000-0000-0000-0000-000000000004';
@@ -3511,6 +6516,33 @@ final class ExecutionAppointmentLookupTest extends TestCase
         ])->assertCreated();
     }
 
+    private function residentEngineerUser(): User
+    {
+        $accountId = '65000000-0000-0000-0000-000000000008';
+        $existingUserId = CustomerAccountLoginIdentity::query()->where('customer_account_id', $accountId)->value('user_id');
+        if ($existingUserId !== null) {
+            return User::query()->findOrFail((int) $existingUserId);
+        }
+
+        $user = User::factory()->create();
+        CustomerAccount::query()->create([
+            'id' => $accountId,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic Resident Engineer',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $accountId, 'user_id' => $user->id]);
+        $grant = ScopedAccessGrant::query()->findOrFail('95000000-0000-0000-0000-000000000001')->replicate();
+        $grant->id = '95000000-0000-0000-0000-000000000008';
+        $grant->customer_account_id = $accountId;
+        $grant->role_id = 'execution-resident-engineer';
+        $grant->effective_until = '2026-10-28 00:00:00';
+        $grant->save();
+
+        return $user;
+    }
+
     private function cloneInspectionRequest(string $sourceId, string $newId): void
     {
         $inspection = (array) DB::table('site_inspection_requests')->where('id', $sourceId)->first();
@@ -3538,6 +6570,26 @@ final class ExecutionAppointmentLookupTest extends TestCase
         ]);
     }
 
+    private function grantGradeDNoticeReadAuthority(string $residentEngineerAccountId = self::CONSULTANT_ACCOUNT_ID): void
+    {
+        foreach ([
+            ['95000000-0000-0000-0000-000000000040', $residentEngineerAccountId, self::CONSULTANT_COMPANY_ID, 'execution-resident-engineer'],
+            ['95000000-0000-0000-0000-000000000041', '65000000-0000-0000-0000-000000000004', self::OWNER_COMPANY_ID, 'owner-project-manager'],
+            ['95000000-0000-0000-0000-000000000042', '65000000-0000-0000-0000-000000000005', self::CONTRACTOR_COMPANY_ID, 'contractor-site-manager'],
+        ] as [$id, $accountId, $companyId, $role]) {
+            ScopedAccessGrant::query()->create([
+                'id' => $id, 'customer_account_id' => $accountId, 'company_id' => $companyId, 'role_id' => $role,
+                'permission_ids' => ['site.ncr.read'], 'context' => [],
+                'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['open']],
+                'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT_ID,
+                'scope_tender_id' => null, 'scope_contract_id' => self::CONTRACT_ID,
+                'effective_from' => '2026-10-26 10:00:00', 'effective_until' => '2026-10-26 11:00:00',
+                'grantor_customer_account_id' => self::CONSULTANT_ACCOUNT_ID, 'grant_version' => 1,
+                'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+            ]);
+        }
+    }
+
     private function grantGradeDisputeAuthority(): void
     {
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
@@ -3545,6 +6597,26 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'permission_ids' => ['site.ir.dispute'],
             'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['Structural'], 'recordStates' => ['correction-required', 'rejected']],
         ]);
+    }
+
+    private function grantConsultantClaimAuthority(): void
+    {
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'role_id' => 'execution-site-engineer', 'permission_ids' => ['contract.read', 'site.ir.claim'],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+        ]);
+    }
+
+    /** @return array<string,mixed> */
+    private function disputeActionPayload(string $disputeId, string $sourceId, string $sourceType, ?string $outcome, string $action): array
+    {
+        $payload = [
+            'target' => ['recordType' => 'grade-dispute', 'recordId' => $disputeId, 'businessVersion' => 1],
+            'sourceRef' => ['recordType' => $sourceType, 'recordId' => $sourceId, 'businessVersion' => 1],
+            'reason' => 'Recorded reason for the '.$action.' action.', 'evidenceFileVersionIds' => ['88000000-0000-0000-0000-000000000002'],
+        ];
+        if ($outcome !== null) $payload['outcome'] = $outcome;
+        return $payload;
     }
 
     private function grantDailyReportSubmissionAuthority(): void
@@ -3756,6 +6828,11 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame(0, DB::table('site_inspection_commands')->where('command_id', $commandId)->count());
         self::assertSame(0, DB::table('site_audits')->where('record_id', $inspectionId)->count());
         self::assertSame(0, DB::table('outbox_messages')->where('aggregate_id', $inspectionId)->count());
+        self::assertSame(0, DB::table('site_notifications')
+            ->where('recipient_customer_account_id', self::CONSULTANT_ACCOUNT_ID)
+            ->where('project_id', self::PROJECT_ID)
+            ->where('contract_id', self::CONTRACT_ID)
+            ->count());
     }
 
     private function assertNoGradeCState(string $commandId): void
@@ -3967,6 +7044,14 @@ final class ExecutionAppointmentLookupTest extends TestCase
      */
     private function runParallelCommandWorkers(string $serviceClass, int|array $userIds, array $firstInput, array $secondInput, string $lockedTable, string $lockedId, array $argumentsBeforeInput = []): array
     {
+        // Publish the synthetic setup rows before independent worker connections start.
+        // RefreshDatabase notices the committed connection at teardown and refreshes the
+        // schema before the next test, preserving the DatabaseMigrations isolation boundary.
+        if (DB::connection()->transactionLevel() > 0) {
+            DB::connection()->commit();
+            RefreshDatabaseState::$migrated = false;
+        }
+
         $connectionName = 'site_command_race_blocker';
         config(['database.connections.'.$connectionName => DB::connection()->getConfig()]);
         DB::purge($connectionName);
@@ -4219,6 +7304,36 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->postJson('/api/v1/site/daily-reports', [...$this->dailyReportPayload($reportId), 'photoFileVersionIds' => [$photoId]], ['Idempotency-Key' => 'daily-report-photo-issue-01'])
             ->assertCreated();
         $this->assertDatabaseHas('site_daily_reports', ['id' => $reportId, 'state' => 'issued']);
+
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
+            'permission_ids' => ['contract.read', 'site.daily-report.read'],
+        ]);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'permission_ids' => ['site.ir.submit', 'site.drawing.submit', 'site.daily-report.submit', 'site.daily-report.revise', 'site.daily-report.read'],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['draft', 'issued']],
+        ]);
+        Passport::actingAs($this->contractorUser);
+        $contractorDownload = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-reports/'.$reportId.'/photos/'.$photoId)
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Content-Length');
+        self::assertNotSame('', $contractorDownload->streamedContent());
+
+        Passport::actingAs($this->consultantUser);
+        $download = $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-reports/'.$reportId.'/photos/'.$photoId)
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Content-Length');
+        $downloadedBytes = $download->streamedContent();
+        self::assertNotSame('', $downloadedBytes);
+        $completedAudit = DB::table('site_audits')
+            ->where('action', 'site.daily-report.photo.download.completed')
+            ->where('record_id', $reportId)
+            ->first();
+        self::assertNotNull($completedAudit);
+        $completedMetadata = json_decode($completedAudit->metadata, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame($photoId, $completedMetadata['fileVersionId']);
+        self::assertSame(strlen($downloadedBytes), $completedMetadata['bytesSent']);
     }
 
     public function test_daily_report_correction_photo_upload_binds_the_fresh_replacement_to_its_next_version_before_revision(): void
@@ -4286,7 +7401,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->assertDatabaseMissing('site_daily_reports', ['id' => $replacementId]);
     }
 
-    public function test_daily_report_read_requires_exact_current_read_grant_and_owner_or_appointed_consultant_company(): void
+    public function test_awarded_contractor_reads_only_its_own_issued_daily_reports_with_current_read_grant(): void
     {
         $this->seedClaimableSiteInspection();
         $this->actAsContractorSubmitter();
@@ -4296,6 +7411,82 @@ final class ExecutionAppointmentLookupTest extends TestCase
 
         Passport::actingAs($this->contractorUser);
         $this->getJson('/api/v1/site/daily-reports/'.$reportId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)->assertNotFound();
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-reports')->assertNotFound();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'permission_ids' => ['site.ir.submit', 'site.drawing.submit', 'site.daily-report.submit', 'site.daily-report.revise', 'site.daily-report.read'],
+        ]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-reports')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.ref.recordId', $reportId)
+            ->assertJsonPath('data.items.0.state', 'issued');
+        $this->getJson('/api/v1/site/daily-reports/'.$reportId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertOk()
+            ->assertJsonPath('data.ref.recordId', $reportId)
+            ->assertJsonPath('data.author.companyId', self::CONTRACTOR_COMPANY_ID)
+            ->assertJsonPath('data.content.weather', 'Clear and dry');
+
+        $rivalCompanyId = '65000000-0000-0000-0000-000000000061';
+        $rivalAccountId = '65000000-0000-0000-0000-000000000062';
+        Company::query()->create(['id' => $rivalCompanyId, 'label' => 'Synthetic Rival Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        $rival = User::factory()->create();
+        CustomerAccount::query()->create(['id' => $rivalAccountId, 'company_id' => $rivalCompanyId, 'label' => 'Synthetic Rival Site Manager', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $rivalAccountId, 'user_id' => $rival->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000061',
+            'customer_account_id' => $rivalAccountId,
+            'company_id' => $rivalCompanyId,
+            'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['site.daily-report.read'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['issued']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => '65000000-0000-0000-0000-000000000004',
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        Passport::actingAs($rival);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-reports')->assertNotFound();
+        $this->getJson('/api/v1/site/daily-reports/'.$reportId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)->assertNotFound();
+
+        $ownerUser = User::factory()->create();
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => '65000000-0000-0000-0000-000000000004', 'user_id' => $ownerUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000063',
+            'customer_account_id' => '65000000-0000-0000-0000-000000000004',
+            'company_id' => self::OWNER_COMPANY_ID,
+            'role_id' => 'owner-project-manager',
+            'permission_ids' => ['site.daily-report.read'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['issued']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => '65000000-0000-0000-0000-000000000004',
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        Passport::actingAs($ownerUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/daily-reports')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.ref.recordId', $reportId);
+        $this->getJson('/api/v1/site/daily-reports/'.$reportId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertOk()
+            ->assertJsonPath('data.ref.recordId', $reportId);
+
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->update([
             'permission_ids' => ['contract.read', 'site.daily-report.read'],
         ]);

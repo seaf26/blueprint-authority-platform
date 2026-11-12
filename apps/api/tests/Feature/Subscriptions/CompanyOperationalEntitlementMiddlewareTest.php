@@ -25,6 +25,7 @@ final class CompanyOperationalEntitlementMiddlewareTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['company-subscriptions.grace_days' => null]);
         Company::query()->create([
             'id' => self::COMPANY,
             'label' => 'Synthetic unpaid company',
@@ -53,6 +54,14 @@ final class CompanyOperationalEntitlementMiddlewareTest extends TestCase
     public function test_unentitled_site_write_is_denied_with_a_billing_recovery_path_before_command_validation(): void
     {
         $this->postJson('/api/v1/site/inspection-requests', [])
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'COMPANY_SUBSCRIPTION_REQUIRED')
+            ->assertJsonPath('error.recovery_path', '/dashboard/billing');
+    }
+
+    public function test_unentitled_ipc_write_is_denied_before_payment_command_validation(): void
+    {
+        $this->postJson('/api/v1/contracts/8e000000-0000-0000-0000-000000000099/payment-ipc-claims', [])
             ->assertForbidden()
             ->assertJsonPath('error.code', 'COMPANY_SUBSCRIPTION_REQUIRED')
             ->assertJsonPath('error.recovery_path', '/dashboard/billing');
@@ -88,6 +97,7 @@ final class CompanyOperationalEntitlementMiddlewareTest extends TestCase
 
     public function test_grace_period_entitlement_passes_through_to_ordinary_route_authorization(): void
     {
+        config(['company-subscriptions.grace_days' => 7]);
         $this->seedActiveSubscription(-3, 'expired');
 
         $this->postJson('/api/v1/site/inspection-requests', [])
@@ -98,6 +108,8 @@ final class CompanyOperationalEntitlementMiddlewareTest extends TestCase
     public function test_site_writes_and_contract_handover_writes_are_gated_but_reads_and_free_bidding_are_not(): void
     {
         $gatedCount = 0;
+        $gatedPaymentCount = 0;
+        $gatedContractCount = 0;
         foreach (Route::getRoutes() as $route) {
             $name = $route->getName();
             if ($name === null) {
@@ -109,16 +121,28 @@ final class CompanyOperationalEntitlementMiddlewareTest extends TestCase
                 && (in_array('POST', $methods, true) || in_array('PUT', $methods, true) || in_array('PATCH', $methods, true));
             $isHandoverWrite = str_starts_with($name, 'contracts.site-handovers.')
                 && in_array('POST', $methods, true);
-            if ($isSiteWrite || $isHandoverWrite) {
+            $isPaymentWrite = str_starts_with($name, 'payments.')
+                && (in_array('POST', $methods, true) || in_array('PUT', $methods, true) || in_array('PATCH', $methods, true));
+            $isContractWrite = str_starts_with($name, 'contracts.')
+                && (in_array('POST', $methods, true) || in_array('PUT', $methods, true) || in_array('PATCH', $methods, true));
+            if ($isSiteWrite || $isHandoverWrite || $isPaymentWrite || $isContractWrite) {
                 self::assertContains(
                     'App\\Modules\\CompanySubscriptions\\Http\\Middleware\\RequireCompanyMutationEntitlement',
                     $route->gatherMiddleware(),
                     "Route {$name} must enforce the current company entitlement.",
                 );
                 $gatedCount++;
+                if ($isPaymentWrite) {
+                    $gatedPaymentCount++;
+                }
+                if ($isContractWrite) {
+                    $gatedContractCount++;
+                }
             }
         }
-        self::assertGreaterThan(20, $gatedCount, 'The source route inventory should include all current Site and handover writes.');
+        self::assertGreaterThan(20, $gatedCount, 'The source route inventory should include all current Contract, Payment, Site, and handover writes.');
+        self::assertGreaterThan(5, $gatedPaymentCount, 'All IPC claim and quantity-dispute writes must require an active or grace company entitlement.');
+        self::assertGreaterThan(5, $gatedContractCount, 'All state-changing Contract routes must require an active or grace company entitlement.');
 
         foreach (Route::getRoutes() as $route) {
             $name = $route->getName();
@@ -132,10 +156,32 @@ final class CompanyOperationalEntitlementMiddlewareTest extends TestCase
         }
 
         foreach ([
+            'tender.registration.store',
+            'tender.prequalification-evidence.upload',
+            'tender.prequalification.submit',
+            'tender.addenda.acknowledge',
+            'tender.bids.submit',
+            'tender.bids.revise',
+            'tender.bidder-clarifications.responses.store',
+        ] as $name) {
+            $route = Route::getRoutes()->getByName($name);
+            self::assertNotNull($route, "Expected invited-bidder route {$name} to exist.");
+            self::assertNotContains(
+                'App\\Modules\\CompanySubscriptions\\Http\\Middleware\\RequireCompanyMutationEntitlement',
+                $route->gatherMiddleware(),
+                "Invited bidder route {$name} must remain available without a company subscription.",
+            );
+        }
+
+        foreach ([
             'site.inspections.show',
             'site.rfis.history',
             'site.rfis.attachments.download',
             'design.revisions.signoff',
+            'payments.ipc-claims.options',
+            'payments.ipc-claims.contractor-history',
+            'payments.ipc-claims.qs-queue',
+            'payments.ipc-quantity-disputes.owner-queue',
         ] as $name) {
             $route = Route::getRoutes()->getByName($name);
             self::assertNotNull($route, "Expected route {$name} to exist.");

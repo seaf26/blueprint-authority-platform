@@ -34,7 +34,12 @@ final readonly class RespondToManualSiteNcr
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($actor, $input): array {
+        return DB::transaction(function () use ($user, $actor, $input): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
+                return ['status' => 'denied'];
+            }
+            $actor = $currentActor;
             $contract = $this->contracts->contractForSiteForUpdate($input['contract_id']);
             if (! $this->active($contract)) {
                 return ['status' => 'inaccessible'];
@@ -47,25 +52,43 @@ final readonly class RespondToManualSiteNcr
                 return ['status' => 'denied'];
             }
             $fingerprint = hash('sha256', json_encode(['actorId' => $actor->id, 'commandType' => 'site.ncr.respond', 'command' => $input], JSON_THROW_ON_ERROR));
+            $previous = $this->ncrs->latestResponse($ncr->id);
+            $requestedEvidence = $this->evidence($input['evidence_file_version_ids'], $input['response_id'], $input['response_business_version'], $contract, $actor->id, $actor->company_id);
             $prior = $this->ncrs->commandForUpdate($input['command_id']);
             if ($prior !== null) {
-                if ($prior->actor_customer_account_id !== $actor->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                if ($prior->actor_customer_account_id !== $actor->id || $prior->record_id !== $input['response_id']
+                    || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
                     return ['status' => 'retry-conflict'];
                 }
+                $response = $this->ncrs->responseForNcr($input['response_id'], $ncr->id);
+                $responseVersion = (int) $input['response_business_version'];
+                $result = $this->historicalResult($prior->result);
+                $savedEvidence = $response === null ? null : json_decode($response->evidence_refs, true, 512, JSON_THROW_ON_ERROR);
+                if ($ncr->state !== 'open' || (int) $ncr->business_version !== $input['business_version'] + 1
+                    || $previous?->id !== $input['response_id'] || $response === null || (int) $response->business_version !== $responseVersion
+                    || $response->submitted_by_customer_account_id !== $actor->id || $response->action_taken !== $input['action_taken']
+                    || ! Carbon::parse($response->completed_at)->equalTo(Carbon::parse($input['completed_at']))
+                    || $requestedEvidence === null || $savedEvidence !== $requestedEvidence
+                    || ($result['responseRef']['recordId'] ?? null) !== $response->id
+                    || ($result['recordRef']['recordId'] ?? null) !== $ncr->id
+                    || ($result['recordRef']['businessVersion'] ?? null) !== (int) $ncr->business_version) {
+                    return ['status' => 'source-changed'];
+                }
 
-                return ['status' => 'replayed', 'result' => $this->historicalResult($prior->result)];
+                return ['status' => 'replayed', 'result' => $result];
             }
             if ($ncr->state !== 'open' || (int) $ncr->business_version !== $input['business_version']) {
                 return ['status' => 'source-changed'];
             }
-            $previous = $this->ncrs->latestResponse($ncr->id);
             $responseVersion = $previous === null ? 1 : ((int) $previous->business_version) + 1;
-            $evidence = $this->evidence($input['evidence_file_version_ids'], $input['response_id'], $responseVersion, $contract, $actor->id, $actor->company_id);
+            $evidence = $requestedEvidence;
             if ($input['response_business_version'] !== $responseVersion || $evidence === null || strtotime($input['completed_at']) > now()->getTimestamp()) {
                 return ['status' => 'source-changed'];
             }
             $at = now();
-            $late = $at->greaterThan(new Carbon($ncr->deadline_at));
+            $latestDeadlineRevision = $this->ncrs->latestDeadlineRevision($ncr->id);
+            $effectiveDeadline = $latestDeadlineRevision->revised_deadline_at ?? $ncr->deadline_at;
+            $late = $at->greaterThan(new Carbon($effectiveDeadline));
             if (! $this->ncrs->advance($ncr->id, $input['business_version'], 'open', 'open', $at->toDateTimeString())) {
                 throw new RuntimeException('The Site NCR changed while the Contractor response was being recorded.');
             }
@@ -74,8 +97,26 @@ final readonly class RespondToManualSiteNcr
             $this->ncrs->createResponse(['id' => $input['response_id'], 'ncr_id' => $ncr->id, 'action_taken' => $input['action_taken'], 'completed_at' => $input['completed_at'], 'submitted_at' => $at, 'late' => $late, 'evidence_refs' => json_encode($evidence, JSON_THROW_ON_ERROR), 'linked_inspection_request_id' => null, 'submitted_by_customer_account_id' => $actor->id, 'submitted_by_company_id' => $actor->company_id, 'business_version' => $responseVersion, 'created_at' => $at]);
             $result = ['outcome' => 'committed', 'state' => 'open', 'late' => $late, 'recordRef' => $ncrRef, 'responseRef' => $responseRef];
             $this->ncrs->createCommand(['command_id' => $input['command_id'], 'action' => 'respond', 'record_id' => $input['response_id'], 'actor_customer_account_id' => $actor->id, 'command_fingerprint' => $fingerprint, 'result' => json_encode($result, JSON_THROW_ON_ERROR), 'created_at' => $at]);
-            $this->ncrs->appendAudit(['id' => (string) Str::uuid(), 'action' => 'site.ncr.respond', 'actor_customer_account_id' => $actor->id, 'company_id' => $actor->company_id, 'project_id' => $contract->projectId, 'record_id' => $input['response_id'], 'metadata' => json_encode(['ncrId' => $ncr->id, 'late' => $late], JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at]);
-            $this->notifications->record('site.ncr.respond:'.$input['response_id'], $ncr->issued_by_customer_account_id, $contract->projectId, $contract->id, 'approved', 'A Contractor response was submitted for your NCR.', '/dashboard/site?projectId='.$contract->projectId.'&contractId='.$contract->id.'#site-ncr-'.$ncr->id, 'site.ncr.raise', true, $ncr->discipline, $at);
+            $this->ncrs->appendAudit(['id' => (string) Str::uuid(), 'action' => 'site.ncr.respond', 'actor_customer_account_id' => $actor->id, 'company_id' => $actor->company_id, 'project_id' => $contract->projectId, 'record_id' => $input['response_id'], 'metadata' => json_encode(['ncrId' => $ncr->id, 'late' => $late, 'deadlineRevisionVersion' => $latestDeadlineRevision === null ? null : (int) $latestDeadlineRevision->business_version, 'effectiveDeadlineAtSubmission' => Carbon::parse($effectiveDeadline)->utc()->toISOString()], JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at]);
+            $this->notifications->record(
+                'site.ncr.respond:'.$input['response_id'],
+                $ncr->issued_by_customer_account_id,
+                $contract->projectId,
+                $contract->id,
+                'approved',
+                'A Contractor response was submitted for your NCR.',
+                '/dashboard/site?projectId='.$contract->projectId.'&contractId='.$contract->id.'#site-ncr-'.$ncr->id,
+                'site.ncr.raise',
+                true,
+                $ncr->discipline,
+                $at,
+                [
+                    'record_type' => 'site.manual-ncr-response',
+                    'record_id' => $input['response_id'],
+                    'business_version' => $responseVersion,
+                ],
+                'manual-ncr-response-submitted',
+            );
             $this->outbox($contract, $actor->id, $actor->company_id, $input['command_id'], $ncrRef, $responseRef, $evidence, $at);
 
             return ['status' => 'responded', 'result' => $result];

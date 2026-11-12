@@ -1,11 +1,30 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
-import { SESSION_COOKIE, tenderCommitteeClarificationHistory, tenderTechnicalReview } from "@/server/auth/bff";
+import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { permittedProjectDetails, SESSION_COOKIE, tenderCommitteeClarificationHistory, tenderTechnicalReview } from "@/server/auth/bff";
 
 import { TenderTechnicalReviewWorkspace } from "./technical-review-workspace";
+
+export async function generateMetadata({ params }: { params: Promise<{ tenderId: string }> }): Promise<Metadata> {
+  const [{ tenderId }, cookieStore] = await Promise.all([params, cookies()]);
+  let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const handle = cookieStore.get(SESSION_COOKIE)?.value;
+  if (handle) {
+    const result = await tenderTechnicalReview(handle, tenderId);
+    if (result.status === "ready") {
+      const project = await permittedProjectDetails(handle, result.workspace.projectId);
+      if (project.status === "ready") locale = resolveDashboardLocale(project.project.settings.uiLocale ?? locale);
+    }
+  }
+  const copy = dashboardMessages[locale].technical;
+  return {
+    title: copy.technicalPageTitle,
+    description: copy.technicalPageDescription,
+  };
+}
 
 export default async function Page({ params }: { params: Promise<{ tenderId: string }> }) {
   const { tenderId } = await params;
@@ -13,36 +32,35 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
   const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].technical;
   const [review, history] = await Promise.all([
     tenderTechnicalReview(handle, tenderId),
     tenderCommitteeClarificationHistory(handle, tenderId),
   ]);
   if (review.status === "unauthenticated" || history.status === "unauthenticated") redirect("/auth/v2/login");
   if (review.status !== "ready") {
-    let title: string;
-    if (locale === "ar") {
-      title = review.status === "denied" ? "تتطلب الشاشة صلاحية اللجنة الفنية" : "المراجعة الفنية غير متاحة";
-    } else {
-      title = review.status === "denied" ? "Committee access required" : "Technical review unavailable";
-    }
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>{title}</CardTitle>
-          <CardDescription>
-            {locale === "ar"
-              ? "لا تتوفر مساحة مراجعة العروض الفنية لهذا الحساب أو لهذه المناقصة."
-              : "The technical bid workspace is unavailable for this account or Tender."}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+        <Card>
+          <CardHeader>
+            <CardTitle>{review.status === "denied" ? copy.reviewAccessTitle : copy.reviewUnavailableTitle}</CardTitle>
+            <CardDescription>{copy.reviewAccessDescription}</CardDescription>
+          </CardHeader>
+        </Card>
+      </div>
     );
   }
+  const project = await permittedProjectDetails(handle, review.workspace.projectId);
+  const projectLocale = project.status === "ready"
+    ? resolveDashboardLocale(project.project.settings.uiLocale ?? locale)
+    : locale;
+  const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
   return (
     <TenderTechnicalReviewWorkspace
       workspace={review.workspace}
       history={history.status === "ready" ? history.requests : []}
-      locale={locale}
+      locale={projectLocale}
+      timeZone={timeZone}
     />
   );
 }

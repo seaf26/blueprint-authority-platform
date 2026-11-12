@@ -14,7 +14,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ con
   try { body = await request.json(); } catch { return NextResponse.json({ status: "invalid" }, { status: 422 }); }
   if (!UUID.test(contractId) || !body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ status: "invalid" }, { status: 422 });
   const value = body as Record<string, unknown>;
-  if (Object.keys(value).sort().join(",") !== "commandId,lines" || !UUID.test(String(value.commandId)) || !Array.isArray(value.lines) || value.lines.length < 1 || value.lines.length > 100) {
+  const keys = Object.keys(value).sort().join(",");
+  const hasDraft = typeof value.draftId !== "undefined" || typeof value.draftBusinessVersion !== "undefined";
+  const hasRevision = typeof value.revisesClaimId !== "undefined" || typeof value.expectedRevisionBusinessVersion !== "undefined";
+  const allowedKeys = new Set([
+    "commandId,lines",
+    "commandId,draftBusinessVersion,draftId,lines",
+    "commandId,expectedRevisionBusinessVersion,lines,revisesClaimId",
+    "commandId,draftBusinessVersion,draftId,expectedRevisionBusinessVersion,lines,revisesClaimId",
+  ]);
+  if (!allowedKeys.has(keys) || !UUID.test(String(value.commandId)) ||
+      (hasDraft && (!UUID.test(String(value.draftId)) || !Number.isSafeInteger(value.draftBusinessVersion) || Number(value.draftBusinessVersion) < 1)) ||
+      (hasRevision && (!UUID.test(String(value.revisesClaimId)) || !Number.isSafeInteger(value.expectedRevisionBusinessVersion) || Number(value.expectedRevisionBusinessVersion) < 1)) ||
+      !Array.isArray(value.lines) || value.lines.length < 1 || value.lines.length > 100) {
     return NextResponse.json({ status: "invalid" }, { status: 422 });
   }
   const lines = [];
@@ -29,7 +41,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ con
     seen.add(item.acceptedQuantityId);
     lines.push({ acceptedQuantityId: item.acceptedQuantityId, acceptedQuantityBusinessVersion: Number(item.acceptedQuantityBusinessVersion), claimedQuantity: item.claimedQuantity });
   }
-  const result = await submitPaymentIpcClaim(handle, { contractId, commandId: value.commandId as string, lines });
-  const status = ({ submitted: 201, replayed: 200, unauthenticated: 401, denied: 403, inaccessible: 404, conflict: 409, blocked: 422, invalid: 422, unavailable: 502 } as Record<string, number>)[result.status] ?? 502;
+  const result = await submitPaymentIpcClaim(handle, {
+    contractId,
+    commandId: value.commandId as string,
+    ...(hasDraft ? { draftId: value.draftId as string, draftBusinessVersion: Number(value.draftBusinessVersion) } : {}),
+    ...(hasRevision ? { revisesClaimId: value.revisesClaimId as string, expectedRevisionBusinessVersion: Number(value.expectedRevisionBusinessVersion) } : {}),
+    lines,
+  });
+  const status = ({ submitted: 201, replayed: 200, unauthenticated: 401, denied: 403, "subscription-required": 403, inaccessible: 404, conflict: 409, blocked: 422, invalid: 422, "quantity-exceeded": 422, "work-item-mismatch": 422, "grade-not-claimable": 422, unavailable: 502 } as Record<string, number>)[result.status] ?? 502;
   return NextResponse.json(result, { status, headers: { "Cache-Control": "private, no-store" } });
 }

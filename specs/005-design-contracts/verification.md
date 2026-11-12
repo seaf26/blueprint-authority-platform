@@ -35,14 +35,14 @@ Node binary: `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node` (v22.23.2).
 
 | Criterion | Named assertion in this candidate | Task/gate | Coverage |
 | --- | --- | --- | --- |
-| BA-D02 AC1 | `DesignAggregate` has project/discipline/number/status; title/type/scale not modeled | D-02 | Partial |
-| BA-D02 AC2 | No namespace uniqueness command test | D-02 | Uncovered |
-| BA-D02 AC3 | No prefix warning output | D-02 | Uncovered |
-| BA-D02 AC4 | Current appointment/grant/assignment guards on formal submission; register mutation absent | D-01/D-02 | Partial |
-| BA-D03 AC1 | Exact immutable `sourceEvidence` FileVersion/revision/parent refs; uploader/server time absent | D-02/PL-05 | Partial |
-| BA-D03 AC2 | No duplicate revision-code command guard | D-02 | Uncovered |
-| BA-D03 AC3 | Older revision refs and issued snapshot survive; viewer/comparison absent | D-02/D-07 | Partial |
-| BA-D03 AC4 | No comment-link reminder on upload | D-02 | Uncovered |
+| BA-D02 AC1 | Current drawing register service persists and projects project/discipline/number/title/type/nullable scale plus draft state; the source acceptance test is DesignDrawingRegistrationTest | D-02 | Source implemented; unverified |
+| BA-D02 AC2 | Project drawing number is normalized case-insensitively, guarded in the service, and protected by a project/normalized-number unique index with duplicate/replay feature coverage | D-02 | Source implemented; unverified |
+| BA-D02 AC3 | Nullable project-specific prefix setting and non-blocking registration mismatch warning added at source level; API/UI regressions pending bulk verification | D-02 | Source implemented; unverified |
+| BA-D02 AC4 | Registration mutation checks current grant, active Design appointment, discipline assignment and freeze; current authorization is rechecked inside the transaction | D-01/D-02 | Source implemented; unverified |
+| BA-D03 AC1 | Revision records pin exact immutable ControlledEvidence FileVersion/revision/parent references and server upload attribution; validate against current revision lifecycle sources | D-02/PL-05 | Source implemented; unverified |
+| BA-D03 AC2 | Normalized per-drawing revision-code uniqueness is guarded in the service and by a database unique index; duplicate, command replay and changed-payload cases exist in DesignDrawingRegistrationTest | D-02 | Source implemented; unverified |
+| BA-D03 AC3 | Immutable older revision references and issued snapshots remain; exact private previews now support a side-by-side view of two attached exact revisions. This is visual review only, not an automated drawing diff; source remains unverified. | D-02/D-07 | Partial; see `specs/234-design-revision-side-by-side-preview/spec.md` |
+| BA-D03 AC4 | Successful revision-evidence attachment now links to the project comment inbox filtered by the exact drawing ID and preserves the filter through pagination. This is advisory only and does not link or resolve a specific comment. Source regression is unverified. | D-02 | Partial; see `specs/235-design-revision-comment-reminder/spec.md` |
 | BA-D04 AC1 | `ISSUE`: nonempty, exact revision pins, cover, distinct Consultant sender/Owner recipient, server-derived unused number and sent time | D-03 | Modeled |
 | BA-D04 AC2 | `ISSUE`: issued snapshot stays on original revision despite later source mutation | D-03 | Modeled |
 | BA-D04 AC3 | Sent state and committed event; Owner DC notification delivery not modeled | D-03/PL-08 | Partial |
@@ -56,17 +56,17 @@ Node binary: `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node` (v22.23.2).
 | BA-D06 AC2 | Prior immutable revision refs retained; comparison viewer absent | D-07 | Partial |
 | BA-D06 AC3 | Issued snapshot remains exact after later revision; decision/read UI absent | D-03/D-07 | Partial |
 | BA-D06 AC4 | Current project appointment/grant guard modeled; direct PDF API absent | D-07 | Partial |
-| BA-D07 AC1 | Comment exact revision/classification/text/author fields; markup, server time, raise command absent | D-04 | Partial |
+| BA-D07 AC1 | Existing API persists exact revision, classification, text, server author, and time. The revision dashboard now exposes an EN/AR raise form through a same-origin exact-revision command and shows the server-time receipt; markup remains absent. Source regression is unverified. | D-04 | Partial; see `specs/236-design-comment-raise-workspace/spec.md` |
 | BA-D07 AC2 | Open comment state and assigned Engineer; notification delivery absent | D-04 | Partial |
-| BA-D07 AC3 | No executable raise-command invalid-text path | D-04 | Uncovered |
-| BA-D07 AC4 | Closed state enum; full transition history read absent | D-04 | Partial |
-| BA-D08 AC1 | `COMMENT`: response actor/text/time supplied; repeated-message retention not exercised | D-04 | Partial |
+| BA-D07 AC3 | Same-origin route rejects unknown fields, malformed command IDs, unsupported classification, blank text, and text over 10,000 characters before forwarding; the API remains authoritative. Web source regression is unverified. | D-04 | Partial; see `specs/236-design-comment-raise-workspace/spec.md` |
+| BA-D07 AC4 | Closed state and append-only transition history are exercised against MySQL; the new raise receipt presents the server-recorded timestamp. Markup remains absent, and the full history/detail browser acceptance is pending. | D-04 | Partial; receipt source in `specs/236-design-comment-raise-workspace/spec.md` |
+| BA-D08 AC1 | `COMMENT`: response actor/text/time supplied; MySQL regression retains distinct increasing response cycles | D-04 | Modeled |
 | BA-D08 AC2 | `COMMENT`: correcting revision resolves to same drawing and exact FileVersion; viewer absent | D-04 | Partial |
 | BA-D08 AC3 | `COMMENT`: response AND linked correction permit Resolved; notification delivery absent | D-04 | Partial |
-| BA-D08 AC4 | `COMMENT`: missing response or correction denies Resolved; stored prior cycles not modeled | D-04 | Partial |
-| BA-D09 AC1 | `COMMENT`: resolved and assigned Owner Reviewer required; full decision audit record absent | D-04 | Partial |
-| BA-D09 AC2 | Dispute explanation/return-to-queue not modeled | D-04 | Uncovered |
-| BA-D09 AC3 | Unlimited dispute/response cycles not modeled | D-04 | Uncovered |
+| BA-D08 AC4 | `COMMENT`: missing response or correction denies Resolved; prior cycles persist through later dispute/resolution | D-04 | Modeled |
+| BA-D09 AC1 | `COMMENT`: resolved and assigned Owner Reviewer required; append-only history retains actors, explanations, and state transitions. The authenticated comment detail page renders the transition timeline with locale-aware timestamps and actor IDs; runtime/browser verification and remaining AC coverage are pending. | D-04 | Source implemented; unverified |
+| BA-D09 AC2 | MySQL regression verifies Owner explanation and return-to-queue across repeated disputes | D-04 | Modeled |
+| BA-D09 AC3 | MySQL regression verifies two complete dispute/response/correction/resolution cycles with strictly increasing response cycles; arbitrary-duration lifecycle verification remains pending | D-04 | Partial |
 | BA-D09 AC4 | `COMMENT`: Consultant/wrong-target/unassigned close denied | D-04 | Modeled |
 | BA-D10 AC1 | `APPROVE`: every non-Closed Major on drawing blocks, Minor alone does not | D-05 | Modeled |
 | BA-D10 AC2 | `APPROVE`: assigned reviewer, exact submitted revision and event attribution; persisted poststate not exercised | D-05 | Partial |
@@ -85,15 +85,15 @@ Node binary: `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node` (v22.23.2).
 | BA-D14 AC2 | `FREEZE`: any unfrozen package blocks regardless of tender scope; section publication test belongs to Tender | D-05/G1 | Partial |
 | BA-D14 AC3 | Missing discipline IDs returned and no ready refs; drawing-condition response/Tender commit absent | D-05/G1 | Partial |
 | BA-D14 AC4 | `FREEZE`: reverting one package to draft reblocks; unfreeze command absent | D-05/G1 | Partial |
-| BA-D15 AC1–4 | Queues, ages and digests not modeled; no auto-approval is an asserted boundary only | D-06/PL-08 | Uncovered |
+| BA-D15 AC1–4 | Assigned Owner review queue and exact received timestamps already exist; the active review UI now adds locale-aware elapsed age from the server-recorded receipt time. It is informational only and does not infer SLA status. Digest delivery and remaining queue coverage are absent; no auto-approval remains an explicit boundary. Source and regression are unverified. | D-06/PL-08 | Partial |
 | BA-D16 AC1–4 | Export command is explicitly unevaluated; exact-history PDF/mutation/scope behavior not implemented | D-06 | Uncovered |
 | BA-D17 AC1 | Concept file/decision history absent | D-01 | Uncovered |
 | BA-D17 AC2 | Link of approved concept version to later drawing absent | D-01 | Uncovered |
 | BA-D17 AC3 | `CONCEPT`: enabled gate denies formal Architectural submission without approved concept; revise does not count | D-01 | Modeled |
 | BA-D17 AC4 | `CONCEPT`: disabled gate permits formal submission without approval; history retention absent | D-01 | Partial |
-| BA-D18 AC1 | Lead Architect cross-discipline read not implemented | D-01 | Uncovered |
+| BA-D18 AC1 | `DesignWorkspaceAccess` enumerates the five disciplines and the scoped policy accepts a Design-phase discipline selector under an explicit `ALL_DISCIPLINES` read grant; a feature regression source covers the Lead Architect role with a current appointment and no write permission | D-01 | Partial; source unverified |
 | BA-D18 AC2 | General Consultant Engineer appointment/assignment boundary; Lead Architect write specialization absent | D-01/D-02 | Partial |
-| BA-D18 AC3 | Wrong company/grant/assignment denied; cross-discipline Lead Architect test absent | D-01 | Partial |
+| BA-D18 AC3 | Broad-read feature regression source covers all five disciplines and denies lead assignment without `design.discipline.configure`; wrong-company, revoked-grant, and discipline-specific denial cases remain for bulk verification | D-01 | Partial; source unverified |
 | BA-D18 AC4 | `ISSUE` requires Consultant DC; Lead Architect preparation path absent | D-03 | Partial |
 | BA-D19 AC1 | Exact private internal FileVersion pin modeled; conversion dispatch absent | D-07/PL-15 | Partial |
 | BA-D19 AC2 | Issued exact source revision retained; Autodesk viewer absent | D-07/PL-15 | Partial |
@@ -114,3 +114,8 @@ G2 downstream is partial: `HANDOFF` supplies exact approved revision, Closed Maj
 `ScopeRef.companyId` in the shared workflow shape is treated as record scope in this candidate. It is not proof that the actor belongs to that company. Authority comes from the current actor grant's companyId, active appointment and project party match. Consultant issue and Owner receipt/signoff in one project use distinct legitimate companies; the wrong-company appointment test denies. The exact scope and event attribution membership mapping remain a proposed integration clarification, not an accepted shared change.
 
 The fixture covers one assigned Reviewer. It does not choose multi-reviewer aggregation. SLA calendars/durations, coordination-blocker policy, draft registration transitions, reopening/invalidation after signoff, postpublication unfreeze, appointment-departure lifecycle, actual signature, Autodesk conversion and HTTP/MySQL/outbox behavior remain explicitly outside this contract slice.
+
+## Design review discipline localization checkpoint — 2026-11-10 (source implementation; verification deferred)
+
+- The Owner transmittal receipt and assigned-review queue now localize the five canonical Design discipline identifiers through the existing EN/AR project dictionaries. Unknown source values remain visible with automatic text direction; revision codes keep their own bidi boundary. Previously both queues displayed the raw English API values in Arabic.
+- Added source assertions to `apps/web/scripts/design-transmittal-localization.test.mjs`. No API, permission, or review behavior changed. No tests, typecheck, lint, build, or browser walkthrough were run; D-03/W-05 remain open pending bulk verification and role walkthrough.

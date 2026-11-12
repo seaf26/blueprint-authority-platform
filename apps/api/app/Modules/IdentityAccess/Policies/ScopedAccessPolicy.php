@@ -5,12 +5,14 @@ namespace App\Modules\IdentityAccess\Policies;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Appointments\ConsultantAppointmentAccess;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
+use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountRepository;
 use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use DomainException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 final readonly class ScopedAccessPolicy
 {
@@ -65,6 +67,21 @@ final readonly class ScopedAccessPolicy
         );
     }
 
+    /** @param list<string> $roleIds
+     * @return list<string>
+     */
+    public function candidateCustomerAccountIdsForTenderActionAcrossCompanies(
+        string $projectId,
+        string $tenderId,
+        string $permissionId,
+        array $roleIds,
+        Carbon $at,
+    ): array {
+        return $this->grants->activeCandidateCustomerAccountIdsForTenderActionAcrossCompanies(
+            $projectId, $tenderId, $permissionId, $roleIds, $at,
+        );
+    }
+
     /** @return list<string> Active role references whose grants satisfy this full scoped request. */
     public function authorizedRoleIds(ScopedAccessRequest $request): array
     {
@@ -73,18 +90,48 @@ final readonly class ScopedAccessPolicy
             return [];
         }
 
+        return $this->authorizedRoleIdsWithCurrentGrants(
+            $request,
+            $account->company_id,
+            $this->grants->activeForCustomerAccountAt($account->id, $request->at),
+        );
+    }
+
+    /**
+     * Apply the same current policy to a caller's already-fetched grant snapshot.
+     * The snapshot is useful for read projections that must fingerprint and recheck
+     * exactly the grants used to build their response.
+     *
+     * @param Collection<int,ScopedAccessGrant> $grants
+     */
+    public function allowsWithCurrentGrants(ScopedAccessRequest $request, Collection $grants, CustomerAccount $account): bool
+    {
+        if ($account->id !== $request->customerAccountId || $account->status !== 'active'
+            || $account->company === null || $account->company->status !== 'active') {
+            return false;
+        }
+
+        return $this->authorizedRoleIdsWithCurrentGrants($request, $account->company_id, $grants) !== [];
+    }
+
+    /**
+     * @param Collection<int,ScopedAccessGrant> $grants
+     * @return list<string>
+     */
+    private function authorizedRoleIdsWithCurrentGrants(ScopedAccessRequest $request, string $companyId, Collection $grants): array
+    {
         $roleIds = [];
-        foreach ($this->grants->activeForCustomerAccountAt($account->id, $request->at) as $grant) {
-            if ($grant->company_id !== $account->company_id || ! $this->matches($grant, $request)) {
+        foreach ($grants as $grant) {
+            if ($grant->company_id !== $companyId || ! $this->matches($grant, $request)) {
                 continue;
             }
 
             $appointmentSatisfied = match ($request->appointmentRequirement) {
                 AppointmentRequirement::None => true,
                 AppointmentRequirement::Design => $request->scope->projectId !== null
-                    && $this->appointments->hasEffectiveDesignAppointment($account->company_id, $request->scope->projectId, $grant->role_id, $request->at),
+                    && $this->appointments->hasEffectiveDesignAppointment($companyId, $request->scope->projectId, $grant->role_id, $request->at),
                 AppointmentRequirement::Execution => $request->scope->projectId !== null && $request->scope->contractId !== null
-                    && $this->appointments->hasEffectiveExecutionAppointment($account->company_id, $request->scope->projectId, $request->scope->contractId, $request->at),
+                    && $this->appointments->hasEffectiveExecutionAppointment($companyId, $request->scope->projectId, $request->scope->contractId, $request->at),
             };
 
             if ($appointmentSatisfied) {

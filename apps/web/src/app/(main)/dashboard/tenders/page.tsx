@@ -9,14 +9,17 @@ import type { Metadata } from "next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
-import { myTenderRegistrations, SESSION_COOKIE } from "@/server/auth/bff";
+import { formatProjectDateTime } from "@/lib/i18n/project-date";
+import { myTenderRegistrations, permittedProjectDetails, SESSION_COOKIE } from "@/server/auth/bff";
 
 import { WorkspaceHeader } from "../_components/workspace-header";
 
-export const metadata: Metadata = {
-  title: "My Tenders | Blueprint Authority",
-  description: "Tender registrations available to your current Contractor account.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const cookieStore = await cookies();
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].opportunities;
+  return { title: `${dashboardMessages[locale].nav.myTenders} | Blueprint Authority`, description: copy.myRegistrationsIntro };
+}
 
 export default async function Page() {
   const cookieStore = await cookies();
@@ -26,6 +29,20 @@ export default async function Page() {
   if (!handle) redirect("/auth/v2/login");
   const result = await myTenderRegistrations(handle);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
+  const registrationPresentation = result.status === "ready"
+    ? await Promise.all(result.registrations.map(async (registration) => {
+        const projectResult = await permittedProjectDetails(handle, registration.projectId);
+        const projectLocale = projectResult.status === "ready"
+          ? resolveDashboardLocale(projectResult.project.settings.uiLocale ?? locale)
+          : locale;
+        return {
+          ...registration,
+          locale: projectLocale,
+          timeZone: projectResult.status === "ready" ? projectResult.project.settings.timezone : "UTC",
+          copy: dashboardMessages[projectLocale].opportunities,
+        };
+      }))
+    : [];
 
   let tenderContent: ReactNode;
   if (result.status === "ready" && result.registrations.length === 0) {
@@ -40,32 +57,36 @@ export default async function Page() {
   } else if (result.status === "ready") {
     tenderContent = (
       <div className="grid gap-4">
-        {result.registrations.map((registration) => (
-          <Card key={registration.tenderId}>
+        {registrationPresentation.map((registration) => (
+          <Card key={registration.tenderId} lang={registration.locale} dir={registration.locale === "ar" ? "rtl" : "ltr"}>
             <CardHeader>
               <CardTitle>{registration.packageNumber}</CardTitle>
               <CardDescription>
-                {interpolate(copy.initialDue, {
-                  date: new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  }).format(new Date(registration.initialDeadline)),
+                {interpolate(registration.copy.initialDue, {
+                  date: registration.initialDeadline
+                    ? formatProjectDateTime(registration.initialDeadline, registration.locale, registration.timeZone ?? "UTC")
+                    : "—",
                 })}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-muted-foreground text-xs">
-                {interpolate(copy.tenderLabel, { id: registration.tenderId })}
+                {interpolate(registration.copy.tenderLabel, { id: registration.tenderId })}
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="outline">
                   <Link href={`/dashboard/tenders/${encodeURIComponent(registration.tenderId)}/prequalification`}>
-                    {copy.openRequirements}
+                    {registration.copy.openRequirements}
                   </Link>
                 </Button>
                 <Button asChild>
                   <Link href={`/dashboard/tenders/${encodeURIComponent(registration.tenderId)}/documents`}>
-                    {copy.issuedDocuments}
+                    {registration.copy.issuedDocuments}
+                  </Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link href={`/dashboard/tenders/${encodeURIComponent(registration.tenderId)}/status`}>
+                    {dashboardMessages[registration.locale].tenderStatus.title}
                   </Link>
                 </Button>
               </div>

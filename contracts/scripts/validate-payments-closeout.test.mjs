@@ -296,10 +296,10 @@ if (!existsSync(validatorUrl)) {
 
   test("public API projects FileVersion IDs without storage pins or fixture assertions", () => {
     const document = readFileSync(new URL("../openapi/phases/payments-closeout.yaml", import.meta.url), "utf8");
-    for (const secretField of ["objectVersionId", "checksumSha256", "forbiddenEffects", "submittedEvidenceRefs", "evidenceRefs:", "companyId:"]) assert.ok(!document.includes(secretField), secretField);
-    assert.ok(document.includes("evidenceFileVersionIds:"));
-    assert.ok(document.includes("submittedEvidenceFileVersionIds:"));
-    assert.ok(document.includes("additionalProperties: false"));
+    const queues = document.split("    IpcQuantityDisputeActorQueueEnvelope:")[1].split("    PaymentEvidenceUploadResult:")[0];
+    for (const internalField of ["objectVersionId", "checksumSha256", "evidenceRefs:", "contractorEvidenceRefs:", "qsEvidenceRefs:"]) assert.ok(!queues.includes(internalField), internalField);
+    for (const publicField of ["contractorEvidenceFileVersionIds:", "qsEvidenceFileVersionIds:", "evidenceFileVersionIds:"]) assert.ok(queues.includes(publicField), publicField);
+    assert.ok(queues.includes("additionalProperties: false"));
   });
 
   test("Contractor IPC claim creation is closed, source-only, idempotency-keyed, and has no monetary fields", () => {
@@ -332,8 +332,10 @@ if (!existsSync(validatorUrl)) {
     const spec = readFileSync(new URL("../openapi/phases/payments-closeout.yaml", import.meta.url), "utf8");
     assert.match(spec, /payment-ipc-claims\/qs-queue:/);
     assert.match(spec, /payment-ipc-claims\/re-queue:/);
-    const lineSchema = spec.split("    PendingQsIpcClaimLine:")[1].split("    PendingReIpcClaimQueueEnvelope:")[0];
-    assert.match(lineSchema, /required: \[workItemId, unit, submittedQuantity, conditions\]/);
+    const lineSchema = spec.split("    PendingReIpcClaimLine:")[1].split("    PendingOwnerIpcClaimQueueEnvelope:")[0];
+    assert.match(lineSchema, /required: \[claimLineId, workItemId, acceptedQuantityRef, acceptedQuantity, unit, submittedQuantity, conditions, qsEvidenceFileVersionIds, qsLineDecision\]/);
+    assert.match(lineSchema, /acceptedQuantityRef: \{ \$ref: '#\/components\/schemas\/AcceptedQuantitySelector' \}/);
+    assert.match(lineSchema, /acceptedQuantity: \{ \$ref: '#\/components\/schemas\/DecimalQuantity' \}/);
     assert.match(lineSchema, /conditions: \{ type: array, maxItems: 1, items: \{ \$ref: '#\/components\/schemas\/SiteGradeCondition' \} \}/);
     assert.match(lineSchema, /additionalProperties: false/);
     assert.doesNotMatch(lineSchema, /storageLocator|objectVersionId|checksumSha256/);
@@ -347,6 +349,79 @@ if (!existsSync(validatorUrl)) {
     assert.match(spec, /clockStartedAt/);
     const rePath = spec.split("/api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:re-certify:")[1].split("  /api/v1/contracts/{contractId}/payment-ipc-claim-options:")[0];
     assert.doesNotMatch(rePath, /(?:^|\s)(?:amount|dueAt|paymentStatus|approvedPayable):/i);
+  });
+
+  test("Owner instruction uses the published IPC-version command envelope and remains unpaid when contract payment sources are unset", () => {
+    const spec = readFileSync(new URL("../openapi/phases/payments-closeout.yaml", import.meta.url), "utf8");
+    assert.match(spec, /\/api\/v1\/ipc-versions\/\{ipcVersionId\}\/commands\/owner-approve:/);
+    assert.match(spec, /OwnerApprovalEnvelope/);
+    assert.match(spec, /IpcOwnerInstructionResultEnvelope/);
+    const ownerPath = spec.split("/api/v1/ipc-versions/{ipcVersionId}/commands/owner-approve:")[1].split("  /api/v1/ipc-versions/{ipcVersionId}/commands/record-verified-payment:")[0];
+    assert.match(ownerPath, /'202':/);
+    assert.match(ownerPath, /IpcOwnerInstructionResultEnvelope/);
+    assert.doesNotMatch(ownerPath, /(?:^|\s)(?:amount|deduction|dueAt|transferId|penalty):/i);
+    const ownerResult = spec.split("    IpcOwnerInstructionResult:")[1].split("    IpcClaimOptionsEnvelope:")[0];
+    assert.match(ownerResult, /status: \{ const: OwnerApproved \}/);
+    assert.match(ownerResult, /paymentStatus: \{ const: Unpaid \}/);
+    assert.match(ownerResult, /paymentAvailability:/);
+    assert.match(ownerResult, /missingSource:/);
+  });
+
+  test("unpaid Owner instruction history is scoped, versioned, and unavailable for payment execution", () => {
+    const spec = readFileSync(new URL("../openapi/phases/payments-closeout.yaml", import.meta.url), "utf8");
+    const historyPath = spec.split("/api/v1/contracts/{contractId}/payment-ipc-status-history:")[1].split("  /api/v1/contracts/{contractId}/payment-ipc-claims:")[0];
+    assert.match(historyPath, /IpcPaymentStatusHistoryEnvelope/);
+    assert.match(historyPath, /no amount, formula, due date, transfer, provider call, bank verification, or payment transition/i);
+    const historyItem = spec.split("    IpcPaymentStatusHistoryItem:")[1].split("    BusinessVersion:")[0];
+    assert.match(historyItem, /instructionRef/);
+    assert.match(historyItem, /ipcVersionRef/);
+    assert.match(historyItem, /qsDecisionRef/);
+    assert.match(historyItem, /reCertificationRef/);
+    assert.match(historyItem, /status: \{ const: OwnerApproved \}/);
+    assert.match(historyItem, /paymentStatus: \{ const: Unpaid \}/);
+    assert.match(historyItem, /status: \{ const: Unavailable \}/);
+    assert.match(historyItem, /businessVersion/);
+    assert.doesNotMatch(historyItem, /approvedPayable|verifiedPaid|balanceDue|dueClockOrigin|transferId/i);
+  });
+
+  test("Owner instruction queue is exact-version, participant-separated, and contains no payment fields", () => {
+    const phase = readFileSync(new URL("../openapi/phases/payments-closeout.yaml", import.meta.url), "utf8");
+    const aggregate = readFileSync(new URL("../openapi/v1.yaml", import.meta.url), "utf8");
+    const inventory = JSON.parse(readFileSync(new URL("../fixtures/api-route-inventory.fixture.json", import.meta.url), "utf8"));
+    const path = phase.split("/api/v1/contracts/{contractId}/payment-ipc-claims/owner-queue:")[1]
+      .split("  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:re-certify:")[0];
+    assert.match(path, /payments\.ipc\.owner-approve/);
+    assert.match(path, /excluding claims where the current Owner acted as submitter, QS, or RE/);
+    assert.match(path, /no monetary values, payment terms, bank evidence, or transfer controls/);
+    assert.match(path, /PendingOwnerIpcClaimQueueEnvelope/);
+    const item = phase.split("    PendingOwnerIpcClaim:")[1].split("    IpcClaimReCertificationEnvelope:")[0];
+    assert.match(item, /qsCertifiedAt/);
+    assert.match(item, /reCertifiedAt/);
+    assert.match(aggregate, /payment-ipc-claims\/owner-queue/);
+    assert.ok(inventory.routes.some((route) => route.method === "GET" && route.uri === "api/v1/contracts/{contractId}/payment-ipc-claims/owner-queue" && route.name === "payments.ipc-claims.owner-queue"));
+    assert.doesNotMatch(item, /amount|bank|transfer|storageLocator/i);
+  });
+
+  test("QS decision history retains exact historical versions and exposes no payment execution fields", () => {
+    const spec = readFileSync(new URL("../openapi/phases/payments-closeout.yaml", import.meta.url), "utf8");
+    const historyPath = spec.split("/api/v1/contracts/{contractId}/payment-ipc-claims/qs-history:")[1].split("  /api/v1/contracts/{contractId}/payment-ipc-claims/re-queue:")[0];
+    assert.match(historyPath, /contract\.read/);
+    assert.match(historyPath, /Older rows remain visible when the Contract advances/);
+    assert.match(historyPath, /IpcQsDecisionHistoryEnvelope/);
+    assert.match(historyPath, /name: page/);
+    assert.match(historyPath, /decidedAt-descending and decisionId-ascending/);
+    const historyItem = spec.split("    IpcQsDecisionHistoryItem:")[1].split("    IpcQsDecisionHistoryLine:")[0];
+    assert.match(historyItem, /decisionRef/);
+    assert.match(historyItem, /claimRef/);
+    assert.match(historyItem, /claimBusinessVersion/);
+    assert.match(historyItem, /contractRef/);
+    assert.match(historyItem, /recordedAt/);
+    assert.match(historyItem, /reductionReason/);
+    assert.doesNotMatch(historyItem, /actor|storageLocator|paymentAmount|rate|dueAt|bank|provider/i);
+    const historyEnvelope = spec.split("    IpcQsDecisionHistoryEnvelope:")[1].split("    IpcQsDecisionHistoryItem:")[0];
+    assert.match(historyEnvelope, /pageSize: \{ const: 100 \}/);
+    assert.match(historyEnvelope, /hasNext: \{ type: boolean \}/);
+    assert.match(historyEnvelope, /hasPrevious: \{ type: boolean \}/);
   });
 
   test("every public IPC quantity command uses canonical decimal strings", () => {

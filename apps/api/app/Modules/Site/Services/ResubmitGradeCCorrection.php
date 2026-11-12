@@ -45,7 +45,14 @@ final readonly class ResubmitGradeCCorrection
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(fn (): array => $this->executeTransaction($account, $input), 3);
+        return DB::transaction(function () use ($user, $account, $input): array {
+            $currentAccount = $this->authority->customerAccountFor($user);
+            if ($currentAccount === null || $currentAccount->id !== $account->id || $currentAccount->company_id !== $account->company_id) {
+                return ['status' => 'denied'];
+            }
+
+            return $this->executeTransaction($currentAccount, $input);
+        }, 3);
     }
 
     /**
@@ -59,38 +66,62 @@ final readonly class ResubmitGradeCCorrection
             return ['status' => 'inaccessible'];
         }
 
-        $fingerprint = $this->fingerprint($account->id, $input);
-        $prior = $this->inspections->correctionResubmissionCommandForUpdate($input['command_id']);
-        if ($prior !== null) {
-            if ($prior->actor_customer_account_id !== $account->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
-                return ['status' => 'retry-conflict'];
-            }
-
-            return ['status' => 'replayed', 'result' => $this->historicalResult($prior->result)];
-        }
-
         $inspection = $this->inspections->inspectionForUpdate($input['inspection_id']);
-        if ($inspection === null || $inspection->contract_id !== $contract->id || $inspection->project_id !== $contract->projectId) {
+        if ($inspection === null || $inspection->contract_id !== $contract->id || $inspection->project_id !== $contract->projectId
+            || (int) $inspection->contract_business_version !== $contract->businessVersion) {
             return ['status' => 'inaccessible'];
         }
         $decision = $this->inspections->gradeCDecisionForCorrection($inspection->id);
-        if ($inspection->state !== 'correction-required' || (int) $inspection->business_version !== $input['inspection_business_version']
-            || $inspection->predecessor_inspection_request_id === null || $decision === null) {
+        if ($inspection->predecessor_inspection_request_id === null || $decision === null
+            || $decision->inspection_request_id !== $inspection->predecessor_inspection_request_id
+            || $decision->contract_id !== $contract->id || $decision->project_id !== $contract->projectId) {
             return ['status' => 'source-changed'];
         }
         if (! $this->siteIsAvailable($contract) || $account->company_id !== $contract->awardedCompanyId
             || ! $this->authorized($account->id, $contract, $inspection->discipline)) {
             return ['status' => 'denied'];
         }
+        if (! SiteGradeDisputeReleaseGate::allows($inspection)) {
+            return ['status' => 'release-required'];
+        }
 
         $handover = $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion);
         $workItem = $this->contracts->workItemForSite($contract->id, $inspection->contract_work_item_id, $contract->businessVersion);
         $drawing = $this->inspections->contractorDrawing($inspection->site_contractor_drawing_id);
+        if (! $this->sourcesAreCurrent($inspection, $contract, $handover, $workItem, $drawing)) {
+            return ['status' => 'source-changed'];
+        }
+
+        $fingerprint = $this->fingerprint($account->id, $input);
+        $prior = $this->inspections->correctionResubmissionCommandForUpdate($input['command_id']);
+        if ($prior !== null) {
+            if ($prior->actor_customer_account_id !== $account->id || $prior->inspection_request_id !== $inspection->id
+                || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                return ['status' => 'retry-conflict'];
+            }
+            $result = $this->historicalResult($prior->result);
+            $savedEvidence = $this->inspections->correctionEvidenceForInspection($inspection->id, (int) $inspection->business_version);
+            $savedEvidenceIds = array_column($savedEvidence, 'file_version_id');
+            $requestedEvidenceIds = $input['evidence_file_version_ids'];
+            sort($savedEvidenceIds);
+            sort($requestedEvidenceIds);
+            if ($inspection->state !== 'submitted' || (int) $inspection->business_version !== $input['inspection_business_version'] + 1
+                || ! $this->sourcesAreCurrent($inspection, $contract, $handover, $workItem, $drawing)
+                || $savedEvidenceIds !== $requestedEvidenceIds
+                || ($result['record_ref']['recordId'] ?? null) !== $inspection->id
+                || ($result['record_ref']['businessVersion'] ?? null) !== (int) $inspection->business_version) {
+                return ['status' => 'source-changed'];
+            }
+
+            return ['status' => 'replayed', 'result' => $result];
+        }
+        if ($inspection->state !== 'correction-required' || (int) $inspection->business_version !== $input['inspection_business_version']) {
+            return ['status' => 'source-changed'];
+        }
+
         $nextBusinessVersion = ((int) $inspection->business_version) + 1;
         $evidence = $this->evidence($input['evidence_file_version_ids'], $contract, $account->id, $account->company_id, $inspection->id, $nextBusinessVersion);
-        if ($decision->inspection_request_id !== $inspection->predecessor_inspection_request_id
-            || $decision->contract_id !== $contract->id || $decision->project_id !== $contract->projectId
-            || ! $this->sourcesAreCurrent($inspection, $contract, $handover, $workItem, $drawing) || $evidence === null) {
+        if ($evidence === null) {
             return ['status' => 'source-changed'];
         }
 
@@ -216,6 +247,7 @@ final readonly class ResubmitGradeCCorrection
         return count($versions) === count($ids) && count($versions) === count(array_unique($ids)) ? $versions : null;
     }
 
+    /** @phpstan-impure */
     private function sourcesAreCurrent(object $inspection, SiteContractSnapshot $contract, ?object $handover, ?object $workItem, ?object $drawing): bool
     {
         if ($handover === null || $workItem === null || (int) $inspection->contract_business_version !== $contract->businessVersion

@@ -3,13 +3,18 @@
 namespace Tests\Feature\ControlledEvidence;
 
 use App\Models\User;
+use App\Modules\ControlledEvidence\DTOs\ScopedEvidenceContentDelivery;
 use App\Modules\ControlledEvidence\DTOs\ScopedEvidenceExportRequest;
 use App\Modules\ControlledEvidence\Services\ExportScopedEvidenceFileVersion;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\StreamScopedEvidenceFileVersion;
+use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -70,6 +75,99 @@ final class ExportScopedEvidenceFileVersionTest extends TestCase
         self::assertSame(self::PROJECT_A, $resolved->evidenceRef['scope']['projectId']);
         self::assertArrayNotHasKey('url', $resolved->toArray());
         self::assertArrayNotHasKey('storageKey', $resolved->toArray());
+    }
+
+    public function test_exact_file_route_streams_and_audits_only_a_complete_exact_source(): void
+    {
+        $user = $this->actingAsCompanyA();
+        $this->createExportGrant(self::ACCOUNT_A, self::COMPANY_A, self::PROJECT_A);
+        $this->createProjectAndContract($user);
+        $versionId = '19000000-0000-4000-8000-000000000010';
+        $this->createFileVersion($versionId, self::PROJECT_A, self::COMPANY_A, self::RECORD_A, 1);
+        $bytes = 'synthetic exact evidence bytes';
+        $this->app->instance(PrivateEvidenceObjectStore::class, new class($bytes) implements PrivateEvidenceObjectStore {
+            public function __construct(private readonly string $bytes) {}
+            public function store(\Illuminate\Http\UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion { throw new \LogicException('Not used'); }
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                if ($objectVersionId !== 'object.19000000-0000-4000-8000-000000000010' || $expectedChecksumSha256 !== str_repeat('a', 64)) return false;
+                $stream = fopen('php://temp', 'w+b');
+                fwrite($stream, $this->bytes);
+                rewind($stream);
+                return $stream;
+            }
+            public function discardUncommitted(string $objectVersionId): void {}
+        });
+
+        $response = $this->get('/api/v1/projects/'.self::PROJECT_A.'/evidence/'.$versionId.'/content?'.http_build_query([
+            'owningRecordType' => 'design-drawing-revision', 'owningRecordId' => self::RECORD_A,
+            'businessVersion' => 1, 'contractId' => self::CONTRACT_A,
+        ]));
+
+        $response->assertOk();
+        self::assertSame('application/octet-stream', $response->headers->get('Content-Type'));
+        self::assertSame($bytes, $response->streamedContent());
+        $events = DB::table('controlled_scoped_file_delivery_audits')->pluck('event_type')->all();
+        sort($events);
+        self::assertSame(['completed', 'started'], $events);
+        self::assertSame(strlen($bytes), (int) DB::table('controlled_scoped_file_delivery_audits')->where('event_type', 'completed')->value('bytes_sent'));
+    }
+
+    public function test_tender_scoped_exact_file_is_concealed_without_a_delivery_audit(): void
+    {
+        $this->actingAsCompanyA();
+        $this->createExportGrant(self::ACCOUNT_A, self::COMPANY_A, self::PROJECT_A);
+        $versionId = '19000000-0000-4000-8000-000000000011';
+        $this->createFileVersion($versionId, self::PROJECT_A, self::COMPANY_A, self::RECORD_A, 1, '90000000-0000-4000-8000-000000000001');
+
+        $this->get('/api/v1/projects/'.self::PROJECT_A.'/evidence/'.$versionId.'/content?'.http_build_query([
+            'owningRecordType' => 'design-drawing-revision', 'owningRecordId' => self::RECORD_A,
+            'businessVersion' => 1, 'contractId' => self::CONTRACT_A,
+        ]))->assertNotFound();
+
+        $this->assertDatabaseCount('controlled_scoped_file_delivery_audits', 0);
+    }
+
+    public function test_guessed_foreign_company_file_is_concealed_without_a_delivery_audit(): void
+    {
+        $this->actingAsCompanyA();
+        $this->createExportGrant(self::ACCOUNT_A, self::COMPANY_A, self::PROJECT_A);
+        $versionId = '19000000-0000-4000-8000-000000000013';
+        $this->createFileVersion($versionId, self::PROJECT_A, self::COMPANY_B, self::RECORD_A, 1);
+
+        $this->get('/api/v1/projects/'.self::PROJECT_A.'/evidence/'.$versionId.'/content?'.http_build_query([
+            'owningRecordType' => 'design-drawing-revision', 'owningRecordId' => self::RECORD_A,
+            'businessVersion' => 1, 'contractId' => self::CONTRACT_A,
+        ]))->assertNotFound();
+
+        $this->assertDatabaseCount('controlled_scoped_file_delivery_audits', 0);
+    }
+
+    public function test_partial_or_aborted_stream_does_not_append_a_completed_delivery_event(): void
+    {
+        $stream = fopen('php://temp', 'w+b');
+        fwrite($stream, 'bytes');
+        rewind($stream);
+        $delivery = new ScopedEvidenceContentDelivery(
+            '19000000-0000-4000-8000-000000000012',
+            '19000000-0000-4000-8000-000000000010',
+            'evidence.bin',
+            $stream,
+            5,
+            [
+                'project_id' => self::PROJECT_A, 'contract_id' => self::CONTRACT_A,
+                'owning_record_type' => 'design-drawing-revision', 'owning_record_id' => self::RECORD_A,
+                'business_version' => 1, 'actor_user_id' => 1,
+                'actor_customer_account_id' => self::ACCOUNT_A, 'company_id' => self::COMPANY_A,
+            ],
+        );
+
+        $service = $this->app->make(StreamScopedEvidenceFileVersion::class);
+        $service->recordCompleted($delivery, 4, false);
+        $service->recordCompleted($delivery, 5, true);
+
+        $this->assertDatabaseCount('controlled_scoped_file_delivery_audits', 0);
+        fclose($stream);
     }
 
     public function test_guessed_foreign_company_version_returns_no_metadata(): void
@@ -153,6 +251,27 @@ final class ExportScopedEvidenceFileVersionTest extends TestCase
         self::assertNull($this->service()->resolve($this->request($versionId)));
     }
 
+    public function test_export_authority_expires_after_a_previously_valid_exact_version_read(): void
+    {
+        Carbon::setTestNow('2026-11-08 12:00:00');
+
+        try {
+            $this->actingAsCompanyA();
+            $versionId = '19000000-0000-4000-8000-000000000009';
+            $grant = $this->createExportGrant(self::ACCOUNT_A, self::COMPANY_A, self::PROJECT_A, now()->addMinute());
+            $this->createFileVersion($versionId, self::PROJECT_A, self::COMPANY_A, self::RECORD_A, 1);
+
+            self::assertNotNull($this->service()->resolve($this->request($versionId)));
+
+            Carbon::setTestNow('2026-11-08 12:01:00');
+            $grant->refresh();
+
+            self::assertNull($this->service()->resolve($this->request($versionId)));
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     private function service(): ExportScopedEvidenceFileVersion
     {
         return $this->app->make(ExportScopedEvidenceFileVersion::class);
@@ -170,7 +289,7 @@ final class ExportScopedEvidenceFileVersionTest extends TestCase
         );
     }
 
-    private function actingAsCompanyA(): void
+    private function actingAsCompanyA(): User
     {
         $user = User::factory()->create();
         $this->createCompany(self::COMPANY_A);
@@ -195,6 +314,25 @@ final class ExportScopedEvidenceFileVersionTest extends TestCase
         ]);
 
         Passport::actingAs($user, ['token.scope.not.used.for.authorisation']);
+        return $user;
+    }
+
+    private function createProjectAndContract(User $creator): void
+    {
+        DB::table('projects')->insert([
+            'id' => self::PROJECT_A, 'label' => 'Synthetic export project', 'owner_company_id' => self::COMPANY_A,
+            'creator_customer_user_id' => $creator->id, 'status' => 'active', 'record_version' => 1, 'business_revision' => 1,
+            'settings_version' => 1, 'timezone' => 'Africa/Cairo', 'currency' => 'EGP', 'settings_source_refs' => '[]',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('contracts')->insert([
+            'id' => self::CONTRACT_A, 'project_id' => self::PROJECT_A, 'owner_company_id' => self::COMPANY_A,
+            'awarded_company_id' => self::COMPANY_B, 'tender_package_id' => '90000000-0000-4000-8000-000000000002',
+            'tender_business_version' => 1, 'accepted_loa_ref' => '{}',
+            'terms_file_version_id' => '90000000-0000-4000-8000-000000000003', 'state' => 'Active',
+            'programme_status' => 'PendingApproval', 'site_activation' => 'Locked', 'business_version' => 1, 'record_version' => 1,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
     }
 
     private function createCompany(string $id): void
@@ -237,7 +375,7 @@ final class ExportScopedEvidenceFileVersionTest extends TestCase
         ]);
     }
 
-    private function createFileVersion(string $fileVersionId, string $projectId, string $scopeCompanyId, string $recordId, int $businessVersion): void
+    private function createFileVersion(string $fileVersionId, string $projectId, string $scopeCompanyId, string $recordId, int $businessVersion, ?string $scopeTenderId = null): void
     {
         DB::table('controlled_file_versions')->insert([
             'id' => 'file-version:'.$fileVersionId,
@@ -253,7 +391,7 @@ final class ExportScopedEvidenceFileVersionTest extends TestCase
             'project_id' => $projectId,
             'scope_company_id' => $scopeCompanyId,
             'scope_contract_id' => self::CONTRACT_A,
-            'scope_tender_id' => null,
+            'scope_tender_id' => $scopeTenderId,
             'owning_record_type' => 'design-drawing-revision',
             'owning_record_id' => $recordId,
             'owning_business_version' => $businessVersion,

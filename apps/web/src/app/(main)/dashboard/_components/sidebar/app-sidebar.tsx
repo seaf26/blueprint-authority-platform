@@ -25,9 +25,11 @@ import { NavUser } from "./nav-user";
 export function AppSidebar({
   user,
   locale,
+  companyTypes,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   locale: DashboardLocale;
+  companyTypes: readonly string[];
   user: { name: string; detail: string };
 }) {
   const { sidebarVariant, sidebarCollapsible, isSynced } = usePreferencesStore(
@@ -40,7 +42,7 @@ export function AppSidebar({
 
   const variant = isSynced ? sidebarVariant : props.variant;
   const collapsible = isSynced ? sidebarCollapsible : props.collapsible;
-  const items = sidebarItemsFor(locale);
+  const items = sidebarItemsFor(locale, companyTypes);
 
   return (
     <Sidebar {...props} side={locale === "ar" ? "right" : "left"} variant={variant} collapsible={collapsible}>
@@ -48,7 +50,7 @@ export function AppSidebar({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild>
-              <Link prefetch={false} href="/dashboard/default">
+              <Link prefetch={false} href="/dashboard/projects">
                 <Command />
                 <span className="text-base font-semibold">{APP_CONFIG.name}</span>
               </Link>

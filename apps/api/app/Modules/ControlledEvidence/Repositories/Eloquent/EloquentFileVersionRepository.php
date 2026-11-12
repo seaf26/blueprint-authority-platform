@@ -298,6 +298,58 @@ final readonly class EloquentFileVersionRepository implements FileVersionReposit
         return $version === null ? null : $this->metadata($version);
     }
 
+    public function findOriginalVersionForOwnerScope(
+        string $fileVersionId,
+        string $projectId,
+        string $contractId,
+        string $owningRecordType,
+        string $owningRecordId,
+        int $businessVersion,
+    ): ?FileVersionMetadata {
+        $version = FileVersion::query()
+            ->where('file_version_id', $fileVersionId)
+            ->where('project_id', $projectId)
+            ->whereColumn('scope_company_id', 'uploader_company_id')
+            ->where('scope_contract_id', $contractId)
+            ->whereNull('scope_tender_id')
+            ->where('owning_record_type', $owningRecordType)
+            ->where('owning_record_id', $owningRecordId)
+            ->where('owning_business_version', $businessVersion)
+            ->where('lifecycle', 'original')
+            ->whereNull('replaces_file_version_id')
+            ->first();
+
+        return $version === null ? null : $this->metadata($version);
+    }
+
+    public function findOriginalVersionForExactTenderOwner(
+        string $fileVersionId,
+        string $projectId,
+        string $companyId,
+        string $tenderId,
+        string $owningRecordType,
+        string $owningRecordId,
+        int $businessVersion,
+        string $evidenceKind,
+    ): ?FileVersionMetadata {
+        $version = FileVersion::query()
+            ->where('file_version_id', $fileVersionId)
+            ->where('project_id', $projectId)
+            ->where('uploader_company_id', $companyId)
+            ->where('scope_company_id', $companyId)
+            ->whereNull('scope_contract_id')
+            ->where('scope_tender_id', $tenderId)
+            ->where('owning_record_type', $owningRecordType)
+            ->where('owning_record_id', $owningRecordId)
+            ->where('owning_business_version', $businessVersion)
+            ->where('evidence_kind', $evidenceKind)
+            ->where('lifecycle', 'original')
+            ->whereNull('replaces_file_version_id')
+            ->first();
+
+        return $version === null ? null : $this->metadata($version);
+    }
+
     public function findOriginalVersionForExport(
         string $fileVersionId,
         string $projectId,
@@ -310,6 +362,7 @@ final readonly class EloquentFileVersionRepository implements FileVersionReposit
         $version = FileVersion::query()
             ->where('file_version_id', $fileVersionId)
             ->where('project_id', $projectId)
+            ->whereNull('scope_tender_id')
             ->where(static function ($query) use ($companyId): void {
                 $query->whereNull('scope_company_id')
                     ->orWhere('scope_company_id', $companyId);

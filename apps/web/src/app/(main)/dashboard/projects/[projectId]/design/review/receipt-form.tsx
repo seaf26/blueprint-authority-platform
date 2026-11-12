@@ -8,13 +8,22 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { interpolate, type DashboardLocale, type DashboardLocaleCopy, type dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import type { DesignReceiptInboxItem, EligibleDesignReviewersResult } from "@/server/auth/dashboard-data.mjs";
+
+import { TransmittalFilePreview } from "./transmittal-file-preview";
 
 type Props = {
   projectId: string;
   inboxItems: DesignReceiptInboxItem[];
   reviewers: EligibleDesignReviewersResult;
+  locale: DashboardLocale;
+  timeZone: string;
+  copy: DashboardLocaleCopy<typeof dashboardMessages.en.workspace.design.transmittalReviewPage>;
 };
+
+type DesignDiscipline = keyof Props["copy"]["disciplines"];
 
 function csrfToken(): string | null {
   const cookie = document.cookie
@@ -29,8 +38,9 @@ function csrfToken(): string | null {
   }
 }
 
-export function ReceiptForm({ projectId, inboxItems, reviewers }: Props) {
+export function ReceiptForm({ projectId, inboxItems, reviewers, locale, timeZone, copy }: Props) {
   const router = useRouter();
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedReceiptAssignment);
   const [selectedByTransmittal, setSelectedByTransmittal] = useState<Record<string, string[]>>({});
   const [pending, setPending] = useState<string | null>(null);
   const [messageByTransmittal, setMessageByTransmittal] = useState<Record<string, string>>({});
@@ -42,6 +52,7 @@ export function ReceiptForm({ projectId, inboxItems, reviewers }: Props) {
 
   function setReviewerSelected(transmittalId: string, customerAccountId: string, checked: boolean) {
     commandIds.current[transmittalId] = "";
+    markDirty(`design-transmittal-receipt:${transmittalId}`);
     setSelectedByTransmittal((current) => {
       const existing = current[transmittalId] ?? [];
       const next = checked
@@ -56,11 +67,11 @@ export function ReceiptForm({ projectId, inboxItems, reviewers }: Props) {
     const csrf = csrfToken();
     const reviewersForReceipt = selected(item.transmittalId);
     if (!csrf) {
-      setMessageByTransmittal((current) => ({ ...current, [item.transmittalId]: "Refresh the page to restore the secure session." }));
+      setMessageByTransmittal((current) => ({ ...current, [item.transmittalId]: copy.refreshSecureSession }));
       return;
     }
     if (reviewersForReceipt.length === 0) {
-      setMessageByTransmittal((current) => ({ ...current, [item.transmittalId]: "Choose at least one eligible reviewer." }));
+      setMessageByTransmittal((current) => ({ ...current, [item.transmittalId]: copy.selectReviewer }));
       return;
     }
 
@@ -86,24 +97,25 @@ export function ReceiptForm({ projectId, inboxItems, reviewers }: Props) {
       const result = await response.json();
       if (result?.status === "received") {
         commandIds.current[item.transmittalId] = "";
-        setMessageByTransmittal((current) => ({ ...current, [item.transmittalId]: "Receipt recorded using server time; the package remains under review." }));
+        clearDirty(`design-transmittal-receipt:${item.transmittalId}`);
+        setMessageByTransmittal((current) => ({ ...current, [item.transmittalId]: copy.receiptRecorded }));
         router.refresh();
       } else {
         const message = result?.status === "conflict"
-          ? "This package changed or was already received. Refresh to load its current status."
+          ? copy.packageChanged
           : result?.status === "inaccessible"
-            ? "This package is unavailable to your current access."
+            ? copy.unavailable
             : result?.status === "invalid"
-              ? "The selected reviewers or request are no longer valid. Refresh the page and try again."
+              ? copy.selectionInvalid
               : result?.status === "unauthenticated"
-                ? "Your session expired. Sign in again before recording receipt."
-                : "Receipt could not be recorded. Try again with the same selection.";
+                ? copy.sessionExpired
+                : copy.receiptFailed;
         if (result?.status === "conflict" || result?.status === "invalid") commandIds.current[item.transmittalId] = "";
         setMessageByTransmittal((current) => ({ ...current, [item.transmittalId]: message }));
         if (result?.status === "conflict") router.refresh();
       }
     } catch {
-      setMessageByTransmittal((current) => ({ ...current, [item.transmittalId]: "The receipt request could not reach the server. Retry to use the same command safely." }));
+      setMessageByTransmittal((current) => ({ ...current, [item.transmittalId]: copy.requestFailed }));
     } finally {
       setPending(null);
     }
@@ -111,22 +123,23 @@ export function ReceiptForm({ projectId, inboxItems, reviewers }: Props) {
 
   if (reviewers.status !== "ready") {
     return (
-      <p role="status" className="text-muted-foreground text-sm">
-        Eligible reviewers could not be loaded for your current account. Refresh or ask a project administrator to check access.
+      <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status" className="text-muted-foreground text-sm">
+        {copy.reviewersUnavailable}
       </p>
     );
   }
 
   if (reviewers.reviewers.length === 0) {
     return (
-      <p role="status" className="text-muted-foreground text-sm">
-        No other active Owner Technical Reviewer has current Design access for this project. A reviewer must be assigned before receipt.
+      <p lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} role="status" className="text-muted-foreground text-sm">
+        {copy.noReviewers}
       </p>
     );
   }
 
   return (
-    <div className="space-y-4">
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="space-y-4">
+      {hasUnsavedChanges ? <p className="text-muted-foreground text-sm" role="status">{copy.unsavedReceiptAssignment}</p> : null}
       {inboxItems.map((item) => {
         const currentSelection = selected(item.transmittalId);
         const id = `receipt-${item.transmittalId}`;
@@ -135,25 +148,41 @@ export function ReceiptForm({ projectId, inboxItems, reviewers }: Props) {
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="text-base">{item.issueNumber}</CardTitle>
-                <Badge variant="secondary">Awaiting receipt</Badge>
+                <Badge variant="secondary">{copy.receiptPending}</Badge>
               </div>
-              <CardDescription>Sent {new Date(item.sentAt).toLocaleString()} · Package version {item.sourceBusinessVersion}</CardDescription>
+              <CardDescription>{interpolate(copy.sentAt, { date: formatDate(item.sentAt, locale, timeZone), version: item.sourceBusinessVersion })}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="rounded-md border p-3 text-sm">
-                <p className="font-medium">Included drawing versions</p>
+                <p className="font-medium">{copy.includedDrawings}</p>
                 <ul className="mt-2 space-y-1">
                   {item.includedRevisions.map((revision) => (
-                    <li key={revision.revisionId} className="break-all">
-                      {revision.discipline.replaceAll("-", " ")} · {revision.revisionCode} · File version {revision.fileVersionId}
+                    <li key={revision.revisionId} className="grid gap-2 rounded-md border p-3">
+                      <div>
+                        <span dir="auto">{copy.disciplines[revision.discipline as DesignDiscipline] ?? revision.discipline}</span> · <span dir="auto">{revision.revisionCode}</span>
+                      </div>
+                      <details className="text-muted-foreground text-xs">
+                        <summary className="cursor-pointer">{copy.fileReference}</summary>
+                        <code className="mt-1 block break-all" dir="ltr">{interpolate(copy.fileVersion, { id: revision.fileVersionId })}</code>
+                      </details>
+                      <TransmittalFilePreview projectId={projectId} transmittalId={item.transmittalId} fileVersionId={revision.fileVersionId} label={revision.revisionCode} locale={locale} copy={copy} />
                     </li>
                   ))}
                 </ul>
-                <p className="text-muted-foreground mt-2 break-all text-xs">Cover letter version {item.coverLetterFileVersionId}</p>
+                {item.coverLetterFileVersionId ? (
+                  <div className="mt-2 grid gap-2 rounded-md border p-3">
+                    <p className="text-muted-foreground text-sm">{copy.coverLetter}</p>
+                    <details className="text-muted-foreground text-xs">
+                      <summary className="cursor-pointer">{copy.fileReference}</summary>
+                      <code className="mt-1 block break-all" dir="ltr">{interpolate(copy.fileVersion, { id: item.coverLetterFileVersionId })}</code>
+                    </details>
+                    <TransmittalFilePreview projectId={projectId} transmittalId={item.transmittalId} fileVersionId={item.coverLetterFileVersionId} label={copy.coverLetter} locale={locale} copy={copy} />
+                  </div>
+                ) : null}
               </div>
               <form className="space-y-3" onSubmit={(event) => submit(event, item)}>
                 <fieldset className="space-y-2" disabled={pending === item.transmittalId}>
-                  <legend className="text-sm font-medium">Assign Owner Technical Reviewers</legend>
+                  <legend className="text-sm font-medium">{copy.assignReviewers}</legend>
                   {reviewers.reviewers.map((reviewer) => (
                     <label key={reviewer.customerAccountId} className="flex items-center gap-2 text-sm" htmlFor={`${id}-${reviewer.customerAccountId}`}>
                       <Checkbox
@@ -167,9 +196,9 @@ export function ReceiptForm({ projectId, inboxItems, reviewers }: Props) {
                 </fieldset>
                 <div className="flex flex-wrap items-center gap-3">
                   <Button type="submit" size="sm" disabled={pending === item.transmittalId || currentSelection.length === 0}>
-                    {pending === item.transmittalId ? "Recording…" : "Record receipt and assign"}
+                    {pending === item.transmittalId ? copy.recording : copy.recordAndAssign}
                   </Button>
-                  <span className="text-muted-foreground text-xs">Receipt time is recorded by the server. Review remains pending.</span>
+                  <span className="text-muted-foreground text-xs">{copy.receiptTimeNote}</span>
                 </div>
                 {messageByTransmittal[item.transmittalId] ? (
                   <p className="text-muted-foreground text-sm" role="status" aria-live="polite">
@@ -183,4 +212,14 @@ export function ReceiptForm({ projectId, inboxItems, reviewers }: Props) {
       })}
     </div>
   );
+}
+
+function formatDate(value: string, locale: DashboardLocale, timeZone: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  try {
+    return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(date);
+  }
 }

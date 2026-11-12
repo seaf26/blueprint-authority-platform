@@ -31,9 +31,10 @@ export async function POST(request: Request, { params }: RouteContext) {
   const memberId = form.get("member_id");
   const name = form.get("name");
   const role = form.get("role");
+  const bidId = form.get("bid_id");
   if (
-    [...form.keys()].some((key) => !["envelope", "file", "member_id", "name", "role"].includes(key)) ||
-    (envelope !== "technical" && envelope !== "financial" && envelope !== "team_cv") ||
+    [...form.keys()].some((key) => !["envelope", "file", "member_id", "name", "role", "bid_id"].includes(key)) ||
+    (envelope !== "technical" && envelope !== "financial" && envelope !== "team_cv" && envelope !== "revision_technical" && envelope !== "revision_financial") ||
     !(file instanceof Blob) ||
     file.size === 0 ||
     (envelope === "team_cv" &&
@@ -43,7 +44,9 @@ export async function POST(request: Request, { params }: RouteContext) {
         !name.trim() ||
         typeof role !== "string" ||
         !role.trim())) ||
-    (envelope !== "team_cv" && [...form.keys()].some((key) => ["member_id", "name", "role"].includes(key)))
+    (envelope !== "team_cv" && [...form.keys()].some((key) => ["member_id", "name", "role"].includes(key))) ||
+    ((envelope === "revision_technical" || envelope === "revision_financial") && (typeof bidId !== "string" || !UUID.test(bidId))) ||
+    (envelope !== "revision_technical" && envelope !== "revision_financial" && [...form.keys()].includes("bid_id"))
   )
     return NextResponse.json({ status: "invalid" }, { status: 422 });
   const commandId = request.headers.get("Idempotency-Key");
@@ -55,6 +58,7 @@ export async function POST(request: Request, { params }: RouteContext) {
     envelope,
     file,
     ...(envelope === "team_cv" ? { memberId: memberId as string, name: name as string, role: role as string } : {}),
+    ...(envelope === "revision_technical" || envelope === "revision_financial" ? { bidId: bidId as string } : {}),
   });
   const status =
     {

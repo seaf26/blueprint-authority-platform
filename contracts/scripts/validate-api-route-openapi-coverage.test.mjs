@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  auditApiRouteOpenApiCoverage,
   filterPublicApiRouteOperations,
   validateApiRouteOpenApiCoverage,
 } from "./validate-api-route-openapi-coverage.mjs";
@@ -45,6 +46,88 @@ test("aggregate route coverage requires an approved contract operation", () => {
 test("unverified Tender email reply ingress is absent from the committed public route inventory", () => {
   const inventory = JSON.parse(readFileSync(new URL("../fixtures/api-route-inventory.fixture.json", import.meta.url), "utf8"));
   assert.equal(inventory.routes.some(({ uri }) => uri === "api/v1/tender-clarification-email-replies"), false);
+});
+
+test("active v1 aggregate exposes Identity Access grant read and mutation routes", () => {
+  const aggregate = readFileSync(new URL("../openapi/v1.yaml", import.meta.url), "utf8");
+
+  for (const pattern of [
+    /^  \/api\/v1\/companies\/\{companyId\}\/invitations:/m,
+    /^  \/api\/v1\/companies\/\{companyId\}\/invitations\/\{invitationId\}\/acceptances:/m,
+    /^  \/api\/v1\/companies\/\{companyId\}\/nominations:/m,
+    /^  \/api\/v1\/access-grants\/commands:/m,
+  ]) {
+    assert.doesNotMatch(aggregate, pattern);
+  }
+
+  assert.match(aggregate, /^  \/api\/v1\/access-grants\/\{grantId\}:narrow:/m);
+  assert.match(aggregate, /^  \/api\/v1\/access-grants:/m);
+  assert.match(aggregate, /^  \/api\/v1\/access-grants\/\{grantId\}:revoke:/m);
+
+  const inventory = JSON.parse(readFileSync(new URL("../fixtures/api-route-inventory.fixture.json", import.meta.url), "utf8"));
+  assert.ok(inventory.routes.some(({ method, uri, name }) => method === "GET" && uri === "api/v1/access-grants" && name === "identity-access.scoped-access-grants.list-managed"));
+  assert.ok(inventory.routes.some(({ method, uri, name }) => method === "POST" && uri === "api/v1/access-grants" && name === "identity-access.scoped-access-grants.issue"));
+});
+
+test("Draft Contract Site inspection SLA routes are present in the committed public route inventory", () => {
+  const inventory = JSON.parse(readFileSync(new URL("../fixtures/api-route-inventory.fixture.json", import.meta.url), "utf8"));
+  const routes = inventory.routes.map(({ method, uri, name }) => `${method} ${uri} ${name}`);
+
+  assert.ok(routes.includes("GET api/v1/contracts/{contractId}/draft-site-inspection-sla-configuration contracts.site-inspection-sla.configuration"));
+  assert.ok(routes.includes("POST api/v1/contracts/{contractId}/commands:configure-site-inspection-sla contracts.site-inspection-sla.configure"));
+});
+
+test("Contract field-document history is present in the committed public route inventory", () => {
+  const inventory = JSON.parse(readFileSync(new URL("../fixtures/api-route-inventory.fixture.json", import.meta.url), "utf8"));
+  const routes = inventory.routes.map(({ method, uri, name }) => `${method} ${uri} ${name}`);
+
+  assert.ok(routes.includes("GET api/v1/contracts/{contractId}/field-documents/history contracts.field-documents.history"));
+  assert.ok(routes.includes("GET api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/content site.field-documents.content"));
+});
+
+test("Consultant shop-drawing source preview has an aggregate OpenAPI operation and route inventory entry", () => {
+  const inventory = JSON.parse(readFileSync(new URL("../fixtures/api-route-inventory.fixture.json", import.meta.url), "utf8"));
+  const aggregate = readFileSync(new URL("../openapi/v1.yaml", import.meta.url), "utf8");
+  const route = "api/v1/contracts/{contractId}/site/contractor-drawings/{drawingId}/source/{fileVersionId}/content";
+  assert.ok(inventory.routes.some(({ method, uri, name }) => method === "GET" && uri === route && name === "site.contractor-drawings.submission-source"));
+  assert.match(aggregate, /^  \/api\/v1\/contracts\/\{contractId\}\/site\/contractor-drawings\/\{drawingId\}\/source\/\{fileVersionId\}\/content:/m);
+});
+
+test("Owner IPC instruction uses the published IPC-version command route in the committed inventory", () => {
+  const inventory = JSON.parse(readFileSync(new URL("../fixtures/api-route-inventory.fixture.json", import.meta.url), "utf8"));
+  const routes = inventory.routes.map(({ method, uri, name }) => `${method} ${uri} ${name}`);
+
+  assert.ok(routes.includes("POST api/v1/ipc-versions/{ipcVersionId}/commands/owner-approve payments.ipc.owner-approve"));
+  assert.equal(routes.some((route) => route.includes("payment-ipc-claims/{claimId}/commands:owner-approve")), false);
+});
+
+test("Owner IPC disputes and RE re-review use the published scoped routes", () => {
+  const inventory = JSON.parse(readFileSync(new URL("../fixtures/api-route-inventory.fixture.json", import.meta.url), "utf8"));
+  const routes = inventory.routes.map(({ method, uri, name }) => `${method} ${uri} ${name}`);
+  assert.ok(routes.includes("GET api/v1/contracts/{contractId}/payment-ipc-owner-disputes payments.ipc-owner-disputes.index"));
+  assert.ok(routes.includes("GET api/v1/contracts/{contractId}/payment-ipc-owner-disputes/re-queue payments.ipc-owner-disputes.re-queue"));
+  assert.ok(routes.includes("POST api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/owner-dispute payments.ipc-owner-disputes.create"));
+  assert.ok(routes.includes("POST api/v1/contracts/{contractId}/payment-ipc-owner-disputes/{disputeId}/re-review payments.ipc-owner-disputes.re-review"));
+});
+
+test("Contract field-document history resolves from the aggregate to the Contracts phase operation", () => {
+  const errors = auditApiRouteOpenApiCoverage();
+  assert.equal(
+    errors.some((error) => error.method === "GET" && error.path === "/api/v1/contracts/{contractId}/field-documents/history"),
+    false,
+  );
+});
+
+test("project creation and exact evidence streaming resolve from the approved Contracts phase", () => {
+  const errors = auditApiRouteOpenApiCoverage();
+  const coveredPaths = [
+    "/api/v1/projects",
+    "/api/v1/projects/{projectId}/evidence/{fileVersionId}/content",
+  ];
+
+  for (const path of coveredPaths) {
+    assert.equal(errors.some((error) => error.path === path), false, `${path} must resolve through an approved phase source`);
+  }
 });
 
 test("aggregate route coverage reports a route absent from aggregate and approved contracts", () => {

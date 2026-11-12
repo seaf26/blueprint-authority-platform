@@ -22,7 +22,14 @@ final readonly class ReviewManualSiteNcr
 {
     private const ROLES = ['execution-site-engineer'];
 
-    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private SiteContractSourceReader $contracts, private FileVersionRepository $files, private SiteManualNcrRepository $ncrs) {}
+    public function __construct(
+        private CurrentCustomerAuthority $authority,
+        private ScopedAccessPolicy $access,
+        private SiteContractSourceReader $contracts,
+        private FileVersionRepository $files,
+        private SiteManualNcrRepository $ncrs,
+        private RecordSiteNotification $notifications,
+    ) {}
 
     /** @param array{command_id:string,ncr_id:string,contract_id:string,business_version:int,decision_id:string,response_id:string,response_business_version:int,decision:string,reason:string,further_instructions:?string,evidence_file_version_ids:list<string>} $input
      * @return array{status:string,result?:array<string,mixed>}
@@ -34,7 +41,12 @@ final readonly class ReviewManualSiteNcr
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($actor, $input): array {
+        return DB::transaction(function () use ($user, $actor, $input): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
+                return ['status' => 'denied'];
+            }
+            $actor = $currentActor;
             $contract = $this->contracts->contractForSiteForUpdate($input['contract_id']);
             if (! $this->active($contract)) {
                 return ['status' => 'inaccessible'];
@@ -48,17 +60,9 @@ final readonly class ReviewManualSiteNcr
                 return ['status' => 'denied'];
             }
             $fingerprint = hash('sha256', json_encode(['actorId' => $actor->id, 'commandType' => 'site.ncr.review', 'command' => $input], JSON_THROW_ON_ERROR));
-            $prior = $this->ncrs->commandForUpdate($input['command_id']);
-            if ($prior !== null) {
-                if ($prior->actor_customer_account_id !== $actor->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
-                    return ['status' => 'retry-conflict'];
-                }
-
-                return ['status' => 'replayed', 'result' => $this->historicalResult($prior->result)];
-            }
             $latestResponse = $this->ncrs->latestResponse($ncr->id);
             $response = $this->ncrs->responseForNcr($input['response_id'], $ncr->id);
-            if ($ncr->state !== 'open' || (int) $ncr->business_version !== $input['business_version'] || $latestResponse === null || $response === null || $latestResponse->id !== $response->id || (int) $response->business_version !== $input['response_business_version']) {
+            if (trim($input['reason']) === '' || $latestResponse === null || $response === null || $latestResponse->id !== $response->id || (int) $response->business_version !== $input['response_business_version']) {
                 return ['status' => 'source-changed'];
             }
             if (($input['decision'] === 'closed' && $input['further_instructions'] !== null) || ($input['decision'] === 'further-instructions' && ($input['further_instructions'] === null || trim($input['further_instructions']) === ''))) {
@@ -66,6 +70,31 @@ final readonly class ReviewManualSiteNcr
             }
             $evidence = $this->evidence($input['evidence_file_version_ids'], $input['decision_id'], $contract, $actor->id, $actor->company_id, $input['decision'] === 'closed');
             if ($evidence === null) {
+                return ['status' => 'source-changed'];
+            }
+            $prior = $this->ncrs->commandForUpdate($input['command_id']);
+            if ($prior !== null) {
+                if ($prior->actor_customer_account_id !== $actor->id || $prior->record_id !== $input['decision_id']
+                    || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                    return ['status' => 'retry-conflict'];
+                }
+                $decision = DB::table('site_manual_ncr_decisions')->where('id', $input['decision_id'])->where('ncr_id', $ncr->id)->first();
+                $result = $this->historicalResult($prior->result);
+                $savedEvidence = $decision === null ? null : json_decode($decision->evidence_refs, true, 512, JSON_THROW_ON_ERROR);
+                if ($decision === null || $decision->response_id !== $response->id || $decision->decision !== $input['decision']
+                    || $decision->reason !== $input['reason'] || $decision->decided_by_customer_account_id !== $actor->id
+                    || $savedEvidence !== $evidence
+                    || $ncr->state !== ($input['decision'] === 'closed' ? 'closed' : 'open')
+                    || (int) $ncr->business_version !== $input['business_version'] + 1
+                    || ($result['decisionRef']['recordId'] ?? null) !== $decision->id
+                    || ($result['responseRef']['recordId'] ?? null) !== $response->id
+                    || ($result['recordRef']['businessVersion'] ?? null) !== (int) $ncr->business_version) {
+                    return ['status' => 'source-changed'];
+                }
+
+                return ['status' => 'replayed', 'result' => $result];
+            }
+            if ($ncr->state !== 'open' || (int) $ncr->business_version !== $input['business_version']) {
                 return ['status' => 'source-changed'];
             }
             $at = now();
@@ -81,6 +110,25 @@ final readonly class ReviewManualSiteNcr
             $this->ncrs->createCommand(['command_id' => $input['command_id'], 'action' => 'review', 'record_id' => $input['decision_id'], 'actor_customer_account_id' => $actor->id, 'command_fingerprint' => $fingerprint, 'result' => json_encode($result, JSON_THROW_ON_ERROR), 'created_at' => $at]);
             $this->ncrs->appendAudit(['id' => (string) Str::uuid(), 'action' => 'site.ncr.review', 'actor_customer_account_id' => $actor->id, 'company_id' => $actor->company_id, 'project_id' => $contract->projectId, 'record_id' => $input['decision_id'], 'metadata' => json_encode(['ncrId' => $ncr->id, 'decision' => $input['decision'], 'responseId' => $response->id], JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at]);
             $this->outbox($contract, $actor->id, $actor->company_id, $input['command_id'], $ncrRef, $responseRef, $decisionRef, $evidence, $at);
+            $this->notifications->record(
+                'site.ncr.review:'.$input['decision_id'],
+                $response->submitted_by_customer_account_id,
+                $contract->projectId,
+                $contract->id,
+                $input['decision'] === 'closed' ? 'approved' : 'returned',
+                'The Consultant reviewed your NCR response.',
+                '/dashboard/site?projectId='.$contract->projectId.'&contractId='.$contract->id.'#site-ncr-'.$ncr->id,
+                'site.ncr.read',
+                false,
+                $ncr->discipline,
+                $at,
+                [
+                    'record_type' => 'site.manual-ncr-decision',
+                    'record_id' => $input['decision_id'],
+                    'business_version' => 1,
+                ],
+                'manual-ncr-response-reviewed',
+            );
 
             return ['status' => 'reviewed', 'result' => $result];
         }, 3);

@@ -8,7 +8,7 @@ Implement the BA-D01 project register slice using the approved story, DES-01 v1,
 
 ## Permission proposal for review
 
-The role matrix explicitly gives `consultant-project-director` project Design discipline/coordination scope, but does not define its action identifier. This implementation proposes `design.discipline.configure`. Every setup command must have this current project-scoped grant and a matching active Design appointment; no other role can configure. The ID remains a candidate until Seaf reviews it. Lead selection never creates or expands Identity grants.
+The role matrix explicitly gives `consultant-project-director` project Design discipline/coordination scope, but does not define its action identifier. This implementation uses `design.discipline.configure`. Every setup command must have this current project-scoped grant and a matching active Design appointment; no other role can configure. **Owner authorization (2026-11-10):** Seaf's standing instruction to approve the implementation/prerequisite gates for the full project accepts this permission ID for the bounded D-01 project configuration flow. The grant must still be issued through the normal current-access process; code does not create or expand Identity grants. Lead selection never creates or expands Identity grants.
 
 ## Required behavior
 

@@ -56,7 +56,12 @@ final readonly class IssueSiteMeetingMinutes
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($account, $input, $followUp): array {
+        return DB::transaction(function () use ($user, $account, $input, $followUp): array {
+            $currentAccount = $this->authority->customerAccountFor($user);
+            if ($currentAccount === null || $currentAccount->id !== $account->id || $currentAccount->company_id !== $account->company_id) {
+                return ['status' => 'denied'];
+            }
+
             $contract = $this->contracts->contractForSiteForUpdate($input['contract_id']);
             if (! $this->availableContract($contract)
                 || $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) === null) {
@@ -68,9 +73,16 @@ final readonly class IssueSiteMeetingMinutes
 
             $commandType = $followUp ? 'site.meeting.followup.issue' : 'site.meeting.issue';
             $fingerprint = $this->fingerprint($account->id, $commandType, $input);
+            $existingMinutes = $this->minutes->minutesForUpdate($input['minutes_id']);
             $prior = $this->minutes->commandForUpdate($input['command_id']);
             if ($prior !== null) {
-                if ($prior->actor_customer_account_id !== $account->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                if ($prior->actor_customer_account_id !== $account->id
+                    || $prior->command_type !== $commandType
+                    || $prior->meeting_minutes_id !== $input['minutes_id']
+                    || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                    return ['status' => 'retry-conflict'];
+                }
+                if (! $this->issuedMinutesMatch($existingMinutes, $contract, $account->id, $account->company_id, $input)) {
                     return ['status' => 'retry-conflict'];
                 }
 
@@ -88,7 +100,7 @@ final readonly class IssueSiteMeetingMinutes
                 }
             }
 
-            if ($input['business_version'] !== 1 || $this->minutes->minutesForUpdate($input['minutes_id']) !== null
+            if ($input['business_version'] !== 1 || $existingMinutes !== null
                 || ! $this->uniqueActionIds($input['actions']) || ! $this->activeContractAccounts($input['attendee_account_ids'], $contract)
                 || ! $this->activeContractAccounts($input['required_signature_account_ids'], $contract)
                 || ! $this->actionsHaveActiveOwners($input['actions'], $contract)
@@ -124,6 +136,7 @@ final readonly class IssueSiteMeetingMinutes
                     $eventId, $action['owner_account_id'], $contract->projectId, $contract->id, 'assigned', $action['title'],
                     '/dashboard/site?projectId='.$contract->projectId.'&contractId='.$contract->id.'#site-meeting-action-'.$action['id'],
                     'site.meeting.action.complete', false, null, $at,
+                    ['record_type' => 'site-meeting-action', 'record_id' => $action['id'], 'business_version' => 1],
                 );
             }
 
@@ -134,6 +147,40 @@ final readonly class IssueSiteMeetingMinutes
     private function availableContract(?SiteContractSnapshot $contract): bool
     {
         return $contract !== null && $contract->state === 'Active' && $contract->siteActivation === 'Available';
+    }
+
+    /** @param array<string,mixed> $input */
+    private function issuedMinutesMatch(?object $minutes, SiteContractSnapshot $contract, string $accountId, string $companyId, array $input): bool
+    {
+        if ($minutes === null || $minutes->project_id !== $contract->projectId || $minutes->contract_id !== $contract->id
+            || (int) $minutes->contract_business_version !== $contract->businessVersion
+            || $minutes->issued_by_customer_account_id !== $accountId || $minutes->issued_by_company_id !== $companyId
+            || (int) $minutes->business_version !== $input['business_version']
+            || $minutes->meeting_type !== $input['meeting_type'] || $minutes->meeting_date !== $input['meeting_date']
+            || $minutes->attendee_account_ids !== $input['attendee_account_ids'] || $minutes->agenda !== $input['agenda']
+            || $minutes->decisions !== $input['decisions'] || $minutes->issued_file_version_ids !== $input['issued_file_version_ids']
+            || $minutes->required_signature_account_ids !== $input['required_signature_account_ids']
+            || $minutes->supersedes_minutes_id !== ($input['supersedes_minutes_id'] ?? null)
+            || ($minutes->supersedes_business_version === null ? null : (int) $minutes->supersedes_business_version) !== ($input['supersedes_business_version'] ?? null)) {
+            return false;
+        }
+
+        $persistedActions = $this->minutes->actionsForMinutes($minutes->id);
+        if (count($persistedActions) !== count($input['actions'])) {
+            return false;
+        }
+        $expectedActions = $input['actions'];
+        usort($expectedActions, static fn (array $first, array $second): int => [$first['due_date'], $first['id']] <=> [$second['due_date'], $second['id']]);
+        foreach ($expectedActions as $index => $action) {
+            $persisted = $persistedActions[$index] ?? null;
+            if ($persisted === null || $persisted->id !== $action['id'] || $persisted->title !== $action['title']
+                || $persisted->owner_customer_account_id !== $action['owner_account_id'] || $persisted->due_date !== $action['due_date']
+                || (int) $persisted->business_version !== 1) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function authorized(string $accountId, SiteContractSnapshot $contract): bool

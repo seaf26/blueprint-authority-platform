@@ -66,14 +66,46 @@ The local Foundation module now exposes `outbox:relay`. It uses MySQL
 handoff carries the immutable source event ID; unregistered consumers are not
 acknowledged. Failures are retried with capped infrastructure backoff and a
 redacted error. A rolled-back producer insert is invisible to the relay.
-The command is not scheduled and has not been run against development outbox
-rows because notification routing/consumers remain unconfigured.
+The command is scheduled once per minute as `outbox:relay --limit=100`, with
+overlap prevention and Laravel single-server locking on the configured shared
+database cache. It has not been run against development outbox rows in this
+checkpoint. The schedule invokes internal consumers only; it does not enable an
+email, provider or separate worker process.
 
 `WorkflowEventInbox::consume` also provides a transactional per-consumer receipt
 keyed by `(consumer_id, event_id)` for idempotent database-only handlers. A failed
 callback rolls back its receipt; a repeated event is skipped for that consumer.
-It is infrastructure for future notification materializers, not a delivery
-consumer or a provider integration.
+It is infrastructure for database-only notification materializers, not a
+provider integration.
+
+## Grade D NCR creation notices — 2026-11-09 (source only; unrun)
+
+- `RecordGradeDNcr` writes a distinct typed in-app intent for each currently
+  authorized source-bound RE, Contractor Site Manager and Owner Project Manager.
+  All three identities come only from the current completed signed handover; the
+  separate Grade-D Site Engineer remains decision attribution, not the RE route.
+  Missing or revoked authority
+  suppresses the individual recipient without fabricating an alternate.
+- The intent rows share the Grade D transition event ID as the logical source key
+  and are deduplicated by that key plus recipient when materialized. They bind
+  the exact decision, linked NCR, rejected inspection, Project/Contract/version,
+  discipline, role and required appointment. They contain no reason, evidence,
+  response, payment or provider data.
+- Materialization and inbox reads recheck the complete source chain, active
+  handover designation, recipient company/role and current `site.ncr.read`
+  scope before materializing or showing a row. They also require no latest NCR
+  decision or a consistent non-closed `further-instructions` decision; a closed
+  or inconsistent latest decision suppresses delayed materialization and hides
+  an already persisted row. A revoked Owner intent records a suppressed
+  database-only attempt.
+- Added unrun source regressions for the exact three-recipient set, scope and
+  redaction, revocation suppression, logical dedupe, delayed-relay-after-close,
+  post-close inbox concealment, and relay schedule locks.
+  The command center also maps the static Grade D system title to EN/AR display
+  copy without changing the persisted title, category or target; authored titles
+  remain source text under their natural direction.
+  No test, linter, validator, relay, migration, seeder or provider worker was
+  run for this checkpoint.
 
 - Focused `WorkflowOutboxRelayTest`: 5 tests / 30 assertions passed on MySQL.
 - Full API suite: 224 tests / 1,385 assertions passed; Pint format check passed;

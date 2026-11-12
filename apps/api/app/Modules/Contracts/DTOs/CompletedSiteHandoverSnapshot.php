@@ -12,5 +12,8 @@ final readonly class CompletedSiteHandoverSnapshot
         public int $businessVersion,
         public int $contractBusinessVersion,
         public array $signatureRoles,
+        public ?string $designatedOwnerProjectManagerId = null,
+        public ?string $designatedContractorSiteManagerId = null,
+        public ?string $designatedResidentEngineerId = null,
     ) {}
 }

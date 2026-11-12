@@ -10,16 +10,32 @@ final readonly class EloquentSiteInspectionRepository implements SiteInspectionR
 {
     public function openForContract(string $projectId, string $contractId): array
     {
-        return DB::table('site_inspection_requests')
-            ->where('project_id', $projectId)
-            ->where('contract_id', $contractId)
-            ->where('state', 'submitted')
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')
-                ->from('site_inspection_claims')
-                ->whereColumn('site_inspection_claims.inspection_request_id', 'site_inspection_requests.id'))
-            ->orderBy('submitted_at')
-            ->orderBy('id')
-            ->get()
+        return DB::table('site_inspection_requests as inspection')
+            ->leftJoin('site_inspection_claims as claim', 'claim.inspection_request_id', '=', 'inspection.id')
+            ->where('inspection.project_id', $projectId)
+            ->where('inspection.contract_id', $contractId)
+            ->whereIn('inspection.state', ['submitted', 'claimed'])
+            ->where(fn ($query) => $query->where(fn ($submitted) => $submitted->where('inspection.state', 'submitted')->whereNull('claim.id'))
+                ->orWhere(fn ($claimed) => $claimed->where('inspection.state', 'claimed')->whereNotNull('claim.id')))
+            ->orderBy('inspection.submitted_at')
+            ->orderBy('inspection.id')
+            ->get(['inspection.*', 'claim.id as current_claim_id', 'claim.customer_account_id as current_assignee_account_id',
+                'claim.consultant_company_id as current_assignee_company_id', 'claim.execution_appointment_id as current_appointment_id'])
+            ->all();
+    }
+
+    public function openForProject(string $projectId): array
+    {
+        return DB::table('site_inspection_requests as inspection')
+            ->leftJoin('site_inspection_claims as claim', 'claim.inspection_request_id', '=', 'inspection.id')
+            ->where('inspection.project_id', $projectId)
+            ->whereIn('inspection.state', ['submitted', 'claimed'])
+            ->where(fn ($query) => $query->where(fn ($submitted) => $submitted->where('inspection.state', 'submitted')->whereNull('claim.id'))
+                ->orWhere(fn ($claimed) => $claimed->where('inspection.state', 'claimed')->whereNotNull('claim.id')))
+            ->orderBy('inspection.location_grid')
+            ->orderBy('inspection.inspection_window_start_date')
+            ->orderBy('inspection.id')
+            ->get(['inspection.*'])
             ->all();
     }
 
@@ -35,6 +51,26 @@ final readonly class EloquentSiteInspectionRepository implements SiteInspectionR
             ->all();
     }
 
+    public function coordinationDecisionForCommand(string $commandId): ?object
+    {
+        return DB::table('site_ir_coordination_decisions')->where('command_id', $commandId)->lockForUpdate()->first();
+    }
+
+    public function coordinationDecisionsForProject(string $projectId): array
+    {
+        return DB::table('site_ir_coordination_decisions')
+            ->where('project_id', $projectId)
+            ->orderBy('recorded_at')
+            ->orderBy('id')
+            ->get()
+            ->all();
+    }
+
+    public function createCoordinationDecision(array $decision): void
+    {
+        DB::table('site_ir_coordination_decisions')->insert($decision);
+    }
+
     public function claimForCommand(string $commandId): ?object
     {
         return DB::table('site_inspection_claims')->where('command_id', $commandId)->first();
@@ -43,6 +79,22 @@ final readonly class EloquentSiteInspectionRepository implements SiteInspectionR
     public function claimForRequest(string $inspectionRequestId): ?object
     {
         return DB::table('site_inspection_claims')->where('inspection_request_id', $inspectionRequestId)->first();
+    }
+
+    public function reassignmentForCommand(string $commandId): ?object
+    {
+        return DB::table('site_inspection_reassignments')->where('command_id', $commandId)->lockForUpdate()->first();
+    }
+
+    public function reassignmentEventForCommandForUpdate(string $commandId, string $inspectionId): ?object
+    {
+        return DB::table('outbox_messages')
+            ->where('event_type', 'workflow.transition.committed')
+            ->where('aggregate_type', 'site.inspection-request')
+            ->where('aggregate_id', $inspectionId)
+            ->where('payload->causationId', $commandId)
+            ->lockForUpdate()
+            ->first(['event_id', 'scope_company_id', 'scope_project_id', 'payload']);
     }
 
     public function inspectionForUpdate(string $inspectionId): ?object
@@ -60,6 +112,11 @@ final readonly class EloquentSiteInspectionRepository implements SiteInspectionR
         return DB::table('site_inspection_grade_c_decisions')->where('inspection_request_id', $inspectionId)->first();
     }
 
+    public function gradeCDecision(string $decisionId): ?object
+    {
+        return DB::table('site_inspection_grade_c_decisions')->where('id', $decisionId)->first();
+    }
+
     public function gradeDDecisionForInspection(string $inspectionId): ?object
     {
         return DB::table('site_inspection_grade_d_decisions')->where('inspection_request_id', $inspectionId)->first();
@@ -68,6 +125,11 @@ final readonly class EloquentSiteInspectionRepository implements SiteInspectionR
     public function gradeABDecisionForInspection(string $inspectionId): ?object
     {
         return DB::table('site_inspection_grade_ab_decisions')->where('inspection_request_id', $inspectionId)->first();
+    }
+
+    public function gradeABDecision(string $decisionId): ?object
+    {
+        return DB::table('site_inspection_grade_ab_decisions')->where('id', $decisionId)->first();
     }
 
     public function gradeDecisionOutboxMessage(string $decisionId): ?object
@@ -114,6 +176,29 @@ final readonly class EloquentSiteInspectionRepository implements SiteInspectionR
     public function submissionCommandForUpdate(string $commandId): ?object
     {
         return DB::table('site_inspection_commands')->where('command_id', $commandId)->lockForUpdate()->first();
+    }
+
+    public function verifiedOutageCommandForUpdate(string $commandId): ?object
+    {
+        return DB::table('site_verified_outage_commands')->where('command_id', $commandId)->lockForUpdate()->first();
+    }
+
+    public function verifiedOutageForUpdate(string $outageId): ?object
+    {
+        return DB::table('site_verified_outages')->where('id', $outageId)->lockForUpdate()->first();
+    }
+
+    public function verifiedOutagesForContract(string $projectId, string $contractId, int $contractBusinessVersion): array
+    {
+        return DB::table('site_verified_outages')
+            ->where('project_id', $projectId)
+            ->where('contract_id', $contractId)
+            ->where('contract_business_version', $contractBusinessVersion)
+            ->orderBy('started_at')
+            ->orderBy('ended_at')
+            ->orderBy('id')
+            ->get()
+            ->all();
     }
 
     public function gradeCCommandForUpdate(string $commandId): ?object
@@ -167,6 +252,11 @@ final readonly class EloquentSiteInspectionRepository implements SiteInspectionR
         return DB::table('site_inspection_requests')->where('id', $inspectionId)->exists();
     }
 
+    public function nextInspectionNumberForContract(string $contractId): int
+    {
+        return ((int) DB::table('site_inspection_requests')->where('contract_id', $contractId)->max('inspection_number')) + 1;
+    }
+
     public function createInspection(array $inspection): void
     {
         DB::table('site_inspection_requests')->insert($inspection);
@@ -175,6 +265,16 @@ final readonly class EloquentSiteInspectionRepository implements SiteInspectionR
     public function createSubmissionCommand(array $receipt): void
     {
         DB::table('site_inspection_commands')->insert($receipt);
+    }
+
+    public function createVerifiedOutage(array $outage): void
+    {
+        DB::table('site_verified_outages')->insert($outage);
+    }
+
+    public function createVerifiedOutageCommand(array $receipt): void
+    {
+        DB::table('site_verified_outage_commands')->insert($receipt);
     }
 
     public function createGradeCDecision(array $decision): void
@@ -273,6 +373,27 @@ final readonly class EloquentSiteInspectionRepository implements SiteInspectionR
     public function createClaim(array $claim): void
     {
         DB::table('site_inspection_claims')->insert($claim);
+    }
+
+    public function createReassignment(array $reassignment): void
+    {
+        DB::table('site_inspection_reassignments')->insert($reassignment);
+    }
+
+    public function updateClaimAssignee(object $claim, string $accountId, string $companyId, string $appointmentId, int $nextVersion, Carbon $at): bool
+    {
+        return DB::table('site_inspection_claims')->where('id', $claim->id)->where('record_version', $claim->record_version)
+            ->update(['customer_account_id' => $accountId, 'consultant_company_id' => $companyId,
+                'execution_appointment_id' => $appointmentId, 'record_version' => $nextVersion,
+                'updated_at' => $at->toDateTimeString()]) === 1;
+    }
+
+    public function updateInspectionAssignment(object $inspection, Carbon $at): bool
+    {
+        return DB::table('site_inspection_requests')->where('id', $inspection->id)
+            ->whereIn('state', ['submitted', 'claimed'])->where('record_version', $inspection->record_version)
+            ->update(['state' => 'claimed', 'business_version' => ((int) $inspection->business_version) + 1,
+                'record_version' => ((int) $inspection->record_version) + 1, 'updated_at' => $at->toDateTimeString()]) === 1;
     }
 
     public function markClaimed(object $inspection, Carbon $at): bool

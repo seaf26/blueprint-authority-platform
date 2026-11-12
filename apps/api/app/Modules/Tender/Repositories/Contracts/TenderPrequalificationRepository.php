@@ -35,6 +35,12 @@ interface TenderPrequalificationRepository
     /** @return array<string,mixed>|null */
     public function commandForUpdate(string $commandId): ?array;
 
+    /** @return array<string,mixed>|null */
+    public function attemptForCommandForUpdate(string $commandId): ?array;
+
+    /** @return array<string,mixed>|null */
+    public function lateAttemptForCommandForUpdate(string $commandId): ?array;
+
     /** @return list<array<string,mixed>> */
     public function attemptsForRegistrationForUpdate(string $registrationId): array;
 
@@ -45,6 +51,12 @@ interface TenderPrequalificationRepository
     public function activeCriteriaStandardForUpdate(string $projectId, string $workFieldId, string $criteriaId, int $criteriaVersion): ?array;
 
     public function decisionExistsForAttempt(string $attemptId): bool;
+
+    /** @return array<string,mixed>|null */
+    public function decisionForCommandForUpdate(string $commandId): ?array;
+
+    /** @return array<string,mixed>|null */
+    public function evaluationEventForDecisionForUpdate(string $decisionId, string $eventId): ?array;
 
     /** @param array<string,mixed> $facts
      * @param  list<array<string,mixed>>  $pins

@@ -39,6 +39,7 @@
       "BA-F07 AC3",
       "BA-F08 AC1",
       "BA-F08 AC2",
+      "BA-F08 AC3",
       "BA-F08 AC4",
       "BA-F09 AC1",
       "BA-F09 AC2",
@@ -1365,6 +1366,82 @@
             }
           }
         ]
+      }
+    },
+    {
+      "eventId": "26000000-0000-0000-0000-000000000101",
+      "eventType": "workflow.transition.committed",
+      "schemaVersion": 2,
+      "producer": {
+        "name": "payments-closeout",
+        "version": "1.0.0"
+      },
+      "source": {
+        "recordType": "ipc-version",
+        "recordId": "23000000-0000-0000-0000-000000000001",
+        "businessVersion": 2
+      },
+      "scope": {
+        "projectId": "20000000-0000-0000-0000-000000000001",
+        "companyId": "00000000-0000-0000-0000-000000000001",
+        "contractId": "22000000-0000-0000-0000-000000000001"
+      },
+      "occurredAt": "2026-10-24T10:00:00+03:00",
+      "recordedAt": "2026-10-24T10:00:00+03:00",
+      "attribution": {
+        "actorId": "10000000-0000-0000-0000-000000000005",
+        "organisationId": "00000000-0000-0000-0000-000000000001",
+        "roleReference": "OwnerCeo"
+      },
+      "correlationId": "28000000-0000-0000-0000-000000000101",
+      "causationId": "28000000-0000-0000-0000-000000000101",
+      "payload": {
+        "kind": "workflow-transition",
+        "transition": "ipc.owner-dispute",
+        "result": {
+          "recordType": "ipc-version",
+          "recordId": "23000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "evidenceRefs": []
+      }
+    },
+    {
+      "eventId": "26000000-0000-0000-0000-000000000102",
+      "eventType": "workflow.transition.committed",
+      "schemaVersion": 2,
+      "producer": {
+        "name": "payments-closeout",
+        "version": "1.0.0"
+      },
+      "source": {
+        "recordType": "ipc-version",
+        "recordId": "23000000-0000-0000-0000-000000000001",
+        "businessVersion": 2
+      },
+      "scope": {
+        "projectId": "20000000-0000-0000-0000-000000000001",
+        "companyId": "00000000-0000-0000-0000-000000000001",
+        "contractId": "22000000-0000-0000-0000-000000000001"
+      },
+      "occurredAt": "2026-10-24T10:05:00+03:00",
+      "recordedAt": "2026-10-24T10:05:00+03:00",
+      "attribution": {
+        "actorId": "10000000-0000-0000-0000-000000000003",
+        "organisationId": "40000000-0000-0000-0000-000000000001",
+        "roleReference": "ResidentEngineer"
+      },
+      "correlationId": "28000000-0000-0000-0000-000000000102",
+      "causationId": "28000000-0000-0000-0000-000000000102",
+      "payload": {
+        "kind": "workflow-transition",
+        "transition": "ipc.owner-dispute.re-review",
+        "result": {
+          "recordType": "ipc-version",
+          "recordId": "23000000-0000-0000-0000-000000000001",
+          "businessVersion": 2
+        },
+        "evidenceRefs": []
       }
     }
   ],
@@ -5790,6 +5867,15 @@
         "expectedConcurrencyVersion": 4,
         "commandId": "28000000-0000-0000-0000-000000000090",
         "qsQuantity": 8,
+        "lineDecisions": [
+          {
+            "claimLineId": "27800000-0000-0000-0000-000000000001",
+            "certifiedQuantity": 8,
+            "measuredQuantity": 8.5,
+            "reductionReason": "Site measurement supports eight units.",
+            "evidenceFileVersionIds": []
+          }
+        ],
         "businessVersion": {
           "recordType": "ipc-version",
           "recordId": "23000000-0000-0000-0000-000000000001",

@@ -3,7 +3,7 @@ name: PL-10 shared contract and integration gates
 on:
   pull_request:
   push:
-    branches: ["feature/**", "bug/**"]
+    branches: ["dev", "feature/**", "bug/**"]
 
 permissions:
   contents: read
@@ -46,7 +46,23 @@ jobs:
       - run: composer run analyse
       - run: php artisan key:generate --force --no-interaction
       - run: php artisan passport:keys --force --no-interaction
-      - run: php artisan test
+      # These deterministic fixtures cover organization/project/grant scope,
+      # exact versions and record states, transactional outbox writes, and
+      # optimistic-concurrency paths. The MySQL service is required: SQLite is
+      # not evidence of MySQL transaction or locking behaviour. Keep this
+      # focused boundary group before the full suite for earlier failure signal.
+      - run: >-
+          php artisan test
+          tests/Feature/FoundationBootstrapTest.php
+          tests/Feature/Projects/ProjectReadRuntimeTest.php
+          tests/Feature/IdentityAccess/ScopedAccessTest.php
+          tests/Feature/ControlledEvidence/FileVersionMetadataRepositoryTest.php
+          tests/Feature/Design/DesignDrawingRegistrationTest.php
+          tests/Feature/Design/DesignTransmittalTest.php
+          tests/Feature/Tender/TenderPackagePublicationTest.php
+          tests/Feature/Tender/TenderOpeningConfigurationTest.php
+          tests/Feature/Tender/TenderAddendumBidRevisionTest.php
+          tests/Feature/Payments/CertifyIpcQuantityTest.php
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
@@ -58,19 +74,7 @@ jobs:
           QUEUE_CONNECTION: redis
           REDIS_HOST: 127.0.0.1
           REDIS_PORT: 6379
-      # These deterministic fixtures cover organization/project/grant scope,
-      # exact versions and record states, transactional outbox writes, and
-      # optimistic-concurrency paths. The MySQL service is required: SQLite is
-      # not evidence of MySQL transaction or locking behaviour.
-      - run: >-
-          php artisan test
-          tests/Feature/FoundationBootstrapTest.php
-          tests/Feature/Projects/ProjectReadRuntimeTest.php
-          tests/Feature/IdentityAccess/ScopedAccessTest.php
-          tests/Feature/ControlledEvidence/FileVersionMetadataRepositoryTest.php
-          tests/Feature/Design/DesignDrawingRegistrationTest.php
-          tests/Feature/Design/DesignTransmittalTest.php
-          tests/Feature/Tender/TenderPackagePublicationTest.php
+      - run: php artisan test
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
@@ -94,7 +98,7 @@ jobs:
           cache-dependency-path: contracts/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --prefix contracts
       - run: npm audit --audit-level=moderate --prefix contracts
-      - run: node --test contracts/scripts/validate-contracts.test.mjs contracts/scripts/validate-ci-gates.test.mjs contracts/scripts/validate-phase-integration.test.mjs contracts/scripts/validate-audit-event.test.mjs
+      - run: node --test contracts/scripts/validate-contracts.test.mjs contracts/scripts/validate-ci-gates.test.mjs contracts/scripts/validate-phase-integration.test.mjs contracts/scripts/validate-audit-event.test.mjs contracts/scripts/validate-web-phase-adapters.test.mjs
       - run: node contracts/scripts/validate-contracts.mjs
       - run: npm run lint:openapi --prefix contracts
 

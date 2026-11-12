@@ -46,6 +46,25 @@ final readonly class EloquentDesignTransmittalRepository implements DesignTransm
         return DesignTransmittal::query()->whereKey($transmittalId)->where('project_id', $projectId)->first();
     }
 
+    public function findAssignedReceivedForReviewer(string $projectId, string $transmittalId, string $reviewerAccountId): ?DesignTransmittal
+    {
+        return DesignTransmittal::query()
+            ->whereKey($transmittalId)
+            ->where('project_id', $projectId)
+            ->where('status', 'sent')
+            ->whereExists(static function ($query) use ($reviewerAccountId): void {
+                $query->selectRaw('1')
+                    ->from('design_transmittal_receipts as receipts')
+                    ->join('design_transmittal_review_assignments as assignments', 'assignments.transmittal_id', '=', 'receipts.transmittal_id')
+                    ->whereColumn('receipts.transmittal_id', 'design_transmittals.id')
+                    ->whereColumn('receipts.owner_company_id', 'design_transmittals.recipient_company_id')
+                    ->whereColumn('receipts.source_business_version', 'design_transmittals.business_revision')
+                    ->where('receipts.status', 'under-review')
+                    ->where('assignments.reviewer_customer_account_id', $reviewerAccountId);
+            })
+            ->first();
+    }
+
     public function findForProjectForUpdate(string $projectId, string $transmittalId): ?DesignTransmittal
     {
         return DesignTransmittal::query()->whereKey($transmittalId)->where('project_id', $projectId)->lockForUpdate()->first();
@@ -134,6 +153,21 @@ final readonly class EloquentDesignTransmittalRepository implements DesignTransm
         return DB::table('design_transmittal_receipts')->where('transmittal_id', $transmittalId)->exists();
     }
 
+    public function reviewSlaDurationSecondsForProjectForUpdate(string $projectId): ?int
+    {
+        $duration = DB::table('design_project_transmittal_review_slas')
+            ->where('project_id', $projectId)
+            ->lockForUpdate()
+            ->value('review_duration_seconds');
+
+        return $duration === null || (int) $duration < 1 ? null : (int) $duration;
+    }
+
+    public function lockProjectForUpdate(string $projectId): bool
+    {
+        return DB::table('projects')->where('id', $projectId)->lockForUpdate()->first(['id']) !== null;
+    }
+
     public function receiptInbox(string $projectId): array
     {
         return DB::table('design_transmittals as transmittals')
@@ -208,6 +242,8 @@ final readonly class EloquentDesignTransmittalRepository implements DesignTransm
                 'receipts.id as receipt_id',
                 'receipts.status',
                 'receipts.received_at',
+                'receipts.review_sla_duration_seconds',
+                'receipts.review_due_at',
                 'receipts.source_business_version',
             ])
             ->map(static function (object $row): array {
@@ -228,6 +264,8 @@ final readonly class EloquentDesignTransmittalRepository implements DesignTransm
                     'status' => $row->status,
                     'sentAt' => $row->sent_at,
                     'receivedAt' => $row->received_at,
+                    'reviewSlaDurationSeconds' => $row->review_sla_duration_seconds === null ? null : (int) $row->review_sla_duration_seconds,
+                    'reviewDueAt' => $row->review_due_at,
                     'sourceBusinessVersion' => (int) $row->source_business_version,
                     'coverLetterFileVersionId' => $row->cover_letter_file_version_id,
                     'includedRevisions' => $revisions,
@@ -375,6 +413,21 @@ final readonly class EloquentDesignTransmittalRepository implements DesignTransm
         return $notificationId === null
             ? ['event_id' => $eventId]
             : ['event_id' => $eventId, 'notification_event_id' => $notificationId];
+    }
+
+    public function recordEvidenceDeliveryAudit(array $audit): void
+    {
+        DB::table('design_audits')->insert([
+            'id' => $audit['id'],
+            'action' => $audit['action'],
+            'actor_customer_account_id' => $audit['actor_customer_account_id'],
+            'company_id' => $audit['company_id'],
+            'project_id' => $audit['project_id'],
+            'record_id' => $audit['record_id'],
+            'metadata' => json_encode($audit['metadata'], JSON_THROW_ON_ERROR),
+            'occurred_at' => $audit['occurred_at'],
+            'created_at' => $audit['occurred_at'],
+        ]);
     }
 
     /** @return array<string, mixed> */

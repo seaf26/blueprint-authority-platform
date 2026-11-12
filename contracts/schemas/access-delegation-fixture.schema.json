@@ -28,6 +28,7 @@
     "executionAppointments",
     "designSource",
     "apiCases",
+    "proposedApiCases",
     "committedReceipts",
     "actorEntitlements",
     "organisationNominations"
@@ -617,14 +618,12 @@
     },
     "apiCases": {
       "type": "array",
-      "minItems": 9,
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": [
           "id",
           "operationId",
-          "sourceCommandId",
           "request",
           "response"
         ],
@@ -633,9 +632,6 @@
             "type": "string"
           },
           "operationId": {
-            "type": "string"
-          },
-          "sourceCommandId": {
             "type": "string"
           },
           "request": {
@@ -753,6 +749,63 @@
               "verified",
               "withdrawn"
             ]
+          }
+        }
+      }
+    },
+    "proposedApiCases": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "operationId",
+          "sourceCommandId",
+          "request",
+          "response"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "operationId": {
+            "type": "string"
+          },
+          "sourceCommandId": {
+            "type": "string"
+          },
+          "request": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "object"
+              },
+              "body": {
+                "type": "object"
+              }
+            }
+          },
+          "response": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "body"
+            ],
+            "properties": {
+              "status": {
+                "type": "integer"
+              },
+              "body": {
+                "type": "object"
+              }
+            }
           }
         }
       }

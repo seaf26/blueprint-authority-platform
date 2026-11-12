@@ -33,7 +33,7 @@ final class AcknowledgeTenderAddendumController extends Controller
         return match ($outcome['status']) {
             'acknowledged' => response()->json(['data' => $outcome['record']], 202),
             'replayed' => response()->json(['data' => $outcome['record']]),
-            'retry-conflict' => $this->error('COMMAND_ID_REUSED', 'The idempotency key was already used with different input.', 409),
+            'retry-conflict' => $this->error('COMMAND_ID_REUSED', 'The command conflicts with its stored acknowledgement receipt or source history.', 409),
             'stale' => $this->error('VERSION_CONFLICT', 'The Tender or addendum version has changed; refresh before acknowledging.', 409),
             'window-closed' => $this->error('TENDER_WINDOW_CLOSED', 'Acknowledgements can only be made before the bid deadline.', 422),
             'already-acknowledged' => $this->error('ALREADY_ACKNOWLEDGED', 'This company already acknowledged this addendum.', 409),

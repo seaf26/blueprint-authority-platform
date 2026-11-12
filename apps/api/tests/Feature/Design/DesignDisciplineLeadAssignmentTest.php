@@ -13,6 +13,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\UploadedFile;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
 
@@ -37,6 +39,8 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
 
     private const REPLACEMENT_LEAD_ACCOUNT_ID = '62000000-0000-0000-0000-000000000003';
 
+    private const REMAPPED_DIRECTOR_ACCOUNT_ID = '62000000-0000-0000-0000-000000000004';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -45,6 +49,7 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
         mkdir($this->passportTestKeyPath, 0700, true);
         Passport::loadKeysFrom($this->passportTestKeyPath);
         Artisan::call('passport:keys');
+        Storage::fake('local');
         $this->createProjectAndAccounts();
     }
 
@@ -180,6 +185,289 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
             ->assertJsonPath('data.disciplines.4.discipline', 'civil');
     }
 
+    public function test_project_director_can_version_and_clear_the_optional_architectural_concept_gate(): void
+    {
+        $director = $this->createGrant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.discipline.configure', 'design.workspace.read']);
+        $this->createAppointment();
+        Passport::actingAs($director);
+
+        $url = '/api/v1/projects/'.self::PROJECT_ID.'/design/concept-gate';
+        $this->getJson($url)->assertOk()
+            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertJsonPath('data.project_id', self::PROJECT_ID)
+            ->assertJsonPath('data.enabled', null)
+            ->assertJsonPath('data.state', 'unset')
+            ->assertJsonPath('data.settings_version', null);
+
+        $enable = [
+            'enabled' => true,
+            'expected_settings_version' => 0,
+            'command_id' => 'a2000000-0000-0000-0000-000000000020',
+        ];
+        $created = $this->postJson($url, $enable)->assertCreated()
+            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertJsonPath('data.enabled', true)
+            ->assertJsonPath('data.state', 'enabled')
+            ->assertJsonPath('data.settings_version', 1)
+            ->assertJsonPath('data.replayed', false);
+
+        $this->postJson($url, $enable)->assertOk()
+            ->assertJsonPath('data.enabled', true)
+            ->assertJsonPath('data.settings_version', 1)
+            ->assertJsonPath('data.replayed', true);
+        $this->assertDatabaseCount('design_audits', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+        $conceptEvent = json_decode((string) DB::table('outbox_messages')
+            ->where('aggregate_type', 'design.project-concept-gate')
+            ->value('payload'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('design', $conceptEvent['producer']['name']);
+
+        $this->postJson($url, [
+            'enabled' => false,
+            'expected_settings_version' => 1,
+            'command_id' => 'a2000000-0000-0000-0000-000000000021',
+        ])->assertOk()
+            ->assertJsonPath('data.state', 'disabled')
+            ->assertJsonPath('data.settings_version', 2);
+
+        $this->postJson($url, [
+            'enabled' => null,
+            'expected_settings_version' => 2,
+            'command_id' => 'a2000000-0000-0000-0000-000000000022',
+        ])->assertOk()
+            ->assertJsonPath('data.enabled', null)
+            ->assertJsonPath('data.state', 'unset')
+            ->assertJsonPath('data.settings_version', 3);
+
+        $this->assertDatabaseHas('design_project_concept_gates', [
+            'project_id' => self::PROJECT_ID,
+            'enabled' => null,
+            'settings_version' => 3,
+            'business_revision' => 3,
+        ]);
+        $this->assertDatabaseCount('design_audits', 3);
+        $this->assertDatabaseCount('outbox_messages', 3);
+        self::assertNotNull($created->json('data.command_id'));
+    }
+
+    public function test_concept_history_reports_only_currently_granted_actions_and_an_empty_private_history(): void
+    {
+        $reviewer = $this->createGrant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', [
+            'design.workspace.read', 'design.concept.submit', 'design.concept.approve',
+        ]);
+        $this->createAppointment();
+        Passport::actingAs($reviewer);
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts')
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertJsonPath('data.project_id', self::PROJECT_ID)
+            ->assertJsonPath('data.items', [])
+            ->assertJsonPath('data.capabilities.can_submit', true)
+            ->assertJsonPath('data.capabilities.can_decide', true);
+
+        $grant = ScopedAccessGrant::query()->where('customer_account_id', self::DIRECTOR_ACCOUNT_ID)->firstOrFail();
+        $grant->update(['permission_ids' => ['design.workspace.read']]);
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts')
+            ->assertOk()
+            ->assertJsonPath('data.capabilities.can_submit', false)
+            ->assertJsonPath('data.capabilities.can_decide', false);
+    }
+
+    public function test_concept_submission_replay_and_exact_version_decision_preserve_history(): void
+    {
+        $reviewer = $this->createGrant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', [
+            'design.workspace.read', 'design.concept.submit', 'design.concept.approve',
+        ]);
+        $this->createAppointment();
+        Passport::actingAs($reviewer);
+        $commandId = 'a2000000-0000-0000-0000-000000000040';
+        $upload = static fn () => UploadedFile::fake()->createWithContent('architectural-concept.pdf', '%PDF synthetic concept bytes');
+
+        $created = $this->post('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts', [
+            'command_id' => $commandId,
+            'file' => $upload(),
+        ])->assertCreated()->assertJsonPath('data.state', 'pending-review');
+        $submissionId = $created->json('data.id');
+        $fileVersionId = $created->json('data.file_version_id');
+
+        $preview = $this->get('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts/'.$submissionId.'/files/'.$fileVersionId.'/content')
+            ->assertOk()->assertStreamed()->assertHeader('X-Content-Type-Options', 'nosniff');
+        self::assertSame('%PDF synthetic concept bytes', $preview->streamedContent());
+        self::assertStringContainsString('private', (string) $preview->headers->get('Cache-Control'));
+        self::assertStringContainsString('no-store', (string) $preview->headers->get('Cache-Control'));
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts/'.$submissionId.'/files/a2000000-0000-0000-0000-000000000099/content')
+            ->assertNotFound();
+
+        $this->post('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts', [
+            'command_id' => $commandId,
+            'file' => $upload(),
+        ])->assertOk()->assertJsonPath('data.id', $submissionId)->assertJsonPath('data.file_version_id', $fileVersionId);
+
+        $decision = [
+            'command_id' => 'a2000000-0000-0000-0000-000000000041',
+            'business_version' => 1,
+            'file_version_id' => $fileVersionId,
+            'decision' => 'approved',
+        ];
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts/'.$submissionId.'/decisions', $decision)
+            ->assertCreated()->assertJsonPath('data.state', 'approved')
+            ->assertJsonPath('data.decision.file_version_id', $fileVersionId);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts/'.$submissionId.'/decisions', $decision)
+            ->assertOk()->assertJsonPath('data.state', 'approved')
+            ->assertJsonPath('data.decision.file_version_id', $fileVersionId);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts/'.$submissionId.'/decisions', [
+            ...$decision,
+            'decision' => 'revise',
+        ])->assertStatus(409);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts')
+            ->assertOk()->assertJsonPath('data.items.0.id', $submissionId)
+            ->assertJsonPath('data.items.0.state', 'approved')
+            ->assertJsonPath('data.items.0.decision.decision', 'approved');
+        $this->assertDatabaseCount('design_concept_submissions', 1);
+        $this->assertDatabaseCount('design_concept_decisions', 1);
+        $this->assertDatabaseCount('design_audits', 2);
+        $this->assertDatabaseCount('outbox_messages', 2);
+        ScopedAccessGrant::query()
+            ->where('customer_account_id', self::DIRECTOR_ACCOUNT_ID)
+            ->where('role_id', 'consultant-project-director')
+            ->where('status', 'active')
+            ->firstOrFail()
+            ->forceFill(['status' => 'revoked', 'revoked_at' => now()])
+            ->save();
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts/'.$submissionId.'/decisions', $decision)
+            ->assertNotFound();
+        $this->assertDatabaseCount('design_concept_decisions', 1);
+        $this->assertDatabaseCount('design_audits', 2);
+        $this->assertDatabaseCount('outbox_messages', 2);
+    }
+
+    public function test_project_director_can_configure_clear_and_replay_the_advisory_drawing_prefix(): void
+    {
+        $director = $this->createGrant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.discipline.configure', 'design.workspace.read']);
+        $this->createAppointment();
+        Passport::actingAs($director);
+
+        $url = '/api/v1/projects/'.self::PROJECT_ID.'/design/drawing-prefix';
+        $this->getJson($url)->assertOk()
+            ->assertHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->assertJsonPath('data.prefix', null)
+            ->assertJsonPath('data.state', 'unset');
+
+        $configure = [
+            'prefix' => 'BLD-',
+            'expected_settings_version' => 0,
+            'command_id' => 'a2000000-0000-0000-0000-000000000031',
+        ];
+        $this->postJson($url, $configure)->assertCreated()
+            ->assertJsonPath('data.prefix', 'BLD-')
+            ->assertJsonPath('data.state', 'configured')
+            ->assertJsonPath('data.settings_version', 1)
+            ->assertJsonPath('data.replayed', false);
+        $this->postJson($url, $configure)->assertOk()
+            ->assertJsonPath('data.prefix', 'BLD-')
+            ->assertJsonPath('data.replayed', true);
+        $this->postJson($url, [
+            'prefix' => null,
+            'expected_settings_version' => 1,
+            'command_id' => 'a2000000-0000-0000-0000-000000000032',
+        ])->assertOk()
+            ->assertJsonPath('data.prefix', null)
+            ->assertJsonPath('data.state', 'unset')
+            ->assertJsonPath('data.settings_version', 2);
+
+        $this->assertDatabaseHas('design_project_drawing_prefixes', [
+            'project_id' => self::PROJECT_ID,
+            'prefix' => null,
+            'settings_version' => 2,
+            'business_revision' => 2,
+        ]);
+        $this->assertDatabaseCount('design_audits', 2);
+        $this->assertDatabaseCount('outbox_messages', 2);
+    }
+
+    public function test_drawing_prefix_configuration_rejects_stale_versions_and_non_director_authority(): void
+    {
+        $director = $this->createGrant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.discipline.configure']);
+        $engineer = $this->createGrant(self::LEAD_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.discipline.configure']);
+        $this->createAppointment();
+        $url = '/api/v1/projects/'.self::PROJECT_ID.'/design/drawing-prefix';
+
+        Passport::actingAs($director);
+        $this->postJson($url, [
+            'prefix' => 'BLD-',
+            'expected_settings_version' => 1,
+            'command_id' => 'a2000000-0000-0000-0000-000000000033',
+        ])->assertConflict()->assertJsonPath('error.code', 'VERSION_CONFLICT');
+
+        Passport::actingAs($engineer);
+        $this->postJson($url, [
+            'prefix' => 'BLD-',
+            'expected_settings_version' => 0,
+            'command_id' => 'a2000000-0000-0000-0000-000000000034',
+        ])->assertNotFound();
+
+        $this->assertDatabaseCount('design_project_drawing_prefixes', 0);
+        $this->assertDatabaseCount('design_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_concept_gate_configuration_rejects_stale_versions_and_wrong_current_authority(): void
+    {
+        $director = $this->createGrant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.discipline.configure']);
+        $engineer = $this->createGrant(self::LEAD_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.discipline.configure']);
+        $this->createAppointment();
+        $url = '/api/v1/projects/'.self::PROJECT_ID.'/design/concept-gate';
+
+        Passport::actingAs($director);
+        $this->postJson($url, [
+            'enabled' => false,
+            'expected_settings_version' => 1,
+            'command_id' => 'a2000000-0000-0000-0000-000000000023',
+        ])->assertConflict()->assertJsonPath('error.code', 'VERSION_CONFLICT');
+
+        $this->postJson($url, [
+            'enabled' => 'true',
+            'expected_settings_version' => 0,
+            'command_id' => 'a2000000-0000-0000-0000-000000000024',
+        ])->assertUnprocessable()->assertHeader('Cache-Control', 'private, no-store, max-age=0');
+
+        $this->postJson($url, [
+            'enabled' => 1,
+            'expected_settings_version' => 0,
+            'command_id' => 'a2000000-0000-0000-0000-000000000026',
+        ])->assertUnprocessable();
+
+        $this->postJson($url, [
+            'enabled' => 0,
+            'expected_settings_version' => 0,
+            'command_id' => 'a2000000-0000-0000-0000-000000000027',
+        ])->assertUnprocessable();
+
+        $this->postJson($url, [
+            'enabled' => '1',
+            'expected_settings_version' => 0,
+            'command_id' => 'a2000000-0000-0000-0000-000000000028',
+        ])->assertUnprocessable();
+
+        $this->postJson($url, [
+            'expected_settings_version' => 0,
+            'command_id' => 'a2000000-0000-0000-0000-000000000029',
+        ])->assertUnprocessable()->assertHeader('Cache-Control', 'private, no-store, max-age=0');
+
+        Passport::actingAs($engineer);
+        $this->postJson($url, [
+            'enabled' => true,
+            'expected_settings_version' => 0,
+            'command_id' => 'a2000000-0000-0000-0000-000000000025',
+        ])->assertNotFound();
+
+        $this->assertDatabaseCount('design_project_concept_gates', 0);
+        $this->assertDatabaseCount('design_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
     public function test_stale_register_version_cannot_replace_a_lead(): void
     {
         $director = $this->createGrant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.discipline.configure']);
@@ -229,6 +517,110 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
             'discipline' => 'architectural',
             'status' => 'active',
         ]);
+    }
+
+    public function test_current_director_policy_is_rechecked_before_idempotent_receipt_replay(): void
+    {
+        $director = $this->createGrant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.discipline.configure']);
+        $this->createGrant(self::DIRECTOR_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.discipline.configure']);
+        $this->createGrant(self::LEAD_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.drawing.register']);
+        $this->createAppointment();
+        Passport::actingAs($director);
+
+        $payload = [
+            'lead_customer_account_id' => self::LEAD_ACCOUNT_ID,
+            'command_id' => 'a2000000-0000-0000-0000-000000000010',
+            'expected_record_version' => 0,
+        ];
+        $this->putJson('/api/v1/projects/'.self::PROJECT_ID.'/design/disciplines/architectural/lead', $payload)->assertCreated();
+
+        $validGrantId = ScopedAccessGrant::query()
+            ->where('customer_account_id', self::DIRECTOR_ACCOUNT_ID)
+            ->where('role_id', 'consultant-project-director')
+            ->value('id');
+        $revokeAfterLeadPrecheck = true;
+        DB::listen(function ($query) use (&$revokeAfterLeadPrecheck, $validGrantId): void {
+            if (! $revokeAfterLeadPrecheck || ! str_contains($query->sql, 'scoped_access_grants')
+                || ! in_array(self::LEAD_ACCOUNT_ID, $query->bindings, true)) {
+                return;
+            }
+
+            $revokeAfterLeadPrecheck = false;
+            DB::table('scoped_access_grants')->where('id', $validGrantId)->update([
+                'status' => 'revoked',
+                'revoked_at' => now(),
+            ]);
+        });
+
+        $this->putJson('/api/v1/projects/'.self::PROJECT_ID.'/design/disciplines/architectural/lead', $payload)
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'PROJECT_NOT_FOUND');
+
+        $this->assertDatabaseCount('design_discipline_lead_commands', 1);
+        $this->assertDatabaseCount('design_audits', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+    }
+
+    public function test_lead_assignment_denies_if_login_identity_changes_between_precheck_and_transaction(): void
+    {
+        $director = $this->createGrant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.discipline.configure']);
+        $this->createGrant(self::LEAD_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.drawing.register']);
+        $leadGrant = ScopedAccessGrant::query()->where('customer_account_id', self::LEAD_ACCOUNT_ID)->firstOrFail();
+        $this->createAppointment();
+
+        CustomerAccount::query()->create([
+            'id' => self::REMAPPED_DIRECTOR_ACCOUNT_ID,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic Remapped Project Director',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        ScopedAccessGrant::query()->create([
+            'id' => '83000000-0000-0000-0000-000000000010',
+            'customer_account_id' => self::REMAPPED_DIRECTOR_ACCOUNT_ID,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'role_id' => 'consultant-project-director',
+            'permission_ids' => ['design.discipline.configure'],
+            'context' => [],
+            'restrictions' => ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'project',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => null,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::DIRECTOR_ACCOUNT_ID,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+
+        $identityRemapped = false;
+        ScopedAccessGrant::retrieved(function (ScopedAccessGrant $grant) use ($leadGrant, $director, &$identityRemapped): void {
+            if ($grant->id !== $leadGrant->id || $identityRemapped) {
+                return;
+            }
+
+            DB::table('customer_account_login_identities')->where('user_id', $director->id)->update([
+                'customer_account_id' => self::REMAPPED_DIRECTOR_ACCOUNT_ID,
+            ]);
+            $identityRemapped = true;
+        });
+        Passport::actingAs($director);
+
+        $this->putJson('/api/v1/projects/'.self::PROJECT_ID.'/design/disciplines/architectural/lead', [
+            'lead_customer_account_id' => self::LEAD_ACCOUNT_ID,
+            'command_id' => 'a2000000-0000-0000-0000-000000000030',
+            'expected_record_version' => 0,
+        ])->assertNotFound()->assertJsonPath('error.code', 'PROJECT_NOT_FOUND');
+
+        self::assertTrue($identityRemapped);
+        $this->assertDatabaseCount('design_project_disciplines', 0);
+        $this->assertDatabaseCount('design_discipline_lead_commands', 0);
+        $this->assertDatabaseCount('design_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
     }
 
     public function test_frozen_discipline_cannot_be_reconfigured(): void

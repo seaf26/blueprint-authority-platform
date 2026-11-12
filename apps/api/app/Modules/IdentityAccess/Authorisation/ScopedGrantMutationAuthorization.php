@@ -4,7 +4,7 @@ namespace App\Modules\IdentityAccess\Authorisation;
 
 use Carbon\CarbonInterface;
 
-/** The source delegation that authorized one committed grant mutation. */
+/** @param list<string> $permissionIds The exact issue allowlist in the source delegation. */
 final readonly class ScopedGrantMutationAuthorization
 {
     public function __construct(
@@ -14,5 +14,6 @@ final readonly class ScopedGrantMutationAuthorization
         public string $actorRoleReference,
         public CarbonInterface $effectiveFrom,
         public CarbonInterface $effectiveUntil,
+        public array $permissionIds = [],
     ) {}
 }

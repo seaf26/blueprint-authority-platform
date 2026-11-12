@@ -24,6 +24,7 @@ final readonly class ReadIpcClaimOptions
         private SiteContractSourceReader $contracts,
         private SiteAcceptedQuantityForPaymentReader $siteQuantities,
         private IpcClaimRepository $claims,
+        private VerifyIpcClaimLines $verification,
     ) {}
 
     /** @return array{status:string,items?:list<array<string,mixed>>} */
@@ -55,7 +56,7 @@ final readonly class ReadIpcClaimOptions
 
         $items = [];
         foreach ($this->siteQuantities->listAcceptedQuantities($contract->id, $contract->businessVersion) as $source) {
-            if (! in_array($source->grade, ['A', 'B'], true) || $source->projectId !== $contract->projectId || $source->contractBusinessVersion !== $contract->businessVersion) {
+            if (! $this->verification->isCurrentEligibleSource($contract, $source)) {
                 continue;
             }
             $workItem = $this->contracts->workItemForSite($contract->id, $source->contractWorkItemId, $contract->businessVersion);

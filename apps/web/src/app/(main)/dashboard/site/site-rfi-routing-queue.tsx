@@ -7,6 +7,8 @@ import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
+import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDateTime } from "@/lib/i18n/project-date";
 
 type Rfi = {
   id: string;
@@ -20,9 +22,10 @@ type Account = { id: string; label: string };
 type Inbox = { status: string; items?: Rfi[]; assignableAccounts?: Account[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function SiteRfiRoutingQueue() {
+export function SiteRfiRoutingQueue({ locale, timeZone }: { locale: DashboardLocale; timeZone: string }) {
   const search = useSearchParams();
   const contractId = search.get("contractId");
+  const copy = dashboardMessages[locale].siteInspection.rfiRouting;
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "hidden">("loading");
   const [items, setItems] = useState<Rfi[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -93,16 +96,16 @@ export function SiteRfiRoutingQueue() {
           delete next[rfi.id];
           return next;
         });
-        setMessage("Question routed to the selected engineer.");
+        setMessage(copy.messages.routed);
         await refresh(contractId);
       } else if (response.status === 409) {
-        setMessage("This question changed or was already routed. Refresh the inbox before assigning again.");
+        setMessage(copy.messages.conflict);
         await refresh(contractId);
       } else {
-        setMessage("The assignment was not confirmed. Keep this inbox open and retry with the same selection.");
+        setMessage(copy.messages.assignmentUnconfirmed);
       }
     } catch {
-      setMessage("The connection was interrupted. Keep this inbox open and retry with the same selection.");
+      setMessage(copy.messages.interrupted);
     } finally {
       setBusy("");
     }
@@ -110,59 +113,62 @@ export function SiteRfiRoutingQueue() {
 
   if (state === "hidden") return null;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Questions to route</CardTitle>
-        <CardDescription>
-          Assign each submitted question to an eligible Consultant Site Engineer on this Contract.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {state === "loading" ? <p role="status">Loading submitted questions…</p> : null}
-        {state === "unavailable" ? (
-          <p role="status">The RFI routing inbox is temporarily unavailable. Refresh to try again.</p>
-        ) : null}
-        {state === "ready" && items.length === 0 ? (
-          <p role="status">No submitted questions are waiting to be routed.</p>
-        ) : null}
-        {items.map((item) => (
-          <article key={item.id} id={`site-rfi-routing-${item.id}`} className="rounded-md border p-4">
-            <h3 className="font-medium">{item.subject}</h3>
-            <p className="text-muted-foreground mt-2 text-sm whitespace-pre-wrap">{item.question}</p>
-            <p className="text-muted-foreground mt-2 text-xs">
-              Submitted {new Date(item.submittedAt).toLocaleString()} · {item.attachmentCount} supporting file(s)
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+      <Card>
+        <CardHeader>
+          <CardTitle>{copy.title}</CardTitle>
+          <CardDescription>{copy.description}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {state === "loading" ? <p role="status">{copy.loading}</p> : null}
+          {state === "unavailable" ? <p role="status">{copy.unavailable}</p> : null}
+          {state === "ready" && items.length === 0 ? <p role="status">{copy.empty}</p> : null}
+          {items.map((item) => (
+            <article key={item.id} id={`site-rfi-routing-${item.id}`} className="rounded-md border p-4">
+              <h3 className="font-medium">{item.subject}</h3>
+              <p dir="auto" className="text-muted-foreground mt-2 text-sm whitespace-pre-wrap">{item.question}</p>
+              <div className="text-muted-foreground mt-2 flex flex-wrap gap-x-2 text-xs">
+                <span>
+                  {interpolate(copy.submittedAt, {
+                    date: formatProjectDateTime(item.submittedAt, locale, timeZone),
+                  })}
+                </span>
+                <span>
+                  {interpolate(copy.attachments, { count: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(item.attachmentCount) })}
+                </span>
+              </div>
+              <div className="mt-3 flex flex-wrap items-end gap-3">
+                <label htmlFor={`site-rfi-assignee-${item.id}`} className="flex min-w-60 flex-col gap-2 text-sm">
+                  {copy.assignTo}
+                  <NativeSelect
+                    id={`site-rfi-assignee-${item.id}`}
+                    value={selected[item.id] ?? ""}
+                    disabled={busy === item.id || accounts.length === 0}
+                    onChange={(event) => setSelected((previous) => ({ ...previous, [item.id]: event.target.value }))}
+                  >
+                    {accounts.map((account) => (
+                      <option key={account.id} value={account.id}>
+                        {account.label}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </label>
+                <Button type="button" disabled={busy === item.id || !selected[item.id]} onClick={() => void assign(item)}>
+                  {busy === item.id ? copy.routing : copy.routeQuestion}
+                </Button>
+              </div>
+            </article>
+          ))}
+          {state === "ready" && accounts.length === 0 && items.length > 0 ? (
+            <p role="status">{copy.noEligibleEngineer}</p>
+          ) : null}
+          {message ? (
+            <p role="status" aria-live="polite">
+              {message}
             </p>
-            <div className="mt-3 flex flex-wrap items-end gap-3">
-              <label htmlFor={`site-rfi-assignee-${item.id}`} className="flex min-w-60 flex-col gap-2 text-sm">
-                Assign to
-                <NativeSelect
-                  id={`site-rfi-assignee-${item.id}`}
-                  value={selected[item.id] ?? ""}
-                  disabled={busy === item.id || accounts.length === 0}
-                  onChange={(event) => setSelected((previous) => ({ ...previous, [item.id]: event.target.value }))}
-                >
-                  {accounts.map((account) => (
-                    <option key={account.id} value={account.id}>
-                      {account.label}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </label>
-              <Button type="button" disabled={busy === item.id || !selected[item.id]} onClick={() => void assign(item)}>
-                {busy === item.id ? "Routing…" : "Route question"}
-              </Button>
-            </div>
-          </article>
-        ))}
-        {state === "ready" && accounts.length === 0 && items.length > 0 ? (
-          <p role="status">No currently eligible Consultant engineer is available for assignment.</p>
-        ) : null}
-        {message ? (
-          <p role="status" aria-live="polite">
-            {message}
-          </p>
-        ) : null}
-      </CardContent>
-    </Card>
+          ) : null}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

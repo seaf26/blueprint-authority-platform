@@ -45,7 +45,12 @@ final readonly class SubmitSiteRfi
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($account, $input): array {
+        return DB::transaction(function () use ($user, $account, $input): array {
+            $currentAccount = $this->authority->customerAccountFor($user);
+            if ($currentAccount === null || $currentAccount->id !== $account->id || $currentAccount->company_id !== $account->company_id) {
+                return ['status' => 'denied'];
+            }
+
             $contract = $this->contracts->contractForSiteForUpdate($input['contract_id']);
             if (! $this->siteIsAvailable($contract) || $contract->awardedCompanyId !== $account->company_id) {
                 return ['status' => 'inaccessible'];
@@ -55,15 +60,26 @@ final readonly class SubmitSiteRfi
             }
 
             $fingerprint = $this->fingerprint($account->id, $input);
+            $existing = $this->rfis->rfiForUpdate($input['rfi_id']);
             $prior = $this->rfis->commandForUpdate($input['command_id']);
             if ($prior !== null) {
-                if ($prior->actor_customer_account_id !== $account->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                if ($prior->actor_customer_account_id !== $account->id
+                    || $prior->rfi_id !== $input['rfi_id']
+                    || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                    return ['status' => 'retry-conflict'];
+                }
+                if ($existing === null || $existing->project_id !== $contract->projectId
+                    || $existing->contract_id !== $contract->id
+                    || (int) $existing->contract_business_version !== $contract->businessVersion
+                    || $existing->submitted_by_customer_account_id !== $account->id
+                    || $existing->submitted_by_company_id !== $account->company_id
+                    || (int) $existing->business_version !== 1) {
                     return ['status' => 'retry-conflict'];
                 }
 
                 return ['status' => 'replayed', 'result' => $this->historicalResult($prior->result)];
             }
-            if ($this->rfis->rfiForUpdate($input['rfi_id']) !== null
+            if ($existing !== null
                 || ! $this->drawingsAreExact($input['drawing_refs'], $contract)
                 || ($attachments = $this->attachmentsAreExact($input['attachment_file_version_ids'], $contract, $account->id, $account->company_id, $input['rfi_id'])) === null) {
                 return ['status' => 'source-changed'];

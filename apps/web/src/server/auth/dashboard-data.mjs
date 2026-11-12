@@ -1,10 +1,19 @@
+import { parseSiteNotificationInbox } from "../../lib/site-notification-inbox.mjs";
+
 const TOKEN_EXPIRY_SKEW_MS = 30_000;
+const CONTRACT_STATES = ["Draft", "Active"];
+const CONTRACT_PROGRAMME_STATUSES = ["PendingApproval", "BaselineLocked"];
+const CONTRACT_SITE_ACTIVATIONS = ["Locked", "Available"];
 
 function accessTokenIsFresh(session, now) {
   if (typeof session?.access_token !== "string" || session.access_token.length === 0) return false;
   if (typeof session.access_token_expires_at !== "string") return false;
   const expiresAt = Date.parse(session.access_token_expires_at);
   return Number.isFinite(expiresAt) && expiresAt > now + TOKEN_EXPIRY_SKEW_MS;
+}
+
+function isUniqueUuidList(value, maximum = 20) {
+  return Array.isArray(value) && value.length <= maximum && value.every((id) => typeof id === "string" && UUID_PATTERN.test(id)) && new Set(value).size === value.length;
 }
 
 async function currentCredentials(handle, dependencies) {
@@ -104,6 +113,9 @@ function parseCurrentCustomerResponse(body) {
     item.label.trim().length === 0 ||
     typeof item.company_id !== "string" ||
     !UUID_PATTERN.test(item.company_id) ||
+    !Array.isArray(item.company_types) ||
+    item.company_types.length === 0 ||
+    item.company_types.some((type) => !["Owner", "Client", "Consultant", "Contractor", "Platform"].includes(type)) ||
     !Number.isSafeInteger(item.record_version) ||
     item.record_version < 1
   ) {
@@ -114,8 +126,71 @@ function parseCurrentCustomerResponse(body) {
     id: item.id,
     label: item.label.trim(),
     companyId: item.company_id,
+    companyTypes: [...new Set(item.company_types)],
     recordVersion: item.record_version,
   };
+}
+
+function isCurrentGrantScope(scope) {
+  if (
+    !hasExactKeys(scope, ["kind", "companyId", "projectId", "tenderId", "contractId"]) ||
+    ["companyId", "projectId", "tenderId", "contractId"].some(
+      (key) => scope[key] !== null && (typeof scope[key] !== "string" || !UUID_PATTERN.test(scope[key])),
+    )
+  ) {
+    return false;
+  }
+
+  switch (scope.kind) {
+    case "company":
+      return scope.companyId !== null && scope.projectId === null && scope.tenderId === null && scope.contractId === null;
+    case "project":
+      return scope.companyId === null && scope.projectId !== null && scope.tenderId === null && scope.contractId === null;
+    case "tender":
+      return scope.companyId === null && scope.projectId !== null && scope.tenderId !== null && scope.contractId === null;
+    case "contract":
+      return scope.companyId === null && scope.projectId !== null && scope.tenderId === null && scope.contractId !== null;
+    default:
+      return false;
+  }
+}
+
+function parseCurrentAccessGrant(item) {
+  const scope = item?.scope;
+  const validObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  const effectiveFrom = typeof item?.effectiveFrom === "string" ? Date.parse(item.effectiveFrom) : Number.NaN;
+  const effectiveUntil = typeof item?.effectiveUntil === "string" ? Date.parse(item.effectiveUntil) : Number.NaN;
+  if (
+    !hasExactKeys(item, ["grantId", "roleId", "permissionIds", "scope", "context", "restrictions", "effectiveFrom", "effectiveUntil", "recordVersion"]) ||
+    !UUID_PATTERN.test(item.grantId) ||
+    typeof item.roleId !== "string" || item.roleId.trim() === "" ||
+    !Array.isArray(item.permissionIds) || item.permissionIds.length === 0 ||
+    item.permissionIds.some((permission) => typeof permission !== "string" || permission.trim() === "") ||
+    new Set(item.permissionIds).size !== item.permissionIds.length ||
+    !isCurrentGrantScope(scope) ||
+    !validObject(item.context) || !validObject(item.restrictions) ||
+    !Number.isFinite(effectiveFrom) || !Number.isFinite(effectiveUntil) || effectiveFrom >= effectiveUntil ||
+    !Number.isSafeInteger(item.recordVersion) || item.recordVersion < 1
+  ) return null;
+
+  return {
+    grantId: item.grantId,
+    roleId: item.roleId,
+    permissionIds: [...item.permissionIds],
+    scope: { ...scope },
+    context: { ...item.context },
+    restrictions: { ...item.restrictions },
+    effectiveFrom: item.effectiveFrom,
+    effectiveUntil: item.effectiveUntil,
+    recordVersion: item.recordVersion,
+  };
+}
+
+function parseCurrentAccessGrantsResponse(body) {
+  const items = body?.data?.items;
+  if (!Array.isArray(items)) return null;
+  const grants = items.map(parseCurrentAccessGrant);
+  return grants.some((grant) => grant === null) ? null : grants;
 }
 
 function parseCompanySubscriptionResponse(body) {
@@ -195,22 +270,27 @@ function parseTenderPrequalificationResponse(body, tenderId) {
     !item ||
     typeof item !== "object" ||
     item.tender_id !== tenderId ||
+    !UUID_PATTERN.test(item.project_id ?? "") ||
     typeof item.registration_id !== "string" ||
     !UUID_PATTERN.test(item.registration_id) ||
     item.registration_state !== "registered" ||
     !Number.isSafeInteger(item.package_business_version) ||
     item.package_business_version < 1 ||
+    typeof item.requirements_version_id !== "string" ||
+    !UUID_PATTERN.test(item.requirements_version_id) ||
     !Number.isSafeInteger(item.registration_business_version) ||
     item.registration_business_version < 1 ||
     !Number.isSafeInteger(item.registration_record_version) ||
     item.registration_record_version < 1 ||
+    !validDateTime(item.server_time) ||
     !item.deadlines ||
     !validDateTime(item.deadlines.initial) ||
     !validDateTime(item.deadlines.resubmission) ||
     !validDateTime(item.deadlines.bid) ||
+    !["not_allowed", "after_fail_until_deadline"].includes(item.resubmission_rule) ||
     !Array.isArray(item.required_evidence) ||
-    item.required_evidence.length < 6 ||
-    item.required_evidence.length > 7 ||
+    item.required_evidence.length < 1 ||
+    item.required_evidence.length > 20 ||
     !Array.isArray(item.evidence_versions) ||
     !Array.isArray(item.attempts) ||
     item.attempts.length > 2
@@ -224,6 +304,7 @@ function parseTenderPrequalificationResponse(body, tenderId) {
       !requirement ||
       typeof requirement.evidence_kind !== "string" ||
       requirement.evidence_kind.length === 0 ||
+      typeof requirement.expiry_required !== "boolean" ||
       !Array.isArray(requirement.accepted_media_types) ||
       requirement.accepted_media_types.length === 0 ||
       requirement.accepted_media_types.some((type) => typeof type !== "string" || type.length === 0)
@@ -232,6 +313,7 @@ function parseTenderPrequalificationResponse(body, tenderId) {
     requiredEvidence.push({
       evidenceKind: requirement.evidence_kind,
       acceptedMediaTypes: [...requirement.accepted_media_types],
+      expiryRequired: requirement.expiry_required,
     });
   }
   if (new Set(requiredEvidence.map((item) => item.evidenceKind)).size !== requiredEvidence.length) return null;
@@ -276,16 +358,10 @@ function parseTenderPrequalificationResponse(body, tenderId) {
       !Number.isSafeInteger(attempt.package_business_version) ||
       !validDateTime(attempt.submitted_at) ||
       !(attempt.decision === null || ["Pass", "Fail"].includes(attempt.decision)) ||
-      !(attempt.score === null || (Number.isSafeInteger(attempt.score) && attempt.score >= 0)) ||
       !(
-        attempt.criteria_id === null ||
-        (typeof attempt.criteria_id === "string" && UUID_PATTERN.test(attempt.criteria_id))
+        attempt.requirements_version_id === null ||
+        (typeof attempt.requirements_version_id === "string" && UUID_PATTERN.test(attempt.requirements_version_id))
       ) ||
-      !(
-        attempt.criteria_version === null ||
-        (Number.isSafeInteger(attempt.criteria_version) && attempt.criteria_version >= 1)
-      ) ||
-      (attempt.criteria_id === null) !== (attempt.criteria_version === null) ||
       !(attempt.reason === null || typeof attempt.reason === "string") ||
       !(attempt.evaluated_at === null || validDateTime(attempt.evaluated_at))
     )
@@ -297,9 +373,7 @@ function parseTenderPrequalificationResponse(body, tenderId) {
       packageBusinessVersion: attempt.package_business_version,
       submittedAt: attempt.submitted_at,
       decision: attempt.decision,
-      score: attempt.score,
-      criteriaId: attempt.criteria_id,
-      criteriaVersion: attempt.criteria_version,
+      requirementsVersionId: attempt.requirements_version_id,
       reason: attempt.reason,
       evaluatedAt: attempt.evaluated_at,
     });
@@ -307,12 +381,16 @@ function parseTenderPrequalificationResponse(body, tenderId) {
 
   return {
     tenderId,
+    projectId: item.project_id,
     registrationId: item.registration_id,
     registrationState: item.registration_state,
     packageBusinessVersion: item.package_business_version,
+    requirementsVersionId: item.requirements_version_id,
     registrationBusinessVersion: item.registration_business_version,
     registrationRecordVersion: item.registration_record_version,
+    serverTime: item.server_time,
     deadlines: { initial: item.deadlines.initial, resubmission: item.deadlines.resubmission, bid: item.deadlines.bid },
+    resubmissionRule: item.resubmission_rule,
     requiredEvidence,
     evidenceVersions,
     attempts,
@@ -329,12 +407,15 @@ function parseMyTenderRegistrationsResponse(body) {
       typeof item !== "object" ||
       typeof item.tender_id !== "string" ||
       !UUID_PATTERN.test(item.tender_id) ||
+      !UUID_PATTERN.test(item.project_id ?? "") ||
       typeof item.registration_id !== "string" ||
       !UUID_PATTERN.test(item.registration_id) ||
       typeof item.package_number !== "string" ||
       item.package_number.trim().length === 0 ||
-      typeof item.initial_deadline !== "string" ||
-      !Number.isFinite(Date.parse(item.initial_deadline)) ||
+      !(
+        item.initial_deadline === null ||
+        (typeof item.initial_deadline === "string" && Number.isFinite(Date.parse(item.initial_deadline)))
+      ) ||
       !Number.isSafeInteger(item.package_business_version) ||
       item.package_business_version < 1 ||
       !Number.isSafeInteger(item.registration_record_version) ||
@@ -345,6 +426,7 @@ function parseMyTenderRegistrationsResponse(body) {
     tenderIds.add(item.tender_id);
     items.push({
       tenderId: item.tender_id,
+      projectId: item.project_id,
       registrationId: item.registration_id,
       packageNumber: item.package_number.trim(),
       initialDeadline: item.initial_deadline,
@@ -361,6 +443,7 @@ function parseIssuedTenderDocumentsResponse(body, tenderId) {
     !item ||
     typeof item !== "object" ||
     item.package_id !== tenderId ||
+    !UUID_PATTERN.test(item.project_id ?? "") ||
     !Number.isSafeInteger(item.package_business_version) ||
     item.package_business_version < 1 ||
     !Number.isSafeInteger(item.package_record_version) ||
@@ -437,7 +520,7 @@ function parseIssuedTenderDocumentsResponse(body, tenderId) {
     )
       return null;
     if (
-      addendum.supersedes_number !== undefined &&
+      addendum.supersedes_number !== undefined && addendum.supersedes_number !== null &&
       (!Number.isSafeInteger(addendum.supersedes_number) || addendum.supersedes_number < 1)
     )
       return null;
@@ -446,7 +529,7 @@ function parseIssuedTenderDocumentsResponse(body, tenderId) {
       businessVersion: addendum.business_version,
       issuedAt: addendum.issued_at,
       acknowledged: addendum.acknowledged,
-      ...(addendum.supersedes_number === undefined ? {} : { supersedesNumber: addendum.supersedes_number }),
+      ...(Number.isSafeInteger(addendum.supersedes_number) ? { supersedesNumber: addendum.supersedes_number } : {}),
       changedFileVersionIds: [...addendum.changed_file_version_ids],
     });
     previousNumber = addendum.number;
@@ -454,6 +537,7 @@ function parseIssuedTenderDocumentsResponse(body, tenderId) {
 
   return {
     packageId: item.package_id,
+    projectId: item.project_id,
     packageBusinessVersion: item.package_business_version,
     packageRecordVersion: item.package_record_version,
     issuedAt: item.issued_at,
@@ -511,15 +595,8 @@ function parseTenderPublicationBlockers(body) {
   return blockers;
 }
 
-const TENDER_EVIDENCE_FORMAT_KINDS = [
-  "companyRegistration",
-  "projectHistory",
-  "employeeCount",
-  "equipment",
-  "financialStatements",
-  "solvencyLetter",
-];
 const MIME_TYPE_PATTERN = /^[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+$/;
+const EVIDENCE_KIND_PATTERN = /^[A-Za-z][A-Za-z0-9_-]{0,79}$/;
 
 function tenderPublicationPayloadIsValid(projectId, input) {
   const allowedKeys = [
@@ -527,12 +604,14 @@ function tenderPublicationPayloadIsValid(projectId, input) {
     "workFieldId",
     "scope",
     "boqFileVersionId",
+    "penaltyRulesFileVersionId",
     "specificationFileVersionIds",
     "conditionFileVersionIds",
     "proposedPenaltyText",
     "bidBondRequired",
     "bidBondRequirementText",
     "requiredEvidenceFormats",
+    "requiredEvidenceExpiry",
     "prequalification",
     "bidDeadline",
     "openingAt",
@@ -541,7 +620,10 @@ function tenderPublicationPayloadIsValid(projectId, input) {
     !UUID_PATTERN.test(projectId ?? "") ||
     !input ||
     typeof input !== "object" ||
-    JSON.stringify(Object.keys(input).sort()) !== JSON.stringify(allowedKeys) ||
+    ![
+      JSON.stringify(Object.keys(input).sort()) === JSON.stringify(allowedKeys.filter((key) => key !== "penaltyRulesFileVersionId")),
+      JSON.stringify(Object.keys(input).sort()) === JSON.stringify(allowedKeys),
+    ].some(Boolean) ||
     typeof input.commandId !== "string" ||
     !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId) ||
     !UUID_PATTERN.test(input.workFieldId ?? "") ||
@@ -562,6 +644,9 @@ function tenderPublicationPayloadIsValid(projectId, input) {
     (input.scope.kind === "sections" && input.scope.sectionRefs.length !== 1) ||
     (input.scope.kind === "full_project" && input.scope.sectionRefs.length !== 0) ||
     !UUID_PATTERN.test(input.boqFileVersionId ?? "") ||
+    (input.penaltyRulesFileVersionId !== undefined &&
+      input.penaltyRulesFileVersionId !== null &&
+      !UUID_PATTERN.test(input.penaltyRulesFileVersionId)) ||
     !Array.isArray(input.specificationFileVersionIds) ||
     input.specificationFileVersionIds.length === 0 ||
     input.specificationFileVersionIds.length > 20 ||
@@ -584,14 +669,17 @@ function tenderPublicationPayloadIsValid(projectId, input) {
     !input.requiredEvidenceFormats ||
     typeof input.requiredEvidenceFormats !== "object" ||
     Array.isArray(input.requiredEvidenceFormats) ||
+    !input.requiredEvidenceExpiry ||
+    typeof input.requiredEvidenceExpiry !== "object" ||
+    Array.isArray(input.requiredEvidenceExpiry) ||
     !input.prequalification ||
     typeof input.prequalification !== "object" ||
     Array.isArray(input.prequalification) ||
     ![
       JSON.stringify(Object.keys(input.prequalification).sort()) ===
-        JSON.stringify(["initialDeadline", "resubmissionDeadline"]),
+        JSON.stringify(["initialDeadline", "resubmissionDeadline", "resubmissionRule"]),
       JSON.stringify(Object.keys(input.prequalification).sort()) ===
-        JSON.stringify(["clarificationDeadline", "initialDeadline", "resubmissionDeadline"]),
+        JSON.stringify(["clarificationDeadline", "initialDeadline", "resubmissionDeadline", "resubmissionRule"]),
     ].some(Boolean) ||
     !(
       input.prequalification.clarificationDeadline === undefined ||
@@ -599,6 +687,7 @@ function tenderPublicationPayloadIsValid(projectId, input) {
       (typeof input.prequalification.clarificationDeadline === "string" &&
         Number.isFinite(Date.parse(input.prequalification.clarificationDeadline)))
     ) ||
+    !["not_allowed", "after_fail_until_deadline"].includes(input.prequalification.resubmissionRule) ||
     ![
       input.prequalification.initialDeadline,
       input.prequalification.resubmissionDeadline,
@@ -607,20 +696,27 @@ function tenderPublicationPayloadIsValid(projectId, input) {
     ].every((date) => typeof date === "string" && Number.isFinite(Date.parse(date)))
   )
     return false;
-  const expectedFormatKinds = input.bidBondRequired
-    ? [...TENDER_EVIDENCE_FORMAT_KINDS, "bidBond"]
-    : TENDER_EVIDENCE_FORMAT_KINDS;
-  const formatKinds = Object.keys(input.requiredEvidenceFormats).sort();
-  if (JSON.stringify(formatKinds) !== JSON.stringify([...expectedFormatKinds].sort())) return false;
-  return expectedFormatKinds.every(
-    (kind) =>
-      Array.isArray(input.requiredEvidenceFormats[kind]) &&
-      input.requiredEvidenceFormats[kind].length > 0 &&
-      input.requiredEvidenceFormats[kind].length <= 10 &&
-      input.requiredEvidenceFormats[kind].every(
-        (format) => typeof format === "string" && MIME_TYPE_PATTERN.test(format),
-      ) &&
-      new Set(input.requiredEvidenceFormats[kind]).size === input.requiredEvidenceFormats[kind].length,
+  const formatKinds = Object.keys(input.requiredEvidenceFormats);
+  const expiryKinds = Object.keys(input.requiredEvidenceExpiry);
+  return (
+    formatKinds.length > 0 &&
+    formatKinds.length <= 20 &&
+    formatKinds.length === expiryKinds.length &&
+    formatKinds.every((kind) => Object.hasOwn(input.requiredEvidenceExpiry, kind)) &&
+    formatKinds.every(
+      (kind) =>
+        EVIDENCE_KIND_PATTERN.test(kind) &&
+        Array.isArray(input.requiredEvidenceFormats[kind]) &&
+        input.requiredEvidenceFormats[kind].length > 0 &&
+        input.requiredEvidenceFormats[kind].length <= 10 &&
+        input.requiredEvidenceFormats[kind].every(
+          (format) => typeof format === "string" && MIME_TYPE_PATTERN.test(format),
+        ) &&
+        new Set(input.requiredEvidenceFormats[kind]).size === input.requiredEvidenceFormats[kind].length,
+    ) &&
+    expiryKinds.every(
+      (kind) => EVIDENCE_KIND_PATTERN.test(kind) && typeof input.requiredEvidenceExpiry[kind] === "boolean",
+    )
   );
 }
 
@@ -634,6 +730,7 @@ function parseMyTenderEvaluationsResponse(body) {
       typeof item !== "object" ||
       typeof item.tender_id !== "string" ||
       !UUID_PATTERN.test(item.tender_id) ||
+      !UUID_PATTERN.test(item.project_id ?? "") ||
       typeof item.package_number !== "string" ||
       item.package_number.trim() === "" ||
       !Number.isSafeInteger(item.package_business_version) ||
@@ -646,6 +743,7 @@ function parseMyTenderEvaluationsResponse(body) {
     tenderIds.add(item.tender_id);
     items.push({
       tenderId: item.tender_id,
+      projectId: item.project_id,
       packageNumber: item.package_number.trim(),
       packageBusinessVersion: item.package_business_version,
       initialDeadline: item.initial_deadline,
@@ -664,6 +762,7 @@ function parseMyTenderOpeningsResponse(body) {
       typeof item !== "object" ||
       typeof item.tender_id !== "string" ||
       !UUID_PATTERN.test(item.tender_id) ||
+      !UUID_PATTERN.test(item.project_id ?? "") ||
       tenderIds.has(item.tender_id) ||
       typeof item.package_number !== "string" ||
       item.package_number.trim().length === 0 ||
@@ -677,6 +776,7 @@ function parseMyTenderOpeningsResponse(body) {
     tenderIds.add(item.tender_id);
     openings.push({
       tenderId: item.tender_id,
+      projectId: item.project_id,
       packageNumber: item.package_number.trim(),
       openingAt: item.opening_at,
       viewerRole: item.viewer_role,
@@ -685,31 +785,14 @@ function parseMyTenderOpeningsResponse(body) {
   return openings;
 }
 
-function parseTenderEvaluationCriteria(rawCriteria) {
-  if (rawCriteria === null) return null;
-  if (
-    !rawCriteria ||
-    typeof rawCriteria !== "object" ||
-    Array.isArray(rawCriteria) ||
-    typeof rawCriteria.id !== "string" ||
-    !UUID_PATTERN.test(rawCriteria.id) ||
-    !Number.isSafeInteger(rawCriteria.version) ||
-    rawCriteria.version < 1 ||
-    !rawCriteria.document ||
-    typeof rawCriteria.document !== "object" ||
-    Array.isArray(rawCriteria.document)
-  )
-    return undefined;
-  return { id: rawCriteria.id, version: rawCriteria.version, document: rawCriteria.document };
-}
-
 function parseTenderEvaluationQueueResponse(body, tenderId) {
-  const criteria = parseTenderEvaluationCriteria(body?.data?.criteria);
   if (
     !body?.data ||
     typeof body.data !== "object" ||
     body.data.tender_id !== tenderId ||
-    criteria === undefined ||
+    !UUID_PATTERN.test(body.data.project_id ?? "") ||
+    typeof body.data.requirements_version_id !== "string" ||
+    !UUID_PATTERN.test(body.data.requirements_version_id) ||
     !Array.isArray(body.data.submissions)
   )
     return null;
@@ -787,7 +870,7 @@ function parseTenderEvaluationQueueResponse(body, tenderId) {
       evidence,
     });
   }
-  return { tenderId, criteria, submissions };
+  return { tenderId, projectId: body.data.project_id, requirementsVersionId: body.data.requirements_version_id, submissions };
 }
 
 async function decodeProjects(response) {
@@ -854,6 +937,16 @@ async function requestWithCurrentSession(sessionHandle, dependencies, request) {
   return { status: "unauthenticated" };
 }
 
+async function companySubscriptionRequired(response) {
+  if (response.status !== 403) return false;
+  try {
+    const problem = await response.clone().json();
+    return problem?.error?.code === "COMPANY_SUBSCRIPTION_REQUIRED";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * @param {string|null|undefined} sessionHandle
  * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>, refreshTokens:(token:string)=>Promise<object|null>, rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>, requestProjects:(accessToken:string,cursor:string|null,selectors?:object)=>Promise<Response>, now?:()=>number}} dependencies
@@ -880,6 +973,216 @@ export async function loadCurrentCustomer(sessionHandle, dependencies) {
 
 /**
  * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>, refreshTokens:(token:string)=>Promise<object|null>, rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>, requestCurrentAccessGrants:(accessToken:string)=>Promise<Response>, now?:()=>number}} dependencies
+ */
+export async function loadCurrentAccessGrants(sessionHandle, dependencies) {
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestCurrentAccessGrants(token),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 403) return { status: "unsupported" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const grants = parseCurrentAccessGrantsResponse(await result.response.json());
+    return grants === null ? { status: "unavailable" } : { status: "ready", grants };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+function parseManageableScopedGrant(item) {
+  const rawScope = item?.scope;
+  const validScope = rawScope?.kind === "company"
+    ? hasExactKeys(rawScope, ["kind", "company_id"])
+    : rawScope?.kind === "project"
+      ? hasExactKeys(rawScope, ["kind", "project_id"])
+      : rawScope?.kind === "tender"
+        ? hasExactKeys(rawScope, ["kind", "project_id", "tender_id"])
+        : rawScope?.kind === "contract"
+          ? hasExactKeys(rawScope, ["kind", "project_id", "contract_id"])
+          : false;
+  const scope = validScope && rawScope.kind === "company"
+    ? { kind: "company", companyId: rawScope.company_id, projectId: null, tenderId: null, contractId: null }
+    : validScope && rawScope.kind === "project"
+      ? { kind: "project", companyId: null, projectId: rawScope.project_id, tenderId: null, contractId: null }
+      : validScope && rawScope.kind === "tender"
+        ? { kind: "tender", companyId: null, projectId: rawScope.project_id, tenderId: rawScope.tender_id, contractId: null }
+        : validScope && rawScope.kind === "contract"
+          ? { kind: "contract", companyId: null, projectId: rawScope.project_id, tenderId: null, contractId: rawScope.contract_id }
+          : null;
+  const effectiveFrom = typeof item?.effective_from === "string" ? Date.parse(item.effective_from) : Number.NaN;
+  const effectiveUntil = typeof item?.effective_until === "string" ? Date.parse(item.effective_until) : Number.NaN;
+  if (
+    !hasExactKeys(item, ["id", "target_account_id", "company_id", "role_id", "permission_ids", "scope", "effective_from", "effective_until", "status", "record_version"]) ||
+    !UUID_PATTERN.test(item.id) || !UUID_PATTERN.test(item.target_account_id) || !UUID_PATTERN.test(item.company_id) ||
+    typeof item.role_id !== "string" || !item.role_id.trim() ||
+    !Array.isArray(item.permission_ids) || item.permission_ids.length === 0 ||
+    item.permission_ids.some((permission) => typeof permission !== "string" || !permission.trim()) ||
+    new Set(item.permission_ids).size !== item.permission_ids.length || item.status !== "active" ||
+    !Number.isFinite(effectiveFrom) || !Number.isFinite(effectiveUntil) || effectiveFrom >= effectiveUntil ||
+    !Number.isSafeInteger(item.record_version) || item.record_version < 1 || !isCurrentGrantScope(scope)
+  ) return null;
+  return {
+    grantId: item.id,
+    targetAccountId: item.target_account_id,
+    companyId: item.company_id,
+    roleId: item.role_id,
+    permissionIds: [...item.permission_ids],
+    scope,
+    effectiveFrom: item.effective_from,
+    effectiveUntil: item.effective_until,
+    status: item.status,
+    recordVersion: item.record_version,
+  };
+}
+
+export async function loadManageableScopedAccessGrants(sessionHandle, dependencies, after = null) {
+  if (after !== null && !UUID_PATTERN.test(after)) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestManageableScopedAccessGrants(token, after),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const body = await result.response.json();
+    const items = body?.data?.items;
+    const nextCursor = body?.page?.next_cursor;
+    const grants = Array.isArray(items) ? items.map(parseManageableScopedGrant) : null;
+    const meta = body?.meta;
+    if (!hasExactKeys(body, ["data", "page", "meta"]) || !hasExactKeys(body.data, ["items"]) ||
+      !hasExactKeys(body.page, ["next_cursor"]) || !hasExactKeys(meta, ["correlation_id", "data_as_of", "source_version"]) ||
+      !UUID_PATTERN.test(meta.correlation_id ?? "") || typeof meta.data_as_of !== "string" || !Number.isFinite(Date.parse(meta.data_as_of)) ||
+      !Number.isSafeInteger(meta.source_version) || meta.source_version < 1 || !grants || grants.length > 50 || grants.some((grant) => grant === null) ||
+      !(nextCursor === null || (typeof nextCursor === "string" && UUID_PATTERN.test(nextCursor)))) return { status: "unavailable" };
+    return { status: "ready", grants, nextCursor };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>, refreshTokens:(token:string)=>Promise<object|null>, rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>, requestIssueScopedAccessGrant:(accessToken:string,input:object,commandId:string)=>Promise<Response>, now?:()=>number}} dependencies
+ * @param {{commandId:string,targetAccountId:string,roleId:string,permissionIds:string[],scope:object,effectiveFrom:string,effectiveUntil:string,context:object,restrictions:object,reason:string}} input
+ */
+export async function issueScopedAccessGrant(sessionHandle, dependencies, input) {
+  const exactKeys = (value, keys) => value !== null && typeof value === "object" && !Array.isArray(value) &&
+    Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+  const validObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  const scopeKeys = {
+    company: ["kind", "companyId"],
+    project: ["kind", "projectId"],
+    tender: ["kind", "projectId", "tenderId"],
+    contract: ["kind", "projectId", "contractId"],
+  };
+  const scopeIds = { companyId: "company_id", projectId: "project_id", tenderId: "tender_id", contractId: "contract_id" };
+  const allowedScopeKeys = scopeKeys[input?.scope?.kind];
+  const from = Date.parse(input?.effectiveFrom ?? "");
+  const until = Date.parse(input?.effectiveUntil ?? "");
+  if (
+    !exactKeys(input, ["commandId", "targetAccountId", "roleId", "permissionIds", "scope", "effectiveFrom", "effectiveUntil", "context", "restrictions", "reason"]) ||
+    !UUID_PATTERN.test(input.commandId) || !UUID_PATTERN.test(input.targetAccountId) ||
+    typeof input.roleId !== "string" || input.roleId.trim() === "" || input.roleId.length > 96 ||
+    !Array.isArray(input.permissionIds) || input.permissionIds.length === 0 ||
+    input.permissionIds.some((permission) => typeof permission !== "string" || permission.trim() === "" || permission.length > 128) ||
+    new Set(input.permissionIds).size !== input.permissionIds.length ||
+    !allowedScopeKeys || !exactKeys(input.scope, allowedScopeKeys) ||
+    allowedScopeKeys.slice(1).some((key) => !UUID_PATTERN.test(input.scope[key] ?? "")) ||
+    !Number.isFinite(from) || !Number.isFinite(until) || from >= until ||
+    !validObject(input.context) || !validObject(input.restrictions) ||
+    typeof input.reason !== "string" || input.reason.trim() === "" || input.reason.length > 1000
+  ) return { status: "invalid" };
+
+  const scope = { kind: input.scope.kind };
+  for (const key of allowedScopeKeys.slice(1)) scope[scopeIds[key]] = input.scope[key];
+  const command = {
+    target_account_id: input.targetAccountId,
+    role_id: input.roleId.trim(),
+    permission_ids: [...input.permissionIds],
+    scope,
+    effective_from: new Date(from).toISOString().replace(/\.\d{3}Z$/, "+00:00"),
+    effective_until: new Date(until).toISOString().replace(/\.\d{3}Z$/, "+00:00"),
+    context: input.context,
+    restrictions: input.restrictions,
+    reason: input.reason.trim(),
+  };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestIssueScopedAccessGrant(token, command, input.commandId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403 || result.response.status === 404) return { status: "denied" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (result.response.status !== 201) return { status: "unavailable" };
+  try {
+    const body = await result.response.json();
+    const actualPermissions = body?.data?.permission_ids;
+    const expectedPermissions = [...command.permission_ids];
+    const actualScope = body?.data?.scope;
+    const expectedScope = command.scope;
+    const scopeMatches = validObject(actualScope) &&
+      Object.keys(actualScope).sort().join(",") === Object.keys(expectedScope).sort().join(",") &&
+      Object.entries(expectedScope).every(([key, value]) => actualScope[key] === value);
+    if (!UUID_PATTERN.test(body?.data?.id ?? "") || !Number.isSafeInteger(body?.data?.record_version) || body.data.record_version < 1 ||
+      body.data.target_account_id !== input.targetAccountId ||
+      body.data.role_id !== input.roleId.trim() || !Array.isArray(actualPermissions) ||
+      actualPermissions.length !== expectedPermissions.length ||
+      expectedPermissions.some((permission) => !actualPermissions.includes(permission)) || !scopeMatches ||
+      !Number.isSafeInteger(body?.meta?.source_version) || body.meta.source_version < 1) return { status: "unavailable" };
+    return { status: "issued", grantId: body.data.id, recordVersion: body.data.record_version };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>, refreshTokens:(token:string)=>Promise<object|null>, rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>, requestMutateScopedAccessGrant:(accessToken:string,command:object)=>Promise<Response>, now?:()=>number}} dependencies
+ * @param {{action:"narrow"|"revoke",grantId:string,expectedRecordVersion:number,permissionIds?:string[],effectiveFrom?:string,effectiveUntil?:string,reason:string}} input
+ */
+export async function mutateScopedAccessGrant(sessionHandle, dependencies, input) {
+  const narrow = input?.action === "narrow";
+  const from = Date.parse(input?.effectiveFrom ?? "");
+  const until = Date.parse(input?.effectiveUntil ?? "");
+  if ((input?.action !== "narrow" && input?.action !== "revoke") || !UUID_PATTERN.test(input?.grantId ?? "") || !Number.isSafeInteger(input?.expectedRecordVersion) || input.expectedRecordVersion < 1 ||
+    typeof input?.reason !== "string" || input.reason.trim() === "" || input.reason.length > 1000 ||
+    (narrow && (!Array.isArray(input.permissionIds) || input.permissionIds.length === 0 ||
+      input.permissionIds.some((permission) => typeof permission !== "string" || permission.trim() === "" || permission.length > 128) ||
+      new Set(input.permissionIds).size !== input.permissionIds.length || !Number.isFinite(from) || !Number.isFinite(until) || from >= until))) {
+    return { status: "invalid" };
+  }
+  const command = narrow ? {
+    expected_record_version: input.expectedRecordVersion,
+    permission_ids: [...(input.permissionIds ?? [])],
+    effective_from: new Date(from).toISOString().replace(/\.\d{3}Z$/, "+00:00"),
+    effective_until: new Date(until).toISOString().replace(/\.\d{3}Z$/, "+00:00"),
+    reason: input.reason.trim(),
+  } : { expected_record_version: input.expectedRecordVersion, reason: input.reason.trim() };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestMutateScopedAccessGrant(token, command),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403 || result.response.status === 404) return { status: "denied" };
+  if (result.response.status === 409) return { status: "stale" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (result.response.status !== 200) return { status: "unavailable" };
+  try {
+    const body = await result.response.json();
+    if (body?.data?.id !== input.grantId || !Number.isSafeInteger(body?.data?.record_version) || body.data.record_version < 1 ||
+      (narrow && body.data.status === "revoked") || (!narrow && body.data.status !== "revoked")) return { status: "unavailable" };
+    return { status: narrow ? "narrowed" : "revoked", grantId: input.grantId, recordVersion: body.data.record_version };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
  * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>, refreshTokens:(token:string)=>Promise<object|null>, rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>, requestCompanySubscription:(accessToken:string)=>Promise<Response>, now?:()=>number}} dependencies
  */
 export async function loadCompanySubscription(sessionHandle, dependencies) {
@@ -890,6 +1193,10 @@ export async function loadCompanySubscription(sessionHandle, dependencies) {
   if (result.response.status === 401) return { status: "unauthenticated" };
   if (result.response.status === 403) return { status: "denied" };
   if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 422) {
+    const body = await result.response.json().catch(() => null);
+    return body?.error?.code === "INVALID_COUNTRY" ? { status: "invalid-country" } : { status: "invalid" };
+  }
   if (!result.response.ok) return { status: "unavailable" };
   try {
     const subscription = parseCompanySubscriptionResponse(await result.response.json());
@@ -944,6 +1251,7 @@ function parseTenderOpportunitiesResponse(body) {
   const ids = new Set();
   for (const item of body.data) {
     const formats = item?.accepted_evidence_formats;
+    const expiry = item?.required_evidence_expiry;
     const formatsAreValid =
       formats &&
       typeof formats === "object" &&
@@ -951,6 +1259,13 @@ function parseTenderOpportunitiesResponse(body) {
       Object.values(formats).every(
         (value) => Array.isArray(value) && value.every((format) => typeof format === "string"),
       );
+    const expiryIsValid =
+      expiry &&
+      typeof expiry === "object" &&
+      !Array.isArray(expiry) &&
+      Array.isArray(item?.required_evidence) &&
+      Object.keys(expiry).length === item.required_evidence.length &&
+      item.required_evidence.every((kind) => typeof kind === "string" && typeof expiry[kind] === "boolean");
     if (
       !item ||
       typeof item !== "object" ||
@@ -967,14 +1282,21 @@ function parseTenderOpportunitiesResponse(body) {
       typeof item.can_register !== "boolean" ||
       !item.scope ||
       typeof item.scope !== "object" ||
-      typeof item.scope.kind !== "string" ||
+      !["full_project", "sections"].includes(item.scope.kind) ||
       !Array.isArray(item.scope.sections) ||
+      !item.scope.sections.every((section) => typeof section === "string" && section.trim() !== "") ||
+      (item.scope.kind === "full_project" && item.scope.sections.length !== 0) ||
+      (item.scope.kind === "sections" && item.scope.sections.length !== 1) ||
       !Array.isArray(item.required_evidence) ||
       !item.required_evidence.every((kind) => typeof kind === "string") ||
+      item.required_evidence.length === 0 ||
+      new Set(item.required_evidence).size !== item.required_evidence.length ||
+      Object.keys(formats ?? {}).sort().join("\u0000") !== [...item.required_evidence].sort().join("\u0000") ||
       !item.accepted_evidence_formats ||
       Array.isArray(item.accepted_evidence_formats) ||
       typeof item.accepted_evidence_formats !== "object" ||
       !formatsAreValid ||
+      !expiryIsValid ||
       ids.has(item.tender_id)
     )
       return null;
@@ -988,13 +1310,14 @@ function parseTenderOpportunitiesResponse(body) {
       projectId: item.project_id,
       projectLabel: item.project_label,
       packageNumber: item.package_number.trim(),
-      scope: { kind: item.scope.kind, sections: item.scope.sections },
+      scope: { kind: item.scope.kind, sections: item.scope.sections.map((section) => section.trim()) },
       issuedAt: item.issued_at ?? null,
       initialDeadline: item.initial_deadline ?? null,
       resubmissionDeadline: item.resubmission_deadline ?? null,
       bidDeadline: item.bid_deadline ?? null,
       requiredEvidence: item.required_evidence,
       acceptedEvidenceFormats: formats,
+      requiredEvidenceExpiry: expiry,
       businessVersion: item.business_version,
       recordVersion: item.record_version,
       registered: item.registered,
@@ -1148,8 +1471,17 @@ export async function loadTenderCommitteeClarifications(sessionHandle, dependenc
   if (result.response.status === 404) return { status: "inaccessible" };
   if (!result.response.ok) return { status: "unavailable" };
   try {
-    const data = (await result.response.json())?.data;
-    if (!Array.isArray(data)) return { status: "unavailable" };
+    const body = await result.response.json();
+    const data = body?.data;
+    const meta = body?.meta;
+    const serverTime = meta?.data_as_of;
+    const validDateTime = (value) => typeof value === "string"
+      && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+      && Number.isFinite(Date.parse(value));
+    const validServerTime = validDateTime(serverTime);
+    if (!Array.isArray(data) || !UUID_PATTERN.test(meta?.correlation_id ?? "") || !validServerTime) {
+      return { status: "unavailable" };
+    }
     const requests = data.map((item) => {
       if (
         !item ||
@@ -1160,8 +1492,8 @@ export async function loadTenderCommitteeClarifications(sessionHandle, dependenc
         !Number.isSafeInteger(item.package_version) ||
         item.package_version < 1 ||
         typeof item.content !== "string" ||
-        typeof item.requested_at !== "string" ||
-        !(item.response_deadline === null || typeof item.response_deadline === "string") ||
+        !validDateTime(item.requested_at) ||
+        !(item.response_deadline === null || validDateTime(item.response_deadline)) ||
         !Array.isArray(item.responses)
       )
         throw new Error("invalid committee clarification request");
@@ -1172,7 +1504,7 @@ export async function loadTenderCommitteeClarifications(sessionHandle, dependenc
           !Number.isSafeInteger(response.response_number) ||
           response.response_number < 1 ||
           typeof response.response_text !== "string" ||
-          typeof response.submitted_at !== "string"
+          !validDateTime(response.submitted_at)
         )
           throw new Error("invalid committee clarification response");
         return {
@@ -1193,7 +1525,7 @@ export async function loadTenderCommitteeClarifications(sessionHandle, dependenc
         responses,
       };
     });
-    return { status: "ready", requests };
+    return { status: "ready", requests, serverTime };
   } catch {
     return { status: "unavailable" };
   }
@@ -1214,7 +1546,8 @@ function parseTenderAddendumWorkspace(body, tenderId) {
       (typeof item.bid_deadline === "string" && Number.isFinite(Date.parse(item.bid_deadline)))
     ) ||
     !Array.isArray(item.current_documents) ||
-    !Array.isArray(item.pending_scope_changes)
+    !Array.isArray(item.pending_scope_changes) ||
+    !Array.isArray(item.published_addenda)
   )
     return null;
   const documents = [];
@@ -1272,6 +1605,25 @@ function parseTenderAddendumWorkspace(body, tenderId) {
       answeredAt: change.answered_at,
     });
   }
+  const publishedAddenda = [];
+  const addendumNumbers = new Set();
+  for (const addendum of item.published_addenda) {
+    if (
+      !addendum ||
+      !Number.isSafeInteger(addendum.number) || addendum.number < 1 ||
+      !Number.isSafeInteger(addendum.business_version) || addendum.business_version < 1 ||
+      typeof addendum.issued_at !== "string" || !Number.isFinite(Date.parse(addendum.issued_at)) ||
+      !(addendum.supersedes_number === null || (Number.isSafeInteger(addendum.supersedes_number) && addendum.supersedes_number > 0)) ||
+      addendumNumbers.has(addendum.number)
+    ) return null;
+    addendumNumbers.add(addendum.number);
+    publishedAddenda.push({
+      number: addendum.number,
+      businessVersion: addendum.business_version,
+      issuedAt: addendum.issued_at,
+      supersedesNumber: addendum.supersedes_number,
+    });
+  }
   return {
     tenderId,
     projectId: item.project_id,
@@ -1280,6 +1632,7 @@ function parseTenderAddendumWorkspace(body, tenderId) {
     bidDeadline: item.bid_deadline,
     currentDocuments: documents,
     pendingScopeChanges: changes,
+    publishedAddenda,
   };
 }
 
@@ -1288,6 +1641,7 @@ function parseTenderOpeningWorkspace(body, tenderId) {
   if (
     !item ||
     item.tender_id !== tenderId ||
+    !UUID_PATTERN.test(item.project_id ?? "") ||
     !Array.isArray(item.eligible_members) ||
     typeof item.viewer_account_id !== "string" ||
     !UUID_PATTERN.test(item.viewer_account_id) ||
@@ -1309,6 +1663,7 @@ function parseTenderOpeningWorkspace(body, tenderId) {
 
   const blockerKinds = [
     "committee-configuration-missing",
+    "opening-before-current-bid-deadline",
     "scheduled-time-not-reached",
     "attendance-threshold-not-met",
     "financial-envelope-protection-unvalidated",
@@ -1392,6 +1747,7 @@ function parseTenderOpeningWorkspace(body, tenderId) {
 
   return {
     tenderId,
+    projectId: item.project_id,
     viewer: { accountId: item.viewer_account_id, roleReference: item.viewer_role },
     eligibleMembers,
     configuration,
@@ -1418,6 +1774,156 @@ export async function loadTenderOpeningWorkspace(sessionHandle, dependencies, te
   if (!result.response.ok) return { status: "unavailable" };
   try {
     const workspace = parseTenderOpeningWorkspace(await result.response.json(), tenderId);
+    return workspace === null ? { status: "unavailable" } : { status: "ready", workspace };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+function hasExactKeys(value, keys) {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === keys.length &&
+    keys.every((key) => Object.hasOwn(value, key))
+  );
+}
+
+function parseTenderStatus(body, tenderId) {
+  const item = body?.data;
+  if (!item || item.packageId !== tenderId || !UUID_PATTERN.test(item.packageId) || !UUID_PATTERN.test(item.projectId ?? "")) return null;
+  if (item.audience === "owner") {
+    const counts = item.counts;
+    const deadlines = item.deadlines;
+    if (
+      !hasExactKeys(item, [
+        "audience",
+        "packageId",
+        "projectId",
+        "packageBusinessVersion",
+        "bidDeadlineVersion",
+        "stage",
+        "counts",
+        "deadlines",
+        "pendingItems",
+      ]) ||
+      !Number.isSafeInteger(item.packageBusinessVersion) ||
+      item.packageBusinessVersion < 1 ||
+      !Number.isSafeInteger(item.bidDeadlineVersion) ||
+      item.bidDeadlineVersion < 1 ||
+      !hasExactKeys(counts, ["registered", "qualified", "disqualified", "bidSubmitted", "noBidQualified"]) ||
+      !hasExactKeys(deadlines, ["prequalification", "bid", "opening"]) ||
+      !["draft", "published", "closed"].includes(item.stage) ||
+      !counts ||
+      !["registered", "qualified", "disqualified", "bidSubmitted", "noBidQualified"].every(
+        (key) => Number.isSafeInteger(counts[key]) && counts[key] >= 0,
+      ) ||
+      !deadlines ||
+      !["prequalification", "bid", "opening"].every(
+        (key) => typeof deadlines[key] === "string" && Number.isFinite(Date.parse(deadlines[key])),
+      ) ||
+      !Array.isArray(item.pendingItems)
+    )
+      return null;
+    const pendingItems = [];
+    for (const pending of item.pendingItems) {
+      if (
+        !pending ||
+        !["clarification", "addendum"].includes(pending.kind) ||
+        !UUID_PATTERN.test(pending.recordId ?? "") ||
+        !hasExactKeys(pending, ["kind", "recordId", "accountableParty", "ageMinutes"]) ||
+        typeof pending.accountableParty !== "string" ||
+        pending.accountableParty.trim().length < 3 ||
+        !Number.isSafeInteger(pending.ageMinutes) ||
+        pending.ageMinutes < 0
+      )
+        return null;
+      pendingItems.push({
+        kind: pending.kind,
+        recordId: pending.recordId,
+        accountableParty: pending.accountableParty.trim(),
+        ageMinutes: pending.ageMinutes,
+      });
+    }
+    return {
+      audience: "owner",
+      packageId: item.packageId,
+      projectId: item.projectId,
+      packageBusinessVersion: item.packageBusinessVersion,
+      bidDeadlineVersion: item.bidDeadlineVersion,
+      stage: item.stage,
+      counts: {
+        registered: counts.registered,
+        qualified: counts.qualified,
+        disqualified: counts.disqualified,
+        bidSubmitted: counts.bidSubmitted,
+        noBidQualified: counts.noBidQualified,
+      },
+      deadlines: { prequalification: deadlines.prequalification, bid: deadlines.bid, opening: deadlines.opening },
+      pendingItems,
+    };
+  }
+  if (
+    !hasExactKeys(item, [
+      "audience",
+      "packageId",
+      "projectId",
+      "stage",
+      "packageBusinessVersion",
+      "bidDeadlineVersion",
+      "bidDeadline",
+      "registration",
+      "qualification",
+      "acknowledgedAddendumNumbers",
+      "bidStatus",
+      "clarificationIds",
+    ]) ||
+    item.audience !== "contractor" ||
+    !["draft", "published", "closed"].includes(item.stage) ||
+    !Number.isSafeInteger(item.packageBusinessVersion) ||
+    item.packageBusinessVersion < 1 ||
+    !Number.isSafeInteger(item.bidDeadlineVersion) ||
+    item.bidDeadlineVersion < 1 ||
+    typeof item.bidDeadline !== "string" ||
+    !Number.isFinite(Date.parse(item.bidDeadline)) ||
+    !["none", "registered"].includes(item.registration) ||
+    !["none", "Pass", "Fail", "not-current"].includes(item.qualification) ||
+    !Array.isArray(item.acknowledgedAddendumNumbers) ||
+    item.acknowledgedAddendumNumbers.some((n) => !Number.isSafeInteger(n) || n < 1) ||
+    !["submitted", "not-submitted", "no-bid"].includes(item.bidStatus) ||
+    !Array.isArray(item.clarificationIds) ||
+    item.clarificationIds.some((id) => !UUID_PATTERN.test(id))
+  )
+    return null;
+  return {
+    audience: "contractor",
+    packageId: item.packageId,
+    projectId: item.projectId,
+    stage: item.stage,
+    packageBusinessVersion: item.packageBusinessVersion,
+    bidDeadlineVersion: item.bidDeadlineVersion,
+    bidDeadline: item.bidDeadline,
+    registration: item.registration,
+    qualification: item.qualification,
+    acknowledgedAddendumNumbers: [...item.acknowledgedAddendumNumbers],
+    bidStatus: item.bidStatus,
+    clarificationIds: [...item.clarificationIds],
+  };
+}
+
+export async function loadTenderStatus(sessionHandle, dependencies, tenderId) {
+  if (typeof tenderId !== "string" || !UUID_PATTERN.test(tenderId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestTenderStatus(token, tenderId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const workspace = parseTenderStatus(await result.response.json(), tenderId);
     return workspace === null ? { status: "unavailable" } : { status: "ready", workspace };
   } catch {
     return { status: "unavailable" };
@@ -1492,6 +1998,66 @@ export async function configureTenderOpening(sessionHandle, dependencies, input)
   }
 }
 
+export async function configureTenderEvaluationCommand(sessionHandle, dependencies, input) {
+  if (!input || !UUID_PATTERN.test(input.tenderId ?? "") || typeof input.commandId !== "string" ||
+    !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId) || !Number.isSafeInteger(input.expectedVersion) ||
+    input.expectedVersion < 0 || !Number.isSafeInteger(input.packageVersion) || input.packageVersion < 1 ||
+    typeof input.amendmentAllowed !== "boolean" || !Array.isArray(input.criteria) || input.criteria.length < 2 ||
+    !Array.isArray(input.committeeAccountIds) || input.committeeAccountIds.length < 1 ||
+    input.committeeAccountIds.some((id) => !UUID_PATTERN.test(id)) || new Set(input.committeeAccountIds).size !== input.committeeAccountIds.length ||
+    !Array.isArray(input.approvalAccountIds) || input.approvalAccountIds.length < 1 ||
+    input.approvalAccountIds.some((id) => !UUID_PATTERN.test(id)) || new Set(input.approvalAccountIds).size !== input.approvalAccountIds.length ||
+    input.criteria.some((item) => !item || typeof item.criterionId !== "string" || item.criterionId.trim() === "" ||
+      item.category !== "technical" || typeof item.label !== "string" || item.label.trim() === "" ||
+      (item.labelAr != null && (typeof item.labelAr !== "string" || item.labelAr.trim() === "")) ||
+      typeof item.weight !== "number" || item.weight < 0 || item.weight > 100 ||
+      typeof item.minimumScore !== "number" || typeof item.maximumScore !== "number" || item.minimumScore >= item.maximumScore ||
+      typeof item.evidenceRequired !== "boolean") ||
+    input.criteria.reduce((sum, item) => sum + (typeof item?.weight === "number" ? item.weight : 0), 0) <= 0 ||
+    new Set(input.criteria.map((item) => item.criterionId)).size !== input.criteria.length) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestConfigureTenderEvaluation(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (result.response.status !== 200 && result.response.status !== 201) return { status: "unavailable" };
+  try {
+    const body = await result.response.json();
+    return UUID_PATTERN.test(body?.data?.id ?? "") && Number.isSafeInteger(body?.data?.version)
+      ? { status: "submitted" }
+      : { status: "unavailable" };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function amendTenderEvaluationCriteriaCommand(sessionHandle, dependencies, input) {
+  if (!input || !UUID_PATTERN.test(input.tenderId ?? "") || typeof input.commandId !== "string" ||
+    !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId) || !Number.isSafeInteger(input.expectedConfigurationVersion) || input.expectedConfigurationVersion < 1 ||
+    !Number.isSafeInteger(input.packageVersion) || input.packageVersion < 1 || !Number.isSafeInteger(input.addendumNumber) || input.addendumNumber < 1 ||
+    !Number.isSafeInteger(input.addendumVersion) || input.addendumVersion < 1 || !Array.isArray(input.criteria) || input.criteria.length < 2 ||
+    input.criteria.some((item) => !item || typeof item.criterionId !== "string" || item.criterionId.trim() === "" || item.category !== "technical" ||
+      typeof item.label !== "string" || item.label.trim() === "" || (item.labelAr != null && (typeof item.labelAr !== "string" || item.labelAr.trim() === "")) ||
+      typeof item.weight !== "number" || item.weight < 0 || item.weight > 100 || typeof item.minimumScore !== "number" ||
+      typeof item.maximumScore !== "number" || item.minimumScore >= item.maximumScore || typeof item.evidenceRequired !== "boolean") ||
+    input.criteria.reduce((sum, item) => sum + (typeof item?.weight === "number" ? item.weight : 0), 0) <= 0 ||
+    new Set(input.criteria.map((item) => item.criterionId)).size !== input.criteria.length) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestAmendTenderEvaluationCriteria(token, input));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (result.response.status !== 200 && result.response.status !== 201) return { status: "unavailable" };
+  try {
+    const body = await result.response.json();
+    return UUID_PATTERN.test(body?.data?.id ?? "") && Number.isSafeInteger(body?.data?.version) ? { status: "submitted" } : { status: "unavailable" };
+  } catch { return { status: "unavailable" }; }
+}
+
 export async function loadTenderAddendumWorkspace(sessionHandle, dependencies, tenderId) {
   if (typeof tenderId !== "string" || !UUID_PATTERN.test(tenderId)) return { status: "inaccessible" };
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
@@ -1525,7 +2091,8 @@ export async function publishTenderAddendum(sessionHandle, dependencies, input) 
     !Array.isArray(input.affectedFileVersionIds) ||
     input.affectedFileVersionIds.length < 1 ||
     input.affectedFileVersionIds.some((id) => !UUID_PATTERN.test(id)) ||
-    new Set(input.affectedFileVersionIds).size !== input.affectedFileVersionIds.length
+    new Set(input.affectedFileVersionIds).size !== input.affectedFileVersionIds.length ||
+    !(input.supersedesNumber === undefined || input.supersedesNumber === null || (Number.isSafeInteger(input.supersedesNumber) && input.supersedesNumber > 0))
   )
     return { status: "invalid" };
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
@@ -1542,7 +2109,7 @@ export async function publishTenderAddendum(sessionHandle, dependencies, input) 
     const body = await result.response.json();
     const record = body?.data;
     return Number.isSafeInteger(record?.number) && Number.isSafeInteger(record?.business_version)
-      ? { status: "published", number: record.number, businessVersion: record.business_version }
+      ? { status: "published", number: record.number, businessVersion: record.business_version, supersedesNumber: record.supersedes_number ?? null }
       : { status: "unavailable" };
   } catch {
     return { status: "unavailable" };
@@ -1576,6 +2143,257 @@ export async function downloadIssuedTenderDocument(sessionHandle, dependencies, 
     !result.response.body
   )
     return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+export async function downloadProjectDocumentVersion(
+  sessionHandle,
+  dependencies,
+  projectId,
+  documentId,
+  businessVersion,
+  fileVersionId,
+) {
+  if (
+    ![projectId, documentId, fileVersionId].every((id) => typeof id === "string" && UUID_PATTERN.test(id)) ||
+    !Number.isSafeInteger(businessVersion) ||
+    businessVersion < 1
+  )
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestProjectDocumentContent(token, projectId, documentId, businessVersion, fileVersionId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 503) return { status: "unavailable" };
+  const contentDisposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  if (
+    !result.response.ok ||
+    result.response.headers.get("content-type") !== "application/octet-stream" ||
+    !contentDisposition?.startsWith("attachment;") ||
+    /[\r\n]/.test(contentDisposition) ||
+    !/private/i.test(cache) ||
+    !/no-store/i.test(cache) ||
+    result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" ||
+    !result.response.body
+  )
+    return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+export async function downloadScopedEvidenceFileVersion(
+  sessionHandle,
+  dependencies,
+  projectId,
+  fileVersionId,
+  owningRecordType,
+  owningRecordId,
+  businessVersion,
+  contractId = null,
+) {
+  if (
+    ![projectId, fileVersionId, owningRecordId].every((id) => typeof id === "string" && UUID_PATTERN.test(id)) ||
+    typeof owningRecordType !== "string" || !/^[a-z][a-z0-9.-]{1,63}$/.test(owningRecordType) ||
+    !Number.isSafeInteger(businessVersion) || businessVersion < 1 || businessVersion > 2147483647 ||
+    (contractId !== null && (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)))
+  ) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestScopedEvidenceContent(token, projectId, fileVersionId, owningRecordType, owningRecordId, businessVersion, contractId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 503) return { status: "unavailable" };
+  const contentDisposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  if (
+    !result.response.ok ||
+    result.response.headers.get("content-type") !== "application/octet-stream" ||
+    !contentDisposition?.startsWith("attachment;") || /[\r\n]/.test(contentDisposition) ||
+    !/private/i.test(cache) || !/no-store/i.test(cache) ||
+    result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" ||
+    !result.response.body
+  ) return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+export async function downloadContractSiteHandoverAttachment(
+  sessionHandle,
+  dependencies,
+  contractId,
+  handoverId,
+  businessVersion,
+  fileVersionId,
+) {
+  if (
+    ![contractId, handoverId, fileVersionId].every((id) => typeof id === "string" && UUID_PATTERN.test(id)) ||
+    !Number.isSafeInteger(businessVersion) ||
+    businessVersion < 1
+  )
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestContractSiteHandoverAttachment(token, contractId, handoverId, businessVersion, fileVersionId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 503) return { status: "unavailable" };
+  const disposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  const length = result.response.headers.get("content-length");
+  if (
+    !result.response.ok ||
+    result.response.headers.get("content-type") !== "application/octet-stream" ||
+    !disposition?.startsWith("attachment;") ||
+    /[\r\n]/.test(disposition) ||
+    !/private/i.test(cache) ||
+    !/no-store/i.test(cache) ||
+    result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" ||
+    (length !== null && (!/^\d+$/.test(length) || !Number.isSafeInteger(Number(length)))) ||
+    !result.response.body
+  )
+    return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+export async function downloadCurrentSiteFieldDrawing(sessionHandle, dependencies, contractId, shopDrawingId) {
+  if (![contractId, shopDrawingId].every((id) => typeof id === "string" && UUID_PATTERN.test(id)))
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestCurrentSiteFieldDrawing(token, contractId, shopDrawingId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 503) return { status: "unavailable" };
+  const disposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  const length = result.response.headers.get("content-length");
+  if (
+    !result.response.ok ||
+    result.response.headers.get("content-type") !== "application/octet-stream" ||
+    !disposition?.startsWith("attachment;") ||
+    /[\r\n]/.test(disposition) ||
+    !/private/i.test(cache) ||
+    !/no-store/i.test(cache) ||
+    result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" ||
+    length === null ||
+    !/^\d+$/.test(length) ||
+    !Number.isSafeInteger(Number(length)) ||
+    !result.response.body
+  )
+    return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+export async function downloadIssuedPenaltyRulesSource(sessionHandle, dependencies, contractId, fileVersionId) {
+  if (![contractId, fileVersionId].every((id) => typeof id === "string" && UUID_PATTERN.test(id)))
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestIssuedPenaltyRulesSource(token, contractId, fileVersionId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  const disposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  const length = result.response.headers.get("content-length");
+  if (
+    !result.response.ok ||
+    result.response.headers.get("content-type") !== "application/octet-stream" ||
+    !disposition?.startsWith("attachment;") || /[\r\n]/.test(disposition) ||
+    !/private/i.test(cache) || !/no-store/i.test(cache) ||
+    result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" ||
+    length === null || !/^\d+$/.test(length) || !Number.isSafeInteger(Number(length)) || !result.response.body
+  ) return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+export async function downloadDesignDrawingRevisionEvidence(
+  sessionHandle,
+  dependencies,
+  projectId,
+  drawingId,
+  revisionId,
+) {
+  if (![projectId, drawingId, revisionId].every((id) => UUID_PATTERN.test(id ?? ""))) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestDesignDrawingRevisionEvidence(token, projectId, drawingId, revisionId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  const cache = result.response.headers.get("cache-control") ?? "";
+  if (
+    !result.response.ok ||
+    result.response.headers.get("content-type") !== "application/octet-stream" ||
+    !/private/i.test(cache) ||
+    !/no-store/i.test(cache) ||
+    result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" ||
+    !result.response.body
+  )
+    return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+export async function downloadAssignedDesignTransmittalFile(
+  sessionHandle,
+  dependencies,
+  projectId,
+  transmittalId,
+  fileVersionId,
+) {
+  if (![projectId, transmittalId, fileVersionId].every((id) => UUID_PATTERN.test(id ?? "")))
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestAssignedDesignTransmittalFile(token, projectId, transmittalId, fileVersionId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 503) return { status: "unavailable" };
+  const cache = result.response.headers.get("cache-control") ?? "";
+  const disposition = result.response.headers.get("content-disposition");
+  if (
+    !result.response.ok ||
+    result.response.headers.get("content-type") !== "application/octet-stream" ||
+    !disposition?.startsWith("attachment;") ||
+    /[\r\n]/.test(disposition) ||
+    !/private/i.test(cache) ||
+    !/no-store/i.test(cache) ||
+    result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" ||
+    !result.response.body
+  )
+    return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+export async function downloadDesignConceptFile(sessionHandle, dependencies, projectId, conceptId, fileVersionId) {
+  if (![projectId, conceptId, fileVersionId].every((id) => UUID_PATTERN.test(id ?? ""))) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestDesignConceptFile(token, projectId, conceptId, fileVersionId));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 503) return { status: "unavailable" };
+  const disposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  const length = result.response.headers.get("content-length");
+  const mediaType = result.response.headers.get("content-type") ?? "";
+  if (!result.response.ok || !/^[-\w.+]+\/[-\w.+]+(?:;\s*charset=[-\w]+)?$/i.test(mediaType) ||
+      !disposition?.startsWith("inline;") || /[\r\n]/.test(disposition) || !/private/i.test(cache) || !/no-store/i.test(cache) ||
+      result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" ||
+      !/^\d+$/.test(length ?? "") || !Number.isSafeInteger(Number(length)) || !result.response.body) return { status: "unavailable" };
   return { status: "ready", response: result.response };
 }
 
@@ -1619,6 +2437,29 @@ export async function downloadTenderTechnicalBid(sessionHandle, dependencies, te
     !/[\r\n]/.test(disposition) &&
     /private/.test(cache) &&
     /no-store/.test(cache) &&
+    result.response.headers.get("x-content-type-options")?.toLowerCase() === "nosniff" &&
+    result.response.body
+    ? { status: "ready", response: result.response }
+    : { status: "unavailable" };
+}
+
+export async function downloadOwnTenderBidDraftEvidence(sessionHandle, dependencies, tenderId, fileVersionId) {
+  if (![tenderId, fileVersionId].every((id) => UUID_PATTERN.test(id ?? ""))) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestOwnTenderBidEvidence(token, tenderId, fileVersionId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  const cache = result.response.headers.get("cache-control") ?? "";
+  const disposition = result.response.headers.get("content-disposition");
+  return result.response.ok &&
+    result.response.headers.get("content-type") === "application/octet-stream" &&
+    disposition?.startsWith("attachment;") &&
+    !/[\r\n]/.test(disposition) &&
+    /private/i.test(cache) &&
+    /no-store/i.test(cache) &&
     result.response.headers.get("x-content-type-options")?.toLowerCase() === "nosniff" &&
     result.response.body
     ? { status: "ready", response: result.response }
@@ -1857,15 +2698,18 @@ export async function publishTenderPackage(sessionHandle, dependencies, projectI
         work_field_id: input.workFieldId,
         scope: { kind: input.scope.kind, section_refs: input.scope.sectionRefs },
         boq_file_version_id: input.boqFileVersionId,
+        penalty_rules_file_version_id: input.penaltyRulesFileVersionId ?? null,
         specification_file_version_ids: input.specificationFileVersionIds,
         condition_file_version_ids: input.conditionFileVersionIds,
         proposed_penalty_text: input.proposedPenaltyText,
         bid_bond_required: input.bidBondRequired,
         ...(input.bidBondRequired ? { bid_bond_requirement_text: input.bidBondRequirementText } : {}),
         required_evidence_formats: input.requiredEvidenceFormats,
+        required_evidence_expiry: input.requiredEvidenceExpiry,
         prequalification: {
           initial_deadline: input.prequalification.initialDeadline,
           resubmission_deadline: input.prequalification.resubmissionDeadline,
+          resubmission_rule: input.prequalification.resubmissionRule,
           clarification_deadline: input.prequalification.clarificationDeadline ?? null,
         },
         bid_deadline: input.bidDeadline,
@@ -1982,8 +2826,8 @@ export async function submitTenderPrequalification(sessionHandle, dependencies, 
     !Number.isSafeInteger(input.businessVersion) ||
     input.businessVersion < 1 ||
     !Array.isArray(input.evidenceFileVersionIds) ||
-    input.evidenceFileVersionIds.length < 6 ||
-    input.evidenceFileVersionIds.length > 7 ||
+    input.evidenceFileVersionIds.length < 1 ||
+    input.evidenceFileVersionIds.length > 20 ||
     input.evidenceFileVersionIds.some((id) => typeof id !== "string" || !UUID_PATTERN.test(id)) ||
     new Set(input.evidenceFileVersionIds).size !== input.evidenceFileVersionIds.length
   )
@@ -2022,12 +2866,8 @@ export async function evaluateTenderPrequalification(sessionHandle, dependencies
     !UUID_PATTERN.test(input.attemptId ?? "") ||
     !Number.isSafeInteger(input.attemptVersion) ||
     input.attemptVersion < 1 ||
-    !UUID_PATTERN.test(input.criteriaId ?? "") ||
-    !Number.isSafeInteger(input.criteriaVersion) ||
-    input.criteriaVersion < 1 ||
+    !UUID_PATTERN.test(input.requirementsVersionId ?? "") ||
     !["Pass", "Fail"].includes(input.decision) ||
-    !Number.isSafeInteger(input.score) ||
-    input.score < 0 ||
     (input.decision === "Fail" && (typeof input.reason !== "string" || input.reason.trim().length === 0)) ||
     !(input.reason === null || input.reason === undefined || typeof input.reason === "string")
   )
@@ -2201,6 +3041,7 @@ function parseMySealedTenderBidResponse(body, tenderId) {
     !validNullableId(item.draft_id) ||
     !validNullableId(item.technical_file_version_id) ||
     !validNullableId(item.financial_envelope_id) ||
+    !Object.hasOwn(item, "revision") ||
     !["not-started", "open", "submitted"].includes(item.status)
   )
     return null;
@@ -2221,6 +3062,37 @@ function parseMySealedTenderBidResponse(body, tenderId) {
     };
   }
   if ((item.status === "submitted") !== (receipt !== null)) return null;
+  let revision = null;
+  if (item.revision !== null) {
+    if (
+      !item.revision ||
+      !hasExactKeys(item.revision, [
+        "current_bid_id",
+        "current_bid_version",
+        "expected_concurrency_version",
+        "deadline_at",
+        "deadline_version",
+      ]) ||
+      !UUID_PATTERN.test(item.revision.current_bid_id ?? "") ||
+      !Number.isSafeInteger(item.revision.current_bid_version) ||
+      item.revision.current_bid_version < 1 ||
+      !Number.isSafeInteger(item.revision.expected_concurrency_version) ||
+      item.revision.expected_concurrency_version < 1 ||
+      typeof item.revision.deadline_at !== "string" ||
+      !Number.isFinite(Date.parse(item.revision.deadline_at)) ||
+      !Number.isSafeInteger(item.revision.deadline_version) ||
+      item.revision.deadline_version < 1
+    )
+      return null;
+    revision = {
+      currentBidId: item.revision.current_bid_id,
+      currentBidVersion: item.revision.current_bid_version,
+      expectedConcurrencyVersion: item.revision.expected_concurrency_version,
+      deadlineAt: item.revision.deadline_at,
+      deadlineVersion: item.revision.deadline_version,
+    };
+  }
+  if ((item.status === "submitted") !== (revision !== null)) return null;
   const sourceTeam = item.status === "submitted" ? item.team_members : item.draft_team_members;
   if (!Array.isArray(sourceTeam)) return null;
   const teamMemberIds = new Set();
@@ -2258,6 +3130,7 @@ function parseMySealedTenderBidResponse(body, tenderId) {
     financialEnvelopeId: item.financial_envelope_id,
     teamMembers,
     receipt,
+    revision,
   };
 }
 
@@ -2276,6 +3149,7 @@ export async function loadTenderTechnicalReview(sessionHandle, dependencies, ten
     if (
       !data ||
       data.tender_id !== tenderId ||
+      !UUID_PATTERN.test(data.project_id ?? "") ||
       !Number.isSafeInteger(data.package_version) ||
       !Number.isSafeInteger(data.package_record_version) ||
       !Number.isSafeInteger(data.configuration_version) ||
@@ -2286,6 +3160,7 @@ export async function loadTenderTechnicalReview(sessionHandle, dependencies, ten
     const criteria = data.criteria.map((item) => ({
       criterionId: item.criterion_id,
       label: item.label,
+      labelAr: item.label_ar ?? null,
       weight: item.weight,
       minimumScore: item.minimum_score,
       maximumScore: item.maximum_score,
@@ -2307,6 +3182,8 @@ export async function loadTenderTechnicalReview(sessionHandle, dependencies, ten
       criteria.some(
         (item) =>
           typeof item.criterionId !== "string" ||
+          typeof item.label !== "string" ||
+          (item.labelAr !== null && typeof item.labelAr !== "string") ||
           typeof item.weight !== "number" ||
           typeof item.minimumScore !== "number" ||
           typeof item.maximumScore !== "number",
@@ -2326,6 +3203,7 @@ export async function loadTenderTechnicalReview(sessionHandle, dependencies, ten
       status: "ready",
       workspace: {
         tenderId,
+        projectId: data.project_id,
         packageVersion: data.package_version,
         packageRecordVersion: data.package_record_version,
         configurationVersion: data.configuration_version,
@@ -2338,153 +3216,72 @@ export async function loadTenderTechnicalReview(sessionHandle, dependencies, ten
   }
 }
 
-function parseTenderTechnicalRecommendation(data, tenderId) {
-  if (
-    !data ||
-    data.tender_id !== tenderId ||
-    typeof data.can_decide !== "boolean" ||
-    !Number.isSafeInteger(data.package_version) ||
-    !Number.isSafeInteger(data.configuration_version)
-  )
-    return null;
-  if (data.recommendation === null) {
-    return {
-      tenderId,
-      packageVersion: data.package_version,
-      configurationVersion: data.configuration_version,
-      canDecide: data.can_decide,
-      recommendation: null,
-    };
-  }
-  const recommendation = data.recommendation;
-  const allowedStatuses = ["pending-approval", "approved", "returned", "rejected"];
-  const allowedDispositions = ["preferred", "alternative", "clarification_required"];
-  if (
-    !UUID_PATTERN.test(recommendation?.recommendation_id ?? "") ||
-    !Number.isSafeInteger(recommendation.recommendation_version) ||
-    !Number.isSafeInteger(recommendation.package_version) ||
-    !Number.isSafeInteger(recommendation.configuration_version) ||
-    !allowedStatuses.includes(recommendation.status) ||
-    recommendation.award_created !== false ||
-    !Array.isArray(recommendation.items) ||
-    (recommendation.decision_rationale !== null && typeof recommendation.decision_rationale !== "string")
-  )
-    return null;
-  const items = recommendation.items.map((item) => ({
-    bidId: item.bid_id,
-    bidVersion: item.bid_version,
-    assessmentId: item.assessment_id,
-    assessmentVersion: item.assessment_version,
-    position: item.position,
-    disposition: item.disposition,
-    rationale: item.rationale,
-  }));
-  if (
-    items.some(
-      (item) =>
-        !UUID_PATTERN.test(item.bidId ?? "") ||
-        !UUID_PATTERN.test(item.assessmentId ?? "") ||
-        !Number.isSafeInteger(item.bidVersion) ||
-        !Number.isSafeInteger(item.assessmentVersion) ||
-        !Number.isSafeInteger(item.position) ||
-        !allowedDispositions.includes(item.disposition) ||
-        typeof item.rationale !== "string",
-    )
-  )
-    return null;
-  return {
-    tenderId,
-    packageVersion: data.package_version,
-    configurationVersion: data.configuration_version,
-    canDecide: data.can_decide,
-    recommendation: {
-      recommendationId: recommendation.recommendation_id,
-      recommendationVersion: recommendation.recommendation_version,
-      packageVersion: recommendation.package_version,
-      configurationVersion: recommendation.configuration_version,
-      status: recommendation.status,
-      items,
-      decisionRationale: recommendation.decision_rationale,
-      awardCreated: false,
-    },
-  };
-}
-
-export async function loadTenderTechnicalRecommendation(sessionHandle, dependencies, tenderId) {
+export async function loadTenderEvaluationConfigurationWorkspace(sessionHandle, dependencies, tenderId) {
   if (!UUID_PATTERN.test(tenderId ?? "")) return { status: "inaccessible" };
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
-    dependencies.requestTenderTechnicalRecommendation(token, tenderId),
+    dependencies.requestTenderEvaluationConfigurationWorkspace(token, tenderId),
   );
   if (result.status !== "response") return result;
   if (result.response.status === 401) return { status: "unauthenticated" };
   if (result.response.status === 403) return { status: "denied" };
   if (result.response.status === 404) return { status: "inaccessible" };
-  if (!result.response.ok) return { status: "unavailable" };
-  try {
-    const workspace = parseTenderTechnicalRecommendation((await result.response.json())?.data, tenderId);
-    return workspace ? { status: "ready", workspace } : { status: "unavailable" };
-  } catch {
-    return { status: "unavailable" };
-  }
-}
-
-export async function createTenderTechnicalRecommendation(sessionHandle, dependencies, input) {
-  if (
-    !UUID_PATTERN.test(input?.tenderId ?? "") ||
-    typeof input.commandId !== "string" ||
-    !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId) ||
-    !Number.isSafeInteger(input.packageVersion) ||
-    !Number.isSafeInteger(input.configurationVersion) ||
-    !Array.isArray(input.items) ||
-    !input.items.length
-  )
-    return { status: "invalid" };
-  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
-    dependencies.requestCreateTenderTechnicalRecommendation(token, input),
-  );
-  if (result.status !== "response") return result;
-  if (result.response.status === 401) return { status: "unauthenticated" };
-  if (result.response.status === 403) return { status: "denied" };
-  if (result.response.status === 404) return { status: "inaccessible" };
-  if (result.response.status === 409) return { status: "conflict" };
-  if (result.response.status === 422) return { status: "invalid" };
-  if (!result.response.ok) return { status: "unavailable" };
-  try {
-    const recommendationId = (await result.response.json())?.data?.recommendation_id;
-    return UUID_PATTERN.test(recommendationId ?? "")
-      ? { status: "created", recommendationId }
-      : { status: "unavailable" };
-  } catch {
-    return { status: "unavailable" };
-  }
-}
-
-export async function decideTenderTechnicalRecommendation(sessionHandle, dependencies, input) {
-  if (
-    !UUID_PATTERN.test(input?.tenderId ?? "") ||
-    !UUID_PATTERN.test(input?.recommendationId ?? "") ||
-    typeof input.commandId !== "string" ||
-    !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId) ||
-    !["approved", "returned", "rejected"].includes(input.decision) ||
-    typeof input.rationale !== "string" ||
-    !input.rationale.trim()
-  )
-    return { status: "invalid" };
-  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
-    dependencies.requestDecideTenderTechnicalRecommendation(token, input),
-  );
-  if (result.status !== "response") return result;
-  if (result.response.status === 401) return { status: "unauthenticated" };
-  if (result.response.status === 403) return { status: "denied" };
-  if (result.response.status === 404) return { status: "inaccessible" };
-  if (result.response.status === 409) return { status: "conflict" };
-  if (result.response.status === 422) return { status: "invalid" };
   if (!result.response.ok) return { status: "unavailable" };
   try {
     const data = (await result.response.json())?.data;
-    return data?.status === input.decision && data?.award_created === false
-      ? { status: "decided", decision: data.status }
-      : { status: "unavailable" };
+    if (
+      !data || data.tender_id !== tenderId || !UUID_PATTERN.test(data.project_id ?? "") ||
+      !Number.isSafeInteger(data.package_version) || !Number.isSafeInteger(data.package_record_version) ||
+      !Number.isSafeInteger(data.expected_version) || data.expected_version < 0 ||
+      !Array.isArray(data.committee_candidates) || !Array.isArray(data.approval_candidates) || !Array.isArray(data.published_addenda)
+    ) return { status: "unavailable" };
+    const parseCandidates = (items) => items.map((item) => ({
+      accountId: item.account_id,
+      label: item.label,
+      roleReference: item.role_reference,
+    }));
+    const committeeCandidates = parseCandidates(data.committee_candidates);
+    const approvalCandidates = parseCandidates(data.approval_candidates);
+    const publishedAddenda = data.published_addenda.map((item) => ({ number: item.number, businessVersion: item.business_version }));
+    const validCandidates = (items) => items.every((item) =>
+      UUID_PATTERN.test(item.accountId ?? "") && typeof item.label === "string" && item.label.trim() !== "" &&
+      typeof item.roleReference === "string" && item.roleReference !== "",
+    ) && new Set(items.map((item) => item.accountId)).size === items.length;
+    if (!validCandidates(committeeCandidates) || !validCandidates(approvalCandidates) ||
+      publishedAddenda.some((item) => !Number.isSafeInteger(item.number) || item.number < 1 || !Number.isSafeInteger(item.businessVersion) || item.businessVersion < 1) ||
+      new Set(publishedAddenda.map((item) => `${item.number}:${item.businessVersion}`)).size !== publishedAddenda.length) return { status: "unavailable" };
+    let configuration = null;
+    if (data.configuration !== null) {
+      const source = data.configuration;
+      if (!source || !UUID_PATTERN.test(source.id ?? "") || !Number.isSafeInteger(source.version) ||
+        source.version < 1 || source.package_version !== data.package_version ||
+        !(source.criteria_addendum_id === null || UUID_PATTERN.test(source.criteria_addendum_id ?? "")) ||
+        typeof source.amendment_allowed !== "boolean" || !Array.isArray(source.criteria) ||
+        !Array.isArray(source.committee_account_ids) || !Array.isArray(source.approval_account_ids)) return { status: "unavailable" };
+      const criteria = source.criteria.map((item) => ({
+        criterionId: item.criterion_id, category: item.category, label: item.label, labelAr: item.label_ar ?? null,
+        weight: item.weight, minimumScore: item.minimum_score, maximumScore: item.maximum_score,
+        evidenceRequired: item.evidence_required,
+      }));
+      if (criteria.length < 2 || criteria.some((item) => typeof item.criterionId !== "string" ||
+        item.category !== "technical" || typeof item.label !== "string" ||
+        (item.labelAr !== null && typeof item.labelAr !== "string") || typeof item.weight !== "number" ||
+        typeof item.minimumScore !== "number" || typeof item.maximumScore !== "number" ||
+        item.weight < 0 || item.weight > 100 || item.minimumScore >= item.maximumScore ||
+        typeof item.evidenceRequired !== "boolean") || new Set(criteria.map((item) => item.criterionId)).size !== criteria.length) return { status: "unavailable" };
+      const accountIdsValid = (ids) => ids.every((id) => UUID_PATTERN.test(id)) && new Set(ids).size === ids.length;
+      if (!accountIdsValid(source.committee_account_ids) || !accountIdsValid(source.approval_account_ids)) return { status: "unavailable" };
+      configuration = {
+        id: source.id, version: source.version, amendmentAllowed: source.amendment_allowed,
+        criteriaAddendumId: source.criteria_addendum_id ?? null, criteria,
+        committeeAccountIds: source.committee_account_ids,
+        approvalAccountIds: source.approval_account_ids,
+      };
+    }
+    return { status: "ready", workspace: {
+      tenderId, projectId: data.project_id, packageVersion: data.package_version,
+      packageRecordVersion: data.package_record_version, expectedVersion: data.expected_version,
+      configuration, committeeCandidates, approvalCandidates, publishedAddenda,
+    } };
   } catch {
     return { status: "unavailable" };
   }
@@ -2624,7 +3421,8 @@ export async function uploadSealedTenderBidEvidence(sessionHandle, dependencies,
   if (
     !input ||
     !UUID_PATTERN.test(input.tenderId ?? "") ||
-    !["technical", "financial", "team_cv"].includes(input.envelope) ||
+    !["technical", "financial", "team_cv", "revision_technical", "revision_financial"].includes(input.envelope) ||
+    ((input.envelope === "revision_technical" || input.envelope === "revision_financial") && !UUID_PATTERN.test(input.bidId ?? "")) ||
     (input.envelope === "team_cv" &&
       (!UUID_PATTERN.test(input.memberId ?? "") ||
         typeof input.name !== "string" ||
@@ -2649,7 +3447,34 @@ export async function uploadSealedTenderBidEvidence(sessionHandle, dependencies,
   if (!result.response.ok) return { status: "unavailable" };
   try {
     const data = (await result.response.json())?.data;
-    if (!UUID_PATTERN.test(data?.draft_id ?? "") || data?.envelope !== input.envelope) return { status: "unavailable" };
+    if (data?.envelope !== input.envelope) return { status: "unavailable" };
+    if (
+      input.envelope === "revision_technical" &&
+      UUID_PATTERN.test(data?.bid_id ?? "") &&
+      data.bid_id === input.bidId &&
+      UUID_PATTERN.test(data?.file_version_id ?? "")
+    ) {
+      return {
+        status: "uploaded",
+        bidId: data.bid_id,
+        fileVersionId: data.file_version_id,
+        envelope: "revision_technical",
+      };
+    }
+    if (
+      input.envelope === "revision_financial" &&
+      UUID_PATTERN.test(data?.draft_id ?? "") &&
+      data.draft_id === input.bidId &&
+      UUID_PATTERN.test(data?.financial_envelope_id ?? "")
+    ) {
+      return {
+        status: "uploaded",
+        draftId: data.draft_id,
+        financialEnvelopeId: data.financial_envelope_id,
+        envelope: "revision_financial",
+      };
+    }
+    if (!UUID_PATTERN.test(data?.draft_id ?? "")) return { status: "unavailable" };
     if (input.envelope === "technical" && UUID_PATTERN.test(data?.file_version_id ?? "")) {
       return { status: "uploaded", draftId: data.draft_id, fileVersionId: data.file_version_id, envelope: "technical" };
     }
@@ -2694,6 +3519,8 @@ export async function submitSealedTenderBid(sessionHandle, dependencies, input) 
     input.expectedConcurrencyVersion < 1 ||
     !Number.isSafeInteger(input.businessVersion) ||
     input.businessVersion < 1 ||
+    !Number.isSafeInteger(input.packageVersion) ||
+    input.packageVersion < 1 ||
     !UUID_PATTERN.test(input.technicalFileVersionId ?? "") ||
     !UUID_PATTERN.test(input.financialEnvelopeId ?? "") ||
     input.technicalFileVersionId === input.financialEnvelopeId ||
@@ -2720,7 +3547,17 @@ export async function submitSealedTenderBid(sessionHandle, dependencies, input) 
   if (result.response.status === 403) return { status: "denied" };
   if (result.response.status === 404) return { status: "inaccessible" };
   if (result.response.status === 409) return { status: "conflict" };
-  if (result.response.status === 422) return { status: "invalid" };
+  if (result.response.status === 422) {
+    try {
+      const body = await result.response.clone().json();
+      if (body?.error?.code === "ADDENDA_ACKNOWLEDGEMENT_REQUIRED") {
+        return { status: "addenda-unacknowledged" };
+      }
+    } catch {
+      // Keep malformed or unknown 422 responses on the generic path.
+    }
+    return { status: "invalid" };
+  }
   if (!result.response.ok) return { status: "unavailable" };
   try {
     const data = (await result.response.json())?.data;
@@ -2738,6 +3575,104 @@ export async function submitSealedTenderBid(sessionHandle, dependencies, input) 
             serverReceivedAt: data.server_received_at,
           },
         }
+      : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function reviseSealedTenderBid(sessionHandle, dependencies, input) {
+  if (
+    !input ||
+    !UUID_PATTERN.test(input.tenderId ?? "") ||
+    !UUID_PATTERN.test(input.currentBidId ?? "") ||
+    !UUID_PATTERN.test(input.technicalFileVersionId ?? "") ||
+    !UUID_PATTERN.test(input.financialEnvelopeId ?? "") ||
+    input.technicalFileVersionId === input.financialEnvelopeId ||
+    typeof input.commandId !== "string" ||
+    !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId) ||
+    ![input.expectedConcurrencyVersion, input.businessVersion, input.currentBidVersion, input.packageVersion].every(
+      (value) => Number.isSafeInteger(value) && value >= 1,
+    )
+  )
+    return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestReviseSealedTenderBid(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) {
+    try {
+      const code = (await result.response.clone().json())?.error?.code;
+      if (code === "ADDENDA_ACKNOWLEDGEMENT_REQUIRED") return { status: "addenda-unacknowledged" };
+      if (code === "TENDER_WINDOW_CLOSED") return { status: "window-closed" };
+    } catch {
+      // Fall through to the generic invalid command result when the response is not JSON.
+    }
+    return { status: "invalid" };
+  }
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    return data?.record_type === "tender.bid" &&
+      UUID_PATTERN.test(data.record_id ?? "") &&
+      Number.isSafeInteger(data.business_version) &&
+      data.business_version >= 1 &&
+      typeof data.server_received_at === "string" &&
+      Number.isFinite(Date.parse(data.server_received_at))
+      ? {
+          status: "revised",
+          receipt: {
+            recordId: data.record_id,
+            businessVersion: data.business_version,
+            serverReceivedAt: data.server_received_at,
+          },
+        }
+      : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function extendTenderBidDeadline(sessionHandle, dependencies, input) {
+  if (
+    !input ||
+    !UUID_PATTERN.test(input.tenderId ?? "") ||
+    typeof input.commandId !== "string" ||
+    !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId) ||
+    !Number.isSafeInteger(input.expectedConcurrencyVersion) ||
+    input.expectedConcurrencyVersion < 1 ||
+    !Number.isSafeInteger(input.businessVersion) ||
+    input.businessVersion < 1 ||
+    typeof input.deadlineAt !== "string" ||
+    !Number.isFinite(Date.parse(input.deadlineAt)) ||
+    typeof input.reason !== "string" ||
+    !input.reason.trim() ||
+    input.reason.length > 1000
+  )
+    return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestExtendTenderBidDeadline(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    return data?.record_type === "tender.bid-deadline" &&
+      UUID_PATTERN.test(data.record_id ?? "") &&
+      Number.isSafeInteger(data.business_version) &&
+      data.business_version >= 2 &&
+      typeof data.deadline_at === "string" &&
+      Number.isFinite(Date.parse(data.deadline_at))
+      ? { status: "extended", deadlineAt: data.deadline_at, deadlineVersion: data.business_version }
       : { status: "unavailable" };
   } catch {
     return { status: "unavailable" };
@@ -2919,16 +3854,27 @@ function parseDesignCommentsResponse(body, projectId) {
     !Array.isArray(body.data.comments) ||
     !body.page ||
     typeof body.page !== "object" ||
+    !Number.isSafeInteger(body.page.itemCount) ||
+    body.page.itemCount < 0 ||
+    body.page.itemCount > 100 ||
     !(
       body.page.nextCursor === null ||
       (typeof body.page.nextCursor === "string" &&
         body.page.nextCursor.length <= 512 &&
         /^dc1_[A-Za-z0-9_-]+\.[a-f0-9]{64}$/.test(body.page.nextCursor))
-    )
+    ) ||
+    !body.meta ||
+    typeof body.meta !== "object" ||
+    typeof body.meta.correlation_id !== "string" ||
+    !UUID_PATTERN.test(body.meta.correlation_id) ||
+    typeof body.meta.data_as_of !== "string" ||
+    !Number.isFinite(Date.parse(body.meta.data_as_of)) ||
+    !Number.isSafeInteger(body.meta.source_version) ||
+    body.meta.source_version < 1
   )
     return null;
   const comments = body.data.comments.map((item) => parseCommentRecord(item, projectId));
-  if (comments.some((item) => item === null)) return null;
+  if (comments.some((item) => item === null) || comments.length !== body.page.itemCount) return null;
   return { comments, nextCursor: body.page.nextCursor };
 }
 
@@ -3040,6 +3986,63 @@ export async function submitDesignCommentCommand(sessionHandle, dependencies, in
   }
 }
 
+export async function raiseDesignComment(sessionHandle, dependencies, input) {
+  if (
+    !input || typeof input !== "object" ||
+    !UUID_PATTERN.test(input.projectId ?? "") ||
+    !UUID_PATTERN.test(input.revisionId ?? "") ||
+    !UUID_PATTERN.test(input.commandId ?? "") ||
+    !["major", "minor"].includes(input.classification) ||
+    typeof input.text !== "string" || input.text.trim().length === 0 || input.text.length > 10000
+  ) return { status: "invalid" };
+
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestRaise(token, input),
+  );
+  if (result.status !== "response") return result;
+  const response = result.response;
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403) return { status: "denied" };
+  if (response.status === 404) return { status: "inaccessible" };
+  if (response.status === 422) return { status: "invalid" };
+  if (response.status === 409) {
+    const errorCode = (await response.json().catch(() => null))?.error?.code;
+    return { status: errorCode === "DISCIPLINE_FROZEN" ? "frozen" : "conflict" };
+  }
+  if (response.status !== 200 && response.status !== 201) return { status: "unavailable" };
+
+  try {
+    const comment = (await response.json())?.data?.comment;
+    if (
+      !comment || typeof comment !== "object" ||
+      !UUID_PATTERN.test(comment.id ?? "") || comment.projectId !== input.projectId ||
+      !UUID_PATTERN.test(comment.drawingId ?? "") || !UUID_PATTERN.test(comment.revisionId ?? "") || comment.revisionId !== input.revisionId ||
+      !["major", "minor"].includes(comment.classification) || comment.classification !== input.classification ||
+      typeof comment.text !== "string" || comment.text !== input.text.trim() || comment.state !== "open" ||
+      !UUID_PATTERN.test(comment.authorCustomerAccountId ?? "") ||
+      !Number.isSafeInteger(comment.recordVersion) || comment.recordVersion !== 1 ||
+      !Number.isSafeInteger(comment.businessVersion) || comment.businessVersion !== 1 ||
+      typeof comment.recordedAt !== "string" || !Number.isFinite(Date.parse(comment.recordedAt))
+    ) return { status: "unavailable" };
+    return {
+      status: response.status === 201 ? "raised" : "replayed",
+      comment: {
+        id: comment.id,
+        projectId: comment.projectId,
+        drawingId: comment.drawingId,
+        revisionId: comment.revisionId,
+        classification: comment.classification,
+        text: comment.text,
+        state: comment.state,
+        authorCustomerAccountId: comment.authorCustomerAccountId,
+        recordedAt: comment.recordedAt,
+      },
+    };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
 function parseDesignDrawingResponse(body, projectId) {
   if (
     !body ||
@@ -3095,6 +4098,96 @@ function parseDesignDrawingResponse(body, projectId) {
   return { drawings };
 }
 
+function parseDesignDependenciesResponse(body, projectId) {
+  if (
+    !body ||
+    typeof body !== "object" ||
+    !body.data ||
+    typeof body.data !== "object" ||
+    !body.meta ||
+    typeof body.meta !== "object" ||
+    typeof body.meta.correlation_id !== "string" ||
+    !UUID_PATTERN.test(body.meta.correlation_id) ||
+    typeof body.meta.data_as_of !== "string" ||
+    !Number.isFinite(Date.parse(body.meta.data_as_of)) ||
+    !Number.isSafeInteger(body.meta.source_version) ||
+    body.meta.source_version < 1 ||
+    body.data.project_id !== projectId ||
+    !Array.isArray(body.data.dependencies)
+  )
+    return null;
+
+  const dependencies = [];
+  for (const item of body.data.dependencies) {
+    if (
+      !item ||
+      typeof item !== "object" ||
+      typeof item.id !== "string" ||
+      !UUID_PATTERN.test(item.id) ||
+      item.project_id !== projectId ||
+      typeof item.upstream_discipline !== "string" ||
+      !DISCIPLINES.has(item.upstream_discipline) ||
+      typeof item.blocked_discipline !== "string" ||
+      !DISCIPLINES.has(item.blocked_discipline) ||
+      item.upstream_discipline === item.blocked_discipline ||
+      typeof item.reason !== "string" ||
+      item.reason.trim().length === 0 ||
+      item.reason.length > 2000 ||
+      typeof item.responsible_customer_account_id !== "string" ||
+      !UUID_PATTERN.test(item.responsible_customer_account_id) ||
+      typeof item.recorded_by_customer_account_id !== "string" ||
+      !UUID_PATTERN.test(item.recorded_by_customer_account_id) ||
+      item.status !== "open" ||
+      item.record_version !== 1 ||
+      item.business_revision !== 1 ||
+      typeof item.recorded_at !== "string" ||
+      !Number.isFinite(Date.parse(item.recorded_at))
+    )
+      return null;
+
+    dependencies.push({
+      id: item.id,
+      upstreamDiscipline: item.upstream_discipline,
+      blockedDiscipline: item.blocked_discipline,
+      reason: item.reason,
+      responsibleCustomerAccountId: item.responsible_customer_account_id,
+      recordedByCustomerAccountId: item.recorded_by_customer_account_id,
+      status: item.status,
+      recordVersion: item.record_version,
+      businessRevision: item.business_revision,
+      recordedAt: item.recorded_at,
+    });
+  }
+
+  return { dependencies };
+}
+
+async function decodeDesignDependencies(response, projectId) {
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 404 || response.status === 403) return { status: "inaccessible" };
+  if (!response.ok) return { status: "unavailable" };
+
+  try {
+    const parsed = parseDesignDependenciesResponse(await response.json(), projectId);
+    return parsed === null ? { status: "unavailable" } : { status: "ready", ...parsed };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>, refreshTokens:(token:string)=>Promise<object|null>, rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>, requestDependencies:(accessToken:string,projectId:string)=>Promise<Response>, now?:()=>number}} dependencies
+ * @param {string} projectId
+ */
+export async function loadProjectDesignDependencies(sessionHandle, dependencies, projectId) {
+  if (typeof projectId !== "string" || !UUID_PATTERN.test(projectId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestDependencies(token, projectId),
+  );
+  return result.status === "response" ? decodeDesignDependencies(result.response, projectId) : result;
+}
+
 async function decodeDesignDrawings(response, projectId) {
   if (response.status === 401) return { status: "unauthenticated" };
   if (response.status === 404 || response.status === 403) return { status: "inaccessible" };
@@ -3121,6 +4214,85 @@ export async function loadProjectDesignDrawings(sessionHandle, dependencies, pro
   return result.status === "response" ? decodeDesignDrawings(result.response, projectId) : result;
 }
 
+async function decodeDesignDrawingRegistration(response, input) {
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403) return { status: "forbidden" };
+  if (response.status === 404) return { status: "inaccessible" };
+  if (response.status === 409) {
+    try {
+      const code = (await response.json())?.error?.code;
+      if (code === "DRAWING_NUMBER_ALREADY_EXISTS") return { status: "duplicate" };
+      if (code === "DISCIPLINE_FROZEN") return { status: "frozen" };
+      return { status: "conflict" };
+    } catch {
+      return { status: "conflict" };
+    }
+  }
+  if (response.status === 422) return { status: "invalid" };
+  if (!response.ok) return { status: "unavailable" };
+  try {
+    const item = (await response.json())?.data;
+    if (
+      !item ||
+      typeof item !== "object" ||
+      !UUID_PATTERN.test(item.id) ||
+      item.project_id !== input.projectId ||
+      item.discipline !== input.discipline ||
+      item.drawing_number !== input.drawingNumber.trim() ||
+      item.title !== input.title.trim() ||
+      item.drawing_type !== input.drawingType.trim() ||
+      !(
+        item.scale === null ||
+        item.scale === input.scale?.trim() ||
+        (input.scale?.trim() === "" && item.scale === null)
+      ) ||
+      item.status !== "draft" ||
+      !Number.isSafeInteger(item.record_version) ||
+      item.record_version < 1 ||
+      !Number.isSafeInteger(item.business_revision) ||
+      item.business_revision < 1
+    )
+      return { status: "unavailable" };
+    return {
+      status: response.status === 200 ? "replayed" : "created",
+      drawingId: item.id,
+      drawingNumber: item.drawing_number,
+      recordVersion: item.record_version,
+    };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestRegister:(accessToken:string,input:object)=>Promise<Response>,now?:()=>number}} dependencies
+ * @param {{projectId:string,commandId:string,discipline:string,drawingNumber:string,title:string,drawingType:string,scale:string|null}} input
+ */
+export async function submitDesignDrawingRegistration(sessionHandle, dependencies, input) {
+  const disciplines = ["architectural", "structural", "mep", "low-current", "civil"];
+  if (
+    ![input?.projectId, input?.commandId].every((value) => typeof value === "string" && UUID_PATTERN.test(value)) ||
+    !disciplines.includes(input?.discipline) ||
+    typeof input?.drawingNumber !== "string" ||
+    input.drawingNumber.trim().length < 1 ||
+    input.drawingNumber.trim().length > 128 ||
+    typeof input?.title !== "string" ||
+    input.title.trim().length < 1 ||
+    input.title.trim().length > 255 ||
+    typeof input?.drawingType !== "string" ||
+    input.drawingType.trim().length < 1 ||
+    input.drawingType.trim().length > 128 ||
+    !(input?.scale === null || (typeof input?.scale === "string" && input.scale.trim().length <= 64))
+  )
+    return { status: "invalid" };
+
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestRegister(token, input),
+  );
+  return result.status === "response" ? decodeDesignDrawingRegistration(result.response, input) : result;
+}
+
 function parseProjectDocuments(body) {
   if (!Array.isArray(body?.data)) return null;
   const documents = [];
@@ -3129,7 +4301,7 @@ function parseProjectDocuments(body) {
       !item ||
       typeof item !== "object" ||
       !UUID_PATTERN.test(item.id) ||
-      !["boq", "conditions", "specifications"].includes(item.kind) ||
+      !["boq", "conditions", "specifications", "penaltyRules"].includes(item.kind) ||
       typeof item.title !== "string" ||
       !Number.isSafeInteger(item.version) ||
       item.version < 1 ||
@@ -3216,6 +4388,91 @@ export async function uploadProjectDocument(sessionHandle, dependencies, project
 }
 
 const DESIGN_DISCIPLINES = ["architectural", "structural", "mep", "low-current", "civil"];
+const DESIGN_READINESS_REASON_TYPES = [
+  "package-missing",
+  "package-not-frozen",
+  "freeze-record-missing",
+  "freeze-conditions-blocked",
+  "freeze-snapshot-stale",
+];
+const DESIGN_REVISION_STATUSES = ["missing", "draft", "submitted", "pending-ceo-approval", "approved", "rejected"];
+const DESIGN_COMMENT_STATES = ["open", "in-progress", "responded", "resolved", "disputed", "closed"];
+
+function parseDesignFrozenRevision(value) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    ![value.drawingId, value.revisionId, value.fileVersionId].every(
+      (id) => typeof id === "string" && UUID_PATTERN.test(id),
+    ) ||
+    !Number.isSafeInteger(value.businessVersion) ||
+    value.businessVersion < 1
+  )
+    return null;
+  return {
+    drawingId: value.drawingId,
+    revisionId: value.revisionId,
+    businessVersion: value.businessVersion,
+    fileVersionId: value.fileVersionId,
+  };
+}
+
+function parseDesignReadinessBlocker(value) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !["drawing-not-approved", "major-comment-not-closed"].includes(value.type) ||
+    typeof value.drawingId !== "string" ||
+    !UUID_PATTERN.test(value.drawingId) ||
+    typeof value.drawingNumber !== "string"
+  )
+    return null;
+  if (value.type === "drawing-not-approved") {
+    if (
+      (value.currentRevisionId !== null &&
+        (typeof value.currentRevisionId !== "string" || !UUID_PATTERN.test(value.currentRevisionId))) ||
+      !DESIGN_REVISION_STATUSES.includes(value.currentRevisionStatus)
+    )
+      return null;
+    return {
+      type: value.type,
+      drawingId: value.drawingId,
+      drawingNumber: value.drawingNumber,
+      currentRevisionId: value.currentRevisionId,
+      currentRevisionStatus: value.currentRevisionStatus,
+    };
+  }
+  if (
+    typeof value.commentId !== "string" ||
+    !UUID_PATTERN.test(value.commentId) ||
+    !DESIGN_COMMENT_STATES.includes(value.commentState)
+  )
+    return null;
+  return {
+    type: value.type,
+    drawingId: value.drawingId,
+    drawingNumber: value.drawingNumber,
+    commentId: value.commentId,
+    commentState: value.commentState,
+  };
+}
+
+function parseDesignReadinessReason(value) {
+  if (!value || typeof value !== "object" || !DESIGN_READINESS_REASON_TYPES.includes(value.type)) return null;
+  const reason = { type: value.type };
+  for (const [field, parser] of [
+    ["blockers", parseDesignReadinessBlocker],
+    ["frozenSnapshot", parseDesignFrozenRevision],
+    ["currentSnapshot", parseDesignFrozenRevision],
+  ]) {
+    if (!(field in value)) continue;
+    if (!Array.isArray(value[field])) return null;
+    const items = value[field].map(parser);
+    if (items.some((item) => item === null)) return null;
+    reason[field] = items;
+  }
+  return reason;
+}
 
 function parseDesignTenderReadiness(body, projectId) {
   const data = body?.data;
@@ -3224,6 +4481,7 @@ function parseDesignTenderReadiness(body, projectId) {
     typeof data !== "object" ||
     typeof data.ready !== "boolean" ||
     !Array.isArray(data.missing) ||
+    !Array.isArray(data.blockers) ||
     !Array.isArray(data.packages) ||
     data.packages.length !== 5 ||
     !Array.isArray(data.freezeAllowedDisciplines) ||
@@ -3276,24 +4534,7 @@ function parseDesignTenderReadiness(body, projectId) {
       !Array.isArray(item.includedRevisions)
     )
       return null;
-    const includedRevisions = item.includedRevisions.map((revision) => {
-      if (
-        !revision ||
-        typeof revision !== "object" ||
-        ![revision.drawingId, revision.revisionId, revision.fileVersionId].every(
-          (id) => typeof id === "string" && UUID_PATTERN.test(id),
-        ) ||
-        !Number.isSafeInteger(revision.businessVersion) ||
-        revision.businessVersion < 1
-      )
-        return null;
-      return {
-        drawingId: revision.drawingId,
-        revisionId: revision.revisionId,
-        businessVersion: revision.businessVersion,
-        fileVersionId: revision.fileVersionId,
-      };
-    });
+    const includedRevisions = item.includedRevisions.map(parseDesignFrozenRevision);
     if (includedRevisions.some((revision) => revision === null)) return null;
     return {
       discipline: item.discipline,
@@ -3306,10 +4547,27 @@ function parseDesignTenderReadiness(body, projectId) {
     };
   });
   if (freezeRefs.some((item) => item === null)) return null;
+  const blockers = data.blockers.map((item) => {
+    if (
+      !item ||
+      typeof item !== "object" ||
+      !DESIGN_DISCIPLINES.includes(item.discipline) ||
+      !Array.isArray(item.reasons) ||
+      item.reasons.length === 0
+    )
+      return null;
+    const reasons = item.reasons.map(parseDesignReadinessReason);
+    if (reasons.some((reason) => reason === null)) return null;
+    return { discipline: item.discipline, reasons };
+  });
+  if (blockers.some((item) => item === null)) return null;
   const missing = new Set(data.missing);
   if (
     missing.size !== data.missing.length ||
     data.ready !== (missing.size === 0) ||
+    blockers.length !== missing.size ||
+    new Set(blockers.map((item) => item.discipline)).size !== blockers.length ||
+    blockers.some((item) => !missing.has(item.discipline)) ||
     freezeRefs.length !== DESIGN_DISCIPLINES.length - missing.size ||
     new Set(freezeRefs.map((item) => item.discipline)).size !== freezeRefs.length ||
     packages.some((item) => !missing.has(item.discipline) && item.state !== "frozen") ||
@@ -3327,6 +4585,7 @@ function parseDesignTenderReadiness(body, projectId) {
     projectId,
     ready: data.ready,
     missing: [...data.missing],
+    blockers,
     freezeRefs,
     packages,
     freezeAllowedDisciplines: [...new Set(data.freezeAllowedDisciplines)],
@@ -3341,6 +4600,275 @@ async function decodeDesignTenderReadiness(response, projectId) {
   try {
     const data = parseDesignTenderReadiness(await response.json(), projectId);
     return data === null ? { status: "unavailable" } : { status: "ready", ...data };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+function parseProjectDesignConceptGate(body, projectId) {
+  const data = body?.data;
+  if (
+    !data ||
+    typeof data !== "object" ||
+    data.project_id !== projectId ||
+    !(data.enabled === null || typeof data.enabled === "boolean") ||
+    !["unset", "enabled", "disabled"].includes(data.state) ||
+    (data.enabled === null) !== (data.state === "unset") ||
+    (data.enabled === true) !== (data.state === "enabled") ||
+    !["settings_version", "business_revision"].every(
+      (field) => data[field] === null || (Number.isSafeInteger(data[field]) && data[field] >= 1),
+    ) ||
+    (data.settings_version === null) !== (data.business_revision === null) ||
+    (data.enabled !== null && (data.settings_version === null || data.business_revision === null))
+  ) return null;
+  return {
+    projectId,
+    enabled: data.enabled,
+    state: data.state,
+    settingsVersion: data.settings_version,
+    businessRevision: data.business_revision,
+  };
+}
+
+function parseDesignConceptSubmission(item) {
+  if (!item || typeof item !== "object" || !UUID_PATTERN.test(item.id) ||
+      !Number.isSafeInteger(item.sequence) || item.sequence < 1 ||
+      !UUID_PATTERN.test(item.file_version_id) || !Number.isSafeInteger(item.business_version) || item.business_version < 1 ||
+      typeof item.filename !== "string" || typeof item.media_type !== "string" ||
+      !UUID_PATTERN.test(item.submitted_by_customer_account_id) || !Number.isFinite(Date.parse(item.submitted_at)) ||
+      !["pending-review", "approved", "revise"].includes(item.state)) return null;
+  let decision = null;
+  if (item.decision !== null) {
+    const value = item.decision;
+    if (!value || typeof value !== "object" || !UUID_PATTERN.test(value.id) ||
+        value.file_version_id !== item.file_version_id || value.business_version !== item.business_version ||
+        !["approved", "revise"].includes(value.decision) || !UUID_PATTERN.test(value.decided_by_customer_account_id) ||
+        !Number.isFinite(Date.parse(value.decided_at))) return null;
+    decision = { id: value.id, fileVersionId: value.file_version_id, businessVersion: value.business_version,
+      decision: value.decision, decidedByCustomerAccountId: value.decided_by_customer_account_id, decidedAt: value.decided_at };
+  }
+  if ((decision?.decision ?? "pending-review") !== item.state) return null;
+  return { id: item.id, sequence: item.sequence, fileVersionId: item.file_version_id,
+    businessVersion: item.business_version, filename: item.filename, mediaType: item.media_type,
+    submittedByCustomerAccountId: item.submitted_by_customer_account_id, submittedAt: item.submitted_at,
+    state: item.state, decision };
+}
+
+function parseDesignConceptHistory(body, projectId) {
+  const data = body?.data;
+  if (!data || typeof data !== "object" || data.project_id !== projectId || !Array.isArray(data.items) || data.items.length > 100 ||
+      !data.capabilities || typeof data.capabilities.can_submit !== "boolean" || typeof data.capabilities.can_decide !== "boolean") return null;
+  const items = data.items.map(parseDesignConceptSubmission);
+  if (items.some((item) => item === null) || new Set(items.map((item) => item.id)).size !== items.length) return null;
+  return { projectId, items, capabilities: { canSubmit: data.capabilities.can_submit, canDecide: data.capabilities.can_decide } };
+}
+
+async function decodeDesignConceptHistory(response, projectId) {
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403 || response.status === 404) return { status: "inaccessible" };
+  if (!response.ok) return { status: "unavailable" };
+  try {
+    const data = parseDesignConceptHistory(await response.json(), projectId);
+    return data === null ? { status: "unavailable" } : { status: "ready", ...data };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function loadProjectDesignConceptHistory(sessionHandle, dependencies, projectId) {
+  if (typeof projectId !== "string" || !UUID_PATTERN.test(projectId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestConceptHistory(token, projectId));
+  return result.status === "response" ? decodeDesignConceptHistory(result.response, projectId) : result;
+}
+
+export async function submitProjectDesignConcept(sessionHandle, dependencies, input) {
+  if (typeof input?.projectId !== "string" || !UUID_PATTERN.test(input.projectId) ||
+      typeof input.commandId !== "string" || !UUID_PATTERN.test(input.commandId) ||
+      !(input.file instanceof Blob) || input.file.size < 1) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestConceptSubmit(token, input));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "forbidden" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const item = parseDesignConceptSubmission((await result.response.json())?.data);
+    return item ? { status: result.response.status === 201 ? "created" : "replayed", record: item } : { status: "unavailable" };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function decideProjectDesignConcept(sessionHandle, dependencies, input) {
+  if (typeof input?.projectId !== "string" || !UUID_PATTERN.test(input.projectId) ||
+      typeof input.conceptId !== "string" || !UUID_PATTERN.test(input.conceptId) ||
+      typeof input.commandId !== "string" || !UUID_PATTERN.test(input.commandId) ||
+      !Number.isSafeInteger(input.businessVersion) || input.businessVersion < 1 ||
+      typeof input.fileVersionId !== "string" || !UUID_PATTERN.test(input.fileVersionId) ||
+      !["approved", "revise"].includes(input.decision)) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestConceptDecision(token, input));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "forbidden" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const item = parseDesignConceptSubmission((await result.response.json())?.data);
+    return item ? { status: result.response.status === 201 ? "decided" : "replayed", record: item } : { status: "unavailable" };
+  } catch { return { status: "unavailable" }; }
+}
+
+async function decodeProjectDesignConceptGate(response, projectId) {
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403 || response.status === 404) return { status: "inaccessible" };
+  if (!response.ok) return { status: "unavailable" };
+  try {
+    const data = parseProjectDesignConceptGate(await response.json(), projectId);
+    return data === null ? { status: "unavailable" } : { status: "ready", ...data };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestConceptGate:(accessToken:string,projectId:string)=>Promise<Response>,now?:()=>number}} dependencies
+ * @param {string} projectId
+ */
+export async function loadProjectDesignConceptGate(sessionHandle, dependencies, projectId) {
+  if (typeof projectId !== "string" || !UUID_PATTERN.test(projectId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestConceptGate(token, projectId),
+  );
+  return result.status === "response" ? decodeProjectDesignConceptGate(result.response, projectId) : result;
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestConceptGateUpdate:(accessToken:string,input:object)=>Promise<Response>,now?:()=>number}} dependencies
+ * @param {{projectId:string,enabled:boolean|null,expectedSettingsVersion:number,commandId:string}} input
+ */
+export async function configureProjectDesignConceptGate(sessionHandle, dependencies, input) {
+  if (
+    typeof input?.projectId !== "string" || !UUID_PATTERN.test(input.projectId) ||
+    !(input.enabled === null || typeof input.enabled === "boolean") ||
+    !Number.isSafeInteger(input.expectedSettingsVersion) || input.expectedSettingsVersion < 0 ||
+    typeof input.commandId !== "string" || !UUID_PATTERN.test(input.commandId)
+  ) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestConceptGateUpdate(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "forbidden" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const body = await result.response.json();
+    const data = parseProjectDesignConceptGate(body, input.projectId);
+    return data !== null && data.enabled === input.enabled &&
+      body?.data?.command_id === input.commandId && typeof body?.data?.replayed === "boolean"
+      ? { status: "saved", ...data, replayed: body.data.replayed }
+      : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function configureProjectSiteQualityAlertRuleCommand(sessionHandle, dependencies, input) {
+  const normalizedLabels = Array.isArray(input?.criticalSeverityLabels)
+    ? input.criticalSeverityLabels.map((label) => typeof label === "string" ? label.toLocaleLowerCase("en-US") : "")
+    : [];
+  if (!input || typeof input.projectId !== "string" || !UUID_PATTERN.test(input.projectId)
+    || typeof input.commandId !== "string" || !/^[A-Za-z0-9._:-]{3,128}$/.test(input.commandId)
+    || !Number.isSafeInteger(input.expectedBusinessVersion) || input.expectedBusinessVersion < 0 || input.expectedBusinessVersion > 4_294_967_294
+    || !(input.criticalSeverityLabels === null || (Array.isArray(input.criticalSeverityLabels) && input.criticalSeverityLabels.length > 0 && input.criticalSeverityLabels.length <= 20
+      && input.criticalSeverityLabels.every((label) => typeof label === "string" && label.trim() === label && label.length > 0 && label.length <= 32)
+      && new Set(normalizedLabels).size === normalizedLabels.length))
+    || !(input.alertAboveCount === null || (Number.isSafeInteger(input.alertAboveCount) && input.alertAboveCount >= 0 && input.alertAboveCount <= 1000000))
+    || ((input.criticalSeverityLabels === null) !== (input.alertAboveCount === null))) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestQualityAlertRuleUpdate(token, input));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (result.response.status !== 200 && result.response.status !== 201) return { status: "unavailable" };
+  try {
+    const body = await result.response.json();
+    const settings = body?.data?.settings;
+    return body?.data?.project_id === input.projectId && body?.data?.command_id === input.commandId
+      && typeof body?.data?.replayed === "boolean" && settings?.businessVersion === input.expectedBusinessVersion + 1
+      && JSON.stringify(settings?.criticalSeverityLabels) === JSON.stringify(input.criticalSeverityLabels)
+      && settings?.alertAboveCount === input.alertAboveCount
+      ? { status: "saved", settings, replayed: body.data.replayed }
+      : { status: "unavailable" };
+  } catch { return { status: "unavailable" }; }
+}
+
+function parseProjectDesignDrawingPrefix(body, projectId) {
+  const data = body?.data;
+  if (
+    !data || typeof data !== "object" || data.project_id !== projectId ||
+    !(data.prefix === null || (typeof data.prefix === "string" && data.prefix.trim() === data.prefix && data.prefix.length > 0)) ||
+    !["unset", "configured"].includes(data.state) ||
+    (data.prefix === null) !== (data.state === "unset") ||
+    !["settings_version", "business_revision"].every((field) =>
+      data[field] === null || (Number.isSafeInteger(data[field]) && data[field] >= 1)) ||
+    (data.settings_version === null) !== (data.business_revision === null) ||
+    (data.prefix !== null && data.settings_version === null)
+  ) return null;
+  return {
+    projectId,
+    prefix: data.prefix,
+    state: data.state,
+    settingsVersion: data.settings_version,
+    businessRevision: data.business_revision,
+  };
+}
+
+export async function loadProjectDesignDrawingPrefix(sessionHandle, dependencies, projectId) {
+  if (typeof projectId !== "string" || !UUID_PATTERN.test(projectId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestDrawingPrefix(token, projectId));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403 || result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = parseProjectDesignDrawingPrefix(await result.response.json(), projectId);
+    return data === null ? { status: "unavailable" } : { status: "ready", ...data };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function configureProjectDesignDrawingPrefix(sessionHandle, dependencies, input) {
+  if (
+    typeof input?.projectId !== "string" || !UUID_PATTERN.test(input.projectId) ||
+    !(input.prefix === null || (typeof input.prefix === "string" && input.prefix.trim() === input.prefix && input.prefix.length > 0 && input.prefix.length <= 64)) ||
+    !Number.isSafeInteger(input.expectedSettingsVersion) || input.expectedSettingsVersion < 0 ||
+    typeof input.commandId !== "string" || !UUID_PATTERN.test(input.commandId)
+  ) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestDrawingPrefixUpdate(token, input));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "forbidden" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const body = await result.response.json();
+    const data = parseProjectDesignDrawingPrefix(body, input.projectId);
+    return data !== null && data.prefix === input.prefix &&
+      body?.data?.command_id === input.commandId && typeof body?.data?.replayed === "boolean"
+      ? { status: "saved", ...data, replayed: body.data.replayed }
+      : { status: "unavailable" };
   } catch {
     return { status: "unavailable" };
   }
@@ -3495,6 +5023,7 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
     typeof body.data !== "object" ||
     body.data.project_id !== projectId ||
     body.data.drawing_id !== drawingId ||
+    typeof body.data.can_submit !== "boolean" ||
     !Array.isArray(body.data.revisions)
   )
     return null;
@@ -3509,7 +5038,9 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
       item.drawing_id !== drawingId ||
       typeof item.revision_code !== "string" ||
       item.revision_code.trim().length === 0 ||
-      !["awaiting_evidence", "draft", "pending-ceo-approval", "approved", "rejected"].includes(item.status) ||
+      !["awaiting_evidence", "draft", "submitted", "pending-ceo-approval", "approved", "rejected", "frozen"].includes(
+        item.status,
+      ) ||
       !(
         item.file_version_id === null ||
         (typeof item.file_version_id === "string" && UUID_PATTERN.test(item.file_version_id))
@@ -3524,6 +5055,17 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
         item.evidence_uploaded_at === null ||
         (typeof item.evidence_uploaded_at === "string" && Number.isFinite(Date.parse(item.evidence_uploaded_at)))
       ) ||
+      !(
+        item.submission_id === null ||
+        (typeof item.submission_id === "string" && UUID_PATTERN.test(item.submission_id))
+      ) ||
+      !(
+        item.submitted_at === null ||
+        (typeof item.submitted_at === "string" && Number.isFinite(Date.parse(item.submitted_at)))
+      ) ||
+      (item.submission_id === null) !== (item.submitted_at === null) ||
+      typeof item.can_raise_comment !== "boolean" ||
+      (item.status === "submitted" && item.submission_id === null) ||
       (item.evidence_uploader_actor_id === null) !== (item.evidence_uploaded_at === null) ||
       (item.status === "awaiting_evidence" &&
         (item.evidence_uploader_actor_id !== null || item.evidence_uploaded_at !== null)) ||
@@ -3543,13 +5085,16 @@ function parseDesignDrawingRevisionsResponse(body, projectId, drawingId) {
       fileVersionId: item.file_version_id,
       evidenceUploaderActorId: item.evidence_uploader_actor_id,
       evidenceUploadedAt: item.evidence_uploaded_at,
+      submissionId: item.submission_id,
+      submittedAt: item.submitted_at,
+      canRaiseComment: item.can_raise_comment,
       recordVersion: item.record_version,
       businessVersion: item.business_version,
       createdAt: item.created_at,
     });
   }
 
-  return { projectId, drawingId, revisions };
+  return { projectId, drawingId, canSubmit: body.data.can_submit, revisions };
 }
 
 async function decodeDesignDrawingRevisions(response, projectId, drawingId) {
@@ -3583,6 +5128,124 @@ export async function loadProjectDesignDrawingRevisions(sessionHandle, dependenc
     dependencies.requestRevisions(token, projectId, drawingId),
   );
   return result.status === "response" ? decodeDesignDrawingRevisions(result.response, projectId, drawingId) : result;
+}
+
+async function decodeDesignRevisionReservation(response, input) {
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403) return { status: "forbidden" };
+  if (response.status === 404) return { status: "inaccessible" };
+  if (response.status === 409) {
+    try {
+      const code = (await response.json())?.error?.code;
+      if (code === "REVISION_CODE_ALREADY_EXISTS") return { status: "duplicate" };
+      if (code === "DISCIPLINE_FROZEN") return { status: "frozen" };
+      return { status: "conflict" };
+    } catch {
+      return { status: "conflict" };
+    }
+  }
+  if (response.status === 422) return { status: "invalid" };
+  if (!response.ok) return { status: "unavailable" };
+  try {
+    const item = (await response.json())?.data;
+    if (
+      !item ||
+      typeof item !== "object" ||
+      !UUID_PATTERN.test(item.revision_id) ||
+      item.drawing_id !== input.drawingId ||
+      item.revision_code.trim().toUpperCase() !== input.revisionCode.trim().toUpperCase() ||
+      item.status !== "awaiting_evidence" ||
+      !Number.isSafeInteger(item.record_version) ||
+      item.record_version < 1 ||
+      item.evidence_uploader_actor_id !== null ||
+      item.evidence_uploaded_at !== null
+    )
+      return { status: "unavailable" };
+    return {
+      status: response.status === 200 ? "replayed" : "created",
+      revisionId: item.revision_id,
+      revisionCode: item.revision_code,
+      recordVersion: item.record_version,
+    };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestReserve:(accessToken:string,input:object)=>Promise<Response>,now?:()=>number}} dependencies
+ * @param {{projectId:string,drawingId:string,commandId:string,revisionCode:string}} input
+ */
+export async function submitDesignRevisionReservation(sessionHandle, dependencies, input) {
+  if (
+    ![input?.projectId, input?.drawingId, input?.commandId].every(
+      (value) => typeof value === "string" && UUID_PATTERN.test(value),
+    ) ||
+    typeof input?.revisionCode !== "string" ||
+    input.revisionCode.trim().length < 1 ||
+    input.revisionCode.trim().length > 64
+  )
+    return { status: "invalid" };
+
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestReserve(token, input),
+  );
+  return result.status === "response" ? decodeDesignRevisionReservation(result.response, input) : result;
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestSubmission:(accessToken:string,input:object)=>Promise<Response>,now?:()=>number}} dependencies
+ * @param {{projectId:string,drawingId:string,revisionId:string,commandId:string,businessVersion:number,concurrencyVersion:number}} input
+ */
+export async function submitDesignDrawingRevision(sessionHandle, dependencies, input) {
+  if (
+    ![input?.projectId, input?.drawingId, input?.revisionId, input?.commandId].every(
+      (value) => typeof value === "string" && UUID_PATTERN.test(value),
+    ) ||
+    !Number.isSafeInteger(input?.businessVersion) ||
+    input.businessVersion < 1 ||
+    !Number.isSafeInteger(input?.concurrencyVersion) ||
+    input.concurrencyVersion < 1
+  )
+    return { status: "invalid" };
+
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestSubmission(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) {
+    try {
+      const code = (await result.response.json())?.error?.code;
+      if (code === "CONCEPT_GATE_UNCONFIGURED") return { status: "concept-gate-unconfigured" };
+      if (code === "CONCEPT_APPROVAL_REQUIRED") return { status: "concept-approval-required" };
+      return { status: "invalid" };
+    } catch {
+      return { status: "invalid" };
+    }
+  }
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    const expectedOutcome = result.response.status === 201 ? "committed" : "historical-result";
+    return data?.outcome === expectedOutcome &&
+      data?.record?.recordType === "design.drawing-revision" &&
+      data?.record?.recordId === input.revisionId &&
+      data?.versions?.businessVersion === input.businessVersion &&
+      data?.record?.businessVersion === input.businessVersion &&
+      data?.versions?.concurrencyVersion === input.concurrencyVersion &&
+      UUID_PATTERN.test(data?.result?.resultId) &&
+      UUID_PATTERN.test(data?.result?.eventId)
+      ? { status: result.response.status === 201 ? "submitted" : "replayed" }
+      : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
 }
 
 /**
@@ -3817,6 +5480,13 @@ function parseDesignReviewQueueResponse(body, projectId) {
       !Number.isFinite(Date.parse(item.sentAt)) ||
       typeof item.receivedAt !== "string" ||
       !Number.isFinite(Date.parse(item.receivedAt)) ||
+      !(item.reviewSlaDurationSeconds === null || (Number.isSafeInteger(item.reviewSlaDurationSeconds) && item.reviewSlaDurationSeconds > 0)) ||
+      !(item.reviewDueAt === null || (typeof item.reviewDueAt === "string" && Number.isFinite(Date.parse(item.reviewDueAt)))) ||
+      !["not-configured", "within-sla", "overdue"].includes(item.reviewSlaStatus) ||
+      !(item.overdue === null || typeof item.overdue === "boolean") ||
+      (item.reviewSlaStatus === "not-configured" && (item.reviewSlaDurationSeconds !== null || item.reviewDueAt !== null || item.overdue !== null)) ||
+      (item.reviewSlaStatus === "within-sla" && (item.reviewSlaDurationSeconds === null || item.reviewDueAt === null || item.overdue !== false)) ||
+      (item.reviewSlaStatus === "overdue" && (item.reviewSlaDurationSeconds === null || item.reviewDueAt === null || item.overdue !== true)) ||
       !Number.isSafeInteger(item.sourceBusinessVersion) ||
       item.sourceBusinessVersion < 1 ||
       typeof item.coverLetterFileVersionId !== "string" ||
@@ -3833,6 +5503,10 @@ function parseDesignReviewQueueResponse(body, projectId) {
       status: item.status,
       sentAt: item.sentAt,
       receivedAt: item.receivedAt,
+      reviewSlaDurationSeconds: item.reviewSlaDurationSeconds,
+      reviewDueAt: item.reviewDueAt,
+      reviewSlaStatus: item.reviewSlaStatus,
+      overdue: item.overdue,
       sourceBusinessVersion: item.sourceBusinessVersion,
       coverLetterFileVersionId: item.coverLetterFileVersionId,
       includedRevisions,
@@ -3917,6 +5591,179 @@ export async function submitDesignTransmittalReceipt(sessionHandle, dependencies
     dependencies.requestReceipt(token, input),
   );
   return result.status === "response" ? decodeDesignReceiptCommand(result.response, input.transmittalId) : result;
+}
+
+async function decodeDesignTransmittalDraft(response, projectId, revisionIds) {
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403 || response.status === 404) return { status: "inaccessible" };
+  if (response.status === 409) return { status: "conflict" };
+  if (response.status === 422) return { status: "invalid" };
+  if (!response.ok) return { status: "unavailable" };
+  try {
+    const item = (await response.json())?.data;
+    if (
+      !item ||
+      typeof item !== "object" ||
+      typeof item.id !== "string" ||
+      !UUID_PATTERN.test(item.id) ||
+      item.project_id !== projectId ||
+      item.status !== "draft" ||
+      !Array.isArray(item.included_revision_ids) ||
+      item.included_revision_ids.length !== revisionIds.length ||
+      item.included_revision_ids.some((id, index) => id !== revisionIds[index]) ||
+      !(
+        item.cover_letter_file_version_id === null ||
+        (typeof item.cover_letter_file_version_id === "string" && UUID_PATTERN.test(item.cover_letter_file_version_id))
+      ) ||
+      !Number.isSafeInteger(item.record_version) ||
+      item.record_version < 1
+    )
+      return { status: "unavailable" };
+    return {
+      status: response.status === 200 ? "replayed" : "created",
+      transmittalId: item.id,
+      revisionIds: item.included_revision_ids,
+      coverLetterFileVersionId: item.cover_letter_file_version_id,
+      recordVersion: item.record_version,
+    };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestCreate:(accessToken:string,input:object)=>Promise<Response>,now?:()=>number}} dependencies
+ * @param {{projectId:string,commandId:string,includedRevisionIds:string[]}} input
+ */
+export async function submitDesignTransmittalDraft(sessionHandle, dependencies, input) {
+  if (
+    ![input?.projectId, input?.commandId].every((value) => typeof value === "string" && UUID_PATTERN.test(value)) ||
+    !Array.isArray(input?.includedRevisionIds) ||
+    input.includedRevisionIds.length < 1 ||
+    input.includedRevisionIds.length > 100 ||
+    input.includedRevisionIds.some((value) => typeof value !== "string" || !UUID_PATTERN.test(value)) ||
+    new Set(input.includedRevisionIds).size !== input.includedRevisionIds.length
+  )
+    return { status: "invalid" };
+
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestCreate(token, input),
+  );
+  return result.status === "response"
+    ? decodeDesignTransmittalDraft(result.response, input.projectId, input.includedRevisionIds)
+    : result;
+}
+
+async function decodeDesignTransmittalCoverLetter(response, transmittalId) {
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403 || response.status === 404) return { status: "inaccessible" };
+  if (response.status === 409) return { status: "conflict" };
+  if (response.status === 422) return { status: "invalid" };
+  if (response.status === 202) {
+    try {
+      const fileVersionId = (await response.json())?.data?.file_version_id;
+      return typeof fileVersionId === "string" && UUID_PATTERN.test(fileVersionId)
+        ? { status: "pending", fileVersionId }
+        : { status: "unavailable" };
+    } catch {
+      return { status: "unavailable" };
+    }
+  }
+  if (!response.ok) return { status: "unavailable" };
+  try {
+    const item = (await response.json())?.data;
+    if (
+      item?.id !== transmittalId ||
+      item?.status !== "draft" ||
+      typeof item?.cover_letter_file_version_id !== "string" ||
+      !UUID_PATTERN.test(item.cover_letter_file_version_id)
+    ) {
+      return { status: "unavailable" };
+    }
+    return { status: "attached", fileVersionId: item.cover_letter_file_version_id };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestUpload:(accessToken:string,input:object)=>Promise<Response>,now?:()=>number}} dependencies
+ * @param {{projectId:string,transmittalId:string,commandId:string,file:File}} input
+ */
+export async function uploadDesignTransmittalCoverLetter(sessionHandle, dependencies, input) {
+  if (
+    ![input?.projectId, input?.transmittalId, input?.commandId].every(
+      (value) => typeof value === "string" && UUID_PATTERN.test(value),
+    ) ||
+    !input?.file ||
+    typeof input.file.arrayBuffer !== "function"
+  ) {
+    return { status: "invalid" };
+  }
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestUpload(token, input),
+  );
+  return result.status === "response"
+    ? decodeDesignTransmittalCoverLetter(result.response, input.transmittalId)
+    : result;
+}
+
+async function decodeDesignTransmittalIssue(response, transmittalId) {
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403 || response.status === 404) return { status: "inaccessible" };
+  if (response.status === 409) return { status: "conflict" };
+  if (response.status === 422) return { status: "invalid" };
+  if (!response.ok) return { status: "unavailable" };
+  try {
+    const item = (await response.json())?.data;
+    if (
+      item?.outcome !== "committed" ||
+      item?.record?.recordType !== "design.transmittal" ||
+      item?.record?.recordId !== transmittalId ||
+      !Number.isSafeInteger(item?.record?.businessVersion) ||
+      item.record.businessVersion < 2 ||
+      !Number.isSafeInteger(item?.versions?.concurrencyVersion) ||
+      item.versions.concurrencyVersion < 1 ||
+      typeof item?.issuedTransmittalNumber !== "string" ||
+      !/^BA-TR-[0-9]{4,}$/.test(item.issuedTransmittalNumber)
+    )
+      return { status: "unavailable" };
+    return {
+      status: "issued",
+      issueNumber: item.issuedTransmittalNumber,
+      businessVersion: item.record.businessVersion,
+      concurrencyVersion: item.versions.concurrencyVersion,
+    };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestIssue:(accessToken:string,input:object)=>Promise<Response>,now?:()=>number}} dependencies
+ * @param {{projectId:string,transmittalId:string,commandId:string,expectedConcurrencyVersion:number,fileVersionIds:string[]}} input
+ */
+export async function issueDesignTransmittal(sessionHandle, dependencies, input) {
+  if (
+    ![input?.projectId, input?.transmittalId, input?.commandId].every(
+      (value) => typeof value === "string" && UUID_PATTERN.test(value),
+    ) ||
+    !Number.isSafeInteger(input?.expectedConcurrencyVersion) ||
+    input.expectedConcurrencyVersion < 1 ||
+    !Array.isArray(input?.fileVersionIds) ||
+    input.fileVersionIds.length < 1 ||
+    input.fileVersionIds.length > 100 ||
+    input.fileVersionIds.some((value) => typeof value !== "string" || !UUID_PATTERN.test(value)) ||
+    new Set(input.fileVersionIds).size !== input.fileVersionIds.length
+  )
+    return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestIssue(token, input),
+  );
+  return result.status === "response" ? decodeDesignTransmittalIssue(result.response, input.transmittalId) : result;
 }
 
 async function parseUploadedEvidence(response, projectId) {
@@ -4079,11 +5926,35 @@ async function decodeProjectDetails(response, projectId) {
       typeof item.label !== "string" ||
       item.label.trim().length === 0 ||
       !Number.isSafeInteger(item.record_version) ||
-      item.record_version < 1
+      item.record_version < 1 ||
+      !item.settings ||
+      typeof item.settings !== "object" ||
+      !Number.isSafeInteger(item.settings.settings_version) ||
+      item.settings.settings_version < 1 ||
+      !(item.settings.timezone === null || (typeof item.settings.timezone === "string" && item.settings.timezone.trim().length > 0)) ||
+      !(item.settings.currency === null || (typeof item.settings.currency === "string" && /^[A-Z]{3}$/.test(item.settings.currency))) ||
+      !(item.settings.country === null || (typeof item.settings.country === "string" && /^[A-Z]{2}$/.test(item.settings.country))) ||
+      !(item.settings.ui_locale === null || item.settings.ui_locale === "en" || item.settings.ui_locale === "ar") ||
+      typeof item.settings.can_manage !== "boolean"
     )
       return { status: "unavailable" };
 
-    return { status: "ready", project: { id: item.id, label: item.label, recordVersion: item.record_version } };
+    return {
+      status: "ready",
+      project: {
+        id: item.id,
+        label: item.label,
+        recordVersion: item.record_version,
+        settings: {
+          settingsVersion: item.settings.settings_version,
+          timezone: item.settings.timezone,
+          currency: item.settings.currency,
+          country: item.settings.country,
+          uiLocale: item.settings.ui_locale,
+          canManage: item.settings.can_manage,
+        },
+      },
+    };
   } catch {
     return { status: "unavailable" };
   }
@@ -4101,6 +5972,88 @@ export async function loadProjectDetails(sessionHandle, dependencies, projectId,
     dependencies.requestProject(token, projectId, selectors),
   );
   return result.status === "response" ? decodeProjectDetails(result.response, projectId) : result;
+}
+
+export async function setProjectUiLocale(sessionHandle, dependencies, projectId, input) {
+  if (
+    !UUID_PATTERN.test(projectId) ||
+    !Number.isSafeInteger(input?.expectedSettingsVersion) ||
+    input.expectedSettingsVersion < 1 ||
+    !(input?.uiLocale === null || input?.uiLocale === "en" || input?.uiLocale === "ar")
+  )
+    return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestProjectSettings(token, projectId, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.ok) return { status: "updated" };
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  return { status: "unavailable" };
+}
+
+export async function setProjectRegionalSettings(sessionHandle, dependencies, projectId, input) {
+  if (
+    !UUID_PATTERN.test(projectId) ||
+    !Number.isSafeInteger(input?.expectedSettingsVersion) ||
+    input.expectedSettingsVersion < 1 ||
+    !(input?.timezone === null || (typeof input.timezone === "string" && input.timezone.trim().length > 0)) ||
+    !(input?.currency === null || (typeof input.currency === "string" && /^[A-Z]{3}$/.test(input.currency))) ||
+    !(input?.country === null || (typeof input.country === "string" && /^[A-Z]{2}$/.test(input.country)))
+  )
+    return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestProjectRegionalSettings(token, projectId, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.ok) return { status: "updated" };
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  return { status: "unavailable" };
+}
+
+/** @param {string|null|undefined} sessionHandle @param {object} dependencies @param {{label:string,uiLocale:"en"|"ar"|null,timezone:string|null,currency:string|null,country:string|null}} input @param {string} idempotencyKey */
+export async function createProject(sessionHandle, dependencies, input, idempotencyKey) {
+  if (!input || Object.keys(input).sort().join("|") !== ["label", "uiLocale", "timezone", "currency", "country"].sort().join("|") ||
+      typeof input.label !== "string" || input.label.trim().length < 1 || input.label.trim().length > 160 ||
+      !(input.uiLocale === null || input.uiLocale === "en" || input.uiLocale === "ar") ||
+      !(input.timezone === null || (typeof input.timezone === "string" && input.timezone.trim().length > 0)) ||
+      !(input.currency === null || (typeof input.currency === "string" && /^[A-Z]{3}$/.test(input.currency))) ||
+      !(input.country === null || (typeof input.country === "string" && /^[A-Z]{2}$/.test(input.country))) ||
+      typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{3,128}$/.test(idempotencyKey)) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestCreateProject(token, input, idempotencyKey),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) {
+    const code = (await result.response.json().catch(() => null))?.error?.code;
+    return { status: code === "INVALID_COUNTRY" ? "invalid-country" : "invalid" };
+  }
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const body = await result.response.json();
+    const data = body?.data;
+    const expected = ["id", "label", "owner_company_id", "creator_customer_user_id", "status", "record_version", "business_revision", "settings_version", "settings"];
+    if (!data || Object.keys(data).sort().join("|") !== expected.sort().join("|") ||
+        !UUID_PATTERN.test(data.id) || data.label !== input.label.trim() || !UUID_PATTERN.test(data.owner_company_id) ||
+        !Number.isSafeInteger(data.creator_customer_user_id) || data.creator_customer_user_id < 1 || data.status !== "draft" ||
+        data.record_version !== 1 || data.business_revision !== 1 || data.settings_version !== 1 ||
+        !data.settings || Object.keys(data.settings).sort().join("|") !== ["ui_locale", "timezone", "currency", "country", "source_refs"].sort().join("|") ||
+        data.settings.ui_locale !== input.uiLocale || data.settings.timezone !== input.timezone || data.settings.currency !== input.currency || data.settings.country !== input.country ||
+        !Array.isArray(data.settings.source_refs) || data.settings.source_refs.length !== 0) return { status: "unavailable" };
+    return { status: result.response.status === 201 ? "created" : "replayed", projectId: data.id, label: data.label };
+  } catch {
+    return { status: "unavailable" };
+  }
 }
 
 /**
@@ -4128,9 +6081,9 @@ export async function loadProjectContracts(sessionHandle, dependencies, projectI
         !UUID_PATTERN.test(item.contract_id ?? "") ||
         !Number.isSafeInteger(item.business_version) ||
         item.business_version < 1 ||
-        typeof item.state !== "string" ||
-        typeof item.programme_status !== "string" ||
-        !["Locked", "Available"].includes(item.site_activation)
+        !CONTRACT_STATES.includes(item.state) ||
+        !CONTRACT_PROGRAMME_STATUSES.includes(item.programme_status) ||
+        !CONTRACT_SITE_ACTIVATIONS.includes(item.site_activation)
       )
         return null;
       return {
@@ -4142,6 +6095,62 @@ export async function loadProjectContracts(sessionHandle, dependencies, projectI
       };
     });
     return contracts.some((item) => item === null) ? { status: "unavailable" } : { status: "ready", contracts };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function loadDraftContractSiteInspectionSlaConfiguration(sessionHandle, dependencies, contractId) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestDraftContractSiteInspectionSlaConfiguration(token, contractId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403 || result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 422) return { status: "not-draft" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (
+      !isRecord(data) ||
+      data.contract_id !== contractId ||
+      data.state !== "Draft" ||
+      data.site_activation !== "Locked" ||
+      !Number.isSafeInteger(data.business_version) ||
+      data.business_version < 1 ||
+      !Number.isSafeInteger(data.record_version) ||
+      data.record_version < 1 ||
+      !Array.isArray(data.work_items) ||
+      data.work_items.length === 0
+    )
+      return { status: "unavailable" };
+    const seen = new Set();
+    const workItems = [];
+    for (const item of data.work_items) {
+      if (
+        !isRecord(item) ||
+        !UUID_PATTERN.test(item.work_item_id ?? "") ||
+        seen.has(item.work_item_id) ||
+        typeof item.item_code !== "string" ||
+        item.item_code.trim() === "" ||
+        typeof item.display_label !== "string" ||
+        item.display_label.trim() === "" ||
+        !["standard", "complex", null].includes(item.inspection_class)
+      )
+        return { status: "unavailable" };
+      seen.add(item.work_item_id);
+      workItems.push({ id: item.work_item_id, itemCode: item.item_code, label: item.display_label });
+    }
+    return {
+      status: "ready",
+      configuration: {
+        contractId,
+        businessVersion: data.business_version,
+        recordVersion: data.record_version,
+        workItems,
+      },
+    };
   } catch {
     return { status: "unavailable" };
   }
@@ -4191,6 +6200,64 @@ export async function loadContractFieldDocuments(sessionHandle, dependencies, co
         designRevisionId: item.design_revision.record_id,
         designRevisionBusinessVersion: item.design_revision.business_version,
         fileVersionId: item.file_version_id,
+      };
+    });
+    return documents.some((item) => item === null)
+      ? { status: "unavailable" }
+      : { status: "ready", programmeStatus: body.programme_status, documents };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+/**
+ * @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>, refreshTokens:(token:string)=>Promise<object|null>, rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>, requestFieldDocumentHistory:(accessToken:string,contractId:string)=>Promise<Response>, now?:()=>number}} dependencies
+ * @param {string} contractId
+ */
+export async function loadContractFieldDocumentHistory(sessionHandle, dependencies, contractId) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestFieldDocumentHistory(token, contractId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const body = await result.response.json();
+    if (!Array.isArray(body?.data) || !["PendingApproval", "BaselineLocked"].includes(body?.programme_status))
+      return { status: "unavailable" };
+    const documents = body.data.map((item) => {
+      const keys = item && typeof item === "object" ? Object.keys(item).sort() : [];
+      if (
+        keys.join(",") !==
+          "design_revision,design_revision_id,discipline,field_eligible,file_version_id,reason,shop_revision,site_use" ||
+        typeof item.discipline !== "string" ||
+        !UUID_PATTERN.test(item.shop_revision?.record_id ?? "") ||
+        item.shop_revision?.record_type !== "shop-drawing" ||
+        !Number.isSafeInteger(item.shop_revision?.business_version) ||
+        item.shop_revision.business_version < 1 ||
+        !UUID_PATTERN.test(item.design_revision?.record_id ?? "") ||
+        item.design_revision?.record_type !== "design.drawing-revision" ||
+        !Number.isSafeInteger(item.design_revision?.business_version) ||
+        item.design_revision.business_version < 1 ||
+        item.design_revision_id !== item.design_revision.record_id ||
+        !UUID_PATTERN.test(item.file_version_id ?? "") ||
+        item.field_eligible !== false ||
+        item.site_use !== "not-for-site-use" ||
+        !["design-source-not-current", "submitted", "rejected", "revise-and-resubmit"].includes(item.reason)
+      )
+        return null;
+      return {
+        discipline: item.discipline,
+        shopDrawingId: item.shop_revision.record_id,
+        shopDrawingBusinessVersion: item.shop_revision.business_version,
+        designRevisionId: item.design_revision.record_id,
+        designRevisionBusinessVersion: item.design_revision.business_version,
+        fileVersionId: item.file_version_id,
+        reason: item.reason,
       };
     });
     return documents.some((item) => item === null)
@@ -4457,13 +6524,453 @@ export async function loadSiteInspectionQueue(sessionHandle, dependencies, contr
   if (result.response.status === 404) return { status: "inaccessible" };
   if (!result.response.ok) return { status: "unavailable" };
   try {
-    const items = (await result.response.json())?.data?.items;
+    const body = await result.response.json();
+    const items = body?.data?.items;
+    const serverTime = body?.meta?.data_as_of;
+    const validServerTime = typeof serverTime === "string"
+      && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(serverTime)
+      && Number.isFinite(Date.parse(serverTime));
+    if (!Array.isArray(items) || !validServerTime) return { status: "unavailable" };
+    const parsed = items.map((item) => {
+      if (!item || !UUID_PATTERN.test(item.id ?? "") || !["open", "claimed"].includes(item.state)) return null;
+      const inspectionNumber =
+        item.inspection_number === undefined ? null : parseOptionalSiteInspectionNumber(item.inspection_number);
+      const windowStart = item.inspection_window_start_date ?? null;
+      const windowEnd = item.inspection_window_end_date ?? null;
+      const responseWindowStart = item.response_window_started_at ?? null;
+      const responseWindowEnd = item.response_window_ends_at ?? null;
+      const validDate = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+        && Number.isFinite(Date.parse(`${value}T00:00:00Z`))
+        && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+      const hasClockFields = [
+        "submitted_at",
+        "due_at",
+        "original_due_at",
+        "adjusted_due_at",
+        "inspection_window_start_date",
+        "inspection_window_end_date",
+        "response_window_started_at",
+        "response_window_ends_at",
+      ].every((key) => Object.hasOwn(item, key));
+      const validDateTime = (value) => typeof value === "string"
+        && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(value)
+        && Number.isFinite(Date.parse(value));
+      const validOptionalDateTime = (value) => value === null || validDateTime(value);
+      const validWindow = (windowStart === null && windowEnd === null)
+        || (validDate(windowStart) && validDate(windowEnd) && windowEnd >= windowStart);
+      const validClockTimes = validDateTime(item.submitted_at)
+        && validOptionalDateTime(item.due_at ?? null)
+        && validOptionalDateTime(item.original_due_at ?? null)
+        && validOptionalDateTime(item.adjusted_due_at ?? null);
+      const validResponseWindow = responseWindowStart === null && responseWindowEnd === null
+        || validDateTime(responseWindowStart) && validDateTime(responseWindowEnd)
+          && Date.parse(responseWindowEnd) - Date.parse(responseWindowStart) === 4 * 60 * 60 * 1000
+          && (item.adjusted_due_at === null || Date.parse(responseWindowStart) >= Date.parse(item.adjusted_due_at));
+      return inspectionNumber === undefined || !hasClockFields || !validWindow || !validClockTimes || !validResponseWindow
+        ? null
+        : {
+            ...item,
+            inspection_number: inspectionNumber,
+            inspection_window_start_date: windowStart,
+            inspection_window_end_date: windowEnd,
+            response_window_started_at: responseWindowStart,
+            response_window_ends_at: responseWindowEnd,
+          };
+    });
+    if (parsed.some((item) => item === null)) return { status: "unavailable" };
+    return { status: "ready", items: parsed, serverTime };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function loadConsultantSiteSlaBreaches(sessionHandle, dependencies, contractId, page = 1) {
+  if (
+    typeof contractId !== "string" ||
+    !UUID_PATTERN.test(contractId) ||
+    !Number.isSafeInteger(page) ||
+    page < 1 ||
+    page > 100000
+  )
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestConsultantSiteSlaBreaches(token, contractId, page),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const body = await result.response.json();
+    const items = body?.data?.items;
+    const meta = body?.meta;
+    const validDateTime = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
+    const validRef = (value, recordType) =>
+      isRecord(value) &&
+      value.recordType === recordType &&
+      UUID_PATTERN.test(value.recordId ?? "") &&
+      Number.isSafeInteger(value.businessVersion) &&
+      value.businessVersion >= 1;
     if (
       !Array.isArray(items) ||
-      !items.every((item) => item && UUID_PATTERN.test(item.id ?? "") && item.state === "open")
+      !isRecord(meta) ||
+      meta.page !== page ||
+      typeof meta.has_more !== "boolean" ||
+      !UUID_PATTERN.test(meta.correlation_id ?? "") ||
+      !validDateTime(meta.data_as_of)
     )
       return { status: "unavailable" };
-    return { status: "ready", items };
+    const safeItems = [];
+    for (const item of items) {
+      if (
+        !isRecord(item) ||
+        !validRef(item.breach_ref, "consultant-sla-breach") ||
+        !validRef(item.inspection_ref, "inspection-request") ||
+        !(
+          item.inspection_number === null ||
+          (Number.isSafeInteger(item.inspection_number) && item.inspection_number > 0)
+        ) ||
+        typeof item.inspection_state !== "string" ||
+        item.inspection_state.length === 0 ||
+        !UUID_PATTERN.test(item.responsible_company_id ?? "") ||
+        !(
+          item.responsible_customer_account_id === null || UUID_PATTERN.test(item.responsible_customer_account_id ?? "")
+        ) ||
+        ![
+          item.submitted_at,
+          item.original_due_at,
+          item.adjusted_due_at,
+          item.escalation_due_at,
+          item.recorded_at,
+        ].every(validDateTime) ||
+        !(
+          item.grade_outcome === null ||
+          (isRecord(item.grade_outcome) &&
+            ["A", "B", "C", "D"].includes(item.grade_outcome.grade) &&
+            validDateTime(item.grade_outcome.graded_at))
+        )
+      )
+        return { status: "unavailable" };
+      safeItems.push({
+        breach_ref: {
+          recordType: item.breach_ref.recordType,
+          recordId: item.breach_ref.recordId,
+          businessVersion: item.breach_ref.businessVersion,
+        },
+        inspection_ref: {
+          recordType: item.inspection_ref.recordType,
+          recordId: item.inspection_ref.recordId,
+          businessVersion: item.inspection_ref.businessVersion,
+        },
+        inspection_number: item.inspection_number,
+        inspection_state: item.inspection_state,
+        responsible_company_id: item.responsible_company_id,
+        responsible_customer_account_id: item.responsible_customer_account_id,
+        submitted_at: item.submitted_at,
+        original_due_at: item.original_due_at,
+        adjusted_due_at: item.adjusted_due_at,
+        escalation_due_at: item.escalation_due_at,
+        recorded_at: item.recorded_at,
+        grade_outcome:
+          item.grade_outcome === null
+            ? null
+            : {
+                grade: item.grade_outcome.grade,
+                graded_at: item.grade_outcome.graded_at,
+              },
+      });
+    }
+    return { status: "ready", items: safeItems, page: meta.page, hasMore: meta.has_more };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function loadConsultantSlaPenaltyCandidates(sessionHandle, dependencies, contractId, page = 1) {
+  if (
+    typeof contractId !== "string" ||
+    !UUID_PATTERN.test(contractId) ||
+    !Number.isSafeInteger(page) ||
+    page < 1 ||
+    page > 100000
+  ) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestConsultantSlaPenaltyCandidates(token, contractId, page),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const body = await result.response.json();
+    const items = body?.data?.items;
+    const meta = body?.meta;
+    const validDateTime = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
+    const validRef = (value, recordType) =>
+      isRecord(value) && value.recordType === recordType && UUID_PATTERN.test(value.recordId ?? "") &&
+      Number.isSafeInteger(value.businessVersion) && value.businessVersion >= 1;
+    if (
+      !Array.isArray(items) || !isRecord(meta) || meta.page !== page || typeof meta.has_more !== "boolean" ||
+      !UUID_PATTERN.test(meta.correlation_id ?? "") || !validDateTime(meta.data_as_of)
+    ) return { status: "unavailable" };
+    const safeItems = [];
+    const allowedItemKeys = new Set([
+      "source_ref", "inspection_ref", "inspection_number", "recorded_at", "original_due_at",
+      "adjusted_due_at", "escalation_due_at", "elapsed_hours_at_breach", "verified_outage_hours",
+      "response_grade", "response_at", "elapsed_hours_until_response", "status", "penalty_rules_ref",
+    ]);
+    for (const item of items) {
+      const ruleRef = item?.penalty_rules_ref;
+      const validRuleRef = ruleRef === null || (
+        isRecord(ruleRef) && ruleRef.recordType === "penalty-rules" && UUID_PATTERN.test(ruleRef.recordId ?? "") &&
+        Number.isSafeInteger(ruleRef.businessVersion) && ruleRef.businessVersion > 0 &&
+        UUID_PATTERN.test(ruleRef.fileVersionId ?? "")
+      );
+      if (
+        !isRecord(item) || !validRef(item.source_ref, "consultant-sla-breach") ||
+        !validRef(item.inspection_ref, "inspection-request") ||
+        !(item.inspection_number === null || (Number.isSafeInteger(item.inspection_number) && item.inspection_number > 0)) ||
+        ![item.recorded_at, item.original_due_at, item.adjusted_due_at, item.escalation_due_at].every(validDateTime) ||
+        ![item.elapsed_hours_at_breach, item.verified_outage_hours].every((value) => Number.isFinite(value) && value >= 0) ||
+        !(item.response_grade === null || ["A", "B", "C", "D"].includes(item.response_grade)) ||
+        !(item.response_at === null || validDateTime(item.response_at)) ||
+        !(item.elapsed_hours_until_response === null || (Number.isFinite(item.elapsed_hours_until_response) && item.elapsed_hours_until_response >= 0)) ||
+        ((item.response_grade === null) !== (item.response_at === null)) ||
+        ((item.response_grade === null) !== (item.elapsed_hours_until_response === null)) ||
+        !["awaiting-rules-source", "pending-review"].includes(item.status) || !validRuleRef ||
+        (item.status === "awaiting-rules-source" && ruleRef !== null) ||
+        (item.status === "pending-review" && ruleRef === null) ||
+        Object.keys(item).some((key) => !allowedItemKeys.has(key))
+      ) return { status: "unavailable" };
+      safeItems.push({
+        source_ref: { recordType: item.source_ref.recordType, recordId: item.source_ref.recordId, businessVersion: item.source_ref.businessVersion },
+        inspection_ref: { recordType: item.inspection_ref.recordType, recordId: item.inspection_ref.recordId, businessVersion: item.inspection_ref.businessVersion },
+        inspection_number: item.inspection_number,
+        recorded_at: item.recorded_at,
+        original_due_at: item.original_due_at,
+        adjusted_due_at: item.adjusted_due_at,
+        escalation_due_at: item.escalation_due_at,
+        elapsed_hours_at_breach: item.elapsed_hours_at_breach,
+        verified_outage_hours: item.verified_outage_hours,
+        response_grade: item.response_grade,
+        response_at: item.response_at,
+        elapsed_hours_until_response: item.elapsed_hours_until_response,
+        status: item.status,
+        penalty_rules_ref: ruleRef === null ? null : {
+          recordType: ruleRef.recordType,
+          recordId: ruleRef.recordId,
+          businessVersion: ruleRef.businessVersion,
+          fileVersionId: ruleRef.fileVersionId,
+        },
+      });
+    }
+    return { status: "ready", items: safeItems, page: meta.page, hasMore: meta.has_more };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function loadNcrResponseDeadlineCandidates(sessionHandle, dependencies, contractId, page = 1) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId) || !Number.isSafeInteger(page) || page < 1 || page > 100000)
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestNcrResponseDeadlineCandidates(token, contractId, page),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const body = await result.response.json();
+    const items = body?.data?.items;
+    const meta = body?.meta;
+    const validDateTime = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
+    const validRef = (value, recordType) => isRecord(value) && value.recordType === recordType &&
+      UUID_PATTERN.test(value.recordId ?? "") && Number.isSafeInteger(value.businessVersion) && value.businessVersion > 0;
+    if (!Array.isArray(items) || !isRecord(meta) || meta.page !== page || typeof meta.has_more !== "boolean" ||
+        !UUID_PATTERN.test(meta.correlation_id ?? "") || !validDateTime(meta.data_as_of)) return { status: "unavailable" };
+    const safeItems = [];
+    const allowedKeys = new Set([
+      "ncr_ref", "project_id", "contract_id", "contract_business_version", "responsible_company_id", "state", "origin",
+      "severity", "deadline_at", "current_deadline_at", "first_response_effective_deadline_at", "deadline_revisions", "response_history",
+      "first_response_ref", "first_response_submitted_at", "response_was_timely",
+          "elapsed_seconds_after_deadline", "event_status", "issued_penalty_rules_ref",
+    ]);
+    for (const item of items) {
+      const rules = item?.issued_penalty_rules_ref;
+      const validRules = rules === null || (isRecord(rules) && rules.recordType === "penalty-rules" &&
+        UUID_PATTERN.test(rules.recordId ?? "") && Number.isSafeInteger(rules.businessVersion) && rules.businessVersion > 0 &&
+        UUID_PATTERN.test(rules.fileVersionId ?? ""));
+      const deadlineRevisions = item?.deadline_revisions;
+      const responseHistory = item?.response_history;
+      if (!isRecord(item) || !validRef(item.ncr_ref, "ncr") || !UUID_PATTERN.test(item.project_id ?? "") ||
+          !UUID_PATTERN.test(item.contract_id ?? "") || !Number.isSafeInteger(item.contract_business_version) || item.contract_business_version < 1 ||
+          !UUID_PATTERN.test(item.responsible_company_id ?? "") || !["open", "responded", "closed"].includes(item.state) ||
+          typeof item.origin !== "string" || item.origin.length < 1 || item.origin.length > 64 ||
+          typeof item.severity !== "string" || item.severity.length < 1 || item.severity.length > 64 ||
+          !validDateTime(item.deadline_at) || !validDateTime(item.current_deadline_at) ||
+          !(item.first_response_effective_deadline_at === null || validDateTime(item.first_response_effective_deadline_at)) ||
+          !Array.isArray(deadlineRevisions) || !Array.isArray(responseHistory) ||
+          deadlineRevisions.some((revision) => !isRecord(revision) || !validRef(revision.revision_ref, "ncr-deadline-revision") ||
+            !validDateTime(revision.previous_deadline_at) || !validDateTime(revision.revised_deadline_at) || typeof revision.reason !== "string" || !revision.reason.trim() ||
+            !["owner-administrator", "owner-ceo", "owner-project-manager", "execution-resident-engineer"].includes(revision.authority_role) ||
+            !UUID_PATTERN.test(revision.decided_by_customer_account_id ?? "") || !UUID_PATTERN.test(revision.decided_by_company_id ?? "") ||
+            !validDateTime(revision.decided_at) || Object.keys(revision).some((key) => ![
+              "revision_ref", "previous_deadline_at", "revised_deadline_at", "reason", "authority_role",
+              "decided_by_customer_account_id", "decided_by_company_id", "decided_at",
+            ].includes(key))) ||
+          responseHistory.some((response) => !isRecord(response) || !validRef(response.response_ref, "ncr-response") ||
+            !validDateTime(response.submitted_at) || !validDateTime(response.effective_deadline_at) || typeof response.response_was_timely !== "boolean" ||
+            response.response_was_timely !== (Date.parse(response.submitted_at) <= Date.parse(response.effective_deadline_at)) ||
+            Object.keys(response).some((key) => !["response_ref", "submitted_at", "effective_deadline_at", "response_was_timely"].includes(key))) ||
+          !(item.first_response_ref === null || validRef(item.first_response_ref, "ncr-response")) ||
+          !(item.first_response_submitted_at === null || validDateTime(item.first_response_submitted_at)) ||
+          typeof item.response_was_timely !== "boolean" || !Number.isSafeInteger(item.elapsed_seconds_after_deadline) || item.elapsed_seconds_after_deadline < 0 ||
+          !["no-missed-response", "awaiting-active-contract-rule"].includes(item.event_status) || !validRules ||
+          Object.keys(item).some((key) => !allowedKeys.has(key) || /amount|currency/i.test(key)))
+        return { status: "unavailable" };
+      if ((item.response_was_timely && item.event_status !== "no-missed-response") ||
+          (!item.response_was_timely && item.event_status !== "awaiting-active-contract-rule")) return { status: "unavailable" };
+      const hasFirstResponse = item.first_response_ref !== null;
+      if (hasFirstResponse !== (item.first_response_submitted_at !== null) ||
+          hasFirstResponse !== (item.first_response_effective_deadline_at !== null) ||
+          hasFirstResponse !== (responseHistory.length > 0)) return { status: "unavailable" };
+      if (hasFirstResponse) {
+        const firstHistory = responseHistory[0];
+        if (firstHistory.response_ref.recordId !== item.first_response_ref.recordId ||
+            firstHistory.response_ref.businessVersion !== item.first_response_ref.businessVersion ||
+            firstHistory.submitted_at !== item.first_response_submitted_at ||
+            firstHistory.effective_deadline_at !== item.first_response_effective_deadline_at ||
+            firstHistory.response_was_timely !== item.response_was_timely) return { status: "unavailable" };
+      }
+      safeItems.push({
+        ...item,
+        ncr_ref: { ...item.ncr_ref },
+        first_response_ref: item.first_response_ref ? { ...item.first_response_ref } : null,
+        deadline_revisions: deadlineRevisions.map((revision) => ({
+          ...revision,
+          revision_ref: { ...revision.revision_ref },
+        })),
+        response_history: responseHistory.map((response) => ({ ...response, response_ref: { ...response.response_ref } })),
+        issued_penalty_rules_ref: rules ? { ...rules } : null,
+      });
+    }
+    return { status: "ready", items: safeItems, page: meta.page, hasMore: meta.has_more };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function loadShopDrawingRejectionCandidates(sessionHandle, dependencies, contractId) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestShopDrawingRejectionCandidates(token, contractId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const items = (await result.response.json())?.data?.items;
+    const validRef = (value, recordType) => isRecord(value) && value.recordType === recordType &&
+      UUID_PATTERN.test(value.recordId ?? "") && Number.isSafeInteger(value.businessVersion) && value.businessVersion > 0;
+    const validDateTime = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
+    if (!Array.isArray(items)) return { status: "unavailable" };
+    const safeItems = [];
+    for (const item of items) {
+      const rules = item?.issued_penalty_rules_ref;
+      const validRules = rules === null || (isRecord(rules) && rules.recordType === "penalty-rules" &&
+        UUID_PATTERN.test(rules.recordId ?? "") && Number.isSafeInteger(rules.businessVersion) && rules.businessVersion > 0 &&
+        UUID_PATTERN.test(rules.fileVersionId ?? ""));
+      const history = item?.history;
+      if (!isRecord(item) || !validRef(item.source_ref, "site-contractor-drawing-review") ||
+          !validRef(item.drawing_ref, "shop-drawing") || !Number.isSafeInteger(item.rejection_number) || item.rejection_number < 3 ||
+          !["rejected", "revise-and-resubmit"].includes(item.decision) || typeof item.reason !== "string" || !item.reason.trim() ||
+          !["Architectural", "Structural", "Mechanical", "Electrical", "Plumbing"].includes(item.discipline) ||
+          typeof item.drawing_number !== "string" || !item.drawing_number.trim() || typeof item.title !== "string" || !item.title.trim() ||
+          !Number.isSafeInteger(item.series_revision) || item.series_revision < 1 || !validDateTime(item.decided_at) ||
+          !Array.isArray(history) || history.length < 3 || !validRules || item.status !== "source-only-no-penalty-event" ||
+          Object.keys(item).some((key) => !["source_ref", "drawing_ref", "rejection_number", "decision", "reason", "discipline", "drawing_number", "title", "series_revision", "decided_at", "history", "status", "issued_penalty_rules_ref"].includes(key) || /amount|currency|payment|deduction/i.test(key)))
+        return { status: "unavailable" };
+      const safeHistory = [];
+      for (let index = 0; index < history.length; index += 1) {
+        const entry = history[index];
+        if (!isRecord(entry) || !validRef(entry.source_ref, "site-contractor-drawing-review") ||
+            !validRef(entry.drawing_ref, "shop-drawing") || entry.rejection_number !== index + 1 ||
+            !["rejected", "revise-and-resubmit"].includes(entry.decision) || typeof entry.reason !== "string" || !entry.reason.trim() ||
+            !validDateTime(entry.decided_at) ||
+            Object.keys(entry).some((key) => !["source_ref", "drawing_ref", "rejection_number", "decision", "reason", "decided_at"].includes(key)))
+          return { status: "unavailable" };
+        safeHistory.push({
+          source_ref: { ...entry.source_ref }, drawing_ref: { ...entry.drawing_ref }, rejection_number: entry.rejection_number,
+          decision: entry.decision, reason: entry.reason, decided_at: entry.decided_at,
+        });
+      }
+      if (safeHistory.at(-1).source_ref.recordId !== item.source_ref.recordId ||
+          safeHistory.at(-1).drawing_ref.recordId !== item.drawing_ref.recordId ||
+          safeHistory.at(-1).source_ref.businessVersion !== item.source_ref.businessVersion ||
+          safeHistory.at(-1).rejection_number !== item.rejection_number || safeHistory.at(-1).decision !== item.decision)
+        return { status: "unavailable" };
+      safeItems.push({
+        source_ref: { ...item.source_ref }, drawing_ref: { ...item.drawing_ref }, rejection_number: item.rejection_number,
+        decision: item.decision, reason: item.reason, discipline: item.discipline, drawing_number: item.drawing_number,
+        title: item.title, series_revision: item.series_revision, decided_at: item.decided_at, history: safeHistory,
+        status: item.status, issued_penalty_rules_ref: rules ? { ...rules } : null,
+      });
+    }
+    return { status: "ready", items: safeItems };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function loadMilestoneDateVarianceSources(sessionHandle, dependencies, contractId, page = 1) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId) || !Number.isSafeInteger(page) || page < 1 || page > 100000)
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestMilestoneDateVarianceSources(token, contractId, page),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const body = await result.response.json();
+    const items = body?.data?.items;
+    const meta = body?.meta;
+    const hasExactKeys = (value, expected) => isRecord(value) && Object.keys(value).sort().join("|") === [...expected].sort().join("|");
+    const validDate = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      Number.isFinite(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+    const validDateTime = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
+    const validRef = (value, recordType) => isRecord(value) && value.recordType === recordType &&
+      hasExactKeys(value, ["recordType", "recordId", "businessVersion"]) && UUID_PATTERN.test(value.recordId ?? "") &&
+      Number.isSafeInteger(value.businessVersion) && value.businessVersion > 0;
+    if (!hasExactKeys(body, ["data", "meta"]) || !hasExactKeys(body.data, ["items"]) ||
+        !hasExactKeys(meta, ["page", "has_more", "correlation_id", "data_as_of"]) || !Array.isArray(items) ||
+        meta.page !== page || typeof meta.has_more !== "boolean" ||
+        !UUID_PATTERN.test(meta.correlation_id ?? "") || !validDateTime(meta.data_as_of)) return { status: "unavailable" };
+    const safeItems = [];
+    for (const item of items) {
+      const keys = ["source_event_id", "programme_ref", "report_ref", "activity_id", "milestone_ref", "planned_end", "reported_actual_end", "week_ending", "correction_of_report_id", "recorded_at", "status"];
+      if (!isRecord(item) || Object.keys(item).some((key) => !keys.includes(key)) || Object.keys(item).length !== keys.length ||
+          !UUID_PATTERN.test(item.source_event_id ?? "") || !validRef(item.programme_ref, "contract-programme") ||
+          !validRef(item.report_ref, "contract-weekly-progress-report") || typeof item.activity_id !== "string" || !item.activity_id.trim() || item.activity_id.length > 120 ||
+          typeof item.milestone_ref !== "string" || !item.milestone_ref.trim() || item.milestone_ref.length > 200 ||
+          !validDate(item.planned_end) || !validDate(item.reported_actual_end) || !validDate(item.week_ending) ||
+          item.planned_end >= item.reported_actual_end || item.reported_actual_end > item.week_ending ||
+          !(item.correction_of_report_id === null || UUID_PATTERN.test(item.correction_of_report_id ?? "")) ||
+          !validDateTime(item.recorded_at) || item.status !== "source-only-no-penalty-event") return { status: "unavailable" };
+      safeItems.push({ ...item, programme_ref: { ...item.programme_ref }, report_ref: { ...item.report_ref } });
+    }
+    return { status: "ready", items: safeItems, page: meta.page, hasMore: meta.has_more };
   } catch {
     return { status: "unavailable" };
   }
@@ -4624,6 +7131,9 @@ function parseSiteContractorDrawing(value) {
   if (
     !ref ||
     !designRevisionRef ||
+    !UUID_PATTERN.test(value.sourceFileVersionId ?? "") ||
+    typeof value.submittedAt !== "string" ||
+    !Number.isFinite(Date.parse(value.submittedAt)) ||
     !SITE_DRAWING_DISCIPLINES.includes(value.discipline) ||
     typeof value.drawingNumber !== "string" ||
     value.drawingNumber.trim().length === 0 ||
@@ -4638,7 +7148,42 @@ function parseSiteContractorDrawing(value) {
     discipline: value.discipline,
     drawingNumber: value.drawingNumber.trim(),
     title: value.title.trim(),
+    sourceFileVersionId: value.sourceFileVersionId,
+    submittedAt: value.submittedAt,
     designRevisionRef,
+  };
+}
+
+function parseSiteContractorDrawingDispute(value) {
+  if (!isRecord(value)) return null;
+  const disputeRef = parseSiteContractorDrawingRef(value.disputeRef, "site-contractor-drawing-dispute");
+  const drawingRef = parseSiteContractorDrawingRef(value.drawingRef, "shop-drawing");
+  const reviewRef = parseSiteContractorDrawingRef(value.reviewRef, "site-contractor-drawing-review");
+  if (
+    !disputeRef || disputeRef.businessVersion !== 1 || !drawingRef || !reviewRef ||
+    reviewRef.businessVersion !== 1 ||
+    !["rejected", "revise-and-resubmit"].includes(value.decision) ||
+    !SITE_DRAWING_DISCIPLINES.includes(value.discipline) ||
+    typeof value.drawingNumber !== "string" || value.drawingNumber.trim().length === 0 || value.drawingNumber.length > 128 ||
+    typeof value.title !== "string" || value.title.trim().length === 0 || value.title.length > 255 ||
+    typeof value.reason !== "string" || value.reason.trim().length === 0 || value.reason.length > 10000 ||
+    !Array.isArray(value.evidenceFileVersionIds) || value.evidenceFileVersionIds.length < 1 || value.evidenceFileVersionIds.length > 20 ||
+    !value.evidenceFileVersionIds.every((id) => UUID_PATTERN.test(id ?? "")) || new Set(value.evidenceFileVersionIds).size !== value.evidenceFileVersionIds.length ||
+    value.status !== "submitted" ||
+    typeof value.submittedAt !== "string" || !Number.isFinite(Date.parse(value.submittedAt))
+  ) return null;
+  return {
+    disputeRef,
+    drawingRef,
+    reviewRef,
+    decision: value.decision,
+    discipline: value.discipline,
+    drawingNumber: value.drawingNumber.trim(),
+    title: value.title.trim(),
+    reason: value.reason.trim(),
+    evidenceFileVersionIds: [...value.evidenceFileVersionIds],
+    status: "submitted",
+    submittedAt: value.submittedAt,
   };
 }
 
@@ -4677,9 +7222,16 @@ function parseSiteContractorDrawingHistoryItem(value) {
   if (!isRecord(value)) return null;
   const drawingRef = parseSiteContractorDrawingRef(value.drawingRef, "shop-drawing");
   const reviewRef = parseSiteContractorDrawingParentReviewRef(value.reviewRef);
+  const disputeRef = value.disputeRef === null ? null : parseSiteRef(value.disputeRef, "site-contractor-drawing-dispute");
   if (
     !drawingRef ||
     !reviewRef ||
+    (value.disputeRef !== null && !disputeRef) ||
+    ![null, "submitted"].includes(value.disputeStatus) ||
+    (value.disputeStatus === null) !== (disputeRef === null) ||
+    (value.disputeSubmittedAt !== null && (typeof value.disputeSubmittedAt !== "string" || !Number.isFinite(Date.parse(value.disputeSubmittedAt)))) ||
+    (value.disputeStatus === null) !== (value.disputeSubmittedAt === null) ||
+    !UUID_PATTERN.test(value.evidenceFileVersionId ?? "") ||
     !SITE_DRAWING_RESUBMISSION_DECISIONS.includes(value.decision) ||
     typeof value.reason !== "string" ||
     value.reason.trim().length === 0 ||
@@ -4693,10 +7245,48 @@ function parseSiteContractorDrawingHistoryItem(value) {
     value.title.length > 255 ||
     !Number.isSafeInteger(value.seriesRevision) ||
     value.seriesRevision < 1 ||
+    !Number.isSafeInteger(value.rejectionNumber) ||
+    value.rejectionNumber < 1 ||
+    typeof value.warningIssued !== "boolean" ||
+    value.warningIssued !== (value.rejectionNumber <= 2) ||
     typeof value.decidedAt !== "string" ||
     !Number.isFinite(Date.parse(value.decidedAt))
   )
     return null;
+  return {
+    drawingRef,
+    evidenceFileVersionId: value.evidenceFileVersionId,
+    reviewRef,
+    disputeRef,
+    disputeStatus: value.disputeStatus,
+    disputeSubmittedAt: value.disputeSubmittedAt,
+    decision: value.decision,
+    reason: value.reason.trim(),
+    discipline: value.discipline,
+    drawingNumber: value.drawingNumber.trim(),
+    title: value.title.trim(),
+    seriesRevision: value.seriesRevision,
+    rejectionNumber: value.rejectionNumber,
+    warningIssued: value.warningIssued,
+    decidedAt: value.decidedAt,
+  };
+}
+
+function parseSiteContractorDrawingEscalationItem(value) {
+  if (!isRecord(value) || !Array.isArray(value.history) || !value.history.length) return null;
+  const drawingRef = parseSiteContractorDrawingRef(value.drawingRef, "shop-drawing");
+  const reviewRef = parseSiteContractorDrawingRef(value.reviewRef, "site-contractor-drawing-review");
+  if (!drawingRef || !reviewRef || !SITE_DRAWING_RESUBMISSION_DECISIONS.includes(value.decision) ||
+    typeof value.reason !== "string" || !value.reason.trim() || value.reason.length > 10000 ||
+    !SITE_DRAWING_DISCIPLINES.includes(value.discipline) || typeof value.drawingNumber !== "string" ||
+    !value.drawingNumber.trim() || value.drawingNumber.length > 128 || typeof value.title !== "string" ||
+    !value.title.trim() || value.title.length > 255 || !Number.isSafeInteger(value.seriesRevision) ||
+    value.seriesRevision < 1 || !Number.isSafeInteger(value.rejectionNumber) || value.rejectionNumber < 3 ||
+    value.warningIssued !== false || typeof value.decidedAt !== "string" || !Number.isFinite(Date.parse(value.decidedAt))) return null;
+  const history = value.history.map(parseSiteContractorDrawingHistoryItem);
+  if (history.some((entry) => entry === null)) return null;
+  if (history.length < value.rejectionNumber || history[value.rejectionNumber - 1]?.reviewRef.recordId !== reviewRef.recordId) return null;
+  if (history.some((entry, index) => entry.rejectionNumber !== index + 1 || entry.discipline !== value.discipline || entry.drawingNumber !== value.drawingNumber)) return null;
   return {
     drawingRef,
     reviewRef,
@@ -4706,7 +7296,10 @@ function parseSiteContractorDrawingHistoryItem(value) {
     drawingNumber: value.drawingNumber.trim(),
     title: value.title.trim(),
     seriesRevision: value.seriesRevision,
+    rejectionNumber: value.rejectionNumber,
+    warningIssued: value.warningIssued,
     decidedAt: value.decidedAt,
+    history,
   };
 }
 
@@ -4761,6 +7354,44 @@ export async function loadSiteContractorDrawingHistory(sessionHandle, dependenci
   }
 }
 
+export async function submitSiteContractorDrawingDispute(sessionHandle, dependencies, input) {
+  if (!input || !UUID_PATTERN.test(input.contractId ?? "") || !UUID_PATTERN.test(input.reviewId ?? "") ||
+    !UUID_PATTERN.test(input.commandId ?? "") || typeof input.reason !== "string" || !input.reason.trim() ||
+    input.reason.length > 10000 || !Array.isArray(input.evidenceFileVersionIds) ||
+    input.evidenceFileVersionIds.length < 1 || input.evidenceFileVersionIds.length > 20 ||
+    !input.evidenceFileVersionIds.every((id) => UUID_PATTERN.test(id)) ||
+    new Set(input.evidenceFileVersionIds).size !== input.evidenceFileVersionIds.length) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestSiteContractorDrawingDispute(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 400 || result.response.status === 422) return { status: "invalid" };
+  return result.response.ok ? { status: "submitted" } : { status: "unavailable" };
+}
+
+export async function loadSiteContractorDrawingEscalations(sessionHandle, dependencies, contractId) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestSiteContractorDrawingEscalations(token, contractId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403 || result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const items = (await result.response.json())?.data?.items;
+    if (!Array.isArray(items)) return { status: "unavailable" };
+    const safeItems = items.map(parseSiteContractorDrawingEscalationItem);
+    return safeItems.some((item) => item === null) ? { status: "unavailable" } : { status: "ready", items: safeItems };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
 export async function loadSiteContractorDrawingReviewQueue(sessionHandle, dependencies, contractId) {
   if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
@@ -4771,10 +7402,15 @@ export async function loadSiteContractorDrawingReviewQueue(sessionHandle, depend
   if (result.response.status === 403 || result.response.status === 404) return { status: "inaccessible" };
   if (!result.response.ok) return { status: "unavailable" };
   try {
-    const items = (await result.response.json())?.data?.items;
-    if (!Array.isArray(items)) return { status: "unavailable" };
+    const data = (await result.response.json())?.data;
+    const items = data?.items;
+    const submittedDisputes = data?.submittedDisputes;
+    if (!Array.isArray(items) || !Array.isArray(submittedDisputes)) return { status: "unavailable" };
     const safeItems = items.map(parseSiteContractorDrawing);
-    return safeItems.some((item) => item === null) ? { status: "unavailable" } : { status: "ready", items: safeItems };
+    const safeDisputes = submittedDisputes.map(parseSiteContractorDrawingDispute);
+    return safeItems.some((item) => item === null) || safeDisputes.some((item) => item === null)
+      ? { status: "unavailable" }
+      : { status: "ready", items: safeItems, submittedDisputes: safeDisputes };
   } catch {
     return { status: "unavailable" };
   }
@@ -4827,6 +7463,70 @@ export async function uploadSiteContractorDrawingEvidence(sessionHandle, depende
   try {
     const fileVersionId = (await result.response.json())?.data?.file_version_id;
     return UUID_PATTERN.test(fileVersionId ?? "") ? { status: "uploaded", fileVersionId } : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function uploadSiteSystemOutageEvidence(sessionHandle, dependencies, input) {
+  if (
+    !input ||
+    !UUID_PATTERN.test(input.contractId ?? "") ||
+    !UUID_PATTERN.test(input.outageId ?? "") ||
+    !UUID_PATTERN.test(input.commandId ?? "") ||
+    !input.file ||
+    typeof input.file.name !== "string" ||
+    input.file.name.trim() === "" ||
+    typeof input.file.arrayBuffer !== "function"
+  )
+    return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestSiteSystemOutageEvidence(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const fileVersionId = (await result.response.json())?.data?.file_version_id;
+    return UUID_PATTERN.test(fileVersionId ?? "") ? { status: "uploaded", fileVersionId } : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function verifySiteSystemOutage(sessionHandle, dependencies, input) {
+  const startAt = typeof input?.startAt === "string" ? Date.parse(input.startAt) : Number.NaN;
+  const endAt = typeof input?.endAt === "string" ? Date.parse(input.endAt) : Number.NaN;
+  if (
+    !input ||
+    !UUID_PATTERN.test(input.contractId ?? "") ||
+    !UUID_PATTERN.test(input.outageId ?? "") ||
+    !UUID_PATTERN.test(input.commandId ?? "") ||
+    !UUID_PATTERN.test(input.evidenceFileVersionId ?? "") ||
+    !Number.isFinite(startAt) ||
+    !Number.isFinite(endAt) ||
+    endAt <= startAt
+  )
+    return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestSiteSystemOutageVerification(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 400 || result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const recordRef = (await result.response.json())?.data?.record_ref;
+    return recordRef?.recordType === "system-outage" && recordRef?.recordId === input.outageId
+      ? { status: "verified" }
+      : { status: "unavailable" };
   } catch {
     return { status: "unavailable" };
   }
@@ -4989,6 +7689,65 @@ export async function loadSiteRfiRoutingOptions(sessionHandle, dependencies, con
       assignableAccounts.push({ id: account.id, label: account.label });
     }
     return { status: "ready", items, assignableAccounts };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+function parseSiteRfiAttachmentReferences(value) {
+  if (!Array.isArray(value)) return null;
+  const seen = new Set();
+  const attachments = [];
+  for (const attachment of value) {
+    if (!isRecord(attachment) || !UUID_PATTERN.test(attachment.fileVersionId ?? "") ||
+        typeof attachment.filename !== "string" || !attachment.filename.trim() || seen.has(attachment.fileVersionId)) return null;
+    seen.add(attachment.fileVersionId);
+    attachments.push({ fileVersionId: attachment.fileVersionId, filename: attachment.filename });
+  }
+  return attachments;
+}
+
+export async function loadScopedSiteRfi(sessionHandle, dependencies, input) {
+  if (!input || !UUID_PATTERN.test(input.projectId ?? "") || !UUID_PATTERN.test(input.contractId ?? "") ||
+      !UUID_PATTERN.test(input.rfiId ?? "")) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestScopedSiteRfi(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403 || result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const value = (await result.response.json())?.data;
+    const ref = isRecord(value) ? parseSiteRef(value.ref, "site-rfi") : null;
+    const questionAttachments = isRecord(value) ? parseSiteRfiAttachmentReferences(value.attachmentRefs) : null;
+    const answer = isRecord(value) && value.answer !== null ? value.answer : null;
+    const answerRef = answer === null ? null : parseSiteRef(answer.ref, "site-rfi-answer");
+    const answerAttachments = answer === null ? [] : parseSiteRfiAttachmentReferences(answer.attachmentRefs);
+    const answerDrawingRef = answer === null ? null : parseSiteRef(answer.drawingRef, "design-drawing-revision");
+    const drawingRefs = isRecord(value) && Array.isArray(value.drawingRefs)
+      ? value.drawingRefs.map((drawingRef) => parseSiteRef(drawingRef, "shop-drawing"))
+      : null;
+    if (!isRecord(value) || !ref || ref.recordId !== input.rfiId ||
+        !isRecord(value.scope) || value.scope.projectId !== input.projectId || value.scope.contractId !== input.contractId ||
+        typeof value.subject !== "string" || !value.subject.trim() || typeof value.question !== "string" || !value.question.trim() ||
+        !["submitted", "routed", "answered"].includes(value.state) || !questionAttachments || !drawingRefs || drawingRefs.some((entry) => entry === null) ||
+        ((value.state === "answered") !== (answer !== null)) ||
+        (answer !== null && (!isRecord(answer) || !answerRef || !answerDrawingRef || !answerAttachments ||
+          typeof answer.answer !== "string" || !answer.answer.trim() || typeof answer.requiresReinspection !== "boolean" || value.state !== "answered"))) {
+      return { status: "unavailable" };
+    }
+    return {
+      status: "ready",
+      rfi: {
+        id: ref.recordId,
+        businessVersion: ref.businessVersion,
+        scope: { projectId: value.scope.projectId, contractId: value.scope.contractId },
+        state: value.state,
+        questionAttachments,
+        answerAttachments,
+      },
+    };
   } catch {
     return { status: "unavailable" };
   }
@@ -5251,6 +8010,60 @@ export async function downloadSiteInspectionEvidence(
   return { status: "ready", response: result.response };
 }
 
+export async function downloadSiteContractorDrawingEvidence(sessionHandle, dependencies, contractId, reviewId, fileVersionId) {
+  if (![contractId, reviewId, fileVersionId].every((value) => UUID_PATTERN.test(value ?? ""))) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestSiteContractorDrawingEvidence(token, contractId, reviewId, fileVersionId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  const disposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  if (!result.response.ok || result.response.headers.get("content-type") !== "application/octet-stream" ||
+    !disposition?.startsWith("attachment;") || /[\r\n]/.test(disposition) || !/private/i.test(cache) ||
+    !/no-store/i.test(cache) || result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" || !result.response.body)
+    return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+export async function downloadSiteContractorDrawingDisputeEvidence(sessionHandle, dependencies, contractId, disputeId, fileVersionId) {
+  if (![contractId, disputeId, fileVersionId].every((value) => UUID_PATTERN.test(value ?? ""))) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestSiteContractorDrawingDisputeEvidence(token, contractId, disputeId, fileVersionId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  const disposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  if (!result.response.ok || result.response.headers.get("content-type") !== "application/octet-stream" ||
+    !disposition?.startsWith("attachment;") || /[\r\n]/.test(disposition) || !/private/i.test(cache) ||
+    !/no-store/i.test(cache) || result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" || !result.response.body)
+    return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+export async function downloadSiteContractorDrawingSubmission(sessionHandle, dependencies, contractId, drawingId, fileVersionId) {
+  if (![contractId, drawingId, fileVersionId].every((value) => UUID_PATTERN.test(value ?? ""))) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestSiteContractorDrawingSubmission(token, contractId, drawingId, fileVersionId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  const disposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  if (!result.response.ok || result.response.headers.get("content-type") !== "application/octet-stream" ||
+    !disposition?.startsWith("attachment;") || /[\r\n]/.test(disposition) || !/private/i.test(cache) ||
+    !/no-store/i.test(cache) || result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" || !result.response.body)
+    return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
 export async function downloadDailyProgressReportPhoto(
   sessionHandle,
   dependencies,
@@ -5318,6 +8131,7 @@ export async function downloadGradeCCorrectionEvidence(
 
 const PAYMENT_DECIMAL_PATTERN = /^(?:0|[1-9][0-9]{0,20})(?:\.[0-9]{1,9})?$/;
 const CANONICAL_PAYMENT_DECIMAL_PATTERN = /^(?:0|[1-9][0-9]{0,20})\.[0-9]{9}$/;
+const MAX_PAYMENT_HISTORY_PAGE = 1_000_000;
 
 function parseOpenGradeBConditions(value) {
   if (!Array.isArray(value) || value.length > 1) return null;
@@ -5338,6 +8152,23 @@ function parseOpenGradeBConditions(value) {
     });
   }
   return conditions;
+}
+
+function parseQsLineDecision(value) {
+  if (value === null) return { valid: true, value: null };
+  if (!isRecord(value) || !hasExactKeys(value, ["certifiedQuantity", "measuredQuantity", "reductionReason"]) ||
+      typeof value.certifiedQuantity !== "string" || !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(value.certifiedQuantity) ||
+      !(value.measuredQuantity === null || (typeof value.measuredQuantity === "string" && CANONICAL_PAYMENT_DECIMAL_PATTERN.test(value.measuredQuantity))) ||
+      !(value.reductionReason === null || (typeof value.reductionReason === "string" && value.reductionReason.length >= 1 && value.reductionReason.length <= 4000)))
+    return { valid: false, value: null };
+  return {
+    valid: true,
+    value: {
+      certifiedQuantity: value.certifiedQuantity,
+      measuredQuantity: value.measuredQuantity,
+      reductionReason: value.reductionReason,
+    },
+  };
 }
 
 export async function loadPendingQsIpcClaims(sessionHandle, dependencies, contractId) {
@@ -5374,24 +8205,82 @@ export async function loadPendingQsIpcClaims(sessionHandle, dependencies, contra
         item.lines.length > 100
       )
         return { status: "unavailable" };
+      let revisionContext = null;
+      if (item.revisionContext !== null) {
+        const context = item.revisionContext;
+        if (
+          !isRecord(context) ||
+          !hasExactKeys(context, ["previousClaimId", "previousBusinessVersion", "returnComments", "returnedAt"]) ||
+          !UUID_PATTERN.test(context.previousClaimId ?? "") ||
+          !Number.isSafeInteger(context.previousBusinessVersion) || context.previousBusinessVersion < 1 ||
+          typeof context.returnComments !== "string" || context.returnComments.trim().length < 5 || context.returnComments.length > 4000 ||
+          typeof context.returnedAt !== "string" || !Number.isFinite(Date.parse(context.returnedAt))
+        ) return { status: "unavailable" };
+        revisionContext = { ...context };
+      }
       const lines = [];
       for (const line of item.lines) {
+        const acceptedQuantityRef = parseSiteRef(line?.acceptedQuantityRef, "accepted-quantity");
         const conditions = parseOpenGradeBConditions(line?.conditions);
+        const evidenceFileVersionIds = line?.evidenceFileVersionIds;
+        if (!Array.isArray(evidenceFileVersionIds) || evidenceFileVersionIds.length > 100 ||
+            evidenceFileVersionIds.some((id) => typeof id !== "string" || !UUID_PATTERN.test(id)) ||
+            new Set(evidenceFileVersionIds).size !== evidenceFileVersionIds.length) return { status: "unavailable" };
+        const baseline = line?.contractBaseline === null
+          ? null
+          : isRecord(line?.contractBaseline) &&
+              hasExactKeys(line.contractBaseline, ["itemCode", "description", "discipline", "contractedQuantity", "unit", "termsFileVersionId"]) &&
+              typeof line.contractBaseline.itemCode === "string" && line.contractBaseline.itemCode.trim().length > 0 &&
+              line.contractBaseline.itemCode.length <= 128 &&
+              typeof line.contractBaseline.description === "string" && line.contractBaseline.description.length <= 500 &&
+              typeof line.contractBaseline.discipline === "string" && line.contractBaseline.discipline.length > 0 &&
+              line.contractBaseline.discipline.length <= 32 &&
+              (line.contractBaseline.contractedQuantity === null ||
+                (typeof line.contractBaseline.contractedQuantity === "string" && CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.contractBaseline.contractedQuantity))) &&
+              (line.contractBaseline.unit === null ||
+                (typeof line.contractBaseline.unit === "string" && line.contractBaseline.unit.trim().length > 0 && line.contractBaseline.unit.length <= 32 && line.contractBaseline.unit === line.unit)) &&
+              (line.contractBaseline.contractedQuantity === null || line.contractBaseline.unit !== null) &&
+              UUID_PATTERN.test(line.contractBaseline.termsFileVersionId ?? "")
+            ? {
+                itemCode: line.contractBaseline.itemCode,
+                description: line.contractBaseline.description,
+                discipline: line.contractBaseline.discipline,
+                contractedQuantity: line.contractBaseline.contractedQuantity,
+                unit: line.contractBaseline.unit,
+                termsFileVersionId: line.contractBaseline.termsFileVersionId,
+              }
+            : undefined;
         if (
           !isRecord(line) ||
+          !(baseline === null || baseline !== undefined) ||
+          !UUID_PATTERN.test(line.claimLineId ?? "") ||
           !UUID_PATTERN.test(line.workItemId ?? "") ||
+          !acceptedQuantityRef ||
+          typeof line.acceptedQuantity !== "string" ||
+          !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.acceptedQuantity) ||
           typeof line.unit !== "string" ||
           !line.unit.trim() ||
           line.unit.length > 32 ||
           typeof line.submittedQuantity !== "string" ||
           !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.submittedQuantity) ||
+          typeof line.maximumSupportedQuantity !== "string" ||
+          !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.maximumSupportedQuantity) ||
+          typeof line.previouslyQsCertifiedQuantity !== "string" ||
+          !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.previouslyQsCertifiedQuantity) ||
           conditions === null
         )
           return { status: "unavailable" };
         lines.push({
+          claimLineId: line.claimLineId,
           workItemId: line.workItemId,
+          acceptedQuantityRef,
+          acceptedQuantity: line.acceptedQuantity,
           unit: line.unit,
           submittedQuantity: line.submittedQuantity,
+          maximumSupportedQuantity: line.maximumSupportedQuantity,
+          previouslyQsCertifiedQuantity: line.previouslyQsCertifiedQuantity,
+          evidenceFileVersionIds,
+          contractBaseline: baseline,
           conditions,
         });
       }
@@ -5402,6 +8291,7 @@ export async function loadPendingQsIpcClaims(sessionHandle, dependencies, contra
         concurrencyVersion: item.concurrencyVersion,
         submittedAt: item.submittedAt,
         submittedQuantity: item.submittedQuantity,
+        revisionContext,
         lines,
       });
     }
@@ -5451,23 +8341,42 @@ export async function loadPendingReIpcClaims(sessionHandle, dependencies, contra
         return { status: "unavailable" };
       const lines = [];
       for (const line of item.lines) {
+        const acceptedQuantityRef = parseSiteRef(line?.acceptedQuantityRef, "accepted-quantity");
         const conditions = parseOpenGradeBConditions(line?.conditions);
+        const qsLineDecision = parseQsLineDecision(line?.qsLineDecision);
         if (
           !isRecord(line) ||
+          !UUID_PATTERN.test(line.claimLineId ?? "") ||
           !UUID_PATTERN.test(line.workItemId ?? "") ||
+          !acceptedQuantityRef ||
+          typeof line.acceptedQuantity !== "string" ||
+          !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.acceptedQuantity) ||
           typeof line.unit !== "string" ||
           !line.unit.trim() ||
           line.unit.length > 32 ||
           typeof line.submittedQuantity !== "string" ||
           !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.submittedQuantity) ||
-          conditions === null
+          conditions === null ||
+          !qsLineDecision.valid
+        )
+          return { status: "unavailable" };
+        if (
+          !Array.isArray(line.qsEvidenceFileVersionIds) ||
+          line.qsEvidenceFileVersionIds.length > 20 ||
+          line.qsEvidenceFileVersionIds.some((id) => !UUID_PATTERN.test(id ?? "")) ||
+          new Set(line.qsEvidenceFileVersionIds).size !== line.qsEvidenceFileVersionIds.length
         )
           return { status: "unavailable" };
         lines.push({
+          claimLineId: line.claimLineId,
           workItemId: line.workItemId,
+          acceptedQuantityRef,
+          acceptedQuantity: line.acceptedQuantity,
           unit: line.unit,
           submittedQuantity: line.submittedQuantity,
+          qsLineDecision: qsLineDecision.value,
           conditions,
+          qsEvidenceFileVersionIds: line.qsEvidenceFileVersionIds,
         });
       }
       claimIds.add(item.claimId);
@@ -5483,6 +8392,702 @@ export async function loadPendingReIpcClaims(sessionHandle, dependencies, contra
       });
     }
     return { status: "ready", items };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function downloadReQsDecisionEvidence(sessionHandle, dependencies, contractId, claimId, lineId, fileVersionId) {
+  if (![contractId, claimId, lineId, fileVersionId].every((value) => UUID_PATTERN.test(value ?? "")))
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestReQsDecisionEvidence(token, contractId, claimId, lineId, fileVersionId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  const disposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  const length = result.response.headers.get("content-length");
+  if (
+    !result.response.ok ||
+    result.response.headers.get("content-type") !== "application/octet-stream" ||
+    !disposition?.startsWith("attachment;") ||
+    /[\r\n]/.test(disposition) ||
+    !/^\d+$/.test(length ?? "") ||
+    !Number.isSafeInteger(Number(length)) ||
+    !/private/i.test(cache) ||
+    !/no-store/i.test(cache) ||
+    result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" ||
+    !result.response.body
+  ) return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+export async function downloadOwnerQsDecisionEvidence(sessionHandle, dependencies, contractId, claimId, lineId, fileVersionId) {
+  if (![contractId, claimId, lineId, fileVersionId].every((value) => UUID_PATTERN.test(value ?? "")))
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestOwnerQsDecisionEvidence(token, contractId, claimId, lineId, fileVersionId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  const disposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  const length = result.response.headers.get("content-length");
+  if (
+    !result.response.ok ||
+    result.response.headers.get("content-type") !== "application/octet-stream" ||
+    !disposition?.startsWith("attachment;") ||
+    /[\r\n]/.test(disposition) ||
+    !/^\d+$/.test(length ?? "") ||
+    !Number.isSafeInteger(Number(length)) ||
+    !/private/i.test(cache) ||
+    !/no-store/i.test(cache) ||
+    result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" ||
+    !result.response.body
+  ) return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+export async function downloadIpcQuantityDisputeEvidence(sessionHandle, dependencies, contractId, audience, disputeId, source, fileVersionId) {
+  if (![contractId, disputeId, fileVersionId].every((value) => UUID_PATTERN.test(value ?? "")) ||
+      !["re", "owner"].includes(audience) || !["contractor", "qs", "re"].includes(source)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestIpcQuantityDisputeEvidence(token, contractId, audience, disputeId, source, fileVersionId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  const disposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  const length = result.response.headers.get("content-length");
+  if (!result.response.ok || result.response.headers.get("content-type") !== "application/octet-stream" ||
+      !disposition?.startsWith("attachment;") || /[\r\n]/.test(disposition) || !/^\d+$/.test(length ?? "") ||
+      !Number.isSafeInteger(Number(length)) || !/private/i.test(cache) || !/no-store/i.test(cache) ||
+      result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" || !result.response.body)
+    return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+export async function downloadContractorIpcDisputeOptionEvidence(sessionHandle, dependencies, contractId, claimId, lineId, source, fileVersionId) {
+  if (![contractId, claimId, lineId, fileVersionId].every((value) => UUID_PATTERN.test(value ?? "")) ||
+      !["contractor", "qs"].includes(source)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestContractorIpcDisputeOptionEvidence(token, contractId, claimId, lineId, source, fileVersionId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  const disposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  const length = result.response.headers.get("content-length");
+  if (!result.response.ok || result.response.headers.get("content-type") !== "application/octet-stream" ||
+      !disposition?.startsWith("attachment;") || /[\r\n]/.test(disposition) || !/^\d+$/.test(length ?? "") ||
+      !Number.isSafeInteger(Number(length)) || !/private/i.test(cache) || !/no-store/i.test(cache) ||
+      result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" || !result.response.body)
+    return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+export async function downloadQsClaimSourceEvidence(sessionHandle, dependencies, contractId, claimId, lineId, fileVersionId) {
+  if (![contractId, claimId, lineId, fileVersionId].every((value) => UUID_PATTERN.test(value ?? ""))) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestQsClaimSourceEvidence(token, contractId, claimId, lineId, fileVersionId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  const disposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  const length = result.response.headers.get("content-length");
+  if (!result.response.ok || result.response.headers.get("content-type") !== "application/octet-stream" ||
+      !disposition?.startsWith("attachment;") || /[\r\n]/.test(disposition) || !/^\d+$/.test(length ?? "") ||
+      !Number.isSafeInteger(Number(length)) || !/private/i.test(cache) || !/no-store/i.test(cache) ||
+      result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" || !result.response.body)
+    return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+function validIpcPaymentEvidenceHeaders(response) {
+  const disposition = response.headers.get("content-disposition");
+  const contentType = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+  const cache = response.headers.get("cache-control") ?? "";
+  const length = response.headers.get("content-length");
+  return ["application/pdf", "image/jpeg", "image/png"].includes(contentType ?? "") &&
+    Boolean(disposition?.startsWith("inline;")) && !/[\r\n]/.test(disposition ?? "") &&
+    /^\d+$/.test(length ?? "") && Number.isSafeInteger(Number(length)) &&
+    /private/i.test(cache) && /no-store/i.test(cache) &&
+    response.headers.get("x-content-type-options")?.toLowerCase() === "nosniff";
+}
+
+function ipcPaymentEvidenceErrorStatus(status) {
+  if (status === 401) return { status: "unauthenticated" };
+  if (status === 403) return { status: "denied" };
+  if (status === 404) return { status: "inaccessible" };
+  return null;
+}
+
+export async function downloadIpcPaymentEvidence(sessionHandle, dependencies, contractId, ipcVersionId, evidenceKind, fileVersionId) {
+  if (![contractId, ipcVersionId, fileVersionId].every((value) => UUID_PATTERN.test(value ?? "")) ||
+      !["approved-payable", "payment-transfer"].includes(evidenceKind)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestIpcPaymentEvidence(token, contractId, ipcVersionId, evidenceKind, fileVersionId, "GET"),
+  );
+  if (result.status !== "response") return result;
+  const error = ipcPaymentEvidenceErrorStatus(result.response.status);
+  if (error) return error;
+  if (!result.response.ok || !validIpcPaymentEvidenceHeaders(result.response) || !result.response.body)
+    return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+export async function headIpcPaymentEvidence(sessionHandle, dependencies, contractId, ipcVersionId, evidenceKind, fileVersionId) {
+  if (![contractId, ipcVersionId, fileVersionId].every((value) => UUID_PATTERN.test(value ?? "")) ||
+      !["approved-payable", "payment-transfer"].includes(evidenceKind)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestIpcPaymentEvidence(token, contractId, ipcVersionId, evidenceKind, fileVersionId, "HEAD"),
+  );
+  if (result.status !== "response") return result;
+  const error = ipcPaymentEvidenceErrorStatus(result.response.status);
+  if (error) return error;
+  if (result.response.status !== 200 || !validIpcPaymentEvidenceHeaders(result.response))
+    return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+export async function loadPendingOwnerIpcClaims(sessionHandle, dependencies, contractId) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestPendingOwnerIpcClaims(token, contractId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!Array.isArray(data) || data.length > 100) return { status: "unavailable" };
+    const claimIds = new Set();
+    const items = [];
+    for (const item of data) {
+      if (
+        !isRecord(item) ||
+        !hasExactKeys(item, ["claimId", "businessVersion", "concurrencyVersion", "submittedAt", "submittedQuantity", "certifiedQuantity", "qsCertifiedAt", "reCertifiedAt", "lines"]) ||
+        !UUID_PATTERN.test(item.claimId ?? "") ||
+        claimIds.has(item.claimId) ||
+        !Number.isSafeInteger(item.businessVersion) || item.businessVersion < 1 ||
+        !Number.isSafeInteger(item.concurrencyVersion) || item.concurrencyVersion < 1 ||
+        ![item.submittedAt, item.qsCertifiedAt, item.reCertifiedAt].every((value) => typeof value === "string" && Number.isFinite(Date.parse(value))) ||
+        ![item.submittedQuantity, item.certifiedQuantity].every((value) => typeof value === "string" && CANONICAL_PAYMENT_DECIMAL_PATTERN.test(value)) ||
+        !Array.isArray(item.lines) || item.lines.length < 1 || item.lines.length > 100
+      ) return { status: "unavailable" };
+
+      const lines = [];
+      for (const line of item.lines) {
+        const acceptedQuantityRef = parseSiteRef(line?.acceptedQuantityRef, "accepted-quantity");
+        const conditions = parseOpenGradeBConditions(line?.conditions);
+        const qsLineDecision = parseQsLineDecision(line?.qsLineDecision);
+        if (
+          !isRecord(line) ||
+          !hasExactKeys(line, ["claimLineId", "workItemId", "acceptedQuantityRef", "acceptedQuantity", "unit", "submittedQuantity", "remainingClaimableQuantity", "conditions", "qsEvidenceFileVersionIds", "qsLineDecision"]) ||
+          !UUID_PATTERN.test(line.claimLineId ?? "") ||
+          !UUID_PATTERN.test(line.workItemId ?? "") ||
+          !acceptedQuantityRef ||
+          typeof line.acceptedQuantity !== "string" || !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.acceptedQuantity) ||
+          typeof line.unit !== "string" || !line.unit.trim() || line.unit.length > 32 ||
+          typeof line.submittedQuantity !== "string" || !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.submittedQuantity) ||
+          typeof line.remainingClaimableQuantity !== "string" || !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.remainingClaimableQuantity) ||
+          conditions === null ||
+          !qsLineDecision.valid ||
+          !Array.isArray(line.qsEvidenceFileVersionIds) ||
+          line.qsEvidenceFileVersionIds.length > 20 ||
+          line.qsEvidenceFileVersionIds.some((id) => !UUID_PATTERN.test(id ?? "")) ||
+          new Set(line.qsEvidenceFileVersionIds).size !== line.qsEvidenceFileVersionIds.length
+        ) return { status: "unavailable" };
+        lines.push({
+          claimLineId: line.claimLineId,
+          workItemId: line.workItemId,
+          acceptedQuantityRef,
+          acceptedQuantity: line.acceptedQuantity,
+          unit: line.unit,
+          submittedQuantity: line.submittedQuantity,
+          remainingClaimableQuantity: line.remainingClaimableQuantity,
+          conditions,
+          qsLineDecision: qsLineDecision.value,
+          qsEvidenceFileVersionIds: line.qsEvidenceFileVersionIds,
+        });
+      }
+
+      claimIds.add(item.claimId);
+      items.push({
+        claimId: item.claimId,
+        businessVersion: item.businessVersion,
+        concurrencyVersion: item.concurrencyVersion,
+        submittedAt: item.submittedAt,
+        submittedQuantity: item.submittedQuantity,
+        certifiedQuantity: item.certifiedQuantity,
+        qsCertifiedAt: item.qsCertifiedAt,
+        reCertifiedAt: item.reCertifiedAt,
+        lines,
+      });
+    }
+    return { status: "ready", items };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function loadPendingOwnerIpcDisputes(sessionHandle, dependencies, contractId) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestPendingOwnerIpcDisputes(token, contractId));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!Array.isArray(data) || data.length > 100) return { status: "unavailable" };
+    const seen = new Set();
+    const items = data.map((item) => {
+      if (!isRecord(item) || !hasExactKeys(item, ["disputeId", "claimRef", "qsDecisionId", "reCertificationId", "ownerReason", "ownerActorId", "disputedAt", "certifiedQuantity", "reCertifiedAt"]) ||
+          !UUID_PATTERN.test(item.disputeId ?? "") || seen.has(item.disputeId) || !UUID_PATTERN.test(item.qsDecisionId ?? "") || !UUID_PATTERN.test(item.reCertificationId ?? "") || !UUID_PATTERN.test(item.ownerActorId ?? "") ||
+          !isRecord(item.claimRef) || item.claimRef.recordType !== "ipc-version" || !UUID_PATTERN.test(item.claimRef.recordId ?? "") || !Number.isSafeInteger(item.claimRef.businessVersion) || item.claimRef.businessVersion < 1 ||
+          typeof item.ownerReason !== "string" || item.ownerReason.trim().length < 5 || item.ownerReason.length > 4000 ||
+          ![item.disputedAt, item.reCertifiedAt].every((value) => typeof value === "string" && Number.isFinite(Date.parse(value))) ||
+          typeof item.certifiedQuantity !== "string" || !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(item.certifiedQuantity)) throw new Error("invalid-owner-ipc-dispute");
+      seen.add(item.disputeId);
+      return item;
+    });
+    return { status: "ready", items };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function loadOwnerIpcDisputeHistory(sessionHandle, dependencies, contractId) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestOwnerIpcDisputeHistory(token, contractId));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!Array.isArray(data) || data.length > 100) return { status: "unavailable" };
+    const items = data.map((item) => {
+      if (!isRecord(item) || !hasExactKeys(item, ["disputeId", "claimRef", "qsDecisionId", "reCertificationId", "ownerReason", "ownerActorId", "disputedAt", "reResponse"]) ||
+          !UUID_PATTERN.test(item.disputeId ?? "") || !UUID_PATTERN.test(item.qsDecisionId ?? "") || !UUID_PATTERN.test(item.reCertificationId ?? "") || !UUID_PATTERN.test(item.ownerActorId ?? "") ||
+          !isRecord(item.claimRef) || item.claimRef.recordType !== "ipc-version" || !UUID_PATTERN.test(item.claimRef.recordId ?? "") || !Number.isSafeInteger(item.claimRef.businessVersion) || item.claimRef.businessVersion < 1 ||
+          typeof item.ownerReason !== "string" || item.ownerReason.trim().length < 5 || item.ownerReason.length > 4000 || typeof item.disputedAt !== "string" || !Number.isFinite(Date.parse(item.disputedAt))) throw new Error("invalid-owner-dispute-history");
+      let reResponse = null;
+      if (item.reResponse !== null) {
+        if (!isRecord(item.reResponse) || !hasExactKeys(item.reResponse, ["reason", "actorId", "respondedAt"]) || typeof item.reResponse.reason !== "string" || item.reResponse.reason.trim().length < 5 || item.reResponse.reason.length > 4000 || !UUID_PATTERN.test(item.reResponse.actorId ?? "") || typeof item.reResponse.respondedAt !== "string" || !Number.isFinite(Date.parse(item.reResponse.respondedAt))) throw new Error("invalid-owner-dispute-response");
+        reResponse = item.reResponse;
+      }
+      return { ...item, reResponse };
+    });
+    return { status: "ready", items };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function loadPaymentIpcStatusHistory(sessionHandle, dependencies, contractId) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestPaymentIpcStatusHistory(token, contractId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!isRecord(data) || !Array.isArray(data.items) || data.items.length > 100) return { status: "unavailable" };
+    const instructionIds = new Set();
+    const items = [];
+    for (const item of data.items) {
+      const instructionRef = parsePaymentRef(item?.instructionRef, "ipc-owner-instruction");
+      const ipcVersionRef = parsePaymentRef(item?.ipcVersionRef, "ipc-version");
+      const qsDecisionRef = parsePaymentRef(item?.qsDecisionRef, "ipc-qs-decision");
+      const reCertificationRef = parsePaymentRef(item?.reCertificationRef, "ipc-re-certification");
+      if (
+        !isRecord(item) ||
+        !instructionRef ||
+        instructionIds.has(instructionRef.recordId) ||
+        !ipcVersionRef ||
+        !qsDecisionRef ||
+        !reCertificationRef ||
+        typeof item.issuedAt !== "string" ||
+        !Number.isFinite(Date.parse(item.issuedAt)) ||
+        item.status !== "OwnerApproved" ||
+        item.paymentStatus !== "Unpaid" ||
+        !isRecord(item.paymentAvailability) ||
+        item.paymentAvailability.status !== "Unavailable" ||
+        typeof item.paymentAvailability.missingSource !== "string" ||
+        !item.paymentAvailability.missingSource.trim() ||
+        item.paymentAvailability.missingSource.length > 1000
+      )
+        return { status: "unavailable" };
+      instructionIds.add(instructionRef.recordId);
+      items.push({
+        instructionRef,
+        ipcVersionRef,
+        qsDecisionRef,
+        reCertificationRef,
+        issuedAt: item.issuedAt,
+        status: "OwnerApproved",
+        paymentStatus: "Unpaid",
+        paymentAvailability: { status: "Unavailable", missingSource: item.paymentAvailability.missingSource },
+      });
+    }
+    return { status: "ready", items };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function loadIpcPaymentPosition(sessionHandle, dependencies, contractId, ipcVersionId) {
+  if (![contractId, ipcVersionId].every((id) => typeof id === "string" && UUID_PATTERN.test(id))) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestIpcPaymentPosition(token, contractId, ipcVersionId),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const item = (await result.response.json())?.data;
+    const ipcVersionRef = parsePaymentRef(item?.ipcVersionRef, "ipc-version");
+    const ownerInstructionRef = item?.ownerInstructionRef === null ? null : parsePaymentRef(item?.ownerInstructionRef, "ipc-owner-instruction");
+    if (!isRecord(item) || !ipcVersionRef || ipcVersionRef.recordId !== ipcVersionId ||
+      (item.ownerInstructionRef !== null && !ownerInstructionRef) ||
+      !Number.isSafeInteger(item.recordVersion) || item.recordVersion < 1 ||
+      typeof item.canVerifyInstallment !== "boolean" ||
+      !["OwnerApproved", "PartiallyPaid", "Paid"].includes(item.status) ||
+      !["Unpaid", "PartiallyPaid", "Paid"].includes(item.paymentStatus) ||
+      !isRecord(item.paymentAvailability) ||
+      !(item.paymentAvailability.status === "Available" || (item.paymentAvailability.status === "Unavailable" && typeof item.paymentAvailability.missingSource === "string" && item.paymentAvailability.missingSource.trim().length > 0)) ||
+      !(item.approvedPayableMinor === null || (Number.isSafeInteger(item.approvedPayableMinor) && item.approvedPayableMinor > 0)) ||
+      !(item.approvedPayableEvidenceFileVersionId === null || UUID_PATTERN.test(item.approvedPayableEvidenceFileVersionId ?? "")) ||
+      !(item.currency === null || (typeof item.currency === "string" && /^[A-Z]{3}$/.test(item.currency))) ||
+      !Number.isSafeInteger(item.verifiedPaidMinor) || item.verifiedPaidMinor < 0 ||
+      !(item.balanceDueMinor === null || (Number.isSafeInteger(item.balanceDueMinor) && item.balanceDueMinor >= 0)) ||
+      !(item.dueClockOrigin === null || (typeof item.dueClockOrigin === "string" && Number.isFinite(Date.parse(item.dueClockOrigin)))) ||
+      item.dueDate !== null || !Array.isArray(item.installments) || item.installments.length > 1000) return { status: "unavailable" };
+    const installmentIds = new Set();
+    const transferIds = new Set();
+    const eventIds = new Set();
+    const installments = [];
+    for (const installment of item.installments) {
+      const installmentRef = parsePaymentRef(installment?.installmentRef, "ipc-payment-installment");
+      if (!isRecord(installment) || !installmentRef || installmentIds.has(installmentRef.recordId) ||
+        !UUID_PATTERN.test(installment.verifiedTransferId ?? "") || transferIds.has(installment.verifiedTransferId) ||
+        !UUID_PATTERN.test(installment.eventId ?? "") || eventIds.has(installment.eventId) ||
+        typeof installment.transferReference !== "string" || installment.transferReference.length < 3 || installment.transferReference.length > 128 ||
+        !Number.isSafeInteger(installment.amountMinor) || installment.amountMinor < 1 ||
+        typeof installment.currency !== "string" || !/^[A-Z]{3}$/.test(installment.currency) ||
+        ![installment.transferredAt, installment.verifiedAt].every((value) => typeof value === "string" && Number.isFinite(Date.parse(value))) ||
+        !Array.isArray(installment.evidenceFileVersionIds) || installment.evidenceFileVersionIds.length < 1 || installment.evidenceFileVersionIds.length > 10 ||
+        !isUniqueUuidList(installment.evidenceFileVersionIds, 10) ||
+        typeof installment.canConfirmReceipt !== "boolean" ||
+        !(installment.receiptReceivedAt === null || (typeof installment.receiptReceivedAt === "string" && Number.isFinite(Date.parse(installment.receiptReceivedAt)))) return { status: "unavailable" };
+      installmentIds.add(installmentRef.recordId);
+      transferIds.add(installment.verifiedTransferId);
+      eventIds.add(installment.eventId);
+      installments.push(installment);
+    }
+    return { status: "ready", position: { ...item, ipcVersionRef, ownerInstructionRef, installments } };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function confirmIpcPaymentReceipt(sessionHandle, dependencies, input) {
+  if (!isRecord(input) || !UUID_PATTERN.test(input.ipcVersionId ?? "") || !UUID_PATTERN.test(input.commandId ?? "") ||
+    !UUID_PATTERN.test(input.paymentEventId ?? "") || !Number.isSafeInteger(input.businessVersion) || input.businessVersion < 1 ||
+    !Number.isSafeInteger(input.expectedConcurrencyVersion) || input.expectedConcurrencyVersion < 1 ||
+    typeof input.retryKey !== "string" || !/^[A-Za-z][A-Za-z0-9._:-]{2,127}$/.test(input.retryKey)) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestIpcPaymentReceipt(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    const reference = parsePaymentRef(data?.reference, "ipc-payment-receipt");
+    if (!isRecord(data) || !reference || !UUID_PATTERN.test(data.paymentEventId ?? "") ||
+      data.paymentEventId !== input.paymentEventId || !["committed", "historical-result"].includes(data.outcome) ||
+      typeof data.receivedAt !== "string" || !Number.isFinite(Date.parse(data.receivedAt)) || data.paymentStatusChanged !== false) return { status: "unavailable" };
+    return { status: data.outcome === "historical-result" ? "replayed" : "confirmed", receipt: data };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function loadContractorIpcClaimHistory(sessionHandle, dependencies, contractId, page = 1) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  if (!Number.isSafeInteger(page) || page < 1 || page > 1_000_000) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestContractorIpcClaimHistory(token, contractId, page),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (
+      !isRecord(data) || !Array.isArray(data.items) || data.items.length > 50 ||
+      data.page !== page || data.pageSize !== 50 || typeof data.hasNext !== "boolean" ||
+      typeof data.hasPrevious !== "boolean" || data.hasPrevious !== (page > 1) ||
+      (data.hasNext && data.items.length !== 50)
+    ) return { status: "unavailable" };
+    const seen = new Set();
+    const items = [];
+    for (const item of data.items) {
+      if (!isRecord(item)) return { status: "unavailable" };
+      const claimRef = parsePaymentRef(item.claimRef, "ipc-version");
+      const qsRef = item.qsDecision === null ? null : parsePaymentRef(item.qsDecision, "ipc-qs-decision");
+      const reRef = item.reCertification === null ? null : parsePaymentRef(item.reCertification, "ipc-re-certification");
+      const returnRef = item.reReturn === null ? null : parsePaymentRef(item.reReturn, "ipc-re-return");
+      const revisionRef = item.revisionOf === null ? null : parsePaymentRef(item.revisionOf, "ipc-version");
+      const supersededRef = item.supersededBy === null ? null : parsePaymentRef(item.supersededBy, "ipc-version");
+      const ownerRef = item.ownerInstruction === null ? null : parsePaymentRef(item.ownerInstruction, "ipc-owner-instruction");
+      let qsLines = null;
+      if (item.qsDecision !== null) {
+        if (!Array.isArray(item.qsDecision.lines) || item.qsDecision.lines.length > 500) return { status: "unavailable" };
+        const seenLineIds = new Set();
+        qsLines = [];
+        for (const line of item.qsDecision.lines) {
+          if (!isRecord(line) || !hasExactKeys(line, ["claimLineId", "unit", "claimedQuantity", "certifiedQuantity", "measuredQuantity", "reductionReason"]) ||
+              !UUID_PATTERN.test(line.claimLineId ?? "") || seenLineIds.has(line.claimLineId) ||
+              typeof line.unit !== "string" || line.unit.length < 1 || line.unit.length > 32 ||
+              typeof line.claimedQuantity !== "string" || !/^(?:0|[1-9][0-9]{0,20})(?:\.[0-9]{1,9})?$/.test(line.claimedQuantity) ||
+              typeof line.certifiedQuantity !== "string" || !/^(?:0|[1-9][0-9]{0,20})(?:\.[0-9]{1,9})?$/.test(line.certifiedQuantity) ||
+              (line.measuredQuantity !== null && (typeof line.measuredQuantity !== "string" || !/^(?:0|[1-9][0-9]{0,20})(?:\.[0-9]{1,9})?$/.test(line.measuredQuantity))) ||
+              (line.reductionReason !== null && (typeof line.reductionReason !== "string" || line.reductionReason.length < 1 || line.reductionReason.length > 4000))) return { status: "unavailable" };
+          const toAtomic = (value) => BigInt(value.split(".")[0]) * 1_000_000_000n + BigInt((value.split(".")[1] ?? "").padEnd(9, "0") || "0");
+          if (toAtomic(line.certifiedQuantity) > toAtomic(line.claimedQuantity) ||
+              (toAtomic(line.certifiedQuantity) < toAtomic(line.claimedQuantity) && !line.reductionReason)) return { status: "unavailable" };
+          seenLineIds.add(line.claimLineId);
+          qsLines.push({ claimLineId: line.claimLineId, unit: line.unit, claimedQuantity: line.claimedQuantity, certifiedQuantity: line.certifiedQuantity, measuredQuantity: line.measuredQuantity, reductionReason: line.reductionReason });
+        }
+      }
+      const quantity = typeof item.submittedQuantity === "string"
+        && /^(?:0|[1-9][0-9]{0,20})(?:\.[0-9]{1,9})?$/.test(item.submittedQuantity);
+      const expectedStage = returnRef ? "returned-to-qs" : ownerRef ? "owner-instructed" : reRef ? "re-certified" : qsRef ? "qs-certified" : "submitted";
+      if (
+        !claimRef || seen.has(claimRef.recordId) ||
+        (item.reReturn !== null && (!returnRef || typeof item.reReturn.comments !== "string" || item.reReturn.comments.trim().length < 5 || typeof item.reReturn.returnedAt !== "string" || !Number.isFinite(Date.parse(item.reReturn.returnedAt)))) ||
+        (item.revisionOf !== null && !revisionRef) ||
+        (item.supersededBy !== null && !supersededRef) ||
+        (returnRef !== null && (reRef !== null || ownerRef !== null)) ||
+        !Number.isSafeInteger(item.contractBusinessVersion) || item.contractBusinessVersion < 1 ||
+        item.state !== "submitted" || item.stage !== expectedStage ||
+        typeof item.submittedAt !== "string" || !Number.isFinite(Date.parse(item.submittedAt)) || !quantity ||
+        (item.qsDecision !== null && (
+          !qsRef || typeof item.qsDecision.certifiedQuantity !== "string" ||
+          !/^(?:0|[1-9][0-9]{0,20})(?:\.[0-9]{1,9})?$/.test(item.qsDecision.certifiedQuantity) ||
+          typeof item.qsDecision.decidedAt !== "string" || !Number.isFinite(Date.parse(item.qsDecision.decidedAt))
+        )) ||
+        (item.reCertification !== null && (!reRef || typeof item.reCertification.certifiedAt !== "string" || !Number.isFinite(Date.parse(item.reCertification.certifiedAt)))) ||
+        (item.ownerInstruction !== null && (!ownerRef || typeof item.ownerInstruction.issuedAt !== "string" || !Number.isFinite(Date.parse(item.ownerInstruction.issuedAt)))) ||
+        (ownerRef !== null && reRef === null) || (reRef !== null && qsRef === null)
+      ) return { status: "unavailable" };
+      if (qsRef && qsLines.length > 0) {
+        const toAtomic = (value) => BigInt(value.split(".")[0]) * 1_000_000_000n + BigInt((value.split(".")[1] ?? "").padEnd(9, "0") || "0");
+        const submittedLineTotal = qsLines.reduce((sum, line) => sum + toAtomic(line.claimedQuantity), 0n);
+        const certifiedLineTotal = qsLines.reduce((sum, line) => sum + toAtomic(line.certifiedQuantity), 0n);
+        if (submittedLineTotal !== toAtomic(item.submittedQuantity) || certifiedLineTotal !== toAtomic(item.qsDecision.certifiedQuantity)) return { status: "unavailable" };
+      }
+      seen.add(claimRef.recordId);
+      items.push({
+        claimRef,
+        contractBusinessVersion: item.contractBusinessVersion,
+        state: "submitted",
+        stage: expectedStage,
+        submittedAt: item.submittedAt,
+        submittedQuantity: item.submittedQuantity,
+        qsDecision: qsRef ? {
+          ...qsRef,
+          certifiedQuantity: item.qsDecision.certifiedQuantity,
+          decidedAt: item.qsDecision.decidedAt,
+          lines: qsLines,
+        } : null,
+        reCertification: reRef ? { ...reRef, certifiedAt: item.reCertification.certifiedAt } : null,
+        reReturn: returnRef ? { ...returnRef, comments: item.reReturn.comments, returnedAt: item.reReturn.returnedAt } : null,
+        revisionOf: revisionRef,
+        supersededBy: supersededRef,
+        ownerInstruction: ownerRef ? { ...ownerRef, issuedAt: item.ownerInstruction.issuedAt } : null,
+      });
+    }
+    return { status: "ready", items, page, pageSize: 50, hasNext: data.hasNext, hasPrevious: data.hasPrevious };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function loadPaymentIpcQsDecisionHistory(sessionHandle, dependencies, contractId, page) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  if (!Number.isSafeInteger(page) || page < 1 || page > MAX_PAYMENT_HISTORY_PAGE) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestPaymentIpcQsDecisionHistory(token, contractId, page),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (
+      !isRecord(data) ||
+      !Array.isArray(data.items) ||
+      data.items.length > 100 ||
+      data.page !== page ||
+      data.pageSize !== 100 ||
+      typeof data.hasNext !== "boolean" ||
+      typeof data.hasPrevious !== "boolean" ||
+      data.hasPrevious !== (page > 1) ||
+      (page === MAX_PAYMENT_HISTORY_PAGE && data.hasNext)
+    )
+      return { status: "unavailable" };
+    const decisionIds = new Set();
+    const claimIds = new Set();
+    const items = [];
+    for (const item of data.items) {
+      const decisionRef = parsePaymentRef(item?.decisionRef, "ipc-qs-decision");
+      const claimRef = parsePaymentRef(item?.claimRef, "ipc-version");
+      const contractRef = parsePaymentRef(item?.contractRef, "contract");
+      if (
+        !isRecord(item) ||
+        !decisionRef ||
+        decisionIds.has(decisionRef.recordId) ||
+        !claimRef ||
+        !contractRef ||
+        contractRef.recordId !== contractId ||
+        claimIds.has(claimRef.recordId) ||
+        !Number.isSafeInteger(item.claimBusinessVersion) ||
+        item.claimBusinessVersion < 1 ||
+        !UUID_PATTERN.test(item.projectId ?? "") ||
+        item.status !== "qs-certified" ||
+        typeof item.certifiedQuantity !== "string" ||
+        !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(item.certifiedQuantity) ||
+        !(item.reductionReason === null || (typeof item.reductionReason === "string" && item.reductionReason.length <= 4000)) ||
+        typeof item.recordedAt !== "string" ||
+        !Number.isFinite(Date.parse(item.recordedAt)) ||
+        !Array.isArray(item.lines) ||
+        item.lines.length < 1 ||
+        item.lines.length > 100
+      )
+        return { status: "unavailable" };
+      const lineIds = new Set();
+      const lines = [];
+      for (const line of item.lines) {
+        const acceptedQuantityRef = parsePaymentRef(line?.acceptedQuantityRef, "accepted-quantity");
+        if (
+          !isRecord(line) ||
+          !hasExactKeys(line, ["claimLineId", "workItemId", "acceptedQuantityRef", "acceptedQuantity", "submittedQuantity", "measuredQuantity", "certifiedQuantity", "reductionReason", "unit"]) ||
+          !UUID_PATTERN.test(line.claimLineId ?? "") ||
+          lineIds.has(line.claimLineId) ||
+          !UUID_PATTERN.test(line.workItemId ?? "") ||
+          !acceptedQuantityRef ||
+          typeof line.acceptedQuantity !== "string" ||
+          !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.acceptedQuantity) ||
+          typeof line.submittedQuantity !== "string" ||
+          !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.submittedQuantity) ||
+          !(line.measuredQuantity === null || (typeof line.measuredQuantity === "string" && CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.measuredQuantity))) ||
+          !(line.certifiedQuantity === null ||
+            (typeof line.certifiedQuantity === "string" && CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.certifiedQuantity))) ||
+          !(line.reductionReason === null || (typeof line.reductionReason === "string" && line.reductionReason.length <= 4000)) ||
+          typeof line.unit !== "string" ||
+          !line.unit.trim() ||
+          line.unit.length > 32
+        )
+          return { status: "unavailable" };
+        lineIds.add(line.claimLineId);
+        lines.push({
+          claimLineId: line.claimLineId,
+          workItemId: line.workItemId,
+          acceptedQuantityRef,
+          acceptedQuantity: line.acceptedQuantity,
+          submittedQuantity: line.submittedQuantity,
+          measuredQuantity: line.measuredQuantity,
+          certifiedQuantity: line.certifiedQuantity,
+          reductionReason: line.reductionReason,
+          unit: line.unit,
+        });
+      }
+      decisionIds.add(decisionRef.recordId);
+      claimIds.add(claimRef.recordId);
+      items.push({
+        decisionRef,
+        claimRef,
+        contractRef,
+        projectId: item.projectId,
+        claimBusinessVersion: item.claimBusinessVersion,
+        status: "qs-certified",
+        certifiedQuantity: item.certifiedQuantity,
+        reductionReason: item.reductionReason,
+        recordedAt: item.recordedAt,
+        lines,
+      });
+    }
+    return { status: "ready", items, page, pageSize: 100, hasNext: data.hasNext, hasPrevious: data.hasPrevious };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function loadPaymentIpcReCertificationHistory(sessionHandle, dependencies, contractId, page) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  if (!Number.isSafeInteger(page) || page < 1 || page > MAX_PAYMENT_HISTORY_PAGE) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestPaymentIpcReCertificationHistory(token, contractId, page),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!isRecord(data) || !Array.isArray(data.items) || data.items.length > 100 || data.page !== page || data.pageSize !== 100 ||
+      typeof data.hasNext !== "boolean" || typeof data.hasPrevious !== "boolean" || data.hasPrevious !== (page > 1) ||
+      (page === MAX_PAYMENT_HISTORY_PAGE && data.hasNext)) return { status: "unavailable" };
+    const certificationIds = new Set();
+    const claimIds = new Set();
+    const items = [];
+    for (const item of data.items) {
+      const certificationRef = parsePaymentRef(item?.certificationRef, "ipc-re-certification");
+      const claimRef = parsePaymentRef(item?.claimRef, "ipc-version");
+      const contractRef = parsePaymentRef(item?.contractRef, "contract");
+      const qsDecisionRef = parsePaymentRef(item?.qsDecisionRef, "ipc-qs-decision");
+      if (!isRecord(item) || !certificationRef || certificationIds.has(certificationRef.recordId) || !claimRef ||
+        claimIds.has(claimRef.recordId) || !contractRef || contractRef.recordId !== contractId || !qsDecisionRef ||
+        !Number.isSafeInteger(item.claimBusinessVersion) || item.claimBusinessVersion < 1 || !UUID_PATTERN.test(item.projectId ?? "") ||
+        item.state !== "re-certified" || typeof item.certifiedQuantity !== "string" || !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(item.certifiedQuantity) ||
+        typeof item.clockStartedAt !== "string" || !Number.isFinite(Date.parse(item.clockStartedAt)) || !isRecord(item.paymentAvailability) ||
+        item.paymentAvailability.status !== "Unavailable" || typeof item.paymentAvailability.missingSource !== "string" || !item.paymentAvailability.missingSource.trim())
+        return { status: "unavailable" };
+      certificationIds.add(certificationRef.recordId);
+      claimIds.add(claimRef.recordId);
+      items.push({ certificationRef, claimRef, claimBusinessVersion: item.claimBusinessVersion, contractRef, projectId: item.projectId,
+        qsDecisionRef, state: "re-certified", certifiedQuantity: item.certifiedQuantity, clockStartedAt: item.clockStartedAt,
+        paymentAvailability: { status: "Unavailable", missingSource: item.paymentAvailability.missingSource } });
+    }
+    return { status: "ready", items, page, pageSize: 100, hasNext: data.hasNext, hasPrevious: data.hasPrevious };
   } catch {
     return { status: "unavailable" };
   }
@@ -5506,6 +9111,7 @@ export async function certifyPaymentIpcClaimQuantity(sessionHandle, dependencies
         input.reductionReason.trim().length > 0 &&
         input.reductionReason.length <= 4000)
     )
+    || (input.lineDecisions !== undefined && (!Array.isArray(input.lineDecisions) || input.lineDecisions.length < 1 || input.lineDecisions.length > 100 || input.lineDecisions.some((line) => !isRecord(line) || !UUID_PATTERN.test(line.claimLineId ?? "") || typeof line.certifiedQuantity !== "string" || !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.certifiedQuantity) || !(line.measuredQuantity === undefined || line.measuredQuantity === null || (typeof line.measuredQuantity === "string" && CANONICAL_PAYMENT_DECIMAL_PATTERN.test(line.measuredQuantity))) || !(line.reductionReason === null || (typeof line.reductionReason === "string" && line.reductionReason.trim().length > 0 && line.reductionReason.length <= 4000)))))
   )
     return { status: "invalid" };
   const normalized = {
@@ -5516,16 +9122,25 @@ export async function certifyPaymentIpcClaimQuantity(sessionHandle, dependencies
     expectedConcurrencyVersion: input.expectedConcurrencyVersion,
     qsQuantity: input.qsQuantity,
     reductionReason: input.reductionReason === null ? null : input.reductionReason.trim(),
+    ...(input.lineDecisions === undefined ? {} : { lineDecisions: input.lineDecisions.map((line) => ({ claimLineId: line.claimLineId, certifiedQuantity: line.certifiedQuantity, measuredQuantity: line.measuredQuantity ?? null, reductionReason: line.reductionReason === null ? null : line.reductionReason.trim(), evidenceFileVersionIds: line.evidenceFileVersionIds ?? [] })) }),
   };
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
     dependencies.requestPaymentIpcQsCertification(token, normalized),
   );
   if (result.status !== "response") return result;
   if (result.response.status === 401) return { status: "unauthenticated" };
-  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 403) return { status: await companySubscriptionRequired(result.response) ? "subscription-required" : "denied" };
   if (result.response.status === 404) return { status: "inaccessible" };
   if (result.response.status === 409) return { status: "conflict" };
-  if (result.response.status === 422) return { status: "blocked" };
+  if (result.response.status === 422) {
+    try {
+      const code = (await result.response.clone().json())?.error?.code;
+      if (code === "QS_UNSUPPORTED_EXCESS") return { status: "unsupported-excess" };
+    } catch {
+      // Invalid optional error payloads fall through to the generic blocked state.
+    }
+    return { status: "blocked" };
+  }
   if (!result.response.ok) return { status: "unavailable" };
   try {
     const data = (await result.response.json())?.data;
@@ -5549,6 +9164,77 @@ export async function certifyPaymentIpcClaimQuantity(sessionHandle, dependencies
   } catch {
     return { status: "unavailable" };
   }
+}
+
+export async function recordPaymentIpcQuantityDispute(sessionHandle, dependencies, input) {
+  if (!isRecord(input) || !UUID_PATTERN.test(input.contractId ?? "") || !UUID_PATTERN.test(input.commandId ?? "") || !Number.isSafeInteger(input.expectedBusinessVersion) || input.expectedBusinessVersion < 1 || !["submit", "re-review", "escalate", "resolve"].includes(input.action)) return { status: "invalid" };
+  if (input.action === "submit" && (!UUID_PATTERN.test(input.claimId ?? "") || !UUID_PATTERN.test(input.claimLineId ?? "") || !Array.isArray(input.evidenceFileVersionIds) || input.evidenceFileVersionIds.length < 1 || input.evidenceFileVersionIds.length > 20 || input.evidenceFileVersionIds.some((id) => !UUID_PATTERN.test(id)))) return { status: "invalid" };
+  if (["re-review", "resolve"].includes(input.action) && (!UUID_PATTERN.test(input.disputeId ?? "") || typeof input.supportedQuantity !== "string" || !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(input.supportedQuantity) || typeof input.rationale !== "string" || !input.rationale.trim() || input.rationale.length > 4000)) return { status: "invalid" };
+  if (input.action === "escalate" && !UUID_PATTERN.test(input.disputeId ?? "")) return { status: "invalid" };
+  if (input.action === "re-review" && (!Array.isArray(input.evidenceFileVersionIds) || input.evidenceFileVersionIds.length < 1 || input.evidenceFileVersionIds.length > 20 || input.evidenceFileVersionIds.some((id) => !UUID_PATTERN.test(id)))) return { status: "invalid" };
+  const normalized = { ...input, rationale: typeof input.rationale === "string" ? input.rationale.trim() : undefined };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestPaymentIpcQuantityDispute(token, normalized));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: await companySubscriptionRequired(result.response) ? "subscription-required" : "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "blocked" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!isRecord(data) || typeof data.status !== "string" || typeof data.disputeId !== "string" || !UUID_PATTERN.test(data.disputeId)) return { status: "unavailable" };
+    return { status: result.response.status === 200 ? "replayed" : "recorded", data };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function loadOwnerIpcQuantityDisputes(sessionHandle, dependencies, contractId) {
+  if (!UUID_PATTERN.test(contractId ?? "")) return { status: "unavailable" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestOwnerIpcQuantityDisputes(token, contractId));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403 || result.response.status === 404) return { status: "denied" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const items = (await result.response.json())?.data;
+    if (!Array.isArray(items) || items.length > 100) return { status: "unavailable" };
+    const ids = new Set();
+    const parsed = [];
+    for (const item of items) {
+      if (!isRecord(item) || !UUID_PATTERN.test(item.disputeId ?? "") || ids.has(item.disputeId) || !UUID_PATTERN.test(item.claimLineId ?? "") || !isRecord(item.claimRef) || !UUID_PATTERN.test(item.claimRef.recordId ?? "") || !Number.isSafeInteger(item.claimRef.businessVersion) || item.claimRef.businessVersion < 1 || ![item.originalClaimedQuantity, item.qsQuantity].every((v) => typeof v === "string" && CANONICAL_PAYMENT_DECIMAL_PATTERN.test(v)) || typeof item.qsReductionReason !== "string" || typeof item.canResolve !== "boolean" || ![item.contractorActorId, item.qsActorId, item.escalatedBy].every((v) => typeof v === "string" && UUID_PATTERN.test(v)) || ![item.submittedAt, item.qsDecidedAt, item.escalatedAt].every((v) => typeof v === "string" && Number.isFinite(Date.parse(v))) || !isRecord(item.reDecision) || typeof item.reDecision.rationale !== "string" || typeof item.reDecision.supportedQuantity !== "string" || !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(item.reDecision.supportedQuantity) || typeof item.reDecision.actorId !== "string" || !UUID_PATTERN.test(item.reDecision.actorId) || !isUniqueUuidList(item.contractorEvidenceFileVersionIds) || !isUniqueUuidList(item.qsEvidenceFileVersionIds) || !isUniqueUuidList(item.reDecision.evidenceFileVersionIds) || !["unresolved", "owner-determined-unaccepted"].includes(item.status)) return { status: "unavailable" };
+      ids.add(item.disputeId);
+      parsed.push({ disputeId: item.disputeId, claimRef: { recordId: item.claimRef.recordId, businessVersion: item.claimRef.businessVersion }, claimLineId: item.claimLineId, originalClaimedQuantity: item.originalClaimedQuantity, qsQuantity: item.qsQuantity, qsReductionReason: item.qsReductionReason, contractorEvidenceFileVersionIds: item.contractorEvidenceFileVersionIds, qsEvidenceFileVersionIds: item.qsEvidenceFileVersionIds, contractorActorId: item.contractorActorId, submittedAt: item.submittedAt, qsActorId: item.qsActorId, qsDecidedAt: item.qsDecidedAt, reDecision: item.reDecision, reEvidenceFileVersionIds: item.reDecision.evidenceFileVersionIds, escalatedBy: item.escalatedBy, escalatedAt: item.escalatedAt, status: item.status, canResolve: item.canResolve, ownerDecision: item.ownerDecision });
+    }
+    return { status: "ready", items: parsed };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function loadActorIpcQuantityDisputes(sessionHandle, dependencies, contractId, audience) {
+  if (!UUID_PATTERN.test(contractId ?? "") || !["contractor", "re"].includes(audience)) return { status: "unavailable" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestActorIpcQuantityDisputes(token, contractId, audience));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403 || result.response.status === 404) return { status: "denied" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!isRecord(data) || !Array.isArray(data.options) || !Array.isArray(data.items) || data.options.length > 100 || data.items.length > 100) return { status: "unavailable" };
+    const options = data.options.map((item) => {
+      if (!isRecord(item) || !UUID_PATTERN.test(item.claimId ?? "") || !UUID_PATTERN.test(item.claimLineId ?? "") || !Number.isSafeInteger(item.ipcBusinessVersion) || item.ipcBusinessVersion < 1 || ![item.originalClaimedQuantity, item.qsQuantity].every((value) => typeof value === "string" && CANONICAL_PAYMENT_DECIMAL_PATTERN.test(value)) || typeof item.qsReductionReason !== "string" || !isUniqueUuidList(item.contractorEvidenceFileVersionIds) || !isUniqueUuidList(item.qsEvidenceFileVersionIds)) throw new Error("invalid-dispute-option");
+      return { claimId: item.claimId, claimLineId: item.claimLineId, ipcBusinessVersion: item.ipcBusinessVersion, originalClaimedQuantity: item.originalClaimedQuantity, qsQuantity: item.qsQuantity, qsReductionReason: item.qsReductionReason, contractorEvidenceFileVersionIds: item.contractorEvidenceFileVersionIds, qsEvidenceFileVersionIds: item.qsEvidenceFileVersionIds };
+    });
+    const items = data.items.map((item) => {
+      if (!isRecord(item) || !UUID_PATTERN.test(item.disputeId ?? "") || !UUID_PATTERN.test(item.claimId ?? "") || !UUID_PATTERN.test(item.claimLineId ?? "") || !Number.isSafeInteger(item.ipcBusinessVersion) || item.ipcBusinessVersion < 1 || ![item.originalClaimedQuantity, item.qsQuantity].every((value) => typeof value === "string" && CANONICAL_PAYMENT_DECIMAL_PATTERN.test(value)) || typeof item.qsReductionReason !== "string" || !isUniqueUuidList(item.contractorEvidenceFileVersionIds) || !isUniqueUuidList(item.qsEvidenceFileVersionIds) || typeof item.escalated !== "boolean") throw new Error("invalid-dispute-item");
+      let reDecision = null;
+      if (item.reDecision !== null) {
+        const decision = item.reDecision;
+        if (!isRecord(decision) || typeof decision.supportedQuantity !== "string" || !CANONICAL_PAYMENT_DECIMAL_PATTERN.test(decision.supportedQuantity) || typeof decision.rationale !== "string" || decision.rationale.trim().length === 0 || decision.rationale.length > 4000 || !UUID_PATTERN.test(decision.actorId ?? "") || typeof decision.recordedAt !== "string" || !Number.isFinite(Date.parse(decision.recordedAt)) || !isUniqueUuidList(decision.evidenceFileVersionIds)) throw new Error("invalid-dispute-re-decision");
+        reDecision = { supportedQuantity: decision.supportedQuantity, rationale: decision.rationale, actorId: decision.actorId, recordedAt: decision.recordedAt, evidenceFileVersionIds: decision.evidenceFileVersionIds };
+      }
+      return { disputeId: item.disputeId, claimId: item.claimId, claimLineId: item.claimLineId, ipcBusinessVersion: item.ipcBusinessVersion, originalClaimedQuantity: item.originalClaimedQuantity, qsQuantity: item.qsQuantity, qsReductionReason: item.qsReductionReason, contractorEvidenceFileVersionIds: item.contractorEvidenceFileVersionIds, qsEvidenceFileVersionIds: item.qsEvidenceFileVersionIds, reDecision, escalated: item.escalated };
+    });
+    return { status: "ready", options, items };
+  } catch { return { status: "unavailable" }; }
 }
 
 export async function certifyPaymentIpcClaimAsRe(sessionHandle, dependencies, input) {
@@ -5575,7 +9261,7 @@ export async function certifyPaymentIpcClaimAsRe(sessionHandle, dependencies, in
   );
   if (result.status !== "response") return result;
   if (result.response.status === 401) return { status: "unauthenticated" };
-  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 403) return { status: await companySubscriptionRequired(result.response) ? "subscription-required" : "denied" };
   if (result.response.status === 404) return { status: "inaccessible" };
   if (result.response.status === 409) return { status: "conflict" };
   if (result.response.status === 422) return { status: "blocked" };
@@ -5598,6 +9284,184 @@ export async function certifyPaymentIpcClaimAsRe(sessionHandle, dependencies, in
   } catch {
     return { status: "unavailable" };
   }
+}
+
+export async function returnPaymentIpcClaimToQs(sessionHandle, dependencies, input) {
+  if (!isRecord(input) || !UUID_PATTERN.test(input.contractId ?? "") || !UUID_PATTERN.test(input.claimId ?? "") ||
+      !UUID_PATTERN.test(input.commandId ?? "") || !Number.isSafeInteger(input.expectedBusinessVersion) || input.expectedBusinessVersion < 1 ||
+      !Number.isSafeInteger(input.expectedConcurrencyVersion) || input.expectedConcurrencyVersion < 1 ||
+      typeof input.comments !== "string" || input.comments.trim().length < 5 || input.comments.trim().length > 4000) return { status: "invalid" };
+  const normalized = { ...input, comments: input.comments.trim() };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestPaymentIpcReturnToQs(token, normalized),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: await companySubscriptionRequired(result.response) ? "subscription-required" : "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "blocked" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    const reference = parsePaymentRef(data?.reference, "ipc-re-return");
+    const target = parsePaymentRef(data?.target, "ipc-version");
+    if (!isRecord(data) || data.status !== "returned-to-qs" || !reference || !target ||
+        !UUID_PATTERN.test(data.qsDecisionId ?? "") || data.comments !== normalized.comments ||
+        typeof data.returnedAt !== "string" || !Number.isFinite(Date.parse(data.returnedAt))) return { status: "unavailable" };
+    return { status: data.outcome === "historical-result" ? "replayed" : "returned", returnRecord: { reference, target, qsDecisionId: data.qsDecisionId, comments: data.comments, returnedAt: data.returnedAt } };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function approvePaymentIpcClaimAsOwner(sessionHandle, dependencies, input) {
+  if (
+    !isRecord(input) || !UUID_PATTERN.test(input.contractId ?? "") || !UUID_PATTERN.test(input.claimId ?? "") ||
+    !UUID_PATTERN.test(input.commandId ?? "") || !Number.isSafeInteger(input.expectedBusinessVersion) || input.expectedBusinessVersion < 1 ||
+    !Number.isSafeInteger(input.expectedConcurrencyVersion) || input.expectedConcurrencyVersion < 1 ||
+    (input.approvedPayableMinor !== undefined && (!Number.isSafeInteger(input.approvedPayableMinor) || input.approvedPayableMinor < 1 || input.approvedPayableMinor > 99999999999999)) ||
+    (input.approvedPayableCurrency !== undefined && (typeof input.approvedPayableCurrency !== "string" || !/^[A-Z]{3}$/.test(input.approvedPayableCurrency))) ||
+    (input.approvedPayableEvidenceFileVersionId !== undefined && !UUID_PATTERN.test(input.approvedPayableEvidenceFileVersionId ?? "")) ||
+    ((input.approvedPayableMinor !== undefined) !== (input.approvedPayableCurrency !== undefined)) ||
+    ((input.approvedPayableMinor !== undefined) !== (input.approvedPayableEvidenceFileVersionId !== undefined)) ||
+    typeof input.retryKey !== "string" || !/^[A-Za-z][A-Za-z0-9._:-]{2,127}$/.test(input.retryKey)
+  ) return { status: "invalid" };
+  const normalized = {
+    contractId: input.contractId,
+    claimId: input.claimId,
+    commandId: input.commandId,
+    expectedBusinessVersion: input.expectedBusinessVersion,
+    expectedConcurrencyVersion: input.expectedConcurrencyVersion,
+    retryKey: input.retryKey,
+    ...(input.approvedPayableMinor === undefined ? {} : {
+      approvedPayableMinor: input.approvedPayableMinor,
+      approvedPayableCurrency: input.approvedPayableCurrency,
+      approvedPayableEvidenceFileVersionId: input.approvedPayableEvidenceFileVersionId,
+    }),
+  };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestPaymentIpcOwnerApproval(token, normalized),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: await companySubscriptionRequired(result.response) ? "subscription-required" : "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "blocked" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (
+      !isRecord(data) || !hasExactKeys(data, ["reference", "outcome", "status", "paymentStatus", "approvedPayableMinor", "approvedPayableCurrency", "paymentAvailability"]) ||
+      !isRecord(data.reference) || !hasExactKeys(data.reference, ["resultId", "eventId"]) ||
+      !UUID_PATTERN.test(data.reference.resultId ?? "") || !UUID_PATTERN.test(data.reference.eventId ?? "") ||
+      !["committed", "historical-result"].includes(data.outcome) || data.status !== "OwnerApproved" || data.paymentStatus !== "Unpaid" ||
+      !(data.approvedPayableMinor === null || (Number.isSafeInteger(data.approvedPayableMinor) && data.approvedPayableMinor > 0)) ||
+      !(data.approvedPayableCurrency === null || (typeof data.approvedPayableCurrency === "string" && /^[A-Z]{3}$/.test(data.approvedPayableCurrency))) ||
+      ((data.approvedPayableMinor === null) !== (data.approvedPayableCurrency === null)) ||
+      !isRecord(data.paymentAvailability) ||
+      (data.paymentAvailability.status === "Unavailable"
+        ? !hasExactKeys(data.paymentAvailability, ["status", "missingSource"]) || typeof data.paymentAvailability.missingSource !== "string" || !data.paymentAvailability.missingSource
+        : data.paymentAvailability.status !== "Available" || !hasExactKeys(data.paymentAvailability, ["status"])) ||
+      ((input.approvedPayableMinor !== undefined) !== (data.paymentAvailability.status === "Available")) ||
+      (input.approvedPayableMinor !== undefined && (data.approvedPayableMinor !== input.approvedPayableMinor || data.approvedPayableCurrency !== input.approvedPayableCurrency))
+    ) return { status: "unavailable" };
+    return { status: data.outcome === "historical-result" ? "replayed" : "instructed", instruction: data };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function uploadIpcPaymentEvidence(sessionHandle, dependencies, input) {
+  if (!isRecord(input) || ![input.contractId, input.ipcVersionId, input.commandId].every((value) => UUID_PATTERN.test(value ?? "")) ||
+      ![input.businessVersion, input.expectedConcurrencyVersion].every((value) => Number.isSafeInteger(value) && value >= 1) ||
+      !["approved-payable", "payment-transfer"].includes(input.kind) || !input.file || typeof input.file.arrayBuffer !== "function") return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestUploadIpcPaymentEvidence(token, input));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: await companySubscriptionRequired(result.response) ? "subscription-required" : "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422 || result.response.status === 400) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const fileVersionId = (await result.response.json())?.data?.fileVersionId;
+    return UUID_PATTERN.test(fileVersionId ?? "") ? { status: result.response.status === 200 ? "replayed" : "uploaded", fileVersionId } : { status: "unavailable" };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function recordIpcPaymentInstallment(sessionHandle, dependencies, input) {
+  if (!isRecord(input) || ![input.contractId, input.ipcVersionId, input.commandId, input.verifiedTransferId].every((value) => UUID_PATTERN.test(value ?? "")) ||
+      ![input.businessVersion, input.expectedConcurrencyVersion].every((value) => Number.isSafeInteger(value) && value >= 1) ||
+      !Number.isSafeInteger(input.amountMinor) || input.amountMinor < 1 || input.amountMinor > 99999999999999 ||
+      typeof input.currency !== "string" || !/^[A-Z]{3}$/.test(input.currency) ||
+      typeof input.transferredAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/.test(input.transferredAt) || !Number.isFinite(Date.parse(input.transferredAt)) ||
+      typeof input.transferReference !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:/-]{2,127}$/.test(input.transferReference) ||
+      typeof input.retryKey !== "string" || !/^[A-Za-z][A-Za-z0-9._:-]{2,127}$/.test(input.retryKey) ||
+      !isUniqueUuidList(input.evidenceFileVersionIds, 10) || input.evidenceFileVersionIds.length < 1) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestRecordIpcPaymentInstallment(token, input));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: await companySubscriptionRequired(result.response) ? "subscription-required" : "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 400 || result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    const reference = parsePaymentRef(data?.reference, "ipc-payment-installment");
+    if (!isRecord(data) || !reference || data.ipcVersionRef?.recordType !== "ipc-version" || data.ipcVersionRef.recordId !== input.ipcVersionId ||
+        data.ipcVersionRef.businessVersion !== input.businessVersion || data.verifiedTransferId !== input.verifiedTransferId ||
+        !UUID_PATTERN.test(data.eventId ?? "") || !["committed", "historical-result"].includes(data.outcome) ||
+        !["PartiallyPaid", "Paid"].includes(data.paymentStatus) || data.approvedPayableMinor < input.amountMinor ||
+        !Number.isSafeInteger(data.verifiedPaidMinor) || data.verifiedPaidMinor < input.amountMinor ||
+        !Number.isSafeInteger(data.balanceDueMinor) || data.balanceDueMinor < 0 || data.verifiedPaidMinor + data.balanceDueMinor !== data.approvedPayableMinor ||
+        data.currency !== input.currency || data.dueDate !== null) return { status: "unavailable" };
+    return { status: data.outcome === "historical-result" ? "replayed" : "recorded", installment: data };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function recordPaymentIpcOwnerDispute(sessionHandle, dependencies, input) {
+  if (!isRecord(input) || !UUID_PATTERN.test(input.contractId ?? "") || !UUID_PATTERN.test(input.claimId ?? "") || !UUID_PATTERN.test(input.commandId ?? "") ||
+      !Number.isSafeInteger(input.expectedBusinessVersion) || input.expectedBusinessVersion < 1 || !Number.isSafeInteger(input.expectedConcurrencyVersion) || input.expectedConcurrencyVersion < 1 ||
+      typeof input.reason !== "string" || input.reason.trim().length < 5 || input.reason.trim().length > 4000) return { status: "invalid" };
+  const normalized = { contractId: input.contractId, claimId: input.claimId, commandId: input.commandId, expectedBusinessVersion: input.expectedBusinessVersion, expectedConcurrencyVersion: input.expectedConcurrencyVersion, reason: input.reason.trim() };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestPaymentIpcOwnerDispute(token, normalized));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: await companySubscriptionRequired(result.response) ? "subscription-required" : "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!isRecord(data) || !hasExactKeys(data, ["disputeId", "target", "qsDecisionId", "reCertificationId", "eventId", "status", "outcome"]) ||
+        !UUID_PATTERN.test(data.disputeId ?? "") || !UUID_PATTERN.test(data.qsDecisionId ?? "") || !UUID_PATTERN.test(data.reCertificationId ?? "") || !UUID_PATTERN.test(data.eventId ?? "") ||
+        !isRecord(data.target) || data.target.recordType !== "ipc-version" || data.target.recordId !== input.claimId || data.target.businessVersion !== input.expectedBusinessVersion ||
+        data.status !== "awaiting-re-review" || !["committed", "historical-result"].includes(data.outcome)) return { status: "unavailable" };
+    return { status: data.outcome === "historical-result" ? "replayed" : "disputed", dispute: data };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function recordPaymentIpcOwnerDisputeReReview(sessionHandle, dependencies, input) {
+  if (!isRecord(input) || !UUID_PATTERN.test(input.contractId ?? "") || !UUID_PATTERN.test(input.disputeId ?? "") || !UUID_PATTERN.test(input.commandId ?? "") ||
+      !Number.isSafeInteger(input.expectedBusinessVersion) || input.expectedBusinessVersion < 1 || !Number.isSafeInteger(input.expectedConcurrencyVersion) || input.expectedConcurrencyVersion < 1 ||
+      typeof input.responseReason !== "string" || input.responseReason.trim().length < 5 || input.responseReason.trim().length > 4000) return { status: "invalid" };
+  const normalized = { contractId: input.contractId, disputeId: input.disputeId, commandId: input.commandId, expectedBusinessVersion: input.expectedBusinessVersion, expectedConcurrencyVersion: input.expectedConcurrencyVersion, responseReason: input.responseReason.trim() };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestPaymentIpcOwnerDisputeReReview(token, normalized));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: await companySubscriptionRequired(result.response) ? "subscription-required" : "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!isRecord(data) || !hasExactKeys(data, ["responseId", "disputeId", "target", "qsDecisionId", "reCertificationId", "eventId", "status", "outcome"]) ||
+        !UUID_PATTERN.test(data.responseId ?? "") || data.disputeId !== input.disputeId || !UUID_PATTERN.test(data.qsDecisionId ?? "") || !UUID_PATTERN.test(data.reCertificationId ?? "") || !UUID_PATTERN.test(data.eventId ?? "") ||
+        !isRecord(data.target) || data.target.recordType !== "ipc-version" || !Number.isSafeInteger(data.target.businessVersion) ||
+        data.status !== "re-reviewed" || !["committed", "historical-result"].includes(data.outcome)) return { status: "unavailable" };
+    return { status: data.outcome === "historical-result" ? "replayed" : "reviewed", response: data };
+  } catch { return { status: "unavailable" }; }
 }
 
 export async function loadPaymentIpcClaimOptions(sessionHandle, dependencies, contractId) {
@@ -5676,11 +9540,111 @@ export async function loadPaymentIpcClaimOptions(sessionHandle, dependencies, co
   }
 }
 
+export async function loadPaymentIpcClaimDrafts(sessionHandle, dependencies, contractId) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestPaymentIpcClaimDrafts(token, contractId));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = await result.response.json();
+    if (!Array.isArray(data?.items)) return { status: "unavailable" };
+    const items = [];
+    for (const item of data.items) {
+      if (!isRecord(item) || !hasExactKeys(item, ["draftId", "workItemId", "businessVersion", "state", "lines", "recordedAt"]) ||
+          !UUID_PATTERN.test(item.draftId ?? "") || !UUID_PATTERN.test(item.workItemId ?? "") || !Number.isSafeInteger(item.businessVersion) || item.businessVersion < 1 ||
+          !["active", "discarded"].includes(item.state) || typeof item.recordedAt !== "string" || Number.isNaN(Date.parse(item.recordedAt)) || !Array.isArray(item.lines)) return { status: "unavailable" };
+      const lines = [];
+      const lineIds = new Set();
+      for (const line of item.lines) {
+        if (!isRecord(line) || !hasExactKeys(line, ["acceptedQuantityId", "acceptedQuantityBusinessVersion", "claimedQuantity"]) ||
+            !UUID_PATTERN.test(line.acceptedQuantityId ?? "") || lineIds.has(line.acceptedQuantityId) || !Number.isSafeInteger(line.acceptedQuantityBusinessVersion) || line.acceptedQuantityBusinessVersion < 1 ||
+            typeof line.claimedQuantity !== "string" || !PAYMENT_DECIMAL_PATTERN.test(line.claimedQuantity)) return { status: "unavailable" };
+        lineIds.add(line.acceptedQuantityId);
+        lines.push({ acceptedQuantityId: line.acceptedQuantityId, acceptedQuantityBusinessVersion: line.acceptedQuantityBusinessVersion, claimedQuantity: line.claimedQuantity });
+      }
+      if ((item.state === "discarded" && lines.length !== 0) || (item.state === "active" && lines.length === 0)) return { status: "unavailable" };
+      items.push({ draftId: item.draftId, workItemId: item.workItemId, businessVersion: item.businessVersion, state: item.state, lines, recordedAt: item.recordedAt });
+    }
+    return { status: "ready", items };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function savePaymentIpcClaimDraft(sessionHandle, dependencies, input) {
+  if (!isRecord(input) || !UUID_PATTERN.test(input.contractId ?? "") || !UUID_PATTERN.test(input.workItemId ?? "") || !UUID_PATTERN.test(input.commandId ?? "") ||
+      !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 0 || !Array.isArray(input.lines) || input.lines.length < 1 || input.lines.length > 100) return { status: "invalid" };
+  const seen = new Set();
+  const lines = [];
+  for (const line of input.lines) {
+    if (!isRecord(line) || !hasExactKeys(line, ["acceptedQuantityId", "acceptedQuantityBusinessVersion", "claimedQuantity"]) || !UUID_PATTERN.test(line.acceptedQuantityId ?? "") || seen.has(line.acceptedQuantityId) ||
+        !Number.isSafeInteger(line.acceptedQuantityBusinessVersion) || line.acceptedQuantityBusinessVersion < 1 || typeof line.claimedQuantity !== "string" || !/^\d{1,21}\.\d{9}$/.test(line.claimedQuantity)) return { status: "invalid" };
+    seen.add(line.acceptedQuantityId);
+    lines.push({ acceptedQuantityId: line.acceptedQuantityId, acceptedQuantityBusinessVersion: line.acceptedQuantityBusinessVersion, claimedQuantity: line.claimedQuantity });
+  }
+  const normalized = { contractId: input.contractId, workItemId: input.workItemId, commandId: input.commandId, expectedVersion: input.expectedVersion, lines };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestSavePaymentIpcClaimDraft(token, normalized));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: await companySubscriptionRequired(result.response) ? "subscription-required" : "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) {
+    const payload = await result.response.clone().json().catch(() => null);
+    if (payload?.error?.code === "CLAIM_QUANTITY_EXCEEDED") return { status: "quantity-exceeded" };
+    if (payload?.error?.code === "IPC_LINES_MUST_SHARE_WORK_ITEM") return { status: "work-item-mismatch" };
+    if (payload?.error?.code === "SITE_GRADE_NOT_CLAIMABLE") return { status: "grade-not-claimable" };
+    return { status: "blocked" };
+  }
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!isRecord(data) || !hasExactKeys(data, ["draftId", "workItemId", "businessVersion", "state", "lines", "recordedAt"]) ||
+        !UUID_PATTERN.test(data.draftId ?? "") || data.workItemId !== input.workItemId || !Number.isSafeInteger(data.businessVersion) || data.businessVersion < 1 ||
+        data.state !== "active" || !Array.isArray(data.lines) || data.lines.length !== lines.length || typeof data.recordedAt !== "string" || Number.isNaN(Date.parse(data.recordedAt))) return { status: "unavailable" };
+    const expected = new Map(lines.map((line) => [line.acceptedQuantityId, line]));
+    const returnedIds = new Set();
+    for (const line of data.lines) {
+      const saved = isRecord(line) && hasExactKeys(line, ["acceptedQuantityId", "acceptedQuantityBusinessVersion", "claimedQuantity"])
+        ? expected.get(line.acceptedQuantityId)
+        : undefined;
+      if (!saved || returnedIds.has(line.acceptedQuantityId) || line.acceptedQuantityBusinessVersion !== saved.acceptedQuantityBusinessVersion || line.claimedQuantity !== saved.claimedQuantity) return { status: "unavailable" };
+      returnedIds.add(line.acceptedQuantityId);
+    }
+    return { status: result.response.status === 200 ? "replayed" : "saved", draft: data };
+  } catch { return { status: "unavailable" }; }
+}
+
+export async function discardPaymentIpcClaimDraft(sessionHandle, dependencies, input) {
+  if (!isRecord(input) || !UUID_PATTERN.test(input.contractId ?? "") || !UUID_PATTERN.test(input.workItemId ?? "") || !UUID_PATTERN.test(input.commandId ?? "") ||
+      !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestDiscardPaymentIpcClaimDraft(token, input));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: await companySubscriptionRequired(result.response) ? "subscription-required" : "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!isRecord(data) || !hasExactKeys(data, ["draftId", "workItemId", "businessVersion", "state", "lines", "recordedAt"]) ||
+        !UUID_PATTERN.test(data.draftId ?? "") || data.workItemId !== input.workItemId || data.businessVersion !== input.expectedVersion + 1 ||
+        data.state !== "discarded" || !Array.isArray(data.lines) || data.lines.length !== 0 || typeof data.recordedAt !== "string" || Number.isNaN(Date.parse(data.recordedAt))) return { status: "unavailable" };
+    return { status: result.response.status === 200 ? "discarded" : "unavailable", draft: data };
+  } catch { return { status: "unavailable" }; }
+}
+
 export async function submitPaymentIpcClaim(sessionHandle, dependencies, input) {
+  const hasDraftRef = input?.draftId !== undefined || input?.draftBusinessVersion !== undefined;
+  const hasRevisionRef = input?.revisesClaimId !== undefined || input?.expectedRevisionBusinessVersion !== undefined;
   if (
     !isRecord(input) ||
     !UUID_PATTERN.test(input.contractId ?? "") ||
     !UUID_PATTERN.test(input.commandId ?? "") ||
+    (hasDraftRef && (!UUID_PATTERN.test(input.draftId ?? "") || !Number.isSafeInteger(input.draftBusinessVersion) || input.draftBusinessVersion < 1)) ||
+    (hasRevisionRef && (!UUID_PATTERN.test(input.revisesClaimId ?? "") || !Number.isSafeInteger(input.expectedRevisionBusinessVersion) || input.expectedRevisionBusinessVersion < 1)) ||
     !Array.isArray(input.lines) ||
     input.lines.length < 1 ||
     input.lines.length > 100
@@ -5706,22 +9670,63 @@ export async function submitPaymentIpcClaim(sessionHandle, dependencies, input) 
       claimedQuantity: line.claimedQuantity,
     });
   }
-  const normalized = { contractId: input.contractId, commandId: input.commandId, lines };
+  const normalized = {
+    contractId: input.contractId,
+    commandId: input.commandId,
+    ...(hasDraftRef ? { draftId: input.draftId, draftBusinessVersion: input.draftBusinessVersion } : {}),
+    ...(hasRevisionRef ? { revisesClaimId: input.revisesClaimId, expectedRevisionBusinessVersion: input.expectedRevisionBusinessVersion } : {}),
+    lines,
+  };
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
     dependencies.requestPaymentIpcClaimSubmission(token, normalized),
   );
   if (result.status !== "response") return result;
   if (result.response.status === 401) return { status: "unauthenticated" };
-  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 403) {
+    return { status: await companySubscriptionRequired(result.response) ? "subscription-required" : "denied" };
+  }
   if (result.response.status === 404) return { status: "inaccessible" };
   if (result.response.status === 409) return { status: "conflict" };
-  if (result.response.status === 422) return { status: "blocked" };
+  if (result.response.status === 422) {
+    const payload = await result.response.clone().json().catch(() => null);
+    const code = payload?.error?.code;
+    if (code === "CLAIM_QUANTITY_EXCEEDED") return { status: "quantity-exceeded" };
+    if (code === "IPC_LINES_MUST_SHARE_WORK_ITEM") return { status: "work-item-mismatch" };
+    if (code === "SITE_GRADE_NOT_CLAIMABLE") return { status: "grade-not-claimable" };
+    return { status: "blocked" };
+  }
   if (!result.response.ok) return { status: "unavailable" };
   try {
     const data = (await result.response.json())?.data;
-    return isRecord(data) && data.state === "submitted"
-      ? { status: data.outcome === "historical-result" ? "replayed" : "submitted" }
-      : { status: "unavailable" };
+    if (
+      !isRecord(data) ||
+      data.state !== "submitted" ||
+      !["committed", "historical-result"].includes(data.outcome) ||
+      !Array.isArray(data.lines) ||
+      data.lines.length !== lines.length
+    )
+      return { status: "unavailable" };
+    const revisedFrom = data.revisedFrom === null ? null : parsePaymentRef(data.revisedFrom, "ipc-version");
+    if ((hasRevisionRef && (!revisedFrom || revisedFrom.recordId !== input.revisesClaimId || revisedFrom.businessVersion !== input.expectedRevisionBusinessVersion)) ||
+        (!hasRevisionRef && data.revisedFrom !== null)) return { status: "unavailable" };
+    const submittedLines = new Map();
+    for (const line of data.lines) {
+      const acceptedQuantityRef = parseSiteRef(line?.acceptedQuantityRef, "accepted-quantity");
+      if (
+        !acceptedQuantityRef ||
+        typeof line.claimedQuantity !== "string" ||
+        !PAYMENT_DECIMAL_PATTERN.test(line.claimedQuantity)
+      )
+        return { status: "unavailable" };
+      const sourceKey = `${acceptedQuantityRef.recordId}:${acceptedQuantityRef.businessVersion}`;
+      if (submittedLines.has(sourceKey)) return { status: "unavailable" };
+      submittedLines.set(sourceKey, line.claimedQuantity);
+    }
+    for (const line of lines) {
+      const sourceKey = `${line.acceptedQuantityId}:${line.acceptedQuantityBusinessVersion}`;
+      if (submittedLines.get(sourceKey) !== line.claimedQuantity) return { status: "unavailable" };
+    }
+    return { status: data.outcome === "historical-result" ? "replayed" : "submitted" };
   } catch {
     return { status: "unavailable" };
   }
@@ -5763,7 +9768,18 @@ export async function loadSiteNcrs(sessionHandle, dependencies, contractId) {
         typeof item.issuedAt !== "string" ||
         !Number.isSafeInteger(item.ageHours) ||
         item.ageHours < 0 ||
+        typeof item.originalDeadlineAt !== "string" ||
         typeof item.deadlineAt !== "string" ||
+        typeof item.canChangeDeadline !== "boolean" ||
+        !Array.isArray(item.deadlineRevisions) ||
+        item.deadlineRevisions.some((revision) => !isRecord(revision) || !isRecord(revision.ref) ||
+          revision.ref.recordType !== "ncr-deadline-revision" || !UUID_PATTERN.test(revision.ref.recordId ?? "") ||
+          !Number.isSafeInteger(revision.ref.businessVersion) || revision.ref.businessVersion < 2 ||
+          typeof revision.previousDeadlineAt !== "string" || typeof revision.revisedDeadlineAt !== "string" ||
+          typeof revision.reason !== "string" || !revision.reason.trim() ||
+          !["owner-administrator", "owner-ceo", "owner-project-manager", "execution-resident-engineer"].includes(revision.authorityRole) ||
+          !UUID_PATTERN.test(revision.decidedByAccountId ?? "") || typeof revision.decidedAt !== "string" ||
+          Object.keys(revision).some((key) => !["ref", "previousDeadlineAt", "revisedDeadlineAt", "reason", "authorityRole", "decidedByAccountId", "decidedAt"].includes(key))) ||
         !Number.isSafeInteger(item.evidenceCount) ||
         item.evidenceCount < 1 ||
         !Array.isArray(item.evidence) ||
@@ -5800,7 +9816,18 @@ export async function loadSiteNcrs(sessionHandle, dependencies, contractId) {
         issuedByAccountId: item.issuedByAccountId,
         issuedAt: item.issuedAt,
         ageHours: item.ageHours,
+        originalDeadlineAt: item.originalDeadlineAt,
         deadlineAt: item.deadlineAt,
+        canChangeDeadline: item.canChangeDeadline,
+        deadlineRevisions: item.deadlineRevisions.map((revision) => ({
+          ref: { recordId: revision.ref.recordId, businessVersion: revision.ref.businessVersion },
+          previousDeadlineAt: revision.previousDeadlineAt,
+          revisedDeadlineAt: revision.revisedDeadlineAt,
+          reason: revision.reason,
+          authorityRole: revision.authorityRole,
+          decidedByAccountId: revision.decidedByAccountId,
+          decidedAt: revision.decidedAt,
+        })),
         evidenceCount: item.evidenceCount,
         evidence: item.evidence.map((entry) => ({ kind: entry.kind, fileVersionId: entry.fileVersionId })),
         latestResponseRef:
@@ -5864,44 +9891,8 @@ export async function loadSiteNotifications(sessionHandle, dependencies, contrac
   if (result.response.status === 404) return { status: "inaccessible" };
   if (!result.response.ok) return { status: "unavailable" };
   try {
-    const payload = (await result.response.json())?.data;
-    if (
-      !Array.isArray(payload?.items) ||
-      !Array.isArray(payload.mutedCategories) ||
-      !payload.mutedCategories.every((category) =>
-        ["assigned", "returned", "approved", "overdue"].includes(category),
-      ) ||
-      !Number.isSafeInteger(payload.unreadCount) ||
-      payload.unreadCount < 0
-    ) {
-      return { status: "unavailable" };
-    }
-    const items = payload.items.map((item) => {
-      if (
-        !isRecord(item) ||
-        !UUID_PATTERN.test(item.id ?? "") ||
-        !["assigned", "returned", "approved", "overdue"].includes(item.category) ||
-        typeof item.title !== "string" ||
-        item.title.trim().length === 0 ||
-        item.title.length > 255 ||
-        typeof item.targetPath !== "string" ||
-        !item.targetPath.startsWith("/dashboard/site?") ||
-        (item.readAt !== null && (typeof item.readAt !== "string" || Number.isNaN(Date.parse(item.readAt)))) ||
-        typeof item.occurredAt !== "string" ||
-        Number.isNaN(Date.parse(item.occurredAt))
-      )
-        return null;
-      return {
-        id: item.id,
-        category: item.category,
-        title: item.title.trim(),
-        targetPath: item.targetPath,
-        readAt: item.readAt,
-        occurredAt: item.occurredAt,
-      };
-    });
-    if (items.some((item) => item === null)) return { status: "unavailable" };
-    return { status: "ready", items, unreadCount: payload.unreadCount, mutedCategories: payload.mutedCategories };
+    const inbox = parseSiteNotificationInbox((await result.response.json())?.data);
+    return inbox ? { status: "ready", ...inbox } : { status: "unavailable" };
   } catch {
     return { status: "unavailable" };
   }
@@ -6220,6 +10211,33 @@ export async function reviewManualSiteNcr(sessionHandle, dependencies, input) {
   }
 }
 
+export async function changeManualSiteNcrDeadline(sessionHandle, dependencies, input) {
+  if (!input || !UUID_PATTERN.test(input.contractId ?? "") || !UUID_PATTERN.test(input.ncrId ?? "") ||
+      !UUID_PATTERN.test(input.revisionId ?? "") || !UUID_PATTERN.test(input.commandId ?? "") ||
+      !Number.isSafeInteger(input.businessVersion) || input.businessVersion < 1 ||
+      typeof input.deadlineAt !== "string" || !Number.isFinite(Date.parse(input.deadlineAt)) ||
+      typeof input.reason !== "string" || !input.reason.trim()) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestChangeManualSiteNcrDeadline(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 400 || result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const body = (await result.response.json())?.data;
+    return body?.deadlineRevisionRef?.recordType === "ncr-deadline-revision" &&
+      body?.penaltyEffect === "unavailable-until-active-contract-rule"
+      ? { status: result.response.status === 200 ? "replayed" : "changed", revisionId: body.deadlineRevisionRef.recordId }
+      : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
 export async function loadSiteRfiResponseOptions(sessionHandle, dependencies, contractId) {
   if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
   const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
@@ -6422,7 +10440,24 @@ export async function submitSiteRfiQuestion(sessionHandle, dependencies, input) 
   if (result.response.status === 404) return { status: "inaccessible" };
   if (result.response.status === 409) return { status: "conflict" };
   if (result.response.status === 400) return { status: "invalid" };
-  return result.response.ok ? { status: "submitted" } : { status: "unavailable" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (
+      !isRecord(data) ||
+      data.state !== "submitted" ||
+      !["committed", "historical-result"].includes(data.outcome) ||
+      data.record_ref?.recordType !== "site-rfi" ||
+      data.record_ref?.recordId !== input.rfiId ||
+      data.record_ref?.businessVersion !== 1 ||
+      typeof data.submittedAt !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(data.submittedAt) ||
+      !Number.isFinite(Date.parse(data.submittedAt))
+    ) return { status: "unavailable" };
+    return { status: "submitted" };
+  } catch {
+    return { status: "unavailable" };
+  }
 }
 
 function isRecord(value) {
@@ -6441,22 +10476,53 @@ function parseSiteRef(value, recordType) {
   return { recordId: value.recordId, businessVersion: value.businessVersion };
 }
 
+function parsePaymentRef(value, recordType) {
+  if (
+    !isRecord(value) ||
+    value.recordType !== recordType ||
+    !UUID_PATTERN.test(value.recordId ?? "") ||
+    !Number.isSafeInteger(value.businessVersion) ||
+    value.businessVersion < 1
+  )
+    return null;
+  return { recordId: value.recordId, businessVersion: value.businessVersion };
+}
+
 function parseSiteFileIds(value) {
   return Array.isArray(value) && value.every((id) => typeof id === "string" && UUID_PATTERN.test(id)) ? value : null;
+}
+
+function parseOptionalSiteInspectionNumber(value) {
+  if (value === undefined || value === null) return null;
+  return Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }
 
 function parseSiteInspection(value) {
   if (!isRecord(value)) return null;
   const ref = parseSiteRef(value.ref, "inspection-request");
+  const inspectionNumber = parseOptionalSiteInspectionNumber(value.inspectionNumber);
   const drawingRef = parseSiteRef(value.drawingRef, "shop-drawing");
   const linkedNcrRef = value.linkedNcrRef === undefined ? null : parseSiteRef(value.linkedNcrRef, "ncr");
   const linkedRfiAnswerRef =
     value.linkedRfiAnswerRef === undefined ? null : parseSiteRef(value.linkedRfiAnswerRef, "site-rfi-answer");
   const evidenceFileVersionIds = parseSiteFileIds(value.evidenceFileVersionIds);
+  const isDateOnly = (date) => typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    && Number.isFinite(Date.parse(`${date}T00:00:00Z`))
+    && new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) === date;
+  let inspectionWindow = null;
+  if (value.inspectionWindow !== undefined && value.inspectionWindow !== null) {
+    if (!isRecord(value.inspectionWindow)
+      || Object.keys(value.inspectionWindow).sort().join(",") !== "endDate,startDate"
+      || !isDateOnly(value.inspectionWindow.startDate)
+      || !isDateOnly(value.inspectionWindow.endDate)
+      || value.inspectionWindow.endDate < value.inspectionWindow.startDate) return null;
+    inspectionWindow = { startDate: value.inspectionWindow.startDate, endDate: value.inspectionWindow.endDate };
+  }
   if (!Array.isArray(value.correctionHistory) || value.correctionHistory.length === 0) return null;
   const correctionHistory = value.correctionHistory.map((entry) => {
     if (!isRecord(entry)) return null;
     const entryRef = parseSiteRef(entry.ref, "inspection-request");
+    const entryInspectionNumber = parseOptionalSiteInspectionNumber(entry.inspectionNumber);
     const predecessorRef =
       entry.predecessorRef === null ? null : parseSiteRef(entry.predecessorRef, "inspection-request");
     let gradeCDecision = null;
@@ -6541,12 +10607,21 @@ function parseSiteInspection(value) {
     }
     if (
       !entryRef ||
+      entryInspectionNumber === undefined ||
       (entry.predecessorRef !== null && !predecessorRef) ||
       !["submitted", "claimed", "accepted", "correction-required", "rejected"].includes(entry.state) ||
       [gradeCDecision, gradeABOutcome, gradeDDecision].filter((grade) => grade !== null).length > 1
     )
       return null;
-    return { ref: entryRef, predecessorRef, state: entry.state, gradeCDecision, gradeABOutcome, gradeDDecision };
+    return {
+      ref: entryRef,
+      inspectionNumber: entryInspectionNumber,
+      predecessorRef,
+      state: entry.state,
+      gradeCDecision,
+      gradeABOutcome,
+      gradeDDecision,
+    };
   });
   if (
     correctionHistory.some((entry) => entry === null) ||
@@ -6563,6 +10638,7 @@ function parseSiteInspection(value) {
     return null;
   if (
     !ref ||
+    inspectionNumber === undefined ||
     !drawingRef ||
     (value.linkedNcrRef !== undefined && !linkedNcrRef) ||
     (value.linkedRfiAnswerRef !== undefined && !linkedRfiAnswerRef) ||
@@ -6583,22 +10659,56 @@ function parseSiteInspection(value) {
     value.dueAt === null || (typeof value.dueAt === "string" && Number.isFinite(Date.parse(value.dueAt)))
       ? value.dueAt
       : undefined;
-  if (submittedAt === null || dueAt === undefined) return null;
+  const parseDeadline = (key) => {
+    const deadline = value[key];
+    if (deadline === undefined) return dueAt;
+    if (deadline === null || (typeof deadline === "string" && Number.isFinite(Date.parse(deadline)))) return deadline;
+    return undefined;
+  };
+  const originalDueAt = parseDeadline("originalDueAt");
+  const adjustedDueAt = parseDeadline("adjustedDueAt");
+  if (submittedAt === null || dueAt === undefined || originalDueAt === undefined || adjustedDueAt === undefined)
+    return null;
   const result = {
     ref,
+    inspectionNumber,
     scope: { projectId: value.scope.projectId, contractId: value.scope.contractId },
     workItemId: value.workItemId,
     locationGrid: value.locationGrid,
+    inspectionWindow,
     activity: value.activity,
     inspectionType: value.inspectionType,
     discipline: value.discipline,
     state: value.state,
     submittedAt,
     dueAt,
+    originalDueAt,
+    adjustedDueAt,
     drawingRef,
     evidenceFileVersionIds,
     correctionHistory,
   };
+  if (value.coordinationInstructions !== undefined) {
+    if (!Array.isArray(value.coordinationInstructions)) return null;
+    const coordinationInstructions = value.coordinationInstructions.map((entry) => {
+      if (!isRecord(entry) || Object.keys(entry).sort().join(",") !== "decisionType,instruction,recordedAt,sequencePosition"
+        || !["sequence", "joint-inspection", "release-condition"].includes(entry.decisionType)
+        || typeof entry.instruction !== "string" || entry.instruction.trim() === "" || entry.instruction.length > 2000
+        || (entry.sequencePosition !== null && entry.sequencePosition !== undefined
+          && (!Number.isSafeInteger(entry.sequencePosition) || entry.sequencePosition < 1))
+        || (entry.decisionType === "sequence" && !Number.isSafeInteger(entry.sequencePosition))
+        || (entry.decisionType !== "sequence" && entry.sequencePosition !== null)
+        || typeof entry.recordedAt !== "string" || !Number.isFinite(Date.parse(entry.recordedAt))) return null;
+      return {
+        decisionType: entry.decisionType,
+        instruction: entry.instruction,
+        sequencePosition: entry.sequencePosition ?? null,
+        recordedAt: entry.recordedAt,
+      };
+    });
+    if (coordinationInstructions.some((entry) => entry === null)) return null;
+    result.coordinationInstructions = coordinationInstructions;
+  }
   if (linkedNcrRef) result.linkedNcrRef = linkedNcrRef;
   if (linkedRfiAnswerRef) result.linkedRfiAnswerRef = linkedRfiAnswerRef;
   if (value.claim !== undefined) {
@@ -6691,9 +10801,13 @@ function parseSiteInspection(value) {
           : parseSiteRef(value[key].acceptedQuantityRef, "accepted-quantity");
       const nextResponseBusinessVersion = value[key].nextResponseBusinessVersion;
       const latestDecision = value[key].latestDecision;
+      const responseHistory = Array.isArray(value[key].responseHistory) ? value[key].responseHistory : null;
+      const decisionHistory = Array.isArray(value[key].decisionHistory) ? value[key].decisionHistory : null;
       if (
         !canReview ||
         !canClose ||
+        responseHistory === null ||
+        decisionHistory === null ||
         !["open", "closed"].includes(ncrState) ||
         (value[key].redoInspectionRef !== null && !redoInspectionRef) ||
         (value[key].acceptedQuantityRef !== null && !acceptedQuantityRef) ||
@@ -6729,6 +10843,87 @@ function parseSiteInspection(value) {
         };
         if (latestDecision.redoInspectionRef !== null && !parsedLatestDecision.redoInspectionRef) return null;
       }
+      const parsedResponseHistory = [];
+      const responseRefs = new Map();
+      let previousResponseVersion = 0;
+      for (const entry of responseHistory) {
+        const responseHistoryRef = isRecord(entry) ? parseSiteRef(entry.ref, "ncr-response") : null;
+        const evidenceFileVersionIds = isRecord(entry) ? parseSiteFileIds(entry.evidenceFileVersionIds) : null;
+        if (
+          !isRecord(entry) ||
+          !responseHistoryRef ||
+          responseHistoryRef.businessVersion <= previousResponseVersion ||
+          typeof entry.actionTaken !== "string" ||
+          entry.actionTaken.trim() === "" ||
+          typeof entry.completedAt !== "string" ||
+          !Number.isFinite(Date.parse(entry.completedAt)) ||
+          typeof entry.submittedAt !== "string" ||
+          !Number.isFinite(Date.parse(entry.submittedAt)) ||
+          !evidenceFileVersionIds ||
+          new Set(evidenceFileVersionIds).size !== evidenceFileVersionIds.length
+        )
+          return null;
+        const parsed = {
+          ref: responseHistoryRef,
+          actionTaken: entry.actionTaken,
+          completedAt: entry.completedAt,
+          submittedAt: entry.submittedAt,
+          evidenceFileVersionIds,
+        };
+        parsedResponseHistory.push(parsed);
+        responseRefs.set(responseHistoryRef.recordId, responseHistoryRef);
+        previousResponseVersion = responseHistoryRef.businessVersion;
+      }
+      if (
+        (responseRef === null) !== (parsedResponseHistory.length === 0) ||
+        (responseRef !== null &&
+          (parsedResponseHistory.at(-1).ref.recordId !== responseRef.recordId ||
+            parsedResponseHistory.at(-1).ref.businessVersion !== responseRef.businessVersion))
+      )
+        return null;
+      const parsedDecisionHistory = [];
+      let previousDecisionVersion = 0;
+      for (const entry of decisionHistory) {
+        const decisionRef = isRecord(entry) ? parseSiteRef(entry.ref, "ncr-decision") : null;
+        const decisionResponseRef = isRecord(entry) ? parseSiteRef(entry.responseRef, "ncr-response") : null;
+        const evidenceFileVersionIds = isRecord(entry) ? parseSiteFileIds(entry.evidenceFileVersionIds) : null;
+        const redoRef =
+          entry?.redoInspectionRef === null ? null : parseSiteRef(entry?.redoInspectionRef, "inspection-request");
+        if (
+          !isRecord(entry) ||
+          !decisionRef ||
+          decisionRef.businessVersion <= previousDecisionVersion ||
+          !decisionResponseRef ||
+          responseRefs.get(decisionResponseRef.recordId)?.businessVersion !== decisionResponseRef.businessVersion ||
+          !["further-instructions", "closed"].includes(entry.decision) ||
+          typeof entry.reason !== "string" ||
+          entry.reason.trim() === "" ||
+          !(typeof entry.furtherInstructions === "string" || entry.furtherInstructions === null) ||
+          typeof entry.decidedAt !== "string" ||
+          !Number.isFinite(Date.parse(entry.decidedAt)) ||
+          !evidenceFileVersionIds ||
+          (entry.redoInspectionRef !== null && !redoRef)
+        )
+          return null;
+        parsedDecisionHistory.push({
+          ref: decisionRef,
+          responseRef: decisionResponseRef,
+          decision: entry.decision,
+          reason: entry.reason,
+          furtherInstructions: entry.furtherInstructions,
+          decidedAt: entry.decidedAt,
+          evidenceFileVersionIds,
+          redoInspectionRef: redoRef,
+        });
+        previousDecisionVersion = decisionRef.businessVersion;
+      }
+      if (
+        (parsedLatestDecision === null) !== (parsedDecisionHistory.length === 0) ||
+        (parsedLatestDecision !== null &&
+          (parsedDecisionHistory.at(-1).ref.recordId !== parsedLatestDecision.ref.recordId ||
+            parsedDecisionHistory.at(-1).ref.businessVersion !== parsedLatestDecision.ref.businessVersion))
+      )
+        return null;
       result.ncr = {
         ...result.ncr,
         ref: ncrRef,
@@ -6742,6 +10937,8 @@ function parseSiteInspection(value) {
         acceptedQuantityRef,
         nextResponseBusinessVersion,
         latestDecision: parsedLatestDecision,
+        responseHistory: parsedResponseHistory,
+        decisionHistory: parsedDecisionHistory,
       };
     }
   }
@@ -6783,13 +10980,18 @@ export async function loadSiteInspection(sessionHandle, dependencies, input) {
   if (result.response.status === 403 || result.response.status === 404) return { status: "inaccessible" };
   if (!result.response.ok) return { status: "unavailable" };
   try {
-    const data = parseSiteInspection((await result.response.json())?.data);
+    const body = await result.response.json();
+    const data = parseSiteInspection(body?.data);
+    const serverTime = body?.meta?.data_as_of;
+    const validServerTime = typeof serverTime === "string" &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(serverTime) &&
+      Number.isFinite(Date.parse(serverTime));
     return data?.ref.recordId === input.inspectionId &&
       data.correctionHistory.at(-1)?.ref.recordId === input.inspectionId &&
       data.correctionHistory.at(-1)?.ref.businessVersion === data.ref.businessVersion &&
       data.scope.projectId === input.projectId &&
       data.scope.contractId === input.contractId
-      ? { status: "ready", inspection: data }
+      ? { status: "ready", inspection: data, ...(validServerTime ? { serverTime } : {}) }
       : { status: "unavailable" };
   } catch {
     return { status: "unavailable" };
@@ -6801,11 +11003,18 @@ function parseSiteGradeDisputeContext(value) {
   const ref = parseSiteRef(value.ref, "inspection-request");
   const decision = isRecord(value.decision) ? value.decision : null;
   const decisionRef = decision ? parseSiteRef(decision.ref, "inspection-grade") : null;
+  const disputeRef = value.disputeRef === null ? null : parseSiteRef(value.disputeRef, "grade-dispute");
+  const allowedActions = value.allowedActions;
+  const dependentInspections = value.dependentInspections;
   const evidenceFileVersionIds = parseSiteFileIds(value.evidenceFileVersionIds);
   if (
     !ref ||
     !decision ||
     !decisionRef ||
+    (value.disputeRef !== null && !disputeRef) ||
+    !isRecord(allowedActions) ||
+    !["submit", "review", "escalate", "decide", "release"].every((key) => typeof allowedActions[key] === "boolean") ||
+    !Array.isArray(dependentInspections) ||
     !isRecord(value.scope) ||
     !UUID_PATTERN.test(value.scope.projectId ?? "") ||
     !UUID_PATTERN.test(value.scope.contractId ?? "") ||
@@ -6817,13 +11026,28 @@ function parseSiteGradeDisputeContext(value) {
     typeof decision.reason !== "string" ||
     !decision.reason.trim() ||
     !evidenceFileVersionIds ||
-    evidenceFileVersionIds.length === 0 ||
     new Set(evidenceFileVersionIds).size !== evidenceFileVersionIds.length
   )
     return null;
+  const safeDependentInspections = [];
+  for (const child of dependentInspections) {
+    if (!isRecord(child) || typeof child.state !== "string" || !child.state.trim()) return null;
+    const childRef = parseSiteRef(child.ref, "inspection-request");
+    if (!childRef) return null;
+    safeDependentInspections.push({ ref: childRef, state: child.state });
+  }
   return {
     ref,
     scope: { projectId: value.scope.projectId, contractId: value.scope.contractId },
+    disputeRef,
+    allowedActions: {
+      submit: allowedActions.submit,
+      review: allowedActions.review,
+      escalate: allowedActions.escalate,
+      decide: allowedActions.decide,
+      release: allowedActions.release,
+    },
+    dependentInspections: safeDependentInspections,
     discipline: value.discipline,
     state: value.state,
     decision: { ref: decisionRef, grade: decision.grade, reason: decision.reason },
@@ -6931,6 +11155,132 @@ export async function loadSiteGradeDisputeReceipts(sessionHandle, dependencies, 
   }
 }
 
+export async function loadSiteGradeDisputeActionHistory(sessionHandle, dependencies, input) {
+  if (
+    !input ||
+    !UUID_PATTERN.test(input.projectId ?? "") ||
+    !UUID_PATTERN.test(input.contractId ?? "") ||
+    !UUID_PATTERN.test(input.disputeId ?? "")
+  )
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestHistory(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403 || result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const value = (await result.response.json())?.data;
+    if (!isRecord(value) || !Array.isArray(value.items) || value.items.length > 100) return { status: "unavailable" };
+    const disputeRef = parseSiteRef(value.disputeRef, "grade-dispute");
+    const inspectionRef = parseSiteRef(value.inspectionRef, "inspection-request");
+    const originalDecisionRef = parseSiteRef(value.originalDecisionRef, "inspection-grade");
+    const operativeDecisionType = isRecord(value.operativeDecisionRef) ? value.operativeDecisionRef.recordType : null;
+    const operativeDecisionRef = ["inspection-grade", "site-grade-dispute-action"].includes(operativeDecisionType)
+      ? parseSiteRef(value.operativeDecisionRef, operativeDecisionType)
+      : null;
+    if (
+      !disputeRef ||
+      disputeRef.recordId !== input.disputeId ||
+      !inspectionRef ||
+      !originalDecisionRef ||
+      !operativeDecisionRef ||
+      !["C", "D"].includes(value.originalGrade)
+    )
+      return { status: "unavailable" };
+    const items = [];
+    for (const item of value.items) {
+      if (!isRecord(item)) return { status: "unavailable" };
+      const ref = parseSiteRef(item.ref, "site-grade-dispute-action");
+      const sourceRef = isRecord(item.sourceRef) ? parseSiteRef(item.sourceRef, item.sourceRef.recordType) : null;
+      const priorActionRef =
+        item.priorActionRef === null ? null : parseSiteRef(item.priorActionRef, "site-grade-dispute-action");
+      const dependentInspectionRef =
+        item.dependentInspectionRef === null ? null : parseSiteRef(item.dependentInspectionRef, "inspection-request");
+      if (
+        !ref ||
+        !sourceRef ||
+        (item.priorActionRef !== null && !priorActionRef) ||
+        (item.dependentInspectionRef !== null && !dependentInspectionRef) ||
+        !["decision", "escalate", "release"].includes(item.action) ||
+        !Number.isSafeInteger(item.sequence) ||
+        item.sequence < 1 ||
+        typeof item.reason !== "string" ||
+        typeof item.recordedAt !== "string" ||
+        !Number.isFinite(Date.parse(item.recordedAt)) ||
+        !Array.isArray(item.evidenceRefs) ||
+        !item.evidenceRefs.every((ref) => isRecord(ref) && UUID_PATTERN.test(ref.fileVersionId ?? ""))
+      )
+        return { status: "unavailable" };
+      items.push({
+        ref,
+        action: item.action,
+        decisionLevel: item.decisionLevel,
+        outcome: item.outcome,
+        sequence: item.sequence,
+        isFinal: item.isFinal === true,
+        sourceRef,
+        priorActionRef,
+        dependentInspectionRef,
+        reason: item.reason,
+        evidenceRefs: item.evidenceRefs,
+        recordedAt: item.recordedAt,
+      });
+    }
+    const overturnedFinal = [...items].reverse().find((item) => item.action === "decision" && item.isFinal && item.outcome === "overturned");
+    const expectedOperativeDecision = overturnedFinal
+      ? { recordType: "site-grade-dispute-action", ...overturnedFinal.ref }
+      : { recordType: "inspection-grade", ...originalDecisionRef };
+    if (
+      operativeDecisionType !== expectedOperativeDecision.recordType ||
+      operativeDecisionRef.recordId !== expectedOperativeDecision.recordId ||
+      operativeDecisionRef.businessVersion !== expectedOperativeDecision.businessVersion
+    )
+      return { status: "unavailable" };
+    return {
+      status: "ready",
+      history: {
+        disputeRef,
+        inspectionRef,
+        originalGrade: value.originalGrade,
+        originalDecisionRef,
+        operativeDecisionRef: { recordType: operativeDecisionType, ...operativeDecisionRef },
+        items,
+      },
+    };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function recordSiteGradeDisputeAction(sessionHandle, dependencies, input) {
+  if (
+    !input ||
+    !UUID_PATTERN.test(input.contractId ?? "") ||
+    !UUID_PATTERN.test(input.disputeId ?? "") ||
+    !UUID_PATTERN.test(input.commandId ?? "") ||
+    !["review", "escalate", "decide", "release"].includes(input.action) ||
+    !isRecord(input.payload)
+  )
+    return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestAction(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 400 || result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    return { status: "saved", result: (await result.response.json())?.data ?? null };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
 export async function disputeSiteInspectionGrade(sessionHandle, dependencies, input) {
   if (
     !input ||
@@ -6988,7 +11338,40 @@ export async function claimSiteInspection(sessionHandle, dependencies, input) {
   return { status: "claimed" };
 }
 
+export async function reassignSiteInspection(sessionHandle, dependencies, input) {
+  if (
+    !input ||
+    !UUID_PATTERN.test(input.contractId ?? "") ||
+    !UUID_PATTERN.test(input.inspectionId ?? "") ||
+    !UUID_PATTERN.test(input.commandId ?? "") ||
+    !UUID_PATTERN.test(input.targetAccountId ?? "") ||
+    !Number.isSafeInteger(input.recordVersion) ||
+    input.recordVersion < 1
+  )
+    return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestSiteReassign(token, input),
+  );
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 400 || result.response.status === 422) return { status: "invalid" };
+  return result.response.ok ? { status: "reassigned" } : { status: "unavailable" };
+}
+
 export async function submitSiteInspection(sessionHandle, dependencies, input) {
+  const isDateOnly = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    && Number.isFinite(Date.parse(`${value}T00:00:00Z`))
+    && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+  const validInspectionWindow = input?.inspectionWindow === undefined || (
+    isRecord(input.inspectionWindow)
+    && Object.keys(input.inspectionWindow).sort().join(",") === "endDate,startDate"
+    && isDateOnly(input.inspectionWindow.startDate)
+    && isDateOnly(input.inspectionWindow.endDate)
+    && input.inspectionWindow.endDate >= input.inspectionWindow.startDate
+  );
   if (
     !input ||
     !UUID_PATTERN.test(input.contractId ?? "") ||
@@ -7003,6 +11386,7 @@ export async function submitSiteInspection(sessionHandle, dependencies, input) {
     !Number.isSafeInteger(input.drawingBusinessVersion) ||
     !["Architectural", "Structural", "Mechanical", "Electrical", "Plumbing"].includes(input.discipline) ||
     !["standard", "complex"].includes(input.inspectionType) ||
+    !validInspectionWindow ||
     typeof input.locationGrid !== "string" ||
     !input.locationGrid.trim() ||
     typeof input.activity !== "string" ||
@@ -7028,7 +11412,15 @@ export async function submitSiteInspection(sessionHandle, dependencies, input) {
   if (result.response.status === 404) return { status: "inaccessible" };
   if (result.response.status === 409) return { status: "conflict" };
   if (result.response.status === 400) return { status: "invalid" };
-  return result.response.ok ? { status: "submitted" } : { status: "unavailable" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!isRecord(data) || data.record_ref?.recordId !== input.inspectionId) return { status: "unavailable" };
+    if (!Number.isSafeInteger(data.inspection_number) || data.inspection_number < 1) return { status: "unavailable" };
+    return { status: "submitted", inspectionNumber: data.inspection_number };
+  } catch {
+    return { status: "unavailable" };
+  }
 }
 
 export async function gradeSiteInspection(sessionHandle, dependencies, input) {
@@ -7438,6 +11830,21 @@ export async function uploadSiteMeetingActionEvidence(sessionHandle, dependencie
   }
 }
 
+export async function uploadPaymentIpcQuantityEvidence(sessionHandle, dependencies, input) {
+  if (!input || !UUID_PATTERN.test(input.contractId ?? "") || !UUID_PATTERN.test(input.targetId ?? "") || !UUID_PATTERN.test(input.commandId ?? "") || !["qs", "re"].includes(input.kind) || (input.kind === "qs" && !UUID_PATTERN.test(input.lineId ?? "")) || !input.file || typeof input.file.arrayBuffer !== "function") return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestUploadPaymentIpcQuantityEvidence(token, input));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: await companySubscriptionRequired(result.response) ? "subscription-required" : "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const fileVersionId = (await result.response.json())?.data?.fileVersionId;
+    return UUID_PATTERN.test(fileVersionId ?? "") ? { status: result.response.status === 200 ? "replayed" : "uploaded", fileVersionId } : { status: "unavailable" };
+  } catch { return { status: "unavailable" }; }
+}
+
 export async function downloadSiteMeetingActionEvidence(
   sessionHandle,
   dependencies,
@@ -7748,4 +12155,272 @@ export async function uploadContractSiteHandoverAttachment(sessionHandle, depend
   } catch {
     return { status: "unavailable" };
   }
+}
+
+/** @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestContractProgramme:(accessToken:string,contractId:string)=>Promise<Response>,now?:()=>number}} dependencies
+ */
+export async function loadContractProgrammeWorkspace(sessionHandle, dependencies, contractId) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestContractProgramme(token, contractId));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!data || data.contract_id !== contractId || !Number.isSafeInteger(data.contract_business_version) || !Number.isSafeInteger(data.contract_record_version) || !data.capabilities || !["can_submit", "can_review", "can_override_date", "can_report"].every((key) => typeof data.capabilities[key] === "boolean") || !Array.isArray(data.revisions) || !Array.isArray(data.reviews) || !Array.isArray(data.weekly_reports)) return { status: "unavailable" };
+    return { status: "ready", workspace: data };
+  } catch { return { status: "unavailable" }; }
+}
+
+function completionTimestamp(value) {
+  return typeof value === "string" && Number.isFinite(Date.parse(value));
+}
+
+function parseCompletionApproval(value, certificateId, certificateVersion) {
+  if (value === null) return null;
+  if (!value || typeof value !== "object" || !UUID_PATTERN.test(value.id ?? "") ||
+    value.certificate_id !== certificateId || value.certificate_version !== certificateVersion ||
+    !UUID_PATTERN.test(value.actor_customer_account_id ?? "") || value.role_reference !== "owner-ceo" ||
+    !completionTimestamp(value.approved_at)) return undefined;
+  return value;
+}
+
+function parseCompletionCertificate(value) {
+  if (value === null) return null;
+  if (!value || typeof value !== "object" || !UUID_PATTERN.test(value.certificate_id ?? "") ||
+    !Number.isSafeInteger(value.certificate_version) || value.certificate_version < 1 ||
+    !Number.isSafeInteger(value.contract_record_version) || value.contract_record_version < 1 ||
+    typeof value.effective_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value.effective_date) ||
+    !Array.isArray(value.outstanding_items) || value.outstanding_items.length > 100 ||
+    value.outstanding_items.some((item) => typeof item !== "string" || item.trim() === "" || item.length > 2000) ||
+    !isUniqueUuidList(value.evidence_file_version_ids, 30) ||
+    !UUID_PATTERN.test(value.issued_by_customer_account_id ?? "") ||
+    typeof value.issuer_role_reference !== "string" || value.issuer_role_reference.length === 0 ||
+    !completionTimestamp(value.issued_at) || typeof value.effective !== "boolean" ||
+    !(value.defects_liability_end_date === null || (typeof value.defects_liability_end_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.defects_liability_end_date)))) return undefined;
+  const approval = parseCompletionApproval(value.owner_ceo_approval, value.certificate_id, value.certificate_version);
+  if (approval === undefined || value.effective !== (approval !== null && value.defects_liability_end_date !== null)) return undefined;
+  return { ...value, owner_ceo_approval: approval };
+}
+
+function parseContractCompletionDefect(value, contractId) {
+  if (!value || typeof value !== "object" || !UUID_PATTERN.test(value.defect_id ?? "") ||
+    value.contract_id !== contractId || !UUID_PATTERN.test(value.certificate_id ?? "") ||
+    !Number.isSafeInteger(value.certificate_version) || value.certificate_version < 1 ||
+    typeof value.description !== "string" || value.description.trim() === "" ||
+    typeof value.responsible_party_reference !== "string" || value.responsible_party_reference.length === 0 ||
+    !isUniqueUuidList(value.evidence_file_version_ids, 30) ||
+    !UUID_PATTERN.test(value.reported_by_customer_account_id ?? "") || !completionTimestamp(value.reported_at) ||
+    !["open", "closed"].includes(value.status) || !Array.isArray(value.corrections) || value.corrections.length > 200 ||
+    !Array.isArray(value.closure_decisions) || value.closure_decisions.length > 200) return null;
+  const corrections = value.corrections.map((item) => {
+    if (!item || typeof item !== "object" || !UUID_PATTERN.test(item.correction_id ?? "") ||
+      typeof item.correction !== "string" || item.correction.trim() === "" ||
+      !isUniqueUuidList(item.evidence_file_version_ids, 30) ||
+      !UUID_PATTERN.test(item.actor_customer_account_id ?? "") || !completionTimestamp(item.recorded_at)) return null;
+    return item;
+  });
+  const decisions = value.closure_decisions.map((item) => {
+    if (!item || typeof item !== "object" || !UUID_PATTERN.test(item.decision_id ?? "") ||
+      !["accept", "reject"].includes(item.decision) || typeof item.reason !== "string" || item.reason.trim() === "" ||
+      !UUID_PATTERN.test(item.actor_customer_account_id ?? "") || typeof item.role_reference !== "string" ||
+      item.role_reference.length === 0 || !completionTimestamp(item.decided_at)) return null;
+    return item;
+  });
+  if (corrections.some((item) => item === null) || decisions.some((item) => item === null)) return null;
+  return { ...value, corrections, closure_decisions: decisions };
+}
+
+function parseContractCompletionWorkspace(body, contractId) {
+  const data = body?.data;
+  const meta = body?.meta;
+  const capabilityNames = ["can_configure", "can_issue_certificate", "can_countersign", "can_report_defect", "can_record_correction", "can_decide_closure"];
+  if (!data || typeof data !== "object" || data.contract_id !== contractId ||
+    !UUID_PATTERN.test(data.project_id ?? "") || !data.versions || typeof data.versions !== "object" ||
+    !Number.isSafeInteger(data.versions.contract_business_version) || data.versions.contract_business_version < 1 ||
+    !Number.isSafeInteger(data.versions.contract_record_version) || data.versions.contract_record_version < 1 ||
+    !(data.versions.certificate_version === null || (Number.isSafeInteger(data.versions.certificate_version) && data.versions.certificate_version >= 1)) ||
+    !data.capabilities || !capabilityNames.every((key) => typeof data.capabilities[key] === "boolean") ||
+    !(data.configuration === null || (data.configuration && typeof data.configuration === "object" &&
+      (data.configuration.defects_liability_duration_days === null || (Number.isSafeInteger(data.configuration.defects_liability_duration_days) && data.configuration.defects_liability_duration_days > 0)) &&
+      (data.configuration.defect_closure_authority_role_id === null || typeof data.configuration.defect_closure_authority_role_id === "string") &&
+      Number.isSafeInteger(data.configuration.record_version) && data.configuration.record_version >= 1)) ||
+    !Array.isArray(data.defects) || data.defects.length > 500 || !meta || !UUID_PATTERN.test(meta.correlation_id ?? "") || !completionTimestamp(meta.data_as_of)) return null;
+  const certificate = parseCompletionCertificate(data.certificate);
+  if (certificate === undefined || (certificate && data.versions.certificate_version !== certificate.certificate_version)) return null;
+  const defects = data.defects.map((item) => parseContractCompletionDefect(item, contractId));
+  if (defects.some((item) => item === null) || new Set(defects.map((item) => item.defect_id)).size !== defects.length) return null;
+  return { ...data, certificate, defects, meta };
+}
+
+/** @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestContractCompletionWorkspace:(accessToken:string,contractId:string)=>Promise<Response>,now?:()=>number}} dependencies
+ */
+export async function loadContractCompletionWorkspace(sessionHandle, dependencies, contractId) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestContractCompletionWorkspace(token, contractId));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const workspace = parseContractCompletionWorkspace(await result.response.json(), contractId);
+    return workspace ? { status: "ready", workspace } : { status: "unavailable" };
+  } catch { return { status: "unavailable" }; }
+}
+
+const contractCompletionCommandFields = {
+  configure: ["expected_configuration_record_version", "defects_liability_duration_days", "defect_closure_authority_role_id"],
+  issue: ["expected_contract_record_version", "effective_date", "outstanding_items", "evidence_file_version_ids"],
+  countersign: ["certificate_version"],
+  report: ["certificate_id", "certificate_version", "description", "responsible_party_reference", "evidence_file_version_ids"],
+  correct: ["correction", "evidence_file_version_ids"],
+  close: ["decision", "reason"],
+};
+
+/** @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestContractCompletionCommand:(accessToken:string,input:object)=>Promise<Response>,now?:()=>number}} dependencies
+ * @param {{contractId:string,commandId:string,action:"configure"|"issue"|"countersign"|"report"|"correct"|"close",resourceId?:string,body:Record<string,unknown>}} input
+ */
+export async function submitContractCompletionCommand(sessionHandle, dependencies, input) {
+  if (!input || !UUID_PATTERN.test(input.contractId ?? "") || !UUID_PATTERN.test(input.commandId ?? "") || !Object.hasOwn(contractCompletionCommandFields, input.action) || !input.body || typeof input.body !== "object" || Array.isArray(input.body)) return { status: "invalid" };
+  const fields = contractCompletionCommandFields[input.action];
+  if (Object.keys(input.body).length !== fields.length || Object.keys(input.body).some((key) => !fields.includes(key))) return { status: "invalid" };
+  if (["countersign", "correct", "close"].includes(input.action) && !UUID_PATTERN.test(input.resourceId ?? "")) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestContractCompletionCommand(token, input));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try { return { status: result.response.status === 200 ? "replayed" : "created", data: (await result.response.json())?.data ?? null }; }
+  catch { return { status: "unavailable" }; }
+}
+
+/** @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestContractProgrammeSource:(accessToken:string,contractId:string,programmeId:string,version:number,fileVersionId:string)=>Promise<Response>,now?:()=>number}} dependencies
+ */
+export async function downloadContractProgrammeSource(sessionHandle, dependencies, contractId, programmeId, version, fileVersionId) {
+  if (![contractId, programmeId, fileVersionId].every((id) => typeof id === "string" && UUID_PATTERN.test(id)) || !Number.isSafeInteger(version) || version < 1) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestContractProgrammeSource(token, contractId, programmeId, version, fileVersionId));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 503) return { status: "unavailable" };
+  const disposition = result.response.headers.get("content-disposition");
+  const cache = result.response.headers.get("cache-control") ?? "";
+  if (!result.response.ok || result.response.headers.get("content-type") !== "application/octet-stream" || !disposition?.startsWith("attachment;") || /[\r\n]/.test(disposition) || !/private/i.test(cache) || !/no-store/i.test(cache) || result.response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" || !result.response.body) return { status: "unavailable" };
+  return { status: "ready", response: result.response };
+}
+
+/** @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestContractProgrammeCommand:(accessToken:string,input:object)=>Promise<Response>,now?:()=>number}} dependencies
+ * @param {object} input
+ */
+export async function submitContractProgrammeCommand(sessionHandle, dependencies, input) {
+  if (!input || typeof input !== "object" || !UUID_PATTERN.test(input.contractId ?? "") || typeof input.commandId !== "string" || input.commandId.length < 3 || input.commandId.length > 128) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestContractProgrammeCommand(token, input));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try { return { status: "saved", data: (await result.response.json())?.data ?? null }; }
+  catch { return { status: "unavailable" }; }
+}
+
+/** @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestVariationOrderHistory:(accessToken:string,contractId:string)=>Promise<Response>,now?:()=>number}} dependencies
+ */
+export async function loadVariationOrderHistory(sessionHandle, dependencies, contractId) {
+  if (typeof contractId !== "string" || !UUID_PATTERN.test(contractId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestVariationOrderHistory(token, contractId));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!isRecord(data) || data.contractId !== contractId || !UUID_PATTERN.test(data.projectId ?? "") ||
+        data.paymentEligibility !== "unavailable-work-start-source-not-configured" || !Array.isArray(data.items)) return { status: "unavailable" };
+    const items = [];
+    for (const item of data.items) {
+      if (!isRecord(item) || !UUID_PATTERN.test(item.variationOrderId ?? "") ||
+          !Number.isSafeInteger(item.contractBusinessVersion) || item.contractBusinessVersion < 1 ||
+          !Number.isSafeInteger(item.currentBusinessVersion) || item.currentBusinessVersion < 1 ||
+          !["proposed", "rejected", "re-scope-approved", "owner-value-approved", "approvals-recorded-work-start-unverified"].includes(item.state) ||
+          !Array.isArray(item.versions) || item.versions.length < 1) return { status: "unavailable" };
+      const versions = [];
+      let lastVersion = 0;
+      for (const version of item.versions) {
+        if (!isRecord(version) || !Number.isSafeInteger(version.businessVersion) || version.businessVersion !== lastVersion + 1 ||
+            !Number.isSafeInteger(version.contractBusinessVersion) || version.contractBusinessVersion !== item.contractBusinessVersion ||
+            !isRecord(version.workItem) || !UUID_PATTERN.test(version.workItem.id ?? "") ||
+            !UUID_PATTERN.test(version.workItem.sourceFileVersionId ?? "") || typeof version.workItem.itemCode !== "string" ||
+            typeof version.origin !== "string" || typeof version.reason !== "string" || typeof version.changedScope !== "string" ||
+            typeof version.estimatedValue !== "string" || typeof version.currency !== "string" || typeof version.timeImpact !== "string" ||
+            !Array.isArray(version.evidenceFileVersionIds) || version.evidenceFileVersionIds.length < 1 ||
+            !version.evidenceFileVersionIds.every((id) => typeof id === "string" && UUID_PATTERN.test(id)) ||
+            !Array.isArray(version.decisions) ||
+            version.paymentEligibility !== "unavailable-work-start-source-not-configured") return { status: "unavailable" };
+        const decisions = [];
+        const seenRoles = new Set();
+        for (const decision of version.decisions) {
+          if (!isRecord(decision) || !["re-scope", "owner-value"].includes(decision.decisionRole) || seenRoles.has(decision.decisionRole) ||
+              !["approved", "rejected"].includes(decision.decision) || decision.targetBusinessVersion !== version.businessVersion ||
+              decision.contractBusinessVersion !== version.contractBusinessVersion || typeof decision.rationale !== "string" || typeof decision.decidedAt !== "string") return { status: "unavailable" };
+          seenRoles.add(decision.decisionRole);
+          decisions.push({ ...decision });
+        }
+        const byRole = Object.fromEntries(decisions.map((decision) => [decision.decisionRole, decision.decision]));
+        const expectedState = Object.values(byRole).includes("rejected") ? "rejected"
+          : byRole["re-scope"] === "approved" && byRole["owner-value"] === "approved" ? "approvals-recorded-work-start-unverified"
+          : byRole["re-scope"] === "approved" ? "re-scope-approved"
+          : byRole["owner-value"] === "approved" ? "owner-value-approved" : "proposed";
+        if (version.state !== expectedState) return { status: "unavailable" };
+        lastVersion = version.businessVersion;
+        versions.push({ ...version, decisions });
+      }
+      if (lastVersion !== item.currentBusinessVersion || !versions.some((version) => version.state === item.state)) return { status: "unavailable" };
+      items.push({ ...item, versions });
+    }
+    return { status: "ready", projectId: data.projectId, contractId: data.contractId, paymentEligibility: data.paymentEligibility, items };
+  } catch { return { status: "unavailable" }; }
+}
+
+/** @param {string|null|undefined} sessionHandle
+ * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestVariationOrderCommand:(accessToken:string,input:object)=>Promise<Response>,now?:()=>number}} dependencies
+ * @param {{action:"raise"|"revise"|"re-scope"|"owner-value",contractId:string,variationOrderId?:string,commandId:string,command:object}} input
+ */
+export async function submitVariationOrderCommand(sessionHandle, dependencies, input) {
+  if (!input || !["raise", "revise", "re-scope", "owner-value"].includes(input.action) ||
+      !UUID_PATTERN.test(input.contractId ?? "") || !UUID_PATTERN.test(input.commandId ?? "") ||
+      (input.action !== "raise" && !UUID_PATTERN.test(input.variationOrderId ?? "")) ||
+      !isRecord(input.command)) return { status: "invalid" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) => dependencies.requestVariationOrderCommand(token, input));
+  if (result.status !== "response") return result;
+  if (result.response.status === 401) return { status: "unauthenticated" };
+  if (result.response.status === 403) return { status: "denied" };
+  if (result.response.status === 404) return { status: "inaccessible" };
+  if (result.response.status === 409) return { status: "conflict" };
+  if (result.response.status === 422) return { status: "invalid" };
+  if (!result.response.ok) return { status: "unavailable" };
+  try {
+    const data = (await result.response.json())?.data;
+    if (!isRecord(data) || data.outcome !== "committed" && data.outcome !== "historical-result" ||
+        !isRecord(data.reference) || data.reference.recordType !== "variation-order" && data.reference.recordType !== "variation-order-decision" ||
+        !UUID_PATTERN.test(data.reference.recordId ?? "") || !Number.isSafeInteger(data.reference.businessVersion) || data.reference.businessVersion < 1 ||
+        typeof data.state !== "string" || !UUID_PATTERN.test(data.eventId ?? "")) return { status: "unavailable" };
+    return { status: data.outcome === "historical-result" ? "replayed" : "committed", data };
+  } catch { return { status: "unavailable" }; }
 }

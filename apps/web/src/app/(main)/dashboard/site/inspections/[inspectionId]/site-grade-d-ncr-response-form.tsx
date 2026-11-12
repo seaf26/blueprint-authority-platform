@@ -1,7 +1,7 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
@@ -9,45 +9,80 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { dashboardMessages, type DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { projectDateTimeInputToIso, projectDateTimeIsoToInput } from "@/lib/i18n/project-date-time.mjs";
+import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+
+type GradeDNcrResponseCopy = (typeof dashboardMessages)[DashboardLocale]["siteInspection"]["gradeDNcrResponse"];
 
 const csrf = () =>
   typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
-const withOffset = (date: Date) => {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return `${local.toISOString().slice(0, 19)}${date.getTimezoneOffset() <= 0 ? "+" : "-"}${String(Math.floor(Math.abs(date.getTimezoneOffset()) / 60)).padStart(2, "0")}:${String(Math.abs(date.getTimezoneOffset()) % 60).padStart(2, "0")}`;
-};
-
 export function SiteGradeDNcrResponseForm({
   contractId,
   ncrId,
   businessVersion,
   responseBusinessVersion,
+  serverTime,
+  copy,
+  locale,
+  timeZone,
 }: {
   contractId: string;
   ncrId: string;
   businessVersion: number;
   responseBusinessVersion: number;
+  serverTime?: string;
+  copy: GradeDNcrResponseCopy;
+  locale: DashboardLocale;
+  timeZone: string;
 }) {
   const router = useRouter();
+  const draftKey = `site-grade-d-response:${ncrId}`;
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const ids = useRef<{ responseId: string; uploadCommandId: string; commandId: string; completedAt: string } | null>(
     null,
   );
   const [file, setFile] = useState<File | null>(null);
   const [actionTaken, setActionTaken] = useState("");
   const [completedAt, setCompletedAt] = useState(() => {
-    const now = new Date();
-    return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+    return projectDateTimeIsoToInput(serverTime ?? new Date().toISOString(), timeZone);
   });
   const [fileVersionId, setFileVersionId] = useState("");
   const [started, setStarted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [serverClock, setServerClock] = useState(() => ({ serverTime, epochMilliseconds: Date.parse(serverTime ?? "") }));
+
+  useEffect(() => {
+    const epochMilliseconds = Date.parse(serverTime ?? "");
+    if (!Number.isFinite(epochMilliseconds)) {
+      setServerClock({ serverTime, epochMilliseconds: Number.NaN });
+      return;
+    }
+    const startedAt = performance.now();
+    const update = () => setServerClock({
+      serverTime,
+      epochMilliseconds: epochMilliseconds + performance.now() - startedAt,
+    });
+    update();
+    const interval = window.setInterval(update, 1000);
+    return () => window.clearInterval(interval);
+  }, [serverTime]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!file || !actionTaken.trim() || !completedAt || busy) return;
-    if (new Date(completedAt).getTime() > Date.now()) {
-      setMessage("Completion time cannot be in the future.");
+    const completedAtIso = projectDateTimeInputToIso(completedAt, timeZone);
+    if (!completedAtIso) {
+      setMessage(dashboardMessages[locale].projectTimeInputInvalid);
+      return;
+    }
+    const serverNow = serverClock.serverTime === serverTime && Number.isFinite(serverClock.epochMilliseconds)
+      ? serverClock.epochMilliseconds
+      : null;
+    if (serverNow !== null && Date.parse(completedAtIso) > serverNow) {
+      setMessage(copy.messages.futureCompletion);
       return;
     }
     setBusy(true);
@@ -57,7 +92,7 @@ export function SiteGradeDNcrResponseForm({
       responseId: crypto.randomUUID(),
       uploadCommandId: crypto.randomUUID(),
       commandId: crypto.randomUUID(),
-      completedAt: withOffset(new Date(completedAt)),
+      completedAt: completedAtIso,
     };
     try {
       let exactFileVersionId = fileVersionId;
@@ -77,7 +112,7 @@ export function SiteGradeDNcrResponseForm({
         );
         const uploaded = (await upload.json().catch(() => null)) as { fileVersionId?: string } | null;
         if (!upload.ok || !uploaded?.fileVersionId) {
-          setMessage("The evidence upload was not confirmed. Keep this draft and retry with the same file.");
+          setMessage(copy.messages.uploadUnconfirmed);
           return;
         }
         exactFileVersionId = uploaded.fileVersionId;
@@ -101,32 +136,39 @@ export function SiteGradeDNcrResponseForm({
       );
       if (!response.ok) {
         if (response.status === 409) {
-          setMessage("The NCR changed before the response was saved. Refresh and check its current status.");
+          setMessage(copy.messages.stale);
         } else if (response.status === 403) {
-          setMessage("Your current role cannot respond to this NCR.");
+          setMessage(copy.messages.accessDenied);
         } else {
-          setMessage("The response was not confirmed. Keep this draft and retry with the same details.");
+          setMessage(copy.messages.notConfirmed);
         }
         return;
       }
-      setMessage("Contractor response saved. The NCR remains open for the Consultant’s separate review.");
+      setMessage(copy.messages.saved);
+      clearDirty(draftKey);
       router.refresh();
     } catch {
-      setMessage("The connection was interrupted. Keep this draft and retry with the same details.");
+      setMessage(copy.messages.interrupted);
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <form className="mt-4 flex flex-col gap-3 rounded-md border p-4" onSubmit={submit}>
+    <form
+      className="mt-4 flex flex-col gap-3 rounded-md border p-4"
+      dir={locale === "ar" ? "rtl" : "ltr"}
+      lang={locale}
+      onSubmit={submit}
+      onChange={() => markDirty(draftKey)}
+    >
+      {hasUnsavedChanges ? <p className="text-muted-foreground text-sm" role="status">{copy.unsavedStatus}</p> : null}
       <div>
-        <h3 className="font-medium">Contractor response</h3>
-        <p className="text-muted-foreground text-sm">
-          Describe the correction and attach a photo. The NCR stays open until the Consultant reviews it.
-        </p>
+        <h3 className="font-medium">{copy.title}</h3>
+        <p className="text-muted-foreground text-sm">{copy.description}</p>
       </div>
-      <Label htmlFor="grade-d-action">Action taken</Label>
+      <ProjectTimeZoneNote locale={locale} timeZone={timeZone} className="text-muted-foreground text-xs" />
+      <Label htmlFor="grade-d-action">{copy.actionTaken}</Label>
       <Textarea
         id="grade-d-action"
         maxLength={10000}
@@ -135,7 +177,7 @@ export function SiteGradeDNcrResponseForm({
         onChange={(event) => setActionTaken(event.target.value)}
         disabled={busy || started}
       />
-      <Label htmlFor="grade-d-completed-at">When the correction was completed</Label>
+      <Label htmlFor="grade-d-completed-at">{copy.completedAt}</Label>
       <Input
         id="grade-d-completed-at"
         type="datetime-local"
@@ -144,7 +186,7 @@ export function SiteGradeDNcrResponseForm({
         onChange={(event) => setCompletedAt(event.target.value)}
         disabled={busy || started}
       />
-      <Label htmlFor="grade-d-evidence">Correction photo</Label>
+      <Label htmlFor="grade-d-evidence">{copy.correctionPhoto}</Label>
       <Input
         id="grade-d-evidence"
         type="file"
@@ -154,7 +196,7 @@ export function SiteGradeDNcrResponseForm({
         onChange={(event) => setFile(event.target.files?.[0] ?? null)}
       />
       <Button type="submit" disabled={busy || !file || !actionTaken.trim()}>
-        {buttonLabel(busy, started)}
+        {buttonLabel(copy, busy, started)}
       </Button>
       {message ? (
         <p aria-live="polite" className="text-sm">
@@ -165,8 +207,8 @@ export function SiteGradeDNcrResponseForm({
   );
 }
 
-function buttonLabel(busy: boolean, started: boolean) {
-  if (busy) return "Saving…";
-  if (started) return "Retry response";
-  return "Submit response";
+function buttonLabel(copy: GradeDNcrResponseCopy, busy: boolean, started: boolean) {
+  if (busy) return copy.buttons.saving;
+  if (started) return copy.buttons.retry;
+  return copy.buttons.submit;
 }

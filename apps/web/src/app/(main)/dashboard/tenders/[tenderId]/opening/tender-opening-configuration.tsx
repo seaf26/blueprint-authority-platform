@@ -3,30 +3,36 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { dashboardMessages, type DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+import { projectDateTimeInputToIso, projectDateTimeIsoToInput } from "@/lib/i18n/project-date-time.mjs";
+import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
 
 type Candidate = {
   accountId: string;
   label: string;
   roleReference: "owner-tender-committee-chair" | "owner-tender-committee-member";
 };
+type Copy = (typeof dashboardMessages)[DashboardLocale]["tenderOpeningWorkspace"]["configuration"];
 
 function csrfToken(): string | null {
   const cookie = document.cookie
     .split(";")
     .map((item) => item.trim())
     .find((item) => item.startsWith("ba_csrf="));
-  return cookie ? decodeURIComponent(cookie.slice("ba_csrf=".length)) : null;
-}
-
-function localDateTime(value: string | null) {
-  if (!value) return "";
-  const date = new Date(value);
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  if (!cookie) return null;
+  try {
+    return decodeURIComponent(cookie.slice("ba_csrf=".length));
+  } catch {
+    return null;
+  }
 }
 
 export function TenderOpeningConfiguration({
   tenderId,
+  locale,
+  copy,
+  timeZone,
   expectedVersion,
   candidates,
   initialMemberIds,
@@ -35,6 +41,9 @@ export function TenderOpeningConfiguration({
   initialRequiredAttendance,
 }: {
   tenderId: string;
+  locale: DashboardLocale;
+  copy: Copy;
+  timeZone: string;
   expectedVersion: number;
   candidates: Candidate[];
   initialMemberIds: string[];
@@ -50,16 +59,18 @@ export function TenderOpeningConfiguration({
   const [requiredAttendance, setRequiredAttendance] = useState(String(initialRequiredAttendance));
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
+  const dirtyKey = `tender-opening-configuration-${tenderId}`;
   const command = useRef<{ fingerprint: string; id: string } | null>(null);
 
   const chairCandidates = candidates.filter((candidate) => candidate.roleReference === "owner-tender-committee-chair");
-  let saveLabel = "Save new schedule version";
-  if (expectedVersion === 0) saveLabel = "Save committee and schedule";
-  if (pending) saveLabel = "Saving…";
+  let saveLabel: string = copy.saveVersion;
+  if (expectedVersion === 0) saveLabel = copy.saveInitial;
+  if (pending) saveLabel = copy.saving;
 
   useEffect(() => {
-    setOpeningAt(localDateTime(initialOpeningAt));
-  }, [initialOpeningAt]);
+    setOpeningAt(initialOpeningAt ? projectDateTimeIsoToInput(initialOpeningAt, timeZone) : "");
+  }, [initialOpeningAt, timeZone]);
 
   function toggleMember(accountId: string) {
     const next = memberIds.includes(accountId) ? memberIds.filter((id) => id !== accountId) : [...memberIds, accountId];
@@ -69,22 +80,21 @@ export function TenderOpeningConfiguration({
 
   async function save() {
     const attendance = Number(requiredAttendance);
+    const openingAtIso = projectDateTimeInputToIso(openingAt, timeZone);
     if (
       !chairId ||
       !memberIds.includes(chairId) ||
-      !openingAt ||
+      !openingAtIso ||
       !Number.isSafeInteger(attendance) ||
       attendance < 1 ||
       attendance > memberIds.length
     ) {
-      setMessage(
-        "Choose a chair, include the chair in the committee, and set a valid attendance threshold and opening time.",
-      );
+      setMessage(!openingAtIso ? dashboardMessages[locale].projectTimeInputInvalid : copy.invalid);
       return;
     }
     const csrf = csrfToken();
     if (!csrf) {
-      setMessage("Refresh the page to restore your secure session.");
+      setMessage(copy.csrf);
       return;
     }
     const payload = {
@@ -92,7 +102,7 @@ export function TenderOpeningConfiguration({
       chairAccountId: chairId,
       memberAccountIds: [...memberIds].sort(),
       requiredAttendance: attendance,
-      openingAt: new Date(openingAt).toISOString().replace(/\.\d{3}Z$/, "+00:00"),
+      openingAt: openingAtIso,
     };
     const fingerprint = JSON.stringify(payload);
     if (command.current?.fingerprint !== fingerprint) command.current = { fingerprint, id: crypto.randomUUID() };
@@ -106,96 +116,95 @@ export function TenderOpeningConfiguration({
       });
       if (response.status === 201 || response.status === 200) {
         command.current = null;
-        setMessage("The committee and schedule were saved. Refreshing the opening workspace…");
+        clearDirty(dirtyKey);
+        setMessage(copy.saved);
         window.location.reload();
       } else if (response.status === 409) {
         command.current = null;
-        setMessage("The opening setup changed since this page loaded. Refresh and try again.");
+        setMessage(copy.conflict);
       } else if (response.status === 403) {
         command.current = null;
-        setMessage("Your current account does not have permission to configure this Tender.");
+        setMessage(copy.denied);
       } else if (response.status === 422) {
         command.current = null;
-        setMessage("The schedule or committee is not valid. The opening time must be after the bid deadline.");
+        setMessage(copy.rejected);
       } else {
-        setMessage("The setup could not be saved. Retry to safely check the same command.");
+        setMessage(copy.unavailable);
       }
     } catch {
-      setMessage("The request could not reach the server. Retry to safely check the same command.");
+      setMessage(copy.network);
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <section className="space-y-4 rounded-md border p-4">
+    <section lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="space-y-4 rounded-md border p-4">
+      {hasUnsavedChanges ? <p className="text-muted-foreground text-sm" role="status">{copy.unsavedChanges}</p> : null}
       <div>
-        <h2 className="font-semibold">Committee and schedule</h2>
-        <p className="text-muted-foreground text-sm">
-          Only people with current committee grants for this Tender are listed.
-        </p>
+        <h2 className="font-semibold">{copy.title}</h2>
+        <p className="text-muted-foreground text-sm">{copy.description}</p>
+        <ProjectTimeZoneNote locale={locale} timeZone={timeZone} className="text-muted-foreground text-xs" />
       </div>
       {candidates.length === 0 ? (
-        <p className="text-sm">
-          No eligible committee accounts are available. Ask an authorized company administrator to grant Tender-scoped
-          committee access first.
-        </p>
+        <p className="text-sm">{copy.noCandidates}</p>
       ) : (
         <>
           <fieldset className="space-y-2">
-            <legend className="mb-2 text-sm font-medium">Committee members</legend>
+            <legend className="mb-2 text-sm font-medium">{copy.members}</legend>
             {candidates.map((candidate) => (
               <label key={candidate.accountId} className="flex items-start gap-3 rounded-md border p-3 text-sm">
                 <input
                   type="checkbox"
                   checked={memberIds.includes(candidate.accountId)}
-                  onChange={() => toggleMember(candidate.accountId)}
+                  disabled={pending}
+                  onChange={() => { markDirty(dirtyKey); toggleMember(candidate.accountId); }}
                   className="mt-1"
                 />
                 <span>
-                  <span className="block font-medium">{candidate.label}</span>
+                  <span className="block font-medium" dir="auto">{candidate.label}</span>
                   <span className="text-muted-foreground">
-                    {candidate.roleReference === "owner-tender-committee-chair" ? "Chair eligible" : "Committee member"}
+                    {candidate.roleReference === "owner-tender-committee-chair" ? copy.chairEligible : copy.member}
                   </span>
                 </span>
               </label>
             ))}
           </fieldset>
           <label className="grid gap-2 text-sm">
-            <span className="font-medium">Committee chair</span>
-            <select
-              className="bg-background h-10 rounded-md border px-3"
-              value={chairId}
-              onChange={(event) => setChairId(event.target.value)}
-            >
-              <option value="">Choose a chair</option>
+            <span className="font-medium">{copy.chair}</span>
+            <select className="bg-background h-10 rounded-md border px-3" disabled={pending} value={chairId} onChange={(event) => { markDirty(dirtyKey); setChairId(event.target.value); }}>
+              <option value="">{copy.chooseChair}</option>
               {chairCandidates
                 .filter((candidate) => memberIds.includes(candidate.accountId))
                 .map((candidate) => (
-                  <option key={candidate.accountId} value={candidate.accountId}>
+                  <option dir="auto" key={candidate.accountId} value={candidate.accountId}>
                     {candidate.label}
                   </option>
                 ))}
             </select>
           </label>
           <label className="grid max-w-xs gap-2 text-sm">
-            <span className="font-medium">Minimum attendees</span>
+            <span className="font-medium">{copy.minimumAttendees}</span>
             <input
               className="bg-background h-10 rounded-md border px-3"
               type="number"
+              dir="ltr"
+              disabled={pending}
               min={1}
               max={memberIds.length}
               value={requiredAttendance}
-              onChange={(event) => setRequiredAttendance(event.target.value)}
+              onChange={(event) => { markDirty(dirtyKey); setRequiredAttendance(event.target.value); }}
             />
           </label>
           <label className="grid max-w-sm gap-2 text-sm">
-            <span className="font-medium">Scheduled opening time</span>
+            <span className="font-medium">{copy.scheduledTime}</span>
             <input
               className="bg-background h-10 rounded-md border px-3"
               type="datetime-local"
+              dir="ltr"
+              disabled={pending}
               value={openingAt}
-              onChange={(event) => setOpeningAt(event.target.value)}
+              onChange={(event) => { markDirty(dirtyKey); setOpeningAt(event.target.value); }}
             />
           </label>
           <Button type="button" disabled={pending || candidates.length === 0} onClick={save}>
@@ -203,11 +212,7 @@ export function TenderOpeningConfiguration({
           </Button>
         </>
       )}
-      {message ? (
-        <p aria-live="polite" className="text-muted-foreground text-sm">
-          {message}
-        </p>
-      ) : null}
+      {message ? <p aria-live="polite" className="text-muted-foreground text-sm" role="status">{message}</p> : null}
     </section>
   );
 }

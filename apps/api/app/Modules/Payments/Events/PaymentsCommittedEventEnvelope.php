@@ -21,6 +21,7 @@ final class PaymentsCommittedEventEnvelope
         string $role,
         string $commandId,
         string $transition,
+        ?string $actorOrganisationId = null,
     ): array {
         return [
             'eventId' => $eventId,
@@ -31,7 +32,7 @@ final class PaymentsCommittedEventEnvelope
             'scope' => $scope,
             'occurredAt' => $occurredAt->toISOString(),
             'recordedAt' => $occurredAt->toISOString(),
-            'attribution' => ['actorId' => $actorId, 'organisationId' => $scope['companyId'], 'roleReference' => $role],
+            'attribution' => ['actorId' => $actorId, 'organisationId' => $actorOrganisationId ?? $scope['companyId'], 'roleReference' => $role],
             'correlationId' => (string) Str::uuid(),
             'causationId' => $commandId,
             'payload' => [

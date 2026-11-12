@@ -10,14 +10,19 @@ use App\Modules\Design\Repositories\Contracts\ApprovedDesignRevisionReader;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
+use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountRepository;
+use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
+use Illuminate\Support\Carbon;
 
 final readonly class SiteInspectionQueue
 {
     /** @var list<string> */
     private const CLAIM_ROLES = ['execution-site-engineer'];
+    /** @var list<string> */
+    private const REASSIGNMENT_ROLES = ['execution-resident-engineer'];
 
     public function __construct(
         private CurrentCustomerAuthority $authority,
@@ -26,6 +31,10 @@ final readonly class SiteInspectionQueue
         private ApprovedDesignRevisionReader $designRevisions,
         private FileVersionRepository $fileVersions,
         private SiteInspectionRepository $inspections,
+        private SiteInspectionDeadline $deadlines,
+        private SiteInspectionResponseWindow $responseWindows,
+        private ScopedAccessGrantRepository $grants,
+        private CustomerAccountRepository $accounts,
     ) {}
 
     /** @return array{status:string,items:list<array<string,mixed>>} */
@@ -44,7 +53,13 @@ final readonly class SiteInspectionQueue
 
         $items = [];
         foreach ($rows as $row) {
-            if (! $this->canClaim($actor->id, $contract, $row->discipline, $row->state)) {
+            $canClaim = $this->canClaim($actor->id, $contract, $row->discipline, $row->state === 'submitted' ? 'submitted' : 'claimed');
+            $canReassign = $row->state === 'claimed' && $row->current_assignee_company_id === $actor->company_id
+                && $this->canReassign($actor->id, $contract, $row->discipline);
+            if (($row->state === 'submitted' && ! $canClaim) || ($row->state === 'claimed' && ! $canClaim && ! $canReassign)) {
+                continue;
+            }
+            if ($row->state === 'claimed' && $row->current_assignee_company_id !== $actor->company_id) {
                 continue;
             }
             if ($row->contract_id !== $contract->id || $row->project_id !== $contract->projectId
@@ -52,6 +67,11 @@ final readonly class SiteInspectionQueue
                 || $handover->handoverId !== $row->handover_id
                 || $handover->revisionId !== $row->handover_revision_id
                 || $handover->businessVersion !== (int) $row->handover_business_version) {
+                continue;
+            }
+            if (($row->inspection_window_start_date === null) !== ($row->inspection_window_end_date === null)
+                || ($row->inspection_window_start_date !== null
+                    && $row->inspection_window_end_date < $row->inspection_window_start_date)) {
                 continue;
             }
 
@@ -64,11 +84,42 @@ final readonly class SiteInspectionQueue
                 continue;
             }
 
+            $clock = $this->deadlines->forInspection($row);
+            $responseWindow = $clock['adjustedDueAt'] === null
+                ? null
+                : $this->responseWindows->forInspection($row, $clock['adjustedDueAt']);
+            $assignableAccounts = [];
+            $currentAssignee = null;
+            if ($row->state === 'claimed') {
+                $current = $this->accounts->find($row->current_assignee_account_id);
+                if ($current !== null) {
+                    $currentAssignee = ['id' => $current->id, 'label' => $current->label];
+                }
+                if ($canReassign) {
+                    $candidateIds = $this->grants->activeCandidateCustomerAccountIdsForContractAction(
+                        $actor->company_id, $contract->projectId, $contract->id, 'site.ir.claim', self::CLAIM_ROLES, now(),
+                    );
+                    foreach ($candidateIds as $candidateId) {
+                        if ($candidateId === $row->current_assignee_account_id) {
+                            continue;
+                        }
+                        $candidate = $this->accounts->find($candidateId);
+                        if ($candidate !== null && $candidate->status === 'active' && $candidate->company_id === $actor->company_id
+                            && $this->contracts->activeExecutionAppointmentId($candidate->company_id, $contract->projectId, $contract->id, now()) === $row->current_appointment_id
+                            && $this->access->allows(new ScopedAccessRequest($candidate->id, 'site.ir.claim', ScopedGrantScope::contract($contract->projectId, $contract->id), AppointmentRequirement::Execution, now(), self::CLAIM_ROLES, phase: 'Execution', discipline: $row->discipline, recordState: 'claimed'))) {
+                            $assignableAccounts[] = ['id' => $candidate->id, 'label' => $candidate->label];
+                        }
+                    }
+                }
+            }
+
             $items[] = [
                 'id' => $row->id,
-                // The public queue calls a submitted IR an open task; Site's persisted
-                // workflow state remains submitted until an engineer wins the claim.
-                'state' => 'open',
+                'inspection_number' => $row->inspection_number === null ? null : (int) $row->inspection_number,
+                'state' => $row->state === 'submitted' ? 'open' : 'claimed',
+                'record_version' => (int) $row->record_version,
+                'current_assignee' => $currentAssignee,
+                'assignable_accounts' => $assignableAccounts,
                 'work_item' => [
                     'id' => $row->contract_work_item_id,
                     'code' => $item->itemCode,
@@ -78,11 +129,16 @@ final readonly class SiteInspectionQueue
                     'contract_location' => $item->location,
                 ],
                 'location_grid' => $row->location_grid,
+                'inspection_window_start_date' => $row->inspection_window_start_date ?? null,
+                'inspection_window_end_date' => $row->inspection_window_end_date ?? null,
                 'activity' => $row->activity,
                 'inspection_type' => $row->inspection_type,
-                'submitted_at' => $row->submitted_at,
-                'due_at' => $row->due_at,
-                'record_version' => (int) $row->record_version,
+                'submitted_at' => Carbon::parse($row->submitted_at, 'UTC')->toISOString(),
+                'due_at' => $row->due_at === null ? null : Carbon::parse($row->due_at, 'UTC')->toISOString(),
+                'original_due_at' => $clock['originalDueAt']?->toISOString(),
+                'adjusted_due_at' => $clock['adjustedDueAt']?->toISOString(),
+                'response_window_started_at' => $responseWindow === null ? null : $responseWindow['startsAt']->toISOString(),
+                'response_window_ends_at' => $responseWindow === null ? null : $responseWindow['endsAt']->toISOString(),
             ];
         }
 
@@ -200,5 +256,20 @@ final readonly class SiteInspectionQueue
                 discipline: $discipline,
                 recordState: $state,
             ));
+    }
+
+    private function canReassign(string $accountId, SiteContractSnapshot $contract, string $discipline): bool
+    {
+        return $this->access->allows(new ScopedAccessRequest(
+            $accountId,
+            'site.ir.claim',
+            ScopedGrantScope::contract($contract->projectId, $contract->id),
+            AppointmentRequirement::Execution,
+            now(),
+            self::REASSIGNMENT_ROLES,
+            phase: 'Execution',
+            discipline: $discipline,
+            recordState: 'claimed',
+        ));
     }
 }

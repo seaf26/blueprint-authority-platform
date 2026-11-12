@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /** @property CarbonInterface $effective_from
  * @property CarbonInterface $effective_until
+ * @property list<string>|null $permission_ids
  */
 final class OwnerGrantDelegation extends Model
 {
@@ -23,6 +24,7 @@ final class OwnerGrantDelegation extends Model
         return [
             'effective_from' => 'immutable_datetime',
             'effective_until' => 'immutable_datetime',
+            'permission_ids' => 'array',
         ];
     }
 }

@@ -1,4 +1,4 @@
-import { ClipboardCheck, ClipboardList, CreditCard, FolderOpen, type LucideIcon, Settings } from "lucide-react";
+import { ClipboardCheck, ClipboardList, CreditCard, FolderOpen, type LucideIcon, Settings, ShieldCheck } from "lucide-react";
 
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
@@ -21,6 +21,7 @@ interface NavItemBase {
   badge?: NavBadge;
   disabled?: boolean;
   newTab?: boolean;
+  visibleForCompanyTypes?: readonly string[];
 }
 
 export interface NavMainLinkItem extends NavItemBase {
@@ -48,7 +49,7 @@ export const sidebarItems: NavGroup[] = [
       {
         id: "projects",
         title: "Projects",
-        url: "/dashboard/default",
+        url: "/dashboard/projects",
         icon: FolderOpen,
       },
       {
@@ -56,6 +57,7 @@ export const sidebarItems: NavGroup[] = [
         title: "Site command center",
         url: "/dashboard/site",
         icon: ClipboardCheck,
+        visibleForCompanyTypes: ["Owner", "Client", "Consultant", "Contractor"],
       },
     ],
   },
@@ -68,41 +70,60 @@ export const sidebarItems: NavGroup[] = [
         title: "My Tenders",
         url: "/dashboard/tenders",
         icon: ClipboardList,
+        visibleForCompanyTypes: ["Contractor"],
       },
       {
         id: "browse-tenders",
         title: "Browse Tenders",
         url: "/dashboard/tenders/browse",
         icon: ClipboardList,
+        visibleForCompanyTypes: ["Contractor"],
       },
       {
         id: "tender-setup",
         title: "Tender setup",
         url: "/dashboard/tenders/setup",
         icon: ClipboardList,
+        visibleForCompanyTypes: ["Platform"],
       },
       {
         id: "tender-reviews",
         title: "Prequalification review",
         url: "/dashboard/tenders/review",
         icon: ClipboardList,
+        visibleForCompanyTypes: ["Owner", "Client"],
       },
       {
         id: "tender-technical-reviews",
         title: "Technical bid review",
         url: "/dashboard/tenders/technical-review",
         icon: ClipboardCheck,
+        visibleForCompanyTypes: ["Owner", "Client", "Consultant"],
       },
       {
         id: "tender-openings",
         title: "Tender openings",
         url: "/dashboard/tenders/openings",
         icon: ClipboardList,
+        visibleForCompanyTypes: ["Owner", "Client"],
       },
     ],
   },
   {
     id: 3,
+    label: "Administration",
+    items: [
+      {
+        id: "access-administration",
+        title: "Access administration",
+        url: "/dashboard/access",
+        icon: ShieldCheck,
+        visibleForCompanyTypes: ["Owner"],
+      },
+    ],
+  },
+  {
+    id: 4,
     label: "Account",
     items: [
       {
@@ -121,11 +142,12 @@ export const sidebarItems: NavGroup[] = [
   },
 ];
 
-export function sidebarItemsFor(locale: DashboardLocale): NavGroup[] {
+export function sidebarItemsFor(locale: DashboardLocale, companyTypes: readonly string[] = []): NavGroup[] {
   const messages = dashboardMessages[locale].nav;
   const groupLabels: Record<string, string> = {
     Workspace: messages.workspace,
     Procurement: messages.procurement,
+    Administration: messages.administration,
     Account: messages.account,
   };
   const titles: Record<string, string> = {
@@ -137,12 +159,17 @@ export function sidebarItemsFor(locale: DashboardLocale): NavGroup[] {
     "tender-reviews": messages.prequalification,
     "tender-technical-reviews": messages.technicalReview,
     "tender-openings": messages.openings,
+    "access-administration": messages.accessAdministration,
     "account-settings": messages.accountSettings,
     billing: messages.billing,
   };
-  return sidebarItems.map((group) => ({
-    ...group,
-    label: group.label ? groupLabels[group.label] : undefined,
-    items: group.items.map((item) => ({ ...item, title: titles[item.id] ?? item.title })),
-  }));
+  return sidebarItems
+    .map((group) => ({
+      ...group,
+      label: group.label ? groupLabels[group.label] : undefined,
+      items: group.items
+        .filter((item) => !item.visibleForCompanyTypes || item.visibleForCompanyTypes.some((type) => companyTypes.includes(type)))
+        .map((item) => ({ ...item, title: titles[item.id] ?? item.title })),
+    }))
+    .filter((group) => group.items.length > 0);
 }

@@ -32,12 +32,13 @@ final readonly class UploadContractSiteHandoverAttachment
             return ['status' => 'denied'];
         }
 
-        $context = $this->lockedContext($actor->id, $actor->company_id, $contractId, $handoverId);
+        $context = $this->lockedContext($user, $actor->id, $actor->company_id, $contractId, $handoverId);
         if ($context['status'] !== 'ready') {
             return $context;
         }
 
         $stillAuthorized = fn (bool $isReplay): bool => $this->lockedContext(
+            $user,
             $actor->id,
             $actor->company_id,
             $contractId,
@@ -55,8 +56,8 @@ final readonly class UploadContractSiteHandoverAttachment
             businessVersion: $context['business_version'],
             stillAuthorized: $stillAuthorized,
             scopeContractId: $contractId,
-            onCreated: function (FileVersionMetadata $metadata) use ($actor, $contractId, $handoverId, $commandId): void {
-                $fresh = $this->lockedContext($actor->id, $actor->company_id, $contractId, $handoverId);
+            onCreated: function (FileVersionMetadata $metadata) use ($user, $actor, $contractId, $handoverId, $commandId): void {
+                $fresh = $this->lockedContext($user, $actor->id, $actor->company_id, $contractId, $handoverId);
                 if ($fresh['status'] !== 'ready') {
                     throw new \RuntimeException('Handover attachment authority changed during upload.');
                 }
@@ -72,6 +73,7 @@ final readonly class UploadContractSiteHandoverAttachment
                     'handover_revision_id' => $fresh['handover_revision_id'],
                     'business_version' => $fresh['business_version'],
                     'file_version_id' => $metadata->id,
+                    'evidence_refs' => [$metadata->evidenceRef],
                     'filename' => $metadata->filename,
                     'media_type' => $metadata->mediaType,
                     'role_id' => 'execution-resident-engineer',
@@ -89,9 +91,13 @@ final readonly class UploadContractSiteHandoverAttachment
     }
 
     /** @return array<string,mixed> */
-    private function lockedContext(string $actorId, string $companyId, string $contractId, string $handoverId): array
+    private function lockedContext(User $user, string $actorId, string $companyId, string $contractId, string $handoverId): array
     {
-        return DB::transaction(function () use ($actorId, $companyId, $contractId, $handoverId): array {
+        return DB::transaction(function () use ($user, $actorId, $companyId, $contractId, $handoverId): array {
+            $account = $this->authority->customerAccountFor($user);
+            if ($account === null || $account->id !== $actorId || $account->company_id !== $companyId) {
+                return ['status' => 'denied'];
+            }
             $contract = $this->handovers->contractForUpdate($contractId);
             if ($contract === null) {
                 return ['status' => 'inaccessible'];
@@ -109,10 +115,6 @@ final readonly class UploadContractSiteHandoverAttachment
             if (! is_array($reference) || ($reference['recordId'] ?? null) !== $handoverId
                 || (int) ($reference['businessVersion'] ?? 0) !== (int) $handover['business_version']) {
                 return ['status' => 'stale-handover'];
-            }
-            $account = $this->authority->activeCustomerAccountForId($actorId);
-            if ($account === null || $account->company_id !== $companyId) {
-                return ['status' => 'denied'];
             }
             $authorized = $this->access->allows(new ScopedAccessRequest(
                 $actorId,

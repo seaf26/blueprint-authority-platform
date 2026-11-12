@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -23,6 +23,105 @@ function denial(id, mutate) {
 
 test("accepted tender fixture validates", () => {
   assert.deepEqual(validateTenderContracts(), []);
+});
+
+test("T-01 proposed publication fixture pins the declared section and exact documents without BOQ-line partitioning", () => {
+  const data = fixture();
+  const request = data.facts.proposedPublicationRequest;
+  assert.deepEqual(request.scope, { kind: "sections", section_refs: [data.facts.package.sectionNumber] });
+  assert.equal(request.boq_file_version_id, data.facts.package.documentVersions.boq.fileVersionId);
+  assert.equal("boq_lines" in request, false);
+  assert.equal("boq_line_ids" in request, false);
+  assert.equal("boq_partitions" in request, false);
+
+  const incorrectBoq = structuredClone(data);
+  incorrectBoq.facts.proposedPublicationRequest.boq_file_version_id = "50000000-0000-0000-0000-000000000099";
+  assert.ok(validateTenderContracts({ overrideFixture: incorrectBoq }).some((error) =>
+    error.includes("proposed publication request does not align"),
+  ));
+
+  const linePartition = structuredClone(data);
+  linePartition.facts.proposedPublicationRequest.boq_line_ids = ["BOQ-001"];
+  assert.notDeepEqual(validateTenderContracts({ overrideFixture: linePartition }), []);
+});
+
+test("pre-qualification fixture binds Pass/Fail decisions to the package requirements version without scoring", () => {
+  const data = fixture();
+  const requirementsVersionId = data.facts.prequalification.requirementsVersionId;
+  assert.match(requirementsVersionId, /^[0-9a-f-]{36}$/i);
+  for (const attempt of data.facts.prequalification.attempts) {
+    assert.equal(attempt.requirementsVersionId, requirementsVersionId);
+  }
+  for (const decision of data.facts.qualifications) {
+    assert.equal(decision.requirementsVersionId, requirementsVersionId);
+    assert.equal("criteriaRef" in decision, false);
+    assert.equal("score" in decision, false);
+  }
+  const command = data.transitions.find(({ command }) => command.commandType === "tender.prequalification.evaluate")?.command;
+  assert.equal(command?.qualificationDecision?.requirementsVersionId, requirementsVersionId);
+  assert.equal("criteriaRef" in (command?.qualificationDecision ?? {}), false);
+  assert.equal("score" in (command?.qualificationDecision ?? {}), false);
+
+  const staleShape = structuredClone(data);
+  staleShape.facts.qualifications[0].score = 85;
+  assert.notDeepEqual(validateTenderContracts({ overrideFixture: staleShape }), []);
+
+  const staleRequirements = structuredClone(data);
+  staleRequirements.facts.qualifications[0].requirementsVersionId = "42000000-0000-0000-0000-000000000099";
+  assert.ok(validateTenderContracts({ overrideFixture: staleRequirements }).some((error) =>
+    error.includes("TN-PREQUAL-PASS-ALLOWED") && error.includes("derived outcome is denied"),
+  ));
+});
+
+test("prequalification honors the six baseline evidence kinds and conditional bid bond", () => {
+  const data = fixture();
+  const { facts } = data;
+  facts.prequalification.requiredEvidenceKinds = facts.prequalification.requiredEvidenceKinds.filter((kind) => kind !== "bidBond");
+  delete facts.prequalification.requiredEvidenceExpiry.bidBond;
+  const bondFileVersionIds = new Set();
+  for (const attempt of facts.prequalification.attempts) {
+    for (const ref of attempt.evidenceRefs) {
+      if (ref.objectVersionId.includes("bidBond")) bondFileVersionIds.add(ref.fileVersionId);
+    }
+    attempt.evidenceRefs = attempt.evidenceRefs.filter((ref) => !bondFileVersionIds.has(ref.fileVersionId));
+  }
+  for (const decision of facts.qualifications) {
+    decision.evidence = decision.evidence.filter((entry) => entry.kind !== "bidBond");
+  }
+  for (const transition of data.transitions) {
+    transition.command.evidenceRefs = (transition.command.evidenceRefs ?? []).filter((ref) => !ref.objectVersionId.includes("bidBond"));
+  }
+
+  const ownerStatus = projectTenderStatus({ facts, actorId: "10000000-0000-0000-0000-000000000001" });
+  assert.equal(ownerStatus.counts.qualified, 2);
+
+  facts.qualifications[0].requirementsVersionId = "42000000-0000-0000-0000-000000000099";
+  const staleOwnerStatus = projectTenderStatus({ facts, actorId: "10000000-0000-0000-0000-000000000001" });
+  assert.equal(staleOwnerStatus.counts.qualified, 1);
+
+  facts.qualifications[0].requirementsVersionId = facts.prequalification.requirementsVersionId;
+});
+
+test("Tender fixture schema allows the optional bond and category-specific missing expiry", () => {
+  const data = fixture();
+  data.facts.prequalification.requiredEvidenceKinds = data.facts.prequalification.requiredEvidenceKinds.filter((kind) => kind !== "bidBond");
+  delete data.facts.prequalification.requiredEvidenceExpiry.bidBond;
+  data.facts.qualifications = data.facts.qualifications.map((decision) => ({
+    ...decision,
+    evidence: decision.evidence.filter((entry) => entry.kind !== "bidBond").map(({ expiresAt, ...entry }) => entry),
+  }));
+  for (const attempt of data.facts.prequalification.attempts) {
+    attempt.evidenceRefs = attempt.evidenceRefs.filter((ref) => !ref.objectVersionId.includes("bidBond"));
+  }
+
+  const directory = fileURLToPath(new URL("../schemas", import.meta.url));
+  const ajv = new Ajv2020({ allErrors: true, strict: true }); addFormats(ajv);
+  for (const name of readdirSync(directory).filter((item) => item.endsWith(".json")).sort()) {
+    ajv.addSchema(JSON.parse(readFileSync(join(directory, name), "utf8")));
+  }
+  const validate = ajv.getSchema("https://blueprint-authority.local/contracts/tender-fixture/v1");
+  assert.ok(validate, "Tender fixture schema is registered");
+  assert.equal(validate(data), true, JSON.stringify(validate.errors));
 });
 
 test("Tender setup read operations are protected and return exact administrative projections", () => {
@@ -91,12 +190,16 @@ test("phase and aggregate OpenAPI expose the synchronized Tender inventory opera
     const phasePaths = JSON.parse(readFileSync(phaseOutput, "utf8")).paths;
     const aggregatePaths = JSON.parse(readFileSync(aggregateOutput, "utf8")).paths;
     const routes = [
-      ["GET", "/api/v1/tenders/{tenderId}/technical-recommendations", "readTenderTechnicalRecommendation"],
       ["GET", "/api/v1/tenders/my-technical-review-tenders", "listMyTenderTechnicalReviews"],
       ["GET", "/api/v1/tenders/opportunities", "listTenderOpportunities"],
-      ["POST", "/api/v1/tenders/{tenderId}/technical-recommendations", "createTenderTechnicalRecommendation"],
-      ["POST", "/api/v1/tenders/{tenderId}/technical-recommendations/{recommendationId}/decision", "decideTenderTechnicalRecommendation"],
     ];
+    for (const path of [
+      "/api/v1/tenders/{tenderId}/technical-recommendations",
+      "/api/v1/tenders/{tenderId}/technical-recommendations/{recommendationId}/decision",
+    ]) {
+      assert.equal(phasePaths[path], undefined, `${path} is deferred from the Tender phase`);
+      assert.equal(aggregatePaths[path], undefined, `${path} is deferred from the aggregate API`);
+    }
     for (const [method, path, operationId] of routes) {
       const key = method.toLowerCase();
       const operation = phasePaths[path]?.[key];
@@ -449,8 +552,8 @@ test("BA-T04/T05: one further configured qualification attempt preserves the fai
     (d) => { d.facts.prequalification.attempts[0].status = "Pass"; },
     (d) => { d.facts.prequalification.attempts[0].failureReason = ""; },
     (d) => { d.facts.prequalification.attempts[1].evidenceRefs[0].fileVersionId = "50000000-0000-0000-0000-000000000099"; },
-    (d) => { d.facts.qualifications[0].criteriaRef.businessVersion++; },
-    (d) => { d.transitions.find((t) => t.id === "TN-PREQUAL-PASS-ALLOWED").command.qualificationDecision.score++; }
+    (d) => { d.facts.qualifications[0].requirementsVersionId = "42000000-0000-0000-0000-000000000099"; },
+    (d) => { d.transitions.find((t) => t.id === "TN-PREQUAL-PASS-ALLOWED").command.qualificationDecision.requirementsVersionId = "42000000-0000-0000-0000-000000000099"; }
   ]) {
     const data = fixture(); mutate(data);
     const errors = validateTenderContracts({ overrideFixture: data });
@@ -491,6 +594,8 @@ test("BA-T17/C03: Owner counts and two contractor status views derive separately
   const owner = projectTenderStatus({ facts: data.facts, actorId: "10000000-0000-0000-0000-000000000001" });
   const bidderA = projectTenderStatus({ facts: data.facts, actorId: "10000000-0000-0000-0000-000000000002" });
   const bidderB = projectTenderStatus({ facts: data.facts, actorId: "10000000-0000-0000-0000-000000000007" });
+  assert.equal(bidderA.stage, data.facts.package.state);
+  assert.equal(bidderB.stage, data.facts.package.state);
   assert.deepEqual(owner.counts, { registered: 2, qualified: 2, disqualified: 0, bidSubmitted: 2, noBidQualified: 0 });
   assert.equal(bidderA.clarificationIds.length, 2);
   assert.deepEqual(bidderB.clarificationIds, [data.facts.clarifications[2].questionRef.recordId]);
@@ -506,6 +611,21 @@ test("BA-T17/C03: Owner counts and two contractor status views derive separately
   const noBid = fixture(); noBid.facts.otherBidReceipts = [];
   assert.equal(projectTenderStatus({ facts: noBid.facts, actorId: "10000000-0000-0000-0000-000000000001" }).counts.noBidQualified, 1);
   assert.equal(projectTenderStatus({ facts: noBid.facts, actorId: "10000000-0000-0000-0000-000000000007" }).bidStatus, "no-bid");
+  const beforeDeadline = fixture(); beforeDeadline.facts.otherBidReceipts = [];
+  beforeDeadline.facts.package.state = "published";
+  beforeDeadline.facts.package.bidDeadline = new Date(Date.parse(beforeDeadline.facts.now) + 1).toISOString();
+  assert.equal(projectTenderStatus({ facts: beforeDeadline.facts, actorId: "10000000-0000-0000-0000-000000000001" }).counts.noBidQualified, 0);
+  assert.equal(projectTenderStatus({ facts: beforeDeadline.facts, actorId: "10000000-0000-0000-0000-000000000007" }).bidStatus, "not-submitted");
+  const atDeadline = fixture(); atDeadline.facts.otherBidReceipts = [];
+  atDeadline.facts.package.bidDeadline = atDeadline.facts.now;
+  assert.equal(projectTenderStatus({ facts: atDeadline.facts, actorId: "10000000-0000-0000-0000-000000000001" }).counts.noBidQualified, 1);
+  assert.equal(projectTenderStatus({ facts: atDeadline.facts, actorId: "10000000-0000-0000-0000-000000000007" }).bidStatus, "no-bid");
+  const extendedDeadline = fixture(); extendedDeadline.facts.otherBidReceipts = [];
+  extendedDeadline.facts.package.state = "published";
+  extendedDeadline.facts.package.bidDeadlineVersion = 2;
+  extendedDeadline.facts.package.bidDeadline = new Date(Date.parse(extendedDeadline.facts.now) + 60_000).toISOString();
+  assert.equal(projectTenderStatus({ facts: extendedDeadline.facts, actorId: "10000000-0000-0000-0000-000000000001" }).counts.noBidQualified, 0);
+  assert.equal(projectTenderStatus({ facts: extendedDeadline.facts, actorId: "10000000-0000-0000-0000-000000000007" }).bidStatus, "not-submitted");
   const expired = fixture(); expired.facts.qualifications[0].evidence[0].expiresAt = "2026-10-23T10:40:00+03:00";
   assert.equal(projectTenderStatus({ facts: expired.facts, actorId: "10000000-0000-0000-0000-000000000002" }).qualification, "not-current");
   assert.equal(projectTenderStatus({ facts: expired.facts, actorId: "10000000-0000-0000-0000-000000000001" }).counts.qualified, 1);
@@ -527,6 +647,8 @@ test("standalone OpenAPI examples and public projections validate; privileged fi
     assert.equal(validator("TenderReadEnvelope")(api.components.examples.TenderRead.value), true);
     assert.equal(validator("CommandResultEnvelope")(api.components.examples.CommandAccepted.value), true);
     assert.equal(validator("PublicationGuardErrorEnvelope")(api.components.examples.PublicationBlocked.value), true);
+    assert.equal(validator("TenderPackagePublicationGuardFailedEnvelope")(api.components.examples.TenderPackagePublicationBlocked.value), true);
+    assert.equal(api.paths["/api/v1/projects/{projectId}/tenders/commands/publish"].post.responses["201"].$ref, "#/components/responses/TenderPackagePublicationCommitted");
     const issued = projectIssuedTenderDocuments({ facts: fixture().facts, actorId: "10000000-0000-0000-0000-000000000002" });
     const validateIssued = validator("IssuedDocuments");
     assert.equal(validateIssued(issued), true, JSON.stringify(validateIssued.errors));
@@ -545,6 +667,7 @@ test("standalone OpenAPI examples and public projections validate; privileged fi
     const openingWorkspace = {
       data: {
         tender_id: "40000000-0000-0000-0000-000000000001",
+        project_id: "20000000-0000-4000-8000-000000000001",
         viewer_account_id: "30000000-0000-4000-8000-000000000002",
         viewer_role: "owner-procurement-manager",
         eligible_members: [
@@ -575,6 +698,65 @@ test("standalone OpenAPI examples and public projections validate; privileged fi
     assert.equal(validateBid({ ...bid, base_line_prices: [] }), false, "closed price fields are rejected");
     for (const field of ["company_id", "server_time", "object_version_id", "price", "amount", "approval"]) assert.equal(validateBid({ ...bid, [field]: "forged" }), false, field);
   } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("T-04: own sealed-bid reads document the current revision deadline version without financial disclosure", () => {
+  const directory = mkdtempSync(join(tmpdir(), "t04-own-bid-read-"));
+  try {
+    const output = join(directory, "tender.json");
+    const cli = fileURLToPath(new URL("../node_modules/@redocly/cli/bin/cli.js", import.meta.url));
+    const spec = fileURLToPath(new URL("../openapi/phases/tender.yaml", import.meta.url));
+    const bundle = spawnSync(process.execPath, [cli, "bundle", spec, "--ext", "json", "--output", output], { encoding: "utf8" });
+    assert.equal(bundle.status, 0, bundle.stderr || bundle.stdout);
+    const api = JSON.parse(readFileSync(output, "utf8"));
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    addFormats(ajv);
+    const validate = ajv.compile({
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      components: { schemas: api.components.schemas },
+      $ref: "#/components/schemas/MySealedTenderBidEnvelope",
+    });
+    const response = {
+      data: {
+        tender_id: "40000000-0000-0000-0000-000000000001",
+        package_business_version: 2,
+        package_record_version: 3,
+        draft_id: null,
+        status: "submitted",
+        technical_file_version_id: "41000000-0000-4000-8000-000000000001",
+        financial_envelope_id: "42000000-0000-4000-8000-000000000001",
+        draft_team_members: [],
+        team_members: [{
+          member_id: "43000000-0000-4000-8000-000000000001",
+          bid_id: "44000000-0000-4000-8000-000000000001",
+          bid_version: 2,
+          name: "Synthetic Site Manager",
+          role: "Site Manager",
+          cv_file_version_id: "45000000-0000-4000-8000-000000000001",
+          cv_version: 1,
+        }],
+        receipt: {
+          record_type: "tender.bid",
+          record_id: "44000000-0000-4000-8000-000000000001",
+          business_version: 1,
+          server_received_at: "2026-11-09T09:00:00.000Z",
+        },
+        revision: {
+          current_bid_id: "44000000-0000-4000-8000-000000000001",
+          current_bid_version: 2,
+          expected_concurrency_version: 2,
+          deadline_at: "2026-11-10T09:00:00.000Z",
+          deadline_version: 3,
+        },
+      },
+      meta: { correlation_id: "46000000-0000-4000-8000-000000000001", data_as_of: "2026-11-09T09:00:00.000Z" },
+    };
+    assert.equal(validate(response), true, JSON.stringify(validate.errors));
+    assert.equal(validate({ ...response, data: { ...response.data, financial_amount: "private" } }), false);
+    assert.equal(validate({ ...response, data: { ...response.data, revision: { ...response.data.revision, ciphertext: "private" } } }), false);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 

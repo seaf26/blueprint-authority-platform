@@ -131,12 +131,18 @@ test("accepted v3 Design read follows a committed grant change and an independen
   assert.equal(applyDesignGrantChange(data.designReadProofs[2], denied).changeApplied, false);
 });
 
-test("HTTP command examples are derived from source and reject undeclared input", () => {
+test("invitation and nomination transport examples remain proposals, not active routes", () => {
   const data = fixture();
   assert.deepEqual(validateAccessDelegation(), []);
-  const changed = structuredClone(data.apiCases);
-  changed.find((item) => item.id === "HTTP-GRANT-REVOKE").response.body.data.source_version = 99;
-  assert.match(validateAccessDelegation({ overrideFixture: { apiCases: changed } }).join("\n"), /apiCases\/HTTP-GRANT-REVOKE/);
+  assert.deepEqual(data.apiCases, []);
+  assert.ok(data.proposedApiCases.some((item) => item.operationId === "createOrdinaryCompanyInvitation"));
+  assert.ok(data.proposedApiCases.some((item) => item.operationId === "nominateExternalProjectParticipant"));
+
+  const incorrectlyActivated = [structuredClone(data.proposedApiCases[0])];
+  assert.match(
+    validateAccessDelegation({ overrideFixture: { apiCases: incorrectlyActivated } }).join("\n"),
+    /operation is not an active Access API route/,
+  );
 });
 
 test("a date-only narrowing is valid while stale versions and wider dates are rejected", () => {

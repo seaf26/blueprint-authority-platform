@@ -108,9 +108,22 @@ final class TenderPackagePublicationTest extends TestCase
             'bidBond' => ['application/pdf'],
         ];
         $actualEvidenceFormats = json_decode($configuration->required_evidence_formats, true, 512, JSON_THROW_ON_ERROR);
+        $actualExpiryRequirements = json_decode($configuration->required_evidence_expiry, true, 512, JSON_THROW_ON_ERROR);
+        $expectedExpiryRequirements = [
+            'companyRegistration' => true,
+            'projectHistory' => false,
+            'employeeCount' => false,
+            'equipment' => false,
+            'financialStatements' => false,
+            'solvencyLetter' => false,
+            'bidBond' => true,
+        ];
         ksort($expectedEvidenceFormats);
         ksort($actualEvidenceFormats);
+        ksort($expectedExpiryRequirements);
+        ksort($actualExpiryRequirements);
         self::assertSame($expectedEvidenceFormats, $actualEvidenceFormats);
+        self::assertSame($expectedExpiryRequirements, $actualExpiryRequirements);
         self::assertSame([
             'companyRegistration', 'projectHistory', 'employeeCount', 'equipment', 'financialStatements', 'solvencyLetter', 'bidBond',
         ], json_decode($configuration->required_evidence_kinds, true, 512, JSON_THROW_ON_ERROR));
@@ -130,6 +143,37 @@ final class TenderPackagePublicationTest extends TestCase
         $this->assertDatabaseHas('outbox_messages', ['aggregate_type' => 'tender.package', 'aggregate_id' => $packageId]);
     }
 
+    public function test_publication_pins_the_exact_current_penalty_rules_document_when_selected(): void
+    {
+        $fileVersionId = '88000000-0000-0000-0000-000000000013';
+        $documentId = '89000000-0000-0000-0000-000000000013';
+        $this->projectDocument($fileVersionId, $documentId, 'penaltyRules', 'Synthetic penalty rules');
+        $payload = $this->payload();
+        $payload['penalty_rules_file_version_id'] = $fileVersionId;
+
+        $response = $this->postJson($this->url(), $payload, ['Idempotency-Key' => 'tender-publish-penalty-rules'])
+            ->assertCreated();
+        $packageId = $response->json('data.record.recordId');
+
+        $this->assertDatabaseHas('tender_package_file_versions', [
+            'tender_package_id' => $packageId,
+            'file_version_id' => $fileVersionId,
+            'kind' => 'penaltyRules',
+            'source_ref->recordType' => 'project-document',
+            'source_ref->recordId' => $documentId,
+            'source_ref->businessVersion' => 1,
+        ]);
+
+        $wrongKindId = '88000000-0000-0000-0000-000000000014';
+        $this->projectDocument($wrongKindId, '89000000-0000-0000-0000-000000000014', 'conditions', 'Wrong-kind document');
+        $wrongKindPayload = $this->payload();
+        $wrongKindPayload['penalty_rules_file_version_id'] = $wrongKindId;
+        $this->postJson($this->url(), $wrongKindPayload, ['Idempotency-Key' => 'tender-publish-wrong-penalty-kind'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.blockers.0.type', 'project-document-version-not-current');
+        $this->assertDatabaseCount('tender_packages', 1);
+    }
+
     public function test_section_package_accepts_one_section_reference_and_rejects_multiple(): void
     {
         $singleSection = $this->payload();
@@ -139,6 +183,12 @@ final class TenderPackagePublicationTest extends TestCase
         $record = DB::table('tender_packages')->where('scope_kind', 'sections')->first();
         self::assertNotNull($record);
         self::assertSame(['02'], json_decode((string) $record->section_refs, true, 512, JSON_THROW_ON_ERROR));
+        $sectionPackageId = (string) $record->id;
+        $this->assertDatabaseHas('tender_package_file_versions', [
+            'tender_package_id' => $sectionPackageId,
+            'file_version_id' => $singleSection['boq_file_version_id'],
+            'kind' => 'boq',
+        ]);
 
         $multipleSections = $this->payload();
         $multipleSections['scope'] = ['kind' => 'sections', 'section_refs' => ['02', '03']];
@@ -150,6 +200,33 @@ final class TenderPackagePublicationTest extends TestCase
         $this->postJson($this->url(), $blankSection, ['Idempotency-Key' => 'tender-section-blank'])
             ->assertUnprocessable();
         $this->assertDatabaseCount('tender_packages', 1);
+    }
+
+    public function test_publication_requires_the_boq_file_version_field_even_when_null_is_used_for_a_blocker(): void
+    {
+        $payload = $this->payload();
+        unset($payload['boq_file_version_id']);
+
+        $this->postJson($this->url(), $payload, ['Idempotency-Key' => 'missing-boq-version-101'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['boq_file_version_id']);
+
+        self::assertDatabaseCount('tender_packages', 0);
+        self::assertDatabaseCount('tender_package_documents', 0);
+        self::assertDatabaseCount('tender_package_commands', 0);
+    }
+
+    public function test_package_publication_rejects_boq_line_partition_fields(): void
+    {
+        $payload = $this->payload();
+        $payload['boq_line_ids'] = ['BOQ-001'];
+
+        $this->postJson($this->url(), $payload, ['Idempotency-Key' => 'tender-no-boq-lines'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'INVALID_REQUEST');
+
+        $this->assertDatabaseCount('tender_packages', 0);
+        $this->assertDatabaseCount('tender_package_commands', 0);
     }
 
     public function test_each_missing_or_stale_design_freeze_blocks_without_any_issued_effect(): void
@@ -166,6 +243,30 @@ final class TenderPackagePublicationTest extends TestCase
         }
         $this->assertDatabaseCount('tender_packages', 0);
         $this->assertDatabaseCount('tender_package_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_section_tender_still_requires_every_design_freeze_to_be_current(): void
+    {
+        DB::table('design_project_disciplines')
+            ->where('project_id', self::PROJECT_ID)
+            ->where('discipline', 'architectural')
+            ->update(['business_revision' => 3]);
+
+        $payload = $this->payload();
+        $payload['scope'] = ['kind' => 'sections', 'section_refs' => ['02']];
+
+        $this->postJson($this->url(), $payload, ['Idempotency-Key' => 'section-tender-stale-design-freeze-001'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'TENDER_GUARD_FAILED')
+            ->assertJsonPath('error.blockers.0.type', 'design-freeze-not-current')
+            ->assertJsonPath('error.blockers.0.discipline', 'architectural');
+
+        $this->assertDatabaseCount('tender_packages', 0);
+        $this->assertDatabaseCount('tender_package_file_versions', 0);
+        $this->assertDatabaseCount('tender_package_design_freezes', 0);
+        $this->assertDatabaseCount('tender_package_audits', 0);
+        $this->assertDatabaseCount('tender_package_commands', 0);
         $this->assertDatabaseCount('outbox_messages', 0);
     }
 
@@ -201,6 +302,54 @@ final class TenderPackagePublicationTest extends TestCase
         $this->assertDatabaseCount('tender_package_file_versions', 0);
     }
 
+    public function test_duplicate_file_version_across_proposed_package_roles_blocks_without_issuing_any_records(): void
+    {
+        $payload = $this->payload();
+        $payload['condition_file_version_ids'] = [$payload['boq_file_version_id']];
+
+        $this->postJson($this->url(), $payload, ['Idempotency-Key' => 'duplicate-package-source-101'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'TENDER_GUARD_FAILED')
+            ->assertJsonPath('error.blockers.0.type', 'file-version-duplicated')
+            ->assertJsonPath('error.blockers.0.fileVersionId', $payload['boq_file_version_id']);
+
+        $this->assertDatabaseCount('tender_packages', 0);
+        $this->assertDatabaseCount('tender_package_file_versions', 0);
+        $this->assertDatabaseCount('tender_package_commands', 0);
+        $this->assertDatabaseCount('tender_package_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_duplicate_file_versions_between_source_roles_and_design_drawings_block_without_side_effects(): void
+    {
+        $conditionAndSpecificationDuplicate = $this->payload();
+        $conditionAndSpecificationDuplicate['specification_file_version_ids'] = $conditionAndSpecificationDuplicate['condition_file_version_ids'];
+
+        $duplicateWithinConditions = $this->payload();
+        $duplicateWithinConditions['condition_file_version_ids'][] = $duplicateWithinConditions['condition_file_version_ids'][0];
+
+        $boqAndDrawingDuplicate = $this->payload();
+        $boqAndDrawingDuplicate['boq_file_version_id'] = '88000000-0000-0000-0000-000000000001';
+
+        foreach ([
+            ['payload' => $conditionAndSpecificationDuplicate, 'key' => 'duplicate-condition-specification-101', 'fileVersionId' => '88000000-0000-0000-0000-000000000011'],
+            ['payload' => $duplicateWithinConditions, 'key' => 'duplicate-condition-list-101', 'fileVersionId' => '88000000-0000-0000-0000-000000000011'],
+            ['payload' => $boqAndDrawingDuplicate, 'key' => 'duplicate-boq-drawing-101', 'fileVersionId' => '88000000-0000-0000-0000-000000000001'],
+        ] as $case) {
+            $this->postJson($this->url(), $case['payload'], ['Idempotency-Key' => $case['key']])
+                ->assertUnprocessable()
+                ->assertJsonPath('error.code', 'TENDER_GUARD_FAILED')
+                ->assertJsonFragment(['type' => 'file-version-duplicated', 'fileVersionId' => $case['fileVersionId']]);
+        }
+
+        $this->assertDatabaseCount('tender_packages', 0);
+        $this->assertDatabaseCount('tender_package_file_versions', 0);
+        $this->assertDatabaseCount('tender_package_design_freezes', 0);
+        $this->assertDatabaseCount('tender_package_commands', 0);
+        $this->assertDatabaseCount('tender_package_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
     public function test_prequalification_windows_must_be_ordered_and_in_the_future(): void
     {
         $payload = $this->payload();
@@ -219,6 +368,7 @@ final class TenderPackagePublicationTest extends TestCase
         $payload['bid_bond_required'] = false;
         $payload['bid_bond_requirement_text'] = null;
         unset($payload['required_evidence_formats']['bidBond']);
+        unset($payload['required_evidence_expiry']['bidBond']);
         $response = $this->postJson($this->url(), $payload, ['Idempotency-Key' => 'publish-no-bond'])->assertCreated();
         $configuration = DB::table('tender_prequalification_configurations')
             ->where('tender_package_id', $response->json('data.record.recordId'))
@@ -230,9 +380,40 @@ final class TenderPackagePublicationTest extends TestCase
             'companyRegistration', 'projectHistory', 'employeeCount', 'equipment', 'financialStatements', 'solvencyLetter',
         ], json_decode($configuration->required_evidence_kinds, true, 512, JSON_THROW_ON_ERROR));
         self::assertArrayNotHasKey('bidBond', json_decode($configuration->required_evidence_formats, true, 512, JSON_THROW_ON_ERROR));
+        self::assertArrayNotHasKey('bidBond', json_decode($configuration->required_evidence_expiry, true, 512, JSON_THROW_ON_ERROR));
     }
 
-    public function test_package_publication_rejects_missing_or_unknown_required_evidence_formats(): void
+    public function test_owner_publishes_package_specific_evidence_requirements_and_resubmission_rule(): void
+    {
+        $payload = $this->payload();
+        $payload['prequalification']['resubmission_rule'] = 'after_fail_until_deadline';
+
+        $response = $this->postJson($this->url(), $payload, ['Idempotency-Key' => 'package-specific-prequal-001'])
+            ->assertCreated();
+        $configuration = DB::table('tender_prequalification_configurations')
+            ->where('tender_package_id', $response->json('data.record.recordId'))
+            ->first();
+
+        self::assertSame([
+            'companyRegistration', 'projectHistory', 'employeeCount', 'equipment', 'financialStatements', 'solvencyLetter', 'bidBond',
+        ], json_decode($configuration->required_evidence_kinds, true, 512, JSON_THROW_ON_ERROR));
+        self::assertSame('after_fail_until_deadline', $configuration->resubmission_rule);
+    }
+
+    public function test_owner_can_publish_a_package_that_disallows_resubmission(): void
+    {
+        $payload = $this->payload();
+        $payload['prequalification']['resubmission_rule'] = 'not_allowed';
+
+        $response = $this->postJson($this->url(), $payload, ['Idempotency-Key' => 'package-resubmission-not-allowed-001'])
+            ->assertCreated();
+
+        self::assertSame('not_allowed', DB::table('tender_prequalification_configurations')
+            ->where('tender_package_id', $response->json('data.record.recordId'))
+            ->value('resubmission_rule'));
+    }
+
+    public function test_package_publication_rejects_non_ba_t04_evidence_kinds_and_invalid_formats(): void
     {
         $payload = $this->payload();
         unset($payload['required_evidence_formats']['bidBond']);
@@ -242,7 +423,7 @@ final class TenderPackagePublicationTest extends TestCase
             ->assertJsonPath('error.blockers.0.type', 'prequalification-evidence-formats-incomplete');
 
         $payload = $this->payload();
-        $payload['required_evidence_formats']['bondCertificate'] = ['application/pdf'];
+        $payload['required_evidence_formats']['specialistCertification'] = ['application/pdf'];
         $this->postJson($this->url(), $payload, ['Idempotency-Key' => 'publish-unknown-format-kind'])
             ->assertUnprocessable()
             ->assertJsonPath('error.blockers.0.type', 'prequalification-evidence-formats-incomplete');
@@ -362,6 +543,32 @@ final class TenderPackagePublicationTest extends TestCase
         $this->assertDatabaseCount('outbox_messages', 1);
     }
 
+    public function test_publication_retry_denies_when_publisher_login_identity_is_revoked_inside_transaction(): void
+    {
+        $first = $this->publish('tender-replay-revoked-101')->assertCreated();
+        $mappingRemoved = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved): void {
+            if ($mappingRemoved || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_account_login_identities')
+                || ! in_array($this->publisher->id, $bindings, false)) {
+                return;
+            }
+
+            $mappingRemoved = true;
+            DB::table('customer_account_login_identities')->where('customer_account_id', self::PUBLISHER_ACCOUNT_ID)->delete();
+        });
+
+        $this->publish('tender-replay-revoked-101')->assertForbidden();
+
+        self::assertTrue($mappingRemoved, 'The retry must re-resolve the publisher identity inside its transaction.');
+        $this->assertDatabaseCount('tender_packages', 1);
+        $this->assertDatabaseCount('tender_prequalification_configurations', 1);
+        $this->assertDatabaseCount('tender_package_commands', 1);
+        $this->assertDatabaseCount('tender_package_audits', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+        $this->assertDatabaseHas('tender_packages', ['id' => $first->json('data.record.recordId'), 'state' => 'published']);
+    }
+
     public function test_unauthorized_actor_cannot_publish(): void
     {
         $other = User::factory()->create();
@@ -370,6 +577,54 @@ final class TenderPackagePublicationTest extends TestCase
         Passport::actingAs($other);
         $this->publish('unauthorized-101')->assertForbidden();
         $this->assertDatabaseCount('tender_packages', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_package_publication_denies_if_procurement_login_identity_disappears_inside_transaction(): void
+    {
+        $mappingRemoved = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved): void {
+            if ($mappingRemoved || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_account_login_identities')
+                || ! in_array($this->publisher->id, $bindings, false)) {
+                return;
+            }
+
+            $mappingRemoved = true;
+            DB::table('customer_account_login_identities')->where('customer_account_id', self::PUBLISHER_ACCOUNT_ID)->delete();
+        });
+
+        $this->publish('identity-loss-publication-101')->assertForbidden();
+
+        self::assertTrue($mappingRemoved, 'The test must remove the Procurement login mapping during package publication.');
+        $this->assertDatabaseCount('tender_packages', 0);
+        $this->assertDatabaseCount('tender_prequalification_configurations', 0);
+        $this->assertDatabaseCount('tender_package_commands', 0);
+        $this->assertDatabaseCount('tender_package_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_package_publication_denies_if_publisher_company_changes_inside_transaction(): void
+    {
+        $companyChanged = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$companyChanged): void {
+            if ($companyChanged || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_accounts')
+                || ! in_array(self::PUBLISHER_ACCOUNT_ID, $bindings, false)) {
+                return;
+            }
+
+            $companyChanged = true;
+            DB::table('customer_accounts')->where('id', self::PUBLISHER_ACCOUNT_ID)->update(['company_id' => self::CONSULTANT_COMPANY_ID]);
+        });
+
+        $this->publish('identity-company-remap-publication-101')->assertForbidden();
+
+        self::assertTrue($companyChanged, 'The test must remap the publisher account during package publication.');
+        $this->assertDatabaseCount('tender_packages', 0);
+        $this->assertDatabaseCount('tender_prequalification_configurations', 0);
+        $this->assertDatabaseCount('tender_package_commands', 0);
+        $this->assertDatabaseCount('tender_package_audits', 0);
         $this->assertDatabaseCount('outbox_messages', 0);
     }
 
@@ -450,9 +705,19 @@ final class TenderPackagePublicationTest extends TestCase
                 'solvencyLetter' => ['application/pdf'],
                 'bidBond' => ['application/pdf'],
             ],
+            'required_evidence_expiry' => [
+                'companyRegistration' => true,
+                'projectHistory' => false,
+                'employeeCount' => false,
+                'equipment' => false,
+                'financialStatements' => false,
+                'solvencyLetter' => false,
+                'bidBond' => true,
+            ],
             'prequalification' => [
                 'initial_deadline' => '2026-10-27T09:00:00+03:00',
                 'resubmission_deadline' => '2026-10-28T09:00:00+03:00',
+                'resubmission_rule' => 'after_fail_until_deadline',
             ],
             'bid_deadline' => '2026-10-29T09:00:00+03:00',
             'opening_at' => '2026-10-30T09:00:00+03:00',

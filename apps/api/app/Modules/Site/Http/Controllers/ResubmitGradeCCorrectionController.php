@@ -57,6 +57,7 @@ final class ResubmitGradeCCorrectionController extends Controller
             'resubmitted' => response()->json(['data' => $result['result']], 201),
             'replayed' => response()->json(['data' => $result['result']], 200),
             'denied' => $this->error('FORBIDDEN', 'A current contract-scoped Contractor Site Engineer grant is required.', 403),
+            'release-required' => $this->error('INSPECTION_RELEASE_REQUIRED', 'The predecessor dispute has no recorded authorized release for this dependent inspection.', 409),
             'source-changed', 'retry-conflict' => $this->error('VERSION_CONFLICT', 'The correction follow-up, source, evidence, or idempotency key changed.', 409),
             default => $this->error('NOT_FOUND', 'The Grade C correction follow-up was not found.', 404),
         };

@@ -3,8 +3,12 @@
 namespace App\Modules\Design\Services;
 
 use App\Models\User;
+use App\Modules\Design\Repositories\Contracts\DesignCommentRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRevisionRepository;
+use App\Modules\Design\Repositories\Contracts\DesignDisciplineAssignmentRepository;
+use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
+use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use Carbon\CarbonImmutable;
 
 final readonly class ListDesignDrawingRevisions
@@ -13,9 +17,12 @@ final readonly class ListDesignDrawingRevisions
         private DesignWorkspaceAccess $access,
         private DesignDrawingRepository $drawings,
         private DesignDrawingRevisionRepository $revisions,
+        private DesignDisciplineAssignmentRepository $assignments,
+        private DesignCommentRepository $comments,
+        private CurrentCustomerAuthority $authority,
     ) {}
 
-    /** @return array{project_id: string, drawing_id: string, revisions: list<array<string, mixed>>}|null */
+    /** @return array{project_id: string, drawing_id: string, can_submit:bool, revisions: list<array<string, mixed>>}|null */
     public function forCurrentUser(User $user, string $projectId, string $drawingId): ?array
     {
         $drawing = $this->drawings->findForProject($projectId, $drawingId);
@@ -27,6 +34,39 @@ final readonly class ListDesignDrawingRevisions
             return null;
         }
 
+        $account = $this->authority->customerAccountFor($user);
+        $role = $account === null ? null : $this->authority->roleForProjectAction(
+            $user,
+            'design.drawing.submit',
+            $projectId,
+            AppointmentRequirement::Design,
+            ['consultant-discipline-engineer'],
+            phase: 'Design',
+            designDisciplines: [$drawing->discipline],
+        );
+        $canSubmit = $account !== null && $role !== null
+            && $this->assignments->isActiveFor($projectId, $account->id, $drawing->discipline);
+        $reviewerRole = $account === null ? null : $this->authority->roleForProjectAction(
+            $user,
+            'design.comment.raise',
+            $projectId,
+            AppointmentRequirement::None,
+            ['owner-technical-reviewer'],
+            phase: 'Design',
+            designDisciplines: [$drawing->discipline],
+        );
+        $leadAccountId = $this->comments->configuredLeadForDiscipline($projectId, $drawing->discipline);
+        $canRaiseComment = $account !== null && $reviewerRole !== null && $leadAccountId !== null
+            && $this->authority->customerAccountCanPerformProjectAction(
+                $leadAccountId,
+                'design.comment.respond',
+                $projectId,
+                AppointmentRequirement::Design,
+                ['consultant-discipline-engineer'],
+                phase: 'Design',
+                designDisciplines: [$drawing->discipline],
+            );
+
         $items = [];
         foreach ($this->revisions->listOpenReservations($projectId, $drawingId) as $reservation) {
             $items[] = [
@@ -37,6 +77,9 @@ final readonly class ListDesignDrawingRevisions
                 'file_version_id' => null,
                 'evidence_uploader_actor_id' => null,
                 'evidence_uploaded_at' => null,
+                'submission_id' => null,
+                'submitted_at' => null,
+                'can_raise_comment' => false,
                 'record_version' => (int) $reservation->record_version,
                 'business_version' => 1,
                 'created_at' => CarbonImmutable::parse((string) $reservation->getRawOriginal('reserved_at'))->toIso8601String(),
@@ -44,11 +87,17 @@ final readonly class ListDesignDrawingRevisions
         }
 
         foreach ($this->revisions->listForDrawing($projectId, $drawingId) as $revision) {
+            $submission = $this->revisions->findSubmissionForRevision($projectId, $drawingId, $revision->id);
+            $status = $submission !== null && $revision->status === 'draft' ? 'submitted' : $revision->status;
             $items[] = [
                 'revision_id' => $revision->id,
                 'drawing_id' => $revision->drawing_id,
                 'revision_code' => $revision->revision_code,
-                'status' => $revision->status,
+                'status' => $status,
+                'submission_id' => $submission['id'] ?? null,
+                'submitted_at' => $submission['submitted_at'] ?? null,
+                'can_raise_comment' => $canRaiseComment && $account !== null
+                    && $this->comments->assignedReviewerCanReviewRevision($projectId, $revision->id, $account->id),
                 'file_version_id' => $revision->file_version_id,
                 'evidence_uploader_actor_id' => $revision->evidence_uploader_actor_id,
                 'evidence_uploaded_at' => $revision->getRawOriginal('evidence_uploaded_at') === null
@@ -62,6 +111,6 @@ final readonly class ListDesignDrawingRevisions
 
         usort($items, static fn (array $left, array $right): int => strcmp($left['created_at'], $right['created_at']) ?: strcmp($left['revision_id'], $right['revision_id']));
 
-        return ['project_id' => $projectId, 'drawing_id' => $drawingId, 'revisions' => $items];
+        return ['project_id' => $projectId, 'drawing_id' => $drawingId, 'can_submit' => $canSubmit, 'revisions' => $items];
     }
 }

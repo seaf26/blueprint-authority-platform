@@ -38,7 +38,15 @@ export default function LoginV1() {
             </div>
           </div>
           <div className="space-y-4">
-            <LoginForm />
+            <LoginForm copy={{
+              email: "Email",
+              password: "Password",
+              submitting: "Signing in…",
+              submit: "Sign in",
+              sessionNotice: "Sign-in is unavailable in this preview.",
+              credentialsRejected: "Credentials are unavailable in this preview.",
+              unavailable: "Identity service is unavailable.",
+            }} />
             <GoogleButton className="w-full" variant="outline" />
             <p className="text-center text-muted-foreground text-xs">
               Don&apos;t have an account?{" "}

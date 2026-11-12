@@ -86,6 +86,123 @@ final class TenderSetupAdministrationTest extends TestCase
         $this->assertDatabaseCount('outbox_messages', 3);
     }
 
+    public function test_tender_setup_denies_if_platform_login_identity_disappears_inside_the_transaction(): void
+    {
+        $this->grantSetupAuthority();
+        $mappingRemoved = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved): void {
+            if ($mappingRemoved || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_account_login_identities') || str_starts_with(strtolower(trim($query)), 'delete')) {
+                return;
+            }
+
+            $mappingRemoved = true;
+            DB::table('customer_account_login_identities')->where('customer_account_id', self::PLATFORM_ACCOUNT_ID)->delete();
+        });
+
+        $this->postJson('/api/v1/tender-work-fields', ['code' => 'identity-loss', 'label' => 'Should not be created'], $this->idempotency('identity-loss-setup'))
+            ->assertForbidden();
+
+        self::assertTrue($mappingRemoved, 'The transaction must re-resolve the Platform login identity.');
+        $this->assertDatabaseCount('tender_work_fields', 0);
+        $this->assertDatabaseCount('tender_setup_commands', 0);
+        $this->assertDatabaseCount('tender_setup_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_tender_setup_denies_if_the_platform_account_changes_company_inside_the_transaction(): void
+    {
+        $this->grantSetupAuthority();
+        $nextPlatformCompanyId = '11000000-0000-0000-0000-000000000002';
+        Company::query()->create(['id' => $nextPlatformCompanyId, 'label' => 'Synthetic Replacement Platform', 'company_types' => ['Platform'], 'status' => 'active', 'record_version' => 1]);
+        $companyChanged = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$companyChanged, $nextPlatformCompanyId): void {
+            if ($companyChanged || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_account_login_identities') || str_starts_with(strtolower(trim($query)), 'delete')) {
+                return;
+            }
+
+            $companyChanged = true;
+            DB::table('customer_accounts')->where('id', self::PLATFORM_ACCOUNT_ID)->update(['company_id' => $nextPlatformCompanyId]);
+            DB::table('scoped_access_grants')->where('id', '15000000-0000-0000-0000-000000000001')->update([
+                'company_id' => $nextPlatformCompanyId,
+                'scope_company_id' => $nextPlatformCompanyId,
+            ]);
+        });
+
+        $this->postJson('/api/v1/tender-work-fields', ['code' => 'company-remap', 'label' => 'Must not be created'], $this->idempotency('company-remap-setup'))
+            ->assertForbidden();
+
+        self::assertTrue($companyChanged, 'The company mapping must change after preflight and before the transactional authority recheck.');
+        $this->assertDatabaseCount('tender_work_fields', 0);
+        $this->assertDatabaseCount('tender_setup_commands', 0);
+        $this->assertDatabaseCount('tender_setup_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_all_setup_mutations_deny_after_platform_identity_disappears_before_receipt_lookup(): void
+    {
+        $this->grantSetupAuthority();
+        $workFieldId = $this->createWorkField();
+        $criteria = $this->postJson($this->criteriaVersionsUrl($workFieldId), [
+            'standard_document' => ['heading' => 'Synthetic criteria for identity test'],
+        ], $this->idempotency('identity-criteria-source'))->assertCreated()->json('data');
+
+        $mutations = [
+            'update-work-field' => fn (string $key) => $this->patchJson(
+                '/api/v1/tender-work-fields/'.$workFieldId,
+                ['label' => 'Must not update'],
+                $this->idempotency($key),
+            ),
+            'create-criteria-version' => fn (string $key) => $this->postJson(
+                $this->criteriaVersionsUrl($workFieldId),
+                ['standard_document' => ['heading' => 'Must not create']],
+                $this->idempotency($key),
+            ),
+            'activate-criteria-version' => fn (string $key) => $this->putJson(
+                $this->criteriaActiveVersionUrl($workFieldId),
+                ['criteria_id' => $criteria['id'], 'criteria_version' => $criteria['version']],
+                $this->idempotency($key),
+            ),
+        ];
+
+        foreach ($mutations as $name => $mutation) {
+            $before = [
+                'work_fields' => DB::table('tender_work_fields')->orderBy('id')->get()->toJson(),
+                'criteria_versions' => DB::table('tender_project_field_criteria_versions')->orderBy('project_id')->orderBy('work_field_id')->orderBy('criteria_version')->get()->toJson(),
+                'criteria_selections' => DB::table('tender_project_field_criteria')->orderBy('project_id')->orderBy('work_field_id')->get()->toJson(),
+                'commands' => DB::table('tender_setup_commands')->count(),
+                'audits' => DB::table('tender_setup_audits')->count(),
+                'outbox' => DB::table('outbox_messages')->count(),
+            ];
+            $mappingRemoved = false;
+            DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved): void {
+                if ($mappingRemoved || $connection->transactionLevel() < 2
+                    || ! str_contains($query, 'customer_account_login_identities')
+                    || str_starts_with(strtolower(trim($query)), 'delete')) {
+                    return;
+                }
+
+                $mappingRemoved = true;
+                DB::table('customer_account_login_identities')->where('customer_account_id', self::PLATFORM_ACCOUNT_ID)->delete();
+            });
+
+            $mutation('identity-loss-'.$name)->assertForbidden();
+            self::assertTrue($mappingRemoved, 'The '.$name.' command must re-resolve the Platform login identity.');
+            self::assertSame($before['work_fields'], DB::table('tender_work_fields')->orderBy('id')->get()->toJson());
+            self::assertSame($before['criteria_versions'], DB::table('tender_project_field_criteria_versions')->orderBy('project_id')->orderBy('work_field_id')->orderBy('criteria_version')->get()->toJson());
+            self::assertSame($before['criteria_selections'], DB::table('tender_project_field_criteria')->orderBy('project_id')->orderBy('work_field_id')->get()->toJson());
+            self::assertSame($before['commands'], DB::table('tender_setup_commands')->count());
+            self::assertSame($before['audits'], DB::table('tender_setup_audits')->count());
+            self::assertSame($before['outbox'], DB::table('outbox_messages')->count());
+
+            CustomerAccountLoginIdentity::query()->create([
+                'customer_account_id' => self::PLATFORM_ACCOUNT_ID,
+                'user_id' => $this->operator->id,
+            ]);
+        }
+    }
+
     public function test_current_platform_operator_can_read_the_complete_work_field_catalog_including_retired_entries(): void
     {
         $this->grantSetupAuthority();

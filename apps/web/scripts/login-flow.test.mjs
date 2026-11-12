@@ -1,4 +1,4 @@
-import { submitLoginCredentials } from "../src/lib/auth/login-flow.mjs";
+import { submitLoginCredentials, submitPreviewRoleLogin } from "../src/lib/auth/login-flow.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -52,4 +52,20 @@ test("login reports BFF and network failures without exposing response bodies", 
 
   assert.deepEqual(unavailable, { ok: false, reason: "unavailable" });
   assert.deepEqual(networkFailure, { ok: false, reason: "unavailable" });
+});
+
+test("preview role login sends only the role to the same-origin BFF", async () => {
+  let captured;
+  const result = await submitPreviewRoleLogin(async (url, options) => {
+    captured = { url, options };
+    return new Response(JSON.stringify({ authenticated: true }), { status: 200 });
+  }, "design-owner-ceo");
+
+  assert.equal(captured.url, "/api/auth/preview-login");
+  assert.equal(captured.options.method, "POST");
+  assert.equal(captured.options.credentials, "same-origin");
+  assert.deepEqual(JSON.parse(captured.options.body), { role: "design-owner-ceo" });
+  assert.deepEqual(result, { ok: true });
+  assert.equal("email" in JSON.parse(captured.options.body), false);
+  assert.equal("password" in JSON.parse(captured.options.body), false);
 });

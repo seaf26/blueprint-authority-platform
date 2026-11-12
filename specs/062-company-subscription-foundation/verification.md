@@ -23,7 +23,13 @@
 
 ## Limits
 
-This remains partial PL-11 work. There is no checkout, verified provider callback, renewal, grace/expiry entitlement enforcement, or real payment flow. Plan prices/limits and Paymob setup remain validation items. The authenticated end-to-end browser flow still requires verification with a current Billing Admin account and subscription record.
+This remains partial PL-11 work. Verified callback processing and Active/Grace entitlement enforcement exist, but the system has no user-facing checkout creator, renewal workflow, or real payment flow. Operational grace is unset by default and can be configured with `COMPANY_SUBSCRIPTION_GRACE_DAYS`. Plan prices/limits and Paymob onboarding remain validation items. The authenticated end-to-end browser flow still requires verification with a current Billing Admin account and subscription record.
+
+## Coding checkpoint — configurable operational grace — 2026-11-11
+
+- Removed the hard-coded seven-day operational mutation grace period. `COMPANY_SUBSCRIPTION_GRACE_DAYS` is optional; when unset, blank, zero, negative, or invalid, mutation entitlement ends at the exact verified period end. A positive integer enables that many calendar days.
+- Updated synthetic regression sources to make seven-day cases explicitly configure seven days and to cover unset and malformed configuration failing closed. The middleware grace-path source also sets its test policy explicitly.
+- No tests or checks were run in this coding batch. Include both subscription entitlement feature tests in the coordinated API/MySQL bulk pass. PL-11–PL-13 remain open pending verification and review; no live checkout or provider setting was enabled.
 
 ## PL-12 callback checkpoint — blocked before production change
 
@@ -94,3 +100,10 @@ Required owner contract decisions before implementation:
 - `PAYMOB_HMAC_SECRET` remains blank in `.env.example` and is not configured in local runtime.
 - Pricing, entitlements/limits, provider onboarding, refund/void accounting and post-activation access response, and broader renewal/expiry entitlement enforcement remain outside this slice. Later refund/void callbacks are logged but do not automatically reverse an earlier activation.
 - No production or live-provider callback has been exercised. Synthetic MySQL callbacks prove the local transition and idempotency behavior only.
+
+## PL-13 operational entitlement route and recovery checkpoint — 2026-11-09
+
+- IPC claim submission, QS/RE certifications, Owner instruction, scoped quantity evidence uploads, and Contractor/RE/Owner quantity-dispute commands now use the existing fail-closed `RequireCompanyMutationEntitlement` middleware. Current scoped read queues, options, and histories remain available without mutation entitlement; Tender bidder writes remain outside the company operational gate.
+- The route-inventory regression now covers all state-changing `contracts.*`, `payments.*`, and `site.*` routes plus Contract handovers, and retains negative assertions for read routes and free Tender workflows. A request-level regression source asserts an unpaid IPC command is rejected with the billing recovery path before command validation.
+- The Contractor, QS, RE, and Owner Payment mutation adapters preserve the middleware's `COMPANY_SUBSCRIPTION_REQUIRED` response separately from ordinary concealed scope denial. All corresponding mutation panels now show the shared English/Arabic billing recovery link; authorization failures retain their existing inaccessible/denied presentation.
+- Regression sources were added or extended in `apps/api/tests/Feature/Subscriptions/CompanyOperationalEntitlementMiddlewareTest.php`, `apps/web/scripts/dashboard-data.test.mjs`, `apps/web/scripts/payment-dashboard-localization.test.mjs`, and `apps/web/scripts/payment-entitlement-recovery.test.mjs`. **No checks were run** in this coding batch; run them with the final subscription/payment verification. PL-13 and dependent payment tasks remain open pending the full acceptance matrix, local subscription records/terms, bulk verification, and owner review.

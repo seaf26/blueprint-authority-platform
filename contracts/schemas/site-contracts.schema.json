@@ -471,6 +471,7 @@
             "site.ir.grade-b",
             "site.ir.grade-c",
             "site.ir.grade-d",
+            "site.ir.coordinate",
             "site.ncr.close"
           ]
         },
@@ -538,6 +539,57 @@
         "grade": {
           "$ref": "#/$defs/Grade"
         }
+      },
+      "additionalProperties": false
+    },
+    "SiteInspectionCoordinationCommand": {
+      "type": "object",
+      "required": ["commandId", "decisionType", "reason", "inspectionRefs", "contractorInstructions"],
+      "properties": {
+        "commandId": { "$ref": "#/$defs/Uuid" },
+        "decisionType": { "enum": ["sequence", "joint-inspection", "release-condition"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "inspectionRefs": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["recordId", "businessVersion"],
+            "properties": {
+              "recordId": { "$ref": "#/$defs/Uuid" },
+              "businessVersion": { "type": "integer", "minimum": 1 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "contractorInstructions": {
+          "type": "object",
+          "minProperties": 2,
+          "maxProperties": 2,
+          "propertyNames": { "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" },
+          "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 2000 }
+        }
+      },
+      "additionalProperties": false
+    },
+    "SiteInspectionCoordinationDecision": {
+      "type": "object",
+      "required": ["ref", "decisionType", "reason", "inspectionRefs", "contractorInstructions", "coordinatorAccountId", "recordedAt"],
+      "properties": {
+        "ref": { "$ref": "#/$defs/BusinessRef" },
+        "decisionType": { "enum": ["sequence", "joint-inspection", "release-condition"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "inspectionRefs": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "object" } },
+        "contractorInstructions": {
+          "type": "object",
+          "minProperties": 2,
+          "maxProperties": 2,
+          "propertyNames": { "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" },
+          "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 2000 }
+        },
+        "coordinatorAccountId": { "$ref": "#/$defs/Uuid" },
+        "recordedAt": { "type": "string", "format": "date-time" }
       },
       "additionalProperties": false
     },
@@ -745,17 +797,28 @@
                   "enum": [
                     "site.ir.submit",
                     "site.ir.claim",
+                    "site.ir.reassign",
                     "site.ir.grade-a",
                     "site.ir.grade-b",
                     "site.ir.grade-c",
                     "site.ir.grade-d",
+                    "site.ir.coordinate",
                     "site.ncr.close",
                     "site.grade-d-ncr.review",
                     "site.grade-d-ncr.close"
                   ]
                 },
                 "result": {},
-                "evidenceRefs": {}
+                "evidenceRefs": {},
+                "decisionType": {
+                  "enum": ["sequence", "joint-inspection", "release-condition"]
+                },
+                "inspectionRefs": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": { "$ref": "#/$defs/BusinessRef" }
+                }
               },
               "required": [
                 "kind",

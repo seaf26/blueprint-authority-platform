@@ -1,0 +1,27 @@
+{
+  "eventId": "123e4567-e89b-42d3-a456-426614174305",
+  "eventType": "site.drawing.negative-review-candidate.recorded",
+  "schemaVersion": 1,
+  "producer": { "module": "site-contract", "version": "1.0.0" },
+  "source": { "recordType": "site-contractor-drawing-review", "recordId": "123e4567-e89b-42d3-a456-426614174301", "businessVersion": 1 },
+  "scope": {
+    "projectId": "123e4567-e89b-42d3-a456-426614174302",
+    "companyId": "123e4567-e89b-42d3-a456-426614174304",
+    "contractId": "123e4567-e89b-42d3-a456-426614174303"
+  },
+  "occurredAt": "2026-11-11T10:00:00+00:00",
+  "recordedAt": "2026-11-11T10:00:00+00:00",
+  "causationId": "123e4567-e89b-42d3-a456-426614174308",
+  "payload": {
+    "kind": "shop-drawing-negative-review-candidate",
+    "reviewRef": { "recordType": "site-contractor-drawing-review", "recordId": "123e4567-e89b-42d3-a456-426614174301", "businessVersion": 1 },
+    "drawingRef": { "recordType": "shop-drawing", "recordId": "123e4567-e89b-42d3-a456-426614174306", "businessVersion": 3 },
+    "seriesId": "123e4567-e89b-42d3-a456-426614174307",
+    "seriesRevision": 3,
+    "contractBusinessVersion": 1,
+    "rejectionNumber": 3,
+    "decision": "rejected",
+    "reason": "Does not match the approved detail.",
+    "decidedAt": "2026-11-11T10:00:00+00:00"
+  }
+}

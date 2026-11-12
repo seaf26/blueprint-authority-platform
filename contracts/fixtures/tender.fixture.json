@@ -308,6 +308,50 @@
       },
       "technicalCriteriaVersion": 1
     },
+    "proposedPublicationRequest": {
+      "work_field_id": "30000000-0000-4000-8000-000000000099",
+      "scope": {
+        "kind": "sections",
+        "section_refs": [
+          "S1"
+        ]
+      },
+      "boq_file_version_id": "50000000-0000-0000-0000-000000000021",
+      "specification_file_version_ids": [
+        "50000000-0000-0000-0000-000000000023"
+      ],
+      "condition_file_version_ids": [
+        "50000000-0000-0000-0000-000000000024"
+      ],
+      "proposed_penalty_text": "Synthetic owner-supplied tender penalty terms.",
+      "bid_bond_required": true,
+      "bid_bond_requirement_text": "Synthetic owner-supplied bid-bond requirement.",
+      "required_evidence_formats": {
+        "companyRegistration": ["application/pdf"],
+        "projectHistory": ["application/pdf"],
+        "employeeCount": ["application/pdf"],
+        "equipment": ["application/pdf"],
+        "financialStatements": ["application/pdf"],
+        "solvencyLetter": ["application/pdf"],
+        "bidBond": ["application/pdf"]
+      },
+      "required_evidence_expiry": {
+        "companyRegistration": true,
+        "projectHistory": false,
+        "employeeCount": false,
+        "equipment": false,
+        "financialStatements": true,
+        "solvencyLetter": true,
+        "bidBond": true
+      },
+      "prequalification": {
+        "initial_deadline": "2026-10-23T08:30:00+03:00",
+        "resubmission_deadline": "2026-10-23T09:00:00+03:00",
+        "resubmission_rule": "after_fail_until_deadline"
+      },
+      "bid_deadline": "2026-10-23T10:00:00+03:00",
+      "opening_at": "2026-10-23T10:15:00+03:00"
+    },
     "designFreezes": [
       {
         "discipline": "Architectural",
@@ -855,13 +899,8 @@
           "recordId": "42000000-0000-0000-0000-000000000081",
           "businessVersion": 1
         },
-        "criteriaRef": {
-          "recordType": "tender.qualification-criteria",
-          "recordId": "42000000-0000-0000-0000-000000000083",
-          "businessVersion": 1
-        },
-        "score": 85,
-        "evaluatorActorId": "10000000-0000-0000-0000-000000000006"
+        "evaluatorActorId": "10000000-0000-0000-0000-000000000006",
+        "requirementsVersionId": "42000000-0000-0000-0000-000000000084"
       },
       {
         "companyId": "30000000-0000-0000-0000-000000000004",
@@ -1022,13 +1061,8 @@
           "recordId": "42000000-0000-0000-0000-000000000180",
           "businessVersion": 1
         },
-        "criteriaRef": {
-          "recordType": "tender.qualification-criteria",
-          "recordId": "42000000-0000-0000-0000-000000000083",
-          "businessVersion": 1
-        },
-        "score": 60,
-        "evaluatorActorId": "10000000-0000-0000-0000-000000000006"
+        "evaluatorActorId": "10000000-0000-0000-0000-000000000006",
+        "requirementsVersionId": "42000000-0000-0000-0000-000000000084"
       }
     ],
     "acknowledgements": [
@@ -2229,6 +2263,7 @@
       "packageId": "40000000-0000-0000-0000-000000000001",
       "initialDeadline": "2026-10-23T08:30:00+03:00",
       "resubmissionDeadline": "2026-10-23T09:00:00+03:00",
+      "resubmissionRule": "after_fail_until_deadline",
       "maxAttempts": 2,
       "requiredEvidenceKinds": [
         "companyRegistration",
@@ -2239,6 +2274,15 @@
         "solvencyLetter",
         "bidBond"
       ],
+      "requiredEvidenceExpiry": {
+        "companyRegistration": true,
+        "projectHistory": false,
+        "employeeCount": false,
+        "equipment": false,
+        "financialStatements": true,
+        "solvencyLetter": true,
+        "bidBond": true
+      },
       "attempts": [
         {
           "ref": {
@@ -2370,7 +2414,8 @@
             "recordId": "42000000-0000-0000-0000-000000000082",
             "businessVersion": 1
           },
-          "failureReason": "Supplied experience score below the published threshold."
+          "failureReason": "One or more required evidence items did not meet the published package requirements.",
+          "requirementsVersionId": "42000000-0000-0000-0000-000000000084"
         },
         {
           "ref": {
@@ -2496,7 +2541,8 @@
                 "businessVersion": 1
               }
             }
-          ]
+          ],
+          "requirementsVersionId": "42000000-0000-0000-0000-000000000084"
         },
         {
           "ref": {
@@ -2622,9 +2668,11 @@
                 "businessVersion": 1
               }
             }
-          ]
+          ],
+          "requirementsVersionId": "42000000-0000-0000-0000-000000000084"
         }
-      ]
+      ],
+      "requirementsVersionId": "42000000-0000-0000-0000-000000000084"
     },
     "clarificationDeadline": "2026-10-23T09:30:00+03:00",
     "clarificationAppointment": {
@@ -4354,6 +4402,9 @@
         "status": {
           "audience": "owner",
           "packageId": "40000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
+          "packageBusinessVersion": 2,
+          "bidDeadlineVersion": 1,
           "stage": "closed",
           "counts": {
             "registered": 2,
@@ -4405,6 +4456,11 @@
         "status": {
           "audience": "contractor",
           "packageId": "40000000-0000-0000-0000-000000000001",
+          "projectId": "20000000-0000-4000-8000-000000000001",
+          "stage": "closed",
+          "packageBusinessVersion": 2,
+          "bidDeadlineVersion": 1,
+          "bidDeadline": "2026-10-23T10:00:00+03:00",
           "registration": "registered",
           "qualification": "Pass",
           "acknowledgedAddendumNumbers": [
@@ -4656,12 +4712,7 @@
         ],
         "qualificationDecision": {
           "status": "Pass",
-          "score": 85,
-          "criteriaRef": {
-            "recordType": "tender.qualification-criteria",
-            "recordId": "42000000-0000-0000-0000-000000000083",
-            "businessVersion": 1
-          }
+          "requirementsVersionId": "42000000-0000-0000-0000-000000000084"
         }
       },
       "expected": {

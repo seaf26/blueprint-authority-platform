@@ -46,6 +46,7 @@ final readonly class ListMyTenderEvaluations
             }
             $tenders[] = [
                 'tender_id' => $tender['tender_id'],
+                'project_id' => $tender['project_id'],
                 'package_number' => $tender['package_number'],
                 'package_business_version' => (int) $tender['package_business_version'],
                 'initial_deadline' => $tender['initial_deadline'],

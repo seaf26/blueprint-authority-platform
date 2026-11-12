@@ -9,6 +9,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Tender\Models\TenderPrequalificationConfiguration;
 use App\Modules\Tender\Repositories\Contracts\TenderPrequalificationRepository;
 use JsonException;
 
@@ -48,29 +49,38 @@ final readonly class ReadTenderPrequalification
 
         $kinds = $this->decodeStringList($context['required_evidence_kinds'] ?? null);
         $formats = $this->decodeFormatMap($context['required_evidence_formats'] ?? null);
-        if ($kinds === null || $formats === null || array_diff($kinds, array_keys($formats)) !== []) {
+        $expiryRequirements = TenderPrequalificationConfiguration::expiryRequirementsFor($kinds ?? [], $context['required_evidence_expiry'] ?? null);
+        if ($kinds === null || $formats === null || $expiryRequirements === null || array_diff($kinds, array_keys($formats)) !== []) {
             return ['status' => 'unavailable'];
         }
 
         $required = [];
         foreach ($kinds as $kind) {
-            $required[] = ['evidence_kind' => $kind, 'accepted_media_types' => $formats[$kind]];
+            $required[] = [
+                'evidence_kind' => $kind,
+                'accepted_media_types' => $formats[$kind],
+                'expiry_required' => $expiryRequirements[$kind],
+            ];
         }
 
         return [
             'status' => 'ready',
             'data' => [
                 'tender_id' => $tenderId,
+                'project_id' => $context['project_id'],
                 'registration_id' => $context['registration_id'],
                 'registration_state' => $context['registration_state'],
                 'package_business_version' => (int) $context['package_business_version'],
+                'requirements_version_id' => $context['requirements_version_id'],
                 'registration_business_version' => (int) $context['registration_business_version'],
                 'registration_record_version' => (int) $context['registration_record_version'],
+                'server_time' => now()->toISOString(),
                 'deadlines' => [
                     'initial' => $context['initial_deadline'],
                     'resubmission' => $context['resubmission_deadline'],
                     'bid' => $context['bid_deadline'],
                 ],
+                'resubmission_rule' => $context['resubmission_rule'],
                 'required_evidence' => $required,
                 'evidence_versions' => array_map(static fn ($version): array => [
                     'file_version_id' => $version->id,

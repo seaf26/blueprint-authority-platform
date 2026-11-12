@@ -43,7 +43,12 @@ final readonly class SubmitDailyProgressReport
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($account, $input): array {
+        return DB::transaction(function () use ($user, $account, $input): array {
+            $currentAccount = $this->authority->customerAccountFor($user);
+            if ($currentAccount === null || $currentAccount->id !== $account->id || $currentAccount->company_id !== $account->company_id) {
+                return ['status' => 'denied'];
+            }
+            $account = $currentAccount;
             $contract = $this->contracts->contractForSiteForUpdate($input['contract_id']);
             if (! $this->siteIsAvailable($contract) || $contract->awardedCompanyId !== $account->company_id
                 || $this->contracts->completedCurrentHandoverForSite($input['contract_id'], $contract->businessVersion) === null) {
@@ -53,22 +58,34 @@ final readonly class SubmitDailyProgressReport
                 return ['status' => 'denied'];
             }
 
-            $fingerprint = $this->fingerprint($account->id, $input);
-            $prior = $this->reports->commandForUpdate($input['command_id']);
-            if ($prior !== null) {
-                if ($prior->actor_customer_account_id !== $account->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
-                    return ['status' => 'retry-conflict'];
-                }
-
-                return ['status' => 'replayed', 'result' => $this->historicalResult($prior->result)];
-            }
-
             $at = now();
             $report = $this->reports->reportForUpdate($input['report_id']);
-            if ($report !== null && ($report->state !== 'draft' || $report->contract_id !== $contract->id || $report->author_customer_account_id !== $account->id)) {
+            if ($report !== null && (! in_array($report->state, ['draft', 'issued'], true) || $report->contract_id !== $contract->id
+                || $report->project_id !== $contract->projectId || (int) $report->contract_business_version !== $contract->businessVersion
+                || $report->author_customer_account_id !== $account->id || $report->author_company_id !== $account->company_id)) {
                 return ['status' => 'source-changed'];
             }
             if (! $this->photosAreExact($input['photo_file_version_ids'], $contract, $account->id, $account->company_id, $input['report_id'])) {
+                return ['status' => 'source-changed'];
+            }
+
+            $fingerprint = $this->fingerprint($account->id, $input);
+            $prior = $this->reports->commandForUpdate($input['command_id']);
+            if ($prior !== null) {
+                if ($prior->actor_customer_account_id !== $account->id || $prior->daily_report_id !== $input['report_id']
+                    || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                    return ['status' => 'retry-conflict'];
+                }
+                $result = $this->historicalResult($prior->result);
+                if ($report === null || $report->state !== 'issued' || ! $input['issue'] || $report->report_date !== $input['report_date']
+                    || ! $this->contentMatches($report->content, $this->content($input)) || (int) $report->business_version !== 1
+                    || ($result['record_ref']['recordId'] ?? null) !== $report->id || ($result['state'] ?? null) !== 'issued') {
+                    return ['status' => 'source-changed'];
+                }
+
+                return ['status' => 'replayed', 'result' => $result];
+            }
+            if ($report !== null && $report->state !== 'draft') {
                 return ['status' => 'source-changed'];
             }
 
@@ -168,6 +185,32 @@ final readonly class SubmitDailyProgressReport
             'completedActivities' => $input['completed_activities'], 'ongoingActivities' => $input['ongoing_activities'],
             'issues' => $input['issues'], 'delays' => $input['delays'], 'photoFileVersionIds' => $input['photo_file_version_ids'],
         ];
+    }
+
+    /** @param array<string,mixed> $expected */
+    private function contentMatches(string $stored, array $expected): bool
+    {
+        $decoded = json_decode($stored, true, 512, JSON_THROW_ON_ERROR);
+
+        return is_array($decoded) && $this->sortKeys($decoded) === $this->sortKeys($expected);
+    }
+
+    /** @param array<mixed> $value
+     * @return array<mixed>
+     */
+    private function sortKeys(array $value): array
+    {
+        foreach ($value as &$child) {
+            if (is_array($child)) {
+                $child = $this->sortKeys($child);
+            }
+        }
+        unset($child);
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+
+        return $value;
     }
 
     /** @param array<string,mixed> $input

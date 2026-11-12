@@ -9,12 +9,27 @@ interface SiteInspectionRepository
     /** @return list<object> */
     public function openForContract(string $projectId, string $contractId): array;
 
+    /** @return list<object> Open current-state candidates from all Site Contracts in one Project. */
+    public function openForProject(string $projectId): array;
+
     /** @return list<object> */
     public function submittedByAccountForContract(string $projectId, string $contractId, string $customerAccountId): array;
+
+    public function coordinationDecisionForCommand(string $commandId): ?object;
+
+    /** @return list<object> Immutable project coordination decisions, oldest first. */
+    public function coordinationDecisionsForProject(string $projectId): array;
+
+    /** @param array<string,mixed> $decision */
+    public function createCoordinationDecision(array $decision): void;
 
     public function claimForCommand(string $commandId): ?object;
 
     public function claimForRequest(string $inspectionRequestId): ?object;
+
+    public function reassignmentForCommand(string $commandId): ?object;
+
+    public function reassignmentEventForCommandForUpdate(string $commandId, string $inspectionId): ?object;
 
     public function inspectionForUpdate(string $inspectionId): ?object;
 
@@ -23,9 +38,13 @@ interface SiteInspectionRepository
 
     public function gradeCDecisionForInspection(string $inspectionId): ?object;
 
+    public function gradeCDecision(string $decisionId): ?object;
+
     public function gradeDDecisionForInspection(string $inspectionId): ?object;
 
     public function gradeABDecisionForInspection(string $inspectionId): ?object;
+
+    public function gradeABDecision(string $decisionId): ?object;
 
     /** Immutable Site event emitted with one Grade C/D decision. */
     public function gradeDecisionOutboxMessage(string $decisionId): ?object;
@@ -42,6 +61,13 @@ interface SiteInspectionRepository
     public function contractorDrawing(string $drawingId): ?object;
 
     public function submissionCommandForUpdate(string $commandId): ?object;
+
+    public function verifiedOutageCommandForUpdate(string $commandId): ?object;
+
+    public function verifiedOutageForUpdate(string $outageId): ?object;
+
+    /** @return list<object> */
+    public function verifiedOutagesForContract(string $projectId, string $contractId, int $contractBusinessVersion): array;
 
     public function gradeCCommandForUpdate(string $commandId): ?object;
 
@@ -60,11 +86,20 @@ interface SiteInspectionRepository
 
     public function inspectionExists(string $inspectionId): bool;
 
+    /** Returns the next Contract-scoped number; callers must hold that Contract's row lock in the same transaction. */
+    public function nextInspectionNumberForContract(string $contractId): int;
+
     /** @param array<string,mixed> $inspection */
     public function createInspection(array $inspection): void;
 
     /** @param array<string,mixed> $receipt */
     public function createSubmissionCommand(array $receipt): void;
+
+    /** @param array<string,mixed> $outage */
+    public function createVerifiedOutage(array $outage): void;
+
+    /** @param array<string,mixed> $receipt */
+    public function createVerifiedOutageCommand(array $receipt): void;
 
     /** @param array<string,mixed> $decision */
     public function createGradeCDecision(array $decision): void;
@@ -110,6 +145,13 @@ interface SiteInspectionRepository
 
     /** @param array<string,mixed> $claim */
     public function createClaim(array $claim): void;
+
+    /** @param array<string,mixed> $reassignment */
+    public function createReassignment(array $reassignment): void;
+
+    public function updateClaimAssignee(object $claim, string $accountId, string $companyId, string $appointmentId, int $nextVersion, Carbon $at): bool;
+
+    public function updateInspectionAssignment(object $inspection, Carbon $at): bool;
 
     public function markClaimed(object $inspection, Carbon $at): bool;
 

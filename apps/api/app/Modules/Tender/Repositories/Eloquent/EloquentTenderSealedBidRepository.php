@@ -65,6 +65,44 @@ final class EloquentTenderSealedBidRepository implements TenderSealedBidReposito
         return $row === null ? null : (array) $row;
     }
 
+    public function currentBidVersion(string $tenderId, string $companyId): ?array
+    {
+        $bid = $this->bidForCompany($tenderId, $companyId);
+        if ($bid === null) {
+            return null;
+        }
+        $head = DB::table('tender_bid_revision_heads as head')
+            ->leftJoin('tender_bid_revisions as revision', 'revision.id', '=', 'head.current_revision_id')
+            ->where('head.tender_package_id', $tenderId)->where('head.company_id', $companyId)
+            ->first(['head.base_bid_id', 'head.current_business_version', 'head.record_version', 'revision.technical_file_version_id', 'revision.financial_envelope_id']);
+        $technicalFileVersionId = $head->technical_file_version_id ?? DB::table('tender_sealed_bid_evidence')
+            ->where('sealed_bid_id', $bid['id'])->where('envelope', 'technical')->value('file_version_id');
+        $financialEnvelopeId = $head->financial_envelope_id ?? $bid['financial_envelope_id'] ?? null;
+        if (! is_string($technicalFileVersionId)) {
+            return null;
+        }
+
+        return [
+            'bid_id' => (string) $bid['id'],
+            'business_version' => (int) ($head->current_business_version ?? $bid['business_version']),
+            'record_version' => (int) ($head->record_version ?? $bid['record_version']),
+            'technical_file_version_id' => $technicalFileVersionId,
+            'financial_envelope_id' => is_string($financialEnvelopeId) ? $financialEnvelopeId : null,
+        ];
+    }
+
+    public function currentBidDeadlineVersion(string $tenderId): ?array
+    {
+        $version = DB::table('tender_bid_deadline_versions')->where('tender_package_id', $tenderId)
+            ->orderByDesc('business_version')->first(['deadline_at', 'business_version']);
+        if ($version !== null) {
+            return ['deadline_at' => (string) $version->deadline_at, 'business_version' => (int) $version->business_version];
+        }
+        $deadline = DB::table('tender_prequalification_configurations')->where('tender_package_id', $tenderId)->value('bid_deadline');
+
+        return is_string($deadline) ? ['deadline_at' => $deadline, 'business_version' => 1] : null;
+    }
+
     public function bidTeamMembers(string $bidId): array
     {
         return DB::table('tender_bid_team_members')->where('sealed_bid_id', $bidId)->orderBy('id')->get()->map(static fn ($row): array => (array) $row)->all();
@@ -121,14 +159,45 @@ final class EloquentTenderSealedBidRepository implements TenderSealedBidReposito
 
     public function financialEnvelopeForDraft(string $draftId): ?array
     {
-        $row = DB::table('tender_bid_draft_financial_envelopes')->where('draft_id', $draftId)->first();
+        $row = DB::table('tender_bid_draft_financial_envelopes')->where('draft_id', $draftId)->first([
+            'id', 'draft_id', 'revision_for_bid_id', 'tender_package_id', 'project_id', 'company_id', 'registration_id',
+            'created_by_customer_account_id', 'command_id', 'content_sha256', 'created_at',
+        ]);
 
         return $row === null ? null : (array) $row;
     }
 
+    public function financialEnvelopeIdForDraft(string $draftId): ?string
+    {
+        /** @var string|null $id */
+        $id = DB::table('tender_bid_draft_financial_envelopes')->where('draft_id', $draftId)->orderByDesc('created_at')->orderByDesc('id')->value('id');
+
+        return $id;
+    }
+
     public function financialEnvelopeForDraftForUpdate(string $draftId): ?array
     {
-        $row = DB::table('tender_bid_draft_financial_envelopes')->where('draft_id', $draftId)->lockForUpdate()->first();
+        $row = DB::table('tender_bid_draft_financial_envelopes')->where('draft_id', $draftId)->lockForUpdate()->first(['id']);
+
+        return $row === null ? null : (array) $row;
+    }
+
+    public function financialEnvelopeForDraftIdForUpdate(string $draftId, string $envelopeId): ?array
+    {
+        // Submission needs only the opaque selector and its ownership tuple. Never load sealed bytes here.
+        $row = DB::table('tender_bid_draft_financial_envelopes')->where('draft_id', $draftId)->where('id', $envelopeId)->lockForUpdate()->first([
+            'id', 'draft_id', 'revision_for_bid_id', 'tender_package_id', 'project_id', 'company_id', 'registration_id',
+        ]);
+
+        return $row === null ? null : (array) $row;
+    }
+
+    public function financialEnvelopeByCommandForUpdate(string $commandId): ?array
+    {
+        $row = DB::table('tender_bid_draft_financial_envelopes')->where('command_id', $commandId)->lockForUpdate()->first([
+            'id', 'draft_id', 'revision_for_bid_id', 'tender_package_id', 'project_id', 'company_id', 'registration_id',
+            'created_by_customer_account_id', 'command_id', 'content_sha256',
+        ]);
 
         return $row === null ? null : (array) $row;
     }
@@ -136,17 +205,21 @@ final class EloquentTenderSealedBidRepository implements TenderSealedBidReposito
     public function recordFinancialDraftEnvelope(array $facts): array
     {
         $at = now();
+        $transition = ($facts['revision_bid_id'] ?? null) === null
+            ? 'tender.bid.financial-envelope-upload'
+            : 'tender.bid.revision-financial-envelope-upload';
         $row = [
-            'id' => (string) Str::uuid(), 'draft_id' => $facts['draft_id'], 'tender_package_id' => $facts['tender_id'],
+            'id' => (string) Str::uuid(), 'draft_id' => $facts['draft_id'], 'revision_for_bid_id' => $facts['revision_bid_id'] ?? null,
+            'tender_package_id' => $facts['tender_id'],
             'project_id' => $facts['project_id'], 'company_id' => $facts['company_id'], 'registration_id' => $facts['registration_id'],
             'created_by_customer_account_id' => $facts['actor_id'], 'command_id' => $facts['command_id'],
             'content_sha256' => $facts['content_sha256'], 'ciphertext' => $facts['ciphertext'], 'nonce' => $facts['nonce'], 'authentication_tag' => $facts['authentication_tag'], 'created_at' => $at,
         ];
         DB::table('tender_bid_draft_financial_envelopes')->insert($row);
         DB::table('tender_package_audits')->insert([
-            'id' => (string) Str::uuid(), 'action' => 'tender.bid.financial-envelope-upload', 'actor_customer_account_id' => $facts['actor_id'],
+            'id' => (string) Str::uuid(), 'action' => $transition, 'actor_customer_account_id' => $facts['actor_id'],
             'company_id' => $facts['company_id'], 'project_id' => $facts['project_id'], 'tender_package_id' => $facts['tender_id'],
-            'metadata' => json_encode(['draftId' => $facts['draft_id'], 'financialEnvelopeId' => $row['id']], JSON_THROW_ON_ERROR),
+            'metadata' => json_encode(['draftId' => $facts['draft_id'], 'financialEnvelopeId' => $row['id'], 'revisionForBidId' => $facts['revision_bid_id'] ?? null], JSON_THROW_ON_ERROR),
             'occurred_at' => $at, 'created_at' => $at,
         ]);
         $eventId = (string) Str::uuid();
@@ -161,7 +234,7 @@ final class EloquentTenderSealedBidRepository implements TenderSealedBidReposito
                 'occurredAt' => $at->toISOString(), 'recordedAt' => $at->toISOString(),
                 'attribution' => ['actorId' => $facts['actor_id'], 'organisationId' => $facts['company_id'], 'roleReference' => 'contractor-estimator'],
                 'correlationId' => (string) Str::uuid(), 'causationId' => $facts['command_id'],
-                'payload' => ['kind' => 'workflow-transition', 'transition' => 'tender.bid.financial-envelope-upload', 'result' => ['recordType' => 'tender.bid-draft', 'recordId' => $facts['draft_id'], 'businessVersion' => 1]],
+                'payload' => ['kind' => 'workflow-transition', 'transition' => $transition, 'result' => ['recordType' => 'tender.bid-draft', 'recordId' => $facts['draft_id'], 'businessVersion' => 1]],
             ], JSON_THROW_ON_ERROR),
             'occurred_at' => $at, 'created_at' => $at,
         ]);

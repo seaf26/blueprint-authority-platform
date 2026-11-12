@@ -49,6 +49,7 @@ final class ReviseContractSiteHandoverController extends Controller
             'denied' => $this->error('FORBIDDEN', 'Current Resident Engineer handover authority is required.', 403),
             'inaccessible' => $this->error('HANDOVER_NOT_FOUND', 'The active handover was not found.', 404),
             'contract-inactive' => $this->error('HANDOVER_PRECONDITION_FAILED', 'An active contract is required.', 422),
+            'accepted-loa-unavailable' => $this->error('ACCEPTED_LOA_UNAVAILABLE', 'The exact accepted LOA reference is unavailable.', 422),
             'stale-contract' => $this->error('CONTRACT_VERSION_CONFLICT', 'The contract has changed. Refresh it and retry.', 409),
             'stale-handover' => $this->error('HANDOVER_VERSION_CONFLICT', 'The handover has changed. Refresh it and retry.', 409),
             'retry-conflict' => $this->error('IDEMPOTENCY_CONFLICT', 'The Idempotency-Key was already used for different input.', 409),

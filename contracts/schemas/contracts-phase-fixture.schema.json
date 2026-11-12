@@ -336,7 +336,8 @@
             "ref",
             "scope",
             "sourceEvidence",
-            "activities"
+            "activities",
+            "runtimeCompatibility"
           ],
           "properties": {
             "contractRef": {
@@ -382,6 +383,69 @@
             },
             "sourceEvidence": {
               "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
+            },
+            "runtimeCompatibility": {
+              "type": "object",
+              "required": [
+                "legacyApproval",
+                "submitAction",
+                "reviewAction",
+                "sourcePreview"
+              ],
+              "properties": {
+                "legacyApproval": {
+                  "type": "object",
+                  "required": [
+                    "action",
+                    "mapsToReviewDecision"
+                  ],
+                  "properties": {
+                    "action": {
+                      "const": "programme.approve"
+                    },
+                    "mapsToReviewDecision": {
+                      "const": "approve"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "submitAction": {
+                  "const": "programme.submit"
+                },
+                "reviewAction": {
+                  "const": "programme.review"
+                },
+                "sourcePreview": {
+                  "type": "object",
+                  "required": [
+                    "contractId",
+                    "programmeId",
+                    "businessVersion",
+                    "fileVersionId",
+                    "privateNoStore"
+                  ],
+                  "properties": {
+                    "contractId": {
+                      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                    },
+                    "programmeId": {
+                      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                    },
+                    "businessVersion": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "fileVersionId": {
+                      "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                    },
+                    "privateNoStore": {
+                      "const": true
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
             },
             "activities": {
               "type": "array",

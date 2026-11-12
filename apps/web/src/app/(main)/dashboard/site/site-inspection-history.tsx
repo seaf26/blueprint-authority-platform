@@ -7,23 +7,35 @@ import { useSearchParams } from "next/navigation";
 
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDateTime } from "@/lib/i18n/project-date";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function localizedState(state: string, locale: DashboardLocale) {
+  const labels = dashboardMessages[locale].siteInspection.states as Record<string, string>;
+  return Object.hasOwn(labels, state) ? labels[state] : state;
+}
+
 type Inspection = {
   ref: { recordId: string; businessVersion: number };
+  inspectionNumber: number | null;
   activity: string;
   locationGrid: string;
   discipline: string;
   state: string;
   submittedAt: string;
   dueAt: string | null;
+  originalDueAt: string | null;
+  adjustedDueAt: string | null;
+  coordinationInstructions?: { decisionType: string; instruction: string; sequencePosition: number | null; recordedAt: string }[];
 };
 
-export function SiteInspectionHistory({ locale }: { locale: DashboardLocale }) {
+export function SiteInspectionHistory({ locale, timeZone }: { locale: DashboardLocale; timeZone: string }) {
   const search = useSearchParams();
   const contractId = search.get("contractId");
   const projectId = search.get("projectId");
   const copy = dashboardMessages[locale].siteInspectionHistory;
+  const coordinationTypeLabels = copy.coordinationTypes as Record<string, string>;
+  const disciplineLabels = dashboardMessages[locale].siteContractorDrawings.disciplines;
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "hidden">("loading");
   const [items, setItems] = useState<Inspection[]>([]);
   const load = useCallback(async () => {
@@ -63,22 +75,42 @@ export function SiteInspectionHistory({ locale }: { locale: DashboardLocale }) {
         {state === "ready"
           ? items.map((item) => (
               <article className="rounded-md border p-3" key={item.ref.recordId}>
-                <p className="font-medium">{item.activity}</p>
+                <p className="font-medium"><bdi dir="auto">{item.activity}</bdi></p>
+                {item.inspectionNumber !== null ? (
+                  <p className="text-muted-foreground text-sm">
+                    {copy.inspectionNumber} <bdi dir="ltr">{new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(item.inspectionNumber)}</bdi>
+                  </p>
+                ) : null}
                 <p className="text-muted-foreground text-sm">
-                  {item.state} · {item.discipline} · {item.locationGrid}
+                  <bdi dir="auto">{localizedState(item.state, locale)}</bdi> ·{" "}
+                  <bdi dir="auto">{disciplineLabels[item.discipline as keyof typeof disciplineLabels] ?? item.discipline}</bdi> ·{" "}
+                  <bdi dir="auto">{item.locationGrid}</bdi>
                 </p>
                 <p className="text-muted-foreground text-sm">
                   {copy.submitted}{" "}
-                  {new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  }).format(new Date(item.submittedAt))}
+                  {formatProjectDateTime(item.submittedAt, locale, timeZone)}
                 </p>
                 <p className="text-muted-foreground text-sm">
-                  {item.dueAt
-                    ? `${copy.due} ${new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.dueAt))}`
+                  {item.adjustedDueAt
+                    ? `${copy.adjustedDue} ${formatProjectDateTime(item.adjustedDueAt, locale, timeZone)}`
                     : copy.noDeadline}
                 </p>
+                {item.originalDueAt && item.adjustedDueAt && item.originalDueAt !== item.adjustedDueAt ? (
+                  <p className="text-muted-foreground text-sm">
+                    {copy.originalDue}{" "}
+                    {formatProjectDateTime(item.originalDueAt, locale, timeZone)}
+                  </p>
+                ) : null}
+                {item.coordinationInstructions?.map((decision, index) => (
+                  <div className="mt-3 rounded-md border-s-2 border-primary bg-muted/40 p-3 text-sm" key={`${decision.recordedAt}-${index}`}>
+                    <p className="font-medium">{copy.coordinationTitle}</p>
+                    <p className="text-muted-foreground">{coordinationTypeLabels[decision.decisionType] ?? decision.decisionType}
+                      {decision.sequencePosition ? ` · ${copy.sequencePosition} ${new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(decision.sequencePosition)}` : ""}
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap"><bdi dir="auto">{decision.instruction}</bdi></p>
+                    <p className="mt-1 text-xs text-muted-foreground">{copy.recorded} {formatProjectDateTime(decision.recordedAt, locale, timeZone)}</p>
+                  </div>
+                ))}
                 {projectId ? (
                   <Link
                     className="text-primary text-sm underline underline-offset-4"

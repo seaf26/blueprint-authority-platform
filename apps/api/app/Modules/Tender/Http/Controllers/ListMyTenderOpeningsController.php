@@ -23,17 +23,22 @@ final class ListMyTenderOpeningsController extends Controller
             return $this->error('FORBIDDEN', 'A current Owner account is required.', 403);
         }
 
-        return response()->json([
+        return $this->privateResponse(response()->json([
             'data' => $result['data'],
             'meta' => ['correlation_id' => (string) Str::uuid(), 'data_as_of' => now()->toIso8601String()],
-        ]);
+        ]));
+    }
+
+    private function privateResponse(JsonResponse $response): JsonResponse
+    {
+        return $response->header('Cache-Control', 'private, no-store');
     }
 
     private function error(string $code, string $message, int $status): JsonResponse
     {
-        return response()->json([
+        return $this->privateResponse(response()->json([
             'error' => ['code' => $code, 'message' => $message, 'retryable' => false],
             'meta' => ['correlation_id' => (string) Str::uuid(), 'data_as_of' => now()->toIso8601String()],
-        ], $status);
+        ], $status));
     }
 }

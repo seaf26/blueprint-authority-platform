@@ -33,7 +33,11 @@ final class SubmitSiteInspectionController extends Controller
         sort($provided);
         $expected = self::KEYS;
         sort($expected);
-        $acceptedKeys = [$expected, [...$expected, 'ncrRef'], [...$expected, 'rfiAnswerRef'], [...$expected, 'ncrRef', 'rfiAnswerRef']];
+        $acceptedKeys = [];
+        foreach ([[], ['ncrRef'], ['rfiAnswerRef'], ['ncrRef', 'rfiAnswerRef']] as $sourceRefs) {
+            $acceptedKeys[] = [...$expected, ...$sourceRefs];
+            $acceptedKeys[] = [...$expected, ...$sourceRefs, 'inspectionWindow'];
+        }
         foreach ($acceptedKeys as &$keys) {
             sort($keys);
         }
@@ -55,6 +59,9 @@ final class SubmitSiteInspectionController extends Controller
             'activity' => ['required', 'string', 'max:255'],
             'discipline' => ['required', 'in:Architectural,Structural,Mechanical,Electrical,Plumbing'],
             'inspectionType' => ['required', 'in:standard,complex'],
+            'inspectionWindow' => ['sometimes', 'required', 'array:startDate,endDate'],
+            'inspectionWindow.startDate' => ['required_with:inspectionWindow', 'date_format:Y-m-d'],
+            'inspectionWindow.endDate' => ['required_with:inspectionWindow', 'date_format:Y-m-d', 'after_or_equal:inspectionWindow.startDate'],
             'drawingRef' => ['required', 'array:recordType,recordId,businessVersion'],
             'drawingRef.recordType' => ['required', 'in:shop-drawing'],
             'drawingRef.recordId' => ['required', 'uuid'],
@@ -96,6 +103,8 @@ final class SubmitSiteInspectionController extends Controller
             'activity' => $input['activity'],
             'discipline' => $input['discipline'],
             'inspection_type' => $input['inspectionType'],
+            'inspection_window_start_date' => $input['inspectionWindow']['startDate'] ?? null,
+            'inspection_window_end_date' => $input['inspectionWindow']['endDate'] ?? null,
             'drawing_id' => $input['drawingRef']['recordId'],
             'drawing_business_version' => (int) $input['drawingRef']['businessVersion'],
             'ncr_id' => $input['ncrRef']['recordId'] ?? null,

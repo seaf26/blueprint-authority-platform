@@ -34,7 +34,13 @@ final readonly class AmendTenderEvaluationCriteria
             return ['status' => 'invalid-configuration'];
         }
 
-        return DB::transaction(function () use ($actor, $tenderId, $input, $criteria): array {
+        return DB::transaction(function () use ($user, $actor, $tenderId, $input, $criteria): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
+                return ['status' => 'denied'];
+            }
+            $actor = $currentActor;
+
             $package = $this->evaluations->packageForUpdate($tenderId);
             if ($package === null || $package['state'] !== 'published' || $package['owner_company_id'] !== $actor->company_id) {
                 return ['status' => 'inaccessible'];
@@ -58,21 +64,13 @@ final readonly class AmendTenderEvaluationCriteria
             if (! (bool) $current['amendment_allowed']) {
                 return ['status' => 'amendment-disabled'];
             }
-            if ((int) $current['business_version'] !== $input['expected_configuration_version']) {
-                return ['status' => 'stale'];
-            }
             $addendum = DB::table('tender_addenda')->where('tender_package_id', $tenderId)
                 ->where('number', $input['addendum_number'])->where('business_version', $input['addendum_version'])
                 ->lockForUpdate()->first(['id', 'business_version']);
-            if ($addendum === null || (int) $current['package_business_version'] !== (int) $package['business_version']) {
+            if ($addendum === null) {
                 return ['status' => 'addendum-required'];
             }
 
-            $committee = $this->authorizedMembers($current['committee_account_ids'], 'tender.evaluation.score', $scope, ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member', 'design-project-director']);
-            $approvers = $this->authorizedMembers($current['approval_account_ids'], 'tender.award.approve', $scope, null);
-            if ($committee === null || $approvers === null) {
-                return ['status' => 'configuration-authority-stale'];
-            }
             $fingerprint = hash('sha256', json_encode([
                 'tender_id' => $tenderId, 'actor_id' => $actor->id,
                 'expected_configuration_version' => $input['expected_configuration_version'], 'package_version' => $input['package_version'],
@@ -84,7 +82,16 @@ final readonly class AmendTenderEvaluationCriteria
                     ? ['status' => 'replayed', 'data' => ['id' => $prior['id'], 'version' => (int) $prior['business_version'], 'package_version' => (int) $prior['package_business_version'], 'criteria_addendum_id' => $prior['criteria_addendum_id']]]
                     : ['status' => 'retry-conflict'];
             }
+            if ((int) $current['business_version'] !== $input['expected_configuration_version']
+                || (int) $current['package_business_version'] !== (int) $package['business_version']) {
+                return ['status' => 'stale'];
+            }
 
+            $committee = $this->authorizedMembers($current['committee_account_ids'], 'tender.evaluation.score', $scope, ['owner-technical-evaluator', 'owner-tender-committee-chair', 'owner-tender-committee-member', 'design-project-director']);
+            $approvers = $this->authorizedMembers($current['approval_account_ids'], 'tender.award.approve', $scope, null);
+            if ($committee === null || $approvers === null) {
+                return ['status' => 'configuration-authority-stale'];
+            }
             $audience = DB::table('tender_registrations')->where('tender_package_id', $tenderId)->where('state', 'registered')->orderBy('company_id')->pluck('company_id')->all();
 
             return ['status' => 'amended', 'data' => $this->evaluations->appendConfiguration([
@@ -108,19 +115,23 @@ final readonly class AmendTenderEvaluationCriteria
             return null;
         }
         $ids = [];
+        $totalWeight = 0.0;
         foreach ($criteria as $criterion) {
-            if (! is_string($criterion['criterion_id'] ?? null) || trim($criterion['criterion_id']) === '' || in_array($criterion['criterion_id'], $ids, true)
+            if (array_diff(array_keys($criterion), ['criterion_id', 'category', 'label', 'label_ar', 'weight', 'minimum_score', 'maximum_score', 'evidence_required']) !== []
+                || ! is_string($criterion['criterion_id'] ?? null) || trim($criterion['criterion_id']) === '' || in_array($criterion['criterion_id'], $ids, true)
                 || ($criterion['category'] ?? null) !== 'technical'
                 || ! is_string($criterion['label'] ?? null) || trim($criterion['label']) === ''
+                || (isset($criterion['label_ar']) && (! is_string($criterion['label_ar']) || trim($criterion['label_ar']) === ''))
                 || ! is_numeric($criterion['weight'] ?? null) || (float) $criterion['weight'] < 0 || (float) $criterion['weight'] > 100
                 || ! is_numeric($criterion['minimum_score'] ?? null) || ! is_numeric($criterion['maximum_score'] ?? null)
                 || (float) $criterion['minimum_score'] >= (float) $criterion['maximum_score'] || ! is_bool($criterion['evidence_required'] ?? null)) {
                 return null;
             }
             $ids[] = $criterion['criterion_id'];
+            $totalWeight += (float) $criterion['weight'];
         }
 
-        return $criteria;
+        return $totalWeight > 0 ? $criteria : null;
     }
 
     /**

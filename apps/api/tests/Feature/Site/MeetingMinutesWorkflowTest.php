@@ -8,11 +8,14 @@ use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
+use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Site\Services\CompleteSiteMeetingAction;
+use App\Modules\Site\Services\RecordSiteNotification;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -26,7 +29,7 @@ use Tests\TestCase;
 
 final class MeetingMinutesWorkflowTest extends TestCase
 {
-    use DatabaseMigrations;
+    use RefreshDatabase;
     use SeedsCompanyOperationalSubscription;
 
     private const OWNER_COMPANY = '55000000-0000-0000-0000-000000000011';
@@ -163,7 +166,7 @@ final class MeetingMinutesWorkflowTest extends TestCase
 
     public function test_resident_engineer_issues_immutable_minutes_with_open_action_audit_and_outbox(): void
     {
-        [$minutesId, $actionId, $response] = $this->issueMinutes();
+        [$minutesId, $actionId, $response, $command] = $this->issueMinutes();
 
         $response
             ->assertJsonPath('data.ref.recordId', $minutesId)
@@ -180,8 +183,47 @@ final class MeetingMinutesWorkflowTest extends TestCase
         $this->assertDatabaseHas('site_meeting_actions', ['id' => $actionId, 'meeting_minutes_id' => $minutesId]);
         self::assertSame(1, DB::table('site_audits')->where('record_id', $minutesId)->where('action', 'site.meeting.issue')->count());
         self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $minutesId)->where('aggregate_type', 'site.meeting-minutes')->count());
+        $this->postJson('/api/v1/site/meeting-minutes', $command, ['Idempotency-Key' => $command['commandId']])
+            ->assertOk()
+            ->assertJsonPath('data.outcome', 'historical-result')
+            ->assertJsonPath('data.ref.recordId', $minutesId);
+        self::assertSame(1, DB::table('site_meeting_minutes')->where('id', $minutesId)->count());
+        self::assertSame(1, DB::table('site_meeting_actions')->where('meeting_minutes_id', $minutesId)->count());
+        self::assertSame(1, DB::table('site_meeting_commands')->where('command_id', $command['commandId'])->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $minutesId)->where('action', 'site.meeting.issue')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $minutesId)->where('aggregate_type', 'site.meeting-minutes')->count());
+        $this->mock(CustomerAccountLoginIdentityRepository::class)
+            ->shouldReceive('findCustomerAccountIdForUser')
+            ->times(3)
+            ->with((int) $this->engineer->getAuthIdentifier())
+            ->andReturn(self::RE_ACCOUNT, self::RE_ACCOUNT, null);
+        $this->postJson('/api/v1/site/meeting-minutes', $command, ['Idempotency-Key' => $command['commandId']])->assertForbidden();
+        self::assertSame(1, DB::table('site_meeting_minutes')->where('id', $minutesId)->count());
+        self::assertSame(1, DB::table('site_meeting_commands')->where('command_id', $command['commandId'])->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $minutesId)->where('action', 'site.meeting.issue')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $minutesId)->where('aggregate_type', 'site.meeting-minutes')->count());
         $this->expectException(QueryException::class);
         DB::table('site_meeting_minutes')->where('id', $minutesId)->update(['agenda' => 'Changed after issue']);
+    }
+
+    public function test_notification_preferences_are_not_mutated_after_the_login_mapping_is_removed(): void
+    {
+        $this->mock(CustomerAccountLoginIdentityRepository::class)
+            ->shouldReceive('findCustomerAccountIdForUser')
+            ->times(6)
+            ->with((int) $this->engineer->getAuthIdentifier())
+            ->andReturn(self::RE_ACCOUNT, null, self::RE_ACCOUNT, null, self::RE_ACCOUNT, null);
+
+        $notifications = app(\App\Modules\Site\Services\ListSiteNotifications::class);
+        $preferenceResult = $notifications->updatePreferences($this->engineer, self::CONTRACT, ['approved']);
+        $readOneResult = $notifications->markRead($this->engineer, self::CONTRACT, '81000000-0000-0000-0000-000000000099');
+        $readAllResult = $notifications->markAllRead($this->engineer, self::CONTRACT);
+
+        self::assertSame('inaccessible', $preferenceResult['status']);
+        self::assertSame('inaccessible', $readOneResult['status']);
+        self::assertSame('inaccessible', $readAllResult['status']);
+        self::assertSame(0, DB::table('site_notification_preferences')->where('customer_account_id', self::RE_ACCOUNT)->count());
+        self::assertSame(0, DB::table('site_notifications')->where('recipient_customer_account_id', self::RE_ACCOUNT)->whereNotNull('read_at')->count());
     }
 
     public function test_daily_report_command_center_list_is_scoped_to_authorized_issued_contract_reports(): void
@@ -302,6 +344,27 @@ final class MeetingMinutesWorkflowTest extends TestCase
     public function test_assigned_action_owner_completes_once_with_owned_exact_evidence_and_server_time(): void
     {
         [$minutesId, $actionId] = $this->issueMinutes();
+        $notifications = app(\App\Modules\Site\Services\ListSiteNotifications::class);
+        $assignedInbox = $notifications->list($this->contractorUser, self::CONTRACT);
+        self::assertSame('ready', $assignedInbox['status']);
+        self::assertCount(1, array_filter($assignedInbox['items'], static fn (array $item): bool => $item['category'] === 'assigned'));
+        $assignedNotification = DB::table('site_notifications')->where('recipient_customer_account_id', self::CONTRACTOR_ACCOUNT)
+            ->where('category', 'assigned')->first();
+        self::assertNotNull($assignedNotification);
+        self::assertSame('site-meeting-action', $assignedNotification->source_record_type);
+        self::assertSame($actionId, $assignedNotification->source_record_id);
+        self::assertSame(1, (int) $assignedNotification->source_business_version);
+        DB::table('site_notifications')->where('id', $assignedNotification->id)
+            ->update(['recipient_customer_account_id' => self::RE_ACCOUNT]);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000011')
+            ->update(['permission_ids' => ['site.meeting.issue', 'site.meeting.read', 'site.meeting.action.complete']]);
+        $wrongRecipientInbox = $notifications->list($this->engineer, self::CONTRACT);
+        self::assertSame('ready', $wrongRecipientInbox['status']);
+        self::assertCount(0, array_filter($wrongRecipientInbox['items'], static fn (array $item): bool => $item['category'] === 'assigned'));
+        DB::table('site_notifications')->where('id', $assignedNotification->id)
+            ->update(['recipient_customer_account_id' => self::CONTRACTOR_ACCOUNT]);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000011')
+            ->update(['permission_ids' => ['site.meeting.issue', 'site.meeting.read']]);
         $this->fakePrivateEvidenceStore();
         Passport::actingAs($this->contractorUser);
         $upload = $this->post('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/evidence', [
@@ -336,6 +399,19 @@ final class MeetingMinutesWorkflowTest extends TestCase
         $this->postJson('/api/v1/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/commands:complete', $payload, ['Idempotency-Key' => $commandId])
             ->assertOk()
             ->assertJsonPath('data.outcome', 'historical-result');
+        $assignedInboxAfterCompletion = $notifications->list($this->contractorUser, self::CONTRACT);
+        self::assertSame('ready', $assignedInboxAfterCompletion['status']);
+        self::assertCount(0, array_filter($assignedInboxAfterCompletion['items'], static fn (array $item): bool => $item['category'] === 'assigned'));
+        $completionCount = DB::table('site_meeting_action_completions')->where('action_id', $actionId)->count();
+        $auditCount = DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.complete')->count();
+        $outboxCount = DB::table('outbox_messages')->where('aggregate_id', $actionId)->where('aggregate_type', 'site.meeting-action')->count();
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000012')
+            ->update(['permission_ids' => ['site.meeting.issue', 'site.meeting.read']]);
+        $this->postJson('/api/v1/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/commands:complete', $payload, ['Idempotency-Key' => $commandId])
+            ->assertForbidden();
+        self::assertSame($completionCount, DB::table('site_meeting_action_completions')->where('action_id', $actionId)->count());
+        self::assertSame($auditCount, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.complete')->count());
+        self::assertSame($outboxCount, DB::table('outbox_messages')->where('aggregate_id', $actionId)->where('aggregate_type', 'site.meeting-action')->count());
         $this->getJson('/api/v1/site/meeting-minutes/'.$minutesId)
             ->assertOk()
             ->assertJsonPath('data.item.actions.0.state', 'completed')
@@ -343,11 +419,108 @@ final class MeetingMinutesWorkflowTest extends TestCase
             ->assertJsonMissingPath('data.item.actions.0.objectVersionId');
         self::assertSame(1, DB::table('site_meeting_action_completions')->where('action_id', $actionId)->count());
         self::assertSame(1, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.complete')->count());
-        self::assertSame(1, DB::table('site_notifications')->where('category', 'approved')->where('required_permission_id', 'site.meeting.issue')->count());
-        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $actionId)->where('aggregate_type', 'site.meeting-action')->count());
-        $event = json_decode((string) DB::table('outbox_messages')->where('aggregate_id', $actionId)->value('payload'), true, 512, JSON_THROW_ON_ERROR);
+        $notification = DB::table('site_notifications')->where('category', 'approved')->where('required_permission_id', 'site.meeting.read')->first();
+        self::assertNotNull($notification);
+        self::assertSame(self::RE_ACCOUNT, $notification->recipient_customer_account_id);
+        self::assertSame('site-meeting-action', $notification->source_record_type);
+        self::assertSame($actionId, $notification->source_record_id);
+        self::assertSame(1, (int) $notification->source_business_version);
+        $completionInbox = $notifications->list($this->engineer, self::CONTRACT);
+        self::assertSame('ready', $completionInbox['status']);
+        self::assertCount(1, array_filter($completionInbox['items'], static fn (array $item): bool => $item['category'] === 'approved'));
+
+        $workflow = DB::table('outbox_messages')->where('event_type', 'workflow.transition.committed')->where('aggregate_id', $actionId)->where('aggregate_type', 'site.meeting-action')->first();
+        $notificationIntent = DB::table('outbox_messages')->where('event_type', 'communications.in-app.requested')->where('aggregate_id', $actionId)->where('aggregate_type', 'site.meeting-action')->first();
+        self::assertNotNull($workflow);
+        self::assertNotNull($notificationIntent);
+        $event = json_decode((string) $workflow->payload, true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('contractor-site-manager', $event['attribution']['roleReference']);
         self::assertSame([$fileVersionId], array_column($event['payload']['evidenceRefs'], 'fileVersionId'));
+        $intentPayload = json_decode((string) $notificationIntent->payload, true, 512, JSON_THROW_ON_ERROR);
+        $intent = $intentPayload['in_app_notification'];
+        $intentKeys = array_keys($intent);
+        sort($intentKeys);
+        self::assertSame(['category', 'contract_business_version', 'contract_id', 'discipline', 'meeting_minutes', 'project_id', 'recipient_account_id', 'record_state', 'required_permission_id', 'requires_execution_appointment', 'source', 'source_event_key', 'system_notice_code', 'target_path', 'title'], $intentKeys);
+        self::assertSame('meeting-action-completed', $intent['system_notice_code']);
+        self::assertSame($workflow->event_id, $intent['source_event_key']);
+        self::assertSame(self::RE_ACCOUNT, $intent['recipient_account_id']);
+        self::assertSame(self::PROJECT, $intent['project_id']);
+        self::assertSame(self::CONTRACT, $intent['contract_id']);
+        self::assertSame(1, $intent['contract_business_version']);
+        self::assertSame('site-meeting-action', $intent['source']['record_type']);
+        self::assertSame($actionId, $intent['source']['record_id']);
+        self::assertSame(1, $intent['source']['business_version']);
+        self::assertSame($minutesId, $intent['meeting_minutes']['record_id']);
+        self::assertSame(1, $intent['meeting_minutes']['business_version']);
+        self::assertSame('approved', $intent['category']);
+        self::assertSame('A meeting action was completed.', $intent['title']);
+        self::assertSame($notification->target_path, $intent['target_path']);
+        self::assertSame('site.meeting.read', $intent['required_permission_id']);
+        self::assertFalse($intent['requires_execution_appointment']);
+        self::assertNull($intent['discipline']);
+        self::assertSame('completed', $intent['record_state']);
+        self::assertSame(2, DB::table('outbox_messages')->where('aggregate_id', $actionId)->where('aggregate_type', 'site.meeting-action')->count());
+        self::assertSame(hash('sha256', implode('|', [$workflow->event_id, self::RE_ACCOUNT])), $notification->dedupe_key);
+
+        $misdirectedIntent = $intentPayload;
+        $misdirectedIntent['in_app_notification']['recipient_account_id'] = self::CONTRACTOR_ACCOUNT;
+        $misdirectedEventId = (string) \Illuminate\Support\Str::uuid();
+        app(\App\Modules\Site\Services\MaterializeInAppNotification::class)->consume(new \App\Modules\Foundation\Events\WorkflowOutboxMessagePublished(
+            $misdirectedEventId,
+            (string) $notificationIntent->event_type,
+            (int) $notificationIntent->schema_version,
+            (string) $notificationIntent->aggregate_type,
+            (string) $notificationIntent->aggregate_id,
+            $notificationIntent->scope_company_id,
+            $notificationIntent->scope_project_id,
+            $misdirectedIntent,
+            now()->toISOString(),
+            0,
+        ));
+        self::assertDatabaseHas('in_app_notification_delivery_attempts', [
+            'event_id' => $misdirectedEventId,
+            'recipient_customer_account_id' => self::CONTRACTOR_ACCOUNT,
+            'outcome' => 'suppressed',
+            'failure_code' => 'current-authority-unavailable',
+        ]);
+        self::assertSame(0, DB::table('site_notifications')->where('recipient_customer_account_id', self::CONTRACTOR_ACCOUNT)
+            ->where('source_record_id', $actionId)->where('system_notice_code', 'meeting-action-completed')->count());
+
+        app(\App\Modules\Site\Services\MaterializeInAppNotification::class)->consume(new \App\Modules\Foundation\Events\WorkflowOutboxMessagePublished(
+            (string) $notificationIntent->event_id,
+            (string) $notificationIntent->event_type,
+            (int) $notificationIntent->schema_version,
+            (string) $notificationIntent->aggregate_type,
+            (string) $notificationIntent->aggregate_id,
+            $notificationIntent->scope_company_id,
+            $notificationIntent->scope_project_id,
+            $intentPayload,
+            \Illuminate\Support\Carbon::parse($notificationIntent->occurred_at)->toISOString(),
+            0,
+        ));
+        self::assertDatabaseHas('in_app_notification_delivery_attempts', [
+            'event_id' => $notificationIntent->event_id,
+            'recipient_customer_account_id' => self::RE_ACCOUNT,
+            'outcome' => 'materialized',
+            'failure_code' => null,
+        ]);
+        self::assertSame(1, DB::table('site_notifications')->where('recipient_customer_account_id', self::RE_ACCOUNT)
+            ->where('source_record_id', $actionId)->where('system_notice_code', 'meeting-action-completed')->count());
+
+        $actionTitle = DB::table('site_meeting_actions')->where('id', $actionId)->value('title');
+        $meetingAgenda = DB::table('site_meeting_minutes')->where('id', $minutesId)->value('agenda');
+        self::assertIsString($actionTitle);
+        self::assertIsString($meetingAgenda);
+        self::assertStringNotContainsString($actionTitle, json_encode($intentPayload, JSON_THROW_ON_ERROR));
+        self::assertStringNotContainsString($meetingAgenda, json_encode($intentPayload, JSON_THROW_ON_ERROR));
+        self::assertStringNotContainsString($fileVersionId, json_encode($intentPayload, JSON_THROW_ON_ERROR));
+
+        app(RecordSiteNotification::class)->record(
+            $intent['source_event_key'], $intent['recipient_account_id'], $intent['project_id'], $intent['contract_id'],
+            $intent['category'], $intent['title'], $intent['target_path'], $intent['required_permission_id'],
+            $intent['requires_execution_appointment'], $intent['discipline'], now(), $intent['source'], $intent['system_notice_code'],
+        );
+        self::assertSame(1, DB::table('site_notifications')->where('recipient_customer_account_id', self::RE_ACCOUNT)->where('source_record_id', $actionId)->count());
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000012')->update(['status' => 'revoked', 'revoked_at' => now()]);
         $this->getJson('/api/v1/site/meeting-minutes/'.$minutesId)->assertNotFound();
     }
@@ -379,7 +552,9 @@ final class MeetingMinutesWorkflowTest extends TestCase
         self::assertSame(1, DB::table('site_meeting_action_completions')->where('action_id', $actionId)->count());
         self::assertSame(1, DB::table('site_meeting_commands')->whereIn('command_id', array_column($inputs, 'command_id'))->count());
         self::assertSame(1, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.complete')->count());
-        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $actionId)->where('aggregate_type', 'site.meeting-action')->count());
+        self::assertSame(2, DB::table('outbox_messages')->where('aggregate_id', $actionId)->where('aggregate_type', 'site.meeting-action')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $actionId)->where('event_type', 'workflow.transition.committed')->count());
+        self::assertSame(1, DB::table('outbox_messages')->where('aggregate_id', $actionId)->where('event_type', 'communications.in-app.requested')->count());
     }
 
     public function test_completed_action_evidence_download_requires_current_scoped_meeting_read_and_exact_version_membership(): void
@@ -400,13 +575,25 @@ final class MeetingMinutesWorkflowTest extends TestCase
         ], ['Idempotency-Key' => '82000000-0000-0000-0000-000000000023'])->assertCreated();
 
         $download = $this->get('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/evidence/'.$fileVersionId);
-        $download->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $download->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('Content-Length', (string) strlen($bytes));
         self::assertStringContainsString('private', (string) $download->headers->get('Cache-Control'));
         self::assertStringContainsString('no-store', (string) $download->headers->get('Cache-Control'));
         self::assertSame($bytes, $download->streamedContent());
         self::assertSame(1, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.evidence.download.started')->count());
         self::assertSame(1, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.evidence.download.completed')->count());
 
+        $foreignCompanyId = '55000000-0000-0000-0000-000000000099';
+        $foreignAccountId = '65000000-0000-0000-0000-000000000099';
+        $foreignUser = User::factory()->create();
+        Company::query()->create(['id' => $foreignCompanyId, 'label' => 'Synthetic Unappointed Contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
+        CustomerAccount::query()->create(['id' => $foreignAccountId, 'company_id' => $foreignCompanyId, 'label' => 'Unappointed Meeting Reader', 'status' => 'active', 'record_version' => 1]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $foreignAccountId, 'user_id' => $foreignUser->id]);
+        Passport::actingAs($foreignUser);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/evidence/'.$fileVersionId)->assertNotFound();
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.evidence.download.started')->count());
+        self::assertSame(1, DB::table('site_audits')->where('record_id', $actionId)->where('action', 'site.meeting.action.evidence.download.completed')->count());
+
+        Passport::actingAs($this->contractorUser);
         $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/evidence/79000000-0000-0000-0000-000000000099')->assertNotFound();
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000012')->update(['status' => 'revoked', 'revoked_at' => now()]);
         $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/evidence/'.$fileVersionId)->assertNotFound();
@@ -525,7 +712,7 @@ final class MeetingMinutesWorkflowTest extends TestCase
         ];
         $response = $this->postJson('/api/v1/site/meeting-minutes', $command, ['Idempotency-Key' => $command['commandId']])->assertCreated();
 
-        return [$minutesId, $actionId, $response];
+        return [$minutesId, $actionId, $response, $command];
     }
 
     /**
@@ -535,6 +722,13 @@ final class MeetingMinutesWorkflowTest extends TestCase
      */
     private function runParallelActionCompletions(int $userId, array $firstInput, array $secondInput, string $actionId): array
     {
+        // Child processes must see the synthetic rows. Mark the schema stale after
+        // committing so the next test still receives a clean database.
+        if (DB::connection()->transactionLevel() > 0) {
+            DB::connection()->commit();
+            RefreshDatabaseState::$migrated = false;
+        }
+
         $connectionName = 'site_meeting_action_race_blocker';
         config(['database.connections.'.$connectionName => DB::connection()->getConfig()]);
         DB::purge($connectionName);

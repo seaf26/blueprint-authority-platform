@@ -12,6 +12,7 @@ Local implementation evidence for the first Contractor Payments flow. The quanti
 - Each line is bounded by the exact accepted quantity minus already submitted claims. MySQL decimal arithmetic and Site source row locking are used. Grade B condition facts remain on the claim and in the response.
 - The command commits claim, lines, retry receipt, audit, and transactional outbox event together. Public results expose exact reference IDs and FileVersion IDs only.
 - The Contractor dashboard lists only current claimable accepted Site quantities, shows Grade B conditions, and sends only exact source IDs, business versions, quantities, and a retry-stable command ID. Its BFF binds the current server session, validates same-origin/CSRF, and sends the idempotency key to the API. The page states that submission does not certify or pay the claim.
+- The Contractor can save, reload, resume, revise, and discard a server-persisted versioned quantity draft per Contract work item. Drafts are scoped to the current Contractor account, retain immutable version history, do not reserve quantity, and do not enter QS/RE/Owner queues. Submission requires the exact saved draft ID/version and matching lines; the API consumes that version atomically with claim creation. EN/AR UI identifies server-saved drafts, warns before leaving with unsaved edits, and requires explicit discard confirmation. API and web regression sources cover these paths; execution remains deferred to the coordinated verification batch.
 - Each claim is restricted to one exact current Contract work item and unit; the dashboard first selects an item, while API source resolution independently enforces that all submitted Site sources match. Mixed-item attempts fail before persistence.
 - Site's Grade A/B decision path locks the current signed Contract work item and checks the sum of prior accepted Site quantities plus the new quantity against that work item's signed quantity. It rejects excess quantity; an approved Contract change is represented by a new current signed version. This user-confirmed cap applies to Site acceptance, while Payments separately prevents a claim from exceeding its exact accepted quantity.
 
@@ -35,3 +36,9 @@ Latest focused evidence:
 - Quantity remains reserved by submitted claims; return/release behavior is intentionally not exposed until the rule is defined.
 - The Site source adapter has a MySQL fixture test; multi-connection race behavior is not independently tested in this slice. Site's signed-total cap uses the current Contract work-item lock and MySQL decimal sum; a dedicated end-to-end grade A/B acceptance test remains a useful additional check.
 - No deployment, merge, push, provider activation or real payment occurred.
+
+## Deferred server-draft regression sources
+
+- `apps/api/tests/Feature/Payments/SubmitIpcClaimTest.php` covers exact saved-draft/version binding, atomic submitted history, and rejection of mismatched or partial references.
+- `apps/web/scripts/payment-claim-quantity.test.mjs` covers server draft save/restore/discard bindings, the save-before-submit gate, unsaved navigation warning, and bilingual labels.
+- These are implementation/source records only. No command was run for this update; task acceptance remains pending the coordinated API/MySQL, web, and browser verification.

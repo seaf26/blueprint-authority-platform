@@ -2,98 +2,1460 @@
   "fixtureId": "FX-GRANT-DISCIPLINE-001",
   "schemaVersion": 1,
   "synthetic": true,
-  "clock": { "now": "2026-10-23T12:00:00+03:00" },
+  "clock": {
+    "now": "2026-10-23T12:00:00+03:00"
+  },
   "projectionGeneration": 1,
   "taxonomy": {
-    "disciplines": ["architectural", "structural", "mep", "low-current", "civil"],
-    "mepChildren": ["hvac", "fire", "elevators", "plumbing", "gas", "bms", "medical-gases"]
+    "disciplines": [
+      "architectural",
+      "structural",
+      "mep",
+      "low-current",
+      "civil"
+    ],
+    "mepChildren": [
+      "hvac",
+      "fire",
+      "elevators",
+      "plumbing",
+      "gas",
+      "bms",
+      "medical-gases"
+    ]
   },
   "companies": [
-    { "id": "00000000-0000-4000-8000-000000000001" },
-    { "id": "00000000-0000-4000-8000-000000000002" },
-    { "id": "00000000-0000-4000-8000-000000000003" },
-    { "id": "00000000-0000-4000-8000-000000000004" }
+    {
+      "id": "00000000-0000-4000-8000-000000000001"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004"
+    }
   ],
   "principals": [
-    { "id": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "status": "active" },
-    { "id": "10000000-0000-4000-8000-000000000002", "companyId": "00000000-0000-4000-8000-000000000004", "status": "active" },
-    { "id": "10000000-0000-4000-8000-000000000003", "companyId": "00000000-0000-4000-8000-000000000003", "status": "active" },
-    { "id": "10000000-0000-4000-8000-000000000004", "companyId": "00000000-0000-4000-8000-000000000001", "status": "active" }
+    {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "companyId": "00000000-0000-4000-8000-000000000002",
+      "status": "active"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000002",
+      "companyId": "00000000-0000-4000-8000-000000000004",
+      "status": "active"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000003",
+      "companyId": "00000000-0000-4000-8000-000000000003",
+      "status": "active"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000004",
+      "companyId": "00000000-0000-4000-8000-000000000001",
+      "status": "active"
+    }
   ],
   "roles": [
-    { "id": "consultant-discipline-engineer", "roleFamily": "Consultant", "permissionIds": ["design.workspace.read", "project.read"] },
-    { "id": "owner-technical-reviewer", "roleFamily": "Owner", "permissionIds": ["design.workspace.read", "project.read"] }
+    {
+      "id": "consultant-discipline-engineer",
+      "roleFamily": "Consultant",
+      "permissionIds": [
+        "design.workspace.read",
+        "project.read"
+      ]
+    },
+    {
+      "id": "owner-technical-reviewer",
+      "roleFamily": "Owner",
+      "permissionIds": [
+        "design.workspace.read",
+        "project.read"
+      ]
+    }
   ],
   "projects": [
-    { "id": "20000000-0000-4000-8000-000000000001", "ownerCompanyId": "00000000-0000-4000-8000-000000000001", "label": "Synthetic Owner Project", "recordVersion": 3 },
-    { "id": "20000000-0000-4000-8000-000000000002", "ownerCompanyId": "00000000-0000-4000-8000-000000000003", "label": "Synthetic Rival Project", "recordVersion": 1 },
-    { "id": "20000000-0000-4000-8000-000000000003", "ownerCompanyId": "00000000-0000-4000-8000-000000000001", "label": "Synthetic Second Owner Project", "recordVersion": 1 }
+    {
+      "id": "20000000-0000-4000-8000-000000000001",
+      "ownerCompanyId": "00000000-0000-4000-8000-000000000001",
+      "label": "Synthetic Owner Project",
+      "recordVersion": 3,
+      "settings": {
+        "settingsVersion": 2,
+        "timezone": "Africa/Cairo",
+        "currency": "EGP",
+        "uiLocale": null,
+        "country": null
+      }
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000002",
+      "ownerCompanyId": "00000000-0000-4000-8000-000000000003",
+      "label": "Synthetic Rival Project",
+      "recordVersion": 1
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000003",
+      "ownerCompanyId": "00000000-0000-4000-8000-000000000001",
+      "label": "Synthetic Second Owner Project",
+      "recordVersion": 1
+    }
   ],
   "designAppointments": [
-    { "id": "25000000-0000-4000-8000-000000000001", "projectId": "20000000-0000-4000-8000-000000000001", "consultantCompanyId": "00000000-0000-4000-8000-000000000002", "authorisedRoleIds": ["consultant-discipline-engineer"], "status": "effective", "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00" },
-    { "id": "25000000-0000-4000-8000-000000000002", "projectId": "20000000-0000-4000-8000-000000000003", "consultantCompanyId": "00000000-0000-4000-8000-000000000002", "authorisedRoleIds": ["consultant-discipline-engineer"], "status": "effective", "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00" }
+    {
+      "id": "25000000-0000-4000-8000-000000000001",
+      "projectId": "20000000-0000-4000-8000-000000000001",
+      "consultantCompanyId": "00000000-0000-4000-8000-000000000002",
+      "authorisedRoleIds": [
+        "consultant-discipline-engineer"
+      ],
+      "status": "effective",
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-11-01T00:00:00+03:00"
+    },
+    {
+      "id": "25000000-0000-4000-8000-000000000002",
+      "projectId": "20000000-0000-4000-8000-000000000003",
+      "consultantCompanyId": "00000000-0000-4000-8000-000000000002",
+      "authorisedRoleIds": [
+        "consultant-discipline-engineer"
+      ],
+      "status": "effective",
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-11-01T00:00:00+03:00"
+    }
   ],
   "grants": [
-    { "id": "30000000-0000-4000-8000-000000000001", "customerUserId": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read", "project.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "context": { "phase": "Design", "designDisciplines": ["architectural"] }, "restrictions": { "recordStates": ["ALL_RECORD_STATES"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "active" },
-    { "id": "30000000-0000-4000-8000-000000000002", "customerUserId": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read", "project.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "context": { "phase": "Design", "designDisciplines": ["structural"] }, "restrictions": { "recordStates": ["ALL_RECORD_STATES"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "active" },
-    { "id": "30000000-0000-4000-8000-000000000003", "customerUserId": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read", "project.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "context": { "phase": "Design", "designDisciplines": ["mep"] }, "restrictions": { "recordStates": ["ALL_RECORD_STATES"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "active" },
-    { "id": "30000000-0000-4000-8000-000000000004", "customerUserId": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read", "project.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "context": { "phase": "Design", "designDisciplines": ["low-current"] }, "restrictions": { "recordStates": ["ALL_RECORD_STATES"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "active" },
-    { "id": "30000000-0000-4000-8000-000000000005", "customerUserId": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read", "project.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "context": { "phase": "Design", "designDisciplines": ["civil"] }, "restrictions": { "recordStates": ["ALL_RECORD_STATES"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "active" },
-    { "id": "30000000-0000-4000-8000-000000000006", "customerUserId": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "context": { "phase": "Design", "designDisciplines": ["structural"] }, "restrictions": { "recordStates": ["ALL_RECORD_STATES"] }, "effectiveFrom": "2026-09-01T00:00:00+03:00", "effectiveUntil": "2026-10-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "active" },
-    { "id": "30000000-0000-4000-8000-000000000007", "customerUserId": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "context": { "phase": "Design", "designDisciplines": ["mep"] }, "restrictions": { "recordStates": ["ALL_RECORD_STATES"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "revoked", "revokedAt": "2026-10-20T00:00:00+03:00" },
-    { "id": "30000000-0000-4000-8000-000000000008", "customerUserId": "10000000-0000-4000-8000-000000000002", "companyId": "00000000-0000-4000-8000-000000000004", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read", "project.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "context": { "phase": "Design", "designDisciplines": ["civil"] }, "restrictions": { "recordStates": ["ALL_RECORD_STATES"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "active" },
-    { "id": "30000000-0000-4000-8000-000000000009", "customerUserId": "10000000-0000-4000-8000-000000000004", "companyId": "00000000-0000-4000-8000-000000000001", "roleId": "owner-technical-reviewer", "permissionIds": ["design.workspace.read", "project.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "context": { "phase": "Design", "designDisciplines": ["mep"] }, "restrictions": { "recordStates": ["ALL_RECORD_STATES"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000004", "grantVersion": 1, "recordVersion": 1, "status": "active" },
-    { "id": "30000000-0000-4000-8000-000000000010", "customerUserId": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read", "project.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000003" }, "context": { "phase": "Design", "designDisciplines": ["mep"] }, "restrictions": { "recordStates": ["ALL_RECORD_STATES"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "active" }
+    {
+      "id": "30000000-0000-4000-8000-000000000001",
+      "customerUserId": "10000000-0000-4000-8000-000000000001",
+      "companyId": "00000000-0000-4000-8000-000000000002",
+      "roleId": "consultant-discipline-engineer",
+      "permissionIds": [
+        "design.workspace.read",
+        "project.read"
+      ],
+      "scope": {
+        "kind": "project",
+        "projectId": "20000000-0000-4000-8000-000000000001"
+      },
+      "context": {
+        "phase": "Design",
+        "designDisciplines": [
+          "architectural"
+        ]
+      },
+      "restrictions": {
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-11-01T00:00:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+      "grantVersion": 1,
+      "recordVersion": 1,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000002",
+      "customerUserId": "10000000-0000-4000-8000-000000000001",
+      "companyId": "00000000-0000-4000-8000-000000000002",
+      "roleId": "consultant-discipline-engineer",
+      "permissionIds": [
+        "design.workspace.read",
+        "project.read"
+      ],
+      "scope": {
+        "kind": "project",
+        "projectId": "20000000-0000-4000-8000-000000000001"
+      },
+      "context": {
+        "phase": "Design",
+        "designDisciplines": [
+          "structural"
+        ]
+      },
+      "restrictions": {
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-11-01T00:00:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+      "grantVersion": 1,
+      "recordVersion": 1,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000003",
+      "customerUserId": "10000000-0000-4000-8000-000000000001",
+      "companyId": "00000000-0000-4000-8000-000000000002",
+      "roleId": "consultant-discipline-engineer",
+      "permissionIds": [
+        "design.workspace.read",
+        "project.read"
+      ],
+      "scope": {
+        "kind": "project",
+        "projectId": "20000000-0000-4000-8000-000000000001"
+      },
+      "context": {
+        "phase": "Design",
+        "designDisciplines": [
+          "mep"
+        ]
+      },
+      "restrictions": {
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-11-01T00:00:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+      "grantVersion": 1,
+      "recordVersion": 1,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000004",
+      "customerUserId": "10000000-0000-4000-8000-000000000001",
+      "companyId": "00000000-0000-4000-8000-000000000002",
+      "roleId": "consultant-discipline-engineer",
+      "permissionIds": [
+        "design.workspace.read",
+        "project.read"
+      ],
+      "scope": {
+        "kind": "project",
+        "projectId": "20000000-0000-4000-8000-000000000001"
+      },
+      "context": {
+        "phase": "Design",
+        "designDisciplines": [
+          "low-current"
+        ]
+      },
+      "restrictions": {
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-11-01T00:00:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+      "grantVersion": 1,
+      "recordVersion": 1,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000005",
+      "customerUserId": "10000000-0000-4000-8000-000000000001",
+      "companyId": "00000000-0000-4000-8000-000000000002",
+      "roleId": "consultant-discipline-engineer",
+      "permissionIds": [
+        "design.workspace.read",
+        "project.read"
+      ],
+      "scope": {
+        "kind": "project",
+        "projectId": "20000000-0000-4000-8000-000000000001"
+      },
+      "context": {
+        "phase": "Design",
+        "designDisciplines": [
+          "civil"
+        ]
+      },
+      "restrictions": {
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-11-01T00:00:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+      "grantVersion": 1,
+      "recordVersion": 1,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000006",
+      "customerUserId": "10000000-0000-4000-8000-000000000001",
+      "companyId": "00000000-0000-4000-8000-000000000002",
+      "roleId": "consultant-discipline-engineer",
+      "permissionIds": [
+        "design.workspace.read"
+      ],
+      "scope": {
+        "kind": "project",
+        "projectId": "20000000-0000-4000-8000-000000000001"
+      },
+      "context": {
+        "phase": "Design",
+        "designDisciplines": [
+          "structural"
+        ]
+      },
+      "restrictions": {
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-09-01T00:00:00+03:00",
+      "effectiveUntil": "2026-10-01T00:00:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+      "grantVersion": 1,
+      "recordVersion": 1,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000007",
+      "customerUserId": "10000000-0000-4000-8000-000000000001",
+      "companyId": "00000000-0000-4000-8000-000000000002",
+      "roleId": "consultant-discipline-engineer",
+      "permissionIds": [
+        "design.workspace.read"
+      ],
+      "scope": {
+        "kind": "project",
+        "projectId": "20000000-0000-4000-8000-000000000001"
+      },
+      "context": {
+        "phase": "Design",
+        "designDisciplines": [
+          "mep"
+        ]
+      },
+      "restrictions": {
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-11-01T00:00:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+      "grantVersion": 1,
+      "recordVersion": 1,
+      "status": "revoked",
+      "revokedAt": "2026-10-20T00:00:00+03:00"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000008",
+      "customerUserId": "10000000-0000-4000-8000-000000000002",
+      "companyId": "00000000-0000-4000-8000-000000000004",
+      "roleId": "consultant-discipline-engineer",
+      "permissionIds": [
+        "design.workspace.read",
+        "project.read"
+      ],
+      "scope": {
+        "kind": "project",
+        "projectId": "20000000-0000-4000-8000-000000000001"
+      },
+      "context": {
+        "phase": "Design",
+        "designDisciplines": [
+          "civil"
+        ]
+      },
+      "restrictions": {
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-11-01T00:00:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+      "grantVersion": 1,
+      "recordVersion": 1,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000009",
+      "customerUserId": "10000000-0000-4000-8000-000000000004",
+      "companyId": "00000000-0000-4000-8000-000000000001",
+      "roleId": "owner-technical-reviewer",
+      "permissionIds": [
+        "design.workspace.read",
+        "project.read"
+      ],
+      "scope": {
+        "kind": "project",
+        "projectId": "20000000-0000-4000-8000-000000000001"
+      },
+      "context": {
+        "phase": "Design",
+        "designDisciplines": [
+          "mep"
+        ]
+      },
+      "restrictions": {
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-11-01T00:00:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-4000-8000-000000000004",
+      "grantVersion": 1,
+      "recordVersion": 1,
+      "status": "active"
+    },
+    {
+      "id": "30000000-0000-4000-8000-000000000010",
+      "customerUserId": "10000000-0000-4000-8000-000000000001",
+      "companyId": "00000000-0000-4000-8000-000000000002",
+      "roleId": "consultant-discipline-engineer",
+      "permissionIds": [
+        "design.workspace.read",
+        "project.read"
+      ],
+      "scope": {
+        "kind": "project",
+        "projectId": "20000000-0000-4000-8000-000000000003"
+      },
+      "context": {
+        "phase": "Design",
+        "designDisciplines": [
+          "mep"
+        ]
+      },
+      "restrictions": {
+        "recordStates": [
+          "ALL_RECORD_STATES"
+        ]
+      },
+      "effectiveFrom": "2026-10-01T00:00:00+03:00",
+      "effectiveUntil": "2026-11-01T00:00:00+03:00",
+      "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+      "grantVersion": 1,
+      "recordVersion": 1,
+      "status": "active"
+    }
   ],
   "snapshots": [
-    { "id": "SNAP-DESIGN-ALL", "principalId": "10000000-0000-4000-8000-000000000001", "authorityState": "current", "projectionGeneration": 1, "grantIds": ["30000000-0000-4000-8000-000000000001", "30000000-0000-4000-8000-000000000002", "30000000-0000-4000-8000-000000000003", "30000000-0000-4000-8000-000000000004", "30000000-0000-4000-8000-000000000005", "30000000-0000-4000-8000-000000000010"] },
-    { "id": "SNAP-DESIGN-ARCH", "principalId": "10000000-0000-4000-8000-000000000001", "authorityState": "current", "projectionGeneration": 1, "grantIds": ["30000000-0000-4000-8000-000000000001"] },
-    { "id": "SNAP-DESIGN-ABSENT", "principalId": "10000000-0000-4000-8000-000000000001", "authorityState": "current", "projectionGeneration": 1, "grantIds": [] },
-    { "id": "SNAP-DESIGN-EXPIRED", "principalId": "10000000-0000-4000-8000-000000000001", "authorityState": "current", "projectionGeneration": 1, "grantIds": ["30000000-0000-4000-8000-000000000006"] },
-    { "id": "SNAP-DESIGN-REVOKED", "principalId": "10000000-0000-4000-8000-000000000001", "authorityState": "current", "projectionGeneration": 1, "grantIds": ["30000000-0000-4000-8000-000000000007"] },
-    { "id": "SNAP-DESIGN-NO-APPOINTMENT", "principalId": "10000000-0000-4000-8000-000000000002", "authorityState": "current", "projectionGeneration": 1, "grantIds": ["30000000-0000-4000-8000-000000000008"] },
-    { "id": "SNAP-DESIGN-RIVAL", "principalId": "10000000-0000-4000-8000-000000000003", "authorityState": "current", "projectionGeneration": 1, "grantIds": ["30000000-0000-4000-8000-000000000001"] },
-    { "id": "SNAP-DESIGN-OWNER", "principalId": "10000000-0000-4000-8000-000000000004", "authorityState": "current", "projectionGeneration": 1, "grantIds": ["30000000-0000-4000-8000-000000000009"] }
+    {
+      "id": "SNAP-DESIGN-ALL",
+      "principalId": "10000000-0000-4000-8000-000000000001",
+      "authorityState": "current",
+      "projectionGeneration": 1,
+      "grantIds": [
+        "30000000-0000-4000-8000-000000000001",
+        "30000000-0000-4000-8000-000000000002",
+        "30000000-0000-4000-8000-000000000003",
+        "30000000-0000-4000-8000-000000000004",
+        "30000000-0000-4000-8000-000000000005",
+        "30000000-0000-4000-8000-000000000010"
+      ]
+    },
+    {
+      "id": "SNAP-DESIGN-ARCH",
+      "principalId": "10000000-0000-4000-8000-000000000001",
+      "authorityState": "current",
+      "projectionGeneration": 1,
+      "grantIds": [
+        "30000000-0000-4000-8000-000000000001"
+      ]
+    },
+    {
+      "id": "SNAP-DESIGN-ABSENT",
+      "principalId": "10000000-0000-4000-8000-000000000001",
+      "authorityState": "current",
+      "projectionGeneration": 1,
+      "grantIds": []
+    },
+    {
+      "id": "SNAP-DESIGN-EXPIRED",
+      "principalId": "10000000-0000-4000-8000-000000000001",
+      "authorityState": "current",
+      "projectionGeneration": 1,
+      "grantIds": [
+        "30000000-0000-4000-8000-000000000006"
+      ]
+    },
+    {
+      "id": "SNAP-DESIGN-REVOKED",
+      "principalId": "10000000-0000-4000-8000-000000000001",
+      "authorityState": "current",
+      "projectionGeneration": 1,
+      "grantIds": [
+        "30000000-0000-4000-8000-000000000007"
+      ]
+    },
+    {
+      "id": "SNAP-DESIGN-NO-APPOINTMENT",
+      "principalId": "10000000-0000-4000-8000-000000000002",
+      "authorityState": "current",
+      "projectionGeneration": 1,
+      "grantIds": [
+        "30000000-0000-4000-8000-000000000008"
+      ]
+    },
+    {
+      "id": "SNAP-DESIGN-RIVAL",
+      "principalId": "10000000-0000-4000-8000-000000000003",
+      "authorityState": "current",
+      "projectionGeneration": 1,
+      "grantIds": [
+        "30000000-0000-4000-8000-000000000001"
+      ]
+    },
+    {
+      "id": "SNAP-DESIGN-OWNER",
+      "principalId": "10000000-0000-4000-8000-000000000004",
+      "authorityState": "current",
+      "projectionGeneration": 1,
+      "grantIds": [
+        "30000000-0000-4000-8000-000000000009"
+      ]
+    }
   ],
   "scenarios": [
-    { "id": "DESIGN-ARCHITECTURAL-ALLOWED", "authority": { "principalId": "10000000-0000-4000-8000-000000000001", "snapshotId": "SNAP-DESIGN-ALL" }, "request": { "action": "design.workspace.read", "projectId": "20000000-0000-4000-8000-000000000001", "discipline": "architectural", "recordState": "submitted" }, "expected": { "outcome": "allowed" } },
-    { "id": "DESIGN-STRUCTURAL-ALLOWED", "authority": { "principalId": "10000000-0000-4000-8000-000000000001", "snapshotId": "SNAP-DESIGN-ALL" }, "request": { "action": "design.workspace.read", "projectId": "20000000-0000-4000-8000-000000000001", "discipline": "structural", "recordState": "submitted" }, "expected": { "outcome": "allowed" } },
-    { "id": "DESIGN-MEP-ALLOWED", "authority": { "principalId": "10000000-0000-4000-8000-000000000001", "snapshotId": "SNAP-DESIGN-ALL" }, "request": { "action": "design.workspace.read", "projectId": "20000000-0000-4000-8000-000000000001", "discipline": "mep", "recordState": "submitted" }, "expected": { "outcome": "allowed" } },
-    { "id": "DESIGN-LOW-CURRENT-ALLOWED", "authority": { "principalId": "10000000-0000-4000-8000-000000000001", "snapshotId": "SNAP-DESIGN-ALL" }, "request": { "action": "design.workspace.read", "projectId": "20000000-0000-4000-8000-000000000001", "discipline": "low-current", "recordState": "submitted" }, "expected": { "outcome": "allowed" } },
-    { "id": "DESIGN-CIVIL-ALLOWED", "authority": { "principalId": "10000000-0000-4000-8000-000000000001", "snapshotId": "SNAP-DESIGN-ALL" }, "request": { "action": "design.workspace.read", "projectId": "20000000-0000-4000-8000-000000000001", "discipline": "civil", "recordState": "submitted" }, "expected": { "outcome": "allowed" } },
-    { "id": "DESIGN-WRONG-DISCIPLINE-DENIED", "authority": { "principalId": "10000000-0000-4000-8000-000000000001", "snapshotId": "SNAP-DESIGN-ARCH" }, "request": { "action": "design.workspace.read", "projectId": "20000000-0000-4000-8000-000000000001", "discipline": "structural", "recordState": "submitted" }, "expected": { "outcome": "denied" } },
-    { "id": "DESIGN-WRONG-PROJECT-DENIED", "authority": { "principalId": "10000000-0000-4000-8000-000000000001", "snapshotId": "SNAP-DESIGN-ALL" }, "request": { "action": "design.workspace.read", "projectId": "20000000-0000-4000-8000-000000000002", "discipline": "architectural", "recordState": "submitted" }, "expected": { "outcome": "denied" } },
-    { "id": "DESIGN-ABSENT-GRANT-DENIED", "authority": { "principalId": "10000000-0000-4000-8000-000000000001", "snapshotId": "SNAP-DESIGN-ABSENT" }, "request": { "action": "design.workspace.read", "projectId": "20000000-0000-4000-8000-000000000001", "discipline": "architectural", "recordState": "submitted" }, "expected": { "outcome": "denied" } },
-    { "id": "DESIGN-EXPIRED-GRANT-DENIED", "authority": { "principalId": "10000000-0000-4000-8000-000000000001", "snapshotId": "SNAP-DESIGN-EXPIRED" }, "request": { "action": "design.workspace.read", "projectId": "20000000-0000-4000-8000-000000000001", "discipline": "structural", "recordState": "submitted" }, "expected": { "outcome": "denied" } },
-    { "id": "DESIGN-REVOKED-GRANT-DENIED", "authority": { "principalId": "10000000-0000-4000-8000-000000000001", "snapshotId": "SNAP-DESIGN-REVOKED" }, "request": { "action": "design.workspace.read", "projectId": "20000000-0000-4000-8000-000000000001", "discipline": "mep", "recordState": "submitted" }, "expected": { "outcome": "denied" } },
-    { "id": "DESIGN-MISSING-APPOINTMENT-DENIED", "authority": { "principalId": "10000000-0000-4000-8000-000000000002", "snapshotId": "SNAP-DESIGN-NO-APPOINTMENT" }, "request": { "action": "design.workspace.read", "projectId": "20000000-0000-4000-8000-000000000001", "discipline": "civil", "recordState": "submitted" }, "expected": { "outcome": "denied" } },
-    { "id": "DESIGN-OWNER-MEP-ALLOWED", "authority": { "principalId": "10000000-0000-4000-8000-000000000004", "snapshotId": "SNAP-DESIGN-OWNER" }, "request": { "action": "design.workspace.read", "projectId": "20000000-0000-4000-8000-000000000001", "discipline": "mep", "recordState": "submitted" }, "expected": { "outcome": "allowed" } },
-    { "id": "DESIGN-SECOND-PROJECT-ALLOWED", "authority": { "principalId": "10000000-0000-4000-8000-000000000001", "snapshotId": "SNAP-DESIGN-ALL" }, "request": { "action": "design.workspace.read", "projectId": "20000000-0000-4000-8000-000000000003", "discipline": "mep", "recordState": "submitted" }, "expected": { "outcome": "allowed" } },
-    { "id": "DESIGN-WRONG-COMPANY-DENIED", "authority": { "principalId": "10000000-0000-4000-8000-000000000003", "snapshotId": "SNAP-DESIGN-RIVAL" }, "request": { "action": "design.workspace.read", "projectId": "20000000-0000-4000-8000-000000000001", "discipline": "architectural", "recordState": "submitted" }, "expected": { "outcome": "denied" } }
+    {
+      "id": "DESIGN-ARCHITECTURAL-ALLOWED",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ALL"
+      },
+      "request": {
+        "action": "design.workspace.read",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "discipline": "architectural",
+        "recordState": "submitted"
+      },
+      "expected": {
+        "outcome": "allowed"
+      }
+    },
+    {
+      "id": "DESIGN-STRUCTURAL-ALLOWED",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ALL"
+      },
+      "request": {
+        "action": "design.workspace.read",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "discipline": "structural",
+        "recordState": "submitted"
+      },
+      "expected": {
+        "outcome": "allowed"
+      }
+    },
+    {
+      "id": "DESIGN-MEP-ALLOWED",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ALL"
+      },
+      "request": {
+        "action": "design.workspace.read",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "discipline": "mep",
+        "recordState": "submitted"
+      },
+      "expected": {
+        "outcome": "allowed"
+      }
+    },
+    {
+      "id": "DESIGN-LOW-CURRENT-ALLOWED",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ALL"
+      },
+      "request": {
+        "action": "design.workspace.read",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "discipline": "low-current",
+        "recordState": "submitted"
+      },
+      "expected": {
+        "outcome": "allowed"
+      }
+    },
+    {
+      "id": "DESIGN-CIVIL-ALLOWED",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ALL"
+      },
+      "request": {
+        "action": "design.workspace.read",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "discipline": "civil",
+        "recordState": "submitted"
+      },
+      "expected": {
+        "outcome": "allowed"
+      }
+    },
+    {
+      "id": "DESIGN-WRONG-DISCIPLINE-DENIED",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ARCH"
+      },
+      "request": {
+        "action": "design.workspace.read",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "discipline": "structural",
+        "recordState": "submitted"
+      },
+      "expected": {
+        "outcome": "denied"
+      }
+    },
+    {
+      "id": "DESIGN-WRONG-PROJECT-DENIED",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ALL"
+      },
+      "request": {
+        "action": "design.workspace.read",
+        "projectId": "20000000-0000-4000-8000-000000000002",
+        "discipline": "architectural",
+        "recordState": "submitted"
+      },
+      "expected": {
+        "outcome": "denied"
+      }
+    },
+    {
+      "id": "DESIGN-ABSENT-GRANT-DENIED",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ABSENT"
+      },
+      "request": {
+        "action": "design.workspace.read",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "discipline": "architectural",
+        "recordState": "submitted"
+      },
+      "expected": {
+        "outcome": "denied"
+      }
+    },
+    {
+      "id": "DESIGN-EXPIRED-GRANT-DENIED",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-EXPIRED"
+      },
+      "request": {
+        "action": "design.workspace.read",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "discipline": "structural",
+        "recordState": "submitted"
+      },
+      "expected": {
+        "outcome": "denied"
+      }
+    },
+    {
+      "id": "DESIGN-REVOKED-GRANT-DENIED",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-REVOKED"
+      },
+      "request": {
+        "action": "design.workspace.read",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "discipline": "mep",
+        "recordState": "submitted"
+      },
+      "expected": {
+        "outcome": "denied"
+      }
+    },
+    {
+      "id": "DESIGN-MISSING-APPOINTMENT-DENIED",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000002",
+        "snapshotId": "SNAP-DESIGN-NO-APPOINTMENT"
+      },
+      "request": {
+        "action": "design.workspace.read",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "discipline": "civil",
+        "recordState": "submitted"
+      },
+      "expected": {
+        "outcome": "denied"
+      }
+    },
+    {
+      "id": "DESIGN-OWNER-MEP-ALLOWED",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000004",
+        "snapshotId": "SNAP-DESIGN-OWNER"
+      },
+      "request": {
+        "action": "design.workspace.read",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "discipline": "mep",
+        "recordState": "submitted"
+      },
+      "expected": {
+        "outcome": "allowed"
+      }
+    },
+    {
+      "id": "DESIGN-SECOND-PROJECT-ALLOWED",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ALL"
+      },
+      "request": {
+        "action": "design.workspace.read",
+        "projectId": "20000000-0000-4000-8000-000000000003",
+        "discipline": "mep",
+        "recordState": "submitted"
+      },
+      "expected": {
+        "outcome": "allowed"
+      }
+    },
+    {
+      "id": "DESIGN-WRONG-COMPANY-DENIED",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000003",
+        "snapshotId": "SNAP-DESIGN-RIVAL"
+      },
+      "request": {
+        "action": "design.workspace.read",
+        "projectId": "20000000-0000-4000-8000-000000000001",
+        "discipline": "architectural",
+        "recordState": "submitted"
+      },
+      "expected": {
+        "outcome": "denied"
+      }
+    }
   ],
   "legacyConversionCases": [
-    { "id": "LEGACY-ARCHITECTURAL", "legacyGrant": { "id": "40000000-0000-4000-8000-000000000001", "customerUserId": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "restrictions": { "disciplines": ["Architectural"], "phases": ["Design"], "recordStates": ["submitted"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "active" } },
-    { "id": "LEGACY-BOTH", "legacyGrant": { "id": "40000000-0000-4000-8000-000000000007", "customerUserId": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "restrictions": { "disciplines": ["Architectural", "Structural"], "phases": ["Design"], "recordStates": ["submitted"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "active" } },
-    { "id": "LEGACY-STRUCTURAL", "legacyGrant": { "id": "40000000-0000-4000-8000-000000000002", "customerUserId": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "restrictions": { "disciplines": ["Structural"], "phases": ["Design"], "recordStates": ["submitted"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "active" } },
-    { "id": "LEGACY-MECHANICAL", "legacyGrant": { "id": "40000000-0000-4000-8000-000000000003", "customerUserId": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "restrictions": { "disciplines": ["Mechanical"], "phases": ["Design"], "recordStates": ["submitted"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "active" } },
-    { "id": "LEGACY-ELECTRICAL", "legacyGrant": { "id": "40000000-0000-4000-8000-000000000008", "customerUserId": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "restrictions": { "disciplines": ["Electrical"], "phases": ["Design"], "recordStates": ["submitted"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "active" } },
-    { "id": "LEGACY-PLUMBING", "legacyGrant": { "id": "40000000-0000-4000-8000-000000000004", "customerUserId": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "restrictions": { "disciplines": ["Plumbing"], "phases": ["Design"], "recordStates": ["submitted"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "active" } },
-    { "id": "LEGACY-WILDCARD", "legacyGrant": { "id": "40000000-0000-4000-8000-000000000005", "customerUserId": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "restrictions": { "disciplines": ["ALL_DISCIPLINES"], "phases": ["Design"], "recordStates": ["submitted"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "active" } },
-    { "id": "LEGACY-MIXED", "legacyGrant": { "id": "40000000-0000-4000-8000-000000000006", "customerUserId": "10000000-0000-4000-8000-000000000001", "companyId": "00000000-0000-4000-8000-000000000002", "roleId": "consultant-discipline-engineer", "permissionIds": ["design.workspace.read"], "scope": { "kind": "project", "projectId": "20000000-0000-4000-8000-000000000001" }, "restrictions": { "disciplines": ["Architectural", "Mechanical"], "phases": ["Design"], "recordStates": ["submitted"] }, "effectiveFrom": "2026-10-01T00:00:00+03:00", "effectiveUntil": "2026-11-01T00:00:00+03:00", "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001", "grantVersion": 1, "recordVersion": 1, "status": "active" } }
+    {
+      "id": "LEGACY-ARCHITECTURAL",
+      "legacyGrant": {
+        "id": "40000000-0000-4000-8000-000000000001",
+        "customerUserId": "10000000-0000-4000-8000-000000000001",
+        "companyId": "00000000-0000-4000-8000-000000000002",
+        "roleId": "consultant-discipline-engineer",
+        "permissionIds": [
+          "design.workspace.read"
+        ],
+        "scope": {
+          "kind": "project",
+          "projectId": "20000000-0000-4000-8000-000000000001"
+        },
+        "restrictions": {
+          "disciplines": [
+            "Architectural"
+          ],
+          "phases": [
+            "Design"
+          ],
+          "recordStates": [
+            "submitted"
+          ]
+        },
+        "effectiveFrom": "2026-10-01T00:00:00+03:00",
+        "effectiveUntil": "2026-11-01T00:00:00+03:00",
+        "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+        "grantVersion": 1,
+        "recordVersion": 1,
+        "status": "active"
+      }
+    },
+    {
+      "id": "LEGACY-BOTH",
+      "legacyGrant": {
+        "id": "40000000-0000-4000-8000-000000000007",
+        "customerUserId": "10000000-0000-4000-8000-000000000001",
+        "companyId": "00000000-0000-4000-8000-000000000002",
+        "roleId": "consultant-discipline-engineer",
+        "permissionIds": [
+          "design.workspace.read"
+        ],
+        "scope": {
+          "kind": "project",
+          "projectId": "20000000-0000-4000-8000-000000000001"
+        },
+        "restrictions": {
+          "disciplines": [
+            "Architectural",
+            "Structural"
+          ],
+          "phases": [
+            "Design"
+          ],
+          "recordStates": [
+            "submitted"
+          ]
+        },
+        "effectiveFrom": "2026-10-01T00:00:00+03:00",
+        "effectiveUntil": "2026-11-01T00:00:00+03:00",
+        "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+        "grantVersion": 1,
+        "recordVersion": 1,
+        "status": "active"
+      }
+    },
+    {
+      "id": "LEGACY-STRUCTURAL",
+      "legacyGrant": {
+        "id": "40000000-0000-4000-8000-000000000002",
+        "customerUserId": "10000000-0000-4000-8000-000000000001",
+        "companyId": "00000000-0000-4000-8000-000000000002",
+        "roleId": "consultant-discipline-engineer",
+        "permissionIds": [
+          "design.workspace.read"
+        ],
+        "scope": {
+          "kind": "project",
+          "projectId": "20000000-0000-4000-8000-000000000001"
+        },
+        "restrictions": {
+          "disciplines": [
+            "Structural"
+          ],
+          "phases": [
+            "Design"
+          ],
+          "recordStates": [
+            "submitted"
+          ]
+        },
+        "effectiveFrom": "2026-10-01T00:00:00+03:00",
+        "effectiveUntil": "2026-11-01T00:00:00+03:00",
+        "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+        "grantVersion": 1,
+        "recordVersion": 1,
+        "status": "active"
+      }
+    },
+    {
+      "id": "LEGACY-MECHANICAL",
+      "legacyGrant": {
+        "id": "40000000-0000-4000-8000-000000000003",
+        "customerUserId": "10000000-0000-4000-8000-000000000001",
+        "companyId": "00000000-0000-4000-8000-000000000002",
+        "roleId": "consultant-discipline-engineer",
+        "permissionIds": [
+          "design.workspace.read"
+        ],
+        "scope": {
+          "kind": "project",
+          "projectId": "20000000-0000-4000-8000-000000000001"
+        },
+        "restrictions": {
+          "disciplines": [
+            "Mechanical"
+          ],
+          "phases": [
+            "Design"
+          ],
+          "recordStates": [
+            "submitted"
+          ]
+        },
+        "effectiveFrom": "2026-10-01T00:00:00+03:00",
+        "effectiveUntil": "2026-11-01T00:00:00+03:00",
+        "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+        "grantVersion": 1,
+        "recordVersion": 1,
+        "status": "active"
+      }
+    },
+    {
+      "id": "LEGACY-ELECTRICAL",
+      "legacyGrant": {
+        "id": "40000000-0000-4000-8000-000000000008",
+        "customerUserId": "10000000-0000-4000-8000-000000000001",
+        "companyId": "00000000-0000-4000-8000-000000000002",
+        "roleId": "consultant-discipline-engineer",
+        "permissionIds": [
+          "design.workspace.read"
+        ],
+        "scope": {
+          "kind": "project",
+          "projectId": "20000000-0000-4000-8000-000000000001"
+        },
+        "restrictions": {
+          "disciplines": [
+            "Electrical"
+          ],
+          "phases": [
+            "Design"
+          ],
+          "recordStates": [
+            "submitted"
+          ]
+        },
+        "effectiveFrom": "2026-10-01T00:00:00+03:00",
+        "effectiveUntil": "2026-11-01T00:00:00+03:00",
+        "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+        "grantVersion": 1,
+        "recordVersion": 1,
+        "status": "active"
+      }
+    },
+    {
+      "id": "LEGACY-PLUMBING",
+      "legacyGrant": {
+        "id": "40000000-0000-4000-8000-000000000004",
+        "customerUserId": "10000000-0000-4000-8000-000000000001",
+        "companyId": "00000000-0000-4000-8000-000000000002",
+        "roleId": "consultant-discipline-engineer",
+        "permissionIds": [
+          "design.workspace.read"
+        ],
+        "scope": {
+          "kind": "project",
+          "projectId": "20000000-0000-4000-8000-000000000001"
+        },
+        "restrictions": {
+          "disciplines": [
+            "Plumbing"
+          ],
+          "phases": [
+            "Design"
+          ],
+          "recordStates": [
+            "submitted"
+          ]
+        },
+        "effectiveFrom": "2026-10-01T00:00:00+03:00",
+        "effectiveUntil": "2026-11-01T00:00:00+03:00",
+        "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+        "grantVersion": 1,
+        "recordVersion": 1,
+        "status": "active"
+      }
+    },
+    {
+      "id": "LEGACY-WILDCARD",
+      "legacyGrant": {
+        "id": "40000000-0000-4000-8000-000000000005",
+        "customerUserId": "10000000-0000-4000-8000-000000000001",
+        "companyId": "00000000-0000-4000-8000-000000000002",
+        "roleId": "consultant-discipline-engineer",
+        "permissionIds": [
+          "design.workspace.read"
+        ],
+        "scope": {
+          "kind": "project",
+          "projectId": "20000000-0000-4000-8000-000000000001"
+        },
+        "restrictions": {
+          "disciplines": [
+            "ALL_DISCIPLINES"
+          ],
+          "phases": [
+            "Design"
+          ],
+          "recordStates": [
+            "submitted"
+          ]
+        },
+        "effectiveFrom": "2026-10-01T00:00:00+03:00",
+        "effectiveUntil": "2026-11-01T00:00:00+03:00",
+        "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+        "grantVersion": 1,
+        "recordVersion": 1,
+        "status": "active"
+      }
+    },
+    {
+      "id": "LEGACY-MIXED",
+      "legacyGrant": {
+        "id": "40000000-0000-4000-8000-000000000006",
+        "customerUserId": "10000000-0000-4000-8000-000000000001",
+        "companyId": "00000000-0000-4000-8000-000000000002",
+        "roleId": "consultant-discipline-engineer",
+        "permissionIds": [
+          "design.workspace.read"
+        ],
+        "scope": {
+          "kind": "project",
+          "projectId": "20000000-0000-4000-8000-000000000001"
+        },
+        "restrictions": {
+          "disciplines": [
+            "Architectural",
+            "Mechanical"
+          ],
+          "phases": [
+            "Design"
+          ],
+          "recordStates": [
+            "submitted"
+          ]
+        },
+        "effectiveFrom": "2026-10-01T00:00:00+03:00",
+        "effectiveUntil": "2026-11-01T00:00:00+03:00",
+        "grantorCustomerUserId": "10000000-0000-4000-8000-000000000001",
+        "grantVersion": 1,
+        "recordVersion": 1,
+        "status": "active"
+      }
+    }
   ],
   "apiCases": [
-    {"id":"API-DESIGN-LIST-CONSULTANT-FIRST","authority":{"principalId":"10000000-0000-4000-8000-000000000001","snapshotId":"SNAP-DESIGN-ALL"},"request":{"operationId":"listPermittedProjects","path":{},"query":{"phase":"Design","design_discipline":"mep","page_size":1}},"response":{"status":200,"body":{"data":[{"id":"20000000-0000-4000-8000-000000000001","label":"Synthetic Owner Project","record_version":3}],"page":{"item_count":1,"next_cursor":"c1_NUeEFTJPhJMkzfAnYeXWW5m93AU9f-wEsqsowrpnICQ"},"meta":{"correlation_id":"90000000-0000-4000-8000-000000000101","data_as_of":"2026-10-23T12:00:00+03:00","source_version":1}}}},
-    {"id":"API-DESIGN-LIST-CONSULTANT-SECOND","authority":{"principalId":"10000000-0000-4000-8000-000000000001","snapshotId":"SNAP-DESIGN-ALL"},"request":{"operationId":"listPermittedProjects","path":{},"query":{"phase":"Design","design_discipline":"mep","page_size":1,"cursor":"c1_NUeEFTJPhJMkzfAnYeXWW5m93AU9f-wEsqsowrpnICQ"}},"response":{"status":200,"body":{"data":[{"id":"20000000-0000-4000-8000-000000000003","label":"Synthetic Second Owner Project","record_version":1}],"page":{"item_count":1,"next_cursor":null},"meta":{"correlation_id":"90000000-0000-4000-8000-000000000102","data_as_of":"2026-10-23T12:00:00+03:00","source_version":1}}}},
-    {"id":"API-DESIGN-LIST-REVOKED-NEXT","authority":{"principalId":"10000000-0000-4000-8000-000000000001","snapshotId":"SNAP-DESIGN-ALL"},"request":{"operationId":"listPermittedProjects","path":{},"query":{"phase":"Design","design_discipline":"mep","page_size":1,"cursor":"c1_NUeEFTJPhJMkzfAnYeXWW5m93AU9f-wEsqsowrpnICQ"}},"response":{"status":200,"body":{"data":[],"page":{"item_count":0,"next_cursor":null},"meta":{"correlation_id":"90000000-0000-4000-8000-000000000103","data_as_of":"2026-10-23T12:00:00+03:00","source_version":2}}},"sourceChange":{"revokeGrantId":"30000000-0000-4000-8000-000000000010","projectionGeneration":2}},
-    {"id":"API-DESIGN-DETAIL-CONSULTANT","authority":{"principalId":"10000000-0000-4000-8000-000000000001","snapshotId":"SNAP-DESIGN-ALL"},"request":{"operationId":"getPermittedProject","path":{"projectId":"20000000-0000-4000-8000-000000000001"},"query":{"phase":"Design","design_discipline":"mep"}},"response":{"status":200,"body":{"data":{"id":"20000000-0000-4000-8000-000000000001","label":"Synthetic Owner Project","record_version":3},"meta":{"correlation_id":"90000000-0000-4000-8000-000000000104","data_as_of":"2026-10-23T12:00:00+03:00","source_version":1}}}},
-    {"id":"API-DESIGN-DETAIL-OWNER","authority":{"principalId":"10000000-0000-4000-8000-000000000004","snapshotId":"SNAP-DESIGN-OWNER"},"request":{"operationId":"getPermittedProject","path":{"projectId":"20000000-0000-4000-8000-000000000001"},"query":{"phase":"Design","design_discipline":"mep"}},"response":{"status":200,"body":{"data":{"id":"20000000-0000-4000-8000-000000000001","label":"Synthetic Owner Project","record_version":3},"meta":{"correlation_id":"90000000-0000-4000-8000-000000000105","data_as_of":"2026-10-23T12:00:00+03:00","source_version":1}}}},
-    {"id":"API-DESIGN-DETAIL-WRONG-DISCIPLINE","authority":{"principalId":"10000000-0000-4000-8000-000000000001","snapshotId":"SNAP-DESIGN-ARCH"},"request":{"operationId":"getPermittedProject","path":{"projectId":"20000000-0000-4000-8000-000000000001"},"query":{"phase":"Design","design_discipline":"mep"}},"response":{"status":404,"body":{"error":{"code":"PROJECT_NOT_FOUND","message":"Project not found.","retryable":false},"meta":{"correlation_id":"90000000-0000-4000-8000-000000000106","data_as_of":"2026-10-23T12:00:00+03:00","source_version":1}}}},
-    {"id":"API-DESIGN-DETAIL-NO-APPOINTMENT","authority":{"principalId":"10000000-0000-4000-8000-000000000002","snapshotId":"SNAP-DESIGN-NO-APPOINTMENT"},"request":{"operationId":"getPermittedProject","path":{"projectId":"20000000-0000-4000-8000-000000000001"},"query":{"phase":"Design","design_discipline":"civil"}},"response":{"status":404,"body":{"error":{"code":"PROJECT_NOT_FOUND","message":"Project not found.","retryable":false},"meta":{"correlation_id":"90000000-0000-4000-8000-000000000107","data_as_of":"2026-10-23T12:00:00+03:00","source_version":1}}}},
-    {"id":"API-DESIGN-LIST-WRONG-PHASE","authority":{"principalId":"10000000-0000-4000-8000-000000000001","snapshotId":"SNAP-DESIGN-ALL"},"request":{"operationId":"listPermittedProjects","path":{},"query":{"phase":"Tender","design_discipline":"mep"}},"response":{"status":400,"body":{"error":{"code":"INVALID_REQUEST","message":"Request is invalid.","retryable":false,"field_errors":[{"field":"design_discipline","code":"INVALID_VALUE"}]},"meta":{"correlation_id":"90000000-0000-4000-8000-000000000108","data_as_of":"2026-10-23T12:00:00+03:00","source_version":1}}}},
-    {"id":"API-DESIGN-DETAIL-CONFLICT","authority":{"principalId":"10000000-0000-4000-8000-000000000001","snapshotId":"SNAP-DESIGN-ALL"},"request":{"operationId":"getPermittedProject","path":{"projectId":"20000000-0000-4000-8000-000000000001"},"query":{"phase":"Design","design_discipline":"mep","discipline":"Plumbing"}},"response":{"status":400,"body":{"error":{"code":"INVALID_REQUEST","message":"Request is invalid.","retryable":false,"field_errors":[{"field":"design_discipline","code":"INVALID_VALUE"}]},"meta":{"correlation_id":"90000000-0000-4000-8000-000000000109","data_as_of":"2026-10-23T12:00:00+03:00","source_version":1}}}},
-    {"id":"API-DESIGN-LIST-WILDCARD","authority":{"principalId":"10000000-0000-4000-8000-000000000001","snapshotId":"SNAP-DESIGN-ALL"},"request":{"operationId":"listPermittedProjects","path":{},"query":{"phase":"Design","design_discipline":"ALL_DISCIPLINES"}},"response":{"status":400,"body":{"error":{"code":"INVALID_REQUEST","message":"Request is invalid.","retryable":false,"field_errors":[{"field":"design_discipline","code":"INVALID_VALUE"}]},"meta":{"correlation_id":"90000000-0000-4000-8000-000000000110","data_as_of":"2026-10-23T12:00:00+03:00","source_version":1}}}},
-    {"id":"API-DESIGN-LIST-FOREIGN-CURSOR","authority":{"principalId":"10000000-0000-4000-8000-000000000001","snapshotId":"SNAP-DESIGN-ALL"},"request":{"operationId":"listPermittedProjects","path":{},"query":{"phase":"Design","design_discipline":"civil","page_size":1,"cursor":"c1_NUeEFTJPhJMkzfAnYeXWW5m93AU9f-wEsqsowrpnICQ"}},"response":{"status":400,"body":{"error":{"code":"INVALID_REQUEST","message":"Request is invalid.","retryable":false,"field_errors":[{"field":"cursor","code":"MALFORMED_CURSOR"}]},"meta":{"correlation_id":"90000000-0000-4000-8000-000000000111","data_as_of":"2026-10-23T12:00:00+03:00","source_version":1}}}},
-    {"id":"API-DESIGN-LIST-CALLER-AUTHORITY","authority":{"principalId":"10000000-0000-4000-8000-000000000001","snapshotId":"SNAP-DESIGN-ALL"},"request":{"operationId":"listPermittedProjects","path":{},"query":{"phase":"Design","design_discipline":"mep","page_size":1,"company_id":"00000000-0000-4000-8000-000000000001"}},"response":{"status":400,"body":{"error":{"code":"INVALID_REQUEST","message":"Request is invalid.","retryable":false,"field_errors":[{"field":"request","code":"INVALID_VALUE"}]},"meta":{"correlation_id":"90000000-0000-4000-8000-000000000112","data_as_of":"2026-10-23T12:00:00+03:00","source_version":1}}}}
+    {
+      "id": "API-DESIGN-LIST-CONSULTANT-FIRST",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ALL"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {
+          "phase": "Design",
+          "design_discipline": "mep",
+          "page_size": 1
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "20000000-0000-4000-8000-000000000001",
+              "label": "Synthetic Owner Project",
+              "record_version": 3
+            }
+          ],
+          "page": {
+            "item_count": 1,
+            "next_cursor": "c1_NUeEFTJPhJMkzfAnYeXWW5m93AU9f-wEsqsowrpnICQ"
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-4000-8000-000000000101",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DESIGN-LIST-CONSULTANT-SECOND",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ALL"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {
+          "phase": "Design",
+          "design_discipline": "mep",
+          "page_size": 1,
+          "cursor": "c1_NUeEFTJPhJMkzfAnYeXWW5m93AU9f-wEsqsowrpnICQ"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": [
+            {
+              "id": "20000000-0000-4000-8000-000000000003",
+              "label": "Synthetic Second Owner Project",
+              "record_version": 1
+            }
+          ],
+          "page": {
+            "item_count": 1,
+            "next_cursor": null
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-4000-8000-000000000102",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DESIGN-LIST-REVOKED-NEXT",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ALL"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {
+          "phase": "Design",
+          "design_discipline": "mep",
+          "page_size": 1,
+          "cursor": "c1_NUeEFTJPhJMkzfAnYeXWW5m93AU9f-wEsqsowrpnICQ"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": [],
+          "page": {
+            "item_count": 0,
+            "next_cursor": null
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-4000-8000-000000000103",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 2
+          }
+        }
+      },
+      "sourceChange": {
+        "revokeGrantId": "30000000-0000-4000-8000-000000000010",
+        "projectionGeneration": 2
+      }
+    },
+    {
+      "id": "API-DESIGN-DETAIL-CONSULTANT",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ALL"
+      },
+      "request": {
+        "operationId": "getPermittedProject",
+        "path": {
+          "projectId": "20000000-0000-4000-8000-000000000001"
+        },
+        "query": {
+          "phase": "Design",
+          "design_discipline": "mep"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "label": "Synthetic Owner Project",
+            "record_version": 3,
+            "settings": {
+              "settings_version": 2,
+              "timezone": "Africa/Cairo",
+              "currency": "EGP",
+              "ui_locale": null,
+              "can_manage": false,
+              "country": null
+            }
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-4000-8000-000000000104",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DESIGN-DETAIL-OWNER",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000004",
+        "snapshotId": "SNAP-DESIGN-OWNER"
+      },
+      "request": {
+        "operationId": "getPermittedProject",
+        "path": {
+          "projectId": "20000000-0000-4000-8000-000000000001"
+        },
+        "query": {
+          "phase": "Design",
+          "design_discipline": "mep"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "label": "Synthetic Owner Project",
+            "record_version": 3,
+            "settings": {
+              "settings_version": 2,
+              "timezone": "Africa/Cairo",
+              "currency": "EGP",
+              "ui_locale": null,
+              "can_manage": false,
+              "country": null
+            }
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-4000-8000-000000000105",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DESIGN-DETAIL-WRONG-DISCIPLINE",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ARCH"
+      },
+      "request": {
+        "operationId": "getPermittedProject",
+        "path": {
+          "projectId": "20000000-0000-4000-8000-000000000001"
+        },
+        "query": {
+          "phase": "Design",
+          "design_discipline": "mep"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "PROJECT_NOT_FOUND",
+            "message": "Project not found.",
+            "retryable": false
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-4000-8000-000000000106",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DESIGN-DETAIL-NO-APPOINTMENT",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000002",
+        "snapshotId": "SNAP-DESIGN-NO-APPOINTMENT"
+      },
+      "request": {
+        "operationId": "getPermittedProject",
+        "path": {
+          "projectId": "20000000-0000-4000-8000-000000000001"
+        },
+        "query": {
+          "phase": "Design",
+          "design_discipline": "civil"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "PROJECT_NOT_FOUND",
+            "message": "Project not found.",
+            "retryable": false
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-4000-8000-000000000107",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DESIGN-LIST-WRONG-PHASE",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ALL"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {
+          "phase": "Tender",
+          "design_discipline": "mep"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "Request is invalid.",
+            "retryable": false,
+            "field_errors": [
+              {
+                "field": "design_discipline",
+                "code": "INVALID_VALUE"
+              }
+            ]
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-4000-8000-000000000108",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DESIGN-DETAIL-CONFLICT",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ALL"
+      },
+      "request": {
+        "operationId": "getPermittedProject",
+        "path": {
+          "projectId": "20000000-0000-4000-8000-000000000001"
+        },
+        "query": {
+          "phase": "Design",
+          "design_discipline": "mep",
+          "discipline": "Plumbing"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "Request is invalid.",
+            "retryable": false,
+            "field_errors": [
+              {
+                "field": "design_discipline",
+                "code": "INVALID_VALUE"
+              }
+            ]
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-4000-8000-000000000109",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DESIGN-LIST-WILDCARD",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ALL"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {
+          "phase": "Design",
+          "design_discipline": "ALL_DISCIPLINES"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "Request is invalid.",
+            "retryable": false,
+            "field_errors": [
+              {
+                "field": "design_discipline",
+                "code": "INVALID_VALUE"
+              }
+            ]
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-4000-8000-000000000110",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DESIGN-LIST-FOREIGN-CURSOR",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ALL"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {
+          "phase": "Design",
+          "design_discipline": "civil",
+          "page_size": 1,
+          "cursor": "c1_NUeEFTJPhJMkzfAnYeXWW5m93AU9f-wEsqsowrpnICQ"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "Request is invalid.",
+            "retryable": false,
+            "field_errors": [
+              {
+                "field": "cursor",
+                "code": "MALFORMED_CURSOR"
+              }
+            ]
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-4000-8000-000000000111",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "API-DESIGN-LIST-CALLER-AUTHORITY",
+      "authority": {
+        "principalId": "10000000-0000-4000-8000-000000000001",
+        "snapshotId": "SNAP-DESIGN-ALL"
+      },
+      "request": {
+        "operationId": "listPermittedProjects",
+        "path": {},
+        "query": {
+          "phase": "Design",
+          "design_discipline": "mep",
+          "page_size": 1,
+          "company_id": "00000000-0000-4000-8000-000000000001"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "Request is invalid.",
+            "retryable": false,
+            "field_errors": [
+              {
+                "field": "request",
+                "code": "INVALID_VALUE"
+              }
+            ]
+          },
+          "meta": {
+            "correlation_id": "90000000-0000-4000-8000-000000000112",
+            "data_as_of": "2026-10-23T12:00:00+03:00",
+            "source_version": 1
+          }
+        }
+      }
+    }
   ],
-  "unresolvedDependencies": ["This synthetic contract does not establish JWT, SQL, runtime revocation, migration, lifecycle, concurrency, or child-grant inheritance semantics."]
+  "unresolvedDependencies": [
+    "This synthetic contract does not establish JWT, SQL, runtime revocation, migration, lifecycle, concurrency, or child-grant inheritance semantics."
+  ]
 }

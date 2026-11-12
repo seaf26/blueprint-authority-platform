@@ -1,0 +1,89 @@
+export const PRIVATE_FILE_PREVIEW_MAX_BYTES = 20 * 1024 * 1024;
+
+const unsupported = { status: "unsupported" };
+
+export async function readBoundedPrivateFilePreview(response, maximumBytes = PRIVATE_FILE_PREVIEW_MAX_BYTES) {
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (Number.isSafeInteger(declaredLength) && declaredLength > maximumBytes) {
+    await response.body?.cancel().catch(() => undefined);
+    return unsupported;
+  }
+
+  if (!response.body) {
+    return unsupported;
+  }
+
+  const reader = response.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maximumBytes) {
+        await reader.cancel().catch(() => undefined);
+        return unsupported;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return classifyBytes(bytes);
+}
+
+function classifyBytes(bytes) {
+  if (bytes.byteLength >= 5 && new TextDecoder().decode(bytes.subarray(0, 5)) === "%PDF-") {
+    const pdfBytes = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    return { status: "ready", format: "pdf", bytes: pdfBytes };
+  }
+
+  const startsWith = (...signature) =>
+    bytes.byteLength >= signature.length && signature.every((value, index) => bytes[index] === value);
+  let mediaType = null;
+  if (startsWith(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) mediaType = "image/png";
+  else if (startsWith(0xff, 0xd8, 0xff)) mediaType = "image/jpeg";
+  else if (
+    bytes.byteLength >= 12 &&
+    new TextDecoder().decode(bytes.subarray(0, 4)) === "RIFF" &&
+    new TextDecoder().decode(bytes.subarray(8, 12)) === "WEBP"
+  ) mediaType = "image/webp";
+  if (mediaType) {
+    const imageBytes = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    return { status: "ready", format: "image", bytes: imageBytes, mediaType };
+  }
+
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    if (hasUnsupportedControlCharacters(text)) return unsupported;
+    return { status: "ready", format: "text", text };
+  } catch {
+    return unsupported;
+  }
+}
+
+function hasUnsupportedControlCharacters(text) {
+  for (const character of text) {
+    const codePoint = character.codePointAt(0);
+    if (
+      codePoint !== undefined &&
+      ((codePoint >= 0 && codePoint <= 8) ||
+        codePoint === 11 ||
+        codePoint === 12 ||
+        (codePoint >= 14 && codePoint <= 31) ||
+        (codePoint >= 127 && codePoint <= 159))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}

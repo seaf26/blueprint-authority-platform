@@ -136,7 +136,7 @@ function actionEvidence(fixture, phaseCommand, contract) {
   if (phaseCommand.action.startsWith("contract.")) return contract.signedTermsEvidenceRefs[0];
   if (phaseCommand.action === "site.activate") return currentHandover(fixture, contract, phaseCommand.handoverRevision)?.attachmentEvidenceRefs[0];
   if (phaseCommand.action.startsWith("shop.")) return fixture.facts.shops.find((shop) => sameRef(shop.ref, phaseCommand.shopRevision))?.sourceEvidence;
-  if (phaseCommand.action === "programme.approve") return fixture.facts.programme.sourceEvidence;
+  if (phaseCommand.action.startsWith("programme.")) return fixture.facts.programme.sourceEvidence;
   return undefined;
 }
 
@@ -246,7 +246,11 @@ function semanticErrors(fixture) {
     if (!relatedContract || !designSourceValid(fixture, design, relatedContract)) errors.push(`design/${design.ref.recordId}@${design.ref.businessVersion}: original source or approved handoff is inconsistent`);
   }
   for (const shop of fixture.facts.shops) if (!evidenceIsControlled(shop.sourceEvidence) || !sameRef(shop.sourceEvidence.owningBusinessVersion, shop.ref)) errors.push(`shop/${shop.ref.recordId}: source FileVersion does not bind exact revision`);
-  if (!evidenceIsControlled(fixture.facts.programme.sourceEvidence) || !sameRef(fixture.facts.programme.sourceEvidence.owningBusinessVersion, fixture.facts.programme.ref)) errors.push("programme: source FileVersion does not bind exact revision");
+  const programme = fixture.facts.programme;
+  const preview = programme.runtimeCompatibility?.sourcePreview;
+  if (!evidenceIsControlled(programme.sourceEvidence) || !sameRef(programme.sourceEvidence.owningBusinessVersion, programme.ref)) errors.push("programme: source FileVersion does not bind exact revision");
+  if (programme.runtimeCompatibility?.legacyApproval?.action !== "programme.approve" || programme.runtimeCompatibility.legacyApproval.mapsToReviewDecision !== "approve" || programme.runtimeCompatibility.submitAction !== "programme.submit" || programme.runtimeCompatibility.reviewAction !== "programme.review") errors.push("programme: legacy approval compatibility must map to the runtime submit/review vocabulary");
+  if (!preview || preview.contractId !== programme.contractRef.recordId || preview.programmeId !== programme.ref.recordId || preview.businessVersion !== programme.ref.businessVersion || preview.fileVersionId !== programme.sourceEvidence.fileVersionId || preview.privateNoStore !== true) errors.push("programme: private source preview must pin the exact contract, programme revision, and FileVersion");
   const eventById = new Map(fixture.events.map((event) => [event.eventId, event]));
   const seenRetries = new Set();
   for (const item of fixture.completedCommands) {

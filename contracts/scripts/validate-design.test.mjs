@@ -274,15 +274,18 @@ test("public command has only exact source selectors and rejects caller authorit
     assert.notDeepEqual(validatePublicDesignCommand({ ...request, [field]: "caller-choice" }), []);
   }
 });
-test("enabled architectural concept gate blocks formal submission; disabled gate preserves it", () => {
+test("unset and enabled architectural concept gates block formal submission; disabled gate preserves it", () => {
   const f = fixture(); const t = caseById(f, "DES-CONCEPT-GATE-BLOCKS-SUBMISSION");
   assert.equal(deriveDesignOutcome(f, t), "denied");
   f.facts.conceptApproval = { projectId: f.facts.numbering.projectId, state: "revise", fileVersionId: "13000000-0000-4000-8000-000000000001" };
   assert.equal(deriveDesignOutcome(f, t), "denied");
+  f.facts.conceptGateEnabled = true;
   f.facts.conceptApproval.state = "approved";
   assert.equal(deriveDesignOutcome(f, t), "committed");
   f.facts.conceptApproval = null; f.facts.conceptGateEnabled = false;
   assert.equal(deriveDesignOutcome(f, t), "committed");
+  f.facts.conceptGateEnabled = null;
+  assert.equal(deriveDesignOutcome(f, t), "denied");
 });
 test("Contracts handoff pins approved revision, signer and CEO actors, and closed Majors", () => {
   const f = fixture(); const ref = f.facts.approvals[0].recordRef;

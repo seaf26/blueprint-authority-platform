@@ -11,7 +11,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDate } from "@/lib/i18n/project-date";
 
 type Drawing = { id: string; businessVersion: number; drawingNumber: string; title: string; discipline: string };
 type WorkItem = {
@@ -40,7 +42,7 @@ type RfiAnswer = {
 type OptionsResponse = { status: string; items?: WorkItem[]; redoNcrs?: RedoNcr[]; rfiAnswers?: RfiAnswer[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function SiteInspectionRequestForm({ locale }: { locale: DashboardLocale }) {
+export function SiteInspectionRequestForm({ locale, timeZone }: { locale: DashboardLocale; timeZone: string }) {
   const search = useSearchParams();
   const contractId = search.get("contractId");
   const requiredRfiAnswerId = search.get("rfiAnswerId");
@@ -49,7 +51,11 @@ export function SiteInspectionRequestForm({ locale }: { locale: DashboardLocale 
     Boolean(requiredRfiAnswerId && UUID.test(requiredRfiAnswerId)) &&
     Number.isSafeInteger(requiredRfiAnswerVersion) &&
     requiredRfiAnswerVersion > 0;
+  const copy = dashboardMessages[locale].siteInspection.request;
+  const navigation = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
+  const disciplineLabels = dashboardMessages[locale].siteContractorDrawings.disciplines;
   const reinspectionCopy = dashboardMessages[locale].siteInspection.reinspection;
+  const direction = locale === "ar" ? "rtl" : "ltr";
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "hidden">("loading");
   const [items, setItems] = useState<WorkItem[]>([]);
   const [redoNcrs, setRedoNcrs] = useState<RedoNcr[]>([]);
@@ -60,6 +66,8 @@ export function SiteInspectionRequestForm({ locale }: { locale: DashboardLocale 
   const [drawingId, setDrawingId] = useState("");
   const [activity, setActivity] = useState("");
   const [locationGrid, setLocationGrid] = useState("");
+  const [inspectionWindowStart, setInspectionWindowStart] = useState("");
+  const [inspectionWindowEnd, setInspectionWindowEnd] = useState("");
   const [inspectionType, setInspectionType] = useState<"standard" | "complex">("standard");
   const [photo, setPhoto] = useState<File | null>(null);
   const [requestId, setRequestId] = useState("");
@@ -77,10 +85,13 @@ export function SiteInspectionRequestForm({ locale }: { locale: DashboardLocale 
     [rfiAnswers, rfiAnswerId],
   );
   const staged = Boolean(requestId);
-  let submitLabel = "Send inspection request";
-  if (staged) submitLabel = "Retry request";
-  if (submitted) submitLabel = "Request sent";
-  if (busy) submitLabel = "Sending request…";
+  const inspectionWindowInvalid =
+    Boolean(inspectionWindowStart) !== Boolean(inspectionWindowEnd) ||
+    Boolean(inspectionWindowStart && inspectionWindowEnd && inspectionWindowEnd < inspectionWindowStart);
+  let submitLabel: string = copy.buttons.send;
+  if (staged) submitLabel = copy.buttons.retry;
+  if (submitted) submitLabel = copy.buttons.sent;
+  if (busy) submitLabel = copy.buttons.sending;
   const csrf =
     typeof document === "undefined" ? "" : (document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1] ?? "");
 
@@ -124,130 +135,166 @@ export function SiteInspectionRequestForm({ locale }: { locale: DashboardLocale 
     event.preventDefault();
     if (!contractId || !item || !drawing || !activity.trim() || !locationGrid.trim() || (!fileVersionId && !photo))
       return;
+    if (inspectionWindowInvalid) {
+      setMessage(copy.messages.invalidInspectionWindow);
+      return;
+    }
+    const selectedNcr = redoNcrs.find((candidate) => candidate.id === redoNcrId) ?? null;
+    if (requiresExactRfiAnswer && !selectedRfiAnswer) {
+      setMessage(copy.requiredAnswerUnavailable);
+      return;
+    }
     setBusy(true);
     setMessage("");
     const targetId = requestId || crypto.randomUUID();
     const uploadId = uploadCommandId || crypto.randomUUID();
     const commandId = submitCommandId || crypto.randomUUID();
-    const selectedNcr = redoNcrs.find((candidate) => candidate.id === redoNcrId) ?? null;
-    if (requiresExactRfiAnswer && !selectedRfiAnswer) {
-      setMessage("The required RFI answer is no longer available. Refresh and review the current answer history.");
-      return;
-    }
     setRequestId(targetId);
     setUploadCommandId(uploadId);
     setSubmitCommandId(commandId);
-    let evidenceId = fileVersionId;
-    if (!evidenceId && photo) {
-      const body = new FormData();
-      body.append("file", photo, photo.name);
-      body.append("workItemId", item.id);
-      body.append("drawingId", drawing.id);
-      body.append("drawingBusinessVersion", String(drawing.businessVersion));
-      const upload = await fetch(
-        `/api/contracts/${encodeURIComponent(contractId)}/site-inspections/${targetId}/evidence`,
+    try {
+      let evidenceId = fileVersionId;
+      if (!evidenceId && photo) {
+        const body = new FormData();
+        body.append("file", photo, photo.name);
+        body.append("workItemId", item.id);
+        body.append("drawingId", drawing.id);
+        body.append("drawingBusinessVersion", String(drawing.businessVersion));
+        const upload = await fetch(
+          `/api/contracts/${encodeURIComponent(contractId)}/site-inspections/${targetId}/evidence`,
+          {
+            method: "POST",
+            headers: { "X-CSRF-Token": csrf, "Idempotency-Key": uploadId },
+            body,
+          },
+        );
+        const uploaded = await upload.json().catch(() => null);
+        if (!upload.ok || !UUID.test(uploaded?.fileVersionId ?? "")) {
+          setMessage(copy.messages.photoUploadUnconfirmed);
+          return;
+        }
+        evidenceId = uploaded.fileVersionId;
+        setFileVersionId(evidenceId);
+      }
+      const response = await fetch(
+        requiresExactRfiAnswer
+          ? `/api/contracts/${encodeURIComponent(contractId)}/site-inspections/follow-up/${encodeURIComponent(requiredRfiAnswerId ?? "")}`
+          : `/api/contracts/${encodeURIComponent(contractId)}/site-inspections/submit`,
         {
           method: "POST",
-          headers: { "X-CSRF-Token": csrf, "Idempotency-Key": uploadId },
-          body,
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+          body: JSON.stringify({
+            inspectionId: targetId,
+            commandId,
+            workItemId: item.id,
+            drawingId: drawing.id,
+            drawingBusinessVersion: drawing.businessVersion,
+            evidenceFileVersionIds: [evidenceId],
+            locationGrid: locationGrid.trim(),
+            activity: activity.trim(),
+            discipline: item.discipline,
+            inspectionType,
+            ...(inspectionWindowStart && inspectionWindowEnd
+              ? { inspectionWindow: { startDate: inspectionWindowStart, endDate: inspectionWindowEnd } }
+              : {}),
+            ...(selectedNcr
+              ? {
+                  ncrRef: {
+                    id: selectedNcr.id,
+                    businessVersion: selectedNcr.businessVersion,
+                  },
+                }
+              : {}),
+            ...(selectedRfiAnswer
+              ? {
+                  rfiAnswerRef: {
+                    id: selectedRfiAnswer.answerRef.recordId,
+                    businessVersion: selectedRfiAnswer.answerRef.businessVersion,
+                  },
+                }
+              : {}),
+          }),
         },
       );
-      const uploaded = await upload.json().catch(() => null);
-      if (!upload.ok || !UUID.test(uploaded?.fileVersionId ?? "")) {
-        setBusy(false);
-        setMessage("The photo could not be saved. Keep this page open and retry with the same photo.");
+      if (response.ok) {
+        setSubmitted(true);
+        navigation.clearDirty("site-inspection-request");
+        const result = await response.json().catch(() => null);
+        const inspectionNumber = result?.inspectionNumber;
+        setMessage(
+          Number.isSafeInteger(inspectionNumber) && inspectionNumber > 0
+            ? copy.messages.requestedNumber.replace(
+                "{number}",
+                new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(inspectionNumber),
+              )
+            : copy.messages.requested,
+        );
         return;
       }
-      evidenceId = uploaded.fileVersionId;
-      setFileVersionId(evidenceId);
+      if (response.status === 409) {
+        setMessage(copy.messages.sourceChanged);
+        return;
+      }
+      setMessage(copy.messages.notConfirmed);
+    } catch {
+      setMessage(copy.messages.interrupted);
+    } finally {
+      setBusy(false);
     }
-    const response = await fetch(
-      requiresExactRfiAnswer
-        ? `/api/contracts/${encodeURIComponent(contractId)}/site-inspections/follow-up/${encodeURIComponent(requiredRfiAnswerId ?? "")}`
-        : `/api/contracts/${encodeURIComponent(contractId)}/site-inspections/submit`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-        body: JSON.stringify({
-          inspectionId: targetId,
-          commandId,
-          workItemId: item.id,
-          drawingId: drawing.id,
-          drawingBusinessVersion: drawing.businessVersion,
-          evidenceFileVersionIds: [evidenceId],
-          locationGrid: locationGrid.trim(),
-          activity: activity.trim(),
-          discipline: item.discipline,
-          inspectionType,
-          ...(selectedNcr
-            ? {
-                ncrRef: {
-                  id: selectedNcr.id,
-                  businessVersion: selectedNcr.businessVersion,
-                },
-              }
-            : {}),
-          ...(selectedRfiAnswer
-            ? {
-                rfiAnswerRef: {
-                  id: selectedRfiAnswer.answerRef.recordId,
-                  businessVersion: selectedRfiAnswer.answerRef.businessVersion,
-                },
-              }
-            : {}),
-        }),
-      },
-    );
-    setBusy(false);
-    if (response.ok) {
-      setSubmitted(true);
-      setMessage("Inspection requested. It is now available for an eligible Consultant engineer to claim.");
-      return;
-    }
-    if (response.status === 409) {
-      setMessage(
-        "The source changed while you were preparing this request. Refresh the page and check the current approved drawing.",
-      );
-      return;
-    }
-    setMessage("The request was not confirmed. Keep this page open and retry; the same request ID will be used.");
   }
 
   if (state === "hidden") return null;
-  if (state === "loading") return null;
   if (state === "unavailable")
     return (
-      <Card>
+      <Card lang={locale} dir={direction}>
         <CardHeader>
-          <CardTitle>Inspection request</CardTitle>
-          <CardDescription>Current Contract sources could not be loaded.</CardDescription>
+          <CardTitle>{copy.unavailableTitle}</CardTitle>
+          <CardDescription>{copy.unavailable}</CardDescription>
         </CardHeader>
       </Card>
     );
-  if (!items.length)
+  if (state === "ready" && !items.length)
     return (
-      <Card>
+      <Card lang={locale} dir={direction}>
         <CardHeader>
-          <CardTitle>No work ready for inspection</CardTitle>
-          <CardDescription>
-            There are no current signed-Contract items with an approved field drawing available to your account.
-          </CardDescription>
+          <CardTitle>{copy.emptyTitle}</CardTitle>
+          <CardDescription>{copy.emptyDescription}</CardDescription>
         </CardHeader>
+      </Card>
+    );
+
+  if (state === "loading")
+    return (
+      <Card lang={locale} dir={direction}>
+        <CardHeader>
+          <CardTitle>{copy.title}</CardTitle>
+          <CardDescription>{copy.loadingDescription}</CardDescription>
+        </CardHeader>
+        <p className="text-muted-foreground px-6 pb-6 text-sm" role="status" aria-live="polite">
+          {copy.loading}
+        </p>
       </Card>
     );
 
   return (
-    <Card>
+    <Card lang={locale} dir={direction}>
       <CardHeader>
-        <CardTitle>Request an inspection</CardTitle>
-        <CardDescription>
-          Choose completed work from this signed Contract. An eligible Consultant engineer will claim the open visit.
-        </CardDescription>
+        <CardTitle>{copy.formTitle}</CardTitle>
+        <CardDescription>{copy.description}</CardDescription>
       </CardHeader>
-      <form className="flex flex-col gap-4 px-6 pb-6" onSubmit={submit}>
+      <form
+        className="flex flex-col gap-4 px-6 pb-6"
+        onChange={() => navigation.markDirty("site-inspection-request")}
+        onSubmit={submit}
+      >
+        {navigation.hasUnsavedChanges ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {copy.unsavedChanges}
+          </p>
+        ) : null}
         {redoNcrs.length ? (
           <Label>
-            Reinspect a Grade D issue (optional)
+            {copy.reinspectIssue}
             <NativeSelect
               disabled={staged}
               value={redoNcrId}
@@ -259,39 +306,36 @@ export function SiteInspectionRequestForm({ locale }: { locale: DashboardLocale 
                   setWorkItemId(selected.workItemId);
                   setDrawingId(selectedItem?.drawings[0]?.id ?? "");
                   setLocationGrid(selected.locationGrid);
-                  setActivity(`Reinspection after repair: ${selected.reason}`.slice(0, 255));
+                  setActivity(`${copy.reinspectionActivityPrefix}: ${selected.reason}`.slice(0, 255));
                 }
               }}
             >
-              <option value="">New inspection</option>
+              <option value="">{copy.newInspection}</option>
               {redoNcrs.map((ncr) => (
-                <option key={ncr.id} value={ncr.id}>
+                <option key={ncr.id} value={ncr.id} dir="auto">
                   {ncr.locationGrid} · {ncr.reason}
                 </option>
               ))}
             </NativeSelect>
           </Label>
         ) : null}
-        {redoNcrId ? (
-          <p className="text-muted-foreground text-sm">
-            This request will stay linked to the issue. A Grade A result makes it eligible for Consultant closure.
-          </p>
-        ) : null}
+        {redoNcrId ? <p className="text-muted-foreground text-sm">{copy.reinspectionDetail}</p> : null}
         {rfiAnswers.length ? (
           <Label>
-            Official answer related to this work (optional)
+            {copy.relatedAnswer}
             <NativeSelect
               disabled={staged || requiresExactRfiAnswer}
               value={rfiAnswerId}
               onChange={(event) => setRfiAnswerId(event.target.value)}
             >
-              {!requiresExactRfiAnswer ? <option value="">No related answer</option> : null}
+              {!requiresExactRfiAnswer ? <option value="">{copy.noRelatedAnswer}</option> : null}
               {rfiAnswers.map((answer) => (
                 <option
                   key={`${answer.answerRef.recordId}:${answer.answerRef.businessVersion}`}
                   value={answer.answerRef.recordId}
+                  dir="auto"
                 >
-                  {answer.subject} · {new Date(answer.issuedAt).toLocaleDateString()}
+                  {answer.subject} · {formatProjectDate(answer.issuedAt, locale, timeZone)}
                 </option>
               ))}
             </NativeSelect>
@@ -299,13 +343,11 @@ export function SiteInspectionRequestForm({ locale }: { locale: DashboardLocale 
         ) : null}
         {rfiAnswerId ? (
           <p className="text-muted-foreground text-sm">
-            {selectedRfiAnswer?.requiresReinspection
-              ? reinspectionCopy.requiredDetail
-              : "This records which official answer guided the work. It does not approve the inspection or authorize payment."}
+            {selectedRfiAnswer?.requiresReinspection ? reinspectionCopy.requiredDetail : copy.answerContext}
           </p>
         ) : null}
         <Label>
-          Contract work item
+          {copy.workItem}
           <NativeSelect
             disabled={staged}
             value={workItemId}
@@ -317,7 +359,7 @@ export function SiteInspectionRequestForm({ locale }: { locale: DashboardLocale 
             }}
           >
             {items.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
+              <option key={candidate.id} value={candidate.id} dir="auto">
                 {candidate.itemCode} · {candidate.description}
               </option>
             ))}
@@ -325,34 +367,69 @@ export function SiteInspectionRequestForm({ locale }: { locale: DashboardLocale 
         </Label>
         {item ? (
           <p className="text-muted-foreground text-sm">
-            {item.discipline}
-            {item.unit ? ` · ${item.unit}` : ""}
+            {disciplineLabels[item.discipline as keyof typeof disciplineLabels] ?? item.discipline}
+            {item.unit ? (
+              <>
+                {" · "}
+                <bdi dir="ltr">{item.unit}</bdi>
+              </>
+            ) : null}
           </p>
         ) : null}
         <Label>
-          Approved field drawing
+          {copy.approvedDrawing}
           <NativeSelect disabled={staged} value={drawingId} onChange={(event) => setDrawingId(event.target.value)}>
             {drawings.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {candidate.drawingNumber} · {candidate.title} (version {candidate.businessVersion})
+              <option key={candidate.id} value={candidate.id} dir="auto">
+                {candidate.drawingNumber} · {candidate.title} (v{candidate.businessVersion})
               </option>
             ))}
           </NativeSelect>
         </Label>
         <Label>
-          Location / grid
+          {copy.locationGrid}
           <Input
             disabled={staged}
+            dir="auto"
             value={locationGrid}
             onChange={(event) => setLocationGrid(event.target.value)}
             maxLength={128}
             required
           />
         </Label>
+        <fieldset className="grid gap-3 rounded-md border p-3 sm:grid-cols-2">
+          <legend className="px-1 text-sm font-medium">{copy.proposedWindow}</legend>
+          <p className="text-muted-foreground text-sm sm:col-span-2">{copy.proposedWindowHelp}</p>
+          <Label>
+            {copy.windowStart}
+            <Input
+              disabled={staged}
+              type="date"
+              value={inspectionWindowStart}
+              onChange={(event) => setInspectionWindowStart(event.target.value)}
+            />
+          </Label>
+          <Label>
+            {copy.windowEnd}
+            <Input
+              disabled={staged}
+              type="date"
+              min={inspectionWindowStart || undefined}
+              value={inspectionWindowEnd}
+              onChange={(event) => setInspectionWindowEnd(event.target.value)}
+            />
+          </Label>
+        </fieldset>
+        {inspectionWindowInvalid ? (
+          <p role="alert" className="text-destructive text-sm">
+            {copy.messages.invalidInspectionWindow}
+          </p>
+        ) : null}
         <Label>
-          What work is ready?
+          {copy.activity}
           <Textarea
             disabled={staged}
+            dir="auto"
             value={activity}
             onChange={(event) => setActivity(event.target.value)}
             maxLength={255}
@@ -360,18 +437,18 @@ export function SiteInspectionRequestForm({ locale }: { locale: DashboardLocale 
           />
         </Label>
         <Label>
-          Inspection type
+          {copy.inspectionType}
           <NativeSelect
             disabled={staged}
             value={inspectionType}
             onChange={(event) => setInspectionType(event.target.value as "standard" | "complex")}
           >
-            <option value="standard">Standard</option>
-            <option value="complex">Complex</option>
+            <option value="standard">{copy.standard}</option>
+            <option value="complex">{copy.complex}</option>
           </NativeSelect>
         </Label>
         <Label>
-          Photo of completed work
+          {copy.completedWorkPhoto}
           <Input
             disabled={staged || Boolean(fileVersionId)}
             type="file"
@@ -380,13 +457,12 @@ export function SiteInspectionRequestForm({ locale }: { locale: DashboardLocale 
             onChange={(event) => setPhoto(event.target.files?.[0] ?? null)}
           />
         </Label>
-        {fileVersionId ? (
-          <p className="text-muted-foreground text-sm">Evidence photo saved securely for this request.</p>
-        ) : null}
+        {fileVersionId ? <p className="text-muted-foreground text-sm">{copy.evidenceSaved}</p> : null}
         <Button
           type="submit"
           disabled={
-            busy || submitted || !drawing || !activity.trim() || !locationGrid.trim() || (!fileVersionId && !photo)
+            busy || submitted || !drawing || !activity.trim() || !locationGrid.trim() || (!fileVersionId && !photo) ||
+            inspectionWindowInvalid
           }
         >
           {submitLabel}

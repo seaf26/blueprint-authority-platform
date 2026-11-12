@@ -19,6 +19,9 @@ interface ScopedAccessGrantRepository
     /** @return Collection<int, ScopedAccessGrant> */
     public function activeForCustomerAccountAt(string $customerAccountId, Carbon $at): Collection;
 
+    /** @return Collection<int, ScopedAccessGrant> */
+    public function candidateForActiveDelegatedTupleAfter(string $customerAccountId, ?string $afterId, Carbon $at, int $limit): Collection;
+
     /** @param list<string> $roleIds
      * @return list<string>
      */
@@ -47,6 +50,17 @@ interface ScopedAccessGrantRepository
      */
     public function activeCandidateCustomerAccountIdsForTenderAction(
         string $companyId,
+        string $projectId,
+        string $tenderId,
+        string $permissionId,
+        array $roleIds,
+        Carbon $at,
+    ): array;
+
+    /** @param list<string> $roleIds
+     * @return list<string>
+     */
+    public function activeCandidateCustomerAccountIdsForTenderActionAcrossCompanies(
         string $projectId,
         string $tenderId,
         string $permissionId,

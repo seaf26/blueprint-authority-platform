@@ -45,6 +45,8 @@ final class IssueDesignTransmittalController extends Controller
             'replayed' => $this->record($outcome['record'], 200),
             'retry-conflict' => $this->error('COMMAND_ID_REUSED', 'The command ID was already used with different input.', 409),
             'stale' => $this->error('VERSION_CONFLICT', 'The draft changed after it was read.', 409),
+            'concept-gate-unconfigured' => $this->error('CONCEPT_GATE_UNCONFIGURED', 'Configure the project Architectural concept gate before formal issue.', 409),
+            'concept-approval-required' => $this->error('CONCEPT_APPROVAL_REQUIRED', 'An approved Architectural concept is required before formal issue.', 409),
             'invalid' => $this->error('TRANSMITTAL_PACKAGE_INVALID', 'A cover letter and the exact nonempty draft revision set are required.', 422),
             'inaccessible', 'denied' => $this->error('TRANSMITTAL_NOT_AVAILABLE', 'The transmittal is unavailable or inaccessible.', 404),
             default => $this->error('SOURCE_UNAVAILABLE', 'The issue command could not be completed.', 503),

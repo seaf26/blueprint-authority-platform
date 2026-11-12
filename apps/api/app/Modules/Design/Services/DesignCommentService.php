@@ -77,24 +77,53 @@ final readonly class DesignCommentService
                     new ActionScope($projectId, $account->company_id),
                     $input['command_id'],
                 ),
-                function () use (&$result, $account, $projectId, $revisionId, $revision, $engineerId, $input, $text, $fingerprint): void {
-                    $result = DB::transaction(function () use ($account, $projectId, $revisionId, $revision, $engineerId, $input, $text, $fingerprint): array {
+                function () use (&$result, $user, $account, $projectId, $revisionId, $revision, $engineerId, $input, $text, $fingerprint): void {
+                    $result = DB::transaction(function () use ($user, $account, $projectId, $revisionId, $revision, $engineerId, $input, $text, $fingerprint): array {
+                        $currentAccount = $this->authority->customerAccountFor($user);
+                        $currentProject = $this->projects->find($projectId);
+                        $currentRevision = $this->comments->revisionForProject($projectId, $revisionId);
+                        $currentEngineerId = $currentRevision === null
+                            ? null
+                            : $this->comments->configuredLeadForDiscipline($projectId, $currentRevision['discipline']);
+                        if ($currentAccount === null || $currentAccount->id !== $account->id
+                            || $currentAccount->company_id !== $account->company_id
+                            || $currentProject === null || $currentProject->ownerCompanyId !== $account->company_id
+                            || $currentRevision === null || $currentRevision['drawing_id'] !== $revision['drawing_id']
+                            || $currentRevision['discipline'] !== $revision['discipline']
+                            || (int) $currentRevision['business_revision'] !== (int) $revision['business_revision']
+                            || ! $this->reviewerCanRaise($user, $projectId, $revisionId, $currentRevision['discipline'], $account->id)
+                            || $currentEngineerId === null || $currentEngineerId !== $engineerId
+                            || ! $this->authority->customerAccountCanPerformProjectAction(
+                                $currentEngineerId,
+                                'design.comment.respond',
+                                $projectId,
+                                AppointmentRequirement::Design,
+                                [self::CONSULTANT_ENGINEER],
+                                phase: 'Design',
+                                designDisciplines: [$currentRevision['discipline']],
+                            )
+                            || $this->authority->activeCustomerAccountForId($currentEngineerId) === null) {
+                            return ['status' => 'denied', 'comment' => null];
+                        }
                         $prior = $this->comments->command($input['command_id'], $projectId, $account->id);
                         if ($prior !== null) {
-                            return hash_equals($prior['fingerprint'], $fingerprint)
-                                ? ['status' => 'replayed', 'comment' => $prior['result']]
-                                : ['status' => 'retry-conflict', 'comment' => null];
+                            if (! hash_equals($prior['fingerprint'], $fingerprint)) {
+                                return ['status' => 'retry-conflict', 'comment' => null];
+                            }
+                            $priorComment = $this->comments->findCommentForUpdate($projectId, $prior['result']['id']);
+                            if ($priorComment === null || $priorComment['author_customer_account_id'] !== $account->id
+                                || ! $this->commentRevisionMatches($projectId, $priorComment)
+                                || ! $this->commentReceiptStillCurrent($priorComment, $prior)) {
+                                return ['status' => 'stale', 'comment' => null];
+                            }
+
+                            return ['status' => 'replayed', 'comment' => $prior['result']];
                         }
                         if ($this->comments->commandExists($input['command_id'])) {
                             return ['status' => 'retry-conflict', 'comment' => null];
                         }
                         if ($input['classification'] === 'major' && $this->freezes->isFrozenForUpdate($projectId, $revision['discipline'])) {
                             return ['status' => 'frozen', 'comment' => null];
-                        }
-                        if (! $this->comments->assignedReviewerCanReviewRevision($projectId, $revisionId, $account->id)
-                            || $this->comments->configuredLeadForDiscipline($projectId, $revision['discipline']) !== $engineerId
-                            || $this->comments->revisionForProject($projectId, $revisionId) === null) {
-                            return ['status' => 'denied', 'comment' => null];
                         }
                         $consultant = $this->authority->activeCustomerAccountForId($engineerId);
                         if ($consultant === null) {
@@ -151,11 +180,12 @@ final readonly class DesignCommentService
 
             return $result;
         } catch (QueryException $exception) {
-            $prior = $this->comments->command($input['command_id'], $projectId, $account->id);
-            if ($prior !== null) {
-                return hash_equals($prior['fingerprint'], $fingerprint)
-                    ? ['status' => 'replayed', 'comment' => $prior['result']]
-                    : ['status' => 'retry-conflict', 'comment' => null];
+            $recovery = $this->currentRaiseCommandReceipt(
+                $user, $projectId, $revisionId, $revision, $engineerId, $account->id, $account->company_id,
+                $input['command_id'], $fingerprint,
+            );
+            if ($recovery !== null) {
+                return $recovery;
             }
 
             throw $exception;
@@ -327,29 +357,35 @@ final readonly class DesignCommentService
                 ),
                 function () use (&$result, $user, $actor, $projectId, $commentId, $comment, $input, $text, $fingerprint): void {
                     $result = DB::transaction(function () use ($user, $actor, $projectId, $commentId, $comment, $input, $text, $fingerprint): array {
+                        $current = $this->comments->findCommentForUpdate($projectId, $commentId);
+                        if ($current === null || ! $this->currentCommentActorCanAct(
+                            $user, $actor->id, $actor->company_id, $projectId, $current, 'design.comment.respond',
+                            AppointmentRequirement::Design, self::CONSULTANT_ENGINEER,
+                            'assigned_engineer_customer_account_id',
+                        ) || ! $this->commentRevisionMatches($projectId, $current)) {
+                            return ['status' => 'denied', 'comment' => null];
+                        }
+                        if ($input['correcting_revision_id'] !== null
+                            && $this->correctionForComment(
+                                $projectId, $current, $input['correcting_revision_id'], $actor->id, $actor->company_id,
+                            ) === null) {
+                            return ['status' => 'correction-ineligible', 'comment' => null];
+                        }
                         $prior = $this->comments->command($input['command_id'], $projectId, $actor->id);
                         if ($prior !== null) {
-                            return hash_equals($prior['fingerprint'], $fingerprint)
-                                ? ['status' => 'replayed', 'comment' => $prior['result']]
-                                : ['status' => 'retry-conflict', 'comment' => null];
+                            if (! hash_equals($prior['fingerprint'], $fingerprint)) {
+                                return ['status' => 'retry-conflict', 'comment' => null];
+                            }
+                            if (! $this->commentReceiptStillCurrent($current, $prior)) {
+                                return ['status' => 'stale', 'comment' => null];
+                            }
+
+                            return ['status' => 'replayed', 'comment' => $prior['result']];
                         }
                         if ($this->comments->commandExists($input['command_id'])) {
                             return ['status' => 'retry-conflict', 'comment' => null];
                         }
-                        $current = $this->comments->findCommentForUpdate($projectId, $commentId);
-                        $currentActor = $this->authority->customerAccountFor($user);
-                        if ($current === null || $currentActor === null || $currentActor->id !== $actor->id
-                            || $current['assigned_engineer_customer_account_id'] !== $actor->id
-                            || ! $this->authority->customerAccountCanPerformProjectAction(
-                                $actor->id,
-                                'design.comment.respond',
-                                $projectId,
-                                AppointmentRequirement::Design,
-                                [self::CONSULTANT_ENGINEER],
-                                phase: 'Design',
-                                designDisciplines: [$comment['discipline']],
-                            )
-                            || ! in_array($current['state'], ['open', 'in-progress', 'disputed'], true)) {
+                        if (! in_array($current['state'], ['open', 'in-progress', 'disputed'], true)) {
                             return ['status' => 'denied', 'comment' => null];
                         }
                         if ((int) $current['record_version'] !== $input['expected_record_version']) {
@@ -404,11 +440,13 @@ final readonly class DesignCommentService
 
             return $result;
         } catch (QueryException $exception) {
-            $prior = $this->comments->command($input['command_id'], $projectId, $actor->id);
+            $prior = $this->currentCommandReceipt(
+                $user, $projectId, $commentId, $actor->id, $actor->company_id, 'design.comment.respond',
+                AppointmentRequirement::Design, self::CONSULTANT_ENGINEER, 'assigned_engineer_customer_account_id',
+                null, $input['command_id'], $fingerprint,
+            );
             if ($prior !== null) {
-                return hash_equals($prior['fingerprint'], $fingerprint)
-                    ? ['status' => 'replayed', 'comment' => $prior['result']]
-                    : ['status' => 'retry-conflict', 'comment' => null];
+                return $prior;
             }
 
             throw $exception;
@@ -454,29 +492,30 @@ final readonly class DesignCommentService
                 ),
                 function () use (&$result, $user, $actor, $projectId, $commentId, $comment, $input, $fingerprint): void {
                     $result = DB::transaction(function () use ($user, $actor, $projectId, $commentId, $comment, $input, $fingerprint): array {
+                        $current = $this->comments->findCommentForUpdate($projectId, $commentId);
+                        if ($current === null || ! $this->currentCommentActorCanAct(
+                            $user, $actor->id, $actor->company_id, $projectId, $current, 'design.comment.resolve',
+                            AppointmentRequirement::Design, self::CONSULTANT_ENGINEER,
+                            'assigned_engineer_customer_account_id',
+                        ) || ! $this->commentRevisionMatches($projectId, $current)) {
+                            return ['status' => 'denied', 'comment' => null];
+                        }
                         $prior = $this->comments->command($input['command_id'], $projectId, $actor->id);
                         if ($prior !== null) {
-                            return hash_equals($prior['fingerprint'], $fingerprint)
-                                ? ['status' => 'replayed', 'comment' => $prior['result']]
-                                : ['status' => 'retry-conflict', 'comment' => null];
+                            if (! hash_equals($prior['fingerprint'], $fingerprint)) {
+                                return ['status' => 'retry-conflict', 'comment' => null];
+                            }
+                            if (! $this->commentReceiptStillCurrent($current, $prior)) {
+                                return ['status' => 'stale', 'comment' => null];
+                            }
+
+                            return ['status' => 'replayed', 'comment' => $prior['result']];
                         }
                         if ($this->comments->commandExists($input['command_id'])) {
                             return ['status' => 'retry-conflict', 'comment' => null];
                         }
-                        $current = $this->comments->findCommentForUpdate($projectId, $commentId);
-                        $currentActor = $this->authority->customerAccountFor($user);
-                        if ($current === null || $currentActor === null || $currentActor->id !== $actor->id
-                            || $current['assigned_engineer_customer_account_id'] !== $actor->id
-                            || ! $this->authority->customerAccountCanPerformProjectAction(
-                                $actor->id,
-                                'design.comment.resolve',
-                                $projectId,
-                                AppointmentRequirement::Design,
-                                [self::CONSULTANT_ENGINEER],
-                                phase: 'Design',
-                                designDisciplines: [$comment['discipline']],
-                            )) {
-                            return ['status' => 'denied', 'comment' => null];
+                        if ((int) $current['business_revision'] !== $input['expected_business_version']) {
+                            return ['status' => 'stale', 'comment' => null];
                         }
                         if ((int) $current['record_version'] !== $input['expected_record_version']
                             || (int) $current['business_revision'] !== $input['expected_business_version']) {
@@ -547,11 +586,13 @@ final readonly class DesignCommentService
 
             return $result;
         } catch (QueryException $exception) {
-            $prior = $this->comments->command($input['command_id'], $projectId, $actor->id);
-            if ($prior !== null) {
-                return hash_equals($prior['fingerprint'], $fingerprint)
-                    ? ['status' => 'replayed', 'comment' => $prior['result']]
-                    : ['status' => 'retry-conflict', 'comment' => null];
+            $recovery = $this->currentCommandReceipt(
+                $user, $projectId, $commentId, $actor->id, $actor->company_id, 'design.comment.resolve',
+                AppointmentRequirement::Design, self::CONSULTANT_ENGINEER, 'assigned_engineer_customer_account_id',
+                $input['expected_business_version'], $input['command_id'], $fingerprint,
+            );
+            if ($recovery !== null) {
+                return $recovery;
             }
 
             throw $exception;
@@ -631,19 +672,10 @@ final readonly class DesignCommentService
                 new ActionAuthorizationRequest($action, new ActionScope($projectId, $actor->company_id), $input['command_id']),
                 function () use (&$result, $user, $actor, $projectId, $commentId, $comment, $input, $action, $toState, $explanation, $fingerprint): void {
                     $result = DB::transaction(function () use ($user, $actor, $projectId, $commentId, $comment, $input, $action, $toState, $explanation, $fingerprint): array {
-                        $prior = $this->comments->command($input['command_id'], $projectId, $actor->id);
-                        if ($prior !== null) {
-                            return hash_equals($prior['fingerprint'], $fingerprint)
-                                ? ['status' => 'replayed', 'comment' => $prior['result']]
-                                : ['status' => 'retry-conflict', 'comment' => null];
-                        }
-                        if ($this->comments->commandExists($input['command_id'])) {
-                            return ['status' => 'retry-conflict', 'comment' => null];
-                        }
-
                         $current = $this->comments->findCommentForUpdate($projectId, $commentId);
                         $currentActor = $this->authority->customerAccountFor($user);
                         if ($current === null || $currentActor === null || $currentActor->id !== $actor->id
+                            || $currentActor->company_id !== $actor->company_id
                             || $current['assigned_reviewer_customer_account_id'] !== $actor->id
                             || $current['assigned_engineer_customer_account_id'] === $actor->id
                             || ! $this->authority->customerAccountCanPerformProjectAction(
@@ -653,10 +685,27 @@ final readonly class DesignCommentService
                                 AppointmentRequirement::None,
                                 [self::OWNER_REVIEWER],
                                 phase: 'Design',
-                                designDisciplines: [$comment['discipline']],
-                            )) {
+                                designDisciplines: [$current['discipline']],
+                            ) || ! $this->commentRevisionMatches($projectId, $current)) {
                             return ['status' => 'denied', 'comment' => null];
                         }
+                        $prior = $this->comments->command($input['command_id'], $projectId, $actor->id);
+                        if ($prior !== null) {
+                            if (! $this->commentReceiptStillCurrent($current, $prior)) {
+                                return ['status' => 'stale', 'comment' => null];
+                            }
+
+                            return hash_equals($prior['fingerprint'], $fingerprint)
+                                ? ['status' => 'replayed', 'comment' => $prior['result']]
+                                : ['status' => 'retry-conflict', 'comment' => null];
+                        }
+                        if ($this->comments->commandExists($input['command_id'])) {
+                            return ['status' => 'retry-conflict', 'comment' => null];
+                        }
+                        if ((int) $current['business_revision'] !== $input['expected_business_version']) {
+                            return ['status' => 'stale', 'comment' => null];
+                        }
+
                         if ((int) $current['record_version'] !== $input['expected_record_version']
                             || (int) $current['business_revision'] !== $input['expected_business_version']) {
                             return ['status' => 'stale', 'comment' => null];
@@ -738,15 +787,183 @@ final readonly class DesignCommentService
 
             return $result;
         } catch (QueryException $exception) {
-            $prior = $this->comments->command($input['command_id'], $projectId, $actor->id);
-            if ($prior !== null) {
-                return hash_equals($prior['fingerprint'], $fingerprint)
-                    ? ['status' => 'replayed', 'comment' => $prior['result']]
-                    : ['status' => 'retry-conflict', 'comment' => null];
+            $recovery = $this->currentCommandReceipt(
+                $user, $projectId, $commentId, $actor->id, $actor->company_id, $action,
+                AppointmentRequirement::None, self::OWNER_REVIEWER, 'assigned_reviewer_customer_account_id',
+                $input['expected_business_version'], $input['command_id'], $fingerprint,
+                excludeAssignedEngineer: true,
+            );
+            if ($recovery !== null) {
+                return $recovery;
             }
 
             throw $exception;
         }
+    }
+
+    /** @return array{status:string,comment:array<string,mixed>|null}|null */
+    private function currentCommandReceipt(
+        User $user,
+        string $projectId,
+        string $commentId,
+        string $actorId,
+        string $companyId,
+        string $action,
+        AppointmentRequirement $appointment,
+        string $role,
+        string $assignmentField,
+        ?int $expectedBusinessVersion,
+        string $commandId,
+        string $fingerprint,
+        bool $excludeAssignedEngineer = false,
+    ): ?array {
+        return DB::transaction(function () use (
+            $user, $projectId, $commentId, $actorId, $companyId, $action, $appointment, $role, $assignmentField,
+            $expectedBusinessVersion, $commandId, $fingerprint, $excludeAssignedEngineer,
+        ): ?array {
+            $current = $this->comments->findCommentForUpdate($projectId, $commentId);
+            if ($current === null || ! $this->currentCommentActorCanAct(
+                $user, $actorId, $companyId, $projectId, $current, $action, $appointment, $role, $assignmentField,
+                $excludeAssignedEngineer,
+            ) || ! $this->commentRevisionMatches($projectId, $current)) {
+                return ['status' => 'denied', 'comment' => null];
+            }
+            $prior = $this->comments->command($commandId, $projectId, $actorId);
+            if ($prior === null) {
+                if ($expectedBusinessVersion !== null && (int) $current['business_revision'] !== $expectedBusinessVersion) {
+                    return ['status' => 'stale', 'comment' => null];
+                }
+
+                return null;
+            }
+            if (! hash_equals($prior['fingerprint'], $fingerprint)) {
+                return ['status' => 'retry-conflict', 'comment' => null];
+            }
+            if (! $this->commentReceiptStillCurrent($current, $prior)) {
+                return ['status' => 'stale', 'comment' => null];
+            }
+
+            return ['status' => 'replayed', 'comment' => $prior['result']];
+        });
+    }
+
+    /**
+     * @param array<string, mixed> $comment
+     */
+    private function currentCommentActorCanAct(
+        User $user,
+        string $actorId,
+        string $companyId,
+        string $projectId,
+        array $comment,
+        string $action,
+        AppointmentRequirement $appointment,
+        string $role,
+        string $assignmentField,
+        bool $excludeAssignedEngineer = false,
+    ): bool {
+        $currentActor = $this->authority->customerAccountFor($user);
+
+        return $currentActor !== null
+            && $currentActor->id === $actorId
+            && $currentActor->company_id === $companyId
+            && $comment[$assignmentField] === $actorId
+            && (! $excludeAssignedEngineer || $comment['assigned_engineer_customer_account_id'] !== $actorId)
+            && $this->authority->customerAccountCanPerformProjectAction(
+                $actorId,
+                $action,
+                $projectId,
+                $appointment,
+                [$role],
+                phase: 'Design',
+                designDisciplines: [$comment['discipline']],
+            );
+    }
+
+    /**
+     * @param array<string, mixed> $comment
+     */
+    private function commentRevisionMatches(string $projectId, array $comment): bool
+    {
+        $revision = $this->comments->revisionForProject($projectId, $comment['revision_id']);
+
+        return $revision !== null
+            && $revision['drawing_id'] === $comment['drawing_id']
+            && $revision['discipline'] === $comment['discipline'];
+    }
+
+    /**
+     * @param array{fingerprint:string,result:array<string,mixed>} $receipt
+     * @param array<string, mixed> $comment
+     */
+    private function commentReceiptStillCurrent(array $comment, array $receipt): bool
+    {
+        $result = $receipt['result'];
+
+        return ($result['id'] ?? null) === $comment['id']
+            && ($result['projectId'] ?? null) === $comment['project_id']
+            && is_numeric($result['recordVersion'] ?? null)
+            && (int) $comment['record_version'] >= (int) $result['recordVersion']
+            && is_numeric($result['businessVersion'] ?? null)
+            && (int) $comment['business_revision'] >= (int) $result['businessVersion'];
+    }
+
+    /**
+     * @return array{status:string,comment:array<string,mixed>|null}|null
+     * @param array<string, mixed> $revision
+     */
+    private function currentRaiseCommandReceipt(
+        User $user,
+        string $projectId,
+        string $revisionId,
+        array $revision,
+        string $engineerId,
+        string $actorId,
+        string $companyId,
+        string $commandId,
+        string $fingerprint,
+    ): ?array {
+        return DB::transaction(function () use (
+            $user, $projectId, $revisionId, $revision, $engineerId, $actorId, $companyId, $commandId, $fingerprint,
+        ): ?array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            $project = $this->projects->find($projectId);
+            $currentRevision = $this->comments->revisionForProject($projectId, $revisionId);
+            if ($currentActor === null || $currentActor->id !== $actorId || $currentActor->company_id !== $companyId
+                || $project === null || $project->ownerCompanyId !== $companyId
+                || $currentRevision === null || $currentRevision['drawing_id'] !== $revision['drawing_id']
+                || $currentRevision['discipline'] !== $revision['discipline']
+                || (int) $currentRevision['business_revision'] !== (int) $revision['business_revision']
+                || ! $this->reviewerCanRaise($user, $projectId, $revisionId, $currentRevision['discipline'], $actorId)
+                || $this->comments->configuredLeadForDiscipline($projectId, $currentRevision['discipline']) !== $engineerId
+                || ! $this->authority->customerAccountCanPerformProjectAction(
+                    $engineerId,
+                    'design.comment.respond',
+                    $projectId,
+                    AppointmentRequirement::Design,
+                    [self::CONSULTANT_ENGINEER],
+                    phase: 'Design',
+                    designDisciplines: [$currentRevision['discipline']],
+                ) || $this->authority->activeCustomerAccountForId($engineerId) === null) {
+                return ['status' => 'denied', 'comment' => null];
+            }
+
+            $prior = $this->comments->command($commandId, $projectId, $actorId);
+            if ($prior === null) {
+                return null;
+            }
+            if (! hash_equals($prior['fingerprint'], $fingerprint)) {
+                return ['status' => 'retry-conflict', 'comment' => null];
+            }
+            $priorComment = $this->comments->findCommentForUpdate($projectId, $prior['result']['id']);
+            if ($priorComment === null || $priorComment['author_customer_account_id'] !== $actorId
+                || ! $this->commentRevisionMatches($projectId, $priorComment)
+                || ! $this->commentReceiptStillCurrent($priorComment, $prior)) {
+                return ['status' => 'stale', 'comment' => null];
+            }
+
+            return ['status' => 'replayed', 'comment' => $prior['result']];
+        });
     }
 
     /** @param array<string,mixed> $record

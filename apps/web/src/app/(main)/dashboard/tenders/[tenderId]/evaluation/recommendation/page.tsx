@@ -1,45 +1,41 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import type { Metadata } from "next";
+
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
-import { SESSION_COOKIE, tenderTechnicalRecommendation, tenderTechnicalReview } from "@/server/auth/bff";
+import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { permittedProjectDetails, SESSION_COOKIE, tenderEvaluationQueue } from "@/server/auth/bff";
 
-import { TechnicalRecommendationWorkspace } from "./technical-recommendation-workspace";
-
-export default async function Page({ params }: { params: Promise<{ tenderId: string }> }) {
-  const { tenderId } = await params;
-  const cookieStore = await cookies();
+export async function generateMetadata({ params }: { params: Promise<{ tenderId: string }> }): Promise<Metadata> {
+  const [{ tenderId }, cookieStore] = await Promise.all([params, cookies()]);
+  let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
-  if (!handle) redirect("/auth/v2/login");
+  if (handle) {
+    const result = await tenderEvaluationQueue(handle, tenderId);
+    if (result.status === "ready") {
+      const project = await permittedProjectDetails(handle, result.queue.projectId);
+      if (project.status === "ready") locale = project.project.settings.uiLocale ?? locale;
+    }
+  }
+  const copy = dashboardMessages[locale].technical;
+  return { title: copy.recommendationPageTitle, description: copy.recommendationPageDescription };
+}
+
+export default async function Page() {
+  const cookieStore = await cookies();
+  if (!cookieStore.get(SESSION_COOKIE)?.value) redirect("/auth/v2/login");
   const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
-  const [review, recommendation] = await Promise.all([
-    tenderTechnicalReview(handle, tenderId),
-    tenderTechnicalRecommendation(handle, tenderId),
-  ]);
-  if (review.status === "unauthenticated" || recommendation.status === "unauthenticated") redirect("/auth/v2/login");
-  if (review.status !== "ready" && recommendation.status !== "ready") {
-    return (
+  const copy = dashboardMessages[locale].technical;
+
+  return (
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto w-full max-w-5xl">
       <Card>
         <CardHeader>
-          <CardTitle>
-            {locale === "ar" ? "مساحة توصيات اللجنة غير متاحة" : "Committee recommendation access required"}
-          </CardTitle>
-          <CardDescription>
-            {locale === "ar"
-              ? "تتطلب هذه المساحة عضوية لجنة المناقصة أو صلاحية اعتماد محددة لها."
-              : "This workspace requires Tender committee membership or an approval authority scoped to this Tender."}
-          </CardDescription>
+          <CardTitle>{copy.recommendationUnavailableTitle}</CardTitle>
+          <CardDescription>{copy.recommendationDeferred}</CardDescription>
         </CardHeader>
       </Card>
-    );
-  }
-  return (
-    <TechnicalRecommendationWorkspace
-      tenderId={tenderId}
-      locale={locale}
-      candidates={review.status === "ready" ? review.workspace : null}
-      recommendationWorkspace={recommendation.status === "ready" ? recommendation.workspace : null}
-    />
+    </div>
   );
 }

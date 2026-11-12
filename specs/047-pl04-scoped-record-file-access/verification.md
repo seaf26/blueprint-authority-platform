@@ -2,6 +2,17 @@
 
 **Status:** Partial implementation is ready for Seaf's review. PL-04 remains in progress and BA-C03/BA-C07 are not marked complete.
 
+## Exact-file stream implementation checkpoint — 2026-11-10
+
+The previously recorded delivery decision is now implemented as an authenticated exact-file stream, with no bulk export or signed URL. This checkpoint supersedes the earlier statement that an approved HTTP delivery contract was still required; it does not close PL-04.
+
+- Added `GET /api/v1/projects/{projectId}/evidence/{fileVersionId}/content`, requiring the exact owning-record type, ID, business version, and optional contract ID. The existing current `design.evidence.export` grant is rechecked, and guessed/mismatched source tuples are concealed.
+- Only original, non-replaced, non-Tender-scoped FileVersions are eligible. The stream is `application/octet-stream`, private/no-store, and `nosniff`; object storage IDs and locations remain internal.
+- Added append-only started/completed delivery audit rows. A completion record is appended only after the emitted byte count matches the expected file size and the connection remains open.
+- Added the same-origin session BFF route, which validates the source tuple, uses the current session token, and forwards a safe private byte stream.
+- Added API and web regression sources for exact bytes and audit completion, Tender-scope concealment, malformed BFF source tuples, and response/header requirements. These sources have **not** been run.
+- The migration, API feature source, BFF, and OpenAPI have not been executed or validated in this checkpoint. PL-04 remains partial pending the final bulk pass, independent review, and the wider two-organisation acceptance criteria.
+
 ## Export-access checkpoint — 2026-10-26
 
 **Brief:** PL-04 export access only; ownership is the Controlled Evidence export DTO/service/repository seam and its feature test. The controlling contracts are this PL-04 brief and the existing Controlled Evidence export fixture/schema. The current revision is the uncommitted `feature/dashboard-login-action-gates` workcopy. The next dependency is an approved HTTP export request/response and delivery/audit contract.

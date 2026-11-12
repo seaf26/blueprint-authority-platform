@@ -26,7 +26,7 @@ Implement the approved BA-D02 drawing-registration action in the Design module, 
 ## Deliberate limits
 
 - No assignment-management route: BA-D01 setup/delegation is a separate dependency; absent assignment data denies by default.
-- No prefix-warning configuration: the project number-prefix namespace is not represented in current runtime settings. This slice cannot claim BA-D02 AC3.
+- Prefix warning now uses a nullable project-specific preference. The setting is configurable by the current Consultant Project Director Design configuration authority, versioned and audited; a mismatch is advisory and never blocks registration. Empty/unset remains the default.
 - No revision upload or file bytes: source storage/provider and authoritative checksums remain unconfigured. Task 024 supplies only internal exact-version lookup.
 - No Web UI yet; HTTP runtime and contract first.
 
@@ -37,3 +37,13 @@ TDD API feature tests, full Laravel suite, Pint, PHPStan, design OpenAPI lint/op
 ## Next dependency
 
 Implement BA-D01 discipline/assignment setup under its reviewed delegation authority, then Design revision upload using Controlled Evidence ingestion. Do not expose signing, freeze, or tender transitions until they have persisted source records and the required guards.
+
+## Current write-authorization checkpoint — 2026-11-07
+
+The registered D-02 lifecycle now has a narrow current-policy checkpoint documented in [spec 166](../166-d02-current-design-write-authorization/spec.md). Registration, reservation, and exact-evidence attachment re-resolve the authenticated customer account, current scoped grant/appointment policy, and active discipline assignment at the beginning of their write transaction, before idempotency receipt reads or any domain write. This closes the gap between the existing initial precheck and transactional persistence without changing the public route, wire shape, registration fields, revision/evidence semantics, audit/outbox shape, or role policy.
+
+Regression source covers grant revocation after the initial check and before each transactional write. Per the current batch instruction it has not been run; D-02 remains open pending bulk MySQL/API/Web verification and Owner review. The unselected project drawing-number prefix warning remains outside this checkpoint.
+
+## Project prefix preference checkpoint — 2026-11-10
+
+Added project-scoped nullable drawing-prefix settings with settings/business versions, command-id replay protection, current Director Design authority, audit, and transactional outbox. No project prefix is assumed. Setting or clearing the preference changes only the registration form's bilingual mismatch warning; it does not reject or rewrite a drawing number. OpenAPI, aggregate OpenAPI, route inventory, Design event schema, BFF parsing, and regression sources were updated. No tests, static checks, validators, migrations, builds, or browser walkthroughs were run; D-02 remains open pending the coordinated bulk pass and review.

@@ -9,6 +9,7 @@ use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +37,8 @@ final class DesignDependencyTest extends TestCase
     private const RESPONSIBLE_ACCOUNT_ID = '64000000-0000-0000-0000-000000000002';
 
     private const OWNER_READER_ACCOUNT_ID = '64000000-0000-0000-0000-000000000003';
+
+    private const LEAD_ARCHITECT_ACCOUNT_ID = '64000000-0000-0000-0000-000000000004';
 
     protected function setUp(): void
     {
@@ -88,6 +91,33 @@ final class DesignDependencyTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.dependencies.0.id', $dependencyId)
             ->assertJsonPath('data.dependencies.0.status', 'open');
+    }
+
+    public function test_lead_architect_reads_all_project_disciplines_only_under_explicit_broad_read_grant(): void
+    {
+        $leadArchitect = $this->grant(self::LEAD_ARCHITECT_ACCOUNT_ID, 'design-lead-architect', ['design.workspace.read']);
+        $this->createConsultantAppointment();
+        Passport::actingAs($leadArchitect);
+
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/disciplines')
+            ->assertOk()
+            ->assertJsonCount(5, 'data.disciplines')
+            ->assertJsonFragment(['code' => 'architectural'])
+            ->assertJsonFragment(['code' => 'structural'])
+            ->assertJsonFragment(['code' => 'mep'])
+            ->assertJsonFragment(['code' => 'low-current'])
+            ->assertJsonFragment(['code' => 'civil']);
+
+        $this->putJson('/api/v1/projects/'.self::PROJECT_ID.'/design/disciplines/architectural/lead', [
+            'lead_customer_account_id' => self::LEAD_ARCHITECT_ACCOUNT_ID,
+            'command_id' => 'a2000000-0000-0000-0000-000000000092',
+            'expected_record_version' => 0,
+        ])->assertNotFound();
+
+        $this->assertDatabaseCount('design_project_disciplines', 0);
+        $this->assertDatabaseCount('design_discipline_lead_commands', 0);
+        $this->assertDatabaseCount('design_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
     }
 
     public function test_identical_dependency_command_replays_and_changed_reuse_is_rejected(): void
@@ -143,6 +173,46 @@ final class DesignDependencyTest extends TestCase
         $this->assertDatabaseCount('outbox_messages', 1);
     }
 
+    public function test_query_exception_receipt_recovery_rechecks_current_design_policy_before_replay(): void
+    {
+        $director = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.dependency.record']);
+        $this->grant(self::RESPONSIBLE_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.workspace.read']);
+        $this->createConsultantAppointment();
+        Passport::actingAs($director);
+        $payload = $this->payload();
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $payload)->assertCreated();
+        $grantId = ScopedAccessGrant::query()
+            ->where('customer_account_id', self::DIRECTOR_ACCOUNT_ID)
+            ->where('role_id', 'consultant-project-director')
+            ->value('id');
+        self::assertNotNull($grantId);
+
+        $simulatedFailure = false;
+        ScopedAccessGrant::retrieved(function (ScopedAccessGrant $grant) use ($grantId, &$simulatedFailure): void {
+            if ($grant->id !== $grantId || $simulatedFailure) {
+                return;
+            }
+
+            $simulatedFailure = true;
+            DB::table('scoped_access_grants')->where('id', $grant->id)->update([
+                'status' => 'revoked',
+                'revoked_at' => now(),
+            ]);
+            throw new QueryException('mysql', 'select * from scoped_access_grants', [], new \PDOException('simulated query failure'));
+        });
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $payload)
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'PROJECT_NOT_FOUND');
+
+        self::assertTrue($simulatedFailure, 'The simulated query failure must enter receipt recovery after grant revocation.');
+        $this->assertDatabaseCount('design_dependencies', 1);
+        $this->assertDatabaseCount('design_dependency_commands', 1);
+        $this->assertDatabaseCount('design_audits', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+    }
+
     public function test_grant_revoked_after_design_precheck_is_rejected_by_current_action_guard_before_writes(): void
     {
         $director = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.dependency.record']);
@@ -170,6 +240,42 @@ final class DesignDependencyTest extends TestCase
 
         self::assertTrue($revokedBetweenChecks, 'The test must revoke authority after the initial Design precheck.');
         $this->assertDatabaseCount('design_dependencies', 0);
+        $this->assertDatabaseCount('design_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_transaction_rechecks_the_full_policy_when_only_a_wrong_role_grant_remains_current(): void
+    {
+        $director = $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', ['design.dependency.record']);
+        $this->grant(self::DIRECTOR_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.dependency.record']);
+        $this->grant(self::RESPONSIBLE_ACCOUNT_ID, 'consultant-discipline-engineer', ['design.workspace.read']);
+        $this->createConsultantAppointment();
+        Passport::actingAs($director);
+
+        $directorGrantId = ScopedAccessGrant::query()
+            ->where('customer_account_id', self::DIRECTOR_ACCOUNT_ID)
+            ->where('role_id', 'consultant-project-director')
+            ->value('id');
+        self::assertNotNull($directorGrantId);
+
+        $revokedBetweenChecks = false;
+        ScopedAccessGrant::retrieved(function (ScopedAccessGrant $grant) use ($directorGrantId, &$revokedBetweenChecks): void {
+            if ($grant->id === $directorGrantId && ! $revokedBetweenChecks) {
+                $revokedBetweenChecks = true;
+                DB::table('scoped_access_grants')->where('id', $grant->id)->update([
+                    'status' => 'revoked',
+                    'revoked_at' => now(),
+                ]);
+            }
+        });
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/dependencies', $this->payload())
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'PROJECT_NOT_FOUND');
+
+        self::assertTrue($revokedBetweenChecks, 'The valid director grant must be revoked after the initial policy check.');
+        $this->assertDatabaseCount('design_dependencies', 0);
+        $this->assertDatabaseCount('design_dependency_commands', 0);
         $this->assertDatabaseCount('design_audits', 0);
         $this->assertDatabaseCount('outbox_messages', 0);
     }
@@ -282,6 +388,7 @@ final class DesignDependencyTest extends TestCase
             self::DIRECTOR_ACCOUNT_ID => [self::CONSULTANT_COMPANY_ID, 'Project Director'],
             self::RESPONSIBLE_ACCOUNT_ID => [self::CONSULTANT_COMPANY_ID, 'Responsible Engineer'],
             self::OWNER_READER_ACCOUNT_ID => [self::OWNER_COMPANY_ID, 'Owner Technical Reviewer'],
+            self::LEAD_ARCHITECT_ACCOUNT_ID => [self::CONSULTANT_COMPANY_ID, 'Lead Architect'],
         ] as $accountId => [$companyId, $label]) {
             CustomerAccount::query()->create([
                 'id' => $accountId,
@@ -350,7 +457,7 @@ final class DesignDependencyTest extends TestCase
             'effective_from' => now()->subMinute(),
             'effective_until' => now()->addHour(),
             'status' => 'active',
-            'authorised_role_ids' => ['consultant-project-director', 'consultant-discipline-engineer'],
+            'authorised_role_ids' => ['consultant-project-director', 'consultant-discipline-engineer', 'design-lead-architect'],
             'record_version' => 1,
         ]);
     }

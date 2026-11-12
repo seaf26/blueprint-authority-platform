@@ -8,6 +8,7 @@ use App\Modules\Foundation\Authorization\ActionAuthorizationRequest;
 use App\Modules\Foundation\Authorization\ActionScope;
 use App\Modules\Foundation\Authorization\CurrentActionExecutionGuard;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
+use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -78,8 +79,12 @@ final readonly class DesignDependencyService
                     new ActionScope($projectId, $actor->company_id),
                     $input['command_id'],
                 ),
-                function () use (&$outcome, $actor, $projectId, $input, $reason, $fingerprint): void {
-                    $outcome = DB::transaction(function () use ($actor, $projectId, $input, $reason, $fingerprint): array {
+                function () use (&$outcome, $user, $actor, $projectId, $input, $reason, $fingerprint): void {
+                    $outcome = DB::transaction(function () use ($user, $actor, $projectId, $input, $reason, $fingerprint): array {
+                        if (! $this->currentPolicyAllows($user, $actor, $projectId, $input)) {
+                            return ['status' => 'denied', 'record' => null];
+                        }
+
                         $receipt = $this->dependencies->findCommandReceipt($input['command_id']);
                         if ($receipt !== null) {
                             return hash_equals($receipt['command_fingerprint'], $fingerprint)
@@ -128,6 +133,10 @@ final readonly class DesignDependencyService
 
             return $outcome;
         } catch (QueryException $exception) {
+            if (! $this->currentPolicyAllows($user, $actor, $projectId, $input)) {
+                return ['status' => 'denied', 'record' => null];
+            }
+
             $receipt = $this->dependencies->findCommandReceipt($input['command_id']);
             if ($receipt !== null) {
                 return hash_equals($receipt['command_fingerprint'], $fingerprint)
@@ -137,6 +146,30 @@ final readonly class DesignDependencyService
 
             throw $exception;
         }
+    }
+
+    /** @param array{command_id: string, upstream_discipline: string, blocked_discipline: string, reason: string, responsible_customer_account_id: string} $input */
+    private function currentPolicyAllows(User $user, CustomerAccount $actor, string $projectId, array $input): bool
+    {
+        $currentActor = $this->authority->customerAccountFor($user);
+
+        return $currentActor !== null
+            && $currentActor->id === $actor->id
+            && $currentActor->company_id === $actor->company_id
+            && $this->authority->customerAccountCanPerformProjectAction(
+                $actor->id,
+                self::PERMISSION,
+                $projectId,
+                AppointmentRequirement::Design,
+                [self::ACTOR_ROLE],
+                phase: 'Design',
+                designDisciplines: [$input['upstream_discipline'], $input['blocked_discipline']],
+            )
+            && $this->workspaceAccess->customerAccountCanRead(
+                $input['responsible_customer_account_id'],
+                $projectId,
+                [$input['upstream_discipline'], $input['blocked_discipline']],
+            );
     }
 
     /** @param list<string> $visibleDisciplines

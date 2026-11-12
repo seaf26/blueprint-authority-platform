@@ -19,6 +19,9 @@ interface TenderRegistrationRepository
     public function registrationForCompanyForUpdate(string $tenderId, string $companyId): ?array;
 
     /** @return array<string,mixed>|null */
+    public function registrationEventForUpdate(string $registrationId, string $eventId): ?array;
+
+    /** @return array<string,mixed>|null */
     public function registrationUploadContext(string $tenderId, string $registrationId): ?array;
 
     public function recordEvidenceUpload(

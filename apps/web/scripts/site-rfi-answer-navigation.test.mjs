@@ -3,14 +3,19 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 test("RFI answer notification fragments resolve to their matching Contractor history item", async () => {
-  const [history, inspectionForm, responseQueue, locale] = await Promise.all([
+  const [history, inspectionForm, responseQueue, routingQueue, locale] = await Promise.all([
     readFile(new URL("../src/app/(main)/dashboard/site/site-rfi-history.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/app/(main)/dashboard/site/site-inspection-request-form.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/app/(main)/dashboard/site/site-rfi-response-queue.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/app/(main)/dashboard/site/site-rfi-routing-queue.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8"),
   ]);
 
   assert.match(history, /<details key=\{item\.id\} id=\{`site-rfi-\$\{item\.id\}`\}/);
+  assert.match(history, /<p dir="auto" className="mt-3 text-sm whitespace-pre-wrap">\{item\.question\}<\/p>/);
+  assert.match(history, /<p dir="auto" className="mt-2 text-sm whitespace-pre-wrap">\{item\.answer\.text\}<\/p>/);
+  assert.match(responseQueue, /<p dir="auto" className="text-muted-foreground mt-2 text-sm whitespace-pre-wrap">\{item\.question\}<\/p>/);
+  assert.match(routingQueue, /<p dir="auto" className="text-muted-foreground mt-2 text-sm whitespace-pre-wrap">\{item\.question\}<\/p>/);
   assert.match(history, /reinspectionStatus/);
   assert.match(history, /followUpInspectionRef/);
   assert.match(history, /rfiAnswerId=/);
@@ -40,7 +45,8 @@ test("RFI history and response panels localize copy and dates for English and Ar
   ]);
 
   assert.match(history, /dashboardMessages\[locale\]\.siteInspection\.rfiHistory/);
-  assert.match(history, /new Intl\.DateTimeFormat\(locale/);
+  assert.match(history, /formatProjectDateTime\(item\.submittedAt, locale, timeZone\)/);
+  assert.match(history, /formatProjectDateTime\(item\.answer\.issuedAt, locale, timeZone\)/);
   assert.match(history, /historyCopy\.stateLabels\[item\.state\]/);
   assert.match(responseQueue, /dashboardMessages\[locale\]\.siteInspection\.rfiResponse/);
   assert.match(responseQueue, /responseCopy\.answerButtonLabels/);

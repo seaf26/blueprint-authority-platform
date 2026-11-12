@@ -10,13 +10,33 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-date";
+import { parseSiteNotificationInbox } from "@/lib/site-notification-inbox.mjs";
 
 import { WorkspaceHeader } from "../_components/workspace-header";
 import { deriveSiteCommandCenter } from "./site-command-center-model.mjs";
+import { localizeSystemNoticeTitle } from "./site-notification-title-model.mjs";
+import { SiteSystemOutageForm } from "./site-system-outage-form";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-type Queue<T> = { status: "loading" | "ready" | "inaccessible" | "unavailable"; items: T[] };
-type Inspection = { id: string; state: string; activity: string; due_at: string | null };
+function csrfToken(): string | null {
+  const value = document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1];
+  if (!value) return null;
+  try { return decodeURIComponent(value); } catch { return null; }
+}
+type Queue<T> = {
+  status: "loading" | "ready" | "inaccessible" | "unavailable";
+  items: T[];
+  serverTime?: string | null;
+  serverClockMonotonicMilliseconds?: number | null;
+};
+type Inspection = {
+  id: string;
+  state: string;
+  activity: string;
+  due_at: string | null;
+  adjusted_due_at?: string | null;
+};
 type Rfi = { id: string; subject: string; submittedAt?: string };
 type Ncr = {
   ref: { recordId: string };
@@ -68,6 +88,7 @@ type SiteNotification = {
   id: string;
   category: "assigned" | "returned" | "approved" | "overdue";
   title: string;
+  systemNoticeCode: string | null;
   targetPath: string;
   readAt: string | null;
   occurredAt: string;
@@ -79,6 +100,8 @@ type NotificationInbox = {
   mutedCategories: SiteNotification["category"][];
 };
 type CenterData = {
+  serverTime: string | null;
+  serverClockMonotonicMilliseconds: number | null;
   inspections: Queue<Inspection>;
   routingRfis: Queue<Rfi>;
   responseRfis: Queue<Rfi>;
@@ -89,8 +112,8 @@ type CenterData = {
   drawingReturns: Queue<DrawingReturn>;
   myInspections: Queue<ContractorInspection>;
 };
-type QueueName = keyof Omit<CenterData, "drawingReturns" | "myInspections">;
-const initialQueue = <T,>(): Queue<T> => ({ status: "loading", items: [] });
+type QueueName = keyof Omit<CenterData, "serverTime" | "serverClockMonotonicMilliseconds" | "drawingReturns" | "myInspections">;
+const initialQueue = <T,>(): Queue<T> => ({ status: "loading", items: [], serverTime: null });
 
 async function readQueue<T>(path: string): Promise<Queue<T>> {
   try {
@@ -101,18 +124,44 @@ async function readQueue<T>(path: string): Promise<Queue<T>> {
     let queueItems = Array.isArray(result?.items) ? result.items : null;
     if (!queueItems && Array.isArray(result?.resubmissionOptions)) queueItems = result.resubmissionOptions;
     if (!response.ok || result?.status !== "ready" || !queueItems) return { status: "unavailable", items: [] };
-    return { status: "ready", items: queueItems as T[] };
+    const serverTime = typeof result?.serverTime === "string" && Number.isFinite(Date.parse(result.serverTime))
+      ? result.serverTime
+      : null;
+    return {
+      status: "ready",
+      items: queueItems as T[],
+      serverTime,
+      serverClockMonotonicMilliseconds: serverTime === null ? null : performance.now(),
+    };
   } catch {
     return { status: "unavailable", items: [] };
   }
 }
 
-export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
+export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocale; timeZone: string }) {
   const search = useSearchParams();
   const contractId = search.get("contractId") ?? "";
   const projectId = search.get("projectId") ?? "";
   const copy = dashboardMessages[locale].siteCommandCenter;
+  const systemNoticeTitles: Record<string, string> = {
+    "site-grade-outcome-recorded": copy.siteGradeOutcomeNoticeTitle,
+    "site-inspection-sla-breach-recorded": copy.siteInspectionSlaBreachNoticeTitle,
+    "grade-dispute-decision-recorded": copy.gradeDisputeNoticeTitle,
+    "grade-d-ncr-recorded": copy.gradeDNcrNoticeTitle,
+    "grade-d-ncr-response-submitted": copy.gradeDNcrResponseNoticeTitle,
+    "grade-d-ncr-closed": copy.gradeDNcrClosedNoticeTitle,
+    "grade-d-ncr-instructions-ready": copy.gradeDNcrInstructionsNoticeTitle,
+    "manual-ncr-response-submitted": copy.manualNcrResponseNoticeTitle,
+    "manual-ncr-response-reviewed": copy.manualNcrResponseReviewedNoticeTitle,
+    "rfi-response-issued": copy.rfiResponseNoticeTitle,
+    "meeting-action-completed": copy.meetingActionCompletedNoticeTitle,
+    "shop-drawing-first-rejection-warning": copy.shopDrawingFirstRejectionWarningTitle,
+    "shop-drawing-second-rejection-warning": copy.shopDrawingSecondRejectionWarningTitle,
+    "shop-drawing-third-rejection-escalation": copy.shopDrawingThirdRejectionEscalationTitle,
+  };
   const [data, setData] = useState<CenterData>({
+    serverTime: null,
+    serverClockMonotonicMilliseconds: null,
     inspections: initialQueue(),
     routingRfis: initialQueue(),
     responseRfis: initialQueue(),
@@ -124,6 +173,8 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
     myInspections: initialQueue(),
   });
   const [refreshing, setRefreshing] = useState(false);
+  const [serverClock, setServerClock] = useState<{ epochMilliseconds: number; monotonicMilliseconds: number } | null>(null);
+  const [clockPulse, setClockPulse] = useState(0);
   const [inbox, setInbox] = useState<NotificationInbox>({
     status: "loading",
     items: [],
@@ -131,12 +182,35 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
     mutedCategories: [],
   });
   const [notificationCategory, setNotificationCategory] = useState<"all" | SiteNotification["category"]>("all");
+  const [notificationStream, setNotificationStream] = useState<"connecting" | "connected" | "reconnecting" | "inaccessible">("connecting");
+  const notificationStreamCopy = {
+    connecting: copy.notificationStreamConnecting,
+    connected: copy.notificationStreamConnected,
+    reconnecting: copy.notificationStreamReconnecting,
+    inaccessible: copy.notificationStreamInaccessible,
+  }[notificationStream];
   const requestId = useRef(0);
   const inboxRequestId = useRef(0);
   const inboxScopeRef = useRef(contractId);
   inboxScopeRef.current = contractId;
   const validContext = UUID.test(contractId) && UUID.test(projectId);
-  const summary = useMemo(() => deriveSiteCommandCenter(data), [data]);
+  const serverNow = serverClock === null || Date.parse(data.serverTime ?? "") !== serverClock.epochMilliseconds
+    ? null
+    : serverClock.epochMilliseconds + Math.max(0, performance.now() - serverClock.monotonicMilliseconds);
+  const summary = useMemo(() => deriveSiteCommandCenter(data, serverNow), [data, serverNow]);
+
+  useEffect(() => {
+    const timestamp = Date.parse(data.serverTime ?? "");
+    const monotonicMilliseconds = data.serverClockMonotonicMilliseconds;
+    setServerClock(Number.isFinite(timestamp) && typeof monotonicMilliseconds === "number" && Number.isFinite(monotonicMilliseconds)
+      ? { epochMilliseconds: timestamp, monotonicMilliseconds }
+      : null);
+  }, [data.serverClockMonotonicMilliseconds, data.serverTime]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setClockPulse((current) => current + 1), 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   const refreshInbox = useCallback(async () => {
     const inboxScope = contractId;
@@ -147,14 +221,15 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
         cache: "no-store",
       });
       const payload = await response.json().catch(() => null);
+      const parsedInbox = parseSiteNotificationInbox(payload);
       if (currentInboxRequest !== inboxRequestId.current || inboxScope !== inboxScopeRef.current) return;
       if (
         !response.ok ||
         payload?.status !== "ready" ||
-        !Array.isArray(payload.items) ||
-        !Number.isInteger(payload.unreadCount)
+        !parsedInbox
       ) {
         if (response.status === 401 || response.status === 404 || response.status === 403) {
+          setNotificationStream("inaccessible");
           setInbox((current) => ({
             ...current,
             status: "inaccessible",
@@ -171,9 +246,7 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
       }
       setInbox({
         status: "ready",
-        items: payload.items as SiteNotification[],
-        unreadCount: payload.unreadCount,
-        mutedCategories: Array.isArray(payload.mutedCategories) ? payload.mutedCategories : [],
+        ...parsedInbox,
       });
     } catch {
       if (currentInboxRequest !== inboxRequestId.current || inboxScope !== inboxScopeRef.current) return;
@@ -193,22 +266,20 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
     const inboxScope = contractId;
     inboxRequestId.current += 1;
     setInbox({ status: "loading", items: [], unreadCount: 0, mutedCategories: [] });
+    setNotificationStream("connecting");
     void refreshInbox();
     const stream = new EventSource(`/api/contracts/${encodeURIComponent(contractId)}/site-notifications/stream`);
+    stream.onopen = () => {
+      if (inboxScope === inboxScopeRef.current) setNotificationStream("connected");
+    };
+    stream.onerror = () => {
+      if (inboxScope === inboxScopeRef.current) setNotificationStream("reconnecting");
+    };
     stream.addEventListener("inbox", (event) => {
       if (inboxScope !== inboxScopeRef.current) return;
       try {
-        const payload = JSON.parse(event.data) as Partial<NotificationInbox>;
-        const unreadCount = payload.unreadCount;
-        if (Array.isArray(payload.items) && typeof unreadCount === "number" && Number.isInteger(unreadCount))
-          setInbox({
-            status: "ready",
-            items: payload.items as SiteNotification[],
-            unreadCount,
-            mutedCategories: Array.isArray(payload.mutedCategories)
-              ? (payload.mutedCategories as SiteNotification["category"][])
-              : [],
-          });
+        const inbox = parseSiteNotificationInbox(JSON.parse(event.data));
+        if (inbox) setInbox({ status: "ready", ...inbox });
       } catch {
         // A malformed event is discarded; EventSource remains connected for the next authorized snapshot.
       }
@@ -216,6 +287,7 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
     stream.addEventListener("access-revoked", () => {
       stream.close();
       if (inboxScope !== inboxScopeRef.current) return;
+      setNotificationStream("inaccessible");
       setInbox((current) => ({ ...current, status: "inaccessible", items: [], unreadCount: 0 }));
     });
     return () => {
@@ -229,6 +301,8 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
     const currentRequest = ++requestId.current;
     setRefreshing(true);
     setData({
+      serverTime: null,
+      serverClockMonotonicMilliseconds: null,
       inspections: initialQueue(),
       routingRfis: initialQueue(),
       responseRfis: initialQueue(),
@@ -255,9 +329,12 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
 
     const meetingDetails: Queue<MeetingDetail> =
       minutes.status === "ready" ? { status: "ready", items: minutes.items } : { status: minutes.status, items: [] };
+    const serverTime = inspections.serverTime ?? null;
 
     if (currentRequest === requestId.current) {
       setData({
+        serverTime,
+        serverClockMonotonicMilliseconds: inspections.serverClockMonotonicMilliseconds ?? null,
         inspections,
         routingRfis,
         responseRfis,
@@ -326,16 +403,27 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
     );
   }
 
-  const anyUnavailable = Object.values(data).some((section) => section.status === "unavailable");
-  const anyInaccessible = Object.values(data).some((section) => section.status === "inaccessible");
-  const anyAccessible = Object.values(data).some((section) => section.status === "ready");
+  const sectionStatuses = [
+    data.inspections.status,
+    data.routingRfis.status,
+    data.responseRfis.status,
+    data.ncrs.status,
+    data.drawings.status,
+    data.reports.status,
+    data.meetingDetails.status,
+    data.drawingReturns.status,
+    data.myInspections.status,
+  ];
+  const anyUnavailable = sectionStatuses.includes("unavailable");
+  const anyInaccessible = sectionStatuses.includes("inaccessible");
+  const anyAccessible = sectionStatuses.includes("ready");
   const context = `contractId=${encodeURIComponent(contractId)}&projectId=${encodeURIComponent(projectId)}`;
   const formatDate = (value?: string | null) => {
     if (!value) return copy.noDeadline;
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return copy.noDeadline;
-    return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium" }).format(date);
+    const date = formatProjectDate(value, locale, timeZone);
+    return date === value && Number.isNaN(new Date(value).getTime()) ? copy.noDeadline : date;
   };
+  const formatDateTime = (value?: string | null) => value ? formatProjectDateTime(value, locale, timeZone) : copy.noDeadline;
   const anchor = (id: string) => `/dashboard/site?${context}#${id}`;
   const detail = (id: string, query: string) => `/dashboard/site?${context}&${query}#${id}`;
   const summaryData = summary as Summary;
@@ -353,7 +441,7 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
               key={item.id}
               href={`/dashboard/site/inspections/${encodeURIComponent(item.id)}?${context}`}
               title={item.activity}
-              detail={copy.due.replace("{date}", formatDate(item.due_at))}
+              detail={copy.due.replace("{date}", formatDateTime(item.due_at))}
             />
           )),
     },
@@ -422,7 +510,7 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
             key={item.ref.recordId}
             href={anchor("site-daily-progress-report")}
             title={copy.reportDate.replace("{date}", formatDate(item.reportDate))}
-            detail={`${formatDate(item.submittedAt)} · v${item.ref.businessVersion}`}
+            detail={`${formatDateTime(item.submittedAt)} · v${item.ref.businessVersion}`}
           />
         )),
     },
@@ -469,6 +557,9 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
             <Button asChild variant="outline">
               <Link href={`/dashboard/site/report?${context}`}>{copy.openReport}</Link>
             </Button>
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/site/inspection-coordination?projectId=${encodeURIComponent(projectId)}`}>{copy.coordinateInspections}</Link>
+            </Button>
             <Button type="button" variant="outline" onClick={() => void load()} disabled={refreshing}>
               {refreshing ? copy.refreshing : copy.refresh}
             </Button>
@@ -493,10 +584,10 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-3">
                   <CardTitle className="text-base">{card.title}</CardTitle>
-                  <Badge variant={card.count > 0 ? "default" : "secondary"}>{complete ? card.count : "—"}</Badge>
+                  <Badge variant={card.count > 0 ? "default" : "secondary"}>{complete ? new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(card.count) : "—"}</Badge>
                 </div>
                 {complete && card.count > 0 ? (
-                  <CardDescription>{copy.openCount.replace("{count}", String(card.count))}</CardDescription>
+                  <CardDescription>{copy.openCount.replace("{count}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(card.count))}</CardDescription>
                 ) : null}
               </CardHeader>
               <CardContent className="flex flex-col gap-2">
@@ -522,9 +613,11 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
                   <p className="text-muted-foreground text-sm">{copy.noItems}</p>
                 ) : null}
                 {ready ? card.render() : null}
-                <Button asChild variant="link" className="h-auto self-start px-0">
-                  <Link href={card.href}>{copy.seeQueue}</Link>
-                </Button>
+                {!inaccessible ? (
+                  <Button asChild variant="link" className="h-auto self-start px-0">
+                    <Link href={card.href}>{copy.seeQueue}</Link>
+                  </Button>
+                ) : null}
               </CardContent>
             </Card>
           );
@@ -536,6 +629,13 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
             <div>
               <CardTitle className="text-base">{copy.alertsTitle}</CardTitle>
               <CardDescription>{copy.alertsDescription}</CardDescription>
+              <p role="status" className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span
+                  aria-hidden="true"
+                  className={`size-2 rounded-full ${notificationStream === "connected" ? "bg-emerald-500" : "bg-muted-foreground"}`}
+                />
+                {notificationStreamCopy}
+              </p>
             </div>
             <div className="flex flex-col items-end gap-1">
               <Badge variant={inbox.unreadCount > 0 ? "default" : "secondary"}>{inbox.unreadCount}</Badge>
@@ -579,7 +679,7 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
               size="sm"
               disabled={inbox.unreadCount === 0}
               onClick={() => {
-                const csrf = document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1];
+                const csrf = csrfToken();
                 if (!csrf) return;
                 setInbox((current) => ({
                   ...current,
@@ -589,7 +689,7 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
                 reconcileNotificationMutation(
                   fetch(`/api/contracts/${encodeURIComponent(contractId)}/site-notifications/commands:read-all`, {
                     method: "POST",
-                    headers: { "Content-Type": "application/json", "X-CSRF-Token": decodeURIComponent(csrf) },
+                    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
                     body: "{}",
                   }),
                 );
@@ -609,13 +709,13 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
                   const mutedCategories = inbox.mutedCategories.includes(category)
                     ? inbox.mutedCategories.filter((value) => value !== category)
                     : [...inbox.mutedCategories, category];
-                  const csrf = document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1];
+                  const csrf = csrfToken();
                   if (!csrf) return;
                   setInbox((current) => ({ ...current, mutedCategories }));
                   reconcileNotificationMutation(
                     fetch(`/api/contracts/${encodeURIComponent(contractId)}/notification-preferences`, {
                       method: "PUT",
-                      headers: { "Content-Type": "application/json", "X-CSRF-Token": decodeURIComponent(csrf) },
+                      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
                       body: JSON.stringify({ mutedCategories }),
                     }),
                   );
@@ -658,7 +758,7 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
                 href={notification.targetPath}
                 onClick={() => {
                   if (notification.readAt) return;
-                  const csrf = document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1];
+                  const csrf = csrfToken();
                   if (!csrf) return;
                   setInbox((current) => ({
                     ...current,
@@ -672,7 +772,7 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
                       `/api/contracts/${encodeURIComponent(contractId)}/site-notifications/${encodeURIComponent(notification.id)}/read`,
                       {
                         method: "POST",
-                        headers: { "Content-Type": "application/json", "X-CSRF-Token": decodeURIComponent(csrf) },
+                        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
                         body: "{}",
                         keepalive: true,
                       },
@@ -682,7 +782,11 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
                 className="hover:bg-muted/60 rounded-md border px-3 py-2 transition-colors"
               >
                 <span className="flex items-center justify-between gap-3">
-                  <span className="block truncate text-sm font-medium">{notification.title}</span>
+                  <span className="block truncate text-sm font-medium">
+                    <bdi dir="auto">
+                      {localizeSystemNoticeTitle(notification.title, notification.systemNoticeCode, systemNoticeTitles)}
+                    </bdi>
+                  </span>
                   {!notification.readAt ? (
                     <span className="bg-primary size-2 shrink-0 rounded-full" aria-hidden="true" />
                   ) : null}
@@ -697,7 +801,7 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
                         | "alertOverdue"
                     ]
                   }{" "}
-                  · {formatDate(notification.occurredAt)} ·{" "}
+                  · {formatProjectDateTime(notification.occurredAt, locale, timeZone)} ·{" "}
                   {notification.readAt ? copy.notificationRead : copy.notificationUnread}
                 </span>
               </Link>
@@ -705,7 +809,8 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
           {inbox.items.length > 20 ? <p className="text-muted-foreground text-xs">+{inbox.items.length - 20}</p> : null}
         </CardContent>
       </Card>
-      {!anyAccessible && Object.values(data).every((section) => section.status !== "loading") ? (
+      {validContext ? <SiteSystemOutageForm contractId={contractId} locale={locale} timeZone={timeZone} /> : null}
+      {!anyAccessible && sectionStatuses.every((status) => status !== "loading") ? (
         <p className="text-muted-foreground text-xs">{copy.accessLimited}</p>
       ) : null}
     </section>
@@ -715,8 +820,12 @@ export function SiteCommandCenter({ locale }: { locale: DashboardLocale }) {
 function ItemLink({ href, title, detail }: { href: string; title: string; detail: string }) {
   return (
     <Link href={href} className="hover:bg-muted/60 rounded-md border px-3 py-2 transition-colors">
-      <span className="block truncate text-sm font-medium">{title}</span>
-      <span className="text-muted-foreground block truncate text-xs">{detail}</span>
+      <span className="block truncate text-sm font-medium">
+        <bdi dir="auto">{title}</bdi>
+      </span>
+      <span className="text-muted-foreground block truncate text-xs">
+        <bdi dir="auto">{detail}</bdi>
+      </span>
     </Link>
   );
 }

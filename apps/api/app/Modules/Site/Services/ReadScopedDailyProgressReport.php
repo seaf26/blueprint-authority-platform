@@ -37,7 +37,12 @@ final readonly class ReadScopedDailyProgressReport
         $consultantCanRead = $account->company_id !== $contract->ownerCompanyId
             && $this->contracts->activeExecutionAppointmentId($account->company_id, $projectId, $contractId, now()) !== null
             && $this->access->allows(new ScopedAccessRequest($account->id, 'site.daily-report.read', ScopedGrantScope::contract($projectId, $contractId), AppointmentRequirement::Execution, now(), phase: 'Execution', recordState: $report->state));
-        if (! $ownerCanRead && ! $consultantCanRead) {
+        $contractorCanRead = $account->company_id === $contract->awardedCompanyId
+            && $report->author_company_id === $contract->awardedCompanyId
+            && $report->state === 'issued'
+            && (int) $report->contract_business_version === $contract->businessVersion
+            && $this->access->allows(new ScopedAccessRequest($account->id, 'site.daily-report.read', ScopedGrantScope::contract($projectId, $contractId), AppointmentRequirement::None, now(), phase: 'Execution', recordState: 'issued'));
+        if (! $ownerCanRead && ! $consultantCanRead && ! $contractorCanRead) {
             return ['status' => 'inaccessible'];
         }
         $content = json_decode($report->content, true);

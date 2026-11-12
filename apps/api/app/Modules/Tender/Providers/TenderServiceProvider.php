@@ -3,6 +3,7 @@
 namespace App\Modules\Tender\Providers;
 
 use App\Modules\Tender\Contracts\TenderClarificationEmailGateway;
+use App\Modules\Tender\Contracts\IssuedTenderDocumentsReader;
 use App\Modules\Tender\Repositories\Contracts\IssuedTenderDocumentsRepository;
 use App\Modules\Tender\Repositories\Contracts\TenderAddendumRepository;
 use App\Modules\Tender\Repositories\Contracts\TenderBidderClarificationRepository;
@@ -14,6 +15,7 @@ use App\Modules\Tender\Repositories\Contracts\TenderPrequalificationRepository;
 use App\Modules\Tender\Repositories\Contracts\TenderRegistrationRepository;
 use App\Modules\Tender\Repositories\Contracts\TenderSealedBidRepository;
 use App\Modules\Tender\Repositories\Contracts\TenderSetupRepository;
+use App\Modules\Tender\Repositories\Contracts\TenderStatusRepository;
 use App\Modules\Tender\Repositories\Eloquent\EloquentIssuedTenderDocumentsRepository;
 use App\Modules\Tender\Repositories\Eloquent\EloquentTenderAddendumRepository;
 use App\Modules\Tender\Repositories\Eloquent\EloquentTenderBidderClarificationRepository;
@@ -25,7 +27,9 @@ use App\Modules\Tender\Repositories\Eloquent\EloquentTenderPrequalificationRepos
 use App\Modules\Tender\Repositories\Eloquent\EloquentTenderRegistrationRepository;
 use App\Modules\Tender\Repositories\Eloquent\EloquentTenderSealedBidRepository;
 use App\Modules\Tender\Repositories\Eloquent\EloquentTenderSetupRepository;
+use App\Modules\Tender\Repositories\Eloquent\EloquentTenderStatusRepository;
 use App\Modules\Tender\Services\OutboxTenderClarificationEmailGateway;
+use App\Modules\Tender\Services\ReadIssuedTenderDocuments;
 use Illuminate\Support\ServiceProvider;
 
 final class TenderServiceProvider extends ServiceProvider
@@ -44,5 +48,7 @@ final class TenderServiceProvider extends ServiceProvider
         $this->app->bind(TenderSealedBidRepository::class, EloquentTenderSealedBidRepository::class);
         $this->app->bind(TenderEvaluationRepository::class, EloquentTenderEvaluationRepository::class);
         $this->app->bind(TenderSetupRepository::class, EloquentTenderSetupRepository::class);
+        $this->app->bind(TenderStatusRepository::class, EloquentTenderStatusRepository::class);
+        $this->app->bind(IssuedTenderDocumentsReader::class, ReadIssuedTenderDocuments::class);
     }
 }

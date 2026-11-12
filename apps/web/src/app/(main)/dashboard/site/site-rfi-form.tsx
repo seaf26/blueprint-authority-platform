@@ -11,14 +11,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
 type Drawing = { id: string; businessVersion: number; drawingNumber: string; title: string; discipline: string };
 type OptionsResponse = { status: string; items?: Drawing[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function SiteRfiForm() {
+export function SiteRfiForm({ locale }: { locale: DashboardLocale }) {
   const search = useSearchParams();
   const contractId = search.get("contractId");
+  const copy = dashboardMessages[locale].siteInspection.rfiCompose;
+  const navigation = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
+  const disciplineLabels = dashboardMessages[locale].siteContractorDrawings.disciplines;
+  const direction = locale === "ar" ? "rtl" : "ltr";
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "hidden">("loading");
   const [drawings, setDrawings] = useState<Drawing[]>([]);
   const [drawingId, setDrawingId] = useState("");
@@ -64,6 +70,7 @@ export function SiteRfiForm() {
   }, [contractId]);
 
   function reset() {
+    navigation.clearDirty("site-rfi-compose");
     setSubject("");
     setQuestion("");
     setFile(null);
@@ -102,11 +109,7 @@ export function SiteRfiForm() {
         );
         const uploaded = await upload.json().catch(() => null);
         if (!upload.ok || !UUID.test(uploaded?.fileVersionId ?? "")) {
-          setMessage(
-            upload.status === 409
-              ? "The attachment source changed. Start a new RFI and upload it again."
-              : "The attachment was not confirmed. Keep this draft open and retry with the same file.",
-          );
+          setMessage(upload.status === 409 ? copy.messages.attachmentChanged : copy.messages.attachmentUnconfirmed);
           return;
         }
         evidenceId = uploaded.fileVersionId;
@@ -128,47 +131,51 @@ export function SiteRfiForm() {
       });
       if (response.ok) {
         setSubmitted(true);
-        setMessage(
-          "RFI submitted. It is waiting for Document Controller routing. This answer does not approve work or payment.",
-        );
+        setMessage(copy.messages.submitted);
+        navigation.clearDirty("site-rfi-compose");
         return;
       }
       if (response.status === 409) {
-        setMessage("The drawing or request version changed. Start a new RFI and check the current approved drawing.");
+        setMessage(copy.messages.sourceChanged);
         return;
       }
-      setMessage("The RFI was not confirmed. Keep this draft unchanged and retry with the same details.");
+      setMessage(copy.messages.notConfirmed);
     } catch {
-      setMessage("The connection was interrupted. Keep this draft unchanged and retry with the same details.");
+      setMessage(copy.messages.interrupted);
     } finally {
       setBusy(false);
     }
   }
 
-  let submitLabel = "Submit RFI";
-  if (locked) submitLabel = "Retry same RFI";
-  if (submitted) submitLabel = "Submitted";
-  if (busy) submitLabel = "Submitting…";
+  let submitLabel: string = copy.buttons.submit;
+  if (locked) submitLabel = copy.buttons.retry;
+  if (submitted) submitLabel = copy.buttons.submitted;
+  if (busy) submitLabel = copy.buttons.submitting;
 
   if (state === "hidden") return null;
   return (
-    <Card>
+    <Card lang={locale} dir={direction}>
       <CardHeader>
-        <CardTitle>Ask a Site question</CardTitle>
-        <CardDescription>Send a formal question about a current approved Contractor drawing.</CardDescription>
+        <CardTitle>{copy.title}</CardTitle>
+        <CardDescription>{copy.description}</CardDescription>
       </CardHeader>
       <CardContent>
-        {state === "loading" ? <p role="status">Loading current drawing sources…</p> : null}
-        {state === "unavailable" ? (
-          <p role="status">Current RFI sources are temporarily unavailable. Refresh to try again.</p>
+        {navigation.hasUnsavedChanges ? (
+          <p role="status" className="mb-4 text-sm text-muted-foreground">
+            {copy.unsavedChanges}
+          </p>
         ) : null}
-        {state === "ready" && drawings.length === 0 ? (
-          <p role="status">No current approved drawings are available for an RFI on this Contract.</p>
-        ) : null}
+        {state === "loading" ? <p role="status">{copy.loading}</p> : null}
+        {state === "unavailable" ? <p role="status">{copy.unavailable}</p> : null}
+        {state === "ready" && drawings.length === 0 ? <p role="status">{copy.noDrawings}</p> : null}
         {state === "ready" && drawings.length > 0 ? (
-          <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+          <form
+            className="flex flex-col gap-4"
+            onChange={() => navigation.markDirty("site-rfi-compose")}
+            onSubmit={(event) => void submit(event)}
+          >
             <div className="flex flex-col gap-2">
-              <Label htmlFor="site-rfi-drawing">Related drawing</Label>
+              <Label htmlFor="site-rfi-drawing">{copy.relatedDrawing}</Label>
               <NativeSelect
                 id="site-rfi-drawing"
                 value={drawingId}
@@ -176,36 +183,40 @@ export function SiteRfiForm() {
                 onChange={(event) => setDrawingId(event.target.value)}
               >
                 {drawings.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.drawingNumber} · {item.title} · {item.discipline} · v{item.businessVersion}
+                  <option key={item.id} value={item.id} dir="auto">
+                    {item.drawingNumber} · {item.title} ·{" "}
+                    {disciplineLabels[item.discipline as keyof typeof disciplineLabels] ?? item.discipline} · v
+                    {item.businessVersion}
                   </option>
                 ))}
               </NativeSelect>
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="site-rfi-subject">Subject</Label>
+              <Label htmlFor="site-rfi-subject">{copy.subject}</Label>
               <Input
                 id="site-rfi-subject"
                 value={subject}
                 maxLength={255}
                 required
                 disabled={locked || busy || submitted}
+                dir="auto"
                 onChange={(event) => setSubject(event.target.value)}
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="site-rfi-question">Question</Label>
+              <Label htmlFor="site-rfi-question">{copy.question}</Label>
               <Textarea
                 id="site-rfi-question"
                 value={question}
                 maxLength={10000}
                 required
                 disabled={locked || busy || submitted}
+                dir="auto"
                 onChange={(event) => setQuestion(event.target.value)}
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="site-rfi-attachment">Supporting file (optional)</Label>
+              <Label htmlFor="site-rfi-attachment">{copy.supportingFile}</Label>
               <Input
                 id="site-rfi-attachment"
                 type="file"
@@ -219,7 +230,7 @@ export function SiteRfiForm() {
               </Button>
               {locked && !busy ? (
                 <Button type="button" variant="outline" onClick={reset}>
-                  Start a new RFI
+                  {copy.buttons.newRfi}
                 </Button>
               ) : null}
             </div>

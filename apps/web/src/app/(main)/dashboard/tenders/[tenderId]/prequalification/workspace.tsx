@@ -1,15 +1,17 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDate, formatProjectDateTime, projectDateInputValue } from "@/lib/i18n/project-date";
 import type { TenderPrequalificationWorkspace as Workspace } from "@/server/auth/dashboard-data.mjs";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
-type Props = { workspace: Workspace; locale: DashboardLocale };
+type Props = { workspace: Workspace; locale: DashboardLocale; timeZone: string };
 type EvidenceVersion = Workspace["evidenceVersions"][number];
 
 function csrfToken(): string | null {
@@ -26,15 +28,8 @@ function csrfToken(): string | null {
   }
 }
 
-function notExpired(expiresAt: string | null): boolean {
-  return expiresAt === null || expiresAt >= new Date().toISOString().slice(0, 10);
-}
-
-function formatDate(value: string, locale: DashboardLocale): string {
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+function notExpired(expiresAt: string | null, timeZone: string): boolean {
+  return expiresAt === null || expiresAt >= projectDateInputValue(timeZone);
 }
 
 function decisionLabel(decision: string | null, copy: { pass: string; fail: string; awaitingReview: string }): string {
@@ -43,16 +38,25 @@ function decisionLabel(decision: string | null, copy: { pass: string; fail: stri
   return copy.awaitingReview;
 }
 
-export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, locale }: Props) {
+export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, locale, timeZone }: Props) {
   const copy = dashboardMessages[locale].prequalificationWorkspace;
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
+  const dirtyKey = `tender-prequalification-${initialWorkspace.tenderId}`;
+  const uploadFormRef = useRef<HTMLFormElement>(null);
   const evidenceLabels = dashboardMessages[locale].opportunities.evidenceLabels;
   const [workspace, setWorkspace] = useState(initialWorkspace);
+  const [estimatedServerNow, setEstimatedServerNow] = useState(() => Date.parse(initialWorkspace.serverTime));
   const [selected, setSelected] = useState<Record<string, string>>(() => {
     const values: Record<string, string> = {};
     for (const requirement of initialWorkspace.requiredEvidence) {
       const version = [...initialWorkspace.evidenceVersions]
         .reverse()
-        .find((item) => item.evidenceKind === requirement.evidenceKind && notExpired(item.expiresAt));
+        .find(
+          (item) =>
+            item.evidenceKind === requirement.evidenceKind &&
+            notExpired(item.expiresAt, timeZone) &&
+            (!requirement.expiryRequired || item.expiresAt !== null),
+        );
       if (version) values[requirement.evidenceKind] = version.fileVersionId;
     }
     return values;
@@ -67,8 +71,24 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
     [workspace.requiredEvidence, selected],
   );
   const requiredCount = workspace.requiredEvidence.length;
+  useEffect(() => {
+    const serverTime = Date.parse(workspace.serverTime);
+    const startedAt = performance.now();
+    const update = () => setEstimatedServerNow(serverTime + performance.now() - startedAt);
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [workspace.serverTime]);
+
+  const resubmissionWindowOpen = Date.parse(workspace.deadlines.resubmission) > estimatedServerNow;
   const canMakeAttempt =
-    workspace.attempts.length === 0 || (workspace.attempts.length === 1 && workspace.attempts[0].decision === "Fail");
+    workspace.attempts.length === 0 ||
+    (workspace.resubmissionRule === "after_fail_until_deadline" &&
+      resubmissionWindowOpen &&
+      workspace.attempts.length === 1 &&
+      workspace.attempts[0].decision === "Fail");
+  const uploadRequirement = workspace.requiredEvidence.find((item) => item.evidenceKind === uploadKind);
+  const uploadRequiresExpiry = uploadRequirement?.expiryRequired ?? false;
 
   function upload(file: File, expiresAt: string) {
     const csrf = csrfToken();
@@ -122,6 +142,7 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
           ],
         }));
         setSelected((current) => ({ ...current, [evidence.evidenceKind]: evidence.fileVersionId }));
+        uploadFormRef.current?.reset();
         setMessage(interpolate(copy.uploaded, { filename: evidence.filename }));
       } catch {
         setMessage(copy.uploadNetwork);
@@ -138,7 +159,12 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
       setMessage(copy.chooseFile);
       return;
     }
-    upload(fileInput.files[0], expiryInput instanceof HTMLInputElement ? expiryInput.value : "");
+    const expiry = expiryInput instanceof HTMLInputElement ? expiryInput.value : "";
+    if (uploadRequiresExpiry && !expiry) {
+      setMessage(copy.expiryRequiredMessage);
+      return;
+    }
+    upload(fileInput.files[0], expiry);
   }
 
   function submit() {
@@ -173,6 +199,7 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
         });
         if (response.status === 202) {
           pendingSubmissionCommand.current = null;
+          clearDirty(dirtyKey);
           setMessage(copy.submitted);
           window.location.reload();
           return;
@@ -191,6 +218,7 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
 
   return (
     <>
+      {hasUnsavedChanges ? <p className="text-muted-foreground text-sm" role="status">{copy.unsavedChanges}</p> : null}
       <Card>
         <CardHeader>
           <CardTitle>{copy.requirements}</CardTitle>
@@ -199,18 +227,18 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
         <CardContent className="space-y-4">
           <div className="flex flex-wrap gap-2 text-sm">
             <Badge variant="outline">
-              {interpolate(copy.initialDeadline, { date: formatDate(workspace.deadlines.initial, locale) })}
+              {interpolate(copy.initialDeadline, { date: formatProjectDateTime(workspace.deadlines.initial, locale, timeZone) })}
             </Badge>
             <Badge variant="outline">
-              {interpolate(copy.resubmissionDeadline, { date: formatDate(workspace.deadlines.resubmission, locale) })}
+              {interpolate(copy.resubmissionDeadline, { date: formatProjectDateTime(workspace.deadlines.resubmission, locale, timeZone) })}
             </Badge>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b text-left">
-                  <th className="py-2 pr-3">{copy.documentType}</th>
-                  <th className="py-2 pr-3">{copy.acceptedFormats}</th>
+                <tr className="border-b text-start">
+                  <th className="py-2 pe-3">{copy.documentType}</th>
+                  <th className="py-2 pe-3">{copy.acceptedFormats}</th>
                   <th className="py-2">{copy.exactVersion}</th>
                 </tr>
               </thead>
@@ -221,11 +249,14 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
                   );
                   return (
                     <tr className="border-b last:border-0" key={requirement.evidenceKind}>
-                      <td className="py-3 pr-3 font-medium">
+                      <td className="py-3 pe-3 font-medium">
                         {evidenceLabels[requirement.evidenceKind as keyof typeof evidenceLabels] ??
                           requirement.evidenceKind}
+                        {requirement.expiryRequired ? (
+                          <span className="text-muted-foreground ms-2 text-xs">{copy.expiryRequired}</span>
+                        ) : null}
                       </td>
-                      <td className="py-3 pr-3">{requirement.acceptedMediaTypes.join(", ")}</td>
+                      <td className="py-3 pe-3">{requirement.acceptedMediaTypes.join(", ")}</td>
                       <td className="py-3">
                         <select
                           className="bg-background w-full rounded-md border px-3 py-2"
@@ -235,9 +266,11 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
                               requirement.evidenceKind,
                           })}
                           value={selected[requirement.evidenceKind] ?? ""}
-                          onChange={(event) =>
-                            setSelected((current) => ({ ...current, [requirement.evidenceKind]: event.target.value }))
-                          }
+                          disabled={isPending}
+                          onChange={(event) => {
+                            markDirty(dirtyKey);
+                            setSelected((current) => ({ ...current, [requirement.evidenceKind]: event.target.value }));
+                          }}
                         >
                           <option value="">{copy.chooseVersion}</option>
                           {versions.map((version) => (
@@ -245,13 +278,17 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
                               key={version.fileVersionId}
                               value={version.fileVersionId}
                               disabled={
-                                !notExpired(version.expiresAt) ||
+                                !notExpired(version.expiresAt, timeZone) ||
+                                (requirement.expiryRequired && version.expiresAt === null) ||
                                 !requirement.acceptedMediaTypes.includes(version.mediaType)
                               }
                             >
                               {version.filename} · {version.mediaType}
-                              {version.expiresAt ? ` · ${interpolate(copy.expires, { date: version.expiresAt })}` : ""}
-                              {!notExpired(version.expiresAt) ? ` · ${copy.expired}` : ""}
+                              {version.expiresAt ? ` · ${interpolate(copy.expires, { date: formatProjectDate(version.expiresAt, locale, timeZone) })}` : ""}
+                              {requirement.expiryRequired && version.expiresAt === null
+                                ? ` · ${copy.expiryRequired}`
+                                : ""}
+                              {!notExpired(version.expiresAt, timeZone) ? ` · ${copy.expired}` : ""}
                             </option>
                           ))}
                         </select>
@@ -275,12 +312,13 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
             <CardDescription>{copy.uploadIntro}</CardDescription>
           </CardHeader>
           <CardContent>
-            <form className="grid gap-4 md:grid-cols-4" onSubmit={onUpload}>
+            <form className="grid gap-4 md:grid-cols-4" onSubmit={onUpload} ref={uploadFormRef} onChange={() => markDirty(dirtyKey)}>
               <label className="grid gap-2 text-sm">
                 {copy.documentType}
                 <select
                   className="bg-background rounded-md border px-3 py-2"
                   value={uploadKind}
+                  disabled={isPending}
                   onChange={(event) => setUploadKind(event.target.value)}
                 >
                   {workspace.requiredEvidence.map((item) => (
@@ -296,6 +334,7 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
                   className="rounded-md border px-3 py-2"
                   type="file"
                   name="file"
+                  disabled={isPending}
                   accept={workspace.requiredEvidence
                     .find((item) => item.evidenceKind === uploadKind)
                     ?.acceptedMediaTypes.join(",")}
@@ -303,8 +342,14 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
                 />
               </label>
               <label className="grid gap-2 text-sm">
-                {copy.expiryDate}
-                <input className="bg-background rounded-md border px-3 py-2" type="date" name="expires_at" />
+                {uploadRequiresExpiry ? copy.expiryDateRequired : copy.expiryDate}
+                <input
+                  className="bg-background rounded-md border px-3 py-2"
+                  type="date"
+                  name="expires_at"
+                  disabled={isPending}
+                  required={uploadRequiresExpiry}
+                />
               </label>
               <div className="flex items-end">
                 <Button type="submit" disabled={isPending}>
@@ -330,14 +375,8 @@ export function TenderPrequalificationWorkspace({ workspace: initialWorkspace, l
                 <div className="space-y-1">
                   <p className="font-medium">{interpolate(copy.attempt, { number: attempt.attemptNumber })}</p>
                   <p className="text-muted-foreground text-sm">
-                    {interpolate(copy.submittedAt, { date: formatDate(attempt.submittedAt, locale) })}
+                    {interpolate(copy.submittedAt, { date: formatProjectDateTime(attempt.submittedAt, locale, timeZone) })}
                   </p>
-                  {attempt.criteriaVersion !== null ? (
-                    <p className="text-muted-foreground text-sm">
-                      {interpolate(copy.centralCriteria, { version: attempt.criteriaVersion })}
-                      {attempt.score !== null ? ` · ${interpolate(copy.score, { score: attempt.score })}` : ""}
-                    </p>
-                  ) : null}
                   {attempt.reason ? (
                     <p className="text-sm">{interpolate(copy.reviewerNote, { note: attempt.reason })}</p>
                   ) : null}

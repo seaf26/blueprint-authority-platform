@@ -6,7 +6,7 @@
 
 **Owner implementation rule (2026-10-30):** Do not stop implementation for product details Seaf has not decided yet. Choose the smallest reversible behavior that follows the approved module boundaries and contract shapes, keep it configurable per tender where the contract supports it, record the assumption and its consequences, and continue. When Seaf decides the detail, extend or revise the implementation. This rule does not permit live provider effects, price opening, award/signature actions, or choices that cross security/legal gates; if one of those is a true prerequisite, continue independent work and leave only that dependent action inactive.
 **Approved design copy:** [`design.md`](design.md).
-**Approval record:** Seaf explicitly approved this design and scope on 2026-10-29. The Notion page `Tender — module review` contains the dated `TEN-01 successor addendum — 2026-10-29 — v1.1`, referencing TEN-01 v1. TEN-01 v1 remains unchanged. Runtime implementation requires Seaf's approval of the exact implementation plan.
+**Approval record:** Seaf explicitly approved this design and scope on 2026-10-29. The Notion page `Tender — module review` contains the dated `TEN-01 successor addendum — 2026-10-29 — v1.1`, referencing TEN-01 v1. TEN-01 v1 remains unchanged. Runtime implementation is authorized under the standing full-project completion plan recorded in the project `AGENTS.md`; review of exact results and unresolved domain decisions remain separate gates.
 
 ## Goal
 

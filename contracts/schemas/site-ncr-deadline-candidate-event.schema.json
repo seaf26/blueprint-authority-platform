@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/site-ncr-deadline-candidate-event/v1",
+  "title": "Site manual NCR overdue response-deadline source event v1",
+  "type": "object",
+  "required": ["eventId", "eventType", "schemaVersion", "producer", "source", "scope", "occurredAt", "recordedAt", "payload"],
+  "properties": {
+    "eventId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+    "eventType": { "const": "site.ncr.response-deadline-candidate.recorded" },
+    "schemaVersion": { "const": 1 },
+    "producer": {
+      "type": "object",
+      "required": ["module", "version"],
+      "properties": { "module": { "const": "site-contract" }, "version": { "const": "1.0.0" } },
+      "additionalProperties": false
+    },
+    "source": {
+      "allOf": [
+        { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+        { "type": "object", "properties": { "recordType": { "enum": ["ncr-deadline", "ncr-deadline-revision"] } } }
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "required": ["projectId", "companyId", "contractId"],
+      "properties": {
+        "projectId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "companyId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "contractId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" }
+      },
+      "additionalProperties": false
+    },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "recordedAt": { "type": "string", "format": "date-time" },
+    "payload": {
+      "type": "object",
+      "required": ["kind", "ncrRef", "deadlineRef", "contractBusinessVersion", "origin", "severity", "originalDeadlineAt", "effectiveDeadlineAt", "overdueDetectedAt"],
+      "properties": {
+        "kind": { "const": "manual-ncr-response-deadline-candidate" },
+        "ncrRef": {
+          "allOf": [
+            { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+            { "type": "object", "properties": { "recordType": { "const": "ncr" } } }
+          ]
+        },
+        "deadlineRef": {
+          "allOf": [
+            { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+            { "type": "object", "properties": { "recordType": { "enum": ["ncr-deadline", "ncr-deadline-revision"] } } }
+          ]
+        },
+        "contractBusinessVersion": { "type": "integer", "minimum": 1 },
+        "origin": { "const": "manual" },
+        "severity": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "originalDeadlineAt": { "type": "string", "format": "date-time" },
+        "effectiveDeadlineAt": { "type": "string", "format": "date-time" },
+        "overdueDetectedAt": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

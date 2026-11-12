@@ -124,10 +124,88 @@ final class TenderRegistrationTest extends TestCase
         $this->assertDatabaseCount('tender_registrations', 1);
         $this->assertDatabaseCount('outbox_messages', 1);
 
+        $this->getJson('/api/v1/tenders/my-registrations')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.tender_id', self::TENDER_ID)
+            ->assertJsonPath('data.0.project_id', self::PROJECT_ID)
+            ->assertJsonPath('data.0.registration_id', $registrationId)
+            ->assertJsonPath('data.0.initial_deadline', null);
+
+        $this->seedOpportunityQualificationRequirements();
         $this->getJson('/api/v1/tenders/opportunities')
             ->assertOk()
             ->assertJsonPath('data.0.registered', true)
             ->assertJsonPath('data.0.can_register', false);
+
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000001')->delete();
+        $this->getJson('/api/v1/tenders/my-registrations')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_registration_retry_rejects_a_receipt_detached_from_its_registration_row(): void
+    {
+        Passport::actingAs($this->contractor);
+        $url = '/api/v1/tenders/'.self::TENDER_ID.'/commands:register';
+        $payload = ['expected_concurrency_version' => 1, 'business_version' => 1];
+        $headers = ['Idempotency-Key' => 'register-binding-row-001'];
+        $this->postJson($url, $payload, $headers)->assertAccepted();
+
+        DB::table('tender_registrations')
+            ->where('tender_package_id', self::TENDER_ID)
+            ->update(['command_id' => 'different-original-command']);
+
+        $this->postJson($url, $payload, $headers)
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'IDEMPOTENCY_CONFLICT');
+        $this->assertDatabaseCount('tender_registrations', 1);
+        $this->assertDatabaseCount('tender_registration_commands', 1);
+        $this->assertDatabaseCount('tender_package_audits', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+    }
+
+    public function test_registration_retry_rejects_an_outbox_event_with_changed_scope(): void
+    {
+        Passport::actingAs($this->contractor);
+        $url = '/api/v1/tenders/'.self::TENDER_ID.'/commands:register';
+        $payload = ['expected_concurrency_version' => 1, 'business_version' => 1];
+        $headers = ['Idempotency-Key' => 'register-binding-event-001'];
+        $this->postJson($url, $payload, $headers)->assertAccepted();
+
+        DB::table('outbox_messages')->update(['scope_company_id' => self::OWNER_COMPANY_ID]);
+
+        $this->postJson($url, $payload, $headers)
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'IDEMPOTENCY_CONFLICT');
+        $this->assertDatabaseCount('tender_registrations', 1);
+        $this->assertDatabaseCount('tender_registration_commands', 1);
+        $this->assertDatabaseCount('tender_package_audits', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+    }
+
+    public function test_registration_denies_if_contractor_login_identity_disappears_inside_the_transaction(): void
+    {
+        Passport::actingAs($this->contractor);
+        $mappingRemoved = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved): void {
+            if ($mappingRemoved || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_account_login_identities') || str_starts_with(strtolower(trim($query)), 'delete')) {
+                return;
+            }
+
+            $mappingRemoved = true;
+            DB::table('customer_account_login_identities')->where('customer_account_id', self::CONTRACTOR_ACCOUNT_ID)->delete();
+        });
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/commands:register', [
+            'expected_concurrency_version' => 1,
+            'business_version' => 1,
+        ], ['Idempotency-Key' => 'register-identity-loss-001'])->assertForbidden();
+
+        self::assertTrue($mappingRemoved, 'The transaction must re-resolve the Contractor login identity.');
+        $this->assertDatabaseCount('tender_registrations', 0);
+        $this->assertDatabaseCount('tender_registration_commands', 0);
+        $this->assertDatabaseCount('tender_package_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
     }
 
     public function test_conflicting_retry_or_a_second_registration_key_cannot_change_the_result(): void
@@ -182,12 +260,17 @@ final class TenderRegistrationTest extends TestCase
     public function test_contractor_can_discover_only_published_opportunities_without_bid_or_price_data(): void
     {
         Passport::actingAs($this->contractor);
+        $this->seedOpportunityQualificationRequirements();
 
         $this->getJson('/api/v1/tenders/opportunities')
             ->assertOk()
             ->assertJsonPath('data.0.tender_id', self::TENDER_ID)
             ->assertJsonPath('data.0.package_number', 'TND-20261026-001')
             ->assertJsonPath('data.0.can_register', true)
+            ->assertJsonPath('data.0.accepted_evidence_formats.companyRegistration.0', 'application/pdf')
+            ->assertJsonPath('data.0.required_evidence_expiry.companyRegistration', true)
+            ->assertJsonPath('data.0.required_evidence_expiry.projectHistory', false)
+            ->assertJsonMissingPath('data.0.technical_file_version_id')
             ->assertJsonMissingPath('data.0.financial_envelope_id')
             ->assertJsonMissingPath('data.0.total_price')
             ->assertJsonMissingPath('data.0.bids');
@@ -198,5 +281,32 @@ final class TenderRegistrationTest extends TestCase
         Passport::actingAs(User::factory()->create());
 
         $this->getJson('/api/v1/tenders/opportunities')->assertForbidden();
+    }
+
+    private function seedOpportunityQualificationRequirements(): void
+    {
+        $kinds = ['companyRegistration', 'projectHistory', 'employeeCount', 'equipment', 'financialStatements', 'solvencyLetter'];
+        DB::table('tender_prequalification_configurations')->insert([
+            'id' => '97000000-0000-0000-0000-000000000001',
+            'tender_package_id' => self::TENDER_ID,
+            'initial_deadline' => now()->addDay(),
+            'resubmission_deadline' => now()->addDays(2),
+            'bid_deadline' => now()->addDays(3),
+            'opening_at' => now()->addDays(4),
+            'bid_bond_required' => false,
+            'bid_bond_requirement_text' => null,
+            'required_evidence_kinds' => json_encode($kinds, JSON_THROW_ON_ERROR),
+            'required_evidence_formats' => json_encode(array_fill_keys($kinds, ['application/pdf']), JSON_THROW_ON_ERROR),
+            'required_evidence_expiry' => json_encode([
+                'companyRegistration' => true,
+                'projectHistory' => false,
+                'employeeCount' => false,
+                'equipment' => false,
+                'financialStatements' => false,
+                'solvencyLetter' => false,
+            ], JSON_THROW_ON_ERROR),
+            'configured_by_customer_account_id' => '65000000-0000-0000-0000-000000000001',
+            'created_at' => now(),
+        ]);
     }
 }

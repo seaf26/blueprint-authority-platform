@@ -1069,7 +1069,7 @@
         "correctingRevisionId": "12000000-0000-4000-8000-000000000201"
       }
     ],
-    "conceptGateEnabled": true,
+    "conceptGateEnabled": null,
     "projectParties": {
       "ownerCompanyId": "30000000-0000-4000-8000-000000000002",
       "consultantCompanyId": "30000000-0000-4000-8000-000000000001"

@@ -1,5 +1,7 @@
 "use client";
 
+import * as React from "react";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -7,6 +9,7 @@ import { cn } from "cn";
 import { ChevronRight } from "lucide-react";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { isDashboardNavRouteActive, isPathWithinHref } from "@/navigation/sidebar/path-match.mjs";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,6 +46,7 @@ interface NavItemProps {
   readonly isItemActive: (item: NavMainItem) => boolean;
   readonly isSubItemActive: (url: string) => boolean;
   readonly isSubmenuOpen: (item: NavMainParentItem) => boolean;
+  readonly routePath: string;
 }
 
 interface NavLinkItemProps {
@@ -67,6 +71,7 @@ interface NavCollapsibleItemProps {
   readonly isActive: boolean;
   readonly defaultOpen: boolean;
   readonly isSubItemActive: (url: string) => boolean;
+  readonly routePath: string;
 }
 
 function CollapsedIconFallback({ title }: { title: string }) {
@@ -81,37 +86,23 @@ function hasSubItems(item: NavMainItem): item is NavMainParentItem {
   return Boolean(item.subItems?.length);
 }
 
-function routeMatchesItem(id: string, path: string) {
-  if (id === "projects") return path === "/dashboard/default" || path.startsWith("/dashboard/projects/");
-  if (id === "site-command-center") return path.startsWith("/dashboard/site");
-  if (id === "tender-setup")
-    return path === "/dashboard/tenders/setup" || /\/dashboard\/projects\/[^/]+\/tenders\/new/.test(path);
-  if (id === "tender-reviews")
-    return path === "/dashboard/tenders/review" || /\/dashboard\/tenders\/[^/]+\/prequalification/.test(path);
-  if (id === "tender-technical-reviews")
-    return path === "/dashboard/tenders/technical-review" || /\/dashboard\/tenders\/[^/]+\/evaluation\//.test(path);
-  if (id === "tender-openings")
-    return path === "/dashboard/tenders/openings" || /\/dashboard\/tenders\/[^/]+\/opening/.test(path);
-  return false;
-}
-
 export function NavMain({ items }: NavMainProps) {
   const path = usePathname();
 
   const isItemActive = (item: NavMainItem) => {
     if (hasSubItems(item)) {
-      return item.subItems.some((sub) => path.startsWith(sub.url));
+      return item.subItems.some((sub) => isPathWithinHref(path, sub.url));
     }
 
-    return path === item.url || routeMatchesItem(item.id, path);
+    return path === item.url || isDashboardNavRouteActive(item.id, path);
   };
 
   const isSubItemActive = (url: string) => {
-    return path === url;
+    return isPathWithinHref(path, url);
   };
 
   const isSubmenuOpen = (item: NavMainParentItem) => {
-    return item.subItems.some((sub) => path.startsWith(sub.url));
+    return item.subItems.some((sub) => isPathWithinHref(path, sub.url));
   };
 
   return (
@@ -132,6 +123,7 @@ export function NavMain({ items }: NavMainProps) {
                   isItemActive={isItemActive}
                   isSubItemActive={isSubItemActive}
                   isSubmenuOpen={isSubmenuOpen}
+                  routePath={path}
                 />
               ))}
             </SidebarMenu>
@@ -142,7 +134,7 @@ export function NavMain({ items }: NavMainProps) {
   );
 }
 
-function NavItem({ item, isItemActive, isSubItemActive, isSubmenuOpen }: NavItemProps) {
+function NavItem({ item, isItemActive, isSubItemActive, isSubmenuOpen, routePath }: NavItemProps) {
   const { state, isMobile } = useSidebar();
   const isCollapsedDesktop = state === "collapsed" && !isMobile;
 
@@ -160,6 +152,7 @@ function NavItem({ item, isItemActive, isSubItemActive, isSubmenuOpen }: NavItem
       isActive={isItemActive(item)}
       defaultOpen={isSubmenuOpen(item)}
       isSubItemActive={isSubItemActive}
+      routePath={routePath}
     />
   );
 }
@@ -173,6 +166,7 @@ function NavLinkItem({ item, isActive, showIconFallback }: NavLinkItemProps) {
           href={item.url}
           target={item.newTab ? "_blank" : undefined}
           rel={item.newTab ? "noreferrer" : undefined}
+          aria-current={isActive ? "page" : undefined}
         >
           <NavLinkIcon item={item} showFallback={showIconFallback} />
           <span>{item.title}</span>
@@ -238,17 +232,22 @@ function NavDropdownItem({ item, isActive, isSubItemActive }: NavDropdownItemPro
   );
 }
 
-function NavCollapsibleItem({ item, isActive, defaultOpen, isSubItemActive }: NavCollapsibleItemProps) {
+function NavCollapsibleItem({ item, isActive, defaultOpen, isSubItemActive, routePath }: NavCollapsibleItemProps) {
   const Icon = item.icon;
+  const [open, setOpen] = React.useState(defaultOpen);
+
+  React.useEffect(() => {
+    setOpen(defaultOpen);
+  }, [defaultOpen, routePath]);
 
   return (
-    <Collapsible asChild defaultOpen={defaultOpen} className="group/collapsible">
+    <Collapsible asChild open={open} onOpenChange={setOpen} className="group/collapsible">
       <SidebarMenuItem>
         <CollapsibleTrigger asChild>
           <SidebarMenuButton tooltip={item.title} isActive={isActive} disabled={item.disabled}>
             {Icon && <Icon />}
             <span>{item.title}</span>
-            <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+            <ChevronRight className="ms-auto transition-transform duration-200 rtl:-scale-x-100 group-data-[state=open]/collapsible:rotate-90" />
           </SidebarMenuButton>
         </CollapsibleTrigger>
         <NavItemBadge badge={item.badge} />
@@ -270,6 +269,7 @@ function NavCollapsibleItem({ item, isActive, defaultOpen, isSubItemActive }: Na
                       href={subItem.url}
                       target={subItem.newTab ? "_blank" : undefined}
                       rel={subItem.newTab ? "noreferrer" : undefined}
+                      aria-current={isSubItemActive(subItem.url) ? "page" : undefined}
                     >
                       {SubIcon && <SubIcon />}
                       <span>{subItem.title}</span>

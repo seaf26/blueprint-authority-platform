@@ -14,6 +14,9 @@ interface DesignTransmittalRepository
 
     public function findForProject(string $projectId, string $transmittalId): ?DesignTransmittal;
 
+    /** Return a received, issued transmittal only when this reviewer is assigned to it. */
+    public function findAssignedReceivedForReviewer(string $projectId, string $transmittalId, string $reviewerAccountId): ?DesignTransmittal;
+
     public function findForProjectForUpdate(string $projectId, string $transmittalId): ?DesignTransmittal;
 
     /** @param array<string, mixed> $evidenceRef */
@@ -30,6 +33,11 @@ interface DesignTransmittalRepository
     public function createReceiptAndAssignments(array $receipt, array $reviewerAccountIds, string $assignedByAccountId): void;
 
     public function hasReceipt(string $transmittalId): bool;
+
+    /** Read the explicitly configured elapsed review duration; null means unset. */
+    public function reviewSlaDurationSecondsForProjectForUpdate(string $projectId): ?int;
+
+    public function lockProjectForUpdate(string $projectId): bool;
 
     /** @return list<array<string,mixed>> */
     public function receiptInbox(string $projectId): array;
@@ -60,4 +68,7 @@ interface DesignTransmittalRepository
      * @return array{event_id:string,notification_event_id?:string}
      */
     public function recordChange(array $facts): array;
+
+    /** @param array{id:string,action:string,actor_customer_account_id:string,company_id:string,project_id:string,record_id:string,metadata:array<string,mixed>,occurred_at:mixed} $audit */
+    public function recordEvidenceDeliveryAudit(array $audit): void;
 }

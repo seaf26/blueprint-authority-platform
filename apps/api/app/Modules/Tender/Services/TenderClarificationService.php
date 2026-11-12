@@ -60,21 +60,46 @@ final readonly class TenderClarificationService
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($actor, $context, $tenderId, $input): array {
+        return DB::transaction(function () use ($user, $actor, $context, $tenderId, $input): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id
+                || ! in_array('Contractor', $currentActor->company->company_types, true)) {
+                return ['status' => 'denied'];
+            }
+
             $package = DB::table('tender_packages')->where('id', $tenderId)->lockForUpdate()->first();
             $configuration = DB::table('tender_prequalification_configurations')->where('tender_package_id', $tenderId)->first();
             if ($package === null || $configuration === null || $package->state !== 'published'
+                || $package->owner_company_id === $currentActor->company_id
+                || $package->project_id !== $context['project_id']
                 || (int) $package->record_version !== $input['expected_concurrency_version']
                 || (int) $package->business_version !== $input['business_version']
                 || $configuration->clarification_deadline === null
                 || now()->greaterThanOrEqualTo($configuration->clarification_deadline)) {
                 return ['status' => 'window-closed'];
             }
-            $fingerprint = $this->fingerprint('submit', $tenderId, $actor->id, $input);
+            $currentIssued = $this->issuedDocuments->execute($user, $tenderId);
+            $sourceIsCurrent = $currentIssued['status'] === 'ready'
+                && in_array($input['source_file_version_id'], array_column($currentIssued['data']['documents'], 'file_version_id'), true);
+            $roles = $this->access->authorizedRoleIds(new ScopedAccessRequest(
+                $currentActor->id,
+                'tender.clarification.submit',
+                ScopedGrantScope::tender($package->project_id, $tenderId),
+                AppointmentRequirement::None,
+                now(),
+                ['contractor-estimator'],
+                phase: 'Tender',
+                recordState: 'published',
+            ));
+            if (! $sourceIsCurrent || $roles === []) {
+                return ['status' => $roles === [] ? 'denied' : 'inaccessible'];
+            }
+            $fingerprint = $this->fingerprint('submit', $tenderId, $currentActor->id, $input);
             $prior = DB::table('tender_clarifications')->where('command_id', $input['command_id'])->lockForUpdate()->first();
             if ($prior !== null) {
-                return $prior->requester_customer_account_id === $actor->id && hash_equals($prior->command_fingerprint, $fingerprint)
-                    ? ['status' => 'replayed', 'record' => $this->questionRecord($prior)]
+                return $prior->requester_customer_account_id === $currentActor->id && hash_equals($prior->command_fingerprint, $fingerprint)
+                    && $this->questionSubmissionReplayIsIntact($prior, $tenderId, $package->project_id, $currentActor->company_id, $currentActor->id, $input, $roles)
+                    ? ['status' => 'replayed', 'record' => $this->questionSubmissionReceipt($prior)]
                     : ['status' => 'retry-conflict'];
             }
             $now = now();
@@ -83,8 +108,8 @@ final readonly class TenderClarificationService
                 'id' => $id,
                 'tender_package_id' => $tenderId,
                 'project_id' => $context['project_id'],
-                'requester_company_id' => $actor->company_id,
-                'requester_customer_account_id' => $actor->id,
+                'requester_company_id' => $currentActor->company_id,
+                'requester_customer_account_id' => $currentActor->id,
                 'source_file_version_id' => $input['source_file_version_id'],
                 'question_text' => $input['question_text'],
                 'status' => 'submitted',
@@ -97,7 +122,7 @@ final readonly class TenderClarificationService
                 'updated_at' => $now,
             ]);
             $record = ['ref' => ['record_type' => 'tender.clarification', 'record_id' => $id, 'business_version' => 1], 'status' => 'submitted', 'record_version' => 1, 'source_file_version_id' => $input['source_file_version_id'], 'asked_at' => $now->toISOString()];
-            $this->auditAndPublish($id, $tenderId, $context['project_id'], $actor->company_id, $actor->id, 'contractor-estimator', 'tender.clarification.submit', $record, $now);
+            $this->auditAndPublish($id, $tenderId, $context['project_id'], $currentActor->company_id, $currentActor->id, $roles[0], 'tender.clarification.submit', $record, $now);
 
             return ['status' => 'submitted', 'record' => $record];
         });
@@ -113,7 +138,14 @@ final readonly class TenderClarificationService
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($actor, $tenderId, $clarificationId, $input): array {
+        return DB::transaction(function () use ($user, $actor, $tenderId, $clarificationId, $input): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id
+                || ! in_array('Consultant', $currentActor->company->company_types, true)) {
+                return ['status' => 'denied'];
+            }
+            $actor = $currentActor;
+
             $question = DB::table('tender_clarifications')->where('id', $clarificationId)->where('tender_package_id', $tenderId)->lockForUpdate()->first();
             if ($question === null) {
                 return ['status' => 'inaccessible'];
@@ -135,6 +167,7 @@ final readonly class TenderClarificationService
             $prior = DB::table('tender_clarification_responses')->where('command_id', $input['command_id'])->lockForUpdate()->first();
             if ($prior !== null) {
                 return $prior->author_customer_account_id === $actor->id && hash_equals($prior->command_fingerprint, $fingerprint)
+                    && $this->clarificationAnswerReplayIsIntact($prior, $question, $tenderId, $actor->company_id, $actor->id, $input, $roles)
                     ? ['status' => 'replayed', 'record' => $this->responseRecord($prior)]
                     : ['status' => 'retry-conflict'];
             }
@@ -228,15 +261,158 @@ final readonly class TenderClarificationService
     }
 
     /** @return array<string,mixed> */
-    private function questionRecord(object $row): array
+    private function responseRecord(object $row): array
     {
-        return ['ref' => ['record_type' => 'tender.clarification', 'record_id' => $row->id, 'business_version' => (int) $row->business_version], 'status' => $row->status, 'record_version' => (int) $row->record_version, 'source_file_version_id' => $row->source_file_version_id, 'asked_at' => $row->asked_at];
+        return ['ref' => ['record_type' => 'tender.clarification-response', 'record_id' => $row->id, 'business_version' => (int) $row->response_version], 'disposition' => $row->disposition, 'answered_at' => Carbon::parse($row->answered_at)->toISOString()];
+    }
+
+    /** @param array<string,mixed> $input
+     *  @param list<string> $roles
+     */
+    private function questionSubmissionReplayIsIntact(object $prior, string $tenderId, string $projectId, string $companyId, string $actorId, array $input, array $roles): bool
+    {
+        if ($prior->tender_package_id !== $tenderId || $prior->project_id !== $projectId
+            || $prior->requester_company_id !== $companyId || $prior->requester_customer_account_id !== $actorId
+            || $prior->source_file_version_id !== $input['source_file_version_id']
+            || $prior->question_text !== $input['question_text'] || $prior->command_id !== $input['command_id']) return false;
+
+        $ref = ['record_type' => 'tender.clarification', 'record_id' => $prior->id, 'business_version' => 1];
+        try {
+            $receipt = $this->questionSubmissionReceipt($prior);
+            $audits = DB::table('tender_package_audits')->where('action', 'tender.clarification.submit')
+                ->where('tender_package_id', $tenderId)->where('project_id', $projectId)
+                ->where('company_id', $companyId)->where('actor_customer_account_id', $actorId)->get();
+            $matchingAudits = $audits->filter(function (object $audit) use ($ref, $prior, $tenderId, $projectId, $companyId, $actorId): bool {
+                $metadata = json_decode((string) $audit->metadata, true, flags: JSON_THROW_ON_ERROR);
+                return is_array($metadata) && ($metadata['clarification_ref'] ?? null) === $ref
+                    && ($metadata['status'] ?? null) === 'submitted'
+                    && $audit->tender_package_id === $tenderId && $audit->project_id === $projectId
+                    && $audit->company_id === $companyId && $audit->actor_customer_account_id === $actorId
+                    && $this->sameTimestampAtDatabasePrecision($audit->occurred_at, $prior->asked_at);
+            });
+            if ($matchingAudits->count() !== 1) return false;
+
+            $events = DB::table('outbox_messages')->where('aggregate_type', 'tender.clarification')
+                ->where('aggregate_id', $prior->id)->get();
+            $matchingEvents = $events->filter(function (object $row) use ($ref, $receipt, $prior, $tenderId, $projectId, $companyId, $actorId, $roles): bool {
+                $event = json_decode((string) $row->payload, true, flags: JSON_THROW_ON_ERROR);
+                if (! is_array($event) || ! is_array($event['payload'] ?? null)
+                    || ! is_array($event['scope'] ?? null) || ! is_array($event['attribution'] ?? null)
+                    || ! is_array($event['producer'] ?? null)) return false;
+                $payload = $event['payload'];
+                return $row->event_type === 'workflow.transition.committed' && (int) $row->schema_version === 2
+                    && $row->scope_company_id === $companyId && $row->scope_project_id === $projectId
+                    && ($event['eventId'] ?? null) === $row->event_id
+                    && ($event['eventType'] ?? null) === 'workflow.transition.committed'
+                    && (int) ($event['schemaVersion'] ?? 0) === 2
+                    && ($event['source'] ?? null) === $ref
+                    && ($event['scope'] ?? null) === ['projectId' => $projectId, 'companyId' => $companyId]
+                    && ($event['attribution']['actorId'] ?? null) === $actorId
+                    && ($event['attribution']['organisationId'] ?? null) === $companyId
+                    && in_array($event['attribution']['roleReference'] ?? null, $roles, true)
+                    && ($event['causationId'] ?? null) === $prior->id
+                    && ($event['producer']['name'] ?? null) === 'tender'
+                    && ($event['producer']['version'] ?? null) === '1.0.0'
+                    && is_string($event['correlationId'] ?? null)
+                    && is_string($event['occurredAt'] ?? null) && is_string($event['recordedAt'] ?? null)
+                    && $this->sameTimestampAtDatabasePrecision($event['occurredAt'], $prior->asked_at)
+                    && $this->sameTimestampAtDatabasePrecision($event['recordedAt'], $prior->asked_at)
+                    && $this->sameTimestampAtDatabasePrecision($row->occurred_at, $prior->asked_at)
+                    && ($payload['kind'] ?? null) === 'workflow-transition'
+                    && ($payload['transition'] ?? null) === 'tender.clarification.submit'
+                    && ($payload['result'] ?? null) === $receipt && ($payload['evidenceRefs'] ?? null) === [];
+            });
+
+            return $matchingEvents->count() === 1;
+        } catch (\JsonException|\InvalidArgumentException) {
+            return false;
+        }
+    }
+
+    /** @param array<string,mixed> $input
+     *  @param list<string> $roles
+     */
+    private function clarificationAnswerReplayIsIntact(object $prior, object $question, string $tenderId, string $companyId, string $actorId, array $input, array $roles): bool
+    {
+        $disposition = match ($input['status']) {
+            'OutOfScope' => 'out_of_scope',
+            'ScopeChangePending' => 'scope_change_pending',
+            default => 'answered',
+        };
+        if ($prior->clarification_id !== $question->id || $prior->author_customer_account_id !== $actorId
+            || $prior->command_id !== $input['command_id'] || $prior->disposition !== $disposition
+            || $prior->answer_text !== $input['answer_text'] || $prior->reason !== ($input['reason'] ?? null)) return false;
+
+        try {
+            $record = [
+                'ref' => ['record_type' => 'tender.clarification-response', 'record_id' => $prior->id, 'business_version' => (int) $prior->response_version],
+                'clarification_id' => $question->id,
+                'disposition' => $disposition,
+                'answered_at' => Carbon::parse($prior->answered_at)->toISOString(),
+            ];
+            $ref = $record['ref'];
+            $audits = DB::table('tender_package_audits')->where('action', 'tender.clarification.answer')
+                ->where('tender_package_id', $tenderId)->where('project_id', $question->project_id)
+                ->where('company_id', $companyId)->where('actor_customer_account_id', $actorId)->get();
+            $matchingAudits = $audits->filter(function (object $audit) use ($ref, $disposition, $prior, $tenderId, $question, $companyId, $actorId): bool {
+                $metadata = json_decode((string) $audit->metadata, true, flags: JSON_THROW_ON_ERROR);
+                return is_array($metadata) && ($metadata['clarification_ref'] ?? null) === $ref
+                    && ($metadata['status'] ?? null) === $disposition
+                    && $audit->tender_package_id === $tenderId && $audit->project_id === $question->project_id
+                    && $audit->company_id === $companyId && $audit->actor_customer_account_id === $actorId
+                    && $this->sameTimestampAtDatabasePrecision($audit->occurred_at, $prior->answered_at);
+            });
+            if ($matchingAudits->count() !== 1) return false;
+
+            $events = DB::table('outbox_messages')->where('aggregate_type', 'tender.clarification')
+                ->where('aggregate_id', $question->id)->get();
+            $matchingEvents = $events->filter(function (object $row) use ($ref, $record, $prior, $tenderId, $question, $companyId, $actorId, $roles, $disposition): bool {
+                $event = json_decode((string) $row->payload, true, flags: JSON_THROW_ON_ERROR);
+                if (! is_array($event) || ! is_array($event['payload'] ?? null)
+                    || ! is_array($event['scope'] ?? null) || ! is_array($event['attribution'] ?? null)
+                    || ! is_array($event['producer'] ?? null)) return false;
+                $payload = $event['payload'];
+                return $row->event_type === 'workflow.transition.committed' && (int) $row->schema_version === 2
+                    && $row->scope_company_id === $companyId && $row->scope_project_id === $question->project_id
+                    && ($event['eventId'] ?? null) === $row->event_id
+                    && ($event['eventType'] ?? null) === 'workflow.transition.committed'
+                    && (int) ($event['schemaVersion'] ?? 0) === 2
+                    && ($event['source'] ?? null) === $ref
+                    && ($event['scope'] ?? null) === ['projectId' => $question->project_id, 'companyId' => $companyId]
+                    && ($event['attribution']['actorId'] ?? null) === $actorId
+                    && ($event['attribution']['organisationId'] ?? null) === $companyId
+                    && in_array($event['attribution']['roleReference'] ?? null, $roles, true)
+                    && ($event['causationId'] ?? null) === $prior->id
+                    && ($event['producer']['name'] ?? null) === 'tender'
+                    && ($event['producer']['version'] ?? null) === '1.0.0'
+                    && is_string($event['correlationId'] ?? null)
+                    && is_string($event['occurredAt'] ?? null) && is_string($event['recordedAt'] ?? null)
+                    && $this->sameTimestampAtDatabasePrecision($event['occurredAt'], $prior->answered_at)
+                    && $this->sameTimestampAtDatabasePrecision($event['recordedAt'], $prior->answered_at)
+                    && $this->sameTimestampAtDatabasePrecision($row->occurred_at, $prior->answered_at)
+                    && ($payload['kind'] ?? null) === 'workflow-transition'
+                    && ($payload['transition'] ?? null) === 'tender.clarification.answer'
+                    && ($payload['result'] ?? null) === $record && $disposition === $record['disposition']
+                    && ($payload['evidenceRefs'] ?? null) === [];
+            });
+
+            return $matchingEvents->count() === 1;
+        } catch (\JsonException|\InvalidArgumentException) {
+            return false;
+        }
     }
 
     /** @return array<string,mixed> */
-    private function responseRecord(object $row): array
+    private function questionSubmissionReceipt(object $row): array
     {
-        return ['ref' => ['record_type' => 'tender.clarification-response', 'record_id' => $row->id, 'business_version' => (int) $row->response_version], 'disposition' => $row->disposition, 'answered_at' => $row->answered_at];
+        return ['ref' => ['record_type' => 'tender.clarification', 'record_id' => $row->id, 'business_version' => 1],
+            'status' => 'submitted', 'record_version' => 1, 'source_file_version_id' => $row->source_file_version_id,
+            'asked_at' => Carbon::parse($row->asked_at)->toISOString()];
+    }
+
+    private function sameTimestampAtDatabasePrecision(string $left, string $right): bool
+    {
+        return Carbon::parse($left)->getTimestamp() === Carbon::parse($right)->getTimestamp();
     }
 
     /** @param array<string,mixed> $record */

@@ -68,6 +68,7 @@ final class RecordGradeCCorrectionController extends Controller
             'committed' => response()->json(['data' => $result['result']], 201), 'replayed' => response()->json(['data' => $result['result']], 200),
             'denied' => $this->error('FORBIDDEN', 'The assigned Consultant Site Engineer must hold a current scoped grant and appointment.', 403),
             'quantity-exceeded' => $this->error('QUANTITY_LIMIT_EXCEEDED', 'The accepted quantity would exceed the signed Contract item quantity.', 409),
+            'release-required' => $this->error('INSPECTION_RELEASE_REQUIRED', 'The predecessor dispute has no recorded authorized release for this dependent inspection.', 409),
             'source-changed', 'retry-conflict' => $this->error('VERSION_CONFLICT', 'The inspection, drawing, source, or idempotency key changed.', 409),
             default => $this->error('NOT_FOUND', 'The claimed inspection request was not found.', 404),
         };

@@ -12,13 +12,14 @@ final class SubmitSealedTenderBidController extends Controller
 {
     public function __invoke(Request $request, string $tenderId, SubmitSealedTenderBid $service): JsonResponse
     {
-        $allowed = ['expected_concurrency_version', 'business_version', 'technical_file_version_id', 'financial_envelope_id', 'team_members'];
+        $allowed = ['expected_concurrency_version', 'business_version', 'package_version', 'technical_file_version_id', 'financial_envelope_id', 'team_members'];
         if (array_diff(array_keys($request->all()), $allowed) !== []) {
             return $this->error('INVALID_REQUEST', 'Only declared sealed-bid fields are accepted.', 422);
         }
         $input = $request->validate([
             'expected_concurrency_version' => ['required', 'integer', 'min:1'],
             'business_version' => ['required', 'integer', 'min:1'],
+            'package_version' => ['required', 'integer', 'min:1'],
             'technical_file_version_id' => ['required', 'uuid'],
             'financial_envelope_id' => ['required', 'uuid', 'different:technical_file_version_id'],
             'team_members' => ['sometimes', 'array', 'max:100'],
@@ -47,7 +48,13 @@ final class SubmitSealedTenderBidController extends Controller
             'already-submitted' => $this->error('BID_ALREADY_SUBMITTED', 'This company already submitted its sealed bid.', 409),
             'qualification-not-current' => $this->error('QUALIFICATION_NOT_CURRENT', 'A current passing Tender qualification is required at submission time.', 422),
             'window-closed' => $this->error('TENDER_WINDOW_CLOSED', 'Sealed bids must arrive strictly before the bid deadline.', 422),
-            'addenda-unacknowledged' => $this->error('ADDENDA_ACKNOWLEDGEMENT_REQUIRED', 'Acknowledge every issued addendum before submitting a sealed bid.', 422),
+            'addenda-unacknowledged' => response()->json(['error' => [
+                'code' => 'ADDENDA_ACKNOWLEDGEMENT_REQUIRED',
+                'message' => 'Acknowledge every addendum issued to this company before submitting a sealed bid.',
+                'retryable' => false,
+                'missing_addendum_numbers' => $outcome['missing_addendum_numbers'],
+                'missing_addendum_ids' => $outcome['missing_addendum_ids'],
+            ]], 422),
             'evidence-invalid' => $this->error('BID_EVIDENCE_INVALID', 'Choose the exact technical file and financial envelope scoped to this company and Tender.', 422),
             'denied' => $this->error('FORBIDDEN', 'Current qualified Estimator bid-submission authority is required.', 403),
             'inaccessible' => $this->error('TENDER_NOT_FOUND', 'Tender or bidder registration not found.', 404),

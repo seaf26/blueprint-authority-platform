@@ -1,90 +1,119 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import type { Metadata } from "next";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { SESSION_COOKIE, tenderOpeningWorkspace } from "@/server/auth/bff";
+import { dashboardMessages, interpolate, resolveDashboardLocale, type DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDateTime } from "@/lib/i18n/project-date";
+import { permittedProjectDetails, SESSION_COOKIE, tenderOpeningWorkspace } from "@/server/auth/bff";
 
 import { TenderOpeningActions } from "./tender-opening-actions";
 import { TenderOpeningConfiguration } from "./tender-opening-configuration";
 
-export const metadata: Metadata = { title: "Tender opening | Blueprint Authority" };
+function formatNumber(value: number, locale: DashboardLocale) {
+  return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(value);
+}
 
-const ROLE_LABELS: Record<string, string> = {
-  "owner-tender-committee-chair": "Committee Chair",
-  "owner-tender-committee-member": "Committee Member",
-};
+function humanize(value: string) {
+  return value.replaceAll("-", " ").replaceAll("_", " ");
+}
 
-const BLOCKER_LABELS: Record<string, string> = {
-  "committee-configuration-missing": "The committee roster and attendance threshold have not been configured.",
-  "scheduled-time-not-reached": "The scheduled opening time has not arrived.",
-  "attendance-threshold-not-met": "The required number of appointed attendees has not checked in.",
-  "financial-envelope-protection-unvalidated":
-    "Financial envelope protection has not been validated, so the system cannot reveal bid material.",
-};
+export async function generateMetadata({ params }: { params: Promise<{ tenderId: string }> }): Promise<Metadata> {
+  const [{ tenderId }, cookieStore] = await Promise.all([params, cookies()]);
+  let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const handle = cookieStore.get(SESSION_COOKIE)?.value;
+  if (handle) {
+    const result = await tenderOpeningWorkspace(handle, tenderId);
+    if (result.status === "ready") {
+      const project = await permittedProjectDetails(handle, result.workspace.projectId);
+      if (project.status === "ready") locale = resolveDashboardLocale(project.project.settings.uiLocale ?? locale);
+    }
+  }
+  return { title: dashboardMessages[locale].tenderOpeningWorkspace.metadataTitle };
+}
 
 export default async function Page({ params }: { params: Promise<{ tenderId: string }> }) {
+  const cookieStore = await cookies();
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  let copy = dashboardMessages[locale].tenderOpeningWorkspace;
   const { tenderId } = await params;
-  const handle = (await cookies()).get(SESSION_COOKIE)?.value;
+  const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
   const result = await tenderOpeningWorkspace(handle, tenderId);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
   if (result.status !== "ready")
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Opening workspace unavailable</CardTitle>
-          <CardDescription>
-            {result.status === "denied"
-              ? "A current Owner Procurement Manager or appointed committee grant for this Tender is required."
-              : "The Tender opening records could not be loaded."}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto w-full max-w-5xl">
+        <Card>
+          <CardHeader>
+            <CardTitle>{copy.unavailableTitle}</CardTitle>
+            <CardDescription>{result.status === "denied" ? copy.denied : copy.loadFailed}</CardDescription>
+          </CardHeader>
+        </Card>
+      </div>
     );
 
   const { workspace } = result;
+  const projectResult = await permittedProjectDetails(handle, workspace.projectId);
+  const projectLocale = projectResult.status === "ready"
+    ? resolveDashboardLocale(projectResult.project.settings.uiLocale ?? locale)
+    : locale;
+  const projectTimeZone = projectResult.status === "ready" ? projectResult.project.settings.timezone ?? "UTC" : "UTC";
+  copy = dashboardMessages[projectLocale].tenderOpeningWorkspace;
   const ownAppointment = workspace.configuration?.members.find(
     (member) => member.accountId === workspace.viewer.accountId,
   );
   const canCheckIn = Boolean(ownAppointment && !ownAppointment.checkedIn && workspace.readiness.timeReached);
   const canConfigure = workspace.viewer.roleReference === "owner-procurement-manager";
+  const roleLabels: Record<string, string> = {
+    "owner-tender-committee-chair": copy.role.chair,
+    "owner-tender-committee-member": copy.role.member,
+  };
+  const counts = {
+    present: formatNumber(workspace.attendance.presentCount, projectLocale),
+    required: formatNumber(workspace.attendance.requiredCount ?? 0, projectLocale),
+    minimum: formatNumber(workspace.configuration?.requiredAttendance ?? 0, projectLocale),
+    members: formatNumber(workspace.configuration?.memberCount ?? 0, projectLocale),
+  };
+
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div lang={projectLocale} dir={projectLocale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Tender opening</h1>
-        <p className="text-muted-foreground text-sm">
-          Check the committee roster, scheduled time, and attendance before opening. This page never displays bid files
-          or amounts.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
+        <p className="text-muted-foreground text-sm">{copy.description}</p>
       </div>
+      {canConfigure ? <Link className="w-fit text-sm underline-offset-4 hover:underline" href={`/dashboard/tenders/${encodeURIComponent(tenderId)}/evaluation/configure`}>{copy.evaluationSetupLink}</Link> : null}
       <Card>
         <CardHeader>
-          <CardTitle>Opening readiness</CardTitle>
+          <CardTitle>{copy.readiness}</CardTitle>
           <CardDescription>
             {workspace.configuration
-              ? `Scheduled for ${new Date(workspace.configuration.openingAt).toLocaleString()}`
-              : "No committee configuration has been saved for this Tender."}
+              ? interpolate(copy.scheduledFor, { date: formatProjectDateTime(workspace.configuration.openingAt, projectLocale, projectTimeZone) })
+              : copy.noConfiguration}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {workspace.configuration ? (
             <p className="text-sm">
-              Attendance: {workspace.attendance.presentCount} of {workspace.attendance.requiredCount} required · Chair:{" "}
-              {workspace.configuration.members.find(
-                (member) => member.accountId === workspace.configuration?.chairAccountId,
-              )?.label ?? "Not found"}
+              {interpolate(copy.attendance, { present: counts.present, required: counts.required })} · {" "}
+              {interpolate(copy.chair, {
+                name:
+                  workspace.configuration.members.find(
+                    (member) => member.accountId === workspace.configuration?.chairAccountId,
+                  )?.label ?? copy.notFound,
+              })}
             </p>
           ) : null}
           <div className="space-y-2">
             {workspace.readiness.blockers.map((blocker) => (
               <p key={blocker} className="rounded-md border px-3 py-2 text-sm">
-                {BLOCKER_LABELS[blocker] ?? "A Tender opening requirement is not ready."}
+                {copy.blocker[blocker as keyof typeof copy.blocker] ?? (humanize(blocker) || copy.unknownBlocker)}
               </p>
             ))}
           </div>
-          {canCheckIn ? <TenderOpeningActions tenderId={tenderId} /> : null}
+          {canCheckIn ? <TenderOpeningActions tenderId={tenderId} locale={projectLocale} copy={copy.actions} /> : null}
         </CardContent>
       </Card>
       {canConfigure ? (
@@ -92,6 +121,9 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
           <CardContent className="pt-6">
             <TenderOpeningConfiguration
               tenderId={tenderId}
+              locale={projectLocale}
+              copy={copy.configuration}
+              timeZone={projectTimeZone}
               expectedVersion={workspace.configuration?.version ?? 0}
               candidates={workspace.eligibleMembers}
               initialMemberIds={workspace.configuration?.members.map((member) => member.accountId) ?? []}
@@ -105,10 +137,9 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
       {workspace.configuration ? (
         <Card>
           <CardHeader>
-            <CardTitle>Appointed committee</CardTitle>
+            <CardTitle>{copy.appointedCommittee}</CardTitle>
             <CardDescription>
-              Minimum attendance: {workspace.configuration.requiredAttendance} of {workspace.configuration.memberCount}{" "}
-              appointed accounts.
+              {interpolate(copy.minimumAttendance, { required: counts.minimum, members: counts.members })}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -118,13 +149,17 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
                 className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm"
               >
                 <div>
-                  <p className="font-medium">{member.label}</p>
-                  <p className="text-muted-foreground">{ROLE_LABELS[member.roleReference] ?? "Committee member"}</p>
+                  <p className="font-medium" dir="auto">{member.label}</p>
+                  <p className="text-muted-foreground">
+                    {roleLabels[member.roleReference] ?? `${humanize(member.roleReference)} · ${copy.role.fallback}`}
+                  </p>
                 </div>
                 <p className="text-muted-foreground">
                   {member.checkedIn
-                    ? `Checked in ${member.checkedInAt ? new Date(member.checkedInAt).toLocaleString() : ""}`
-                    : "Not checked in"}
+                    ? interpolate(copy.checkedIn, {
+                        date: member.checkedInAt ? formatProjectDateTime(member.checkedInAt, projectLocale, projectTimeZone) : "",
+                      })
+                    : copy.notCheckedIn}
                 </p>
               </div>
             ))}
@@ -133,11 +168,8 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
       ) : null}
       <Card>
         <CardHeader>
-          <CardTitle>Official opening is unavailable</CardTitle>
-          <CardDescription>
-            The financial-file encryption and approved signature method still need validation. The system keeps
-            envelopes sealed and minutes unofficial until those are configured.
-          </CardDescription>
+          <CardTitle>{copy.officialUnavailable}</CardTitle>
+          <CardDescription>{copy.officialUnavailableDescription}</CardDescription>
         </CardHeader>
       </Card>
     </div>

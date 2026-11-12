@@ -109,6 +109,11 @@ final readonly class EloquentScopedGrantMutationAuthorizer implements ScopedGran
         return null;
     }
 
+    public function authorizeManageExistingGrant(string $actorCustomerAccountId, ScopedAccessGrant $grant): ?ScopedGrantMutationAuthorization
+    {
+        return $this->authorizeExistingGrant($actorCustomerAccountId, $grant);
+    }
+
     public function authorizeNarrow(NarrowScopedAccessGrant $command, ScopedAccessGrant $grant): ?ScopedGrantMutationAuthorization
     {
         if (trim($command->reason) === '') {
@@ -174,6 +179,21 @@ final readonly class EloquentScopedGrantMutationAuthorizer implements ScopedGran
             return null;
         }
 
+        $permissionIds = [];
+        $delegatedPermissions = $delegation->permission_ids;
+        if (is_array($delegatedPermissions) && array_is_list($delegatedPermissions)) {
+            $validAllowlist = true;
+            foreach ($delegatedPermissions as $permissionId) {
+                if (! is_string($permissionId) || trim($permissionId) === '') {
+                    $validAllowlist = false;
+                    break;
+                }
+            }
+            if ($validAllowlist && count(array_unique($delegatedPermissions)) === count($delegatedPermissions)) {
+                $permissionIds = $delegatedPermissions;
+            }
+        }
+
         return new ScopedGrantMutationAuthorization(
             $delegation->id,
             $delegation->record_version,
@@ -181,6 +201,7 @@ final readonly class EloquentScopedGrantMutationAuthorizer implements ScopedGran
             'owner-administrator',
             $delegation->effective_from,
             $delegation->effective_until,
+            $permissionIds,
         );
     }
 

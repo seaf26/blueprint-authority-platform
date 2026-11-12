@@ -1,5 +1,11 @@
 # Tender qualification runtime — current evidence
 
+## Current checkout source reconciliation — 2026-11-10
+
+The earlier 2026-11-07 “Current behavior and gap” statement in `brief.md` was stale relative to the current implementation. Source inspection found the immutable per-category expiry map, package publication validation/persistence, upload-time and submission-time missing/expired-date enforcement, legacy-null compatibility, and the `expiry_required` value in the Contractor read projection. See `TenderPrequalificationConfiguration`, `TenderPackagePublicationService`, `UploadTenderPrequalificationEvidence`, `SubmitTenderPrequalification`, and `ReadTenderPrequalification`.
+
+This is not a verification result. No focused tests, contract/schema validation, static checks, web checks, or bilingual browser walkthrough were run for this reconciliation. T-02 remains open pending the coordinated bulk verification, full acceptance review, and owner review. Historical command results below are retained as historical evidence and do not substitute for checks on the current dirty checkout.
+
 - **Worktree:** local, uncommitted changes on `feature/dashboard-login-action-gates`; accepted pins unchanged.
 - **Database:** focused feature tests ran against MySQL `blueprint_authority_platform_test`.
 - **Focused API checks:** `php artisan test --filter='TenderPrequalificationSubmissionTest|TenderPrequalificationEvidenceUploadTest|TenderRegistrationTest|TenderPackagePublicationTest|TenderPrequalificationConfigurationTest'` — 25 tests, 203 assertions passed.
@@ -103,3 +109,54 @@
 - Full contract test run after fixing an unrelated stale Contracts example: `npm test` — 363/365 passed. The example's required `record_version` was added and its focused `public API projection keeps storage pins internal and exposes application FileVersion identity` test passes. The two remaining full-suite failures are the known PL-01 aggregate checks for stale accepted EV-TENDER/EV-SITE and EV-CONTRACTS evidence pins/operation references; those accepted pins remain untouched.
 - Full API suite on the configured MySQL test database: `php artisan test` — 273/273 passed, 1,828 assertions.
 - The evaluator UI is implemented but awaits the project's final owner review. No authoritative rubric values were supplied or seeded, so the form remains unavailable in deployments without an active exact Project + Work Field criteria record. Work remains local; no commit, push, merge, deployment or provider activation was made.
+
+## T-02 package-owned prequalification requirements checkpoint (2026-11-04)
+
+- Replaced the Tender web package-evaluation path's central criteria and numeric-score inputs with the exact `requirements_version_id` plus a Pass/Fail decision. The BFF, same-origin route, DTOs and evaluator page validate and forward only the requirements version, current concurrency versions, decision and a required Fail reason. The browser continues to receive only scoped evidence metadata; it receives neither credentials nor download/storage fields.
+- Package publication now accepts an Owner-defined evidence-format map (1–20 categories, each with an explicit MIME allowlist) and requires the explicit `after_fail_until_deadline` resubmission rule. The new decision copy is present in both English and Arabic locale dictionaries. Contractor history exposes the package requirements version and no longer renders score or central-rubric fields.
+- Tender OpenAPI now requires `requirements_version_id` for contractor attempts, contractor workspace, evaluator queue and evaluation commands; it documents the explicit resubmission rule and flexible Owner-defined evidence map. It rejects `score` and central criteria fields from the new evaluator command contract.
+- The API evaluation queue now exposes `requirements_version_id`. Its existing central-criteria response remains only as a legacy API compatibility field; the package BFF intentionally ignores it. The legacy attempt response fields remain available for existing API consumers, while the new package path does not consume or render them.
+- TDD evidence: the new BFF tests initially failed while the command still required criteria/score; after the requirements-version implementation, the focused package Pass/Fail command tests pass and assert criteria/score are absent.
+- **Focused API:** `php artisan test tests/Feature/Tender/TenderPrequalificationSubmissionTest.php` — 16/16 passed, 142 assertions.
+- **API syntax:** `php -l` passed for `EloquentTenderPrequalificationRepository.php` and `ReadTenderEvaluationQueue.php`.
+- **Web:** `node --test scripts/dashboard-data.test.mjs` — 121/121 passed; `npm run typecheck` passed.
+- **Contracts:** `npm run lint:openapi` passed for 9 public documents (existing Redocly warnings only); `node --test scripts/validate-tender.test.mjs` — 33/33 passed.
+- `git diff --check` passed. This work remains local and uncommitted; no push, merge, deployment, provider activation or external message was made. Existing unrelated Site, preview-login and account changes were preserved.
+
+## Isolated full-suite checkpoint (2026-11-05)
+
+- **Checkout:** `codex/site-grade-d-arabic` at `5470a1d` with the existing local working-tree changes. The unrelated `tmp/` directory was left untouched.
+- **MySQL API:** serial `php artisan test --compact` passed **593/593 tests / 5,112 assertions** against `blueprint_authority_platform_test` (928,163 ms). The only service prerequisite was a temporary persistence-disabled Redis instance bound to `127.0.0.1:36793`; it was stopped after the run.
+- **Tender companion schema:** `node --test scripts/validate-tender-evidence-schema.test.mjs` passed **3/3** after correcting a malformed conditional-scope object. Tender JSON Schema now parses and mirrors the OpenAPI rules for 1–20 Owner-defined evidence categories, the required resubmission rule, optional clarification deadline, and exactly one section reference for section scope.
+- **Contracts:** isolated `npm test --prefix contracts` passed **449/451**. The two failures are PL-01 accepted-operation snapshot checks. The aggregate validator reports only stale accepted fingerprints `EV-TENDER/BA-T09#1`, `#3`, and `#4` after current local Tender OpenAPI changes. The accepted pins were not changed; no Tender evidence refresh was approved in this checkpoint.
+- **OpenAPI:** lint passed for all nine public documents with two warnings: the existing health route lacks a 4XX response, and `TenderEvaluationConfiguration` is unused. API route/OpenAPI coverage validation passed.
+- **Web/PHP checks:** web foundation **185/185**; TypeScript passed; web lint exited 0 with 606 informational class-order diagnostics and 9 warnings; Pint passed; PHPStan reported 0 errors; `git diff --check` passed.
+- **Build:** not run. The filesystem had only 618 MiB free while `apps/web/.next` occupied 2.5 GiB.
+- **Tracker and gates:** the live 75-row Notion database remains **1 Done, 20 In progress, 11 Review, 42 Unverified, 1 Blocked**; no status changed. Site browser evidence still cannot cover Grade A–D because the synthetic Contract remains Site-locked. No signature, sealed-price opening, payment, email delivery, production release, or deployment occurred.
+
+## 2026-11-05 — Owner Pass/Fail decision verification
+
+- The Owner's two-stage decision is reflected in the Tender evaluator: pre-qualification is Pass/Fail bound to the exact published package requirements version, attempt, and pinned evidence; this stage exposes no score or central criteria. Weighted scoring remains a later technical/financial stage after separately authorized price opening.
+- **Focused MySQL API:** `php artisan test tests/Feature/Tender/TenderPrequalificationSubmissionTest.php` — **18/18 passed, 137 assertions** against the isolated `blueprint_authority_platform_test` database. The regression now verifies that even a stored legacy project/work-field rubric is not returned in pre-qualification.
+- **API static:** targeted Pint passed; targeted PHPStan passed with **0 errors**, including the fail-closed evidence decoder. **OpenAPI:** all 9 public documents linted successfully; existing health-operation 4XX warning remains.
+- **Contracts:** `npm test` — **453/455 passed**. Both failures are the PL-01 accepted-pin checks. The source-pinned validator reports EV-TENDER test/schema/fixture drift and stale BA-T09#1/#3/#4 operations. Accepted evidence pins were preserved.
+- **Web:** preview-login helpers and login flow passed **7/7** tests; the local login page rendered Owner, Consultant, and Contractor buttons, and all three local role sign-ins returned sessions. Targeted Biome and `npm run typecheck` passed. Local web/API seed-password configuration matched without exposing either value.
+- **Build:** not run because the filesystem had 417 MiB free. The preview-login shortcut remains local-development-only and is absent unless explicitly configured. T-02 remains In progress pending Owner review, dependency completion, and full acceptance; no status was closed here.
+
+## Current-checkout verification — 2026-11-05
+
+- **Checkout:** `codex/site-grade-d-arabic` at `5470a1d` with the pre-existing uncommitted worktree changes. Synthetic data only; no commit, push, or release action.
+- **Serial MySQL:** `TenderPrequalificationSubmissionTest.php` passed 18/18 (137 assertions); `TenderIssuedDocumentsReadTest.php` 27/27 (294); `TenderPackagePublicationTest.php` 18/18 (135); `TenderPrequalificationConfigurationTest.php` 1/1 (8). Across four sequential runs: 64 tests / 574 assertions. These cover package-bound requirements versions, configurable resubmission, Pass/Fail decisions, and denial of restricted documents to a failed bidder.
+- **Focused contracts:** Tender schema and phase tests passed 40/40. OpenAPI lint passed all nine public documents; one existing unused `TenderEvaluationConfiguration` warning remains.
+- **Aggregate contracts:** `npm test` passed 453/455. The two failing PL-01 checks report six unchanged accepted EV-TENDER mismatches: the test file, schema and fixture pins, and stale operations BA-T09#1/#3/#4. Accepted pins were preserved.
+- **Web:** `npm run test:foundation` passed 197/197 under Herd Node 22.23.4; `npm run typecheck` passed; `npm run lint` exited 0 with 606 informational class-order diagnostics and 9 warnings.
+- **PHP static:** Pint and PHPStan passed on the 18 changed Tender PHP files (0 PHPStan errors). A broader scan of the Tender feature-test directory finds one existing diagnostic in the untouched `TenderClarificationEmailCorrelationTest.php:48` (`assertTrue(true)` is already narrowed).
+- **Build:** not run with 431 MiB free while the local Next dev server is active and `.next` occupies about 2.5 GiB.
+- **Disposition:** T-02 remains In progress. T-01, PL-03, and PL-04 are incomplete dependencies; linked BA-T03/BA-T04/BA-T05 acceptance mapping and Owner review remain open. Pre-qualification is Pass/Fail against the exact published package requirements, with no numeric score or central rubric; weighted scoring and financial opening remain a separate gated stage. No task status changed.
+
+## 2026-11-05 — T-02 acceptance checkpoint moved to Review
+
+- **Checkout:** `codex/site-grade-d-arabic` at `5470a1d`; all existing local changes preserved.
+- The live T-02 Done criteria are covered by current focused evidence: package-specific Pass/Fail and the configured single resubmission are checked in `TenderPrequalificationSubmissionTest.php`; unqualified bidders are denied restricted issued documents in `TenderIssuedDocumentsReadTest.php`; rival-company prequalification evidence read/download is denied in `TenderPrequalificationSubmissionTest.php`.
+- Four serial MySQL suites passed 64 tests / 574 assertions. Tender schema/phase checks passed 40/40; OpenAPI lint passed all nine public documents. Web foundation passed 197/197, typecheck passed, and lint exited 0. The full contract suite remains 453/455 because of the unchanged accepted EV-TENDER/BA-T09 fingerprints; no evidence pins were refreshed. Production build remains unverified under the recorded low-disk constraint.
+- **Disposition:** The stated T-02 criteria are ready for Owner review, so the Notion status moved from In progress to Review, not Done. T-01, PL-03, PL-04, linked BA-T03/BA-T04/BA-T05 acceptance mapping, and Owner acceptance remain open. Pre-qualification remains Pass/Fail against the exact package requirements version; post-opening technical scoring and financial opening stay separate and gated. No price was opened and no task was marked Done.

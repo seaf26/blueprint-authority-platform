@@ -125,3 +125,10 @@ Verified commit `ca069576ca25d14def9595420078ccb03dd6c4b3` on `feature/grade-b-c
 - BA-E05 AC4 is still owner-blocked: define the correction-evidence submitter, accountable reviewer, closure authority, closure evidence requirements, and whether closure requires another inspection.
 - Notification delivery remains unselected and out of scope.
 - Owner review remains open; no push, merge, deployment, or accepted-evidence-pin update occurred.
+
+## Current-worktree Grade A/B immutability follow-up — 2026-11-05
+
+- The Grade A and Grade B MySQL acceptance cases now attempt both update and delete on the persisted grade decision and accepted quantity, then verify the records remain. The existing database triggers rejected the writes; no runtime behavior changed. Focused serial MySQL verification passed 2 tests / 39 assertions.
+- Related focused serial MySQL runs passed the persisted Grade A/B-to-IPC journey (1 / 99) and the open Grade B condition with non-blocking QS/RE certification (1 / 10). Across separate runs: 4 tests / 148 assertions.
+- `node --test scripts/dashboard-data.test.mjs` passed 121 / 121; targeted Pint and `git diff --check` passed.
+- E-02 remains Review. E-01 and PL-06 dependencies, Owner acceptance, Grade B closure evidence/authority, and notification policy remain open.

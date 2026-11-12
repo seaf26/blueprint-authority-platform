@@ -13,14 +13,28 @@ import {
   interpolate,
   resolveDashboardLocale,
 } from "@/lib/i18n/dashboard-locale";
-import { permittedProjectDetails, projectContracts, SESSION_COOKIE } from "@/server/auth/bff";
+import {
+  draftContractSiteInspectionSlaConfiguration,
+  permittedProjectDetails,
+  projectContracts,
+  SESSION_COOKIE,
+} from "@/server/auth/bff";
 
 import { WorkspaceHeader } from "../../_components/workspace-header";
+import { ProjectLocaleControl } from "./project-locale-control";
+import { ProjectRegionalSettingsControl } from "./project-regional-settings-control";
+import { projectDashboardLocale } from "@/server/auth/project-locale";
 
-export const metadata: Metadata = {
-  title: "Project overview | Blueprint Authority",
-  description: "Project details currently permitted to your account.",
-};
+export async function generateMetadata({ params }: { params: Promise<{ projectId: string }> }): Promise<Metadata> {
+  const [{ projectId }, cookieStore] = await Promise.all([params, cookies()]);
+  const locale = await projectDashboardLocale(
+    cookieStore.get(SESSION_COOKIE)?.value,
+    projectId,
+    resolveDashboardLocale(cookieStore.get("ba_locale")?.value),
+  );
+  const copy = dashboardMessages[locale].workspace.projectOverview;
+  return { title: `${copy.title} | Blueprint Authority`, description: copy.description };
+}
 
 type ProjectDiscipline = "architectural" | "structural" | "mep" | "low-current" | "civil";
 type PageProps = {
@@ -31,8 +45,9 @@ type PageProps = {
 export default async function Page({ params, searchParams }: PageProps) {
   const cookieStore = await cookies();
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
-  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
-  const copy = dashboardMessages[locale].workspace.projectOverview;
+  const userLocale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  let locale = userLocale;
+  let copy = dashboardMessages[locale].workspace.projectOverview;
   const { projectId } = await params;
   const query = await searchParams;
   const phase = query.phase;
@@ -56,6 +71,8 @@ export default async function Page({ params, searchParams }: PageProps) {
 
   const result = await permittedProjectDetails(handle, projectId, selectors);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
+  if (result.status === "ready") locale = result.project.settings.uiLocale ?? userLocale;
+  copy = dashboardMessages[locale].workspace.projectOverview;
   const contractsResult = await projectContracts(handle, projectId);
   if (contractsResult.status === "unauthenticated") redirect("/auth/v2/login");
 
@@ -67,7 +84,7 @@ export default async function Page({ params, searchParams }: PageProps) {
         description={copy.description}
         action={
           <Button asChild variant="outline">
-            <Link href={`/dashboard/default${scopeQuery}`}>{copy.action}</Link>
+            <Link href={`/dashboard/projects${scopeQuery}`}>{copy.action}</Link>
           </Button>
         }
       />
@@ -77,23 +94,38 @@ export default async function Page({ params, searchParams }: PageProps) {
         contractsResult={contractsResult}
         scopeQuery={scopeQuery}
         locale={locale}
+        handle={handle}
       />
     </div>
   );
 }
 
-function ProjectOverviewContent({
+async function ProjectOverviewContent({
   result,
   contractsResult,
   scopeQuery,
   locale,
+  handle,
 }: {
   result: Awaited<ReturnType<typeof permittedProjectDetails>>;
   contractsResult: Awaited<ReturnType<typeof projectContracts>>;
   scopeQuery: string;
   locale: DashboardLocale;
+  handle: string;
 }) {
   const copy = dashboardMessages[locale].workspace.projectOverview;
+  const draftSlaConfigurations = new Map(
+    await Promise.all(
+      contractsResult.status === "ready"
+        ? contractsResult.contracts
+            .filter((contract) => contract.state === "Draft" && contract.siteActivation === "Locked")
+            .map(
+              async (contract) =>
+                [contract.id, await draftContractSiteInspectionSlaConfiguration(handle, contract.id)] as const,
+            )
+        : [],
+    ),
+  );
   if (result.status === "inaccessible") {
     return (
       <Card>
@@ -129,7 +161,7 @@ function ProjectOverviewContent({
     <>
       <Card>
         <CardHeader>
-          <CardTitle>{result.project.label}</CardTitle>
+          <CardTitle><bdi dir="auto">{result.project.label}</bdi></CardTitle>
           <CardDescription>{copy.currentReference}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
@@ -142,6 +174,58 @@ function ProjectOverviewContent({
           <div className="space-y-1">
             <p className="text-muted-foreground text-xs">{copy.recordVersion}</p>
             <Badge variant="secondary">v{result.project.recordVersion}</Badge>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{copy.regionalSettings}</CardTitle>
+          <CardDescription>{copy.regionalSettingsDescription}</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1">
+            <p className="text-muted-foreground text-xs">{copy.presentationLanguage}</p>
+            <p className="text-sm font-medium">{locale === "ar" ? copy.languageArabic : copy.languageEnglish}</p>
+            {result.project.settings.canManage ? <ProjectLocaleControl
+              key={result.project.settings.settingsVersion}
+              projectId={result.project.id}
+              settingsVersion={result.project.settings.settingsVersion}
+              locale={result.project.settings.uiLocale}
+              copy={copy}
+            /> : <p className="text-sm font-medium">{locale === "ar" ? copy.languageArabic : copy.languageEnglish}</p>}
+          </div>
+          {result.project.settings.canManage ? <ProjectRegionalSettingsControl
+            key={result.project.settings.settingsVersion}
+            projectId={result.project.id}
+            settingsVersion={result.project.settings.settingsVersion}
+            timezone={result.project.settings.timezone}
+            currency={result.project.settings.currency}
+            country={result.project.settings.country}
+            copy={copy}
+          /> : <>
+            <div className="space-y-1">
+              <p className="text-muted-foreground text-xs">{copy.timezone}</p>
+              <p className="text-sm font-medium" dir="ltr">
+                {result.project.settings.timezone ?? copy.regionalUnset}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-muted-foreground text-xs">{copy.country}</p>
+              <p className="text-sm font-medium" dir="ltr">
+                {result.project.settings.country ?? copy.regionalUnset}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-muted-foreground text-xs">{copy.currency}</p>
+              <p className="text-sm font-medium" dir="ltr">
+                {result.project.settings.currency ?? copy.regionalUnset}
+              </p>
+            </div>
+          </>}
+          <div className="space-y-1">
+            <p className="text-muted-foreground text-xs">{copy.settingsVersion}</p>
+            <Badge variant="secondary">v{result.project.settings.settingsVersion}</Badge>
           </div>
         </CardContent>
       </Card>
@@ -185,6 +269,14 @@ function ProjectOverviewContent({
           <CardDescription>{copy.contractsDescription}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+            <p className="max-w-2xl text-muted-foreground text-sm">{copy.siteQualityDashboardDescription}</p>
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/site-quality`}>
+                {copy.siteQualityDashboard}
+              </Link>
+            </Button>
+          </div>
           {contractsResult.status === "ready" && contractsResult.contracts.length === 0 ? (
             <p className="text-muted-foreground text-sm">{copy.noContracts}</p>
           ) : null}
@@ -195,11 +287,14 @@ function ProjectOverviewContent({
                   className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
                 >
                   <div className="space-y-1">
-                    <p className="font-medium">
+                    <p className="font-medium" dir="auto">
                       {interpolate(copy.contract, { id: contract.id.slice(0, 8), version: contract.businessVersion })}
                     </p>
                     <p className="text-muted-foreground text-xs" dir="auto">
-                      {interpolate(copy.programme, { state: contract.state, status: contract.programmeStatus })}
+                      {interpolate(copy.programme, {
+                        state: copy.contractStates[contract.state],
+                        status: copy.programmeStatuses[contract.programmeStatus],
+                      })}
                     </p>
                   </div>
                   <Badge variant={contract.siteActivation === "Available" ? "default" : "secondary"}>
@@ -212,6 +307,41 @@ function ProjectOverviewContent({
                       {copy.handover}
                     </Link>
                   </Button>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/programme`}>
+                      {copy.contractProgramme}
+                    </Link>
+                  </Button>
+                  {contract.state === "Active" ? (
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/completion`}>
+                        {copy.contractCompletion}
+                      </Link>
+                    </Button>
+                  ) : null}
+                  {draftSlaConfigurations.get(contract.id)?.status === "ready" ? (
+                    <Button asChild size="sm" variant="outline">
+                      <Link
+                        href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/site-inspection-sla`}
+                      >
+                        {dashboardMessages[locale].workspace.siteInspectionSla.configure}
+                      </Link>
+                    </Button>
+                  ) : null}
+                  {contract.state === "Active" ? (
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/site-inspection-sla/history`}>
+                        {dashboardMessages[locale].workspace.siteInspectionSlaHistory.open}
+                      </Link>
+                    </Button>
+                  ) : null}
+                  {contract.state === "Active" ? (
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/dashboard/projects/${encodeURIComponent(result.project.id)}/contracts/${encodeURIComponent(contract.id)}/penalty-candidates`}>
+                        {dashboardMessages[locale].workspace.penaltyCandidates.open}
+                      </Link>
+                    </Button>
+                  ) : null}
                   {contract.state === "Active" && contract.siteActivation === "Available" ? (
                     <Button asChild size="sm" variant="outline">
                       <Link
@@ -267,7 +397,7 @@ function ProjectOverviewStatus({ message, locale }: { message: string; locale: D
         </CardHeader>
         <CardContent>
           <Button asChild variant="outline">
-            <Link href="/dashboard/default">{copy.action}</Link>
+            <Link href="/dashboard/projects">{copy.action}</Link>
           </Button>
         </CardContent>
       </Card>

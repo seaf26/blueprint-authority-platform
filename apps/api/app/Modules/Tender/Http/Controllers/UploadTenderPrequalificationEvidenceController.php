@@ -55,6 +55,8 @@ final class UploadTenderPrequalificationEvidenceController extends Controller
             'retry-conflict' => $this->error('IDEMPOTENCY_CONFLICT', 'The idempotency key was used with different input.', 409),
             'category-not-required' => $this->error('EVIDENCE_CATEGORY_NOT_REQUIRED', 'This evidence category is not required by the Tender package.', 422),
             'format-not-allowed' => $this->error('EVIDENCE_FORMAT_NOT_ALLOWED', 'The file format is not accepted for this evidence category.', 422),
+            'expiry-required' => $this->error('EVIDENCE_EXPIRY_REQUIRED', 'This Tender evidence category requires an expiry date.', 422),
+            'expired' => $this->error('EVIDENCE_EXPIRED', 'Tender evidence cannot already be expired.', 422),
             'denied' => $this->error('FORBIDDEN', 'Current registration and Tender authority are required.', 403),
             'inaccessible' => $this->error('REGISTRATION_NOT_FOUND', 'Tender registration not found.', 404),
             default => $this->error('SOURCE_UNAVAILABLE', 'Tender evidence requirements are unavailable.', 503),

@@ -10,7 +10,9 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDate, formatProjectDateTime } from "@/lib/i18n/project-date";
 
 import { SiteEvidencePreview } from "./site-evidence-preview";
 
@@ -54,6 +56,7 @@ type HistoryMinutes = {
   issuedAt: string;
   supersedesMinutesRef: { recordId: string; businessVersion: number } | null;
 };
+type HistoryStatus = "loading" | "ready" | "inaccessible" | "unavailable";
 
 function parseActions(value: string) {
   return list(value).map((line) => {
@@ -67,21 +70,20 @@ function parseActions(value: string) {
   });
 }
 
-function formatDate(value: string, locale: DashboardLocale, withTime = true) {
-  const options = withTime
-    ? ({ dateStyle: "medium", timeStyle: "short" } as const)
-    : ({ dateStyle: "medium" } as const);
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", options).format(new Date(value));
+function formatDate(value: string, locale: DashboardLocale, timeZone: string, withTime = true) {
+  return withTime ? formatProjectDateTime(value, locale, timeZone) : formatProjectDate(value, locale, timeZone);
 }
 
-export function SiteMeetingMinutes({ locale }: { locale: DashboardLocale }) {
+export function SiteMeetingMinutes({ locale, timeZone }: { locale: DashboardLocale; timeZone: string }) {
   const search = useSearchParams();
   const contractId = search.get("contractId") ?? "";
   const meetingMinutesId = search.get("meetingMinutesId") ?? "";
   const copy = dashboardMessages[locale].siteMeetingMinutes;
+  const navigation = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const previewCopy = dashboardMessages[locale].siteInspection;
   const [minutes, setMinutes] = useState<Minutes | null>(null);
   const [history, setHistory] = useState<HistoryMinutes[]>([]);
+  const [historyStatus, setHistoryStatus] = useState<HistoryStatus>("loading");
   const [meetingType, setMeetingType] = useState("");
   const [meetingDate, setMeetingDate] = useState("");
   const [attendees, setAttendees] = useState("");
@@ -93,6 +95,7 @@ export function SiteMeetingMinutes({ locale }: { locale: DashboardLocale }) {
   const [followUp, setFollowUp] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [issueDraftLocked, setIssueDraftLocked] = useState(false);
   const [files, setFiles] = useState<Record<string, File | null>>({});
   const [evidence, setEvidence] = useState<Record<string, string[]>>({});
   const commandIds = useRef<Record<string, string>>({});
@@ -108,14 +111,26 @@ export function SiteMeetingMinutes({ locale }: { locale: DashboardLocale }) {
   );
 
   const loadHistory = useCallback(async () => {
-    if (!UUID.test(contractId)) return;
-    const response = await fetch(historyPath, { cache: "no-store" });
-    const result = await response.json().catch(() => null);
-    if (response.ok && result?.status === "ready" && Array.isArray(result.items)) {
-      setHistory(result.items as HistoryMinutes[]);
+    if (!UUID.test(contractId)) {
+      setHistory([]);
+      setHistoryStatus("inaccessible");
       return;
     }
-    setHistory([]);
+    setHistoryStatus("loading");
+    try {
+      const response = await fetch(historyPath, { cache: "no-store" });
+      const result = await response.json().catch(() => null);
+      if (response.ok && result?.status === "ready" && Array.isArray(result.items)) {
+        setHistory(result.items as HistoryMinutes[]);
+        setHistoryStatus("ready");
+        return;
+      }
+      setHistory([]);
+      setHistoryStatus(response.status === 401 || response.status === 403 || response.status === 404 ? "inaccessible" : "unavailable");
+    } catch {
+      setHistory([]);
+      setHistoryStatus("unavailable");
+    }
   }, [contractId, historyPath]);
 
   const load = useCallback(async () => {
@@ -157,15 +172,21 @@ export function SiteMeetingMinutes({ locale }: { locale: DashboardLocale }) {
       setMessage(copy.invalid);
       return;
     }
-    setBusy(true);
-    const commandId = crypto.randomUUID();
     const sourceId = followUp ? minutes?.ref.recordId : undefined;
+    const issueKey = `issue:${contractId}:${sourceId ?? "new"}`;
+    const recordKey = `issue-record:${contractId}:${sourceId ?? "new"}`;
+    const commandId = commandIds.current[issueKey] ?? crypto.randomUUID();
+    const recordId = commandIds.current[recordKey] ?? crypto.randomUUID();
+    commandIds.current[issueKey] = commandId;
+    commandIds.current[recordKey] = recordId;
+    setBusy(true);
+    setIssueDraftLocked(true);
     const endpoint = sourceId
       ? `${recordPath}/follow-ups`
       : `/api/contracts/${encodeURIComponent(contractId)}/site-meeting-minutes`;
     const body = {
       commandId,
-      meetingMinutesRef: { recordType: "site-meeting-minutes", recordId: crypto.randomUUID(), businessVersion: 1 },
+      meetingMinutesRef: { recordType: "site-meeting-minutes", recordId, businessVersion: 1 },
       ...(sourceId
         ? {
             supersedesMinutesRef: {
@@ -184,18 +205,27 @@ export function SiteMeetingMinutes({ locale }: { locale: DashboardLocale }) {
       issuedFileVersionIds: list(issuedFiles),
       requiredSignatureAccountIds: list(requiredSignatures),
     };
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() },
-      body: JSON.stringify(body),
-    });
-    setBusy(false);
-    if (response.ok) {
-      setMessage(sourceId ? copy.followUpIssued : copy.issued);
-      void loadHistory();
-      return;
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() },
+        body: JSON.stringify(body),
+      });
+      if (response.ok) {
+        delete commandIds.current[issueKey];
+        delete commandIds.current[recordKey];
+        navigation.clearDirty("site-meeting-minutes-draft");
+        setIssueDraftLocked(false);
+        setMessage(sourceId ? copy.followUpIssued : copy.issued);
+        void loadHistory();
+        return;
+      }
+      setMessage(response.status === 403 ? copy.issueForbidden : copy.issueFailed);
+    } catch {
+      setMessage(copy.issueInterrupted);
+    } finally {
+      setBusy(false);
     }
-    setMessage(response.status === 403 ? copy.issueForbidden : copy.issueFailed);
   }
 
   async function upload(action: Action) {
@@ -207,22 +237,29 @@ export function SiteMeetingMinutes({ locale }: { locale: DashboardLocale }) {
     const body = new FormData();
     body.append("file", file, file.name);
     setBusy(true);
-    const response = await fetch(`${recordPath}/actions/${encodeURIComponent(action.ref.recordId)}/evidence`, {
-      method: "POST",
-      headers: { "X-CSRF-Token": csrf(), "Idempotency-Key": commandId },
-      body,
-    });
-    const result = await response.json().catch(() => null);
-    setBusy(false);
-    if (response.ok && UUID.test(result?.fileVersionId ?? "")) {
-      setEvidence((current) => ({
-        ...current,
-        [action.ref.recordId]: [...(current[action.ref.recordId] ?? []), result.fileVersionId],
-      }));
-      setMessage(copy.evidenceRecorded);
-      return;
+    try {
+      const response = await fetch(`${recordPath}/actions/${encodeURIComponent(action.ref.recordId)}/evidence`, {
+        method: "POST",
+        headers: { "X-CSRF-Token": csrf(), "Idempotency-Key": commandId },
+        body,
+      });
+      const result = await response.json().catch(() => null);
+      if (response.ok && UUID.test(result?.fileVersionId ?? "")) {
+        setEvidence((current) => ({
+          ...current,
+          [action.ref.recordId]: [...(current[action.ref.recordId] ?? []), result.fileVersionId],
+        }));
+        setFiles((current) => ({ ...current, [action.ref.recordId]: null }));
+        delete commandIds.current[key];
+        setMessage(copy.evidenceRecorded);
+        return;
+      }
+      setMessage(response.status === 403 || response.status === 404 ? copy.actionUnavailable : copy.evidenceFailed);
+    } catch {
+      setMessage(copy.evidenceFailed);
+    } finally {
+      setBusy(false);
     }
-    setMessage(response.status === 403 || response.status === 404 ? copy.actionUnavailable : copy.evidenceFailed);
   }
 
   async function complete(action: Action) {
@@ -233,23 +270,30 @@ export function SiteMeetingMinutes({ locale }: { locale: DashboardLocale }) {
     const commandId = commandIds.current[key] ?? crypto.randomUUID();
     commandIds.current[key] = commandId;
     setBusy(true);
-    const response = await fetch(`${recordPath}/actions/${encodeURIComponent(action.ref.recordId)}/complete`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() },
-      body: JSON.stringify({
-        commandId,
-        meetingMinutesBusinessVersion: minutes.ref.businessVersion,
-        actionBusinessVersion: action.ref.businessVersion,
-        completionEvidenceFileVersionIds,
-      }),
-    });
-    setBusy(false);
-    if (response.ok) {
-      setMessage(copy.completionRecorded);
-      void load();
-      return;
+    try {
+      const response = await fetch(`${recordPath}/actions/${encodeURIComponent(action.ref.recordId)}/complete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf() },
+        body: JSON.stringify({
+          commandId,
+          meetingMinutesBusinessVersion: minutes.ref.businessVersion,
+          actionBusinessVersion: action.ref.businessVersion,
+          completionEvidenceFileVersionIds,
+        }),
+      });
+      if (response.ok) {
+        delete commandIds.current[key];
+        navigation.clearDirty(`site-meeting-action-${action.ref.recordId}`);
+        setMessage(copy.completionRecorded);
+        void load();
+        return;
+      }
+      setMessage(response.status === 403 || response.status === 404 ? copy.ownerOnly : copy.completionFailed);
+    } catch {
+      setMessage(copy.completionFailed);
+    } finally {
+      setBusy(false);
     }
-    setMessage(response.status === 403 || response.status === 404 ? copy.ownerOnly : copy.completionFailed);
   }
 
   if (!UUID.test(contractId)) return null;
@@ -258,47 +302,121 @@ export function SiteMeetingMinutes({ locale }: { locale: DashboardLocale }) {
   if (busy) issueLabel = copy.saving;
   return (
     <div className="flex flex-col gap-6" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
+      {navigation.hasUnsavedChanges ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {copy.unsavedChanges}
+        </p>
+      ) : null}
       <Card>
         <CardHeader>
           <CardTitle>{copy.title}</CardTitle>
           <CardDescription>{copy.description}</CardDescription>
         </CardHeader>
-        <form className="flex flex-col gap-4 px-6 pb-6" onSubmit={issue}>
+        <form
+          className="flex flex-col gap-4 px-6 pb-6"
+          onChange={() => navigation.markDirty("site-meeting-minutes-draft")}
+          onSubmit={issue}
+        >
           <Label>
             {copy.meetingType}
-            <Input value={meetingType} onChange={(event) => setMeetingType(event.target.value)} required />
+            <Input
+              dir="auto"
+              value={meetingType}
+              disabled={busy || issueDraftLocked}
+              onChange={(event) => setMeetingType(event.target.value)}
+              required
+            />
           </Label>
           <Label>
             {copy.meetingDate}
-            <Input type="date" value={meetingDate} onChange={(event) => setMeetingDate(event.target.value)} required />
+            <Input
+              type="date"
+              value={meetingDate}
+              disabled={busy || issueDraftLocked}
+              onChange={(event) => setMeetingDate(event.target.value)}
+              required
+            />
           </Label>
           <Label>
             {copy.attendees}
-            <Textarea value={attendees} onChange={(event) => setAttendees(event.target.value)} required />
+            <Textarea
+              dir="ltr"
+              value={attendees}
+              disabled={busy || issueDraftLocked}
+              onChange={(event) => setAttendees(event.target.value)}
+              required
+            />
           </Label>
           <Label>
             {copy.agenda}
-            <Textarea value={agenda} onChange={(event) => setAgenda(event.target.value)} required />
+            <Textarea
+              dir="auto"
+              value={agenda}
+              disabled={busy || issueDraftLocked}
+              onChange={(event) => setAgenda(event.target.value)}
+              required
+            />
           </Label>
-          <Label>
-            {copy.decisions}
-            <Textarea value={decisions} onChange={(event) => setDecisions(event.target.value)} />
-          </Label>
-          <Label>
-            {copy.actions}
-            <Textarea value={actions} onChange={(event) => setActions(event.target.value)} />
-          </Label>
-          <Label>
-            {copy.issuedFiles}
-            <Textarea value={issuedFiles} onChange={(event) => setIssuedFiles(event.target.value)} />
-          </Label>
-          <Label>
-            {copy.requiredSignatures}
-            <Textarea value={requiredSignatures} onChange={(event) => setRequiredSignatures(event.target.value)} />
-          </Label>
+          <details className="rounded-md border px-4 py-3">
+            <summary className="focus-visible:ring-ring cursor-pointer rounded-sm text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-offset-2">
+              {copy.decisionActionsSummary}
+            </summary>
+            <div className="grid gap-4 pt-4">
+              <p className="text-muted-foreground text-sm">{copy.decisionActionsDescription}</p>
+              <Label>
+                {copy.decisions}
+                <Textarea
+                  dir="auto"
+                  value={decisions}
+                  disabled={busy || issueDraftLocked}
+                  onChange={(event) => setDecisions(event.target.value)}
+                />
+              </Label>
+              <Label>
+                {copy.actions}
+                <Textarea
+                  dir="auto"
+                  value={actions}
+                  disabled={busy || issueDraftLocked}
+                  onChange={(event) => setActions(event.target.value)}
+                />
+              </Label>
+            </div>
+          </details>
+          <details className="rounded-md border px-4 py-3">
+            <summary className="focus-visible:ring-ring cursor-pointer rounded-sm text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-offset-2">
+              {copy.filesSignaturesSummary}
+            </summary>
+            <div className="grid gap-4 pt-4">
+              <p className="text-muted-foreground text-sm">{copy.filesSignaturesDescription}</p>
+              <Label>
+                {copy.issuedFiles}
+                <Textarea
+                  dir="ltr"
+                  value={issuedFiles}
+                  disabled={busy || issueDraftLocked}
+                  onChange={(event) => setIssuedFiles(event.target.value)}
+                />
+              </Label>
+              <Label>
+                {copy.requiredSignatures}
+                <Textarea
+                  dir="ltr"
+                  value={requiredSignatures}
+                  disabled={busy || issueDraftLocked}
+                  onChange={(event) => setRequiredSignatures(event.target.value)}
+                />
+              </Label>
+            </div>
+          </details>
           {minutes ? (
             <Label className="flex items-center gap-2">
-              <Input type="checkbox" checked={followUp} onChange={(event) => setFollowUp(event.target.checked)} />{" "}
+              <Input
+                type="checkbox"
+                checked={followUp}
+                disabled={busy || issueDraftLocked}
+                onChange={(event) => setFollowUp(event.target.checked)}
+              />{" "}
               {copy.followUp}
             </Label>
           ) : null}
@@ -313,18 +431,25 @@ export function SiteMeetingMinutes({ locale }: { locale: DashboardLocale }) {
           <CardDescription>{copy.historyDescription}</CardDescription>
         </CardHeader>
         <div className="flex flex-col gap-2 px-6 pb-6 text-sm">
-          {history.length ? (
+          {historyStatus === "loading" ? (
+            <p role="status" className="text-muted-foreground">{copy.historyLoading}</p>
+          ) : historyStatus === "inaccessible" ? (
+            <p role="status" className="text-muted-foreground">{copy.historyUnavailable}</p>
+          ) : historyStatus === "unavailable" ? (
+            <p role="status" className="text-muted-foreground">{copy.historyLoadFailed}</p>
+          ) : history.length ? (
             history.map((item) => (
               <a
                 className="text-primary underline-offset-4 hover:underline"
                 href={`/dashboard/site?contractId=${encodeURIComponent(contractId)}&meetingMinutesId=${encodeURIComponent(item.ref.recordId)}`}
                 key={item.ref.recordId}
               >
-                {interpolate(copy.historyItem, {
-                  meetingType: item.meetingType,
-                  meetingDate: formatDate(item.meetingDate, locale, false),
-                  issuedAt: formatDate(item.issuedAt, locale),
-                })}
+                <bdi dir="auto">{item.meetingType}</bdi>
+                <span aria-hidden="true"> · </span>
+                <bdi dir="auto">{formatDate(item.meetingDate, locale, timeZone, false)}</bdi>
+                <span aria-hidden="true"> · </span>
+                <span>{copy.issuedAtLabel} </span>
+                <bdi dir="auto">{formatDate(item.issuedAt, locale, timeZone)}</bdi>
               </a>
             ))
           ) : (
@@ -337,20 +462,21 @@ export function SiteMeetingMinutes({ locale }: { locale: DashboardLocale }) {
           <CardHeader>
             <CardTitle>{copy.recordTitle}</CardTitle>
             <CardDescription>
-              {interpolate(copy.recordItem, {
-                meetingType: minutes.meetingType,
-                meetingDate: formatDate(minutes.meetingDate, locale, false),
-                issuedAt: formatDate(minutes.issuedAt, locale),
-              })}
+              <bdi dir="auto">{minutes.meetingType}</bdi>
+              <span aria-hidden="true"> · </span>
+              <bdi dir="auto">{formatDate(minutes.meetingDate, locale, timeZone, false)}</bdi>
+              <span aria-hidden="true"> · </span>
+              <span>{copy.issuedAtLabel} </span>
+              <bdi dir="auto">{formatDate(minutes.issuedAt, locale, timeZone)}</bdi>
             </CardDescription>
           </CardHeader>
           <div className="flex flex-col gap-4 px-6 pb-6">
-            <p>{minutes.agenda}</p>
+            <p><bdi dir="auto">{minutes.agenda}</bdi></p>
             <div>
               <p className="font-medium">{copy.recordDecisions}</p>
               {minutes.decisions.map((decision) => (
                 <p className="text-muted-foreground text-sm" key={decision}>
-                  {decision}
+                  <bdi dir="auto">{decision}</bdi>
                 </p>
               ))}
             </div>
@@ -362,21 +488,27 @@ export function SiteMeetingMinutes({ locale }: { locale: DashboardLocale }) {
                   key={action.ref.recordId}
                   id={`site-meeting-action-${action.ref.recordId}`}
                 >
-                  <p className="font-medium">{action.title}</p>
+                  <p className="font-medium"><bdi dir="auto">{action.title}</bdi></p>
                   <p className="text-muted-foreground text-sm">
-                    {interpolate(copy.actionDetails, {
-                      ownerAccountId: action.ownerAccountId,
-                      dueDate: formatDate(action.dueDate, locale, false),
-                      state: copy[action.state],
-                    })}
+                    <span>{copy.actionOwnerLabel} </span>
+                    <bdi dir="ltr">{action.ownerAccountId}</bdi>
+                    <span> · {copy.actionDueLabel} </span>
+                    <bdi dir="auto">{formatDate(action.dueDate, locale, timeZone, false)}</bdi>
+                    <span> · {copy[action.state]}</span>
                   </p>
                   {action.state === "completed" ? (
                     <div className="flex flex-col gap-1 text-sm">
                       <p className="text-muted-foreground">
-                        {interpolate(copy.completionDetails, {
-                          completedAt: action.completedAt ? formatDate(action.completedAt, locale) : "—",
-                          count: action.completionEvidenceFileVersionIds.length,
-                        })}
+                        <span>{copy.completionDateLabel} </span>
+                        <bdi dir="auto">{action.completedAt ? formatDate(action.completedAt, locale, timeZone) : "—"}</bdi>
+                        <span> · </span>
+                        <bdi dir="auto">
+                          {interpolate(copy.completionEvidenceCount, {
+                            count: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(
+                              action.completionEvidenceFileVersionIds.length,
+                            ),
+                          })}
+                        </bdi>
                       </p>
                       {action.completionEvidenceFileVersionIds.map((fileVersionId, index) => (
                         <SiteEvidencePreview
@@ -385,7 +517,7 @@ export function SiteMeetingMinutes({ locale }: { locale: DashboardLocale }) {
                           failedLabel={previewCopy.previewFailed}
                           href={`/api/contracts/${encodeURIComponent(minutes.contractId)}/site-meeting-minutes/${encodeURIComponent(minutes.ref.recordId)}/actions/${encodeURIComponent(action.ref.recordId)}/evidence/${encodeURIComponent(fileVersionId)}`}
                           key={fileVersionId}
-                          label={previewCopy.evidenceFor.replace("{number}", String(index + 1))}
+                          label={previewCopy.evidenceFor.replace("{number}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1))}
                           loadingLabel={previewCopy.previewLoading}
                           previewLabel={previewCopy.previewFile}
                           unsupportedLabel={previewCopy.previewUnsupported}
@@ -395,12 +527,17 @@ export function SiteMeetingMinutes({ locale }: { locale: DashboardLocale }) {
                   ) : (
                     <div className="mt-3 flex flex-col gap-2">
                       <Input
+                        key={`${action.ref.recordId}:${evidence[action.ref.recordId]?.length ?? 0}`}
                         type="file"
+                        disabled={busy}
                         onChange={(event) =>
-                          setFiles((current) => ({
-                            ...current,
-                            [action.ref.recordId]: event.target.files?.[0] ?? null,
-                          }))
+                          {
+                            navigation.markDirty(`site-meeting-action-${action.ref.recordId}`);
+                            setFiles((current) => ({
+                              ...current,
+                              [action.ref.recordId]: event.target.files?.[0] ?? null,
+                            }));
+                          }
                         }
                       />
                       <Button

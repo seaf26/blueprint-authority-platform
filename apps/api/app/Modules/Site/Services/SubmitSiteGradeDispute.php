@@ -42,21 +42,17 @@ final readonly class SubmitSiteGradeDispute
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($actor, $input): array {
+        return DB::transaction(function () use ($user, $actor, $input): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
+                return ['status' => 'denied'];
+            }
+            $actor = $currentActor;
             $contract = $this->contracts->contractForSiteForUpdate($input['contract_id']);
             if (! $this->siteIsAvailable($contract)) {
                 return ['status' => 'inaccessible'];
             }
             $fingerprint = hash('sha256', json_encode(['actorId' => $actor->id, 'commandType' => 'site.ir.dispute', 'command' => $input], JSON_THROW_ON_ERROR));
-            $prior = $this->inspections->gradeDisputeCommandForUpdate($input['command_id']);
-            if ($prior !== null) {
-                if ($prior->actor_customer_account_id !== $actor->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
-                    return ['status' => 'retry-conflict'];
-                }
-
-                return ['status' => 'replayed', 'result' => $this->historicalResult($prior->result)];
-            }
-
             $inspection = $this->inspections->inspectionForUpdate($input['inspection_id']);
             if ($inspection === null || $inspection->project_id !== $contract->projectId || $inspection->contract_id !== $contract->id
                 || (int) $inspection->contract_business_version !== $contract->businessVersion || (int) $inspection->business_version !== $input['inspection_business_version']) {
@@ -80,6 +76,27 @@ final readonly class SubmitSiteGradeDispute
             $evidence = $decision === null ? null : $this->evidence($input['evidence_file_version_ids'], $inspection, $contract, $decision);
             if ($decision === null || $evidence === null) {
                 return ['status' => 'source-changed'];
+            }
+            $prior = $this->inspections->gradeDisputeCommandForUpdate($input['command_id']);
+            if ($prior !== null) {
+                if ($prior->actor_customer_account_id !== $actor->id || $prior->project_id !== $contract->projectId
+                    || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                    return ['status' => 'retry-conflict'];
+                }
+                $dispute = DB::table('site_grade_disputes')->where('id', $prior->grade_dispute_id)->lockForUpdate()->first();
+                $result = $this->historicalResult($prior->result);
+                $sourceEvidence = array_map(static fn (FileVersionMetadata $version): array => $version->evidenceRef, $evidence);
+                $storedEvidence = $dispute === null ? null : json_decode($dispute->evidence_refs, true, 512, JSON_THROW_ON_ERROR);
+                if ($dispute === null || $dispute->inspection_request_id !== $inspection->id || $dispute->contract_id !== $contract->id
+                    || $dispute->project_id !== $contract->projectId || $dispute->original_decision_id !== $input['original_decision_id']
+                    || (int) $dispute->original_decision_business_version !== $input['original_decision_business_version']
+                    || $dispute->submitted_by_customer_account_id !== $actor->id || $dispute->status !== 'submitted'
+                    || $storedEvidence !== $sourceEvidence || ($result['result_id'] ?? null) !== $dispute->id
+                    || ($result['record_ref']['recordId'] ?? null) !== $dispute->id) {
+                    return ['status' => 'source-changed'];
+                }
+
+                return ['status' => 'replayed', 'result' => $result];
             }
 
             $at = now();

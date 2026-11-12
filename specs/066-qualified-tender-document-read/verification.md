@@ -38,3 +38,7 @@ The Contractor Estimator dashboard now loads the qualified, exact-version packag
 Evidence: web foundation suite 53/53 passed, including the allowlisted package projection and credential-concealment download path; focused MySQL Tender read/download suite 4/4 passed (30 assertions); TypeScript typecheck and Next.js production build passed; targeted Biome and `git diff --check` passed. API full suite previously passed 252/252 (1,587 assertions), PHPStan passed, and phase OpenAPI integration passed. Full contracts remain 363/365 with accepted PL-01 coverage-pin failures EV-TENDER/BA-T09 and EV-CONTRACTS/BA-M12 unchanged.
 
 Still open: addenda/acknowledgements are not joined from an authoritative record; production object storage is not configured; Tender sections, qualification/bids/opening/award/LOA and Owner acceptance remain incomplete. T-01 and its stories remain In progress/unverified. No commit, push, merge or deployment.
+
+## Exact file-reference disclosure — 10 Nov 2026 (unverified)
+
+On the Contractor issued-documents and addenda views, and the Owner current-documents list, exact FileVersion UUIDs remain available inside native collapsed disclosures. This keeps provenance inspectable while leaving document purpose, version and in-page preview controls as the primary content. English/Arabic labels and deferred UI regression assertions were added. No API, authorization, acknowledgement, or file-stream behavior changed. This source-only update has not been tested or browser-reviewed; T-03/W-05 remain open.

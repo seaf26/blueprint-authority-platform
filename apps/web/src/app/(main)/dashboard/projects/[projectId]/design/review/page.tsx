@@ -7,27 +7,43 @@ import type { Metadata } from "next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { dashboardMessages, interpolate, resolveDashboardLocale, type DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import {
+  permittedProjectDetails,
   projectDesignEligibleReviewers,
   projectDesignReceiptInbox,
   projectDesignReviewQueue,
   SESSION_COOKIE,
 } from "@/server/auth/bff";
+import { projectDashboardLocale } from "@/server/auth/project-locale";
 
 import { ReceiptForm } from "./receipt-form";
+import { TransmittalFilePreview } from "./transmittal-file-preview";
 
-export const metadata: Metadata = {
-  title: "Design transmittal review | Blueprint Authority",
-  description: "Record Design package receipt or review the exact versions assigned to your account.",
-};
+export async function generateMetadata({ params }: { params: Promise<{ projectId: string }> }): Promise<Metadata> {
+  const [{ projectId }, cookieStore] = await Promise.all([params, cookies()]);
+  const locale = await projectDashboardLocale(cookieStore.get(SESSION_COOKIE)?.value, projectId, resolveDashboardLocale(cookieStore.get("ba_locale")?.value));
+  const copy = dashboardMessages[locale].workspace.design.transmittalReviewPage;
+  return {
+    title: `${copy.title} | Blueprint Authority`,
+    description: copy.description,
+  };
+}
 
 type PageProps = { params: Promise<{ projectId: string }> };
 
 export default async function Page({ params }: PageProps) {
   const { projectId } = await params;
-  const handle = (await cookies()).get(SESSION_COOKIE)?.value;
+  const cookieStore = await cookies();
+  const handle = cookieStore.get(SESSION_COOKIE)?.value;
+  let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  let copy = dashboardMessages[locale].workspace.design.transmittalReviewPage;
   if (!handle) redirect("/auth/v2/login");
 
+  const project = await permittedProjectDetails(handle, projectId);
+  if (project.status === "ready") locale = project.project.settings.uiLocale ?? locale;
+  const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
+  copy = dashboardMessages[locale].workspace.design.transmittalReviewPage;
   const [inbox, reviewers, queue] = await Promise.all([
     projectDesignReceiptInbox(handle, projectId),
     projectDesignEligibleReviewers(handle, projectId),
@@ -36,34 +52,32 @@ export default async function Page({ params }: PageProps) {
   if ([inbox.status, reviewers.status, queue.status].includes("unauthenticated")) redirect("/auth/v2/login");
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Design transmittal review</h1>
-          <p className="text-muted-foreground text-sm">Project {projectId}</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
+          <p className="text-muted-foreground text-sm" dir="auto">{interpolate(copy.project, { id: projectId })}</p>
         </div>
         <Button asChild variant="outline">
-          <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design`}>Drawing register</Link>
+          <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/design`}>{copy.drawingRegister}</Link>
         </Button>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Sent packages awaiting receipt</CardTitle>
-          <CardDescription>
-            An Owner Document Controller records the receipt and assigns reviewers. Receipt uses server time; review timing is not shown until the project SLA is configured.
-          </CardDescription>
+          <CardTitle>{copy.awaitingReceipt}</CardTitle>
+          <CardDescription>{copy.receiptDescription}</CardDescription>
         </CardHeader>
         <CardContent>
           {inbox.status === "ready" ? (
             inbox.items.length > 0 ? (
-              <ReceiptForm projectId={projectId} inboxItems={inbox.items} reviewers={reviewers} />
+              <ReceiptForm projectId={projectId} inboxItems={inbox.items} reviewers={reviewers} locale={locale} timeZone={timeZone} copy={copy} />
             ) : (
-              <p className="text-muted-foreground text-sm" role="status">No sent packages are waiting for receipt.</p>
+              <p className="text-muted-foreground text-sm" role="status">{copy.noAwaitingReceipt}</p>
             )
           ) : (
             <p className="text-muted-foreground text-sm" role="status">
-              The receipt inbox is not available to your current account. Owner Document Controller access is required.
+              {copy.receiptDenied}
             </p>
           )}
         </CardContent>
@@ -72,11 +86,11 @@ export default async function Page({ params }: PageProps) {
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle>My assigned review queue</CardTitle>
-            <Badge variant="secondary">Assigned packages only</Badge>
+            <CardTitle>{copy.reviewQueue}</CardTitle>
+            <Badge variant="secondary">{copy.assignedOnly}</Badge>
           </div>
           <CardDescription>
-            This list is limited to packages assigned to your current Owner Technical Reviewer account. It shows exact version references, not file links.
+            {copy.queueDescription}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -86,33 +100,87 @@ export default async function Page({ params }: PageProps) {
                 {queue.items.map((item) => (
                   <div className="rounded-md border p-4" key={item.transmittalId}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-medium">{item.issueNumber}</p>
-                      <Badge variant="secondary">Under review</Badge>
+                      <p className="font-medium" dir="ltr">{item.issueNumber}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="secondary">{copy.underReview}</Badge>
+                        <Badge variant={item.overdue === true ? "destructive" : "secondary"}>
+                          {item.reviewSlaStatus === "overdue"
+                            ? copy.reviewOverdue
+                            : item.reviewSlaStatus === "within-sla"
+                              ? copy.reviewWithinSla
+                              : copy.reviewSlaNotConfigured}
+                        </Badge>
+                      </div>
                     </div>
                     <p className="text-muted-foreground mt-1 text-sm">
-                      Sent {new Date(item.sentAt).toLocaleString()} · Received {new Date(item.receivedAt).toLocaleString()} · Package version {item.sourceBusinessVersion}
+                      {interpolate(copy.sent, { date: formatDate(item.sentAt, locale, timeZone) })} · {interpolate(copy.received, { date: formatDate(item.receivedAt, locale, timeZone) })} (
+                      <time dateTime={item.receivedAt}>{formatRelativeAge(item.receivedAt, locale)}</time>) · {interpolate(copy.packageVersion, { version: item.sourceBusinessVersion })}
                     </p>
+                    {item.reviewDueAt ? (
+                      <p className="text-muted-foreground mt-1 text-sm">
+                        {interpolate(copy.reviewDue, { date: formatDate(item.reviewDueAt, locale, timeZone) })}
+                      </p>
+                    ) : null}
                     <ul className="mt-3 space-y-1 text-sm">
                       {item.includedRevisions.map((revision) => (
-                        <li key={revision.revisionId} className="break-all">
-                          {revision.discipline.replaceAll("-", " ")} · {revision.revisionCode} · File version {revision.fileVersionId}
+                        <li key={revision.revisionId} className="grid gap-2 rounded-md border p-3">
+                          <div className="text-sm">
+                            <span dir="auto">{copy.disciplines[revision.discipline as keyof typeof copy.disciplines] ?? revision.discipline}</span> · <span dir="auto">{revision.revisionCode}</span>
+                          </div>
+                          <details className="text-muted-foreground text-xs">
+                            <summary className="cursor-pointer">{copy.fileReference}</summary>
+                            <code className="mt-1 block break-all" dir="ltr">{interpolate(copy.fileVersion, { id: revision.fileVersionId })}</code>
+                          </details>
+                          <TransmittalFilePreview projectId={projectId} transmittalId={item.transmittalId} fileVersionId={revision.fileVersionId} label={revision.revisionCode} locale={locale} copy={copy} />
                         </li>
                       ))}
                     </ul>
-                    <p className="text-muted-foreground mt-2 break-all text-xs">Cover letter version {item.coverLetterFileVersionId}</p>
+                    {item.coverLetterFileVersionId ? (
+                      <div className="mt-3 grid gap-2 rounded-md border p-3">
+                        <p className="text-muted-foreground text-sm">{copy.coverLetter}</p>
+                        <details className="text-muted-foreground text-xs">
+                          <summary className="cursor-pointer">{copy.fileReference}</summary>
+                          <code className="mt-1 block break-all" dir="ltr">{interpolate(copy.fileVersion, { id: item.coverLetterFileVersionId })}</code>
+                        </details>
+                        <TransmittalFilePreview projectId={projectId} transmittalId={item.transmittalId} fileVersionId={item.coverLetterFileVersionId} label={copy.coverLetter} locale={locale} copy={copy} />
+                      </div>
+                    ) : null}
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-muted-foreground text-sm" role="status">No packages are assigned to your review queue.</p>
+              <p className="text-muted-foreground text-sm" role="status">{copy.noAssignedPackages}</p>
             )
           ) : (
             <p className="text-muted-foreground text-sm" role="status">
-              The review queue is not available to your current account. Owner Technical Reviewer access is required.
+              {copy.reviewerDenied}
             </p>
           )}
         </CardContent>
       </Card>
     </div>
   );
+}
+
+function formatDate(value: string, locale: DashboardLocale, timeZone: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  try {
+    return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(date);
+  }
+}
+
+/** Shows elapsed time since server-recorded receipt, independently from the configured review SLA. */
+function formatRelativeAge(value: string, locale: DashboardLocale): string {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return "—";
+
+  const differenceSeconds = (timestamp - Date.now()) / 1000;
+  const absoluteSeconds = Math.abs(differenceSeconds);
+  const unit = absoluteSeconds < 3600 ? "minute" : absoluteSeconds < 86_400 ? "hour" : "day";
+  const divisor = unit === "minute" ? 60 : unit === "hour" ? 3600 : 86_400;
+  const amount = Math.round(differenceSeconds / divisor);
+  return new Intl.RelativeTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { numeric: "auto" }).format(amount, unit);
 }

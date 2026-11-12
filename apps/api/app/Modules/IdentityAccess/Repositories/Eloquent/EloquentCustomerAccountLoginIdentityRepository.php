@@ -16,4 +16,15 @@ final class EloquentCustomerAccountLoginIdentityRepository implements CustomerAc
 
         return $customerAccountId;
     }
+
+    public function findCustomerAccountIdForUserForUpdate(int $userId): ?string
+    {
+        /** @var string|null $customerAccountId */
+        $customerAccountId = CustomerAccountLoginIdentity::query()
+            ->where('user_id', $userId)
+            ->lockForUpdate()
+            ->value('customer_account_id');
+
+        return $customerAccountId;
+    }
 }

@@ -13,6 +13,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Site\DTOs\SiteContractorDrawingSnapshot;
 use App\Modules\Site\Repositories\Contracts\SiteContractorDrawingRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -44,27 +45,40 @@ final readonly class SubmitSiteContractorDrawing
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($account, $input): array {
-            $fingerprint = $this->fingerprint($account->id, $input);
-            $prior = $this->drawings->commandForUpdate($input['command_id']);
-            if ($prior !== null) {
-                return $this->replay($prior, $fingerprint, $account->id, 'site.drawing.submit');
+        return DB::transaction(function () use ($user, $account, $input): array {
+            $currentAccount = $this->authority->customerAccountFor($user);
+            if ($currentAccount === null || $currentAccount->id !== $account->id || $currentAccount->company_id !== $account->company_id) {
+                return ['status' => 'denied'];
             }
 
+            $fingerprint = $this->fingerprint($account->id, $input);
             $contract = $this->contracts->contractForSiteForUpdate($input['contract_id']);
             if ($contract === null) {
                 return ['status' => 'inaccessible'];
             }
-            if ($this->drawings->drawingForUpdate($input['target_id']) !== null) {
-                return ['status' => 'target-exists'];
+            if ($account->company_id !== $contract->awardedCompanyId
+                || ! $this->authorized($account->id, $contract, $input['discipline'])) {
+                return ['status' => 'denied'];
             }
             if (! $this->siteIsAvailable($contract)
                 || $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) === null) {
                 return ['status' => 'source-changed'];
             }
-            if ($account->company_id !== $contract->awardedCompanyId
-                || ! $this->authorized($account->id, $contract, $input['discipline'])) {
-                return ['status' => 'denied'];
+            $existingDrawing = $this->drawings->drawingForUpdate($input['target_id']);
+            $prior = $this->drawings->commandForUpdate($input['command_id']);
+            if ($prior !== null) {
+                $replay = $this->replay($prior, $fingerprint, $account->id, 'site.drawing.submit');
+                if ($replay['status'] !== 'replayed') {
+                    return $replay;
+                }
+                if ($existingDrawing === null || ! $this->submittedDrawingMatches($existingDrawing, $contract, $account->id, $input)) {
+                    return ['status' => 'retry-conflict'];
+                }
+
+                return $replay;
+            }
+            if ($existingDrawing !== null) {
+                return ['status' => 'target-exists'];
             }
 
             $design = $this->designRevisions->findCurrentApprovedByRevision(
@@ -144,6 +158,25 @@ final readonly class SubmitSiteContractorDrawing
     private function siteIsAvailable(SiteContractSnapshot $contract): bool
     {
         return $contract->state === 'Active' && $contract->siteActivation === 'Available';
+    }
+
+    /** @param array<string,mixed> $input */
+    private function submittedDrawingMatches(SiteContractorDrawingSnapshot $drawing, SiteContractSnapshot $contract, string $accountId, array $input): bool
+    {
+        return $drawing->id === $input['target_id']
+            && $drawing->projectId === $contract->projectId
+            && $drawing->contractId === $contract->id
+            && $drawing->contractBusinessVersion === $contract->businessVersion
+            && $drawing->contractorCompanyId === $contract->awardedCompanyId
+            && $drawing->submittedByCustomerAccountId === $accountId
+            && $drawing->designRevisionId === $input['design_revision_id']
+            && $drawing->designRevisionBusinessVersion === $input['design_revision_business_version']
+            && $drawing->fileVersionId === $input['file_version_id']
+            && $drawing->discipline === $input['discipline']
+            && $drawing->drawingNumber === $input['drawing_number']
+            && $drawing->title === $input['title']
+            && $drawing->parentReviewId === $input['parent_review_id']
+            && $drawing->businessVersion === $input['target_business_version'];
     }
 
     private function authorized(string $accountId, SiteContractSnapshot $contract, string $discipline): bool

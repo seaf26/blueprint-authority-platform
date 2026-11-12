@@ -28,6 +28,7 @@ final readonly class RespondToGradeDSiteNcr
         private SiteContractSourceReader $contracts,
         private FileVersionRepository $files,
         private SiteGradeDNcrRepository $ncrs,
+        private RecordSiteNotification $notifications,
     ) {}
 
     /**
@@ -41,7 +42,12 @@ final readonly class RespondToGradeDSiteNcr
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($actor, $input): array {
+        return DB::transaction(function () use ($user, $actor, $input): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
+                return ['status' => 'denied'];
+            }
+            $actor = $currentActor;
             $contract = $this->contracts->contractForSiteForUpdate($input['contract_id']);
             if (! $this->active($contract)) {
                 return ['status' => 'inaccessible'];
@@ -66,26 +72,40 @@ final readonly class RespondToGradeDSiteNcr
             }
 
             $fingerprint = hash('sha256', json_encode(['actorId' => $actor->id, 'commandType' => 'site.grade-d-ncr.respond', 'command' => $input], JSON_THROW_ON_ERROR));
-            $prior = $this->ncrs->commandForUpdate($input['command_id']);
-            if ($prior !== null) {
-                if ($prior->actor_customer_account_id !== $actor->id || $prior->action !== 'respond' || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
-                    return ['status' => 'retry-conflict'];
-                }
-
-                return ['status' => 'replayed', 'result' => $this->historicalResult($prior->result)];
-            }
             $latestResponse = $this->ncrs->latestResponse($ncr->id);
             $latestDecision = $this->ncrs->latestDecision($ncr->id);
+            $existingResponse = $this->ncrs->responseForNcr($input['response_id'], $ncr->id);
+            $evidence = $this->evidence($input['evidence_file_version_ids'], $input['response_id'], $input['response_business_version'], $contract, $actor->id, $actor->company_id);
+            $prior = $this->ncrs->commandForUpdate($input['command_id']);
+            if ($prior !== null) {
+                if ($prior->actor_customer_account_id !== $actor->id || $prior->action !== 'respond' || $prior->record_id !== $input['response_id']
+                    || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                    return ['status' => 'retry-conflict'];
+                }
+                $result = $this->historicalResult($prior->result);
+                $savedEvidence = $existingResponse === null ? null : json_decode($existingResponse->evidence_refs, true, 512, JSON_THROW_ON_ERROR);
+                if ($latestResponse?->id !== $input['response_id'] || $existingResponse === null
+                    || (int) $existingResponse->business_version !== $input['response_business_version']
+                    || $existingResponse->submitted_by_customer_account_id !== $actor->id
+                    || $existingResponse->action_taken !== $input['action_taken']
+                    || ! Carbon::parse($existingResponse->completed_at)->equalTo(Carbon::parse($input['completed_at']))
+                    || $evidence === null || $savedEvidence !== $evidence
+                    || ($result['responseRef']['recordId'] ?? null) !== $existingResponse->id
+                    || ($result['recordRef']['recordId'] ?? null) !== $ncr->id) {
+                    return ['status' => 'source-changed'];
+                }
+
+                return ['status' => 'replayed', 'result' => $result];
+            }
             $nextResponseVersion = $latestResponse === null ? 1 : (
                 $latestDecision !== null && $latestDecision->response_id === $latestResponse->id && $latestDecision->decision === 'further-instructions'
                     ? (int) $latestResponse->business_version + 1
                     : null
             );
-            if ($this->ncrs->responseForUpdate($input['response_id']) !== null || $nextResponseVersion === null
+            if ($existingResponse !== null || $nextResponseVersion === null
                 || $input['response_business_version'] !== $nextResponseVersion || strtotime($input['completed_at']) > now()->getTimestamp()) {
                 return ['status' => 'source-changed'];
             }
-            $evidence = $this->evidence($input['evidence_file_version_ids'], $input['response_id'], $input['response_business_version'], $contract, $actor->id, $actor->company_id);
             if ($evidence === null) {
                 return ['status' => 'source-changed'];
             }
@@ -126,7 +146,28 @@ final readonly class RespondToGradeDSiteNcr
                 'occurred_at' => $at,
                 'created_at' => $at,
             ]);
-            $this->appendOutbox($contract, $actor->id, $actor->company_id, $input['command_id'], $ncrRef, $responseRef, $evidence, $at);
+            $eventId = (string) Str::uuid();
+            $source = ['record_type' => 'site.ncr-response', 'record_id' => $input['response_id'], 'business_version' => $input['response_business_version']];
+            $targetPath = '/dashboard/site/inspections/'.$ncr->inspection_request_id.'?projectId='.$contract->projectId.'&contractId='.$contract->id;
+            $this->appendOutbox($eventId, $contract, $actor->id, $actor->company_id, $input['command_id'], $ncrRef, $responseRef, $evidence, $at);
+            $this->ncrs->appendOutboxMessage($this->inAppNotificationOutbox(
+                $eventId, $contract, $actor->company_id, $ncr, $responseRef, $targetPath, $at,
+            ));
+            $this->notifications->record(
+                $eventId,
+                $ncr->issued_by_customer_account_id,
+                $contract->projectId,
+                $contract->id,
+                'approved',
+                'A Contractor response was submitted for your Grade D NCR.',
+                $targetPath,
+                'site.ir.grade-d',
+                true,
+                $ncr->discipline,
+                $at,
+                $source,
+                'grade-d-ncr-response-submitted',
+            );
 
             return ['status' => 'responded', 'result' => $result];
         }, 3);
@@ -169,9 +210,8 @@ final readonly class RespondToGradeDSiteNcr
      * @param  array{recordType:string,recordId:string,businessVersion:int}  $responseRef
      * @param  list<array<string,mixed>>  $evidence
      */
-    private function appendOutbox(SiteContractSnapshot $contract, string $actorId, string $companyId, string $commandId, array $ncrRef, array $responseRef, array $evidence, Carbon $at): void
+    private function appendOutbox(string $eventId, SiteContractSnapshot $contract, string $actorId, string $companyId, string $commandId, array $ncrRef, array $responseRef, array $evidence, Carbon $at): void
     {
-        $eventId = (string) Str::uuid();
         $event = [
             'eventId' => $eventId,
             'eventType' => 'workflow.transition.committed',
@@ -200,6 +240,43 @@ final readonly class RespondToGradeDSiteNcr
             'created_at' => $at,
             'updated_at' => $at,
         ]);
+    }
+
+    /** @param array{recordType:string,recordId:string,businessVersion:int} $responseRef
+     * @return array<string,mixed>
+     */
+    private function inAppNotificationOutbox(string $sourceEventKey, SiteContractSnapshot $contract, string $companyId, object $ncr, array $responseRef, string $targetPath, Carbon $at): array
+    {
+        return [
+            'id' => (string) Str::uuid(),
+            'event_id' => (string) Str::uuid(),
+            'event_type' => 'communications.in-app.requested',
+            'schema_version' => 1,
+            'aggregate_type' => 'site.ncr-response',
+            'aggregate_id' => $responseRef['recordId'],
+            'scope_company_id' => $companyId,
+            'scope_project_id' => $contract->projectId,
+            'payload' => json_encode(['in_app_notification' => [
+                'source_event_key' => $sourceEventKey,
+                'recipient_account_id' => $ncr->issued_by_customer_account_id,
+                'project_id' => $contract->projectId,
+                'contract_id' => $contract->id,
+                'contract_business_version' => $contract->businessVersion,
+                'source' => ['record_type' => 'site.ncr-response', 'record_id' => $responseRef['recordId'], 'business_version' => $responseRef['businessVersion']],
+                'ncr' => ['record_id' => $ncr->id, 'business_version' => (int) $ncr->business_version],
+                'category' => 'approved',
+                'title' => 'A Contractor response was submitted for your Grade D NCR.',
+                'system_notice_code' => 'grade-d-ncr-response-submitted',
+                'target_path' => $targetPath,
+                'required_permission_id' => 'site.ir.grade-d',
+                'requires_execution_appointment' => true,
+                'discipline' => $ncr->discipline,
+                'record_state' => 'rejected',
+            ]], JSON_THROW_ON_ERROR),
+            'occurred_at' => $at,
+            'created_at' => $at,
+            'updated_at' => $at,
+        ];
     }
 
     /** @return array<string,mixed> */

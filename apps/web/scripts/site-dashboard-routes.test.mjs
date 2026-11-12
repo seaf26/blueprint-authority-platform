@@ -70,6 +70,10 @@ const ncrReviewRoute = new URL(
   "../src/app/api/contracts/[contractId]/site-ncrs/[ncrId]/review/route.ts",
   import.meta.url,
 );
+const ncrDeadlineRoute = new URL(
+  "../src/app/api/contracts/[contractId]/site-ncrs/[ncrId]/deadline/route.ts",
+  import.meta.url,
+);
 const gradeDNcrResponseRoute = new URL(
   "../src/app/api/contracts/[contractId]/site-grade-d-ncrs/[ncrId]/respond/route.ts",
   import.meta.url,
@@ -181,12 +185,34 @@ test("Site inspection queue localizes system copy, formats dates, and marks Arab
   const queue = await readFile(inspectionQueue, "utf8");
   const locale = await readFile(new URL("../src/lib/dashboard-locale.ts", import.meta.url), "utf8");
 
-  assert.match(page, /<SiteInspectionQueue locale=\{locale\} \/>/);
-  assert.match(queue, /export function SiteInspectionQueue\(\{ locale \}: \{ locale: DashboardLocale \}\)/);
+  assert.match(page, /<SiteInspectionQueue locale=\{locale\} timeZone=\{timeZone\} \/>/);
+  assert.match(queue, /export function SiteInspectionQueue\(\{ locale, timeZone \}: \{ locale: DashboardLocale; timeZone: string \}\)/);
   assert.match(queue, /dashboardMessages|siteInspectionQueueMessages/);
-  assert.match(queue, /toLocaleString\(locale\)/);
+  assert.match(queue, /sortMode === "deadline"/);
+  assert.match(queue, /Number\.POSITIVE_INFINITY/);
+  assert.match(queue, /aria-pressed=\{sortMode === "deadline"\}/);
+  assert.match(queue, /<fieldset[^>]*>[\s\S]*?<legend className="text-sm font-medium">\{copy\.queueSortLabel\}<\/legend>/);
+  assert.match(locale, /sortByDeadline: "Soonest deadline"/);
+  assert.match(locale, /sortByDeadline: "الأقرب موعدًا نهائيًا"/);
+  assert.match(locale, /does not change inspection deadlines or assignment rules/);
+  assert.match(queue, /formatProjectDateTime\(item\.submitted_at, locale, timeZone\)/);
   assert.match(queue, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(locale, /ar:\s*\{[\s\S]*invalidScopeTitle:\s*"اختر عقدًا"/);
+});
+
+test("Site inspection queue keeps denied or inaccessible contracts visible with localized access-state copy", async () => {
+  const [queue, locale] = await Promise.all([
+    readFile(inspectionQueue, "utf8"),
+    readFile(new URL("../src/lib/dashboard-locale.ts", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(queue, /response\.status === 403 \|\| response\.status === 404\) return setState\("denied"\)/);
+  assert.match(queue, /if \(state === "denied"\) return <Status locale=\{locale\} title=\{copy\.accessDeniedTitle\} detail=\{copy\.accessDeniedDetail\} \/>;/);
+  assert.doesNotMatch(queue, /setState\("hidden"\)|state === "hidden"/);
+  assert.match(locale, /accessDeniedTitle: "Site inspections unavailable under this access"/);
+  assert.match(locale, /accessDeniedDetail: "Your current access does not permit viewing this Site inspection queue\."/);
+  assert.match(locale, /accessDeniedTitle: "فحوصات الموقع غير متاحة ضمن هذه الصلاحية"/);
+  assert.match(locale, /accessDeniedDetail: "صلاحيتك الحالية لا تسمح بعرض قائمة فحوصات الموقع هذه\."/);
 });
 
 test("Contractor RFI BFF uses private source reads and strict authorized mutation payloads", async () => {
@@ -275,7 +301,7 @@ test("Site NCR uploads and transitions require same-origin CSRF and reject calle
   assert.match(raise, /requestHasTrustedOrigin\(request\)\s*\|\|\s*!requestHasValidCsrf\(request\)/);
   assert.match(raise, /Object\.keys\(value\)\.sort\(\)\.join\(","\) !== expected\.join\(","\)/);
   assert.match(raise, /raiseManualSiteNcr\(handle, \{/);
-  for (const route of [ncrResponseRoute, ncrReviewRoute]) {
+  for (const route of [ncrResponseRoute, ncrReviewRoute, ncrDeadlineRoute]) {
     const source = await readFile(route, "utf8");
     assert.match(source, /requestHasTrustedOrigin\(request\)\s*\|\|\s*!requestHasValidCsrf\(request\)/);
     assert.match(source, /Object\.keys\(value\)\.sort\(\)\.join\(","\) !== expected\.join\(","\)/);
@@ -286,6 +312,7 @@ test("Site NCR uploads and transitions require same-origin CSRF and reject calle
   assert.match(dashboard, /copy\.messages\.reviewClosed/);
   assert.match(dashboard, /site-ncrs\/raise/);
   assert.match(dashboard, /site-ncrs\/\$\{encodeURIComponent\(ncr\.ref\.recordId\)\}\/review/);
+  assert.match(dashboard, /site-ncrs\/\$\{encodeURIComponent\(ncr\.ref\.recordId\)\}\/deadline/);
 });
 
 test("Site NCR exact-version download is session-bound, allowlisted, and private", async () => {
@@ -310,16 +337,18 @@ test("Grade D NCR response BFF uses private session routes, CSRF, and exact resp
   assert.match(evidence, /\[\.\.\.body\.keys\(\)\]\.sort\(\)\.join\(","\) !== allowed\.join\(","\)/);
   assert.match(evidence, /uploadGradeDSiteNcrResponseEvidence\(handle/);
   assert.match(evidence, /Cache-Control.*private, no-store/);
-  const form = await readFile(
+  const [form, locale] = await Promise.all([readFile(
     new URL(
       "../src/app/(main)/dashboard/site/inspections/[inspectionId]/site-grade-d-ncr-response-form.tsx",
       import.meta.url,
     ),
     "utf8",
-  );
+  ), readFile(new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url), "utf8")]);
   assert.match(form, /ids\.current \?\?=/);
-  assert.match(form, /The NCR remains open/);
+  assert.match(form, /copy\.messages\.saved/);
   assert.match(form, /site-grade-d-ncrs/);
+  assert.match(locale, /saved: "Contractor response saved\. The NCR remains open for the Consultant’s separate review\."/);
+  assert.match(locale, /saved: "تم حفظ رد المقاول\. تظل حالة عدم المطابقة مفتوحة لمراجعة الاستشاري بشكل منفصل\."/);
   const review = await readFile(gradeDNcrReviewRoute, "utf8");
   assert.match(review, /requestHasTrustedOrigin\(request\)\s*\|\|\s*!requestHasValidCsrf\(request\)/);
   assert.match(review, /reviewGradeDSiteNcr\(handle/);
@@ -356,7 +385,7 @@ test("Grade D NCR response BFF uses private session routes, CSRF, and exact resp
     new URL("../src/app/(main)/dashboard/site/inspections/[inspectionId]/page.tsx", import.meta.url),
     "utf8",
   );
-  assert.match(detail, /responseEvidenceFileVersionIds/);
+  assert.match(detail, /gradeDNcr\.responseHistory\.map/);
   assert.match(detail, /site-grade-d-ncrs\/\$\{encodeURIComponent\(gradeDNcr\.ref\.recordId\)\}\/responses/);
   assert.match(detail, /evidenceFileVersionIds\.map/);
   assert.match(detail, /site-inspections\/\$\{encodeURIComponent\(inspectionId\)\}\/evidence/);
@@ -378,9 +407,14 @@ test("Grade D NCR response BFF uses private session routes, CSRF, and exact resp
     ),
     "utf8",
   );
-  assert.match(reviewForm, /The NCR remains open/);
+  assert.match(reviewForm, /copy\.messages\.closed/);
+  assert.match(reviewForm, /copy\.messages\.instructionsSaved/);
+  assert.match(locale, /closed: "The NCR was closed against the accepted Grade A reinspection\."/);
+  assert.match(locale, /closed: "أُغلقت حالة عدم المطابقة استنادًا إلى إعادة الفحص المقبولة بالتقدير أ\."/);
   assert.match(reviewForm, /furtherInstructions/);
-  assert.match(reviewForm, /Close after Grade A/);
+  assert.match(reviewForm, /copy\.buttons\.closeAfterGradeA/);
+  assert.match(locale, /closeAfterGradeA: "Close after Grade A"/);
+  assert.match(locale, /closeAfterGradeA: "الإغلاق بعد قبول إعادة الفحص بالتقدير أ"/);
   assert.match(review, /redoInspectionRef/);
 });
 
@@ -414,8 +448,13 @@ test("Consultant inspection queue shows only persisted submission and deadline f
   );
   assert.match(component, /submitted_at/);
   assert.match(component, /due_at/);
+  assert.match(component, /adjusted_due_at/);
   assert.match(component, /copy\.deadlineNotConfigured/);
-  assert.match(component, /copy\.due/);
+  assert.match(component, /copy\.adjustedDue/);
+  assert.match(component, /copy\.deadlineNotConfigured/);
+  assert.match(component, /copy\.responseWindow/);
+  assert.match(component, /siteContractorDrawings\.disciplines/);
+  assert.match(component, /disciplineLabels\[item\.work_item\.discipline as keyof typeof disciplineLabels\]/);
   assert.doesNotMatch(component, /slaHours|addHours|breach/);
 });
 
@@ -437,4 +476,24 @@ test("Site dashboard mutations read the BFF-issued CSRF cookie", async () => {
     assert.match(source, /blueprint-csrf/, path);
     assert.doesNotMatch(source, /csrf_token/, path);
   }
+});
+
+test("Consultant shop-drawing review exposes only the exact queued source for private preview", async () => {
+  const [queue, preview, sourceRoute, apiService, openapi, inventory] = await Promise.all([
+    readFile(new URL("../src/app/(main)/dashboard/site/site-contractor-drawing-review-queue.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/app/(main)/dashboard/site/site-evidence-preview.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/app/api/contracts/[contractId]/site-contractor-drawings/[drawingId]/source/[fileVersionId]/content/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../../api/app/Modules/Site/Services/DownloadSiteContractorDrawingSubmission.php", import.meta.url), "utf8"),
+    readFile(new URL("../../../contracts/openapi/phases/site.yaml", import.meta.url), "utf8"),
+    readFile(new URL("../../../contracts/fixtures/api-route-inventory.fixture.json", import.meta.url), "utf8"),
+  ]);
+  assert.match(queue, /sourceFileVersionId/);
+  assert.match(queue, /site-contractor-drawings\/\$\{encodeURIComponent\(item\.ref\.recordId\)\}\/source/);
+  assert.match(queue, /SiteEvidencePreview/);
+  assert.match(preview, /readBoundedBody/);
+  assert.match(sourceRoute, /downloadSiteContractorDrawingSubmission\(/);
+  assert.match(apiService, /site\.drawing\.submission\.preview\.started/);
+  assert.match(apiService, /findOriginalVersionForExactOwnerScope/);
+  assert.match(openapi, /downloadSiteContractorDrawingSubmissionSource/);
+  assert.match(inventory, /site\/contractor-drawings\/\{drawingId\}\/source\/\{fileVersionId\}\/content/);
 });

@@ -11,6 +11,7 @@
 - Implemented: the existing contract team page now takes its language from `ba_locale`, exposes English/Arabic copy, sets page and CV dialog direction, localizes request/review states, and shows the exact-version commencement gate. Assigned Consultants can preview authenticated PDF CVs in a dialog; non-PDF/oversize content gets a secure download fallback. Existing API authorization, private/no-store download, audit, and exact approval-before-commencement behavior are unchanged.
 - Checks completed: `node --test scripts/site-team-workspace.test.mjs` (3 passed); `npm run test:foundation` (147 passed); `npx biome check ...` for the six changed web files (clean); `npm run typecheck` (passed); `npm run build` (passed; Site team route included); `php artisan test --compact tests/Feature/Site/SiteTeamApprovalTest.php` (8 passed, 92 assertions); `git diff --check` (clean).
 - Status before follow-on: original localization and CV-preview implementation verified and pushed for Seaf's review. Do not mark Done until Seaf reviews the exact result.
+- 2026-11-09 checkpoint: Contract team metadata now resolves the current project EN/AR locale through the existing project locale resolver and site-team dictionary. Deferred source regression added; no checks run.
 
 ## Follow-on: accepted roster and replacement selection
 

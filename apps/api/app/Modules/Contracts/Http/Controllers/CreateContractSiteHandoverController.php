@@ -52,6 +52,7 @@ final class CreateContractSiteHandoverController extends Controller
             'denied' => $this->error('FORBIDDEN', 'The current account cannot create this handover.', 403),
             'inaccessible' => $this->error('CONTRACT_NOT_FOUND', 'The contract was not found.', 404),
             'contract-inactive' => $this->error('HANDOVER_PRECONDITION_FAILED', 'An active contract is required for site handover.', 422),
+            'accepted-loa-unavailable' => $this->error('ACCEPTED_LOA_UNAVAILABLE', 'The exact accepted LOA reference is unavailable.', 422),
             'stale-contract' => $this->error('CONTRACT_VERSION_CONFLICT', 'The contract has changed. Refresh it and retry.', 409),
             'invalid-signers' => $this->error('HANDOVER_SIGNERS_INVALID', 'Each party must have a different designated signer.', 422),
             'signers-unavailable' => $this->error('HANDOVER_SIGNERS_UNAVAILABLE', 'Each designated signer needs a current grant for this contract.', 422),

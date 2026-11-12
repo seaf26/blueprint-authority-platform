@@ -35,7 +35,12 @@ final readonly class AnswerSiteRfi
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($actor, $input): array {
+        return DB::transaction(function () use ($user, $actor, $input): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
+                return ['status' => 'denied'];
+            }
+            $actor = $currentActor;
             $contract = $this->contracts->contractForSiteForUpdate($input['contract_id']);
             if ($contract === null || $contract->state !== 'Active' || $contract->siteActivation !== 'Available'
                 || $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) === null) {
@@ -60,20 +65,41 @@ final readonly class AnswerSiteRfi
                 return ['status' => 'denied'];
             }
             $fingerprint = hash('sha256', json_encode(['actorId' => $actor->id, 'commandType' => 'site.rfi.respond', 'command' => $input], JSON_THROW_ON_ERROR));
-            $prior = $this->rfis->commandForUpdate($input['command_id']);
-            if ($prior !== null) {
-                if ($prior->actor_customer_account_id !== $actor->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
-                    return ['status' => 'retry-conflict'];
-                }
-
-                return ['status' => 'replayed', 'result' => $this->historical($prior->result)];
-            }
-            if ($rfi->state !== 'routed' || (int) $rfi->business_version !== $input['business_version']) {
+            $isNewCommandSource = $rfi->state === 'routed' && (int) $rfi->business_version === $input['business_version'];
+            $isReplayCommandSource = $rfi->state === 'answered' && (int) $rfi->business_version === $input['business_version'] + 1;
+            if (! $isNewCommandSource && ! $isReplayCommandSource) {
                 return ['status' => 'source-changed'];
             }
             $revision = $this->design->findCurrentApprovedByRevision($contract->projectId, $drawing->design_revision_id, (int) $drawing->design_revision_business_version);
             $attachments = $this->attachments($input['attachment_file_version_ids'], $contract->projectId, $contract->id, $actor->id, $actor->company_id, $input['answer_id']);
             if ($revision === null || $revision->drawingId !== $drawing->design_drawing_id || $attachments === null) {
+                return ['status' => 'source-changed'];
+            }
+            $prior = $this->rfis->commandForUpdate($input['command_id']);
+            if ($prior !== null) {
+                $answer = $this->rfis->answer($rfi->id);
+                $attachmentRefs = array_map(static fn (FileVersionMetadata $file): array => $file->evidenceRef, $attachments);
+                if ($prior->action !== 'answer' || $prior->rfi_id !== $rfi->id || ! $isReplayCommandSource || $prior->actor_customer_account_id !== $actor->id
+                    || ! hash_equals($prior->command_fingerprint, $fingerprint) || $answer === null
+                    || $answer->id !== $input['answer_id'] || $answer->responded_by_customer_account_id !== $actor->id
+                    || $answer->answer !== $input['answer'] || (bool) $answer->requires_reinspection !== $input['requires_reinspection']
+                    || $answer->design_drawing_id !== $revision->drawingId || $answer->design_revision_id !== $revision->revisionId
+                    || (int) $answer->design_revision_business_version !== $revision->businessVersion
+                    || $answer->design_file_version_id !== $revision->fileVersionId
+                    || json_decode((string) $answer->attachment_refs, true) !== $attachmentRefs
+                    || (int) $answer->business_version !== 1) {
+                    return ['status' => 'retry-conflict'];
+                }
+
+                $result = $this->historical($prior->result);
+                if (($result['record_ref'] ?? null) !== ['recordType' => 'site-rfi', 'recordId' => $rfi->id, 'businessVersion' => $input['business_version'] + 1]
+                    || ($result['answerRef'] ?? null) !== ['recordType' => 'site-rfi-answer', 'recordId' => $input['answer_id'], 'businessVersion' => 1]) {
+                    return ['status' => 'retry-conflict'];
+                }
+
+                return ['status' => 'replayed', 'result' => $result];
+            }
+            if (! $isNewCommandSource) {
                 return ['status' => 'source-changed'];
             }
             $at = now();
@@ -83,10 +109,17 @@ final readonly class AnswerSiteRfi
             }
             $this->rfis->createAnswer(['id' => $input['answer_id'], 'rfi_id' => $rfi->id, 'answer' => $input['answer'], 'requires_reinspection' => $input['requires_reinspection'], 'design_drawing_id' => $revision->drawingId, 'design_revision_id' => $revision->revisionId, 'design_revision_business_version' => $revision->businessVersion, 'design_file_version_id' => $revision->fileVersionId, 'attachment_refs' => json_encode(array_map(static fn (FileVersionMetadata $file): array => $file->evidenceRef, $attachments), JSON_THROW_ON_ERROR), 'responded_by_customer_account_id' => $actor->id, 'responded_by_company_id' => $actor->company_id, 'issued_at' => $at, 'business_version' => 1, 'created_at' => $at]);
             $result = ['outcome' => 'committed', 'state' => 'answered', 'record_ref' => ['recordType' => 'site-rfi', 'recordId' => $rfi->id, 'businessVersion' => $input['business_version'] + 1], 'answerRef' => ['recordType' => 'site-rfi-answer', 'recordId' => $input['answer_id'], 'businessVersion' => 1]];
+            $source = ['record_type' => 'site.rfi', 'record_id' => $rfi->id, 'business_version' => $input['business_version'] + 1];
+            $targetPath = '/dashboard/site?projectId='.$contract->projectId.'&contractId='.$contract->id.'#site-rfi-'.$rfi->id;
             $this->rfis->createCommand(['command_id' => $input['command_id'], 'rfi_id' => $rfi->id, 'action' => 'answer', 'actor_customer_account_id' => $actor->id, 'command_fingerprint' => $fingerprint, 'result' => json_encode($result, JSON_THROW_ON_ERROR), 'created_at' => $at]);
             $this->rfis->appendAudit(['id' => (string) Str::uuid(), 'action' => 'site.rfi.answer', 'actor_customer_account_id' => $actor->id, 'company_id' => $actor->company_id, 'project_id' => $contract->projectId, 'record_id' => $input['answer_id'], 'metadata' => json_encode(['rfiId' => $rfi->id, 'designRevisionId' => $revision->revisionId, 'designRevisionBusinessVersion' => $revision->businessVersion, 'requiresReinspection' => $input['requires_reinspection']], JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at]);
-            $this->notifications->record('site.rfi.answer:'.$input['answer_id'], $rfi->submitted_by_customer_account_id, $contract->projectId, $contract->id, 'approved', 'A response was issued for your Site RFI.', '/dashboard/site?projectId='.$contract->projectId.'&contractId='.$contract->id.'#site-rfi-'.$rfi->id, 'site.rfi.submit', false, $drawing->discipline, $at);
             $this->rfis->appendOutboxMessage($this->outbox($eventId, $contract->projectId, $actor->id, $actor->company_id, $input['command_id'], $rfi->id, $input['business_version'] + 1, $at));
+            $this->rfis->appendOutboxMessage($this->inAppNotificationOutbox($eventId, $contract->projectId, $contract->id, $contract->businessVersion, $actor->company_id, $rfi->id, $input['business_version'] + 1, $rfi->submitted_by_customer_account_id, $drawing->discipline, $targetPath, $at));
+            $this->notifications->record(
+                $eventId, $rfi->submitted_by_customer_account_id, $contract->projectId, $contract->id, 'approved',
+                'A response was issued for your Site RFI.', $targetPath, 'site.rfi.read', false, $drawing->discipline, $at, $source,
+                'rfi-response-issued',
+            );
 
             return ['status' => 'answered', 'result' => $result];
         }, 3);
@@ -131,5 +164,39 @@ final readonly class AnswerSiteRfi
         $event = ['eventId' => $eventId, 'eventType' => 'workflow.transition.committed', 'schemaVersion' => 2, 'producer' => ['name' => 'site', 'version' => '0.1.0'], 'source' => $ref, 'scope' => ['projectId' => $projectId], 'occurredAt' => $at->toISOString(), 'recordedAt' => $at->toISOString(), 'attribution' => ['actorId' => $actorId, 'organisationId' => $companyId, 'roleReference' => 'consultant-discipline-engineer'], 'correlationId' => (string) Str::uuid(), 'causationId' => $commandId, 'payload' => ['kind' => 'workflow-transition', 'transition' => 'site.rfi.answer', 'result' => $ref, 'evidenceRefs' => []]];
 
         return ['id' => (string) Str::uuid(), 'event_id' => $eventId, 'event_type' => 'workflow.transition.committed', 'schema_version' => 2, 'aggregate_type' => 'site.rfi', 'aggregate_id' => $rfiId, 'scope_company_id' => $companyId, 'scope_project_id' => $projectId, 'payload' => json_encode($event, JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at, 'updated_at' => $at];
+    }
+
+    /** @return array<string,mixed> */
+    private function inAppNotificationOutbox(string $sourceEventKey, string $projectId, string $contractId, int $contractBusinessVersion, string $companyId, string $rfiId, int $rfiBusinessVersion, string $recipientAccountId, string $discipline, string $targetPath, Carbon $at): array
+    {
+        return [
+            'id' => (string) Str::uuid(),
+            'event_id' => (string) Str::uuid(),
+            'event_type' => 'communications.in-app.requested',
+            'schema_version' => 1,
+            'aggregate_type' => 'site.rfi',
+            'aggregate_id' => $rfiId,
+            'scope_company_id' => $companyId,
+            'scope_project_id' => $projectId,
+            'payload' => json_encode(['in_app_notification' => [
+                'source_event_key' => $sourceEventKey,
+                'recipient_account_id' => $recipientAccountId,
+                'project_id' => $projectId,
+                'contract_id' => $contractId,
+                'contract_business_version' => $contractBusinessVersion,
+                'source' => ['record_type' => 'site.rfi', 'record_id' => $rfiId, 'business_version' => $rfiBusinessVersion],
+                'category' => 'approved',
+                'title' => 'A response was issued for your Site RFI.',
+                'system_notice_code' => 'rfi-response-issued',
+                'target_path' => $targetPath,
+                'required_permission_id' => 'site.rfi.read',
+                'requires_execution_appointment' => false,
+                'discipline' => $discipline,
+                'record_state' => 'answered',
+            ]], JSON_THROW_ON_ERROR),
+            'occurred_at' => $at,
+            'created_at' => $at,
+            'updated_at' => $at,
+        ];
     }
 }

@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Modules\Payments\Repositories\Eloquent;
+
+use App\Modules\Payments\Repositories\Contracts\IpcPaymentStatusHistoryReader;
+use Illuminate\Support\Facades\DB;
+
+final readonly class EloquentIpcPaymentStatusHistoryReader implements IpcPaymentStatusHistoryReader
+{
+    public function ownerInstructionHistoryForContract(string $contractId, string $projectId): array
+    {
+        return DB::table('payment_ipc_claim_owner_instructions as instruction')
+            ->join('payment_ipc_claims as claim', 'claim.id', '=', 'instruction.claim_id')
+            ->join('payment_ipc_claim_qs_decisions as qs', 'qs.id', '=', 'instruction.qs_decision_id')
+            ->join('payment_ipc_claim_re_certifications as re', 're.id', '=', 'instruction.re_certification_id')
+            ->where('instruction.contract_id', $contractId)
+            ->where('claim.contract_id', $contractId)
+            ->where('claim.project_id', $projectId)
+            ->where('qs.contract_id', $contractId)
+            ->where('re.contract_id', $contractId)
+            ->whereColumn('qs.claim_id', 'claim.id')
+            ->whereColumn('re.claim_id', 'claim.id')
+            ->whereColumn('re.qs_decision_id', 'qs.id')
+            ->whereColumn('instruction.target_business_version', 'claim.business_version')
+            ->whereColumn('qs.target_business_version', 'claim.business_version')
+            ->whereColumn('re.target_business_version', 'claim.business_version')
+            ->orderByDesc('instruction.issued_at')
+            ->orderBy('instruction.id')
+            ->get([
+                'instruction.id as instruction_id',
+                'instruction.business_version as instruction_business_version',
+                'claim.id as claim_id',
+                'claim.business_version as claim_business_version',
+                'qs.id as qs_decision_id',
+                'qs.business_version as qs_decision_business_version',
+                're.id as re_certification_id',
+                're.business_version as re_certification_business_version',
+                'instruction.issued_at',
+            ])->all();
+    }
+}

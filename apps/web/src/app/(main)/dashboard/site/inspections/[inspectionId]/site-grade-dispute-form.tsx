@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import type { DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
 import { SiteEvidencePreview } from "../../site-evidence-preview";
@@ -43,6 +44,8 @@ export function SiteGradeDisputeForm({
   target,
 }: Props) {
   const commandId = useRef("");
+  const draftKey = `site-grade-dispute:${inspectionId}`;
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.dispute.leaveUnsavedConfirm);
   const [reason, setReason] = useState("");
   const [selectedEvidenceFileVersionIds, setSelectedEvidenceFileVersionIds] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
@@ -116,6 +119,7 @@ export function SiteGradeDisputeForm({
       }
       setSubmitted(true);
       setMessage(copy.dispute.submitted);
+      clearDirty(draftKey);
     } catch {
       setMessage(copy.dispute.submissionUnconfirmed);
     } finally {
@@ -124,7 +128,14 @@ export function SiteGradeDisputeForm({
   }
 
   return (
-    <form className="mt-4 grid gap-3" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale} onSubmit={submit}>
+    <form
+      className="mt-4 grid gap-3"
+      dir={locale === "ar" ? "rtl" : "ltr"}
+      lang={locale}
+      onChange={() => markDirty(draftKey)}
+      onSubmit={submit}
+    >
+      {hasUnsavedChanges ? <p className="text-muted-foreground text-sm" role="status">{copy.dispute.unsavedChanges}</p> : null}
       <div className="grid gap-2">
         <Label htmlFor="site-grade-dispute-reason">{copy.dispute.reason}</Label>
         <Textarea

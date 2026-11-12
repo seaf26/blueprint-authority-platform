@@ -1,0 +1,70 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority Penalties-phase event contract
+  version: 0.1.0-penalties-phase
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: >-
+    Proposed internal event shape for a keyed NCR response-deadline Pending event.
+    It is not an HTTP operation. A producer must supply rule and cap facts resolved
+    from the exact signed Contract version. Missing inputs produce no event. No
+    formula, grace period, charge amount, payment, or deduction is defined here.
+servers: []
+paths: {}
+components:
+  schemas:
+    NcrDeadlinePendingEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - eventId
+        - status
+        - projectId
+        - contractId
+        - contractRef
+        - ruleRef
+        - ncrRef
+        - deadlineRef
+        - originalDeadlineAt
+        - effectiveDeadlineAt
+        - detectedAt
+        - responseHistory
+        - cap
+      properties:
+        eventId: { type: string, format: uuid }
+        status: { type: string, const: Pending }
+        projectId: { type: string, format: uuid }
+        contractId: { type: string, format: uuid }
+        contractRef: { $ref: '#/components/schemas/PenaltyRecordRef' }
+        ruleRef: { $ref: '#/components/schemas/PenaltyRecordRef' }
+        ncrRef: { $ref: '#/components/schemas/PenaltyRecordRef' }
+        deadlineRef: { $ref: '#/components/schemas/PenaltyRecordRef' }
+        originalDeadlineAt: { type: string, format: date-time }
+        effectiveDeadlineAt: { type: string, format: date-time }
+        detectedAt: { type: string, format: date-time }
+        responseHistory:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [responseRef, submittedAt, effectiveDeadlineAt, responseWasTimely]
+            properties:
+              responseRef: { $ref: '#/components/schemas/PenaltyRecordRef' }
+              submittedAt: { type: string, format: date-time }
+              effectiveDeadlineAt: { type: string, format: date-time }
+              responseWasTimely: { type: boolean }
+        cap:
+          type: object
+          additionalProperties: false
+          required: [value, currency]
+          properties:
+            value: { type: string, pattern: '^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$', minLength: 1 }
+            currency: { type: string, pattern: '^[A-Z]{3}$' }
+    PenaltyRecordRef:
+      type: object
+      additionalProperties: false
+      required: [recordType, recordId, businessVersion]
+      properties:
+        recordType: { type: string, minLength: 1 }
+        recordId: { type: string, format: uuid }
+        businessVersion: { type: integer, minimum: 1 }

@@ -25,7 +25,7 @@ final class ProjectDocumentRegisterController extends Controller
     {
         $input = $request->validate([
             'commandId' => ['required', 'uuid'], 'documentId' => ['required', 'uuid'],
-            'kind' => ['required', 'in:boq,conditions,specifications'], 'title' => ['required', 'string', 'min:1', 'max:255'],
+            'kind' => ['required', 'in:boq,conditions,specifications,penaltyRules'], 'title' => ['required', 'string', 'min:1', 'max:255'],
             'expectedVersion' => ['sometimes', 'integer', 'min:0'], 'file' => ['required', 'file'],
         ]);
         if (array_diff(array_keys($request->all()), ['commandId', 'documentId', 'kind', 'title', 'expectedVersion', 'file']) !== []) {

@@ -8,6 +8,7 @@
 - Current baseline: handover v1 and contract record/business versions are supplied by the scoped read projection; next dependency is accepted-LOA activation and formal owner review.
 - Checkpoint: `node --test scripts/contract-handover-revision.test.mjs scripts/dashboard-data.test.mjs` passed (61 tests); `npx biome check …` and `npm run typecheck` passed; `npm run test:foundation` passed (71 tests); `npm run build` passed; `git diff --check` passed.
 - Follow-on AC01 dashboard creation evidence is recorded in `specs/069-contract-handover-creation/tasks.md`; it adds no activation or signature behavior and keeps attachments available only before the first existing sign-off.
+- **Coding checkpoint — 2026-11-09:** Attachment persistence now forwards the exact Controlled Evidence FileVersion reference into the same transactional handover outbox event (and audit metadata), so downstream consumers retain the exact contract, handover identity/version, and private-file provenance without creating a public URL or legal signature effect. Focused regression source asserts that tuple. No checks have been run in this coding wave.
 
 - [x] Add immutable handover revision, party signature, command, and audit storage.
 - [x] Require an active contract and current scoped Resident Engineer authority to create the handover record.

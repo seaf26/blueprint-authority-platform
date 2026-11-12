@@ -39,10 +39,8 @@ final readonly class EvaluateTenderPrequalification
             'business_version' => (int) $input['business_version'],
             'attempt_id' => $input['attempt_id'],
             'attempt_version' => (int) $input['attempt_version'],
-            'criteria_id' => $input['criteria_id'],
-            'criteria_version' => (int) $input['criteria_version'],
+            'requirements_version_id' => $input['requirements_version_id'],
             'decision' => $input['decision'],
-            'score' => (int) $input['score'],
             'reason' => $input['reason'] ?? null,
         ];
         $fingerprint = hash('sha256', json_encode(['tender_id' => $tenderId, 'actor_id' => $actor->id, ...$canonical], JSON_THROW_ON_ERROR));
@@ -60,10 +58,61 @@ final readonly class EvaluateTenderPrequalification
             $prior = $this->prequalification->commandForUpdate($commandId);
             if ($prior !== null) {
                 if ($prior['tender_package_id'] !== $tenderId || $prior['registration_id'] !== $context['registration_id']
-                    || $prior['actor_customer_account_id'] !== $actor->id || ! hash_equals($prior['command_fingerprint'], $fingerprint)) {
+                    || $prior['project_id'] !== $context['project_id']
+                    || $prior['actor_customer_account_id'] !== $actor->id
+                    || $prior['command_type'] !== 'evaluate'
+                    || ! hash_equals($prior['command_fingerprint'], $fingerprint)) {
                     return ['status' => 'retry-conflict'];
                 }
-                $result = json_decode($prior['result'], true, 512, JSON_THROW_ON_ERROR);
+                try {
+                    $result = json_decode($prior['result'], true, 512, JSON_THROW_ON_ERROR);
+                } catch (JsonException) {
+                    return ['status' => 'retry-conflict'];
+                }
+                $decision = $this->prequalification->decisionForCommandForUpdate($commandId);
+                $expectedEvidenceRefs = $this->evidenceRefs($context['evidence_pins']);
+                $event = is_array($result) && is_string($result['result_id'] ?? null) && is_string($result['event_id'] ?? null)
+                    ? $this->prequalification->evaluationEventForDecisionForUpdate($result['result_id'], $result['event_id'])
+                    : null;
+                try {
+                    $recordedEvidenceRefs = $decision === null
+                        ? null
+                        : json_decode($decision['evidence_refs'], true, 512, JSON_THROW_ON_ERROR);
+                    $eventPayload = $event === null
+                        ? null
+                        : json_decode($event['payload'], true, 512, JSON_THROW_ON_ERROR);
+                } catch (JsonException) {
+                    return ['status' => 'retry-conflict'];
+                }
+                if (! is_array($result) || ($result['outcome'] ?? null) !== 'committed'
+                    || ! is_string($result['result_id'] ?? null) || ! is_string($result['event_id'] ?? null)
+                    || $decision === null || $decision['id'] !== $result['result_id']
+                    || $decision['attempt_id'] !== $canonical['attempt_id']
+                    || $decision['tender_package_id'] !== $tenderId
+                    || $decision['registration_id'] !== $context['registration_id']
+                    || $decision['requirements_version_id'] !== $canonical['requirements_version_id']
+                    || $decision['decision'] !== $canonical['decision']
+                    || $decision['reason'] !== $canonical['reason']
+                    || $decision['evaluator_customer_account_id'] !== $actor->id
+                    || ! hash_equals($decision['command_fingerprint'], $fingerprint)
+                    || $expectedEvidenceRefs === null
+                    || $this->canonicalizeJson($recordedEvidenceRefs) !== $this->canonicalizeJson($expectedEvidenceRefs)
+                    || $event === null || $event['event_id'] !== $result['event_id']
+                    || $event['scope_company_id'] !== $context['owner_company_id']
+                    || $event['scope_project_id'] !== $context['project_id']
+                    || ! is_array($eventPayload) || ($eventPayload['eventId'] ?? null) !== $result['event_id']
+                    || ($eventPayload['causationId'] ?? null) !== $commandId
+                    || $this->canonicalizeJson($eventPayload['source'] ?? null) !== $this->canonicalizeJson([
+                        'recordType' => 'tender.qualification',
+                        'recordId' => $result['result_id'],
+                        'businessVersion' => (int) $context['package_business_version'],
+                    ])
+                    || ($eventPayload['payload']['transition'] ?? null) !== 'tender.prequalification.evaluate'
+                    || ($eventPayload['payload']['decision'] ?? null) !== $canonical['decision']
+                    || ($eventPayload['payload']['requirementsVersionId'] ?? null) !== $canonical['requirements_version_id']
+                    || $this->canonicalizeJson($eventPayload['payload']['evidenceRefs'] ?? null) !== $this->canonicalizeJson($expectedEvidenceRefs)) {
+                    return ['status' => 'retry-conflict'];
+                }
 
                 return ['status' => 'replayed', 'result' => $result];
             }
@@ -79,29 +128,13 @@ final readonly class EvaluateTenderPrequalification
                 return ['status' => 'stale-attempt'];
             }
 
-            if (! is_string($context['work_field_id'] ?? null)
-                || ! $this->prequalification->activeCriteriaStandardForUpdate(
-                    $context['project_id'],
-                    $context['work_field_id'],
-                    $canonical['criteria_id'],
-                    $canonical['criteria_version'],
-                )) {
-                return ['status' => 'criteria-unavailable'];
+            if (($context['requirements_version_id'] ?? null) !== $canonical['requirements_version_id']
+                || ($context['attempt_requirements_version_id'] ?? null) !== $canonical['requirements_version_id']) {
+                return ['status' => 'requirements-version-unavailable'];
             }
-            $pins = $this->decodePins($context['evidence_pins']);
-            if ($pins === null) {
+            $evidenceRefs = $this->evidenceRefs($context['evidence_pins']);
+            if ($evidenceRefs === null) {
                 return ['status' => 'source-unavailable'];
-            }
-            $evidenceRefs = [];
-            foreach ($pins as $pin) {
-                if (! is_string($pin['fileVersionId'] ?? null) || ! is_string($pin['evidenceKind'] ?? null)) {
-                    return ['status' => 'source-unavailable'];
-                }
-                $evidenceRefs[] = [
-                    'fileVersionId' => $pin['fileVersionId'],
-                    'evidenceKind' => $pin['evidenceKind'],
-                    'reference' => $pin['evidenceRef'] ?? null,
-                ];
             }
             $facts = [
                 'tender_id' => $tenderId,
@@ -114,10 +147,8 @@ final readonly class EvaluateTenderPrequalification
                 'package_business_version' => (int) $context['package_business_version'],
                 'registration_record_version' => (int) $context['registration_record_version'],
                 'attempt_id' => $canonical['attempt_id'],
-                'criteria_id' => $canonical['criteria_id'],
-                'criteria_version' => $canonical['criteria_version'],
+                'requirements_version_id' => $canonical['requirements_version_id'],
                 'decision' => $canonical['decision'],
-                'score' => $canonical['score'],
                 'reason' => $canonical['reason'],
                 'role_reference' => $roles[0],
             ];
@@ -160,5 +191,43 @@ final readonly class EvaluateTenderPrequalification
         }
 
         return is_array($decoded) && array_is_list($decoded) ? $decoded : null;
+    }
+
+    /** @return list<array{fileVersionId:string,evidenceKind:string,reference:mixed}>|null */
+    private function evidenceRefs(mixed $pinsValue): ?array
+    {
+        $pins = $this->decodePins($pinsValue);
+        if ($pins === null) {
+            return null;
+        }
+        $refs = [];
+        foreach ($pins as $pin) {
+            if (! is_string($pin['fileVersionId'] ?? null) || ! is_string($pin['evidenceKind'] ?? null)) {
+                return null;
+            }
+            $refs[] = [
+                'fileVersionId' => $pin['fileVersionId'],
+                'evidenceKind' => $pin['evidenceKind'],
+                'reference' => $pin['evidenceRef'] ?? null,
+            ];
+        }
+
+        return $refs;
+    }
+
+    private function canonicalizeJson(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        foreach ($value as $key => $child) {
+            $value[$key] = $this->canonicalizeJson($child);
+        }
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+
+        return $value;
     }
 }

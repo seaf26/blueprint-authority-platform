@@ -31,5 +31,5 @@ export function isTemplateDashboardRoute(pathname) {
 
 export function dashboardRouteRedirect(url) {
   if (!isTemplateDashboardRoute(url.pathname)) return null;
-  return new URL("/dashboard/default?notice=template-route", url);
+  return new URL("/dashboard/projects?notice=template-route", url);
 }

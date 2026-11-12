@@ -27,6 +27,12 @@ interface TenderSealedBidRepository
     /** @return array<string,mixed>|null */
     public function bidForCompany(string $tenderId, string $companyId): ?array;
 
+    /** @return array{bid_id:string,business_version:int,record_version:int,technical_file_version_id:string,financial_envelope_id:?string}|null */
+    public function currentBidVersion(string $tenderId, string $companyId): ?array;
+
+    /** @return array{deadline_at:string,business_version:int}|null */
+    public function currentBidDeadlineVersion(string $tenderId): ?array;
+
     /** @return list<array<string,mixed>> */
     public function bidTeamMembers(string $bidId): array;
 
@@ -44,8 +50,16 @@ interface TenderSealedBidRepository
     /** @return array<string,mixed>|null */
     public function financialEnvelopeForDraft(string $draftId): ?array;
 
+    public function financialEnvelopeIdForDraft(string $draftId): ?string;
+
     /** @return array<string,mixed>|null */
     public function financialEnvelopeForDraftForUpdate(string $draftId): ?array;
+
+    /** @return array<string,mixed>|null */
+    public function financialEnvelopeForDraftIdForUpdate(string $draftId, string $envelopeId): ?array;
+
+    /** @return array<string,mixed>|null */
+    public function financialEnvelopeByCommandForUpdate(string $commandId): ?array;
 
     /** @param array<string,mixed> $facts
      * @return array<string,mixed>

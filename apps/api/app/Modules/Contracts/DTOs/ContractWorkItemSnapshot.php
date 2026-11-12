@@ -17,5 +17,6 @@ final readonly class ContractWorkItemSnapshot
         public ?string $unit,
         public ?string $contractedQuantity,
         public ?string $location,
+        public ?string $inspectionClass = null,
     ) {}
 }

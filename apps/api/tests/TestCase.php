@@ -3,8 +3,30 @@
 namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use LogicException;
 
 abstract class TestCase extends BaseTestCase
 {
-    //
+    public function createApplication()
+    {
+        $app = parent::createApplication();
+
+        if ($app->environment('testing')) {
+            // RefreshDatabase and DatabaseMigrations run destructive migration commands after this returns.
+            $connection = (string) config('database.default');
+            $driver = (string) config("database.connections.{$connection}.driver");
+            $database = config("database.connections.{$connection}.database");
+            $host = config("database.connections.{$connection}.host");
+            $url = config("database.connections.{$connection}.url");
+            if ($driver !== 'mysql'
+                || ! in_array($host, ['127.0.0.1', 'localhost', '::1'], true)
+                || ! is_string($database)
+                || ! str_ends_with($database, '_test')
+                || (is_string($url) && trim($url) !== '')) {
+                throw new LogicException('API tests require a local MySQL database whose name ends in _test and no DB_URL override.');
+            }
+        }
+
+        return $app;
+    }
 }

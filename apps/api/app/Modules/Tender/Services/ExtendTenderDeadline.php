@@ -25,7 +25,14 @@ final readonly class ExtendTenderDeadline
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($actor, $tenderId, $input): array {
+        return DB::transaction(function () use ($user, $actor, $tenderId, $input): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id
+                || ! in_array('Client', $currentActor->company->company_types, true)) {
+                return ['status' => 'denied'];
+            }
+            $actor = $currentActor;
+
             $package = DB::table('tender_packages')->where('id', $tenderId)->lockForUpdate()->first();
             if ($package === null || $package->state !== 'published' || $package->owner_company_id !== $actor->company_id) {
                 return ['status' => 'inaccessible'];

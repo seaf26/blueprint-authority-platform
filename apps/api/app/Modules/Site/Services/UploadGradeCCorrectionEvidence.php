@@ -46,7 +46,13 @@ final readonly class UploadGradeCCorrectionEvidence
             owningRecordType: 'inspection-request',
             owningRecordId: $inspectionId,
             businessVersion: $context['business_version'],
-            stillAuthorized: fn (bool $isReplay): bool => $this->context($account->id, $account->company_id, $inspectionId)['status'] === 'ready',
+            stillAuthorized: function (bool $isReplay) use ($user, $account, $inspectionId): bool {
+                $currentAccount = $this->authority->customerAccountFor($user);
+
+                return $currentAccount !== null && $currentAccount->id === $account->id
+                    && $currentAccount->company_id === $account->company_id
+                    && $this->context($currentAccount->id, $currentAccount->company_id, $inspectionId)['status'] === 'ready';
+            },
             scopeCompanyId: $account->company_id,
             scopeContractId: $context['contract_id'],
             evidenceKind: 'correction-evidence',
@@ -74,6 +80,9 @@ final readonly class UploadGradeCCorrectionEvidence
             || $companyId !== $contract->awardedCompanyId || $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) === null
             || ! $this->access->allows(new ScopedAccessRequest($accountId, 'site.ir.submit', ScopedGrantScope::contract($contract->projectId, $contract->id), AppointmentRequirement::None, now(), ['contractor-site-engineer'], phase: 'Execution', discipline: $inspection->discipline, recordState: 'correction-required'))) {
             return ['status' => 'denied'];
+        }
+        if (! SiteGradeDisputeReleaseGate::allows($inspection)) {
+            return ['status' => 'release-required'];
         }
 
         return ['status' => 'ready', 'project_id' => $contract->projectId, 'contract_id' => $contract->id, 'business_version' => ((int) $inspection->business_version) + 1];

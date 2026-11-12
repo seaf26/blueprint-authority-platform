@@ -46,16 +46,29 @@ final readonly class ListPendingReIpcClaims
         $items = array_map(static fn (object $claim): array => [
             'claimId' => $claim->claim_id,
             'businessVersion' => (int) $claim->business_version,
-            'concurrencyVersion' => (int) $claim->business_version,
+            'concurrencyVersion' => (int) $claim->concurrency_version,
             'submittedAt' => $claim->submitted_at,
             'submittedQuantity' => $claim->submitted_quantity,
             'certifiedQuantity' => $claim->certified_quantity,
             'qsCertifiedAt' => $claim->certified_at,
             'lines' => array_map(static fn (object $line): array => [
+                'claimLineId' => $line->claim_line_id,
                 'workItemId' => $line->work_item_id,
+                'acceptedQuantityRef' => [
+                    'recordType' => 'accepted-quantity',
+                    'recordId' => $line->accepted_quantity_id,
+                    'businessVersion' => $line->accepted_quantity_business_version,
+                ],
+                'acceptedQuantity' => $line->accepted_quantity,
                 'unit' => $line->unit,
                 'submittedQuantity' => $line->submitted_quantity,
                 'conditions' => $line->conditions,
+                'qsEvidenceFileVersionIds' => $line->qs_evidence_file_version_ids,
+                'qsLineDecision' => $line->qs_line_decision === null ? null : [
+                    'certifiedQuantity' => $line->qs_line_decision['certified_quantity'],
+                    'measuredQuantity' => $line->qs_line_decision['measured_quantity'],
+                    'reductionReason' => $line->qs_line_decision['reduction_reason'],
+                ],
             ], $claim->lines),
         ], $this->claims->pendingReClaimsForContract(
             $contract->id,

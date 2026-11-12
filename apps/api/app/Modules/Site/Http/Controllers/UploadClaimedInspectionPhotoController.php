@@ -30,6 +30,7 @@ final class UploadClaimedInspectionPhotoController extends Controller
             'replayed' => response()->json(['data' => $result['result'], 'meta' => ['data_as_of' => now()->toISOString()]], 200),
             'retry-conflict' => $this->error('IDEMPOTENCY_CONFLICT', 'The Idempotency-Key was used for different image bytes.', 409),
             'inaccessible' => $this->error('INSPECTION_REQUEST_NOT_FOUND', 'The current claimed inspection was not found.', 404),
+            'release-required' => $this->error('INSPECTION_RELEASE_REQUIRED', 'The predecessor dispute has no recorded authorized release for this dependent inspection.', 409),
             default => $this->error('FORBIDDEN', 'Current assigned Consultant authority is required.', 403),
         };
     }

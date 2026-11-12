@@ -27,6 +27,16 @@ final readonly class EloquentSiteManualNcrRepository implements SiteManualNcrRep
         return DB::table('site_manual_ncr_responses')->where('ncr_id', $ncrId)->orderByDesc('business_version')->first();
     }
 
+    public function latestDeadlineRevision(string $ncrId): ?object
+    {
+        return DB::table('site_manual_ncr_deadline_revisions')->where('ncr_id', $ncrId)->orderByDesc('business_version')->first();
+    }
+
+    public function deadlineRevisionsForNcr(string $ncrId): array
+    {
+        return DB::table('site_manual_ncr_deadline_revisions')->where('ncr_id', $ncrId)->orderBy('business_version')->get()->all();
+    }
+
     /** @return list<object> */
     public function responsesForNcr(string $ncrId): array
     {
@@ -54,6 +64,11 @@ final readonly class EloquentSiteManualNcrRepository implements SiteManualNcrRep
         return DB::table('site_manual_ncr_decisions')->where('id', $decisionId)->exists();
     }
 
+    public function deadlineRevisionExists(string $revisionId): bool
+    {
+        return DB::table('site_manual_ncr_deadline_revisions')->where('id', $revisionId)->exists();
+    }
+
     public function forContract(string $contractId): array
     {
         return DB::table('site_manual_ncrs')->where('contract_id', $contractId)->orderByDesc('issued_at')->orderBy('id')->limit(100)->get()->all();
@@ -72,6 +87,11 @@ final readonly class EloquentSiteManualNcrRepository implements SiteManualNcrRep
     public function createDecision(array $decision): void
     {
         DB::table('site_manual_ncr_decisions')->insert($decision);
+    }
+
+    public function createDeadlineRevision(array $revision): void
+    {
+        DB::table('site_manual_ncr_deadline_revisions')->insert($revision);
     }
 
     public function advance(string $ncrId, int $expectedVersion, string $expectedState, string $state, string $at): bool

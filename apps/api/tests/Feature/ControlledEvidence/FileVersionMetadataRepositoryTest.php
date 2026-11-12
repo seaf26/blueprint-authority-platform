@@ -244,6 +244,36 @@ final class FileVersionMetadataRepositoryTest extends TestCase
         ));
     }
 
+    public function test_payment_evidence_lookup_requires_exact_contract_line_and_business_version_owner_scope(): void
+    {
+        $versionId = '19000000-0000-4000-8000-000000000171';
+        $projectId = '20000000-0000-0000-0000-000000000001';
+        $contractId = '29000000-0000-0000-0000-000000000001';
+        $lineId = '39000000-0000-0000-0000-000000000001';
+        DB::table('controlled_file_versions')->insert(array_merge($this->fileVersionRow($versionId), [
+            'project_id' => $projectId,
+            'scope_company_id' => '00000000-0000-0000-0000-000000000002',
+            'scope_contract_id' => $contractId,
+            'owning_record_type' => 'ipc-claim-line',
+            'owning_record_id' => $lineId,
+            'owning_business_version' => 3,
+            'evidence_kind' => 'ipc-qs-decision',
+        ]));
+        $repository = app(EloquentFileVersionRepository::class);
+
+        self::assertSame($versionId, $repository->findOriginalVersionForOwnerScope(
+            $versionId, $projectId, $contractId, 'ipc-claim-line', $lineId, 3,
+        )?->id);
+        foreach ([
+            [$versionId, $projectId, '29000000-0000-0000-0000-000000000099', 'ipc-claim-line', $lineId, 3],
+            [$versionId, $projectId, $contractId, 'ipc-claim-line', '39000000-0000-0000-0000-000000000099', 3],
+            [$versionId, $projectId, $contractId, 'ipc-claim-line', $lineId, 2],
+            ['19000000-0000-4000-8000-000000000199', $projectId, $contractId, 'ipc-claim-line', $lineId, 3],
+        ] as [$fileId, $project, $contract, $ownerType, $ownerId, $version]) {
+            self::assertNull($repository->findOriginalVersionForOwnerScope($fileId, $project, $contract, $ownerType, $ownerId, $version));
+        }
+    }
+
     public function test_upload_retry_receipt_and_file_version_are_returned_only_to_the_exact_uploader_scope(): void
     {
         $repository = app(EloquentFileVersionRepository::class);

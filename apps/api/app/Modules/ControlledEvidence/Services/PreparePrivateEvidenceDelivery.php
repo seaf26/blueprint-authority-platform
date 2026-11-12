@@ -29,6 +29,13 @@ final readonly class PreparePrivateEvidenceDelivery
         if (! is_resource($stream)) {
             return null;
         }
+        $stat = fstat($stream);
+        $expectedBytes = is_array($stat) ? $stat['size'] : null;
+        if (! is_int($expectedBytes) || $expectedBytes < 0) {
+            fclose($stream);
+
+            return null;
+        }
 
         $deliveryId = (string) Str::uuid();
         $context = [
@@ -41,12 +48,12 @@ final readonly class PreparePrivateEvidenceDelivery
         ];
         $this->deliveries->recordStarted($deliveryId, $fileVersionId, $context);
 
-        return new PrivateEvidenceDelivery($deliveryId, $fileVersionId, $metadata['filename'], $metadata['media_type'], $stream, $context);
+        return new PrivateEvidenceDelivery($deliveryId, $fileVersionId, $metadata['filename'], $metadata['media_type'], $stream, $expectedBytes, $context);
     }
 
-    public function recordCompleted(PrivateEvidenceDelivery $delivery, int $bytesSent): void
+    public function recordCompleted(PrivateEvidenceDelivery $delivery, int|false $bytesSent, bool $connectionAborted): void
     {
-        if ($bytesSent < 0) {
+        if ($connectionAborted || ! is_int($bytesSent) || $bytesSent !== $delivery->expectedBytes) {
             return;
         }
         $this->deliveries->recordCompleted($delivery->deliveryId, $delivery->fileVersionId, $delivery->auditContext, $bytesSent);

@@ -7,3 +7,5 @@ The implementation uses a durable Site notification inbox written alongside work
 Non-goals: email or external push delivery, changing workflow authority, and cross-contract reporting.
 
 Approach: persist notification records at workflow transitions, resolve recipients through the assigned account or current grant, then enforce current scoped access again when listing or marking read. Overdue scans use stable source keys so repeated scheduler runs do not create duplicate alerts. Browser-only mock alerts are rejected.
+
+Local development runner: from `apps/api`, run `composer run dev:scheduler` in a dedicated terminal alongside the API. It runs Laravel's scheduler loop, which scans overdue Site deadlines and relays the transactional outbox once per minute. A deployment platform must separately invoke `php artisan schedule:run` every minute; this repository does not claim that any production scheduler is configured or active.

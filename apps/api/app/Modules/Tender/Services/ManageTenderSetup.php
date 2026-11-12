@@ -77,7 +77,9 @@ final readonly class ManageTenderSetup
         $fingerprint = hash('sha256', json_encode(['action' => $action, 'input' => $input], JSON_THROW_ON_ERROR));
 
         return DB::transaction(function () use ($user, $actor, $role, $commandId, $fingerprint, $input, $mutation): array {
-            if ($this->authority->customerAccountFor($user)?->id !== $actor->id || $this->authorizedRole($user) !== $role) {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id
+                || $currentActor->company_id !== $actor->company_id || $this->authorizedRole($user) !== $role) {
                 return ['status' => 'denied'];
             }
             $prior = $this->setup->commandForUpdate($commandId);

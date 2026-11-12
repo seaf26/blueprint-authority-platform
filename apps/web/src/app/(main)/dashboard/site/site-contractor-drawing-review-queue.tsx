@@ -9,15 +9,32 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDateTime } from "@/lib/i18n/project-date";
+import { SiteEvidencePreview } from "./site-evidence-preview";
 
 type ReviewItem = {
   ref: { recordType: "shop-drawing"; recordId: string; businessVersion: number };
   discipline: string;
   drawingNumber: string;
   title: string;
+  sourceFileVersionId: string;
+  submittedAt: string;
   designRevisionRef: { recordType: "design-drawing-revision"; recordId: string; businessVersion: number };
 };
-type QueueResponse = { status: string; items?: ReviewItem[] };
+type DisputeItem = {
+  disputeRef: { recordType: "site-contractor-drawing-dispute"; recordId: string; businessVersion: number };
+  drawingRef: { recordType: "shop-drawing"; recordId: string; businessVersion: number };
+  reviewRef: { recordType: "site-contractor-drawing-review"; recordId: string; businessVersion: number };
+  decision: "rejected" | "revise-and-resubmit";
+  discipline: string;
+  drawingNumber: string;
+  title: string;
+  reason: string;
+  status: "submitted";
+  submittedAt: string;
+  evidenceFileVersionIds: string[];
+};
+type QueueResponse = { status: string; items?: ReviewItem[]; submittedDisputes?: DisputeItem[] };
 type Decision = "approved-for-field" | "rejected" | "revise-and-resubmit";
 type ReviewCommand = { commandId: string; decision: Decision };
 type ReviewCopy = {
@@ -67,12 +84,14 @@ function committedMessage(decision: Decision, copy: ReviewCopy): string {
   return copy.approved;
 }
 
-export function SiteContractorDrawingReviewQueue({ locale }: { locale: DashboardLocale }) {
+export function SiteContractorDrawingReviewQueue({ locale, timeZone }: { locale: DashboardLocale; timeZone: string }) {
   const search = useSearchParams();
   const contractId = search.get("contractId");
   const copy = dashboardMessages[locale].siteDrawingReview;
+  const previewCopy = dashboardMessages[locale].siteInspection;
   const [state, setState] = useState<"loading" | "ready" | "inaccessible" | "unavailable">("loading");
   const [items, setItems] = useState<ReviewItem[]>([]);
+  const [disputes, setDisputes] = useState<DisputeItem[]>([]);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
   const [reviewCommands, setReviewCommands] = useState<Record<string, ReviewCommand>>({});
@@ -90,11 +109,12 @@ export function SiteContractorDrawingReviewQueue({ locale }: { locale: Dashboard
         setState("inaccessible");
         return;
       }
-      if (!response.ok || !Array.isArray(body?.items)) {
+      if (!response.ok || !Array.isArray(body?.items) || !Array.isArray(body?.submittedDisputes)) {
         setState("unavailable");
         return;
       }
       setItems(body.items);
+      setDisputes(body.submittedDisputes);
       setState("ready");
     } catch {
       if (!alive || alive()) setState("unavailable");
@@ -175,9 +195,56 @@ export function SiteContractorDrawingReviewQueue({ locale }: { locale: Dashboard
         {state === "loading" ? <p role="status">{copy.loading}</p> : null}
         {state === "inaccessible" ? <p role="status">{copy.inaccessible}</p> : null}
         {state === "unavailable" ? <p role="status">{copy.unavailable}</p> : null}
-        {state === "ready" && items.length === 0 ? <p role="status">{copy.empty}</p> : null}
+        {state === "ready" && items.length === 0 && disputes.length === 0 ? <p role="status">{copy.empty}</p> : null}
+        {state === "ready" && disputes.length > 0 ? (
+          <section aria-labelledby="site-drawing-disputes-heading" className="space-y-3">
+            <div>
+              <h3 id="site-drawing-disputes-heading" className="font-semibold">{copy.disputeQueueTitle}</h3>
+              <p className="text-muted-foreground text-sm">{copy.disputeQueueDescription}</p>
+            </div>
+            {disputes.map((dispute) => (
+              <article key={dispute.disputeRef.recordId} className="space-y-2 rounded-md border p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="font-medium">{dispute.drawingNumber} · {dispute.title}</h4>
+                  <span className="text-muted-foreground text-sm">{copy.disputeSubmitted}</span>
+                </div>
+                <p className="text-muted-foreground text-sm">
+                  {dispute.discipline} · {dispute.decision === "rejected" ? copy.disputeDecisionRejected : copy.disputeDecisionRevise} · {formatProjectDateTime(dispute.submittedAt, locale, timeZone)}
+                </p>
+                <p className="text-sm font-medium">{copy.disputeReason}</p>
+                <p dir="auto" className="whitespace-pre-wrap break-words text-sm">{dispute.reason}</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {dispute.evidenceFileVersionIds.map((fileVersionId, index) => (
+                    <SiteEvidencePreview
+                      key={fileVersionId}
+                      closeLabel={previewCopy.closePreview}
+                      downloadLabel={previewCopy.openOrDownloadFile}
+                      failedLabel={previewCopy.previewFailed}
+                      href={`/api/contracts/${encodeURIComponent(contractId!)}/site-contractor-drawing-disputes/${encodeURIComponent(dispute.disputeRef.recordId)}/evidence/${encodeURIComponent(fileVersionId)}/content`}
+                      label={`${copy.disputeEvidence} ${index + 1}`}
+                      loadingLabel={previewCopy.previewLoading}
+                      previewLabel={previewCopy.previewFile}
+                      unsupportedLabel={previewCopy.previewUnsupported}
+                    />
+                  ))}
+                </div>
+                <p className="text-muted-foreground text-xs">{copy.disputeReadOnly}</p>
+              </article>
+            ))}
+          </section>
+        ) : null}
         {items.map((item) => (
           <article key={item.ref.recordId} id={`site-drawing-${item.ref.recordId}`} className="rounded-md border p-4">
+            <SiteEvidencePreview
+              closeLabel={previewCopy.closePreview}
+              downloadLabel={previewCopy.openOrDownloadFile}
+              failedLabel={previewCopy.previewFailed}
+              href={`/api/contracts/${encodeURIComponent(contractId!)}/site-contractor-drawings/${encodeURIComponent(item.ref.recordId)}/source/${encodeURIComponent(item.sourceFileVersionId)}/content`}
+              label={`${item.drawingNumber} · ${item.title}`}
+              loadingLabel={previewCopy.previewLoading}
+              previewLabel={previewCopy.previewFile}
+              unsupportedLabel={previewCopy.previewUnsupported}
+            />
             <h3 className="font-medium">
               {item.drawingNumber} · {item.title}
             </h3>

@@ -55,7 +55,7 @@ abstract class TenderBidderClarificationTestCase extends TestCase
         DB::table('tender_prequalification_attempts')->insert(['id' => $attemptId, 'tender_package_id' => self::TENDER, 'registration_id' => self::REGISTRATION, 'company_id' => self::BIDDER, 'attempt_number' => 1, 'status' => 'submitted', 'package_business_version' => 1, 'registration_business_version' => 1, 'submitted_by_customer_account_id' => self::BIDDER_ACCOUNT, 'evidence_pins' => '[]', 'submitted_at' => now(), 'command_id' => 'seed-committee-clarification-pass', 'command_fingerprint' => hash('sha256', 'seed-committee-clarification-pass'), 'created_at' => now(), 'updated_at' => now()]);
         DB::table('tender_prequalification_decisions')->insert(['id' => (string) Str::uuid(), 'attempt_id' => $attemptId, 'criteria_id' => (string) Str::uuid(), 'criteria_version' => 1, 'decision' => 'Pass', 'score' => 1, 'reason' => null, 'evaluator_customer_account_id' => self::PROCUREMENT, 'evaluated_at' => now(), 'command_id' => 'seed-committee-clarification-decision', 'command_fingerprint' => hash('sha256', 'seed-committee-clarification-decision'), 'created_at' => now(), 'updated_at' => now()]);
         DB::table('tender_sealed_bids')->insert(['id' => self::BID, 'tender_package_id' => self::TENDER, 'project_id' => self::PROJECT, 'company_id' => self::BIDDER, 'registration_id' => self::REGISTRATION, 'submitted_by_customer_account_id' => self::BIDDER_ACCOUNT, 'package_business_version' => 1, 'business_version' => 1, 'record_version' => 1, 'server_received_at' => now(), 'command_id' => 'seed-committee-clarification-bid', 'command_fingerprint' => hash('sha256', 'seed-committee-clarification-bid'), 'created_at' => now(), 'updated_at' => now()]);
-        ScopedAccessGrant::query()->create(['id' => (string) Str::uuid(), 'customer_account_id' => self::PROCUREMENT, 'company_id' => self::OWNER, 'role_id' => 'owner-procurement-manager', 'permission_ids' => ['tender.clarification.request'], 'context' => [], 'restrictions' => ['phases' => ['Tender'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['published']], 'scope_kind' => 'tender', 'scope_company_id' => self::OWNER, 'scope_project_id' => self::PROJECT, 'scope_tender_id' => self::TENDER, 'scope_contract_id' => null, 'grant_version' => 1, 'record_version' => 1, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addDay(), 'grantor_customer_account_id' => self::PROCUREMENT, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        ScopedAccessGrant::query()->create(['id' => (string) Str::uuid(), 'customer_account_id' => self::PROCUREMENT, 'company_id' => self::OWNER, 'role_id' => 'owner-procurement-manager', 'permission_ids' => ['tender.clarification.request'], 'context' => [], 'restrictions' => ['phases' => ['Tender'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['published']], 'scope_kind' => 'tender', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT, 'scope_tender_id' => self::TENDER, 'scope_contract_id' => null, 'grant_version' => 1, 'record_version' => 1, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addDay(), 'grantor_customer_account_id' => self::PROCUREMENT, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
         Passport::actingAs($this->procurement);
     }
 
@@ -74,6 +74,55 @@ abstract class TenderBidderClarificationTestCase extends TestCase
 
 final class TenderBidderClarificationTest extends TenderBidderClarificationTestCase
 {
+    public function test_committee_request_denies_if_owner_login_identity_disappears_inside_transaction(): void
+    {
+        $mappingRemoved = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved): void {
+            if ($mappingRemoved || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_account_login_identities')
+                || ! in_array($this->procurement->id, $bindings, false)) {
+                return;
+            }
+
+            $mappingRemoved = true;
+            DB::table('customer_account_login_identities')->where('customer_account_id', self::PROCUREMENT)->delete();
+        });
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/committee-clarifications', $this->payload(), ['Idempotency-Key' => 'identity-loss-committee-request-001'])
+            ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+
+        self::assertTrue($mappingRemoved, 'The test must remove the Owner login mapping during the committee command transaction.');
+        $this->assertDatabaseCount('tender_bidder_clarification_requests', 0);
+        $this->assertDatabaseCount('tender_package_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_bidder_response_denies_if_login_identity_disappears_inside_transaction(): void
+    {
+        $requestId = $this->createRequestAndActAsBidder('identity-loss-response-request-001');
+        $auditCount = DB::table('tender_package_audits')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+        $mappingRemoved = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved): void {
+            if ($mappingRemoved || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_account_login_identities')
+                || ! in_array($this->bidder->id, $bindings, false)) {
+                return;
+            }
+
+            $mappingRemoved = true;
+            DB::table('customer_account_login_identities')->where('customer_account_id', self::BIDDER_ACCOUNT)->delete();
+        });
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/committee-clarifications/'.$requestId.'/responses', $this->portalResponsePayload(), ['Idempotency-Key' => 'identity-loss-committee-response-001'])
+            ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+
+        self::assertTrue($mappingRemoved, 'The test must remove the Bidder login mapping during the response transaction.');
+        $this->assertDatabaseCount('tender_bidder_clarification_responses', 0);
+        $this->assertDatabaseCount('tender_package_audits', $auditCount);
+        $this->assertDatabaseCount('outbox_messages', $outboxCount);
+    }
+
     public function test_requires_explicit_confirmation_for_one_eligible_bidder_and_records_the_reviewed_request(): void
     {
         $this->postJson('/api/v1/tenders/'.self::TENDER.'/bids/'.self::BID.'/committee-clarifications', $this->payload(false), ['Idempotency-Key' => 'committee-clarification-unconfirmed-001'])
@@ -148,6 +197,8 @@ final class TenderBidderClarificationTest extends TenderBidderClarificationTestC
             ->assertJsonPath('data.0.request_id', $requestId)
             ->assertJsonPath('data.0.content', 'Please clarify the proposed construction sequence.')
             ->assertJsonPath('data.0.responses.0.response_text', $this->portalResponsePayload()['response_text'])
+            ->assertJsonPath('meta.correlation_id', fn ($value) => is_string($value) && Str::isUuid($value))
+            ->assertJsonPath('meta.data_as_of', fn ($value) => is_string($value) && strtotime($value) !== false)
             ->assertJsonMissingPath('data.0.correlation_token')
             ->assertJsonMissingPath('data.0.recipient');
     }
@@ -165,7 +216,9 @@ final class TenderBidderClarificationTest extends TenderBidderClarificationTestC
 
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/committee-clarifications/mine')
             ->assertOk()
-            ->assertExactJson(['data' => []]);
+            ->assertJsonPath('data', [])
+            ->assertJsonPath('meta.correlation_id', fn ($value) => is_string($value) && Str::isUuid($value))
+            ->assertJsonPath('meta.data_as_of', fn ($value) => is_string($value) && strtotime($value) !== false);
     }
 
     public function test_portal_response_replay_is_idempotent_and_key_reuse_with_changed_text_conflicts(): void
@@ -223,12 +276,12 @@ final class TenderBidderClarificationTest extends TenderBidderClarificationTestC
     }
 
     /** @return array<string,mixed> */
-    private function portalResponsePayload(): array
+    protected function portalResponsePayload(): array
     {
         return ['response_text' => 'The proposed sequence starts with temporary traffic control.'];
     }
 
-    private function createRequestAndActAsBidder(string $commandId, ?string $responseDeadline = null): string
+    protected function createRequestAndActAsBidder(string $commandId, ?string $responseDeadline = null): string
     {
         Passport::actingAs($this->procurement);
         $payload = $this->payload();

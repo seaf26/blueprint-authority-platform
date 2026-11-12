@@ -8,6 +8,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\Tender\Repositories\Contracts\TenderAddendumRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,6 +19,7 @@ final readonly class ReviseSealedTenderBid
         private CurrentCustomerAuthority $authority,
         private ScopedAccessPolicy $access,
         private TenderAddendumRepository $addenda,
+        private FileVersionRepository $files,
     ) {}
 
     /** @param array{command_id:string,expected_concurrency_version:int,business_version:int,current_bid_id:string,current_bid_version:int,package_version:int,technical_file_version_id:string,financial_envelope_id:string} $input
@@ -30,7 +32,14 @@ final readonly class ReviseSealedTenderBid
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($actor, $tenderId, $input): array {
+        return DB::transaction(function () use ($user, $actor, $tenderId, $input): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id
+                || ! in_array('Contractor', $currentActor->company->company_types, true)) {
+                return ['status' => 'denied'];
+            }
+            $actor = $currentActor;
+
             $package = DB::table('tender_packages')->where('id', $tenderId)->lockForUpdate()->first();
             if ($package === null || $package->state !== 'published' || $package->owner_company_id === $actor->company_id) {
                 return ['status' => 'inaccessible'];
@@ -85,12 +94,24 @@ final readonly class ReviseSealedTenderBid
                 return ['status' => 'addenda-unacknowledged'];
             }
 
-            $technical = DB::table('controlled_file_versions')->where('file_version_id', $input['technical_file_version_id'])
-                ->where('project_id', $package->project_id)->where('scope_company_id', $actor->company_id)->where('scope_tender_id', $tenderId)->exists();
+            $technical = $this->files->findOriginalVersionForExactTenderOwner(
+                $input['technical_file_version_id'],
+                $package->project_id,
+                $actor->company_id,
+                $tenderId,
+                'tender.bid',
+                $base->id,
+                $currentVersion + 1,
+                'sealed-bid-revision-technical',
+            ) !== null;
             // Select only envelope identity and scope; never retrieve ciphertext or decrypt financial content.
             $envelope = DB::table('tender_bid_draft_financial_envelopes')->where('id', $input['financial_envelope_id'])
                 ->where('tender_package_id', $tenderId)->where('project_id', $package->project_id)
-                ->where('company_id', $actor->company_id)->where('registration_id', $base->registration_id)->exists();
+                ->where('company_id', $actor->company_id)->where('registration_id', $base->registration_id)
+                ->where('draft_id', $base->id)
+                ->where(function ($query) use ($base): void {
+                    $query->whereNull('revision_for_bid_id')->orWhere('revision_for_bid_id', $base->id);
+                })->exists();
             if (! $technical || ! $envelope) {
                 return ['status' => 'evidence-invalid'];
             }

@@ -40,7 +40,12 @@ final readonly class ClaimSiteInspection
             return ['status' => 'inaccessible'];
         }
 
-        return DB::transaction(function () use ($account, $contractId, $inspectionId, $input): array {
+        return DB::transaction(function () use ($user, $account, $contractId, $inspectionId, $input): array {
+            $currentAccount = $this->authority->customerAccountFor($user);
+            if ($currentAccount === null || $currentAccount->id !== $account->id || $currentAccount->company_id !== $account->company_id) {
+                return ['status' => 'inaccessible'];
+            }
+
             $contract = $this->contracts->contractForSiteForUpdate($contractId);
             if (! $this->siteIsAvailable($contract)) {
                 return ['status' => 'inaccessible'];
@@ -52,21 +57,33 @@ final readonly class ClaimSiteInspection
                 'actorId' => $account->id,
             ], JSON_THROW_ON_ERROR));
 
-            $priorCommand = $this->inspections->claimForCommand($input['command_id']);
-            if ($priorCommand !== null) {
-                if (! hash_equals($priorCommand->command_fingerprint, $fingerprint)) {
-                    return ['status' => 'retry-conflict'];
-                }
-
-                return ['status' => 'replayed', 'result' => $this->result($priorCommand)];
-            }
-
             $request = $this->inspections->inspectionForUpdate($inspectionId);
             if ($request === null || $request->contract_id !== $contract->id || $request->project_id !== $contract->projectId) {
                 return ['status' => 'inaccessible'];
             }
-            if ($request->state !== 'submitted' || $this->inspections->claimForRequest($request->id) !== null) {
+
+            $priorCommand = $this->inspections->claimForCommand($input['command_id']);
+            $isReplay = $priorCommand !== null;
+            if ($priorCommand !== null) {
+                if (! hash_equals($priorCommand->command_fingerprint, $fingerprint)) {
+                    return ['status' => 'retry-conflict'];
+                }
+                $claimForRequest = $this->inspections->claimForRequest($request->id);
+                if ($priorCommand->inspection_request_id !== $request->id
+                    || $priorCommand->customer_account_id !== $currentAccount->id
+                    || $claimForRequest === null
+                    || $claimForRequest->command_id !== $priorCommand->command_id
+                    || $claimForRequest->customer_account_id !== $currentAccount->id
+                    || (int) $claimForRequest->record_version !== (int) $priorCommand->record_version
+                    || $request->state !== 'claimed') {
+                    return ['status' => 'denied'];
+                }
+            } elseif ($request->state !== 'submitted' || $this->inspections->claimForRequest($request->id) !== null) {
                 return ['status' => 'already-claimed'];
+            }
+
+            if (! SiteGradeDisputeReleaseGate::allows($request)) {
+                return ['status' => 'release-required'];
             }
 
             $handover = $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion);
@@ -87,18 +104,22 @@ final readonly class ClaimSiteInspection
                 || ! $this->contractorDrawingEvidenceIsExact($contract, $drawing)) {
                 return ['status' => 'stale-source'];
             }
-            if (! $this->authorized($account->id, $contract, $request->discipline, $request->state)) {
+            if (! $this->authorized($currentAccount->id, $contract, $request->discipline, $isReplay ? 'submitted' : $request->state)) {
                 return ['status' => 'denied'];
             }
 
             $appointmentId = $this->contracts->activeExecutionAppointmentId(
-                $account->company_id,
+                $currentAccount->company_id,
                 $contract->projectId,
                 $contract->id,
                 now(),
             );
             if ($appointmentId === null) {
                 return ['status' => 'denied'];
+            }
+
+            if ($isReplay) {
+                return ['status' => 'replayed', 'result' => $this->result($priorCommand)];
             }
 
             $at = now();

@@ -41,8 +41,13 @@ final readonly class ReadMySealedTenderBid
         $draft = $this->bids->draftForCompany($tenderId, $actor->company_id);
         $evidence = $draft === null ? [] : $this->bids->draftEvidence($draft['id']);
         $draftTeam = $draft === null ? [] : $this->bids->draftTeamMembers($draft['id']);
-        $financialEnvelope = $draft === null ? null : $this->bids->financialEnvelopeForDraft($draft['id']);
+        $financialEnvelopeId = $draft === null ? null : $this->bids->financialEnvelopeIdForDraft($draft['id']);
         $bid = $this->bids->bidForCompany($tenderId, $actor->company_id);
+        $currentBid = $bid === null ? null : $this->bids->currentBidVersion($tenderId, $actor->company_id);
+        $deadline = $this->bids->currentBidDeadlineVersion($tenderId);
+        if (($bid !== null && $currentBid === null) || $deadline === null) {
+            return ['status' => 'inaccessible'];
+        }
         $timestamp = $bid['server_received_at'] ?? null;
 
         return ['status' => 'ready', 'data' => [
@@ -51,8 +56,8 @@ final readonly class ReadMySealedTenderBid
             'package_record_version' => (int) $package['record_version'],
             'draft_id' => $draft['id'] ?? null,
             'status' => $bid !== null ? 'submitted' : ($draft['status'] ?? 'not-started'),
-            'technical_file_version_id' => $evidence['technical']['file_version_id'] ?? null,
-            'financial_envelope_id' => $financialEnvelope['id'] ?? null,
+            'technical_file_version_id' => $currentBid['technical_file_version_id'] ?? $evidence['technical']['file_version_id'] ?? null,
+            'financial_envelope_id' => $currentBid['financial_envelope_id'] ?? $financialEnvelopeId,
             'draft_team_members' => array_map(static fn (array $member): array => [
                 'member_id' => $member['id'],
                 'name' => $member['name'],
@@ -64,6 +69,13 @@ final readonly class ReadMySealedTenderBid
             'receipt' => $bid === null ? null : [
                 'record_type' => 'tender.bid', 'record_id' => $bid['id'], 'business_version' => (int) $bid['business_version'],
                 'server_received_at' => now()->parse($timestamp)->toISOString(),
+            ],
+            'revision' => $currentBid === null ? null : [
+                'current_bid_id' => $currentBid['bid_id'],
+                'current_bid_version' => $currentBid['business_version'],
+                'expected_concurrency_version' => $currentBid['record_version'],
+                'deadline_at' => now()->parse($deadline['deadline_at'])->toISOString(),
+                'deadline_version' => (int) $deadline['business_version'],
             ],
         ]];
     }

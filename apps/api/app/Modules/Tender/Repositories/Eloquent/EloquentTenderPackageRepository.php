@@ -113,6 +113,8 @@ final readonly class EloquentTenderPackageRepository implements TenderPackageRep
             'bid_bond_requirement_text' => $facts['bid_bond_requirement_text'],
             'required_evidence_kinds' => json_encode(TenderPrequalificationConfiguration::requiredEvidenceKindsFor($facts['bid_bond_required']), JSON_THROW_ON_ERROR),
             'required_evidence_formats' => json_encode($facts['required_evidence_formats'], JSON_THROW_ON_ERROR),
+            'required_evidence_expiry' => json_encode($facts['required_evidence_expiry'], JSON_THROW_ON_ERROR),
+            'resubmission_rule' => $facts['prequalification']['resubmission_rule'],
             'configured_by_customer_account_id' => $facts['actor_id'],
             'created_at' => $issuedAt,
         ]);

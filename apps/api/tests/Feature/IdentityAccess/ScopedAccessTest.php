@@ -321,6 +321,41 @@ class ScopedAccessTest extends TestCase
         $this->assertFalse($policy->allows($request));
     }
 
+    public function test_policy_fails_closed_when_project_grant_contains_other_scope_ids(): void
+    {
+        $grant = $this->app->make(ScopedAccessGrantService::class)->issue(new IssueScopedAccessGrant(
+            '30000000-0000-4000-8000-000000000092',
+            self::ACCOUNT_A,
+            'project-reader',
+            ['project.read'],
+            ScopedGrantScope::project(self::PROJECT_A),
+            Carbon::parse('2026-10-01 00:00:00+03:00'),
+            Carbon::parse('2026-12-31 23:59:00+03:00'),
+            self::ACCOUNT_A,
+            [],
+            ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'Synthetic test grant reason',
+            '192.0.2.10',
+        ));
+        $request = new ScopedAccessRequest(
+            self::ACCOUNT_A,
+            'project.read',
+            ScopedGrantScope::project(self::PROJECT_A),
+            AppointmentRequirement::None,
+            Carbon::parse(self::NOW),
+        );
+        $policy = $this->app->make(ScopedAccessPolicy::class);
+
+        $grant->scope_tender_id = self::TENDER_A;
+        $grant->save();
+        self::assertFalse($policy->allows($request));
+
+        $grant->scope_tender_id = null;
+        $grant->scope_contract_id = self::CONTRACT_A;
+        $grant->save();
+        self::assertFalse($policy->allows($request));
+    }
+
     public function test_company_scoped_grant_allows_only_its_customer_company(): void
     {
         // A policy that ignores the grant/company scope must fail this test.
@@ -569,6 +604,11 @@ final class AllowingScopedGrantMutationAuthorizer implements ScopedGrantMutation
         return $this->authorization();
     }
 
+    public function authorizeManageExistingGrant(string $actorCustomerAccountId, ScopedAccessGrant $grant): ?ScopedGrantMutationAuthorization
+    {
+        return $this->authorization();
+    }
+
     public function authorizeNarrow(NarrowScopedAccessGrant $command, ScopedAccessGrant $grant): ?ScopedGrantMutationAuthorization
     {
         return $this->authorization();
@@ -588,6 +628,7 @@ final class AllowingScopedGrantMutationAuthorizer implements ScopedGrantMutation
             'owner-administrator',
             self::now()->subYear(),
             self::now()->addYear(),
+            ['company.account.read', 'design.workspace.read', 'project.read', 'identity.grant.issue', 'contract.read', 'tender.bid.prepare'],
         );
     }
 

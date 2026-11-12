@@ -31,13 +31,14 @@ final class AmendTenderEvaluationCriteriaController extends Controller
             'criteria.*.criterion_id' => ['required', 'string', 'min:1', 'max:80', 'distinct'],
             'criteria.*.category' => ['required', 'in:technical'],
             'criteria.*.label' => ['required', 'string', 'min:1', 'max:240'],
+            'criteria.*.label_ar' => ['sometimes', 'nullable', 'string', 'min:1', 'max:240'],
             'criteria.*.weight' => ['required', 'numeric', 'min:0', 'max:100'],
             'criteria.*.minimum_score' => ['required', 'numeric'],
             'criteria.*.maximum_score' => ['required', 'numeric'],
             'criteria.*.evidence_required' => ['required', 'boolean'],
         ]);
         foreach ($input['criteria'] as $criterion) {
-            if (array_diff(array_keys($criterion), ['criterion_id', 'category', 'label', 'weight', 'minimum_score', 'maximum_score', 'evidence_required']) !== []) {
+            if (array_diff(array_keys($criterion), ['criterion_id', 'category', 'label', 'label_ar', 'weight', 'minimum_score', 'maximum_score', 'evidence_required']) !== []) {
                 return $this->error('INVALID_REQUEST', 422);
             }
         }

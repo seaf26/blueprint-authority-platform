@@ -27,7 +27,7 @@ The API tests use isolated SQLite. MySQL concurrency and migration behavior were
 ## Remaining gaps
 
 - Discipline assignment rows are currently populated only by trusted setup/data paths; there is no authorized setup or reassignment endpoint. Until BA-D01 assignment setup exists, the registration endpoint denies users without an active row.
-- Project-specific drawing-number prefix settings do not exist, so BA-D02 AC3 mismatch warnings are not implemented.
+- BA-D02 AC3 now has source implementation: project prefix is nullable/unset by default; configured mismatch is an advisory warning and does not block registration. Regression sources added, not executed; runtime, contract, and bilingual browser verification remain pending.
 - No drawing listing/detail endpoint or web screen exists.
 - No revision upload/ingestion path exists. Task 024 provides exact metadata lookup only; no provider has been activated to establish real object-version IDs/checksums or bytes.
 - No signatures, review, comment, CEO, freeze, tender, or other Design workflow command is implemented by this task.

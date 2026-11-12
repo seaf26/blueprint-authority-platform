@@ -31,7 +31,7 @@ final class SubmitTenderClarificationController extends Controller
         return match ($outcome['status']) {
             'submitted' => response()->json(['data' => $outcome['record']], 201),
             'replayed' => response()->json(['data' => $outcome['record']]),
-            'retry-conflict' => $this->error('COMMAND_ID_REUSED', 'The idempotency key was already used with different input.', 409),
+            'retry-conflict' => $this->error('COMMAND_ID_REUSED', 'The idempotency key conflicts with the stored clarification result or its source history.', 409),
             'window-closed' => $this->error('CLARIFICATION_WINDOW_CLOSED', 'The Tender clarification window is not open.', 422),
             'denied' => $this->error('FORBIDDEN', 'Current Tender clarification authority is required.', 403),
             'inaccessible' => $this->error('TENDER_NOT_FOUND', 'Tender not found.', 404),

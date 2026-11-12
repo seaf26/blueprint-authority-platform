@@ -14,6 +14,9 @@ interface SiteContractSourceReader
 
     public function contractForSiteForUpdate(string $contractId): ?SiteContractSnapshot;
 
+    /** @return list<SiteContractSnapshot> Current Site-active Contracts in one exact Project. */
+    public function activeSiteContractsForProject(string $projectId): array;
+
     public function workItemForSite(string $contractId, string $workItemId, int $contractBusinessVersion): ?ContractWorkItemSnapshot;
 
     public function workItemForSiteForUpdate(string $contractId, string $workItemId, int $contractBusinessVersion): ?ContractWorkItemSnapshot;
@@ -27,4 +30,7 @@ interface SiteContractSourceReader
     public function completedCurrentHandoverForSite(string $contractId, int $contractBusinessVersion): ?CompletedSiteHandoverSnapshot;
 
     public function activeExecutionAppointmentId(string $companyId, string $projectId, string $contractId, Carbon $at): ?string;
+
+    /** @return list<string> Companies with a current Execution appointment for this Site Contract. */
+    public function activeExecutionAppointmentCompanyIdsForSite(string $projectId, string $contractId, Carbon $at): array;
 }

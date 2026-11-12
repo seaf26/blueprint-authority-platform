@@ -21,6 +21,14 @@ const json = (path) => JSON.parse(readFileSync(path, "utf8"));
 const ref = (item) => `${item?.recordType}:${item?.recordId}:${item?.businessVersion}`;
 const equal = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 const evidenceEqual = (left, right) => equal(left, right);
+const canonicalJson = (value) => {
+  if (Array.isArray(value)) return value.map(canonicalJson);
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalJson(value[key])]));
+  }
+  return value;
+};
+const sameOpenApiValue = (left, right) => JSON.stringify(canonicalJson(left)) === JSON.stringify(canonicalJson(right));
 
 function connectedTenderSource(design, tender) {
   const joined = structuredClone(tender);
@@ -58,6 +66,7 @@ export function compareOpenApiDocuments(documents) {
   if (aggregate) {
     const methods = ["get", "post", "put", "patch", "delete"];
     const aggregateOps = new Map();
+    const phaseOps = new Set();
     for (const [path, item] of Object.entries(aggregate.paths || {})) for (const method of methods) {
       const operation = item[method];
       if (!operation) continue;
@@ -78,15 +87,27 @@ export function compareOpenApiDocuments(documents) {
         if (!operation) continue;
         const aggregatePath = file === "openapi/phases/site.yaml" ? `/api/v1${path}` : path;
         const key = `${method.toUpperCase()} ${aggregatePath}`;
+        phaseOps.add(key);
         const joined = aggregateOps.get(key);
         if (!joined) errors.push(`integration/openapi: aggregate missing ${key} from ${file}`);
-        else if (joined.operationId !== operation.operationId || JSON.stringify(joined.requestBody || null) !== JSON.stringify(operation.requestBody || null) || JSON.stringify(joined.responses || {}) !== JSON.stringify(operation.responses || {})) errors.push(`integration/openapi: aggregate operation differs ${key} from ${file}`);
+        else if (joined.operationId !== operation.operationId || !sameOpenApiValue(joined.requestBody || null, operation.requestBody || null) || !sameOpenApiValue(joined.responses || {}, operation.responses || {})) errors.push(`integration/openapi: aggregate operation differs ${key} from ${file}`);
       }
     }
-    // Two operations previously counted among aggregate-only routes now live in
-    // access-delegation.yaml; current-account password changes are aggregate-only.
-    const aggregateOnlyAllowance = 6 + Number(aggregateOps.has("POST /api/v1/me/password"));
-    const expectedCount = [...documents.entries()].filter(([file]) => file !== openApiFiles[0]).reduce((count, [, document]) => count + Object.values(document.paths || {}).reduce((n, item) => n + methods.filter((method) => item[method]).length, 0), aggregateOnlyAllowance);
+    const aggregateOnlyOperations = new Set([
+      "GET /api/v1/health",
+      "GET /api/v1/me",
+      "POST /api/v1/me/password",
+      "GET /api/v1/billing/subscription",
+      "POST /api/v1/billing/subscription/paymob/callback",
+      "GET /api/v1/projects",
+      "POST /api/v1/projects",
+      "GET /api/v1/projects/{projectId}",
+      "PUT /api/v1/projects/{projectId}/settings/regional",
+      "GET /api/v1/projects/{projectId}/evidence/{fileVersionId}/content",
+    ]);
+    for (const key of aggregateOnlyOperations) if (!aggregateOps.has(key)) errors.push(`integration/openapi: expected aggregate-only operation is missing ${key}`);
+    for (const key of aggregateOps.keys()) if (!phaseOps.has(key) && !aggregateOnlyOperations.has(key)) errors.push(`integration/openapi: unexpected aggregate-only operation ${key}`);
+    const expectedCount = phaseOps.size + aggregateOnlyOperations.size;
     if (aggregateOps.size !== expectedCount) errors.push(`integration/openapi: expected ${expectedCount} aggregate operations, found ${aggregateOps.size}`);
     const exposed = JSON.stringify([...aggregateOps.values()]);
     for (const forbidden of ['"objectVersionId":', '"checksumSha256":', '"objectKey":', '"bucket":', '"eventV2":']) if (exposed.includes(forbidden)) errors.push(`integration/openapi: public operation exposes ${forbidden}`);

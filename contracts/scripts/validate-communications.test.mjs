@@ -34,6 +34,21 @@ test("Site owns system deadline events and their exact source chronology", () =>
   assert.ok(errorsFor((f) => { f.events[2].occurredAt = "2026-10-23T14:01:00+03:00"; }).some((error) => error.includes("breach")));
 });
 
+test("runtime deadline events causally reference the exact Site inspection without a fixture identifier", () => {
+  const candidate = fixture();
+  const overdue = candidate.events.find((event) => event.eventType === "site.inspection.overdue.detected");
+  const breach = candidate.events.find((event) => event.eventType === "site.inspection.consultant-breach.recorded");
+  overdue.causation = { kind: "deadline-evaluation", sourceRef: structuredClone(overdue.payload.irRef) };
+  breach.causation = { kind: "breach-recording", sourceRef: structuredClone(breach.payload.irRef) };
+
+  assert.deepEqual(validateCommunications({ overrideFixture: candidate }), []);
+  overdue.causation.sourceRef.recordId = "30000000-0000-0000-0000-000000000099";
+  assert.ok(validateCommunications({ overrideFixture: candidate }).some((error) => error.includes("source/overdue")));
+  overdue.causation.sourceRef = structuredClone(overdue.payload.irRef);
+  breach.causation.sourceRef.recordId = "30000000-0000-0000-0000-000000000099";
+  assert.ok(validateCommunications({ overrideFixture: candidate }).some((error) => error.includes("source/breach")));
+});
+
 test("actual Site producer mutations of ID, version and timing remain Site-valid but break Communications bindings", () => {
   for (const mutateSource of [
     (source) => { source.facts.inspectionClocks.find((clock) => clock.status === "overdue").checkedAt = "2026-10-23T11:00:00+03:00"; },

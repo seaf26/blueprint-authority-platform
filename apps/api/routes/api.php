@@ -3,22 +3,45 @@
 use App\Modules\CompanySubscriptions\Http\Controllers\PaymobSubscriptionCallbackController;
 use App\Modules\CompanySubscriptions\Http\Controllers\ReadCompanySubscriptionController;
 use App\Modules\CompanySubscriptions\Http\Middleware\RequireCompanyMutationEntitlement;
+use App\Modules\ControlledEvidence\Http\Controllers\StreamScopedEvidenceFileVersionController;
+use App\Modules\Contracts\Http\Controllers\ConfigureDraftContractSiteInspectionSlaController;
+use App\Modules\Contracts\Http\Controllers\ContractCompletionController;
 use App\Modules\Contracts\Http\Controllers\CreateContractSiteHandoverController;
+use App\Modules\Contracts\Http\Controllers\DownloadContractSiteHandoverAttachmentController;
+use App\Modules\Contracts\Http\Controllers\DownloadContractProgrammeSourceController;
 use App\Modules\Contracts\Http\Controllers\ListEligibleContractSiteHandoverSignersController;
 use App\Modules\Contracts\Http\Controllers\ListScopedContractsController;
+use App\Modules\Contracts\Http\Controllers\ListScopedFieldDocumentHistoryController;
 use App\Modules\Contracts\Http\Controllers\ListScopedFieldDocumentsController;
 use App\Modules\Contracts\Http\Controllers\ReadContractSiteHandoverController;
+use App\Modules\Contracts\Http\Controllers\ReadContractProgrammeController;
+use App\Modules\Contracts\Http\Controllers\ReadDraftContractSiteInspectionSlaConfigurationController;
 use App\Modules\Contracts\Http\Controllers\ReadScopedContractController;
+use App\Modules\Contracts\Http\Controllers\ReviewContractProgrammeController;
 use App\Modules\Contracts\Http\Controllers\ReviseContractSiteHandoverController;
 use App\Modules\Contracts\Http\Controllers\SignContractSiteHandoverController;
+use App\Modules\Contracts\Http\Controllers\SaveContractProgrammeDraftController;
+use App\Modules\Contracts\Http\Controllers\SubmitContractProgrammeController;
+use App\Modules\Contracts\Http\Controllers\SubmitContractWeeklyProgressController;
 use App\Modules\Contracts\Http\Controllers\UploadContractSiteHandoverAttachmentController;
+use App\Modules\Contracts\Http\Controllers\UploadContractProgrammeSourceController;
 use App\Modules\Design\Http\Controllers\AssignDesignDisciplineLeadController;
 use App\Modules\Design\Http\Controllers\AttachDesignRevisionEvidenceController;
 use App\Modules\Design\Http\Controllers\CloseDesignCommentController;
 use App\Modules\Design\Http\Controllers\CreateDesignTransmittalController;
+use App\Modules\Design\Http\Controllers\ConfigureDesignProjectTransmittalReviewSlaController;
 use App\Modules\Design\Http\Controllers\DecideDesignRevisionAsCeoController;
 use App\Modules\Design\Http\Controllers\DesignDisciplineCatalogController;
 use App\Modules\Design\Http\Controllers\DesignProjectDisciplineRegisterController;
+use App\Modules\Design\Http\Controllers\ReadDesignProjectConceptGateController;
+use App\Modules\Design\Http\Controllers\ConfigureDesignProjectConceptGateController;
+use App\Modules\Design\Http\Controllers\DesignConceptHistoryController;
+use App\Modules\Design\Http\Controllers\SubmitDesignConceptController;
+use App\Modules\Design\Http\Controllers\SubmitDesignDrawingController;
+use App\Modules\Design\Http\Controllers\RecordDesignConceptDecisionController;
+use App\Modules\Design\Http\Controllers\DownloadDesignConceptFileController;
+use App\Modules\Design\Http\Controllers\ReadDesignProjectDrawingPrefixController;
+use App\Modules\Design\Http\Controllers\ConfigureDesignProjectDrawingPrefixController;
 use App\Modules\Design\Http\Controllers\DesignTenderReadinessController;
 use App\Modules\Design\Http\Controllers\DesignTransmittalReceiptInboxController;
 use App\Modules\Design\Http\Controllers\DesignTransmittalReviewQueueController;
@@ -27,6 +50,8 @@ use App\Modules\Design\Http\Controllers\FreezeDesignDisciplineController;
 use App\Modules\Design\Http\Controllers\IssueDesignTransmittalController;
 use App\Modules\Design\Http\Controllers\ListDesignDependenciesController;
 use App\Modules\Design\Http\Controllers\ListDesignDrawingRevisionsController;
+use App\Modules\Design\Http\Controllers\DownloadDesignDrawingRevisionEvidenceController;
+use App\Modules\Design\Http\Controllers\DownloadAssignedDesignTransmittalFileController;
 use App\Modules\Design\Http\Controllers\ListEligibleDesignReviewersController;
 use App\Modules\Design\Http\Controllers\ListProjectDesignCommentsController;
 use App\Modules\Design\Http\Controllers\ListProjectDesignDrawingsController;
@@ -47,23 +72,70 @@ use App\Modules\IdentityAccess\Http\Controllers\BffAuthorizationTransactionContr
 use App\Modules\IdentityAccess\Http\Controllers\BffSessionController;
 use App\Modules\IdentityAccess\Http\Controllers\ChangeCurrentUserPasswordController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentCustomerController;
+use App\Modules\IdentityAccess\Http\Controllers\IssueScopedAccessGrantController;
+use App\Modules\IdentityAccess\Http\Controllers\NarrowScopedAccessGrantController;
+use App\Modules\IdentityAccess\Http\Controllers\ReadCurrentScopedAccessGrantsController;
+use App\Modules\IdentityAccess\Http\Controllers\ReadManageableScopedAccessGrantsController;
+use App\Modules\IdentityAccess\Http\Controllers\RevokeScopedAccessGrantController;
 use App\Modules\IdentityAccess\Http\Controllers\CurrentPassportSessionController;
 use App\Modules\IdentityAccess\Http\Controllers\IssuePlatformTenderSetupAuthorityController;
 use App\Modules\IdentityAccess\Http\Controllers\PermittedProjectController;
 use App\Modules\IdentityAccess\Http\Controllers\PermittedProjectListController;
 use App\Modules\IdentityAccess\Http\Controllers\RevokePlatformTenderSetupAuthorityController;
 use App\Modules\IdentityAccess\Http\Middleware\RequireBffSharedSecret;
+use App\Modules\Payments\Http\Controllers\ApproveIpcOwnerInstructionController;
 use App\Modules\Payments\Http\Controllers\CertifyIpcByResidentEngineerController;
 use App\Modules\Payments\Http\Controllers\CertifyIpcQuantityController;
+use App\Modules\Payments\Http\Controllers\ReturnIpcToQuantitySurveyorController;
+use App\Modules\Payments\Http\Controllers\DownloadReQsDecisionEvidenceController;
+use App\Modules\Payments\Http\Controllers\DownloadIpcQuantityDisputeEvidenceController;
+use App\Modules\Payments\Http\Controllers\DownloadQsClaimSourceEvidenceController;
+use App\Modules\Payments\Http\Controllers\DownloadContractorIpcDisputeOptionEvidenceController;
+use App\Modules\Payments\Http\Controllers\DownloadIpcPaymentEvidenceController;
+use App\Modules\Payments\Http\Controllers\RecordIpcQuantityDisputeController;
+use App\Modules\Payments\Http\Controllers\UploadIpcQuantityDecisionEvidenceController;
 use App\Modules\Payments\Http\Controllers\ListPendingQsIpcClaimsController;
 use App\Modules\Payments\Http\Controllers\ListPendingReIpcClaimsController;
+use App\Modules\Payments\Http\Controllers\ListPendingOwnerIpcClaimsController;
+use App\Modules\Payments\Http\Controllers\ListPendingOwnerIpcDisputesController;
+use App\Modules\Payments\Http\Controllers\ListOwnerIpcDisputeHistoryController;
+use App\Modules\Payments\Http\Controllers\RecordOwnerIpcDisputeController;
+use App\Modules\Payments\Http\Controllers\RecordOwnerIpcDisputeReReviewController;
+use App\Modules\Payments\Http\Controllers\ListOwnerIpcQuantityDisputesController;
+use App\Modules\Payments\Http\Controllers\ListActorIpcQuantityDisputesController;
+use App\Modules\Payments\Http\Controllers\ListIpcPaymentStatusHistoryController;
+use App\Modules\Payments\Http\Controllers\ReadIpcPaymentPositionController;
+use App\Modules\Payments\Http\Controllers\RecordIpcPaymentInstallmentController;
+use App\Modules\Payments\Http\Controllers\UploadIpcPaymentEvidenceController;
+use App\Modules\Payments\Http\Controllers\ConfirmIpcPaymentReceiptController;
+use App\Modules\Payments\Http\Controllers\CreateVariationOrderController;
+use App\Modules\Payments\Http\Controllers\DecideVariationOrderController;
+use App\Modules\Payments\Http\Controllers\ReadContractorIpcClaimHistoryController;
+use App\Modules\Payments\Http\Controllers\ListIpcReCertificationHistoryController;
+use App\Modules\Payments\Http\Controllers\ListIpcQsDecisionHistoryController;
+use App\Modules\Payments\Http\Controllers\ListVariationOrdersController;
 use App\Modules\Payments\Http\Controllers\ReadIpcClaimOptionsController;
 use App\Modules\Payments\Http\Controllers\SubmitIpcClaimController;
+use App\Modules\Payments\Http\Controllers\ReadIpcClaimDraftsController;
+use App\Modules\Payments\Http\Controllers\ReviseVariationOrderController;
+use App\Modules\Payments\Http\Controllers\SaveIpcClaimDraftController;
+use App\Modules\Payments\Http\Controllers\DiscardIpcClaimDraftController;
+use App\Modules\Penalties\Http\Controllers\ListConsultantSlaPenaltyCandidatesController;
+use App\Modules\Penalties\Http\Controllers\DownloadIssuedPenaltyRulesSourceController;
+use App\Modules\Penalties\Http\Controllers\ListNcrResponseDeadlineCandidatesController;
+use App\Modules\Penalties\Http\Controllers\ListShopDrawingRejectionCandidatesController;
+use App\Modules\Penalties\Http\Controllers\ListMilestoneDateVarianceSourcesController;
+use App\Modules\Projects\Http\Controllers\DownloadProjectDocumentVersionController;
+use App\Modules\Projects\Http\Controllers\CreateProjectController;
 use App\Modules\Projects\Http\Controllers\ProjectDocumentRegisterController;
+use App\Modules\Projects\Http\Controllers\SetProjectUiLocaleController;
+use App\Modules\Projects\Http\Controllers\SetProjectRegionalSettingsController;
 use App\Modules\Site\Http\Controllers\AnswerSiteRfiController;
 use App\Modules\Site\Http\Controllers\ApproveSiteContractorDrawingController;
 use App\Modules\Site\Http\Controllers\AssignSiteRfiController;
 use App\Modules\Site\Http\Controllers\ClaimSiteInspectionController;
+use App\Modules\Site\Http\Controllers\ChangeManualSiteNcrDeadlineController;
+use App\Modules\Site\Http\Controllers\ReassignSiteInspectionController;
 use App\Modules\Site\Http\Controllers\CompleteSiteMeetingActionController;
 use App\Modules\Site\Http\Controllers\DownloadDailyProgressReportPhotoController;
 use App\Modules\Site\Http\Controllers\DownloadGradeCCorrectionEvidenceController;
@@ -73,13 +145,19 @@ use App\Modules\Site\Http\Controllers\DownloadSiteInspectionEvidenceController;
 use App\Modules\Site\Http\Controllers\DownloadSiteMeetingActionEvidenceController;
 use App\Modules\Site\Http\Controllers\DownloadSiteRfiAttachmentController;
 use App\Modules\Site\Http\Controllers\DownloadSiteTeamMemberCvController;
+use App\Modules\Site\Http\Controllers\DownloadSiteContractorDrawingEvidenceController;
+use App\Modules\Site\Http\Controllers\DownloadSiteContractorDrawingDisputeEvidenceController;
+use App\Modules\Site\Http\Controllers\DownloadSiteContractorDrawingSubmissionController;
+use App\Modules\Site\Http\Controllers\DownloadCurrentSiteFieldDrawingController;
 use App\Modules\Site\Http\Controllers\IssueSiteMeetingFollowUpController;
 use App\Modules\Site\Http\Controllers\IssueSiteMeetingMinutesController;
+use App\Modules\Site\Http\Controllers\ListConsultantSiteSlaBreachesController;
 use App\Modules\Site\Http\Controllers\ListMySiteInspectionRequestsController;
 use App\Modules\Site\Http\Controllers\ListScopedDailyProgressReportsController;
 use App\Modules\Site\Http\Controllers\ListScopedSiteMeetingMinutesController;
 use App\Modules\Site\Http\Controllers\ListScopedSiteNcrsController;
 use App\Modules\Site\Http\Controllers\ListSiteContractorDrawingHistoryController;
+use App\Modules\Site\Http\Controllers\ListSiteContractorDrawingEscalationsController;
 use App\Modules\Site\Http\Controllers\ListSiteContractorDrawingOptionsController;
 use App\Modules\Site\Http\Controllers\ListSiteContractorDrawingReviewQueueController;
 use App\Modules\Site\Http\Controllers\ListSiteGradeDisputeReceiptsController;
@@ -97,10 +175,16 @@ use App\Modules\Site\Http\Controllers\RaiseManualSiteNcrController;
 use App\Modules\Site\Http\Controllers\ReadScopedDailyProgressReportController;
 use App\Modules\Site\Http\Controllers\ReadScopedSiteContractorDrawingController;
 use App\Modules\Site\Http\Controllers\ReadScopedSiteInspectionController;
+use App\Modules\Site\Http\Controllers\ReadSiteInspectionCoordinationController;
+use App\Modules\Site\Http\Controllers\ReadProjectSiteQualityDashboardController;
+use App\Modules\Site\Http\Controllers\ConfigureProjectSiteQualityAlertRuleController;
+use App\Modules\Site\Http\Controllers\RecordSiteInspectionCoordinationController;
 use App\Modules\Site\Http\Controllers\ReadScopedSiteMeetingMinutesController;
 use App\Modules\Site\Http\Controllers\ReadScopedSiteRfiController;
 use App\Modules\Site\Http\Controllers\ReadSiteGradeDisputeContextController;
+use App\Modules\Site\Http\Controllers\ReadSiteGradeDisputeHistoryController;
 use App\Modules\Site\Http\Controllers\RecordGradeCCorrectionController;
+use App\Modules\Site\Http\Controllers\RecordSiteGradeDisputeActionController;
 use App\Modules\Site\Http\Controllers\RecordSiteTeamMemberCommencementController;
 use App\Modules\Site\Http\Controllers\RequestSiteTeamMemberChangeController;
 use App\Modules\Site\Http\Controllers\RespondToGradeDSiteNcrController;
@@ -114,6 +198,7 @@ use App\Modules\Site\Http\Controllers\StreamSiteNotificationsController;
 use App\Modules\Site\Http\Controllers\SubmitDailyProgressReportController;
 use App\Modules\Site\Http\Controllers\SubmitSiteContractorDrawingController;
 use App\Modules\Site\Http\Controllers\SubmitSiteGradeDisputeController;
+use App\Modules\Site\Http\Controllers\SubmitSiteContractorDrawingDisputeController;
 use App\Modules\Site\Http\Controllers\SubmitSiteInspectionController;
 use App\Modules\Site\Http\Controllers\SubmitSiteRfiController;
 use App\Modules\Site\Http\Controllers\SubmitSiteRfiReinspectionController;
@@ -128,7 +213,9 @@ use App\Modules\Site\Http\Controllers\UploadSiteMeetingActionEvidenceController;
 use App\Modules\Site\Http\Controllers\UploadSiteNcrEvidenceController;
 use App\Modules\Site\Http\Controllers\UploadSiteRfiAnswerAttachmentController;
 use App\Modules\Site\Http\Controllers\UploadSiteRfiQuestionAttachmentController;
+use App\Modules\Site\Http\Controllers\UploadSiteSystemOutageEvidenceController;
 use App\Modules\Site\Http\Controllers\UploadSiteTeamMemberCvController;
+use App\Modules\Site\Http\Controllers\VerifySiteSystemOutageController;
 use App\Modules\Tender\Http\Controllers\AcknowledgeTenderAddendumController;
 use App\Modules\Tender\Http\Controllers\ActivateTenderCriteriaVersionController;
 use App\Modules\Tender\Http\Controllers\AmendTenderEvaluationCriteriaController;
@@ -138,11 +225,10 @@ use App\Modules\Tender\Http\Controllers\ConfigureTenderEvaluationController;
 use App\Modules\Tender\Http\Controllers\ConfigureTenderOpeningController;
 use App\Modules\Tender\Http\Controllers\CreateTenderCommitteeClarificationRequestController;
 use App\Modules\Tender\Http\Controllers\CreateTenderCriteriaVersionController;
-use App\Modules\Tender\Http\Controllers\CreateTenderTechnicalRecommendationController;
 use App\Modules\Tender\Http\Controllers\CreateTenderWorkFieldController;
-use App\Modules\Tender\Http\Controllers\DecideTenderTechnicalRecommendationController;
 use App\Modules\Tender\Http\Controllers\DownloadIssuedTenderDocumentController;
 use App\Modules\Tender\Http\Controllers\DownloadTenderBidTeamCvController;
+use App\Modules\Tender\Http\Controllers\DownloadOwnTenderBidDraftEvidenceController;
 use App\Modules\Tender\Http\Controllers\DownloadTenderPrequalificationEvidenceController;
 use App\Modules\Tender\Http\Controllers\DownloadTenderTechnicalBidDocumentController;
 use App\Modules\Tender\Http\Controllers\EvaluateTenderPrequalificationController;
@@ -150,6 +236,7 @@ use App\Modules\Tender\Http\Controllers\ExtendTenderDeadlineController;
 use App\Modules\Tender\Http\Controllers\ListActiveTenderWorkFieldsController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderEvaluationsController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderOpeningsController;
+use App\Modules\Tender\Http\Middleware\PrivateOpeningResponseHeaders;
 use App\Modules\Tender\Http\Controllers\ListMyTenderRegistrationsController;
 use App\Modules\Tender\Http\Controllers\ListMyTenderTechnicalReviewsController;
 use App\Modules\Tender\Http\Controllers\ListTenderClarificationsController;
@@ -165,10 +252,11 @@ use App\Modules\Tender\Http\Controllers\ReadTenderClarificationController;
 use App\Modules\Tender\Http\Controllers\ReadTenderCommitteeClarificationHistoryController;
 use App\Modules\Tender\Http\Controllers\ReadTenderEvaluationQueueController;
 use App\Modules\Tender\Http\Controllers\ReadTenderOpeningWorkspaceController;
+use App\Modules\Tender\Http\Controllers\ReadTenderStatusController;
 use App\Modules\Tender\Http\Controllers\ReadTenderPrequalificationController;
 use App\Modules\Tender\Http\Controllers\ReadTenderSetupCriteriaVersionsController;
 use App\Modules\Tender\Http\Controllers\ReadTenderTechnicalAssessmentWorkspaceController;
-use App\Modules\Tender\Http\Controllers\ReadTenderTechnicalRecommendationController;
+use App\Modules\Tender\Http\Controllers\ReadTenderEvaluationConfigurationWorkspaceController;
 use App\Modules\Tender\Http\Controllers\RecordTenderTechnicalAssessmentController;
 use App\Modules\Tender\Http\Controllers\RegisterTenderInterestController;
 use App\Modules\Tender\Http\Controllers\ReviseSealedTenderBidController;
@@ -187,6 +275,15 @@ Route::prefix('v1')->group(function (): void {
         ->name('company-subscriptions.paymob.callback');
 
     Route::middleware('auth:api')->group(function (): void {
+        Route::get('access-grants', ReadManageableScopedAccessGrantsController::class)
+            ->name('identity-access.scoped-access-grants.list-managed');
+        Route::post('access-grants', IssueScopedAccessGrantController::class)
+            ->name('identity-access.scoped-access-grants.issue');
+        Route::patch('access-grants/{grantId}:narrow', NarrowScopedAccessGrantController::class)
+            ->whereUuid('grantId')->name('identity-access.scoped-access-grants.narrow');
+        Route::post('access-grants/{grantId}:revoke', RevokeScopedAccessGrantController::class)
+            ->whereUuid('grantId')->name('identity-access.scoped-access-grants.revoke');
+        Route::post('projects', CreateProjectController::class)->name('projects.create');
         Route::post('platform/tender-setup-authorities', IssuePlatformTenderSetupAuthorityController::class)
             ->name('identity-access.platform-tender-setup-authorities.issue');
         Route::post('platform/tender-setup-authorities/{grantId}:revoke', RevokePlatformTenderSetupAuthorityController::class)
@@ -194,30 +291,133 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}/payment-ipc-claim-options', ReadIpcClaimOptionsController::class)
             ->whereUuid('contractId')
             ->name('payments.ipc-claims.options');
+        Route::get('contracts/{contractId}/payment-ipc-claim-drafts', ReadIpcClaimDraftsController::class)
+            ->whereUuid('contractId')->name('payments.ipc-claim-drafts.list');
+        Route::put('contracts/{contractId}/payment-ipc-claim-drafts/{workItemId}', SaveIpcClaimDraftController::class)
+            ->whereUuid('contractId')->whereUuid('workItemId')->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('payments.ipc-claim-drafts.save');
+        Route::post('contracts/{contractId}/payment-ipc-claim-drafts/{workItemId}/commands:discard', DiscardIpcClaimDraftController::class)
+            ->whereUuid('contractId')->whereUuid('workItemId')->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('payments.ipc-claim-drafts.discard');
         Route::post('contracts/{contractId}/payment-ipc-claims', SubmitIpcClaimController::class)
             ->whereUuid('contractId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
             ->name('payments.ipc-claims.submit');
+        Route::get('contracts/{contractId}/variation-orders', ListVariationOrdersController::class)
+            ->whereUuid('contractId')->name('payments.variation-orders.index');
+        Route::post('contracts/{contractId}/variation-orders', CreateVariationOrderController::class)
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.variation-orders.create');
+        Route::post('contracts/{contractId}/variation-orders/{variationOrderId}/commands:revise', ReviseVariationOrderController::class)
+            ->whereUuid('contractId')->whereUuid('variationOrderId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.variation-orders.revise');
+        Route::post('contracts/{contractId}/variation-orders/{variationOrderId}/commands:{decisionRole}', DecideVariationOrderController::class)
+            ->whereUuid('contractId')->whereUuid('variationOrderId')->whereIn('decisionRole', ['re-scope', 'owner-value'])
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('payments.variation-orders.decide');
+        Route::get('contracts/{contractId}/payment-ipc-claims/contractor-history', ReadContractorIpcClaimHistoryController::class)
+            ->whereUuid('contractId')
+            ->name('payments.ipc-claims.contractor-history');
         Route::post('contracts/{contractId}/payment-ipc-claims/{claimId}/commands:qs-certify', CertifyIpcQuantityController::class)
             ->whereUuid('contractId')
             ->whereUuid('claimId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
             ->name('payments.ipc-claims.qs-certify');
+        Route::post('contracts/{contractId}/payment-ipc-quantity-disputes', [RecordIpcQuantityDisputeController::class, 'submit'])
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.ipc-quantity-disputes.submit');
+        Route::get('contracts/{contractId}/payment-ipc-quantity-disputes', ListOwnerIpcQuantityDisputesController::class)
+            ->whereUuid('contractId')->name('payments.ipc-quantity-disputes.owner-queue');
+        Route::get('contracts/{contractId}/payment-ipc-quantity-disputes/{audience}-queue', ListActorIpcQuantityDisputesController::class)
+            ->whereUuid('contractId')->whereIn('audience', ['contractor', 're'])->name('payments.ipc-quantity-disputes.actor-queue');
+        Route::get('contracts/{contractId}/payment-ipc-quantity-disputes/{audience}/{disputeId}/evidence/{source}/{fileVersionId}', DownloadIpcQuantityDisputeEvidenceController::class)
+            ->whereUuid('contractId')->whereIn('audience', ['re', 'owner'])->whereUuid('disputeId')->whereIn('source', ['contractor', 'qs', 're'])->whereUuid('fileVersionId')
+            ->name('payments.ipc-quantity-disputes.evidence.download');
+        Route::get('contracts/{contractId}/payment-ipc-quantity-disputes/contractor-options/{claimId}/lines/{lineId}/evidence/{source}/{fileVersionId}', DownloadContractorIpcDisputeOptionEvidenceController::class)
+            ->whereUuid('contractId')->whereUuid('claimId')->whereUuid('lineId')->whereIn('source', ['contractor', 'qs'])->whereUuid('fileVersionId')
+            ->name('payments.ipc-quantity-disputes.contractor-option-evidence.download');
+        Route::post('contracts/{contractId}/payment-ipc-quantity-disputes/{disputeId}/re-review', [RecordIpcQuantityDisputeController::class, 'review'])
+            ->whereUuid('contractId')->whereUuid('disputeId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.ipc-quantity-disputes.re-review');
+        Route::post('contracts/{contractId}/payment-ipc-quantity-disputes/{disputeId}/escalate', [RecordIpcQuantityDisputeController::class, 'escalate'])
+            ->whereUuid('contractId')->whereUuid('disputeId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.ipc-quantity-disputes.escalate');
+        Route::post('contracts/{contractId}/payment-ipc-quantity-disputes/{disputeId}/resolve', [RecordIpcQuantityDisputeController::class, 'resolve'])
+            ->whereUuid('contractId')->whereUuid('disputeId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.ipc-quantity-disputes.resolve');
+        Route::post('contracts/{contractId}/payment-ipc-claims/{claimId}/lines/{lineId}/qs-evidence', [UploadIpcQuantityDecisionEvidenceController::class, 'qs'])
+            ->whereUuid('contractId')->whereUuid('claimId')->whereUuid('lineId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.ipc-claims.qs-evidence.upload');
+        Route::post('contracts/{contractId}/payment-ipc-quantity-disputes/{disputeId}/re-evidence', [UploadIpcQuantityDecisionEvidenceController::class, 're'])
+            ->whereUuid('contractId')->whereUuid('disputeId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.ipc-quantity-disputes.re-evidence.upload');
         Route::get('contracts/{contractId}/payment-ipc-claims/qs-queue', ListPendingQsIpcClaimsController::class)
             ->whereUuid('contractId')
             ->name('payments.ipc-claims.qs-queue');
+        Route::get('contracts/{contractId}/payment-ipc-claims/qs-history', ListIpcQsDecisionHistoryController::class)
+            ->whereUuid('contractId')
+            ->name('payments.ipc-claims.qs-history');
         Route::post('contracts/{contractId}/payment-ipc-claims/{claimId}/commands:re-certify', CertifyIpcByResidentEngineerController::class)
             ->whereUuid('contractId')
             ->whereUuid('claimId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
             ->name('payments.ipc-claims.re-certify');
+        Route::post('contracts/{contractId}/payment-ipc-claims/{claimId}/commands:return-to-qs', ReturnIpcToQuantitySurveyorController::class)
+            ->whereUuid('contractId')->whereUuid('claimId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('payments.ipc-claims.return-to-qs');
+        Route::post('ipc-versions/{ipcVersionId}/commands/owner-approve', ApproveIpcOwnerInstructionController::class)
+            ->whereUuid('ipcVersionId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('payments.ipc.owner-approve');
         Route::get('contracts/{contractId}/payment-ipc-claims/re-queue', ListPendingReIpcClaimsController::class)
             ->whereUuid('contractId')
             ->name('payments.ipc-claims.re-queue');
+        Route::get('contracts/{contractId}/payment-ipc-claims/{claimId}/lines/{lineId}/evidence/{fileVersionId}', DownloadReQsDecisionEvidenceController::class)
+            ->whereUuid('contractId')->whereUuid('claimId')->whereUuid('lineId')->whereUuid('fileVersionId')
+            ->name('payments.ipc-claims.qs-evidence.download');
+        Route::get('contracts/{contractId}/payment-ipc-claims/qs-queue/{claimId}/lines/{lineId}/source-evidence/{fileVersionId}', DownloadQsClaimSourceEvidenceController::class)
+            ->whereUuid('contractId')->whereUuid('claimId')->whereUuid('lineId')->whereUuid('fileVersionId')
+            ->name('payments.ipc-claims.contractor-source-evidence.download');
+        Route::get('contracts/{contractId}/payment-ipc-claims/owner-queue/{claimId}/lines/{lineId}/evidence/{fileVersionId}', [DownloadReQsDecisionEvidenceController::class, 'owner'])
+            ->whereUuid('contractId')->whereUuid('claimId')->whereUuid('lineId')->whereUuid('fileVersionId')
+            ->name('payments.ipc-claims.owner-qs-evidence.download');
+        Route::get('contracts/{contractId}/payment-ipc-claims/owner-queue', ListPendingOwnerIpcClaimsController::class)
+            ->whereUuid('contractId')
+            ->name('payments.ipc-claims.owner-queue');
+        Route::get('contracts/{contractId}/payment-ipc-owner-disputes/re-queue', ListPendingOwnerIpcDisputesController::class)
+            ->whereUuid('contractId')->name('payments.ipc-owner-disputes.re-queue');
+        Route::get('contracts/{contractId}/payment-ipc-owner-disputes', ListOwnerIpcDisputeHistoryController::class)
+            ->whereUuid('contractId')->name('payments.ipc-owner-disputes.index');
+        Route::post('contracts/{contractId}/payment-ipc-claims/{claimId}/owner-dispute', RecordOwnerIpcDisputeController::class)
+            ->whereUuid('contractId')->whereUuid('claimId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.ipc-owner-disputes.create');
+        Route::post('contracts/{contractId}/payment-ipc-owner-disputes/{disputeId}/re-review', RecordOwnerIpcDisputeReReviewController::class)
+            ->whereUuid('contractId')->whereUuid('disputeId')->middleware(RequireCompanyMutationEntitlement::class)->name('payments.ipc-owner-disputes.re-review');
+        Route::get('contracts/{contractId}/payment-ipc-re-certification-history', ListIpcReCertificationHistoryController::class)
+            ->whereUuid('contractId')
+            ->name('payments.ipc-re-certification-history');
+        Route::get('contracts/{contractId}/payment-ipc-status-history', ListIpcPaymentStatusHistoryController::class)
+            ->whereUuid('contractId')
+            ->name('payments.ipc-status-history');
+        Route::post('contracts/{contractId}/ipc-versions/{ipcVersionId}/commands/record-verified-payment', RecordIpcPaymentInstallmentController::class)
+            ->whereUuid('contractId')->whereUuid('ipcVersionId')->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('payments.ipc-installments.record-verified-payment');
+        Route::post('contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/approved-payable', [UploadIpcPaymentEvidenceController::class, 'payable'])
+            ->whereUuid('contractId')->whereUuid('ipcVersionId')->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('payments.ipc-evidence.approved-payable.upload');
+        Route::post('contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/payment-transfer', [UploadIpcPaymentEvidenceController::class, 'transfer'])
+            ->whereUuid('contractId')->whereUuid('ipcVersionId')->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('payments.ipc-evidence.payment-transfer.upload');
+        Route::get('contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/{evidenceKind}/{fileVersionId}', DownloadIpcPaymentEvidenceController::class)
+            ->whereUuid('contractId')->whereUuid('ipcVersionId')->whereIn('evidenceKind', ['approved-payable', 'payment-transfer'])->whereUuid('fileVersionId')
+            ->name('payments.ipc-evidence.download');
+        Route::get('contracts/{contractId}/ipc-versions/{ipcVersionId}/payment-position', ReadIpcPaymentPositionController::class)
+            ->whereUuid('contractId')->whereUuid('ipcVersionId')
+            ->name('payments.ipc-payment-position.read');
+        Route::post('ipc-versions/{ipcVersionId}/commands/confirm-receipt', ConfirmIpcPaymentReceiptController::class)
+            ->whereUuid('ipcVersionId')->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('payments.ipc-payment-receipt.confirm');
         Route::get('me', CurrentCustomerController::class)->name('identity-access.me');
+        Route::get('me/access-grants', ReadCurrentScopedAccessGrantsController::class)
+            ->name('identity-access.me.access-grants');
         Route::post('me/password', ChangeCurrentUserPasswordController::class)
             ->middleware('throttle:5,1')
             ->name('identity-access.me.password.update');
         Route::get('tenders/my-registrations', ListMyTenderRegistrationsController::class)->name('tender.prequalification.my-registrations');
         Route::get('tenders/opportunities', ListTenderOpportunitiesController::class)->name('tender.opportunities.index');
-        Route::get('tenders/my-openings', ListMyTenderOpeningsController::class)->name('tender.opening.my-openings');
+        Route::get('tenders/my-openings', ListMyTenderOpeningsController::class)
+            ->middleware(PrivateOpeningResponseHeaders::class)->name('tender.opening.my-openings');
         Route::get('tender-work-fields', ListActiveTenderWorkFieldsController::class)->name('tender.work-fields.index');
         Route::get('tender-setup/work-fields', ListTenderSetupWorkFieldsController::class)->name('tender.setup.work-fields.index');
         Route::post('tender-work-fields', CreateTenderWorkFieldController::class)->name('tender.work-fields.create');
@@ -236,23 +436,22 @@ Route::prefix('v1')->group(function (): void {
             ->name('tender.prequalification.evaluation-queue');
         Route::get('tenders/{tenderId}/technical-review', ReadTenderTechnicalAssessmentWorkspaceController::class)
             ->whereUuid('tenderId')->name('tender.technical-review.show');
+        Route::get('tenders/{tenderId}/evaluation-configuration', ReadTenderEvaluationConfigurationWorkspaceController::class)
+            ->whereUuid('tenderId')->name('tender.evaluation.configuration-workspace');
         Route::post('tenders/{tenderId}/bids/{bidId}/technical-assessments', RecordTenderTechnicalAssessmentController::class)
             ->whereUuid('tenderId')->whereUuid('bidId')->name('tender.technical-assessments.store');
-        Route::post('tenders/{tenderId}/technical-recommendations', CreateTenderTechnicalRecommendationController::class)
-            ->whereUuid('tenderId')->name('tender.technical-recommendations.store');
-        Route::get('tenders/{tenderId}/technical-recommendations', ReadTenderTechnicalRecommendationController::class)
-            ->whereUuid('tenderId')->name('tender.technical-recommendations.show');
-        Route::post('tenders/{tenderId}/technical-recommendations/{recommendationId}/decision', DecideTenderTechnicalRecommendationController::class)
-            ->whereUuid('tenderId')->whereUuid('recommendationId')->name('tender.technical-recommendations.decision');
         Route::post('tenders/{tenderId}/opening/configurations', ConfigureTenderOpeningController::class)
-            ->whereUuid('tenderId')
+            ->whereUuid('tenderId')->middleware(PrivateOpeningResponseHeaders::class)
             ->name('tender.opening.configure');
         Route::post('tenders/{tenderId}/opening/attendance', CheckInTenderOpeningController::class)
-            ->whereUuid('tenderId')
+            ->whereUuid('tenderId')->middleware(PrivateOpeningResponseHeaders::class)
             ->name('tender.opening.attendance');
         Route::get('tenders/{tenderId}/opening', ReadTenderOpeningWorkspaceController::class)
-            ->whereUuid('tenderId')
+            ->whereUuid('tenderId')->middleware(PrivateOpeningResponseHeaders::class)
             ->name('tender.opening.workspace');
+        Route::get('tenders/{tenderId}/status', ReadTenderStatusController::class)
+            ->whereUuid('tenderId')
+            ->name('tender.status.show');
         Route::post('tenders/{tenderId}/prequalification/commands:evaluate', EvaluateTenderPrequalificationController::class)
             ->whereUuid('tenderId')
             ->name('tender.prequalification.evaluate');
@@ -262,25 +461,122 @@ Route::prefix('v1')->group(function (): void {
         Route::get('projects/{projectId}', PermittedProjectController::class)
             ->whereUuid('projectId')
             ->name('identity-access.projects.show');
+        Route::put('projects/{projectId}/settings/locale', SetProjectUiLocaleController::class)
+            ->whereUuid('projectId')->name('projects.settings.locale');
+        Route::put('projects/{projectId}/settings/regional', SetProjectRegionalSettingsController::class)
+            ->whereUuid('projectId')->name('projects.settings.regional');
         Route::get('projects/{projectId}/documents', [ProjectDocumentRegisterController::class, 'index'])
             ->whereUuid('projectId')->name('projects.documents.index');
+        Route::get('projects/{projectId}/documents/{documentId}/versions/{businessVersion}/files/{fileVersionId}/content', DownloadProjectDocumentVersionController::class)
+            ->whereUuid('projectId')->whereUuid('documentId')->whereNumber('businessVersion')->whereUuid('fileVersionId')
+            ->name('projects.documents.content');
+        Route::get('projects/{projectId}/evidence/{fileVersionId}/content', StreamScopedEvidenceFileVersionController::class)
+            ->whereUuid('projectId')->whereUuid('fileVersionId')->name('controlled-evidence.exact-content');
         Route::post('projects/{projectId}/documents', [ProjectDocumentRegisterController::class, 'store'])
             ->whereUuid('projectId')->name('projects.documents.store');
         Route::get('contracts/{contractId}', ReadScopedContractController::class)
             ->whereUuid('contractId')
             ->name('contracts.show');
+        Route::get('contracts/{contractId}/completion-workspace', [ContractCompletionController::class, 'read'])
+            ->whereUuid('contractId')->name('contracts.completion.read');
+        Route::put('contracts/{contractId}/completion', [ContractCompletionController::class, 'configure'])
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.completion.configure');
+        Route::post('contracts/{contractId}/completion-certificates', [ContractCompletionController::class, 'issueCertificate'])
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.completion-certificates.issue');
+        Route::post('contracts/{contractId}/completion-certificates/{certificateId}/commands:countersign', [ContractCompletionController::class, 'countersignCertificate'])
+            ->whereUuid('contractId')->whereUuid('certificateId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.completion-certificates.countersign');
+        Route::post('contracts/{contractId}/defects', [ContractCompletionController::class, 'reportDefect'])
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.defects.report');
+        Route::post('contracts/{contractId}/defects/{defectId}/commands:record-correction', [ContractCompletionController::class, 'recordCorrection'])
+            ->whereUuid('contractId')->whereUuid('defectId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.defects.correction');
+        Route::post('contracts/{contractId}/defects/{defectId}/commands:decide-closure', [ContractCompletionController::class, 'decideClosure'])
+            ->whereUuid('contractId')->whereUuid('defectId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.defects.closure-decision');
+        Route::get('contracts/{contractId}/programme', ReadContractProgrammeController::class)
+            ->whereUuid('contractId')->name('contracts.programme.show');
+        Route::post('contracts/{contractId}/programme/drafts', SaveContractProgrammeDraftController::class)
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.programme.drafts.save');
+        Route::post('contracts/{contractId}/programme/{programmeId}/commands:submit', SubmitContractProgrammeController::class)
+            ->whereUuid('contractId')->whereUuid('programmeId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.programme.submit');
+        Route::post('contracts/{contractId}/programme/{programmeId}/commands:review', ReviewContractProgrammeController::class)
+            ->whereUuid('contractId')->whereUuid('programmeId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.programme.review');
+        Route::post('contracts/{contractId}/programme/{programmeId}/versions/{version}/source-file', UploadContractProgrammeSourceController::class)
+            ->whereUuid('contractId')->whereUuid('programmeId')->whereNumber('version')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.programme.source.upload');
+        Route::get('contracts/{contractId}/programme/{programmeId}/versions/{version}/source-file/{fileVersionId}', DownloadContractProgrammeSourceController::class)
+            ->whereUuid('contractId')->whereUuid('programmeId')->whereNumber('version')->whereUuid('fileVersionId')->name('contracts.programme.source.download');
+        Route::post('contracts/{contractId}/weekly-progress', SubmitContractWeeklyProgressController::class)
+            ->whereUuid('contractId')->middleware(RequireCompanyMutationEntitlement::class)->name('contracts.weekly-progress.submit');
+        Route::get('contracts/{contractId}/draft-site-inspection-sla-configuration', ReadDraftContractSiteInspectionSlaConfigurationController::class)
+            ->whereUuid('contractId')
+            ->name('contracts.site-inspection-sla.configuration');
+        Route::post('contracts/{contractId}/commands:configure-site-inspection-sla', ConfigureDraftContractSiteInspectionSlaController::class)
+            ->whereUuid('contractId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('contracts.site-inspection-sla.configure');
         Route::get('projects/{projectId}/contracts', ListScopedContractsController::class)
             ->whereUuid('projectId')
             ->name('contracts.index');
         Route::get('contracts/{contractId}/site-handover', ReadContractSiteHandoverController::class)
             ->whereUuid('contractId')
             ->name('contracts.site-handover.show');
+        Route::get('contracts/{contractId}/site-handovers/{handoverId}/versions/{businessVersion}/attachments/{fileVersionId}/content', DownloadContractSiteHandoverAttachmentController::class)
+            ->whereUuid('contractId')
+            ->whereUuid('handoverId')
+            ->whereNumber('businessVersion')
+            ->whereUuid('fileVersionId')
+            ->name('contracts.site-handovers.attachments.content');
         Route::get('contracts/{contractId}/field-documents', ListScopedFieldDocumentsController::class)
             ->whereUuid('contractId')
             ->name('contracts.field-documents.index');
+        Route::get('contracts/{contractId}/field-documents/{shopDrawingId}/content', DownloadCurrentSiteFieldDrawingController::class)
+            ->whereUuid('contractId')
+            ->whereUuid('shopDrawingId')
+            ->name('site.field-documents.content');
+        Route::get('contracts/{contractId}/field-documents/history', ListScopedFieldDocumentHistoryController::class)
+            ->whereUuid('contractId')
+            ->name('contracts.field-documents.history');
         Route::get('contracts/{contractId}/site/inspections/queue', ListSiteInspectionQueueController::class)
             ->whereUuid('contractId')
             ->name('site.inspections.queue');
+        Route::get('projects/{projectId}/site/inspection-coordination', ReadSiteInspectionCoordinationController::class)
+            ->whereUuid('projectId')
+            ->name('site.inspection-coordination.index');
+        Route::get('projects/{projectId}/site/quality-dashboard', ReadProjectSiteQualityDashboardController::class)
+            ->whereUuid('projectId')
+            ->name('site.quality-dashboard.index');
+        Route::post('projects/{projectId}/site/quality-alert-rules', ConfigureProjectSiteQualityAlertRuleController::class)
+            ->whereUuid('projectId')
+            ->name('site.quality-alert-rules.configure');
+        Route::post('projects/{projectId}/site/inspection-coordination', RecordSiteInspectionCoordinationController::class)
+            ->whereUuid('projectId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('site.inspection-coordination.record');
+        Route::get('contracts/{contractId}/site/consultant-sla/breaches', ListConsultantSiteSlaBreachesController::class)
+            ->whereUuid('contractId')
+            ->name('site.consultant-sla.breaches');
+        Route::get('contracts/{contractId}/penalties/consultant-sla-candidates', ListConsultantSlaPenaltyCandidatesController::class)
+            ->whereUuid('contractId')
+            ->name('penalties.consultant-sla-candidates');
+        Route::get('contracts/{contractId}/penalties/rules/{fileVersionId}/content', DownloadIssuedPenaltyRulesSourceController::class)
+            ->whereUuid('contractId')->whereUuid('fileVersionId')
+            ->name('penalties.rules-source.download');
+        Route::get('contracts/{contractId}/penalties/ncr-response-deadline-candidates', ListNcrResponseDeadlineCandidatesController::class)
+            ->whereUuid('contractId')
+            ->name('penalties.ncr-response-deadline-candidates');
+        Route::get('contracts/{contractId}/penalties/shop-drawing-rejection-candidates', ListShopDrawingRejectionCandidatesController::class)
+            ->whereUuid('contractId')
+            ->name('penalties.shop-drawing-rejection-candidates');
+        Route::get('contracts/{contractId}/penalties/milestone-date-variance-sources', ListMilestoneDateVarianceSourcesController::class)
+            ->whereUuid('contractId')
+            ->name('penalties.milestone-date-variance-sources');
+        Route::post('contracts/{contractId}/site/outages/{outageId}/evidence', UploadSiteSystemOutageEvidenceController::class)
+            ->whereUuid('contractId')
+            ->whereUuid('outageId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('site.outages.evidence.upload');
+        Route::post('contracts/{contractId}/site/commands:verify-outage', VerifySiteSystemOutageController::class)
+            ->whereUuid('contractId')
+            ->middleware(RequireCompanyMutationEntitlement::class)
+            ->name('site.outages.verify');
         Route::get('contracts/{contractId}/site/team-changes', ListSiteTeamChangesController::class)
             ->whereUuid('contractId')->name('site.team-changes.list');
         Route::get('contracts/{contractId}/site/team-changes/{changeId}/cv', DownloadSiteTeamMemberCvController::class)
@@ -347,12 +643,27 @@ Route::prefix('v1')->group(function (): void {
         Route::get('contracts/{contractId}/site/contractor-drawing-history', ListSiteContractorDrawingHistoryController::class)
             ->whereUuid('contractId')
             ->name('site.contractor-drawings.history');
+        Route::post('contracts/{contractId}/site/contractor-drawing-reviews/{reviewId}/disputes', SubmitSiteContractorDrawingDisputeController::class)
+            ->whereUuid('contractId')->whereUuid('reviewId')
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.contractor-drawings.disputes.submit');
+        Route::get('contracts/{contractId}/site/contractor-drawing-reviews/{reviewId}/evidence/{fileVersionId}/content', DownloadSiteContractorDrawingEvidenceController::class)
+            ->whereUuid('contractId')->whereUuid('reviewId')->whereUuid('fileVersionId')
+            ->name('site.contractor-drawings.evidence.download');
+        Route::get('contracts/{contractId}/site/contractor-drawing-escalations', ListSiteContractorDrawingEscalationsController::class)
+            ->whereUuid('contractId')
+            ->name('site.contractor-drawings.escalations');
         Route::post('contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence', UploadSiteContractorDrawingEvidenceController::class)
             ->whereUuid('contractId')->whereUuid('drawingId')
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.contractor-drawings.evidence.upload');
         Route::get('contracts/{contractId}/site/contractor-drawings/review-queue', ListSiteContractorDrawingReviewQueueController::class)
             ->whereUuid('contractId')
             ->name('site.contractor-drawings.review-queue');
+        Route::get('contracts/{contractId}/site/contractor-drawing-disputes/{disputeId}/evidence/{fileVersionId}/content', DownloadSiteContractorDrawingDisputeEvidenceController::class)
+            ->whereUuid('contractId')->whereUuid('disputeId')->whereUuid('fileVersionId')
+            ->name('site.contractor-drawing-disputes.evidence.download');
+        Route::get('contracts/{contractId}/site/contractor-drawings/{drawingId}/source/{fileVersionId}/content', DownloadSiteContractorDrawingSubmissionController::class)
+            ->whereUuid('contractId')->whereUuid('drawingId')->whereUuid('fileVersionId')
+            ->name('site.contractor-drawings.submission-source');
         Route::get('contracts/{contractId}/site/contractor-drawings/{drawingId}', ReadScopedSiteContractorDrawingController::class)
             ->whereUuid('contractId')->whereUuid('drawingId')
             ->name('site.contractor-drawings.show');
@@ -445,6 +756,11 @@ Route::prefix('v1')->group(function (): void {
         Route::post('site/inspection-requests/{inspectionRequestId}/commands:dispute-grade', SubmitSiteGradeDisputeController::class)
             ->whereUuid('inspectionRequestId')
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.grade-dispute');
+        Route::post('site/grade-disputes/{gradeDisputeId}/commands:{action}', RecordSiteGradeDisputeActionController::class)
+            ->whereUuid('gradeDisputeId')->whereIn('action', ['review', 'escalate', 'decide', 'release'])
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.grade-disputes.action');
+        Route::get('site/grade-disputes/{gradeDisputeId}/history', ReadSiteGradeDisputeHistoryController::class)
+            ->whereUuid('gradeDisputeId')->name('site.grade-disputes.history');
         Route::post('site/ncrs', RaiseManualSiteNcrController::class)
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.ncrs.raise');
         Route::get('contracts/{contractId}/site/ncrs', ListScopedSiteNcrsController::class)
@@ -471,6 +787,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('contracts/{contractId}/site/ncrs/{ncrId}/evidence/{kind}/{recordId}', UploadSiteNcrEvidenceController::class)
             ->whereUuid('contractId')->whereUuid('ncrId')->whereIn('kind', ['ncr', 'response', 'decision'])->whereUuid('recordId')
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.ncrs.evidence.upload');
+        Route::post('contracts/{contractId}/site/ncrs/{ncrId}/commands:change-deadline', ChangeManualSiteNcrDeadlineController::class)
+            ->whereUuid('contractId')->whereUuid('ncrId')
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.ncrs.deadline.change');
         Route::post('contracts/{contractId}/site/grade-d-ncrs/{ncrId}/evidence/response/{responseId}', UploadGradeDSiteNcrResponseEvidenceController::class)
             ->whereUuid('contractId')->whereUuid('ncrId')->whereUuid('responseId')
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.grade-d-ncrs.response-evidence.upload');
@@ -483,6 +802,10 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('contractId')
             ->whereUuid('inspectionId')
             ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.claim');
+        Route::post('contracts/{contractId}/site/inspections/{inspectionId}/commands:reassign', ReassignSiteInspectionController::class)
+            ->whereUuid('contractId')
+            ->whereUuid('inspectionId')
+            ->middleware(RequireCompanyMutationEntitlement::class)->name('site.inspections.reassign');
         Route::get('contracts/{contractId}/site-handover/eligible-signers', ListEligibleContractSiteHandoverSignersController::class)
             ->whereUuid('contractId')
             ->name('contracts.site-handover.eligible-signers');
@@ -507,6 +830,33 @@ Route::prefix('v1')->group(function (): void {
         Route::get('projects/{projectId}/design/register', DesignProjectDisciplineRegisterController::class)
             ->whereUuid('projectId')
             ->name('design.register.show');
+        Route::get('projects/{projectId}/design/concept-gate', ReadDesignProjectConceptGateController::class)
+            ->whereUuid('projectId')
+            ->name('design.concept-gate.show');
+        Route::post('projects/{projectId}/design/concept-gate', ConfigureDesignProjectConceptGateController::class)
+            ->whereUuid('projectId')
+            ->name('design.concept-gate.configure');
+        Route::get('projects/{projectId}/design/concepts', DesignConceptHistoryController::class)
+            ->whereUuid('projectId')
+            ->name('design.concepts.index');
+        Route::post('projects/{projectId}/design/concepts', SubmitDesignConceptController::class)
+            ->whereUuid('projectId')
+            ->name('design.concepts.submit');
+        Route::post('projects/{projectId}/design/concepts/{conceptId}/decisions', RecordDesignConceptDecisionController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('conceptId')
+            ->name('design.concepts.decide');
+        Route::get('projects/{projectId}/design/concepts/{conceptId}/files/{fileVersionId}/content', DownloadDesignConceptFileController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('conceptId')
+            ->whereUuid('fileVersionId')
+            ->name('design.concepts.files.content');
+        Route::get('projects/{projectId}/design/drawing-prefix', ReadDesignProjectDrawingPrefixController::class)
+            ->whereUuid('projectId')
+            ->name('design.drawing-prefix.show');
+        Route::post('projects/{projectId}/design/drawing-prefix', ConfigureDesignProjectDrawingPrefixController::class)
+            ->whereUuid('projectId')
+            ->name('design.drawing-prefix.configure');
         Route::put('projects/{projectId}/design/disciplines/{discipline}/lead', AssignDesignDisciplineLeadController::class)
             ->whereUuid('projectId')
             ->whereIn('discipline', ['architectural', 'structural', 'mep', 'low-current', 'civil'])
@@ -527,6 +877,11 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('projectId')
             ->whereUuid('drawingId')
             ->name('design.drawing-revisions.index');
+        Route::get('projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/evidence', DownloadDesignDrawingRevisionEvidenceController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->whereUuid('revisionId')
+            ->name('design.drawing-revisions.evidence.download');
         Route::post('projects/{projectId}/design/drawings/{drawingId}/revisions', ReserveDesignDrawingRevisionController::class)
             ->whereUuid('projectId')
             ->whereUuid('drawingId')
@@ -541,9 +896,16 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('drawingId')
             ->whereUuid('revisionId')
             ->name('design.drawing-revisions.upload-evidence');
+        Route::post('projects/{projectId}/design/drawings/{drawingId}/commands/submit', SubmitDesignDrawingController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('drawingId')
+            ->name('design.drawing.submit');
         Route::post('projects/{projectId}/design/transmittals', CreateDesignTransmittalController::class)
             ->whereUuid('projectId')
             ->name('design.transmittals.store');
+        Route::put('projects/{projectId}/design/transmittals/review-sla/commands/configure', ConfigureDesignProjectTransmittalReviewSlaController::class)
+            ->whereUuid('projectId')
+            ->name('design.transmittals.review-sla.configure');
         Route::post('projects/{projectId}/design/transmittals/{transmittalId}/commands/receive', ReceiveDesignTransmittalController::class)
             ->whereUuid('projectId')
             ->whereUuid('transmittalId')
@@ -584,6 +946,11 @@ Route::prefix('v1')->group(function (): void {
         Route::get('projects/{projectId}/design/review-queue', DesignTransmittalReviewQueueController::class)
             ->whereUuid('projectId')
             ->name('design.review-queue.index');
+        Route::get('projects/{projectId}/design/transmittals/{transmittalId}/files/{fileVersionId}/content', DownloadAssignedDesignTransmittalFileController::class)
+            ->whereUuid('projectId')
+            ->whereUuid('transmittalId')
+            ->whereUuid('fileVersionId')
+            ->name('design.transmittals.files.content');
         Route::post('projects/{projectId}/design/transmittals/{transmittalId}/commands/upload-cover-letter', UploadDesignTransmittalCoverLetterController::class)
             ->whereUuid('projectId')
             ->whereUuid('transmittalId')
@@ -683,6 +1050,8 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('tenderId')->name('tender.bids.evidence.upload');
         Route::get('tenders/{tenderId}/bids/my', ReadMySealedTenderBidController::class)
             ->whereUuid('tenderId')->name('tender.bids.mine');
+        Route::get('tenders/{tenderId}/bids/my/evidence/{fileVersionId}/download', DownloadOwnTenderBidDraftEvidenceController::class)
+            ->whereUuid('tenderId')->whereUuid('fileVersionId')->name('tender.bids.mine.evidence.download');
     });
 });
 

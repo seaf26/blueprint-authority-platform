@@ -40,7 +40,12 @@ final readonly class RaiseManualSiteNcr
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($actor, $input): array {
+        return DB::transaction(function () use ($user, $actor, $input): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
+                return ['status' => 'denied'];
+            }
+
             $contract = $this->contracts->contractForSiteForUpdate($input['contract_id']);
             if ($contract === null || $contract->state !== 'Active' || $contract->siteActivation !== 'Available'
                 || $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) === null) {
@@ -55,11 +60,29 @@ final readonly class RaiseManualSiteNcr
             $fingerprint = hash('sha256', json_encode(['actorId' => $actor->id, 'commandType' => 'site.ncr.raise', 'command' => $input], JSON_THROW_ON_ERROR));
             $prior = $this->ncrs->commandForUpdate($input['command_id']);
             if ($prior !== null) {
-                if ($prior->actor_customer_account_id !== $actor->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                $ncr = $this->ncrs->ncrForUpdate($input['ncr_id']);
+                $evidence = $this->evidence($input['evidence_file_version_ids'], $input['ncr_id'], $contract->projectId, $contract->id, $actor->id, $actor->company_id);
+                if ($prior->action !== 'raise' || $prior->record_id !== $input['ncr_id']
+                    || $prior->actor_customer_account_id !== $actor->id || ! hash_equals($prior->command_fingerprint, $fingerprint)
+                    || $ncr === null || $ncr->project_id !== $contract->projectId || $ncr->contract_id !== $contract->id
+                    || (int) $ncr->contract_business_version !== $contract->businessVersion
+                    || $ncr->discipline !== $input['discipline'] || $ncr->location !== $input['location']
+                    || $ncr->description !== $input['description'] || $ncr->severity !== $input['severity']
+                    || $ncr->required_corrective_action !== $input['corrective_action']
+                    || ! Carbon::parse($ncr->deadline_at)->equalTo(Carbon::parse($input['deadline'])->utc())
+                    || $ncr->origin !== 'manual' || $ncr->issued_by_customer_account_id !== $actor->id
+                    || $ncr->issuer_company_id !== $actor->company_id || $evidence === null
+                    || json_decode((string) $ncr->evidence_refs, true) !== $evidence) {
                     return ['status' => 'retry-conflict'];
                 }
 
-                return ['status' => 'replayed', 'result' => $this->historicalResult($prior->result)];
+                $result = $this->historicalResult($prior->result);
+                if (($result['recordRef'] ?? null) !== ['recordType' => 'ncr', 'recordId' => $input['ncr_id'], 'businessVersion' => 1]
+                    || ($result['origin'] ?? null) !== 'manual') {
+                    return ['status' => 'retry-conflict'];
+                }
+
+                return ['status' => 'replayed', 'result' => $result];
             }
             if ($this->ncrs->ncrForUpdate($input['ncr_id']) !== null || ($evidence = $this->evidence($input['evidence_file_version_ids'], $input['ncr_id'], $contract->projectId, $contract->id, $actor->id, $actor->company_id)) === null) {
                 return ['status' => 'source-changed'];

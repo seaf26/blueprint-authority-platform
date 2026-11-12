@@ -31,6 +31,7 @@ final class ClaimSiteInspectionController extends Controller
             'denied' => $this->error('FORBIDDEN', 'A current Site Engineer grant and execution appointment are required.', 403),
             'inaccessible' => $this->error('INSPECTION_REQUEST_NOT_FOUND', 'The open inspection request was not found.', 404),
             'already-claimed' => $this->error('INSPECTION_ALREADY_CLAIMED', 'Another engineer has claimed this inspection.', 409),
+            'release-required' => $this->error('INSPECTION_RELEASE_REQUIRED', 'The predecessor dispute has no recorded authorized release for this dependent inspection.', 409),
             'retry-conflict' => $this->error('IDEMPOTENCY_CONFLICT', 'This Idempotency-Key was already used for a different request.', 409),
             'stale-source' => $this->error('INSPECTION_SOURCE_CHANGED', 'The Contract, handover, or drawing source changed. Refresh the inspection.', 409),
             default => $this->error('INSPECTION_CLAIM_UNAVAILABLE', 'The inspection could not be claimed.', 503),

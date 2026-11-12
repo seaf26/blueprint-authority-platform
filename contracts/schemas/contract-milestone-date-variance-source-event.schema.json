@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/contract-milestone-date-variance-source-event/v1",
+  "title": "Contract reported milestone date variance source event v1",
+  "type": "object",
+  "required": ["eventId", "eventType", "schemaVersion", "producer", "source", "scope", "occurredAt", "recordedAt", "causationId", "payload"],
+  "properties": {
+    "eventId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+    "eventType": { "const": "contracts.programme.milestone-date-variance.recorded" },
+    "schemaVersion": { "const": 1 },
+    "producer": {
+      "type": "object",
+      "required": ["module", "version"],
+      "properties": { "module": { "const": "contracts" }, "version": { "const": "1.0.0" } },
+      "additionalProperties": false
+    },
+    "source": {
+      "allOf": [
+        { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+        { "type": "object", "properties": { "recordType": { "const": "contract-weekly-progress-report" }, "businessVersion": { "const": 1 } } }
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "required": ["projectId", "companyId", "contractId"],
+      "properties": {
+        "projectId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "companyId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "contractId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" }
+      },
+      "additionalProperties": false
+    },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "recordedAt": { "type": "string", "format": "date-time" },
+    "causationId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+    "payload": {
+      "type": "object",
+      "required": ["kind", "programmeRef", "reportRef", "activityId", "milestoneRef", "plannedEnd", "reportedActualEnd", "weekEnding", "correctionOfReportId"],
+      "properties": {
+        "kind": { "const": "reported-milestone-date-variance-source" },
+        "programmeRef": {
+          "allOf": [
+            { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+            { "type": "object", "properties": { "recordType": { "const": "contract-programme" } } }
+          ]
+        },
+        "reportRef": {
+          "allOf": [
+            { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+            { "type": "object", "properties": { "recordType": { "const": "contract-weekly-progress-report" }, "businessVersion": { "const": 1 } } }
+          ]
+        },
+        "activityId": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "milestoneRef": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "plannedEnd": { "type": "string", "format": "date" },
+        "reportedActualEnd": { "type": "string", "format": "date" },
+        "weekEnding": { "type": "string", "format": "date" },
+        "correctionOfReportId": { "oneOf": [{ "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" }, { "type": "null" }] }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

@@ -14,6 +14,16 @@ test("derives overdue inspections and leaves missing deadlines out of overdue co
     {
       inspections: ready([
         item("late", { state: "open", due_at: "2026-10-30T10:00:00.000Z" }),
+        item("adjusted-future", {
+          state: "open",
+          due_at: "2026-10-30T09:00:00.000Z",
+          adjusted_due_at: "2026-11-01T10:00:00.000Z",
+        }),
+        item("adjusted-late", {
+          state: "open",
+          due_at: "2026-11-02T10:00:00.000Z",
+          adjusted_due_at: "2026-10-30T09:00:00.000Z",
+        }),
         item("future", { state: "open", due_at: "2026-11-02T10:00:00.000Z" }),
         item("no-deadline", { state: "open", due_at: null }),
       ]),
@@ -22,8 +32,30 @@ test("derives overdue inspections and leaves missing deadlines out of overdue co
   );
   assert.deepEqual(
     summary.overdueInspections.map(({ id }) => id),
-    ["late"],
+    ["late", "adjusted-late"],
   );
+});
+
+test("does not infer overdue state without a trusted API clock anchor", () => {
+  const summary = deriveSiteCommandCenter({
+    inspections: ready([item("expired", { state: "open", due_at: "2020-01-01T00:00:00Z" })]),
+  }, null);
+  assert.deepEqual(summary.overdueInspections, []);
+});
+
+test("omitting the clock anchor never falls back to the browser wall clock", () => {
+  const expired = ready([item("expired", { state: "open", due_at: "2020-01-01T00:00:00Z" })]);
+  const summary = deriveSiteCommandCenter({ inspections: expired });
+  const alerts = deriveSiteAlerts({ inspections: expired });
+  assert.deepEqual(summary.overdueInspections, []);
+  assert.equal(alerts.some((alert) => alert.category === "overdue"), false);
+});
+
+test("uses the server-time anchor and monotonic clock in the dashboard", () => {
+  const source = readFileSync(new URL("../src/app/(main)/dashboard/site/site-command-center.tsx", import.meta.url), "utf8");
+  assert.match(source, /serverClock\.epochMilliseconds \+ Math\.max\(0, performance\.now\(\) - serverClock\.monotonicMilliseconds\)/);
+  assert.match(source, /deriveSiteCommandCenter\(data, serverNow\)/);
+  assert.match(source, /setServerClock\(Number\.isFinite\(timestamp\)/);
 });
 
 test("combines submitted and routed RFIs and includes only open NCRs and meeting actions", () => {
@@ -138,6 +170,11 @@ test("mounts a localized contract-scoped command center above the existing linke
   assert.doesNotMatch(source, /setInterval\(\(\) => void refreshInbox\(\), 30_000\)/);
   assert.match(source, /new EventSource\(/);
   assert.match(source, /site-notifications\/stream/);
+  assert.match(source, /stream\.onopen = \(\) => \{\s*if \(inboxScope === inboxScopeRef\.current\) setNotificationStream\("connected"\)/);
+  assert.match(source, /stream\.onerror = \(\) => \{\s*if \(inboxScope === inboxScopeRef\.current\) setNotificationStream\("reconnecting"\)/);
+  assert.match(source, /\{notificationStreamCopy\}/);
+  assert.match(source, /setNotificationStream\("inaccessible"\)/);
+  assert.match(source, /role="status" className="mt-1 flex items-center gap-1\.5 text-xs text-muted-foreground"/);
   assert.match(source, /stream\.close\(\)/);
   assert.match(source, /notification-category-filter/);
   assert.match(source, /commands:read-all/);
@@ -149,11 +186,16 @@ test("mounts a localized contract-scoped command center above the existing linke
   assert.match(source, /notification\.readAt/);
   assert.match(locale, /notificationsLoading: "Loading saved notifications/);
   assert.match(locale, /notificationsLoading: "جارٍ تحميل الإشعارات المحفوظة/);
+  assert.match(locale, /notificationStreamConnected: "Live updates connected"/);
+  assert.match(locale, /notificationStreamConnected: "التحديثات المباشرة متصلة"/);
   assert.match(locale, /markAllNotificationsRead:/);
   assert.match(locale, /notificationPreferences:/);
   assert.match(source, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(source, /dashboardMessages\[locale\]\.siteCommandCenter/);
-  assert.match(page, /<SiteCommandCenter locale=\{locale\}\s*\/>/);
+  assert.match(source, /"site-grade-outcome-recorded"\s*:\s*copy\.siteGradeOutcomeNoticeTitle/);
+  assert.match(source, /"site-inspection-sla-breach-recorded"\s*:\s*copy\.siteInspectionSlaBreachNoticeTitle/);
+  assert.match(page, /<SiteCommandCenter locale=\{locale\} timeZone=\{timeZone\}\s*\/>/);
+  assert.match(source, /new Intl\.NumberFormat\(locale === "ar" \? "ar-EG" : "en-GB"\)\.format\(card\.count\)/);
   assert.match(projectPage, /dashboard\/site\?contractId=.*projectId=/);
   assert.match(projectPage, /nav\.siteCommandCenter/);
   assert.match(page, /id="site-inspection-queue"/);
@@ -164,6 +206,10 @@ test("mounts a localized contract-scoped command center above the existing linke
   assert.match(page, /id="site-meeting-minutes"/);
   assert.match(locale, /siteCommandCenter:\s*\{[\s\S]*?title: "Site command center"/);
   assert.match(locale, /siteCommandCenter:\s*\{[\s\S]*?title: "مركز متابعة الموقع"/);
+  assert.match(locale, /siteGradeOutcomeNoticeTitle: "A Site inspection outcome was recorded\."/);
+  assert.match(locale, /siteGradeOutcomeNoticeTitle: "تم تسجيل نتيجة معاينة بالموقع\."/);
+  assert.match(locale, /siteInspectionSlaBreachNoticeTitle: "A Site inspection response exceeded its four-hour window\."/);
+  assert.match(locale, /siteInspectionSlaBreachNoticeTitle: "تجاوز الرد على معاينة الموقع المهلة المحددة بأربع ساعات\."/);
 });
 
 test("keeps the notification inbox scoped to the current contract after late reads and access loss", () => {

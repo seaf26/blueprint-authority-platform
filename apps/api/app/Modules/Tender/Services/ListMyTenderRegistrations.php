@@ -36,6 +36,7 @@ final readonly class ListMyTenderRegistrations
             }
             $items[] = [
                 'tender_id' => $registration['tender_id'],
+                'project_id' => $registration['project_id'],
                 'registration_id' => $registration['registration_id'],
                 'package_number' => $registration['package_number'],
                 'initial_deadline' => $registration['initial_deadline'],
@@ -57,7 +58,7 @@ final readonly class ListMyTenderRegistrations
 
         return $this->access->authorizedRoleIds(new ScopedAccessRequest(
             $actor->id,
-            'tender.prequalification.submit',
+            'tender.register',
             ScopedGrantScope::tender($projectId, $tenderId),
             AppointmentRequirement::None,
             now(),

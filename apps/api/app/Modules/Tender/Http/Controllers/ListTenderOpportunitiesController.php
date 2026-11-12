@@ -22,6 +22,9 @@ final class ListTenderOpportunitiesController extends Controller
         if ($result['status'] === 'denied') {
             return $this->error('FORBIDDEN', 'Current Contractor authority is required.', 403);
         }
+        if ($result['status'] !== 'ready') {
+            return $this->error('SOURCE_UNAVAILABLE', 'Tender qualification requirements are unavailable.', 503);
+        }
 
         return response()->json([
             'data' => $result['items'] ?? [],

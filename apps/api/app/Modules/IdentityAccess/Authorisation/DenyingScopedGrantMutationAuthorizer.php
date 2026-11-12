@@ -14,6 +14,11 @@ final class DenyingScopedGrantMutationAuthorizer implements ScopedGrantMutationA
         return null;
     }
 
+    public function authorizeManageExistingGrant(string $actorCustomerAccountId, ScopedAccessGrant $grant): ?ScopedGrantMutationAuthorization
+    {
+        return null;
+    }
+
     public function authorizeNarrow(NarrowScopedAccessGrant $command, ScopedAccessGrant $grant): ?ScopedGrantMutationAuthorization
     {
         return null;

@@ -3,16 +3,32 @@
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import type { DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+
+type Copy = (typeof dashboardMessages)[DashboardLocale]["tenderOpeningWorkspace"]["actions"];
 
 function csrfToken(): string | null {
   const cookie = document.cookie
     .split(";")
     .map((item) => item.trim())
     .find((item) => item.startsWith("ba_csrf="));
-  return cookie ? decodeURIComponent(cookie.slice("ba_csrf=".length)) : null;
+  if (!cookie) return null;
+  try {
+    return decodeURIComponent(cookie.slice("ba_csrf=".length));
+  } catch {
+    return null;
+  }
 }
 
-export function TenderOpeningActions({ tenderId }: { tenderId: string }) {
+export function TenderOpeningActions({
+  tenderId,
+  locale,
+  copy,
+}: {
+  tenderId: string;
+  locale: DashboardLocale;
+  copy: Copy;
+}) {
   const commandId = useRef<string | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -20,7 +36,7 @@ export function TenderOpeningActions({ tenderId }: { tenderId: string }) {
   async function checkIn() {
     const csrf = csrfToken();
     if (!csrf) {
-      setMessage("Refresh the page to restore your secure session.");
+      setMessage(copy.csrf);
       return;
     }
     commandId.current ??= crypto.randomUUID();
@@ -33,37 +49,33 @@ export function TenderOpeningActions({ tenderId }: { tenderId: string }) {
       });
       if (response.status === 201 || response.status === 200) {
         commandId.current = null;
-        setMessage("Your check-in was recorded. Refreshing the current attendee list…");
+        setMessage(copy.recorded);
         window.location.reload();
       } else if (response.status === 422) {
         commandId.current = null;
-        setMessage("The check-in is not available yet. Confirm the scheduled opening time and refresh.");
+        setMessage(copy.tooEarly);
       } else if (response.status === 403) {
         commandId.current = null;
-        setMessage("Your current account is not appointed to this Tender committee.");
+        setMessage(copy.denied);
       } else if (response.status === 409) {
         commandId.current = null;
-        setMessage("Your check-in is already recorded. Refresh the attendee list.");
+        setMessage(copy.duplicate);
       } else {
-        setMessage("The check-in could not be saved. Retry with the same command.");
+        setMessage(copy.unavailable);
       }
     } catch {
-      setMessage("The request could not reach the server. Retry with the same command.");
+      setMessage(copy.network);
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <div className="space-y-2">
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="space-y-2">
       <Button type="button" disabled={pending} onClick={checkIn}>
-        {pending ? "Recording…" : "Check in as present"}
+        {pending ? copy.recording : copy.checkIn}
       </Button>
-      {message ? (
-        <p aria-live="polite" className="text-muted-foreground text-sm">
-          {message}
-        </p>
-      ) : null}
+      {message ? <p aria-live="polite" className="text-muted-foreground text-sm" role="status">{message}</p> : null}
     </div>
   );
 }

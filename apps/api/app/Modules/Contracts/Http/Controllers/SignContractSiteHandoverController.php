@@ -23,6 +23,10 @@ final class SignContractSiteHandoverController extends Controller
 
         $result = $handover->sign($request->user(), $contractId, $handoverId, $commandId, $input['expected_handover_version']);
 
+        if ($result['status'] === 'signature-policy-unavailable') {
+            return response()->json(['error' => ['code' => 'SIGNATURE_POLICY_UNAVAILABLE', 'message' => 'Handover signatures and Site activation are unavailable until their policy is approved.', 'retryable' => false]], 503);
+        }
+
         if (in_array($result['status'], ['committed', 'replayed'], true)) {
             $data = $result['result'];
             $body = [
@@ -45,6 +49,7 @@ final class SignContractSiteHandoverController extends Controller
             'denied' => response()->json(['error' => ['code' => 'FORBIDDEN', 'message' => 'The current account cannot sign for this handover party.', 'retryable' => false]], 403),
             'inaccessible' => response()->json(['error' => ['code' => 'HANDOVER_NOT_FOUND', 'message' => 'The handover was not found.', 'retryable' => false]], 404),
             'contract-inactive' => response()->json(['error' => ['code' => 'HANDOVER_PRECONDITION_FAILED', 'message' => 'An active contract is required.', 'retryable' => false]], 422),
+            'accepted-loa-unavailable' => response()->json(['error' => ['code' => 'ACCEPTED_LOA_UNAVAILABLE', 'message' => 'The exact accepted LOA reference is unavailable.', 'retryable' => false]], 422),
             'stale-contract', 'stale-handover' => response()->json(['error' => ['code' => 'HANDOVER_VERSION_CONFLICT', 'message' => 'The contract or handover version changed. Refresh and retry.', 'retryable' => false]], 409),
             'signature-exists' => response()->json(['error' => ['code' => 'HANDOVER_SIGNATURE_ALREADY_RECORDED', 'message' => 'This party has already signed this exact handover version.', 'retryable' => false]], 409),
             'retry-conflict' => response()->json(['error' => ['code' => 'IDEMPOTENCY_CONFLICT', 'message' => 'The Idempotency-Key was already used for different input.', 'retryable' => false]], 409),

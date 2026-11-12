@@ -6,13 +6,17 @@ use App\Models\User;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
 use App\Modules\Design\Models\DesignAppointment;
+use App\Modules\Design\Models\DesignRevisionReservation;
+use App\Modules\Design\Repositories\Contracts\DesignDisciplineAssignmentRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRepository;
+use App\Modules\Design\Repositories\Contracts\DesignDrawingRevisionRepository;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
 use Carbon\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
@@ -101,6 +105,212 @@ final class DesignDrawingRegistrationTest extends TestCase
         self::assertSame(2, $event['schemaVersion']);
         self::assertSame('design.drawing.register', $event['payload']['transition']);
         self::assertSame([], $event['payload']['evidenceRefs']);
+    }
+
+    public function test_registration_rechecks_current_authority_inside_the_write_transaction(): void
+    {
+        $user = $this->createDesignGrant();
+        $this->createAppointment();
+        $this->createDisciplineAssignment();
+        Passport::actingAs($user);
+
+        $revokedBetweenChecks = false;
+        ScopedAccessGrant::retrieved(function (ScopedAccessGrant $grant) use (&$revokedBetweenChecks): void {
+            if ($grant->id === self::GRANT_ID && ! $revokedBetweenChecks) {
+                $revokedBetweenChecks = true;
+                DB::table('scoped_access_grants')->where('id', $grant->id)->update([
+                    'status' => 'revoked',
+                    'revoked_at' => now(),
+                ]);
+            }
+        });
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings', $this->payload())
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'PROJECT_NOT_FOUND');
+
+        self::assertTrue($revokedBetweenChecks, 'The grant must be revoked after the initial registration policy check.');
+        $this->assertDatabaseCount('design_drawings', 0);
+        $this->assertDatabaseCount('design_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_registration_database_conflict_recovery_rechecks_current_assignment_before_receipt_reads(): void
+    {
+        $user = $this->createDesignGrant();
+        $this->createAppointment();
+        $this->createDisciplineAssignment();
+        Passport::actingAs($user);
+
+        $assignments = \Mockery::mock(DesignDisciplineAssignmentRepository::class);
+        $assignments->shouldReceive('isActiveFor')->with(self::PROJECT_ID, self::CUSTOMER_ACCOUNT_ID, 'architectural')
+            ->times(3)->andReturn(true, true, false);
+        $this->app->instance(DesignDisciplineAssignmentRepository::class, $assignments);
+
+        $drawings = \Mockery::mock(DesignDrawingRepository::class);
+        $drawings->shouldReceive('findByCommandId')->once()->andReturn(null);
+        $drawings->shouldReceive('findByProjectNumber')->once()->andReturn(null);
+        $drawings->shouldReceive('create')->once()->andThrow(new QueryException(
+            'sqlite', 'insert into design_drawings', [], new \PDOException('synthetic constraint race'),
+        ));
+        $this->app->instance(DesignDrawingRepository::class, $drawings);
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings', $this->payload())
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'DISCIPLINE_ASSIGNMENT_REQUIRED');
+
+        $this->assertDatabaseCount('design_drawings', 0);
+        $this->assertDatabaseCount('design_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_revision_reservation_database_conflict_recovery_rechecks_current_assignment_before_receipt_reads(): void
+    {
+        $user = $this->createDesignGrant();
+        $this->createAppointment();
+        $this->createDisciplineAssignment();
+        Passport::actingAs($user);
+        $drawingId = '93000000-0000-0000-0000-000000000084';
+        DB::table('design_drawings')->insert($this->drawingRow($drawingId, 'ARC-804', 'Reservation recovery authority'));
+
+        $assignments = \Mockery::mock(DesignDisciplineAssignmentRepository::class);
+        $assignments->shouldReceive('isActiveFor')->with(self::PROJECT_ID, self::CUSTOMER_ACCOUNT_ID, 'architectural')
+            ->times(3)->andReturn(true, true, false);
+        $this->app->instance(DesignDisciplineAssignmentRepository::class, $assignments);
+
+        $revisions = \Mockery::mock(DesignDrawingRevisionRepository::class);
+        $revisions->shouldReceive('findCommand')->once()->andReturn(null);
+        $revisions->shouldReceive('findReservationForUpdate')->once()->andReturn(null);
+        $revisions->shouldReceive('reserve')->once()->andThrow(new QueryException(
+            'sqlite', 'insert into design_revision_reservations', [], new \PDOException('synthetic constraint race'),
+        ));
+        $this->app->instance(DesignDrawingRevisionRepository::class, $revisions);
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000084',
+            'revision_code' => 'A',
+        ])->assertForbidden()
+            ->assertJsonPath('error.code', 'DISCIPLINE_ASSIGNMENT_REQUIRED');
+
+        $this->assertDatabaseCount('design_revision_reservations', 0);
+        $this->assertDatabaseCount('design_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_evidence_attachment_database_conflict_recovery_rechecks_current_assignment_before_receipt_reads(): void
+    {
+        $user = $this->createDesignGrant();
+        $this->createAppointment();
+        $this->createDisciplineAssignment();
+        Passport::actingAs($user);
+        $drawingId = '93000000-0000-0000-0000-000000000085';
+        DB::table('design_drawings')->insert($this->drawingRow($drawingId, 'ARC-805', 'Attachment recovery authority'));
+        $revisionId = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000085',
+            'revision_code' => 'A',
+        ])->assertCreated()->json('data.revision_id');
+        DB::table('controlled_file_versions')->insert($this->revisionEvidenceRow(
+            '19000000-0000-0000-0000-000000000085',
+            $revisionId,
+        ));
+
+        $reservation = DB::table('design_revision_reservations')->where('id', $revisionId)->first();
+        self::assertNotNull($reservation);
+
+        $assignments = \Mockery::mock(DesignDisciplineAssignmentRepository::class);
+        $assignments->shouldReceive('isActiveFor')->with(self::PROJECT_ID, self::CUSTOMER_ACCOUNT_ID, 'architectural')
+            ->times(3)->andReturn(true, true, false);
+        $this->app->instance(DesignDisciplineAssignmentRepository::class, $assignments);
+
+        $revisions = \Mockery::mock(DesignDrawingRevisionRepository::class);
+        $revisions->shouldReceive('findCommand')->once()->andReturn(null);
+        $revisions->shouldReceive('findReservationByIdForUpdate')->once()->andReturn((new DesignRevisionReservation)->forceFill((array) $reservation));
+        $revisions->shouldReceive('createRevision')->once()->andThrow(new QueryException(
+            'sqlite', 'insert into design_drawing_revisions', [], new \PDOException('synthetic constraint race'),
+        ));
+        $this->app->instance(DesignDrawingRevisionRepository::class, $revisions);
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions/'.$revisionId.'/commands/attach-evidence', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000086',
+            'file_version_id' => '19000000-0000-0000-0000-000000000085',
+        ])->assertForbidden()
+            ->assertJsonPath('error.code', 'DISCIPLINE_ASSIGNMENT_REQUIRED');
+
+        $this->assertDatabaseCount('design_drawing_revisions', 0);
+        $this->assertDatabaseHas('design_revision_reservations', ['id' => $revisionId, 'status' => 'reserved']);
+        $this->assertDatabaseCount('design_audits', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+    }
+
+    public function test_revision_reservation_rechecks_current_authority_inside_the_write_transaction(): void
+    {
+        $user = $this->createDesignGrant();
+        $this->createAppointment();
+        $this->createDisciplineAssignment();
+        Passport::actingAs($user);
+        $drawingId = '93000000-0000-0000-0000-000000000081';
+        DB::table('design_drawings')->insert($this->drawingRow($drawingId, 'ARC-801', 'Reservation authority race'));
+
+        $revokedBetweenChecks = false;
+        ScopedAccessGrant::retrieved(function (ScopedAccessGrant $grant) use (&$revokedBetweenChecks): void {
+            if ($grant->id === self::GRANT_ID && ! $revokedBetweenChecks) {
+                $revokedBetweenChecks = true;
+                DB::table('scoped_access_grants')->where('id', $grant->id)->update([
+                    'status' => 'revoked',
+                    'revoked_at' => now(),
+                ]);
+            }
+        });
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000081',
+            'revision_code' => 'A',
+        ])->assertNotFound()->assertJsonPath('error.code', 'PROJECT_NOT_FOUND');
+
+        self::assertTrue($revokedBetweenChecks, 'The grant must be revoked after the initial reservation policy check.');
+        $this->assertDatabaseCount('design_revision_reservations', 0);
+        $this->assertDatabaseCount('design_audits', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_evidence_attachment_rechecks_current_authority_inside_the_write_transaction(): void
+    {
+        $user = $this->createDesignGrant();
+        $this->createAppointment();
+        $this->createDisciplineAssignment();
+        Passport::actingAs($user);
+        $drawingId = '93000000-0000-0000-0000-000000000082';
+        DB::table('design_drawings')->insert($this->drawingRow($drawingId, 'ARC-802', 'Attachment authority race'));
+        $revisionId = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000082',
+            'revision_code' => 'A',
+        ])->assertCreated()->json('data.revision_id');
+        DB::table('controlled_file_versions')->insert($this->revisionEvidenceRow(
+            '19000000-0000-0000-0000-000000000082',
+            $revisionId,
+        ));
+
+        $revokedBetweenChecks = false;
+        ScopedAccessGrant::retrieved(function (ScopedAccessGrant $grant) use (&$revokedBetweenChecks): void {
+            if ($grant->id === self::GRANT_ID && ! $revokedBetweenChecks) {
+                $revokedBetweenChecks = true;
+                DB::table('scoped_access_grants')->where('id', $grant->id)->update([
+                    'status' => 'revoked',
+                    'revoked_at' => now(),
+                ]);
+            }
+        });
+
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions/'.$revisionId.'/commands/attach-evidence', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000083',
+            'file_version_id' => '19000000-0000-0000-0000-000000000082',
+        ])->assertNotFound()->assertJsonPath('error.code', 'REVISION_NOT_FOUND');
+
+        self::assertTrue($revokedBetweenChecks, 'The grant must be revoked after the initial attachment policy check.');
+        $this->assertDatabaseCount('design_drawing_revisions', 0);
+        $this->assertDatabaseHas('design_revision_reservations', ['id' => $revisionId, 'status' => 'reserved']);
+        $this->assertDatabaseCount('design_audits', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
     }
 
     public function test_drawing_id_lookup_is_scoped_by_project_before_returning_a_record(): void
@@ -385,6 +595,76 @@ final class DesignDrawingRegistrationTest extends TestCase
             ->assertNotFound()
             ->assertJsonPath('error.code', 'REVISION_NOT_FOUND');
 
+        $this->assertDatabaseCount('controlled_file_versions', 0);
+        $this->assertDatabaseCount('controlled_file_upload_receipts', 0);
+        self::assertSame([], Storage::disk('local')->allFiles('controlled-evidence/originals'));
+    }
+
+    public function test_upload_denies_a_changed_customer_account_company_mapping_before_committing_exact_file_metadata(): void
+    {
+        $user = $this->createDesignGrant();
+        $this->createAppointment();
+        $this->createDisciplineAssignment();
+        Passport::actingAs($user);
+        Storage::fake('local');
+
+        $drawingId = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings', $this->payload())
+            ->assertCreated()->json('data.id');
+        $revisionId = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000093', 'revision_code' => 'A',
+        ])->assertCreated()->json('data.revision_id');
+
+        $objectStore = new class(self::CUSTOMER_ACCOUNT_ID, self::PROJECT_ID, self::OWNER_COMPANY_ID) implements PrivateEvidenceObjectStore
+        {
+            public bool $remappedAccount = false;
+
+            public function __construct(
+                private readonly string $customerAccountId,
+                private readonly string $projectId,
+                private readonly string $newCompanyId,
+            ) {}
+
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                $contents = file_get_contents($file->getRealPath());
+                Storage::disk('local')->put('controlled-evidence/originals/'.$objectVersionId, $contents);
+                DB::table('customer_accounts')->where('id', $this->customerAccountId)->update([
+                    'company_id' => $this->newCompanyId,
+                    'updated_at' => now(),
+                ]);
+                DB::table('scoped_access_grants')->where('customer_account_id', $this->customerAccountId)->update([
+                    'company_id' => $this->newCompanyId,
+                    'updated_at' => now(),
+                ]);
+                DB::table('design_appointments')->where('project_id', $this->projectId)->update([
+                    'consultant_company_id' => $this->newCompanyId,
+                    'updated_at' => now(),
+                ]);
+                $this->remappedAccount = true;
+
+                return new StoredEvidenceObjectVersion($objectVersionId, hash('sha256', $contents));
+            }
+
+            public function discardUncommitted(string $objectVersionId): void
+            {
+                Storage::disk('local')->delete('controlled-evidence/originals/'.$objectVersionId);
+            }
+
+            public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
+            {
+                return false;
+            }
+        };
+        $this->app->instance(PrivateEvidenceObjectStore::class, $objectStore);
+
+        $this->post('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.$drawingId.'/revisions/'.$revisionId.'/commands/upload-evidence', [
+            'command_id' => 'a0000000-0000-0000-0000-000000000094',
+            'file' => UploadedFile::fake()->createWithContent('A-101-A.dwg', 'synthetic drawing bytes'),
+        ], ['Accept' => 'application/json'])
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'REVISION_NOT_FOUND');
+
+        self::assertTrue($objectStore->remappedAccount, 'The account mapping must change after the initial upload policy check.');
         $this->assertDatabaseCount('controlled_file_versions', 0);
         $this->assertDatabaseCount('controlled_file_upload_receipts', 0);
         self::assertSame([], Storage::disk('local')->allFiles('controlled-evidence/originals'));

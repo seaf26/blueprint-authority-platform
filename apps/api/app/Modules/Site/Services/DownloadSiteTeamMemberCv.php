@@ -34,7 +34,9 @@ final readonly class DownloadSiteTeamMemberCv
         $actor = $this->authority->customerAccountFor($user);
         $change = $this->teams->teamChange($changeId);
         $contract = $change === null || $change->contract_id !== $contractId ? null : $this->contracts->contractForSite($contractId);
-        if ($actor === null || $contract === null || $contract->state !== 'Active' || $change->project_id !== $contract->projectId
+        $companyTypes = $actor?->company?->company_types;
+        if ($actor === null || $contract === null || $contract->state !== 'Active' || $contract->siteActivation !== 'Available'
+            || ! is_array($companyTypes) || ! in_array('Consultant', $companyTypes, true) || $change->project_id !== $contract->projectId
             || $change->company_id !== $contract->awardedCompanyId || ! $this->access->allows(new ScopedAccessRequest(
                 $actor->id, 'site.team.change.review', ScopedGrantScope::contract($contract->projectId, $contract->id),
                 AppointmentRequirement::Execution, now(), ['execution-site-engineer'], phase: 'Execution', recordState: 'Active',

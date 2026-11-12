@@ -9,6 +9,7 @@ final readonly class ApprovedContractFieldDocument
         public string $discipline,
         public string $shopDrawingId,
         public int $shopDrawingBusinessVersion,
+        public string $designDrawingId,
         public string $designRevisionId,
         public int $designRevisionBusinessVersion,
         public string $fileVersionId,

@@ -20,7 +20,7 @@ final class ListPendingQsIpcClaimsController extends Controller
         $result = $list->execute($user, $contractId);
 
         return match ($result['status']) {
-            'ok' => response()->json(['data' => $result['items']]),
+            'ok' => response()->json(['data' => $result['items']])->header('Cache-Control', 'private, no-store'),
             'denied' => $this->error('FORBIDDEN', 'A current appointed contract-scoped Quantity Surveyor grant is required.', 403),
             'source-changed' => $this->error('VERSION_CONFLICT', 'The active Contract or current handover changed.', 409),
             default => $this->error('NOT_FOUND', 'The requested Contract QS queue is unavailable.', 404),
@@ -29,6 +29,7 @@ final class ListPendingQsIpcClaimsController extends Controller
 
     private function error(string $code, string $message, int $status): JsonResponse
     {
-        return response()->json(['error' => ['code' => $code, 'message' => $message, 'retryable' => false]], $status);
+        return response()->json(['error' => ['code' => $code, 'message' => $message, 'retryable' => false]], $status)
+            ->header('Cache-Control', 'private, no-store');
     }
 }

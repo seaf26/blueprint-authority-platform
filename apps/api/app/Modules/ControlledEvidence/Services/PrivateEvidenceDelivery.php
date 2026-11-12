@@ -14,6 +14,7 @@ final readonly class PrivateEvidenceDelivery
         public string $filename,
         public string $mediaType,
         public mixed $stream,
+        public int $expectedBytes,
         public array $auditContext,
     ) {}
 }

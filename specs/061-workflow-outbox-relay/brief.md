@@ -14,7 +14,11 @@ Relay committed workflow outbox records to internal event consumers with retryab
 
 ## Excluded until source decisions
 
-No notification recipient selection, Owner routing, channel/template, delivery provider, attachment permission, external send, or reminder schedule is implemented. The local `outbox:relay` command is not scheduled or run against pending development messages.
+No external notification channel/template, delivery provider, attachment delivery,
+external send or reminder schedule is implemented. The internal-only
+`outbox:relay --limit=100` command is scheduled once per minute with overlap
+protection and single-server locking where the configured shared cache supports
+it; it has not been run against pending development messages.
 
 ## State
 

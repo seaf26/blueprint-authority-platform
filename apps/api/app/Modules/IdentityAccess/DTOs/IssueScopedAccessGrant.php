@@ -25,5 +25,6 @@ final readonly class IssueScopedAccessGrant
         public array $restrictions,
         public string $reason,
         public string $actorIpAddress,
+        public ?int $authenticatedUserId = null,
     ) {}
 }

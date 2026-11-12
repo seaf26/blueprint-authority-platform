@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const projectPage = new URL("../src/app/(main)/dashboard/projects/[projectId]/page.tsx", import.meta.url);
+const localeFile = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
+const loading = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/completion/loading.tsx", import.meta.url);
+const errorBoundary = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/completion/error.tsx", import.meta.url);
+const completionCopy = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/completion/completion-copy.ts", import.meta.url);
+const completionActions = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/completion/completion-actions.tsx", import.meta.url);
+const completionBff = new URL("../src/app/api/contracts/[contractId]/completion/route.ts", import.meta.url);
+
+test("active Contract cards expose the completion workspace in English and Arabic", async () => {
+  const [page, locales] = await Promise.all([readFile(projectPage, "utf8"), readFile(localeFile, "utf8")]);
+
+  assert.match(page, /contract\.state === "Active"[\s\S]*?\/completion[\s\S]*?copy\.contractCompletion/);
+  assert.match(locales, /contractCompletion: "Completion and defects"/);
+  assert.match(locales, /contractCompletion: "الإنجاز والعيوب"/);
+});
+
+test("completion workspace loading and error states remain bilingual and accessible", async () => {
+  const [loadingSource, errorSource, copy] = await Promise.all([
+    readFile(loading, "utf8"),
+    readFile(errorBoundary, "utf8"),
+    readFile(completionCopy, "utf8"),
+  ]);
+
+  assert.match(loadingSource, /aria-busy="true"/);
+  assert.match(loadingSource, /motion-reduce:animate-none/);
+  assert.match(errorSource, /onClick=\{reset\}/);
+  assert.match(copy, /metadataTitle: "Practical completion and defects/);
+  assert.match(copy, /metadataTitle: "الإنجاز العملي والعيوب/);
+  assert.match(copy, /unavailableDescription:/);
+  assert.match(copy, /readOnlyBoundary: "Completion and defect actions record evidence only/);
+  assert.match(copy, /readOnlyBoundary: "تسجل إجراءات الإنجاز والعيوب الأدلة فقط/);
+});
+
+test("completion actions use current versions, capability gates, CSRF, and idempotent command keys", async () => {
+  const [actions, route, page] = await Promise.all([
+    readFile(completionActions, "utf8"),
+    readFile(completionBff, "utf8"),
+    readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/completion/page.tsx", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(actions, /workspace\.versions\.contract_record_version/);
+  assert.match(actions, /workspace\.certificate\.certificate_version/);
+  assert.match(actions, /commandIds\.current\.get\(fingerprint\)/);
+  assert.match(actions, /X-CSRF-Token/);
+  assert.match(actions, /can_configure[\s\S]*?can_issue_certificate[\s\S]*?can_countersign/);
+  assert.match(actions, /can_report_defect[\s\S]*?can_record_correction[\s\S]*?can_decide_closure/);
+  assert.match(route, /requestHasTrustedOrigin\(request\)/);
+  assert.match(route, /requestHasValidCsrf\(request\)/);
+  assert.match(route, /submitContractCompletionCommand/);
+  assert.match(page, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+});
+
+test("completion and defect drafts use the shared guard and clear only after confirmed receipts", async () => {
+  const [actions, copy] = await Promise.all([readFile(completionActions, "utf8"), readFile(completionCopy, "utf8")]);
+
+  assert.match(actions, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
+  assert.match(actions, /onChange=\{\(\) => markDirty\("configure:contract"\)\}/);
+  assert.match(actions, /onChange=\{\(\) => markDirty\("issue:contract"\)\}/);
+  assert.match(actions, /markDirty\("report:contract"\)/);
+  assert.match(actions, /onChange=\{\(\) => markDirty\("correct:form"\)\}/);
+  assert.match(actions, /markDirty\(`close:\$\{defect\.defect_id\}`\)/);
+  assert.match(actions, /result\?\.status !== "created" && result\?\.status !== "replayed"/);
+  assert.match(actions, /clearDirty\(action === "correct" \? "correct:form" : `\$\{action\}:\$\{resourceId \?\? "contract"\}`\)/);
+  assert.match(actions, /role="status">\{copy\.unsavedStatus\}/);
+  assert.match(copy, /Leave this page and discard unsaved completion or defect work\?/);
+  assert.match(copy, /هل تريد مغادرة الصفحة وإهمال أعمال الإنجاز أو العيوب غير المحفوظة؟/);
+});

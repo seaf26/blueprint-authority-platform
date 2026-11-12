@@ -5,66 +5,134 @@ import {
   acknowledgeTenderAddendum as acknowledgeTenderAddendumCommand,
   answerSiteRfi as answerSiteRfiCommand,
   answerTenderClarification as answerTenderClarificationCommand,
+  approvePaymentIpcClaimAsOwner as approvePaymentIpcClaimAsOwnerCommand,
+  recordPaymentIpcOwnerDispute as recordPaymentIpcOwnerDisputeCommand,
+  recordPaymentIpcOwnerDisputeReReview as recordPaymentIpcOwnerDisputeReReviewCommand,
   approveSiteContractorDrawing as approveSiteContractorDrawingCommand,
   assignSiteRfi as assignSiteRfiCommand,
   certifyPaymentIpcClaimAsRe as certifyPaymentIpcClaimAsReCommand,
+  returnPaymentIpcClaimToQs as returnPaymentIpcClaimToQsCommand,
   certifyPaymentIpcClaimQuantity as certifyPaymentIpcClaimQuantityCommand,
+  recordPaymentIpcQuantityDispute as recordPaymentIpcQuantityDisputeCommand,
   checkInTenderOpening as checkInTenderOpeningCommand,
   claimSiteInspection as claimSiteInspectionCommand,
+  changeManualSiteNcrDeadline as changeManualSiteNcrDeadlineCommand,
   completeSiteMeetingAction as completeSiteMeetingActionCommand,
   configureTenderOpening as configureTenderOpeningCommand,
+  configureTenderEvaluationCommand as configureTenderEvaluationCommand,
+  amendTenderEvaluationCriteriaCommand as amendTenderEvaluationCriteriaCommand,
   createContractSiteHandover as createContractSiteHandoverCommand,
   createTenderCommitteeClarificationRequest as createTenderCommitteeClarificationRequestCommand,
-  createTenderTechnicalRecommendation as createTenderTechnicalRecommendationCommand,
-  decideTenderTechnicalRecommendation as decideTenderTechnicalRecommendationCommand,
   disputeSiteInspectionGrade as disputeSiteInspectionGradeCommand,
+  downloadAssignedDesignTransmittalFile as downloadAssignedDesignTransmittalFileResult,
+  downloadContractSiteHandoverAttachment as downloadContractSiteHandoverAttachmentResult,
+  downloadCurrentSiteFieldDrawing as downloadCurrentSiteFieldDrawingResult,
+  downloadIssuedPenaltyRulesSource as downloadIssuedPenaltyRulesSourceResult,
+  downloadContractProgrammeSource as downloadContractProgrammeSourceResult,
   downloadDailyProgressReportPhoto as downloadDailyProgressReportPhotoResult,
+  downloadDesignDrawingRevisionEvidence as downloadDesignDrawingRevisionEvidenceResult,
+  downloadDesignConceptFile as downloadDesignConceptFileResult,
   downloadGradeCCorrectionEvidence as downloadGradeCCorrectionEvidenceResult,
   downloadGradeDSiteNcrResponseEvidence as downloadGradeDSiteNcrResponseEvidenceResult,
   downloadIssuedTenderDocument,
   downloadManualSiteNcrEvidence as downloadManualSiteNcrEvidenceResult,
+  downloadProjectDocumentVersion as downloadProjectDocumentVersionResult,
+  downloadScopedEvidenceFileVersion as downloadScopedEvidenceFileVersionResult,
   downloadSiteInspectionEvidence as downloadSiteInspectionEvidenceResult,
+  downloadSiteContractorDrawingEvidence as downloadSiteContractorDrawingEvidenceResult,
+  downloadSiteContractorDrawingDisputeEvidence as downloadSiteContractorDrawingDisputeEvidenceResult,
+  downloadSiteContractorDrawingSubmission as downloadSiteContractorDrawingSubmissionResult,
   downloadSiteMeetingActionEvidence as downloadSiteMeetingActionEvidenceResult,
+  downloadReQsDecisionEvidence as downloadReQsDecisionEvidenceResult,
+  downloadOwnerQsDecisionEvidence as downloadOwnerQsDecisionEvidenceResult,
+  downloadIpcQuantityDisputeEvidence as downloadIpcQuantityDisputeEvidenceResult,
+  downloadContractorIpcDisputeOptionEvidence as downloadContractorIpcDisputeOptionEvidenceResult,
+  downloadQsClaimSourceEvidence as downloadQsClaimSourceEvidenceResult,
+  downloadIpcPaymentEvidence as downloadIpcPaymentEvidenceResult,
+  headIpcPaymentEvidence as headIpcPaymentEvidenceResult,
   downloadSiteRfiAttachment as downloadSiteRfiAttachmentResult,
   downloadTenderBidTeamCv as downloadTenderBidTeamCvResult,
   downloadTenderTechnicalBid as downloadTenderTechnicalBidResult,
+  downloadOwnTenderBidDraftEvidence as downloadOwnTenderBidDraftEvidenceResult,
   evaluateTenderPrequalification as evaluateTenderPrequalificationCommand,
+  extendTenderBidDeadline as extendTenderBidDeadlineCommand,
   gradeSiteInspection as gradeSiteInspectionCommand,
+  issueDesignTransmittal as issueDesignTransmittalCommand,
   issueSiteMeetingFollowUp as issueSiteMeetingFollowUpCommand,
   issueSiteMeetingMinutes as issueSiteMeetingMinutesCommand,
   loadActiveTenderWorkFields,
   loadCompanySubscription,
+  loadContractorIpcClaimHistory,
+  loadConsultantSiteSlaBreaches,
+  loadConsultantSlaPenaltyCandidates,
+  loadContractFieldDocumentHistory,
   loadContractFieldDocuments,
   loadContractSiteHandover,
   loadContractSiteHandoverEligibleSigners,
+  loadContractProgrammeWorkspace,
+  loadContractCompletionWorkspace,
+  submitContractCompletionCommand as submitContractCompletionCommandResult,
   loadCurrentCustomer,
+  loadCurrentAccessGrants,
+  loadManageableScopedAccessGrants as loadManageableScopedAccessGrantsCommand,
+  issueScopedAccessGrant as issueScopedAccessGrantCommand,
+  mutateScopedAccessGrant as mutateScopedAccessGrantCommand,
   loadDailyProgressReport,
+  loadDraftContractSiteInspectionSlaConfiguration,
   loadIssuedTenderDocuments,
   loadMySealedTenderBid,
   loadMySiteInspectionRequests,
+  loadNcrResponseDeadlineCandidates,
+  loadMilestoneDateVarianceSources,
+  loadShopDrawingRejectionCandidates,
+  loadOwnerIpcQuantityDisputes as loadOwnerIpcQuantityDisputesCommand,
+  loadActorIpcQuantityDisputes as loadActorIpcQuantityDisputesCommand,
   loadMyTenderEvaluations,
   loadMyTenderOpenings,
   loadMyTenderRegistrations,
   loadPaymentIpcClaimOptions,
+  loadPaymentIpcClaimDrafts,
+  loadVariationOrderHistory,
+  submitVariationOrderCommand as submitVariationOrderCommandResult,
+  discardPaymentIpcClaimDraft as discardPaymentIpcClaimDraftCommand,
+  loadPaymentIpcStatusHistory,
+  loadIpcPaymentPosition,
+  recordIpcPaymentInstallment as recordIpcPaymentInstallmentCommand,
+  confirmIpcPaymentReceipt as confirmIpcPaymentReceiptCommand,
+  savePaymentIpcClaimDraft as savePaymentIpcClaimDraftCommand,
+  loadPaymentIpcQsDecisionHistory,
+  loadPaymentIpcReCertificationHistory,
   loadPendingQsIpcClaims,
+  loadPendingOwnerIpcClaims,
+  loadPendingOwnerIpcDisputes,
+  loadOwnerIpcDisputeHistory,
   loadPendingReIpcClaims,
   loadPermittedProjects,
   loadProjectContracts,
   loadProjectDesignComment,
   loadProjectDesignComments,
+  loadProjectDesignDependencies,
   loadProjectDesignDrawingRevisions,
   loadProjectDesignDrawings,
   loadProjectDesignEligibleReviewers,
   loadProjectDesignReceiptInbox,
   loadProjectDesignReviewQueue,
   loadProjectDesignTenderReadiness,
+  loadProjectDesignConceptGate,
+  loadProjectDesignConceptHistory,
+  loadProjectDesignDrawingPrefix,
   loadProjectDetails,
+  raiseDesignComment,
+  createProject as createProjectCommand,
   loadProjectDocuments,
   loadSiteContractorDrawing,
+  loadSiteContractorDrawingEscalations,
   loadSiteContractorDrawingHistory,
+  submitSiteContractorDrawingDispute as submitSiteContractorDrawingDisputeCommand,
   loadSiteContractorDrawingOptions,
   loadSiteContractorDrawingReviewQueue,
   loadSiteDailyProgressReports,
+  loadSiteGradeDisputeActionHistory,
   loadSiteGradeDisputeContext,
   loadSiteGradeDisputeReceipts,
   loadSiteInspection,
@@ -75,6 +143,7 @@ import {
   loadSiteNcrs,
   loadSiteNotifications as loadSiteNotificationsResult,
   loadSiteRfiHistory,
+  loadScopedSiteRfi,
   loadSiteRfiResponseOptions,
   loadSiteRfiRoutingOptions,
   loadSiteRfiSubmissionOptions,
@@ -88,14 +157,17 @@ import {
   loadTenderPrequalification,
   loadTenderSetupCriteriaVersions,
   loadTenderSetupWorkFields,
-  loadTenderTechnicalRecommendation,
+  loadTenderStatus,
   loadTenderTechnicalReview,
+  loadTenderEvaluationConfigurationWorkspace,
   markAllSiteNotificationsRead as markAllSiteNotificationsReadResult,
   markSiteNotificationRead as markSiteNotificationReadResult,
   openSiteNotificationStream,
   publishTenderAddendum as publishTenderAddendumCommand,
   publishTenderPackage as publishTenderPackageCommand,
   raiseManualSiteNcr as raiseManualSiteNcrCommand,
+  reassignSiteInspection as reassignSiteInspectionCommand,
+  recordSiteGradeDisputeAction as recordSiteGradeDisputeActionCommand,
   recordTenderTechnicalAssessment as recordTenderTechnicalAssessmentCommand,
   registerTenderInterest as registerTenderInterestCommand,
   respondToGradeDSiteNcr as respondToGradeDSiteNcrCommand,
@@ -106,13 +178,26 @@ import {
   reviewManualSiteNcr as reviewManualSiteNcrCommand,
   reviseContractSiteHandover as reviseContractSiteHandoverCommand,
   reviseDailyProgressReport as reviseDailyProgressReportCommand,
+  reviseSealedTenderBid as reviseSealedTenderBidCommand,
+  setProjectRegionalSettings as setProjectRegionalSettingsCommand,
+  setProjectUiLocale as setProjectUiLocaleCommand,
   signContractSiteHandover as submitContractSiteHandoverSignature,
+  submitContractProgrammeCommand as submitContractProgrammeCommandResult,
   submitDailyProgressReport as submitDailyProgressReportCommand,
   submitDesignCommentCommand,
+  submitProjectDesignConcept as submitProjectDesignConceptCommand,
   submitDesignDisciplineFreeze,
+  configureProjectDesignConceptGate as configureProjectDesignConceptGateCommand,
+  configureProjectSiteQualityAlertRuleCommand,
+  decideProjectDesignConcept as decideProjectDesignConceptCommand,
+  configureProjectDesignDrawingPrefix as configureProjectDesignDrawingPrefixCommand,
   submitDesignDisciplineUnfreeze,
+  submitDesignDrawingRegistration,
   submitDesignRevisionDecision,
+  submitDesignDrawingRevision,
   submitDesignRevisionEvidence,
+  submitDesignRevisionReservation,
+  submitDesignTransmittalDraft as submitDesignTransmittalDraftCommand,
   submitDesignTransmittalReceipt,
   submitPaymentIpcClaim as submitPaymentIpcClaimCommand,
   submitSealedTenderBid as submitSealedTenderBidCommand,
@@ -126,6 +211,7 @@ import {
   updateSiteNotificationPreferences as updateSiteNotificationPreferencesResult,
   uploadContractSiteHandoverAttachment as uploadContractSiteHandoverAttachmentCommand,
   uploadDailyProgressReportPhoto as uploadDailyProgressReportPhotoCommand,
+  uploadDesignTransmittalCoverLetter as uploadDesignTransmittalCoverLetterCommand,
   uploadGradeDSiteNcrResponseEvidence as uploadGradeDSiteNcrResponseEvidenceCommand,
   uploadProjectDocument as uploadProjectDocumentCommand,
   uploadSealedTenderBidEvidence as uploadSealedTenderBidEvidenceCommand,
@@ -134,10 +220,14 @@ import {
   uploadSiteInspectionEvidence as uploadSiteInspectionEvidenceCommand,
   uploadSiteInspectionPhoto as uploadSiteInspectionPhotoCommand,
   uploadSiteMeetingActionEvidence as uploadSiteMeetingActionEvidenceCommand,
+  uploadPaymentIpcQuantityEvidence as uploadPaymentIpcQuantityEvidenceCommand,
+  uploadIpcPaymentEvidence as uploadIpcPaymentEvidenceCommand,
   uploadSiteNcrEvidence as uploadSiteNcrEvidenceCommand,
   uploadSiteRfiAnswerAttachment as uploadSiteRfiAnswerAttachmentCommand,
   uploadSiteRfiQuestionAttachment as uploadSiteRfiQuestionAttachmentCommand,
+  uploadSiteSystemOutageEvidence as uploadSiteSystemOutageEvidenceCommand,
   uploadTenderPrequalificationEvidence as uploadTenderPrequalificationEvidenceCommand,
+  verifySiteSystemOutage as verifySiteSystemOutageCommand,
 } from "./dashboard-data.mjs";
 
 const {
@@ -315,6 +405,103 @@ export async function currentCustomer(handle: string) {
   });
 }
 
+export async function currentAccessGrants(handle: string) {
+  return loadCurrentAccessGrants(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestCurrentAccessGrants: async (accessToken) =>
+      fetch(new URL("/api/v1/me/access-grants", required("IDENTITY_API_BASE_URL")), {
+        method: "GET",
+        cache: "no-store",
+        redirect: "error",
+        headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+      }),
+  });
+}
+
+export async function manageableScopedAccessGrants(handle: string, after: string | null = null) {
+  return loadManageableScopedAccessGrantsCommand(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestManageableScopedAccessGrants: async (accessToken, cursor) => {
+      const url = new URL("/api/v1/access-grants", required("IDENTITY_API_BASE_URL"));
+      if (cursor) url.searchParams.set("after", cursor);
+      return fetch(url, {
+        method: "GET",
+        cache: "no-store",
+        redirect: "error",
+        headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+      });
+    },
+  }, after);
+}
+
+export async function issueScopedAccessGrant(handle: string, input: {
+  commandId: string;
+  targetAccountId: string;
+  roleId: string;
+  permissionIds: string[];
+  scope: { kind: "company"; companyId: string } | { kind: "project"; projectId: string } | { kind: "tender"; projectId: string; tenderId: string } | { kind: "contract"; projectId: string; contractId: string };
+  effectiveFrom: string;
+  effectiveUntil: string;
+  context: Record<string, unknown>;
+  restrictions: Record<string, unknown>;
+  reason: string;
+}): Promise<{ status: "issued"; grantId: string; recordVersion: number } | { status: "unauthenticated" | "denied" | "conflict" | "invalid" | "unavailable" }> {
+  return issueScopedAccessGrantCommand(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestIssueScopedAccessGrant: async (accessToken, command, commandId) => fetch(
+      new URL("/api/v1/access-grants", required("IDENTITY_API_BASE_URL")),
+      {
+        method: "POST",
+        cache: "no-store",
+        redirect: "error",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+          "Idempotency-Key": commandId,
+        },
+        body: JSON.stringify(command),
+      },
+    ),
+  }, input);
+}
+
+export async function mutateScopedAccessGrant(handle: string, input: {
+  action: "narrow" | "revoke";
+  grantId: string;
+  expectedRecordVersion: number;
+  permissionIds?: string[];
+  effectiveFrom?: string;
+  effectiveUntil?: string;
+  reason: string;
+}) {
+  return mutateScopedAccessGrantCommand(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestMutateScopedAccessGrant: async (accessToken, command) => fetch(
+      new URL(`/api/v1/access-grants/${encodeURIComponent(input.grantId)}:${input.action}`, required("IDENTITY_API_BASE_URL")),
+      {
+        method: input.action === "narrow" ? "PATCH" : "POST",
+        cache: "no-store",
+        redirect: "error",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(command),
+      },
+    ),
+  }, input);
+}
+
 export async function changeCurrentPassword(
   handle: string,
   currentPassword: string,
@@ -433,6 +620,67 @@ export async function projectDesignDrawings(handle: string, projectId: string) {
   );
 }
 
+export async function projectDesignDependencies(handle: string, projectId: string) {
+  return loadProjectDesignDependencies(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestDependencies: async (accessToken, id) =>
+        fetch(projectDesignPath(id, "dependencies"), {
+          method: "GET",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+        }),
+    },
+    projectId,
+  );
+}
+
+export async function registerProjectDesignDrawing(
+  handle: string,
+  input: {
+    projectId: string;
+    commandId: string;
+    discipline: "architectural" | "structural" | "mep" | "low-current" | "civil";
+    drawingNumber: string;
+    title: string;
+    drawingType: string;
+    scale: string | null;
+  },
+) {
+  return submitDesignDrawingRegistration(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestRegister: async (accessToken, drawing) =>
+        fetch(projectDesignPath(drawing.projectId, "drawings"), {
+          method: "POST",
+          cache: "no-store",
+          redirect: "error",
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            command_id: drawing.commandId,
+            discipline: drawing.discipline,
+            drawing_number: drawing.drawingNumber.trim(),
+            title: drawing.title.trim(),
+            drawing_type: drawing.drawingType.trim(),
+            scale: drawing.scale?.trim() || null,
+          }),
+        }),
+    },
+    input,
+  );
+}
+
 export async function projectDocuments(handle: string, projectId: string) {
   return loadProjectDocuments(
     handle,
@@ -512,6 +760,144 @@ export async function projectDesignTenderReadiness(handle: string, projectId: st
     },
     projectId,
   );
+}
+
+export async function projectDesignConceptGate(handle: string, projectId: string) {
+  return loadProjectDesignConceptGate(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestConceptGate: async (accessToken, id) =>
+        fetch(new URL(`/api/v1/projects/${encodeURIComponent(id)}/design/concept-gate`, required("IDENTITY_API_BASE_URL")), {
+          method: "GET",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+        }),
+    },
+    projectId,
+  );
+}
+
+export async function projectDesignConceptHistory(handle: string, projectId: string) {
+  return loadProjectDesignConceptHistory(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestConceptHistory: async (accessToken, id) => fetch(
+      new URL(`/api/v1/projects/${encodeURIComponent(id)}/design/concepts`, required("IDENTITY_API_BASE_URL")),
+      { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` } },
+    ),
+  }, projectId);
+}
+
+export async function submitProjectDesignConcept(handle: string, input: { projectId: string; commandId: string; file: File }) {
+  return submitProjectDesignConceptCommand(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestConceptSubmit: async (accessToken, command) => {
+      const form = new FormData();
+      form.set("command_id", command.commandId);
+      form.set("file", command.file);
+      return fetch(new URL(`/api/v1/projects/${encodeURIComponent(command.projectId)}/design/concepts`, required("IDENTITY_API_BASE_URL")), {
+        method: "POST", cache: "no-store", redirect: "error",
+        headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` }, body: form,
+      });
+    },
+  }, input);
+}
+
+export async function decideProjectDesignConcept(handle: string, input: {
+  projectId: string; conceptId: string; commandId: string; businessVersion: number; fileVersionId: string; decision: "approved" | "revise";
+}) {
+  return decideProjectDesignConceptCommand(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestConceptDecision: async (accessToken, command) => fetch(
+      new URL(`/api/v1/projects/${encodeURIComponent(command.projectId)}/design/concepts/${encodeURIComponent(command.conceptId)}/decisions`, required("IDENTITY_API_BASE_URL")),
+      { method: "POST", cache: "no-store", redirect: "error", headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ command_id: command.commandId, business_version: command.businessVersion, file_version_id: command.fileVersionId, decision: command.decision }) },
+    ),
+  }, input);
+}
+
+export async function configureProjectDesignConceptGate(
+  handle: string,
+  input: { projectId: string; enabled: boolean | null; expectedSettingsVersion: number; commandId: string },
+) {
+  return configureProjectDesignConceptGateCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestConceptGateUpdate: async (accessToken) =>
+        fetch(new URL(`/api/v1/projects/${encodeURIComponent(input.projectId)}/design/concept-gate`, required("IDENTITY_API_BASE_URL")), {
+          method: "POST",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+          body: JSON.stringify({
+            enabled: input.enabled,
+            expected_settings_version: input.expectedSettingsVersion,
+            command_id: input.commandId,
+          }),
+        }),
+    },
+    input,
+  );
+}
+
+export async function configureProjectSiteQualityAlertRule(
+  handle: string,
+  input: { projectId: string; commandId: string; expectedBusinessVersion: number; criticalSeverityLabels: string[] | null; alertAboveCount: number | null },
+) {
+  return configureProjectSiteQualityAlertRuleCommand(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestQualityAlertRuleUpdate: (accessToken, value) => fetch(
+      new URL(`/api/v1/projects/${encodeURIComponent(input.projectId)}/site/quality-alert-rules`, required("IDENTITY_API_BASE_URL")),
+      {
+        method: "POST", cache: "no-store", redirect: "error",
+        headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({
+          command_id: value.commandId,
+          expected_business_version: value.expectedBusinessVersion,
+          critical_severity_labels: value.criticalSeverityLabels,
+          alert_above_count: value.alertAboveCount,
+        }),
+      },
+    ),
+  }, input);
+}
+
+export async function projectDesignDrawingPrefix(handle: string, projectId: string) {
+  return loadProjectDesignDrawingPrefix(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestDrawingPrefix: (accessToken, id) =>
+      fetch(new URL("/api/v1/projects/" + encodeURIComponent(id) + "/design/drawing-prefix", required("IDENTITY_API_BASE_URL")), {
+        method: "GET", cache: "no-store", redirect: "error",
+        headers: { Accept: "application/json", Authorization: "Bearer " + accessToken },
+      }),
+  }, projectId);
+}
+
+export async function configureProjectDesignDrawingPrefix(
+  handle: string,
+  input: { projectId: string; prefix: string | null; expectedSettingsVersion: number; commandId: string },
+) {
+  return configureProjectDesignDrawingPrefixCommand(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestDrawingPrefixUpdate: (accessToken) =>
+      fetch(new URL("/api/v1/projects/" + encodeURIComponent(input.projectId) + "/design/drawing-prefix", required("IDENTITY_API_BASE_URL")), {
+        method: "POST", cache: "no-store", redirect: "error",
+        headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
+        body: JSON.stringify({ prefix: input.prefix, expected_settings_version: input.expectedSettingsVersion, command_id: input.commandId }),
+      }),
+  }, input);
 }
 
 export async function tenderPrequalification(handle: string, tenderId: string) {
@@ -707,6 +1093,25 @@ export async function tenderOpeningWorkspace(handle: string, tenderId: string) {
   );
 }
 
+export async function tenderStatus(handle: string, tenderId: string) {
+  return loadTenderStatus(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestTenderStatus: async (accessToken: string, id: string) =>
+        fetch(new URL(`/api/v1/tenders/${encodeURIComponent(id)}/status`, required("IDENTITY_API_BASE_URL")), {
+          method: "GET",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+        }),
+    },
+    tenderId,
+  );
+}
+
 export async function checkInTenderOpening(handle: string, input: { tenderId: string; commandId: string }) {
   return checkInTenderOpeningCommand(
     handle,
@@ -804,6 +1209,7 @@ export async function publishTenderAddendum(handle: string, input: Parameters<ty
           clarificationId: string;
           responseVersion: number;
           affectedFileVersionIds: string[];
+          supersedesNumber?: number | null;
         },
       ) =>
         fetch(
@@ -827,6 +1233,7 @@ export async function publishTenderAddendum(handle: string, input: Parameters<ty
               source_clarification_id: command.clarificationId,
               source_response_version: command.responseVersion,
               affected_file_version_ids: command.affectedFileVersionIds,
+              supersedes_number: command.supersedesNumber ?? null,
             }),
           },
         ),
@@ -1042,100 +1449,66 @@ export async function tenderTechnicalReview(handle: string, tenderId: string) {
   );
 }
 
-export async function tenderTechnicalRecommendation(handle: string, tenderId: string) {
-  return loadTenderTechnicalRecommendation(
-    handle,
-    {
-      getSessionCredentials,
-      refreshTokens,
-      rotateSession,
-      requestTenderTechnicalRecommendation: async (accessToken, id) =>
-        fetch(
-          new URL(
-            `/api/v1/tenders/${encodeURIComponent(id)}/technical-recommendations`,
-            required("IDENTITY_API_BASE_URL"),
-          ),
-          {
-            method: "GET",
-            cache: "no-store",
-            redirect: "error",
-            headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
-          },
-        ),
-    },
-    tenderId,
-  );
+export async function tenderEvaluationConfigurationWorkspace(handle: string, tenderId: string) {
+  return loadTenderEvaluationConfigurationWorkspace(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestTenderEvaluationConfigurationWorkspace: async (accessToken, id) =>
+      fetch(new URL(`/api/v1/tenders/${encodeURIComponent(id)}/evaluation-configuration`, required("IDENTITY_API_BASE_URL")), {
+        method: "GET", cache: "no-store", redirect: "error",
+        headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+      }),
+  }, tenderId);
 }
 
-export async function createTenderTechnicalRecommendation(handle: string, input: Record<string, unknown>) {
-  return createTenderTechnicalRecommendationCommand(
-    handle,
-    {
-      getSessionCredentials,
-      refreshTokens,
-      rotateSession,
-      requestCreateTenderTechnicalRecommendation: async (accessToken, command) =>
-        fetch(
-          new URL(
-            `/api/v1/tenders/${encodeURIComponent(String(command.tenderId))}/technical-recommendations`,
-            required("IDENTITY_API_BASE_URL"),
-          ),
-          {
-            method: "POST",
-            cache: "no-store",
-            redirect: "error",
-            headers: {
-              Accept: "application/json",
-              Authorization: `Bearer ${accessToken}`,
-              "Content-Type": "application/json",
-              "Idempotency-Key": String(command.commandId),
-            },
-            body: JSON.stringify({
-              package_version: command.packageVersion,
-              configuration_version: command.configurationVersion,
-              items: command.items,
-            }),
-          },
-        ),
-    },
-    input,
-  );
+export async function configureTenderEvaluation(handle: string, input: {
+  tenderId: string; commandId: string; expectedVersion: number; packageVersion: number; amendmentAllowed: boolean;
+  criteria: Array<{ criterionId: string; category: "technical"; label: string; labelAr?: string | null; weight: number; minimumScore: number; maximumScore: number; evidenceRequired: boolean }>;
+  committeeAccountIds: string[]; approvalAccountIds: string[];
+}) {
+  return configureTenderEvaluationCommand(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestConfigureTenderEvaluation: async (accessToken, command) =>
+      fetch(new URL(`/api/v1/tenders/${encodeURIComponent(command.tenderId)}/evaluation-configurations`, required("IDENTITY_API_BASE_URL")), {
+        method: "POST", cache: "no-store", redirect: "error",
+        headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${accessToken}`, "Idempotency-Key": command.commandId },
+        body: JSON.stringify({
+          commandId: command.commandId, expectedVersion: command.expectedVersion, packageVersion: command.packageVersion,
+          amendmentAllowed: command.amendmentAllowed, criteria: command.criteria,
+          committeeAccountIds: command.committeeAccountIds, approvalAccountIds: command.approvalAccountIds,
+        }),
+      }),
+  }, input);
 }
 
-export async function decideTenderTechnicalRecommendation(handle: string, input: Record<string, unknown>) {
-  return decideTenderTechnicalRecommendationCommand(
-    handle,
-    {
-      getSessionCredentials,
-      refreshTokens,
-      rotateSession,
-      requestDecideTenderTechnicalRecommendation: async (accessToken, command) =>
-        fetch(
-          new URL(
-            `/api/v1/tenders/${encodeURIComponent(String(command.tenderId))}/technical-recommendations/${encodeURIComponent(String(command.recommendationId))}/decision`,
-            required("IDENTITY_API_BASE_URL"),
-          ),
-          {
-            method: "POST",
-            cache: "no-store",
-            redirect: "error",
-            headers: {
-              Accept: "application/json",
-              Authorization: `Bearer ${accessToken}`,
-              "Content-Type": "application/json",
-              "Idempotency-Key": String(command.commandId),
-            },
-            body: JSON.stringify({
-              package_version: command.packageVersion,
-              configuration_version: command.configurationVersion,
-              decision: command.decision,
-              rationale: command.rationale,
-            }),
-          },
-        ),
-    },
-    input,
-  );
+export async function amendTenderEvaluationCriteria(handle: string, input: {
+  tenderId: string; commandId: string; expectedConfigurationVersion: number; packageVersion: number; addendumNumber: number; addendumVersion: number;
+  criteria: Array<{ criterionId: string; category: "technical"; label: string; labelAr?: string | null; weight: number; minimumScore: number; maximumScore: number; evidenceRequired: boolean }>;
+}) {
+  return amendTenderEvaluationCriteriaCommand(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestAmendTenderEvaluationCriteria: async (accessToken, command) =>
+      fetch(new URL(`/api/v1/tenders/${encodeURIComponent(command.tenderId)}/evaluation-configurations/commands:amend`, required("IDENTITY_API_BASE_URL")), {
+        method: "POST", cache: "no-store", redirect: "error",
+        headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${accessToken}`, "Idempotency-Key": command.commandId },
+        body: JSON.stringify({
+          expected_configuration_version: command.expectedConfigurationVersion,
+          package_version: command.packageVersion,
+          addendum_number: command.addendumNumber,
+          addendum_version: command.addendumVersion,
+          criteria: command.criteria.map((criterion) => ({
+            criterion_id: criterion.criterionId, category: criterion.category, label: criterion.label,
+            ...(criterion.labelAr != null ? { label_ar: criterion.labelAr } : {}), weight: criterion.weight,
+            minimum_score: criterion.minimumScore, maximum_score: criterion.maximumScore, evidence_required: criterion.evidenceRequired,
+          })),
+        }),
+      }),
+  }, input);
 }
 
 export async function tenderCommitteeClarificationHistory(handle: string, tenderId: string) {
@@ -1272,11 +1645,12 @@ export async function uploadSealedTenderBidEvidence(
   input: {
     tenderId: string;
     commandId: string;
-    envelope: "technical" | "financial" | "team_cv";
+    envelope: "technical" | "financial" | "team_cv" | "revision_technical" | "revision_financial";
     file: Blob;
     memberId?: string;
     name?: string;
     role?: string;
+    bidId?: string;
   },
 ) {
   return uploadSealedTenderBidEvidenceCommand(
@@ -1294,6 +1668,7 @@ export async function uploadSealedTenderBidEvidence(
           form.set("name", command.name ?? "");
           form.set("role", command.role ?? "");
         }
+        if (command.envelope === "revision_technical" || command.envelope === "revision_financial") form.set("bid_id", command.bidId ?? "");
         return fetch(
           new URL(
             `/api/v1/tenders/${encodeURIComponent(command.tenderId)}/bids/draft/evidence`,
@@ -1324,6 +1699,7 @@ export async function submitSealedTenderBid(
     commandId: string;
     expectedConcurrencyVersion: number;
     businessVersion: number;
+    packageVersion: number;
     technicalFileVersionId: string;
     financialEnvelopeId: string;
     teamMembers?: Array<{ member_id: string; name: string; role: string; cv_file_version_id: string; cv_version: 1 }>;
@@ -1354,9 +1730,108 @@ export async function submitSealedTenderBid(
             body: JSON.stringify({
               expected_concurrency_version: command.expectedConcurrencyVersion,
               business_version: command.businessVersion,
+              package_version: command.packageVersion,
               technical_file_version_id: command.technicalFileVersionId,
               financial_envelope_id: command.financialEnvelopeId,
               team_members: command.teamMembers ?? [],
+            }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function reviseSealedTenderBid(
+  handle: string,
+  input: {
+    tenderId: string;
+    commandId: string;
+    expectedConcurrencyVersion: number;
+    businessVersion: number;
+    currentBidId: string;
+    currentBidVersion: number;
+    packageVersion: number;
+    technicalFileVersionId: string;
+    financialEnvelopeId: string;
+  },
+) {
+  return reviseSealedTenderBidCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestReviseSealedTenderBid: async (accessToken, command) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(command.tenderId)}/bid-revisions`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+              "Idempotency-Key": command.commandId,
+            },
+            body: JSON.stringify({
+              expected_concurrency_version: command.expectedConcurrencyVersion,
+              business_version: command.businessVersion,
+              current_bid_id: command.currentBidId,
+              current_bid_version: command.currentBidVersion,
+              package_version: command.packageVersion,
+              technical_file_version_id: command.technicalFileVersionId,
+              financial_envelope_id: command.financialEnvelopeId,
+            }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function extendTenderBidDeadline(
+  handle: string,
+  input: {
+    tenderId: string;
+    commandId: string;
+    expectedConcurrencyVersion: number;
+    businessVersion: number;
+    deadlineAt: string;
+    reason: string;
+  },
+) {
+  return extendTenderBidDeadlineCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestExtendTenderBidDeadline: async (accessToken, command) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(command.tenderId)}/commands:extend-deadline`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+              "Idempotency-Key": command.commandId,
+            },
+            body: JSON.stringify({
+              expected_concurrency_version: command.expectedConcurrencyVersion,
+              business_version: command.businessVersion,
+              deadline_at: command.deadlineAt,
+              reason: command.reason,
             }),
           },
         ),
@@ -1389,6 +1864,235 @@ export async function downloadTenderDocument(handle: string, tenderId: string, f
     tenderId,
     fileVersionId,
   );
+}
+
+export async function downloadProjectDocumentContent(
+  handle: string,
+  projectId: string,
+  documentId: string,
+  businessVersion: number,
+  fileVersionId: string,
+) {
+  return downloadProjectDocumentVersionResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestProjectDocumentContent: async (accessToken, project, document, version, fileVersion) =>
+        fetch(
+          new URL(
+            `/api/v1/projects/${encodeURIComponent(project)}/documents/${encodeURIComponent(document)}/versions/${version}/files/${encodeURIComponent(fileVersion)}/content`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
+    },
+    projectId,
+    documentId,
+    businessVersion,
+    fileVersionId,
+  );
+}
+
+export async function downloadScopedEvidenceContent(
+  handle: string,
+  projectId: string,
+  fileVersionId: string,
+  owningRecordType: string,
+  owningRecordId: string,
+  businessVersion: number,
+  contractId: string | null,
+) {
+  return downloadScopedEvidenceFileVersionResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestScopedEvidenceContent: async (accessToken, project, fileVersion, recordType, recordId, version, contract) => {
+        const query = new URLSearchParams({ owningRecordType: recordType, owningRecordId: recordId, businessVersion: String(version) });
+        if (contract) query.set("contractId", contract);
+        return fetch(new URL(
+          `/api/v1/projects/${encodeURIComponent(project)}/evidence/${encodeURIComponent(fileVersion)}/content?${query.toString()}`,
+          required("IDENTITY_API_BASE_URL"),
+        ), {
+          method: "GET",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` },
+        });
+      },
+    },
+    projectId,
+    fileVersionId,
+    owningRecordType,
+    owningRecordId,
+    businessVersion,
+    contractId,
+  );
+}
+
+export async function downloadContractSiteHandoverAttachment(
+  handle: string,
+  contractId: string,
+  handoverId: string,
+  businessVersion: number,
+  fileVersionId: string,
+) {
+  return downloadContractSiteHandoverAttachmentResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestContractSiteHandoverAttachment: async (token, contract, handover, version, file) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(contract)}/site-handovers/${encodeURIComponent(handover)}/versions/${version}/attachments/${encodeURIComponent(file)}/content`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/octet-stream", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+    handoverId,
+    businessVersion,
+    fileVersionId,
+  );
+}
+
+export async function downloadCurrentSiteFieldDrawing(handle: string, contractId: string, shopDrawingId: string) {
+  return downloadCurrentSiteFieldDrawingResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestCurrentSiteFieldDrawing: async (token, contract, drawing) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(contract)}/field-documents/${encodeURIComponent(drawing)}/content`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/octet-stream", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+    shopDrawingId,
+  );
+}
+
+export async function downloadIssuedPenaltyRulesSource(handle: string, contractId: string, fileVersionId: string) {
+  return downloadIssuedPenaltyRulesSourceResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestIssuedPenaltyRulesSource: async (token, contract, version) =>
+        fetch(new URL(
+          `/api/v1/contracts/${encodeURIComponent(contract)}/penalties/rules/${encodeURIComponent(version)}/content`,
+          required("IDENTITY_API_BASE_URL"),
+        ), {
+          method: "GET", cache: "no-store", redirect: "error",
+          headers: { Accept: "application/octet-stream", Authorization: `Bearer ${token}` },
+        }),
+    },
+    contractId,
+    fileVersionId,
+  );
+}
+
+export async function downloadDesignRevisionEvidence(
+  handle: string,
+  projectId: string,
+  drawingId: string,
+  revisionId: string,
+) {
+  return downloadDesignDrawingRevisionEvidenceResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestDesignDrawingRevisionEvidence: async (accessToken, project, drawing, revision) =>
+        fetch(
+          new URL(
+            `/api/v1/projects/${encodeURIComponent(project)}/design/drawings/${encodeURIComponent(drawing)}/revisions/${encodeURIComponent(revision)}/evidence`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
+    },
+    projectId,
+    drawingId,
+    revisionId,
+  );
+}
+
+export async function downloadDesignTransmittalFile(
+  handle: string,
+  projectId: string,
+  transmittalId: string,
+  fileVersionId: string,
+) {
+  return downloadAssignedDesignTransmittalFileResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestAssignedDesignTransmittalFile: async (accessToken, project, transmittal, fileVersion) =>
+        fetch(
+          new URL(
+            `/api/v1/projects/${encodeURIComponent(project)}/design/transmittals/${encodeURIComponent(transmittal)}/files/${encodeURIComponent(fileVersion)}/content`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
+    },
+    projectId,
+    transmittalId,
+    fileVersionId,
+  );
+}
+
+export async function downloadDesignConceptFile(handle: string, projectId: string, conceptId: string, fileVersionId: string) {
+  return downloadDesignConceptFileResult(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestDesignConceptFile: async (accessToken, project, concept, fileVersion) => fetch(
+      new URL(`/api/v1/projects/${encodeURIComponent(project)}/design/concepts/${encodeURIComponent(concept)}/files/${encodeURIComponent(fileVersion)}/content`, required("IDENTITY_API_BASE_URL")),
+      { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` } },
+    ),
+  }, projectId, conceptId, fileVersionId);
 }
 
 export async function downloadTenderBidTeamCv(handle: string, tenderId: string, bidId: string, memberId: string) {
@@ -1441,6 +2145,32 @@ export async function downloadTenderTechnicalBid(handle: string, tenderId: strin
     },
     tenderId,
     bidId,
+  );
+}
+
+export async function downloadOwnTenderBidDraftEvidence(handle: string, tenderId: string, fileVersionId: string) {
+  return downloadOwnTenderBidDraftEvidenceResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestOwnTenderBidEvidence: async (accessToken, tender, fileVersion) =>
+        fetch(
+          new URL(
+            `/api/v1/tenders/${encodeURIComponent(tender)}/bids/my/evidence/${encodeURIComponent(fileVersion)}/download`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
+    },
+    tenderId,
+    fileVersionId,
   );
 }
 
@@ -1669,10 +2399,8 @@ export async function evaluateTenderPrequalification(
     businessVersion: number;
     attemptId: string;
     attemptVersion: number;
-    criteriaId: string;
-    criteriaVersion: number;
+    requirementsVersionId: string;
     decision: "Pass" | "Fail";
-    score: number;
     reason: string | null;
   },
 ) {
@@ -1703,10 +2431,8 @@ export async function evaluateTenderPrequalification(
               business_version: command.businessVersion,
               attempt_id: command.attemptId,
               attempt_version: command.attemptVersion,
-              criteria_id: command.criteriaId,
-              criteria_version: command.criteriaVersion,
+              requirements_version_id: command.requirementsVersionId,
               decision: command.decision,
-              score: command.score,
               reason: command.reason,
             }),
           },
@@ -1930,6 +2656,39 @@ export async function projectDesignDrawingRevisions(handle: string, projectId: s
   );
 }
 
+export async function reserveProjectDesignRevision(
+  handle: string,
+  input: { projectId: string; drawingId: string; commandId: string; revisionCode: string },
+) {
+  return submitDesignRevisionReservation(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestReserve: async (accessToken, reservation) =>
+        fetch(
+          new URL(
+            `/api/v1/projects/${encodeURIComponent(reservation.projectId)}/design/drawings/${encodeURIComponent(reservation.drawingId)}/revisions`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ command_id: reservation.commandId, revision_code: reservation.revisionCode.trim() }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
 export async function submitProjectDesignRevisionDecision(
   handle: string,
   input: {
@@ -1981,6 +2740,57 @@ export async function submitProjectDesignRevisionDecision(
               "Content-Type": "application/json",
             },
             body: JSON.stringify(body),
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function submitProjectDesignDrawingRevision(
+  handle: string,
+  input: {
+    projectId: string;
+    drawingId: string;
+    revisionId: string;
+    commandId: string;
+    businessVersion: number;
+    concurrencyVersion: number;
+  },
+) {
+  return submitDesignDrawingRevision(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSubmission: async (accessToken, command) =>
+        fetch(
+          projectDesignPath(
+            command.projectId,
+            `drawings/${encodeURIComponent(command.drawingId)}/commands/submit`,
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              commandId: command.commandId,
+              commandType: "design.drawing.submit",
+              target: {
+                recordType: "design.drawing-revision",
+                recordId: command.revisionId,
+                businessVersion: command.businessVersion,
+              },
+              expectedConcurrencyVersion: command.concurrencyVersion,
+              fileVersionIds: [],
+              revisionId: command.revisionId,
+            }),
           },
         ),
     },
@@ -2104,6 +2914,33 @@ export async function submitProjectDesignCommentCommand(
   );
 }
 
+export async function raiseProjectDesignComment(
+  handle: string,
+  input: { projectId: string; revisionId: string; commandId: string; classification: "major" | "minor"; text: string },
+) {
+  return raiseDesignComment(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestRaise: async (accessToken, command) =>
+        fetch(projectDesignPath(command.projectId, `revisions/${encodeURIComponent(command.revisionId)}/comments`), {
+          method: "POST",
+          cache: "no-store",
+          redirect: "error",
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ commandId: command.commandId, classification: command.classification, text: command.text.trim() }),
+        }),
+    },
+    input,
+  );
+}
+
 export async function projectDesignReceiptInbox(handle: string, projectId: string) {
   return loadProjectDesignReceiptInbox(
     handle,
@@ -2204,6 +3041,108 @@ export async function receiveProjectDesignTransmittal(
               expectedConcurrencyVersion: receipt.concurrencyVersion,
               fileVersionIds: [],
               reviewerCustomerAccountIds: receipt.reviewerCustomerAccountIds,
+            }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function createProjectDesignTransmittalDraft(
+  handle: string,
+  input: { projectId: string; commandId: string; includedRevisionIds: string[] },
+) {
+  return submitDesignTransmittalDraftCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestCreate: async (accessToken, draft) =>
+        fetch(projectDesignPath(draft.projectId, "transmittals"), {
+          method: "POST",
+          cache: "no-store",
+          redirect: "error",
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ commandId: draft.commandId, includedRevisionIds: draft.includedRevisionIds }),
+        }),
+    },
+    input,
+  );
+}
+
+export async function uploadProjectDesignTransmittalCoverLetter(
+  handle: string,
+  input: { projectId: string; transmittalId: string; commandId: string; file: File },
+) {
+  return uploadDesignTransmittalCoverLetterCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestUpload: async (accessToken, upload) => {
+        const body = new FormData();
+        body.set("commandId", upload.commandId);
+        body.set("file", upload.file);
+        return fetch(
+          projectDesignPath(
+            upload.projectId,
+            `transmittals/${encodeURIComponent(upload.transmittalId)}/commands/upload-cover-letter`,
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+            body,
+          },
+        );
+      },
+    },
+    input,
+  );
+}
+
+export async function issueProjectDesignTransmittal(
+  handle: string,
+  input: {
+    projectId: string;
+    transmittalId: string;
+    commandId: string;
+    expectedConcurrencyVersion: number;
+    fileVersionIds: string[];
+  },
+) {
+  return issueDesignTransmittalCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestIssue: async (accessToken, issue) =>
+        fetch(
+          projectDesignPath(issue.projectId, `transmittals/${encodeURIComponent(issue.transmittalId)}/commands/issue`),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              commandId: issue.commandId,
+              commandType: "design.transmittal.issue",
+              target: { recordType: "design.transmittal", recordId: issue.transmittalId, businessVersion: 1 },
+              expectedConcurrencyVersion: issue.expectedConcurrencyVersion,
+              fileVersionIds: issue.fileVersionIds,
             }),
           },
         ),
@@ -2327,6 +3266,117 @@ export async function permittedProjectDetails(handle: string, projectId: string,
   );
 }
 
+export async function setProjectUiLocale(
+  handle: string,
+  projectId: string,
+  expectedSettingsVersion: number,
+  uiLocale: "en" | "ar" | null,
+) {
+  return setProjectUiLocaleCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestProjectSettings: async (
+        accessToken: string,
+        id: string,
+        input: { expectedSettingsVersion: number; uiLocale: "en" | "ar" | null },
+      ) =>
+        fetch(
+          new URL(`/api/v1/projects/${encodeURIComponent(id)}/settings/locale`, required("IDENTITY_API_BASE_URL")),
+          {
+            method: "PUT",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              expected_settings_version: input.expectedSettingsVersion,
+              ui_locale: input.uiLocale,
+            }),
+          },
+        ),
+    },
+    projectId,
+    { expectedSettingsVersion, uiLocale },
+  );
+}
+
+export async function setProjectRegionalSettings(
+  handle: string,
+  projectId: string,
+  expectedSettingsVersion: number,
+  timezone: string | null,
+  currency: string | null,
+  country: string | null,
+) {
+  return setProjectRegionalSettingsCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestProjectRegionalSettings: async (
+        accessToken: string,
+        id: string,
+        input: { expectedSettingsVersion: number; timezone: string | null; currency: string | null; country: string | null },
+      ) =>
+        fetch(
+          new URL(`/api/v1/projects/${encodeURIComponent(id)}/settings/regional`, required("IDENTITY_API_BASE_URL")),
+          {
+            method: "PUT",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              expected_settings_version: input.expectedSettingsVersion,
+              timezone: input.timezone,
+              currency: input.currency,
+              country: input.country,
+            }),
+          },
+        ),
+    },
+    projectId,
+    { expectedSettingsVersion, timezone, currency, country },
+  );
+}
+
+export async function createProject(
+  handle: string,
+  input: { label: string; uiLocale: "en" | "ar" | null; timezone: string | null; currency: string | null; country: string | null },
+  idempotencyKey: string,
+) {
+  return createProjectCommand(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestCreateProject: (accessToken: string, value: typeof input, key: string) => fetch(
+      new URL("/api/v1/projects", required("IDENTITY_API_BASE_URL")),
+      {
+        method: "POST",
+        cache: "no-store",
+        redirect: "error",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          "Idempotency-Key": key,
+        },
+        body: JSON.stringify({ label: value.label, ui_locale: value.uiLocale, timezone: value.timezone, currency: value.currency, country: value.country }),
+      },
+    ),
+  }, input, idempotencyKey);
+}
+
 export async function projectContracts(handle: string, projectId: string) {
   return loadProjectContracts(
     handle,
@@ -2346,6 +3396,31 @@ export async function projectContracts(handle: string, projectId: string) {
   );
 }
 
+export async function draftContractSiteInspectionSlaConfiguration(handle: string, contractId: string) {
+  return loadDraftContractSiteInspectionSlaConfiguration(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestDraftContractSiteInspectionSlaConfiguration: (accessToken, id) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(id)}/draft-site-inspection-sla-configuration`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
+    },
+    contractId,
+  );
+}
+
 export async function contractFieldDocuments(handle: string, contractId: string) {
   return loadContractFieldDocuments(
     handle,
@@ -2356,6 +3431,31 @@ export async function contractFieldDocuments(handle: string, contractId: string)
       requestFieldDocuments: async (accessToken, id) =>
         fetch(
           new URL(`/api/v1/contracts/${encodeURIComponent(id)}/field-documents`, required("IDENTITY_API_BASE_URL")),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+          },
+        ),
+    },
+    contractId,
+  );
+}
+
+export async function contractFieldDocumentHistory(handle: string, contractId: string) {
+  return loadContractFieldDocumentHistory(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestFieldDocumentHistory: async (accessToken, id) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(id)}/field-documents/history`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
           {
             method: "GET",
             cache: "no-store",
@@ -2387,6 +3487,100 @@ export async function contractSiteHandover(handle: string, contractId: string) {
   );
 }
 
+export async function contractProgrammeWorkspace(handle: string, contractId: string) {
+  return loadContractProgrammeWorkspace(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestContractProgramme: (accessToken, id) => fetch(new URL(`/api/v1/contracts/${encodeURIComponent(id)}/programme`, required("IDENTITY_API_BASE_URL")), {
+      method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+    }),
+  }, contractId);
+}
+
+export async function contractCompletionWorkspace(handle: string, contractId: string) {
+  return loadContractCompletionWorkspace(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestContractCompletionWorkspace: (accessToken, id) => fetch(new URL(
+      `/api/v1/contracts/${encodeURIComponent(id)}/completion-workspace`,
+      required("IDENTITY_API_BASE_URL"),
+    ), { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` } }),
+  }, contractId);
+}
+
+export async function submitContractCompletionCommand(
+  handle: string,
+  input: { contractId: string; commandId: string; action: "configure" | "issue" | "countersign" | "report" | "correct" | "close"; resourceId?: string; body: Record<string, unknown> },
+) {
+  return submitContractCompletionCommandResult(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestContractCompletionCommand: (accessToken, command) => {
+      const item = command as typeof input;
+      const paths = {
+        configure: `/api/v1/contracts/${encodeURIComponent(item.contractId)}/completion`,
+        issue: `/api/v1/contracts/${encodeURIComponent(item.contractId)}/completion-certificates`,
+        countersign: `/api/v1/contracts/${encodeURIComponent(item.contractId)}/completion-certificates/${encodeURIComponent(item.resourceId ?? "")}/commands:countersign`,
+        report: `/api/v1/contracts/${encodeURIComponent(item.contractId)}/defects`,
+        correct: `/api/v1/contracts/${encodeURIComponent(item.contractId)}/defects/${encodeURIComponent(item.resourceId ?? "")}/commands:record-correction`,
+        close: `/api/v1/contracts/${encodeURIComponent(item.contractId)}/defects/${encodeURIComponent(item.resourceId ?? "")}/commands:decide-closure`,
+      };
+      return fetch(new URL(paths[item.action], required("IDENTITY_API_BASE_URL")), {
+        method: item.action === "configure" ? "PUT" : "POST",
+        cache: "no-store",
+        redirect: "error",
+        headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${accessToken}`, "Idempotency-Key": item.commandId },
+        body: JSON.stringify(item.body),
+      });
+    },
+  }, input);
+}
+
+export async function downloadContractProgrammeSource(handle: string, contractId: string, programmeId: string, version: number, fileVersionId: string) {
+  return downloadContractProgrammeSourceResult(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestContractProgrammeSource: (accessToken, contract, programme, businessVersion, fileVersion) => fetch(new URL(
+      `/api/v1/contracts/${encodeURIComponent(contract)}/programme/${encodeURIComponent(programme)}/versions/${businessVersion}/source-file/${encodeURIComponent(fileVersion)}`,
+      required("IDENTITY_API_BASE_URL"),
+    ), { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` } }),
+  }, contractId, programmeId, version, fileVersionId);
+}
+
+export async function submitContractProgrammeCommand(
+  handle: string,
+  input: { contractId: string; commandId: string; kind: "draft" | "submit" | "review" | "weekly" | "source"; programmeId?: string; version?: number; body?: Record<string, unknown>; file?: File },
+) {
+  return submitContractProgrammeCommandResult(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestContractProgrammeCommand: async (accessToken, command) => {
+      const item = command as typeof input;
+      const paths = {
+        draft: `/api/v1/contracts/${encodeURIComponent(item.contractId)}/programme/drafts`,
+        submit: `/api/v1/contracts/${encodeURIComponent(item.contractId)}/programme/${encodeURIComponent(item.programmeId ?? "")}/commands:submit`,
+        review: `/api/v1/contracts/${encodeURIComponent(item.contractId)}/programme/${encodeURIComponent(item.programmeId ?? "")}/commands:review`,
+        weekly: `/api/v1/contracts/${encodeURIComponent(item.contractId)}/weekly-progress`,
+        source: `/api/v1/contracts/${encodeURIComponent(item.contractId)}/programme/${encodeURIComponent(item.programmeId ?? "")}/versions/${item.version ?? 0}/source-file`,
+      };
+      const headers: Record<string, string> = { Accept: "application/json", Authorization: `Bearer ${accessToken}`, "Idempotency-Key": item.commandId };
+      let body: BodyInit;
+      if (item.kind === "source") {
+        if (!item.file) throw new Error("Programme source file is missing.");
+        const form = new FormData(); form.append("file", item.file, item.file.name); body = form;
+      } else {
+        headers["Content-Type"] = "application/json"; body = JSON.stringify(item.body ?? {});
+      }
+      return fetch(new URL(paths[item.kind], required("IDENTITY_API_BASE_URL")), { method: "POST", cache: "no-store", redirect: "error", headers, body });
+    },
+  }, input);
+}
+
 export async function siteInspectionQueue(handle: string, contractId: string) {
   return loadSiteInspectionQueue(
     handle,
@@ -2409,6 +3603,135 @@ export async function siteInspectionQueue(handle: string, contractId: string) {
         ),
     },
     contractId,
+  );
+}
+
+export async function consultantSiteSlaBreaches(handle: string, contractId: string, page = 1) {
+  return loadConsultantSiteSlaBreaches(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestConsultantSiteSlaBreaches: (token: string, id: string, currentPage: number) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(id)}/site/consultant-sla/breaches?page=${currentPage}`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+    page,
+  );
+}
+
+export async function consultantSlaPenaltyCandidates(handle: string, contractId: string, page = 1) {
+  return loadConsultantSlaPenaltyCandidates(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestConsultantSlaPenaltyCandidates: (token: string, id: string, currentPage: number) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(id)}/penalties/consultant-sla-candidates?page=${currentPage}`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+    page,
+  );
+}
+
+export async function ncrResponseDeadlineCandidates(handle: string, contractId: string, page = 1) {
+  return loadNcrResponseDeadlineCandidates(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestNcrResponseDeadlineCandidates: (token: string, id: string, currentPage: number) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(id)}/penalties/ncr-response-deadline-candidates?page=${currentPage}`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+    page,
+  );
+}
+
+export async function shopDrawingRejectionCandidates(handle: string, contractId: string) {
+  return loadShopDrawingRejectionCandidates(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestShopDrawingRejectionCandidates: (token: string, id: string) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(id)}/penalties/shop-drawing-rejection-candidates`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+  );
+}
+
+export async function milestoneDateVarianceSources(handle: string, contractId: string, page = 1) {
+  return loadMilestoneDateVarianceSources(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestMilestoneDateVarianceSources: (token: string, id: string, currentPage: number) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(id)}/penalties/milestone-date-variance-sources?page=${currentPage}`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+    page,
   );
 }
 
@@ -2490,6 +3813,60 @@ async function siteTeamRequest(handle: string, path: string, init: RequestInit =
   }
 }
 
+export async function configureDraftContractSiteInspectionSla(
+  handle: string,
+  input: {
+    contractId: string;
+    commandId: string;
+    expectedContractBusinessVersion: number;
+    expectedContractRecordVersion: number;
+    standardHours: number;
+    complexHours: number;
+    workItems: Array<{ workItemId: string; inspectionClass: "standard" | "complex" }>;
+  },
+) {
+  if (
+    !SITE_TEAM_UUID.test(input.contractId) ||
+    typeof input.commandId !== "string" ||
+    input.commandId.length < 3 ||
+    input.commandId.length > 128 ||
+    !Number.isSafeInteger(input.expectedContractBusinessVersion) ||
+    input.expectedContractBusinessVersion < 1 ||
+    !Number.isSafeInteger(input.expectedContractRecordVersion) ||
+    input.expectedContractRecordVersion < 1 ||
+    !Number.isFinite(input.standardHours) ||
+    input.standardHours <= 0 ||
+    !Number.isFinite(input.complexHours) ||
+    input.complexHours <= 0 ||
+    input.workItems.length === 0 ||
+    new Set(input.workItems.map((item) => item.workItemId)).size !== input.workItems.length ||
+    !input.workItems.every(
+      (item) => SITE_TEAM_UUID.test(item.workItemId) && ["standard", "complex"].includes(item.inspectionClass),
+    )
+  )
+    return { status: "invalid" as const };
+
+  const result = await siteTeamRequest(
+    handle,
+    `/api/v1/contracts/${encodeURIComponent(input.contractId)}/commands:configure-site-inspection-sla`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": input.commandId },
+      body: JSON.stringify({
+        expected_contract_business_version: input.expectedContractBusinessVersion,
+        expected_contract_record_version: input.expectedContractRecordVersion,
+        standard_hours: input.standardHours,
+        complex_hours: input.complexHours,
+        work_items: input.workItems.map((item) => ({
+          work_item_id: item.workItemId,
+          inspection_class: item.inspectionClass,
+        })),
+      }),
+    },
+  );
+  return result.status === "ready" ? { status: "configured" as const } : result;
+}
+
 export async function siteTeamContractSummary(handle: string, contractId: string) {
   if (!SITE_TEAM_UUID.test(contractId)) return { status: "inaccessible" as const };
   const result = await siteTeamRequest(handle, `/api/v1/contracts/${encodeURIComponent(contractId)}`);
@@ -2506,9 +3883,9 @@ export async function siteTeamContractSummary(handle: string, contractId: string
   if (
     data?.contract_id !== contractId ||
     !Number.isSafeInteger(data.business_version) ||
-    typeof data.state !== "string" ||
-    typeof data.programme_status !== "string" ||
-    typeof data.site_activation !== "string"
+    !["Draft", "Active"].includes(data.state as string) ||
+    !["PendingApproval", "BaselineLocked"].includes(data.programme_status as string) ||
+    !["Locked", "Available"].includes(data.site_activation as string)
   )
     return { status: "unavailable" as const };
 
@@ -2740,6 +4117,319 @@ export async function mySiteInspectionRequests(handle: string, contractId: strin
   );
 }
 
+export async function siteInspectionCoordination(handle: string, projectId: string) {
+  if (!SITE_TEAM_UUID.test(projectId)) return { status: 'inaccessible' as const };
+  const result = await siteTeamRequest(
+    handle,
+    '/api/v1/projects/' + encodeURIComponent(projectId) + '/site/inspection-coordination',
+  );
+  if (result.status !== 'ready') return result;
+  const data = result.body?.data;
+  if (!data || typeof data !== 'object' || !Array.isArray((data as Record<string, unknown>).overlaps)
+      || !Array.isArray((data as Record<string, unknown>).decisions)) {
+    return { status: 'unavailable' as const };
+  }
+  const projection = data as { overlaps: unknown[]; decisions: unknown[] };
+  if (!projection.overlaps.every(isSiteInspectionOverlap)
+      || !projection.decisions.every(isSiteInspectionCoordinationDecision)) {
+    return { status: 'unavailable' as const };
+  }
+  return { status: 'ready' as const, data: projection as unknown as Record<string, unknown> };
+}
+
+export async function projectSiteQualityDashboard(handle: string, projectId: string, from: string, to: string) {
+  if (!SITE_TEAM_UUID.test(projectId) || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to))
+    return { status: 'invalid' as const };
+  const result = await siteTeamRequest(
+    handle,
+    `/api/v1/projects/${encodeURIComponent(projectId)}/site/quality-dashboard?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+  );
+  if (result.status !== 'ready') return result;
+  const data = result.body?.data as Record<string, unknown> | undefined;
+  if (!data || Object.keys(data).sort().join(',') !== 'alertRule,alerts,consultantSla,counts,inspections,openNcrs,openNcrsBySeverity,period,projectId'
+    || data.projectId !== projectId || !isProjectSiteQualityPeriod(data.period)
+    || !isProjectSiteQualityAlertRule(data.alertRule)
+    || !Array.isArray(data.inspections) || !data.inspections.every(isProjectSiteQualityInspection)
+    || !Array.isArray(data.openNcrs) || !data.openNcrs.every(isProjectSiteQualityNcr)
+    || !isProjectSiteQualityCounts(data.counts, data.inspections)
+    || !isProjectSiteConsultantSla(data.consultantSla, data.inspections)
+    || !isProjectSiteOpenNcrCounts(data.openNcrsBySeverity, data.openNcrs)
+    || !isProjectSiteQualityAlerts(data.alerts, data.inspections, data.alertRule, data.openNcrs))
+    return { status: 'unavailable' as const };
+  return { status: 'ready' as const, data };
+}
+
+function isProjectSiteQualityAlertRule(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const rule = value as Record<string, unknown>;
+  const labels = rule.criticalSeverityLabels;
+  const normalizedLabels = Array.isArray(labels) ? labels.map((label) => typeof label === 'string' ? label.toLocaleLowerCase('en-US') : '') : [];
+  const labelsValid = labels === null || (Array.isArray(labels) && labels.length > 0 && labels.length <= 20
+    && labels.every((label) => typeof label === 'string' && label.trim() !== '' && label === label.trim() && label.length <= 32)
+    && new Set(normalizedLabels).size === normalizedLabels.length);
+  return Object.keys(rule).sort().join(',') === 'alertAboveCount,businessVersion,canManage,criticalSeverityLabels'
+    && Number.isSafeInteger(rule.businessVersion) && Number(rule.businessVersion) >= 0
+    && (Number(rule.businessVersion) > 0 || (labels === null && rule.alertAboveCount === null))
+    && typeof rule.canManage === 'boolean' && labelsValid
+    && (rule.alertAboveCount === null || (Number.isSafeInteger(rule.alertAboveCount) && Number(rule.alertAboveCount) >= 0 && Number(rule.alertAboveCount) <= 1_000_000))
+    && ((labels === null) === (rule.alertAboveCount === null));
+}
+
+function isProjectSiteQualityAlerts(value: unknown, inspections: unknown[], alertRule: unknown, openNcrs: unknown[]): boolean {
+  if (!Array.isArray(value)) return false;
+  const byId = new Map(inspections.map((input) => {
+    const item = input as Record<string, unknown>;
+    const ref = item.ref as Record<string, unknown>;
+    return [String(ref.recordId), item] as const;
+  }));
+  const ncrById = new Map(openNcrs.map((input) => {
+    const item = input as Record<string, unknown>;
+    const ref = item.ref as Record<string, unknown>;
+    return [String(ref.recordId), item] as const;
+  }));
+  const ref = (input: unknown, recordType: string) => !!input && typeof input === 'object' && !Array.isArray(input)
+    && Object.keys(input).sort().join(',') === 'businessVersion,recordId,recordType'
+    && (input as Record<string, unknown>).recordType === recordType
+    && SITE_TEAM_UUID.test(String((input as Record<string, unknown>).recordId ?? ''))
+    && Number.isSafeInteger((input as Record<string, unknown>).businessVersion)
+    && Number((input as Record<string, unknown>).businessVersion) > 0;
+  const sourceInspection = (input: unknown) => {
+    const source = input as Record<string, unknown>;
+    const inspection = byId.get(String(source.recordId));
+    const inspectionRef = inspection?.ref as Record<string, unknown> | undefined;
+    return inspectionRef?.recordType === source.recordType
+      && inspectionRef?.businessVersion === source.businessVersion ? inspection : undefined;
+  };
+  return value.every((alert) => {
+    if (!alert || typeof alert !== 'object' || Array.isArray(alert)) return false;
+    const item = alert as Record<string, unknown>;
+    if (!Array.isArray(item.sourceRefs) || item.sourceRefs.length === 0) return false;
+    if (item.code === 'grade-d') return Object.keys(item).sort().join(',') === 'code,sourceRefs' && item.sourceRefs.length === 1
+      && item.sourceRefs.every((source) => ref(source, 'inspection-request'))
+      && sourceInspection(item.sourceRefs[0])?.grade === 'D';
+    const ratioAlert = item.code === 'consultant-sla-overdue-ratio'
+      && Object.keys(item).sort().join(',') === 'code,inspectionCount,overdueCount,sourceRefs,thresholdPercent'
+      && item.sourceRefs.every((source) => ref(source, 'inspection-request'))
+      && Number.isSafeInteger(item.overdueCount) && Number(item.overdueCount) > 0
+      && Number.isSafeInteger(item.inspectionCount) && Number(item.inspectionCount) > 0
+      && Number.isSafeInteger(item.thresholdPercent) && item.thresholdPercent === 10
+      && Number(item.overdueCount) * 10 > Number(item.inspectionCount)
+      && item.inspectionCount === inspections.length
+      && item.sourceRefs.length === item.overdueCount
+      && new Set(item.sourceRefs.map((source) => String((source as Record<string, unknown>).recordId))).size === item.sourceRefs.length
+      && item.sourceRefs.every((source) => sourceInspection(source)?.slaOutcome === 'overdue');
+    if (ratioAlert) return true;
+    const rule = alertRule as Record<string, unknown>;
+    return item.code === 'critical-ncr-count'
+      && Object.keys(item).sort().join(',') === 'alertAboveCount,code,openCount,sourceRefs'
+      && rule.criticalSeverityLabels !== null && rule.alertAboveCount !== null
+      && Number.isSafeInteger(item.openCount) && Number(item.openCount) > Number(rule.alertAboveCount)
+      && item.alertAboveCount === rule.alertAboveCount
+      && item.openCount === item.sourceRefs.length
+      && new Set(item.sourceRefs.map((source) => String((source as Record<string, unknown>)?.recordId))).size === item.sourceRefs.length
+      && item.sourceRefs.every((source) => {
+        if (!ref(source, 'manual-site-ncr')) return false;
+        const ncr = ncrById.get(String((source as Record<string, unknown>).recordId));
+        const ncrRef = ncr?.ref as Record<string, unknown> | undefined;
+        const labels = rule.criticalSeverityLabels as string[];
+        const severity = ncr?.severity;
+        return ncrRef?.recordType === 'manual-site-ncr'
+          && ncrRef.recordId === (source as Record<string, unknown>).recordId
+          && ncrRef.businessVersion === (source as Record<string, unknown>).businessVersion
+          && ncr?.source === 'manual' && typeof severity === 'string'
+          && labels.some((label) => label.toLocaleLowerCase('en-US') === severity.toLocaleLowerCase('en-US'));
+      });
+  });
+}
+
+function isProjectSiteQualityPeriod(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const period = value as Record<string, unknown>;
+  const date = (input: unknown) => typeof input === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input)
+    && Number.isFinite(Date.parse(`${input}T00:00:00Z`)) && new Date(`${input}T00:00:00Z`).toISOString().slice(0, 10) === input;
+  return Object.keys(period).sort().join(',') === 'from,timeZone,to' && date(period.from) && date(period.to)
+    && String(period.from) <= String(period.to) && typeof period.timeZone === 'string' && period.timeZone.length > 0;
+}
+
+function isProjectSiteQualityCounts(value: unknown, inspections: unknown[]): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const counts = value as Record<string, unknown>;
+  if (Object.keys(counts).sort().join(',') !== 'gradeA,gradeB,gradeC,gradeD,graded,open'
+    || !Object.values(counts).every((count) => Number.isSafeInteger(count) && Number(count) >= 0)) return false;
+  const records = inspections as Array<Record<string, unknown>>;
+  const expected = {
+    open: records.filter((item) => item.state === 'open').length,
+    graded: records.filter((item) => item.grade !== null).length,
+    gradeA: records.filter((item) => item.grade === 'A').length,
+    gradeB: records.filter((item) => item.grade === 'B').length,
+    gradeC: records.filter((item) => item.grade === 'C').length,
+    gradeD: records.filter((item) => item.grade === 'D').length,
+  };
+  return Object.entries(expected).every(([key, count]) => counts[key] === count);
+}
+
+function isProjectSiteConsultantSla(value: unknown, inspections: unknown[]): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const sla = value as Record<string, unknown>;
+  if (Object.keys(sla).sort().join(',') !== 'configured,onTime,overdue,pending,unconfigured'
+    || !Object.values(sla).every((count) => Number.isSafeInteger(count) && Number(count) >= 0)) return false;
+  const outcomes = (inspections as Array<Record<string, unknown>>).map((item) => item.slaOutcome);
+  const expected = {
+    configured: outcomes.filter((outcome) => outcome !== 'unconfigured').length,
+    onTime: outcomes.filter((outcome) => outcome === 'on-time').length,
+    overdue: outcomes.filter((outcome) => outcome === 'overdue').length,
+    pending: outcomes.filter((outcome) => outcome === 'pending').length,
+    unconfigured: outcomes.filter((outcome) => outcome === 'unconfigured').length,
+  };
+  return Object.entries(expected).every(([key, count]) => sla[key] === count);
+}
+
+function isProjectSiteOpenNcrCounts(value: unknown, openNcrs: unknown[]): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const counts = value as Record<string, unknown>;
+  if (!Object.entries(counts).every(([severity, count]) => severity.length > 0
+    && severity.length <= 64 && Number.isSafeInteger(count) && Number(count) > 0)) return false;
+  const expected = new Map<string, number>();
+  for (const input of openNcrs as Array<Record<string, unknown>>) {
+    const severity = typeof input.severity === 'string' ? input.severity : 'unassigned';
+    expected.set(severity, (expected.get(severity) ?? 0) + 1);
+  }
+  return Object.keys(counts).sort().join(',') === [...expected.keys()].sort().join(',')
+    && [...expected.entries()].every(([severity, count]) => counts[severity] === count);
+}
+
+function isProjectSiteQualityInspection(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const item = value as Record<string, unknown>;
+  const ref = (input: unknown) => !!input && typeof input === 'object' && !Array.isArray(input)
+    && Object.keys(input).sort().join(',') === 'businessVersion,recordId,recordType'
+    && (input as Record<string, unknown>).recordType === 'inspection-request'
+    && SITE_TEAM_UUID.test(String((input as Record<string, unknown>).recordId ?? ''))
+    && Number.isSafeInteger((input as Record<string, unknown>).businessVersion)
+    && Number((input as Record<string, unknown>).businessVersion) > 0;
+  const gradeRef = item.gradeDecisionRef;
+  return Object.keys(item).sort().join(',') === 'contractId,contractorCompanyId,deadlineAt,grade,gradeDecisionRef,ref,respondedAt,slaOutcome,state,submittedAt'
+    && ref(item.ref) && typeof item.contractId === 'string' && SITE_TEAM_UUID.test(item.contractId)
+    && typeof item.contractorCompanyId === 'string' && SITE_TEAM_UUID.test(item.contractorCompanyId)
+    && ['open', 'graded', 'submitted', 'claimed', 'accepted', 'correction-required', 'rejected'].includes(item.state as string)
+    && (item.grade === null || ['A', 'B', 'C', 'D'].includes(item.grade as string))
+    && (gradeRef === null || (!!gradeRef && typeof gradeRef === 'object' && !Array.isArray(gradeRef)
+      && Object.keys(gradeRef).sort().join(',') === 'businessVersion,recordId,recordType'
+      && (gradeRef as Record<string, unknown>).recordType === 'inspection-grade'
+      && SITE_TEAM_UUID.test(String((gradeRef as Record<string, unknown>).recordId ?? ''))
+      && Number.isSafeInteger((gradeRef as Record<string, unknown>).businessVersion)
+      && Number((gradeRef as Record<string, unknown>).businessVersion) > 0))
+    && typeof item.submittedAt === 'string' && Number.isFinite(Date.parse(item.submittedAt))
+    && (item.deadlineAt === null || (typeof item.deadlineAt === 'string' && Number.isFinite(Date.parse(item.deadlineAt))))
+    && (item.respondedAt === null || (typeof item.respondedAt === 'string' && Number.isFinite(Date.parse(item.respondedAt))))
+    && ['on-time', 'overdue', 'pending', 'unconfigured'].includes(item.slaOutcome as string);
+}
+
+function isProjectSiteQualityNcr(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const item = value as Record<string, unknown>;
+  const ref = item.ref as Record<string, unknown> | null;
+  return Object.keys(item).sort().join(',') === 'contractId,issuedAt,linkedInspectionId,ref,severity,source'
+    && !!ref && Object.keys(ref).sort().join(',') === 'businessVersion,recordId,recordType'
+    && ((item.source === 'manual' && ref.recordType === 'manual-site-ncr' && item.linkedInspectionId === null && typeof item.severity === 'string')
+      || (item.source === 'grade-d' && ref.recordType === 'grade-d-site-ncr' && item.linkedInspectionId !== null && SITE_TEAM_UUID.test(String(item.linkedInspectionId)) && item.severity === null))
+    && SITE_TEAM_UUID.test(String(ref.recordId ?? ''))
+    && Number.isSafeInteger(ref.businessVersion) && Number(ref.businessVersion) > 0
+    && typeof item.contractId === 'string' && SITE_TEAM_UUID.test(item.contractId)
+    && (item.severity === null || (typeof item.severity === 'string' && item.severity.length > 0 && item.severity.length <= 64))
+    && typeof item.issuedAt === 'string' && Number.isFinite(Date.parse(item.issuedAt));
+}
+
+function isSiteInspectionCoordinationItem(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const item = value as Record<string, unknown>;
+  const ref = item.inspectionRef as Record<string, unknown> | null;
+  const window = item.inspectionWindow as Record<string, unknown> | null;
+  const date = (input: unknown) => typeof input === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input)
+    && Number.isFinite(Date.parse(`${input}T00:00:00Z`))
+    && new Date(`${input}T00:00:00Z`).toISOString().slice(0, 10) === input;
+  return Object.keys(item).sort().join(',') === 'contractBusinessVersion,contractId,contractorCompanyId,inspectionRef,inspectionWindow,locationGrid,state,submittedAt'
+    && !!ref && ref.recordType === 'inspection-request' && typeof ref.recordId === 'string' && SITE_TEAM_UUID.test(ref.recordId)
+    && Number.isSafeInteger(ref.businessVersion) && Number(ref.businessVersion) > 0
+    && typeof item.contractId === 'string' && SITE_TEAM_UUID.test(item.contractId)
+    && Number.isSafeInteger(item.contractBusinessVersion) && Number(item.contractBusinessVersion) > 0
+    && typeof item.contractorCompanyId === 'string' && SITE_TEAM_UUID.test(item.contractorCompanyId)
+    && ['submitted', 'claimed'].includes(item.state as string)
+    && typeof item.locationGrid === 'string' && item.locationGrid.trim() !== ''
+    && !!window && Object.keys(window).sort().join(',') === 'endDate,startDate'
+    && date(window.startDate) && date(window.endDate) && String(window.startDate) <= String(window.endDate)
+    && typeof item.submittedAt === 'string' && Number.isFinite(Date.parse(item.submittedAt));
+}
+
+function isSiteInspectionOverlap(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const overlap = value as Record<string, unknown>;
+  return Object.keys(overlap).sort().join(',') === 'inspections,locationGrid'
+    && typeof overlap.locationGrid === 'string'
+    && Array.isArray(overlap.inspections) && overlap.inspections.length === 2
+    && overlap.inspections.every(isSiteInspectionCoordinationItem)
+    && (overlap.inspections[0] as Record<string, unknown>).locationGrid === overlap.locationGrid
+    && (overlap.inspections[1] as Record<string, unknown>).locationGrid === overlap.locationGrid
+    && (overlap.inspections[0] as Record<string, unknown>).contractorCompanyId !== (overlap.inspections[1] as Record<string, unknown>).contractorCompanyId;
+}
+
+function isSiteInspectionCoordinationDecision(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const decision = value as Record<string, unknown>;
+  const ref = decision.ref as Record<string, unknown> | null;
+  const instructions = decision.contractorInstructions;
+  const companyIds = Array.isArray(decision.inspectionRefs)
+    ? decision.inspectionRefs.map((item) => item && typeof item === 'object' && !Array.isArray(item)
+      ? (item as Record<string, unknown>).contractorCompanyId : null).sort()
+    : [];
+  const instructionCompanyIds = instructions && typeof instructions === 'object' && !Array.isArray(instructions)
+    ? Object.keys(instructions).sort()
+    : [];
+  return Object.keys(decision).sort().join(',') === 'contractorInstructions,coordinatorAccountId,decisionType,inspectionRefs,reason,recordedAt,ref'
+    && !!ref && ref.recordType === 'site-ir-coordination' && typeof ref.recordId === 'string' && SITE_TEAM_UUID.test(ref.recordId)
+    && Number(ref.businessVersion) === 1
+    && ['sequence', 'joint-inspection', 'release-condition'].includes(decision.decisionType as string)
+    && typeof decision.reason === 'string' && decision.reason.trim() !== ''
+    && Array.isArray(decision.inspectionRefs) && decision.inspectionRefs.length === 2
+    && decision.inspectionRefs.every(isSiteInspectionCoordinationItem)
+    && companyIds.length === 2 && companyIds.every((companyId) => typeof companyId === 'string')
+    && companyIds[0] !== companyIds[1]
+    && !!instructions && typeof instructions === 'object' && !Array.isArray(instructions)
+    && Object.entries(instructions).length === 2
+    && companyIds.join(',') === instructionCompanyIds.join(',')
+    && Object.entries(instructions).every(([companyId, instruction]) => SITE_TEAM_UUID.test(companyId)
+      && typeof instruction === 'string' && instruction.trim() !== '' && instruction.length <= 2000)
+    && typeof decision.coordinatorAccountId === 'string' && SITE_TEAM_UUID.test(decision.coordinatorAccountId)
+    && typeof decision.recordedAt === 'string' && Number.isFinite(Date.parse(decision.recordedAt));
+}
+
+export async function recordSiteInspectionCoordination(
+  handle: string,
+  projectId: string,
+  input: {
+    commandId: string;
+    decisionType: 'sequence' | 'joint-inspection' | 'release-condition';
+    reason: string;
+    inspectionRefs: Array<{ recordId: string; businessVersion: number }>;
+    contractorInstructions: Record<string, string>;
+  },
+) {
+  if (!SITE_TEAM_UUID.test(projectId) || !SITE_TEAM_UUID.test(input.commandId)) return { status: 'invalid' as const };
+  const result = await siteTeamRequest(
+    handle,
+    '/api/v1/projects/' + encodeURIComponent(projectId) + '/site/inspection-coordination',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': input.commandId },
+      body: JSON.stringify(input),
+    },
+  );
+  if (result.status !== 'ready') return result;
+  const data = result.body?.data;
+  if (!data || typeof data !== 'object') return { status: 'unavailable' as const };
+  return { status: 'recorded' as const, data: data as Record<string, unknown> };
+}
+
 export async function siteInspectionSubmissionOptions(handle: string, contractId: string) {
   return loadSiteInspectionSubmissionOptions(
     handle,
@@ -2801,6 +4491,57 @@ export async function siteContractorDrawingHistory(handle: string, contractId: s
         fetch(
           new URL(
             `/api/v1/contracts/${encodeURIComponent(id)}/site/contractor-drawing-history`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+  );
+}
+
+export async function submitSiteContractorDrawingDispute(
+  handle: string,
+  input: { contractId: string; reviewId: string; commandId: string; reason: string; evidenceFileVersionIds: string[] },
+) {
+  return submitSiteContractorDrawingDisputeCommand(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestSiteContractorDrawingDispute: (token: string, value: typeof input) => fetch(new URL(
+      `/api/v1/contracts/${encodeURIComponent(value.contractId)}/site/contractor-drawing-reviews/${encodeURIComponent(value.reviewId)}/disputes`,
+      required("IDENTITY_API_BASE_URL"),
+    ), {
+      method: "POST",
+      cache: "no-store",
+      redirect: "error",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+        "Idempotency-Key": value.commandId,
+      },
+      body: JSON.stringify({ reason: value.reason, evidenceFileVersionIds: value.evidenceFileVersionIds }),
+    }),
+  }, input);
+}
+
+export async function siteContractorDrawingEscalations(handle: string, contractId: string) {
+  return loadSiteContractorDrawingEscalations(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteContractorDrawingEscalations: (token: string, id: string) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(id)}/site/contractor-drawing-escalations`,
             required("IDENTITY_API_BASE_URL"),
           ),
           {
@@ -2907,6 +4648,89 @@ export async function uploadSiteContractorDrawingEvidence(
           },
         );
       },
+    },
+    input,
+  );
+}
+
+export async function uploadSiteSystemOutageEvidence(
+  handle: string,
+  input: { contractId: string; outageId: string; commandId: string; file: File },
+) {
+  return uploadSiteSystemOutageEvidenceCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteSystemOutageEvidence: (token: string, value: typeof input) => {
+        const body = new FormData();
+        body.append("file", value.file, value.file.name);
+        return fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(value.contractId)}/site/outages/${encodeURIComponent(value.outageId)}/evidence`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`,
+              "Idempotency-Key": value.commandId,
+            },
+            body,
+          },
+        );
+      },
+    },
+    input,
+  );
+}
+
+export async function verifySiteSystemOutage(
+  handle: string,
+  input: {
+    contractId: string;
+    outageId: string;
+    commandId: string;
+    startAt: string;
+    endAt: string;
+    evidenceFileVersionId: string;
+  },
+) {
+  return verifySiteSystemOutageCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteSystemOutageVerification: (token: string, value: typeof input) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(value.contractId)}/site/commands:verify-outage`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+              "Idempotency-Key": value.commandId,
+              "If-Match": '"1"',
+            },
+            body: JSON.stringify({
+              target: { recordType: "system-outage", recordId: value.outageId, businessVersion: 1 },
+              startAt: value.startAt,
+              endAt: value.endAt,
+              evidenceFileVersionId: value.evidenceFileVersionId,
+            }),
+          },
+        ),
     },
     input,
   );
@@ -3087,6 +4911,34 @@ export async function siteRfiHistory(handle: string, contractId: string) {
   );
 }
 
+export async function readScopedSiteRfi(
+  handle: string,
+  input: { projectId: string; contractId: string; rfiId: string },
+) {
+  return loadScopedSiteRfi(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestScopedSiteRfi: (token: string, value: typeof input) =>
+        fetch(
+          new URL(
+            `/api/v1/site/rfis/${encodeURIComponent(value.rfiId)}?projectId=${encodeURIComponent(value.projectId)}&contractId=${encodeURIComponent(value.contractId)}`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    input,
+  );
+}
+
 export async function paymentIpcClaimOptions(handle: string, contractId: string) {
   return loadPaymentIpcClaimOptions(
     handle,
@@ -3110,6 +4962,61 @@ export async function paymentIpcClaimOptions(handle: string, contractId: string)
     },
     contractId,
   );
+}
+
+export async function paymentIpcClaimDrafts(handle: string, contractId: string) {
+  return loadPaymentIpcClaimDrafts(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestPaymentIpcClaimDrafts: (token: string, id: string) => fetch(
+      new URL(`/api/v1/contracts/${encodeURIComponent(id)}/payment-ipc-claim-drafts`, required("IDENTITY_API_BASE_URL")),
+      { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${token}` } },
+    ),
+  }, contractId);
+}
+
+export async function savePaymentIpcClaimDraft(handle: string, input: {
+  contractId: string;
+  workItemId: string;
+  commandId: string;
+  expectedVersion: number;
+  lines: { acceptedQuantityId: string; acceptedQuantityBusinessVersion: number; claimedQuantity: string }[];
+}) {
+  return savePaymentIpcClaimDraftCommand(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestSavePaymentIpcClaimDraft: (token: string, value: typeof input) => fetch(
+      new URL(`/api/v1/contracts/${encodeURIComponent(value.contractId)}/payment-ipc-claim-drafts/${encodeURIComponent(value.workItemId)}`, required("IDENTITY_API_BASE_URL")),
+      {
+        method: "PUT", cache: "no-store", redirect: "error",
+        headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}`, "Idempotency-Key": value.commandId },
+        body: JSON.stringify({ expectedVersion: value.expectedVersion, lines: value.lines }),
+      },
+    ),
+  }, input);
+}
+
+export async function discardPaymentIpcClaimDraft(handle: string, input: {
+  contractId: string;
+  workItemId: string;
+  commandId: string;
+  expectedVersion: number;
+}) {
+  return discardPaymentIpcClaimDraftCommand(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestDiscardPaymentIpcClaimDraft: (token: string, value: typeof input) => fetch(
+      new URL(`/api/v1/contracts/${encodeURIComponent(value.contractId)}/payment-ipc-claim-drafts/${encodeURIComponent(value.workItemId)}/commands:discard`, required("IDENTITY_API_BASE_URL")),
+      {
+        method: "POST", cache: "no-store", redirect: "error",
+        headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}`, "Idempotency-Key": value.commandId },
+        body: JSON.stringify({ expectedVersion: value.expectedVersion }),
+      },
+    ),
+  }, input);
 }
 
 export async function pendingQsIpcClaims(handle: string, contractId: string) {
@@ -3162,11 +5069,344 @@ export async function pendingReIpcClaims(handle: string, contractId: string) {
   );
 }
 
+export async function downloadReQsDecisionEvidence(
+  handle: string,
+  contractId: string,
+  claimId: string,
+  lineId: string,
+  fileVersionId: string,
+) {
+  return downloadReQsDecisionEvidenceResult(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestReQsDecisionEvidence: (token: string, contract: string, claim: string, line: string, file: string) =>
+      fetch(new URL(
+        `/api/v1/contracts/${encodeURIComponent(contract)}/payment-ipc-claims/${encodeURIComponent(claim)}/lines/${encodeURIComponent(line)}/evidence/${encodeURIComponent(file)}`,
+        required("IDENTITY_API_BASE_URL"),
+      ), {
+        method: "GET",
+        cache: "no-store",
+        redirect: "error",
+        headers: { Accept: "application/octet-stream", Authorization: `Bearer ${token}` },
+      }),
+  }, contractId, claimId, lineId, fileVersionId);
+}
+
+export async function downloadOwnerQsDecisionEvidence(
+  handle: string,
+  contractId: string,
+  claimId: string,
+  lineId: string,
+  fileVersionId: string,
+) {
+  return downloadOwnerQsDecisionEvidenceResult(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestOwnerQsDecisionEvidence: (token: string, contract: string, claim: string, line: string, file: string) =>
+      fetch(new URL(
+        `/api/v1/contracts/${encodeURIComponent(contract)}/payment-ipc-claims/owner-queue/${encodeURIComponent(claim)}/lines/${encodeURIComponent(line)}/evidence/${encodeURIComponent(file)}`,
+        required("IDENTITY_API_BASE_URL"),
+      ), {
+        method: "GET",
+        cache: "no-store",
+        redirect: "error",
+        headers: { Accept: "application/octet-stream", Authorization: `Bearer ${token}` },
+      }),
+  }, contractId, claimId, lineId, fileVersionId);
+}
+
+export async function downloadIpcQuantityDisputeEvidence(
+  handle: string, contractId: string, audience: "re" | "owner", disputeId: string,
+  source: "contractor" | "qs" | "re", fileVersionId: string,
+) {
+  return downloadIpcQuantityDisputeEvidenceResult(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestIpcQuantityDisputeEvidence: (token: string, contract: string, role: string, dispute: string, kind: string, file: string) =>
+      fetch(new URL(`/api/v1/contracts/${encodeURIComponent(contract)}/payment-ipc-quantity-disputes/${encodeURIComponent(role)}/${encodeURIComponent(dispute)}/evidence/${encodeURIComponent(kind)}/${encodeURIComponent(file)}`, required("IDENTITY_API_BASE_URL")), {
+        method: "GET", cache: "no-store", redirect: "error",
+        headers: { Accept: "application/octet-stream", Authorization: `Bearer ${token}` },
+      }),
+  }, contractId, audience, disputeId, source, fileVersionId);
+}
+
+export async function downloadContractorIpcDisputeOptionEvidence(
+  handle: string, contractId: string, claimId: string, lineId: string,
+  source: "contractor" | "qs", fileVersionId: string,
+) {
+  return downloadContractorIpcDisputeOptionEvidenceResult(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestContractorIpcDisputeOptionEvidence: (token: string, contract: string, claim: string, line: string, kind: string, file: string) =>
+      fetch(new URL(`/api/v1/contracts/${encodeURIComponent(contract)}/payment-ipc-quantity-disputes/contractor-options/${encodeURIComponent(claim)}/lines/${encodeURIComponent(line)}/evidence/${encodeURIComponent(kind)}/${encodeURIComponent(file)}`, required("IDENTITY_API_BASE_URL")), {
+        method: "GET", cache: "no-store", redirect: "error",
+        headers: { Accept: "application/octet-stream", Authorization: `Bearer ${token}` },
+      }),
+  }, contractId, claimId, lineId, source, fileVersionId);
+}
+
+export async function downloadQsClaimSourceEvidence(handle: string, contractId: string, claimId: string, lineId: string, fileVersionId: string) {
+  return downloadQsClaimSourceEvidenceResult(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestQsClaimSourceEvidence: (token: string, contract: string, claim: string, line: string, file: string) =>
+      fetch(new URL(`/api/v1/contracts/${encodeURIComponent(contract)}/payment-ipc-claims/qs-queue/${encodeURIComponent(claim)}/lines/${encodeURIComponent(line)}/source-evidence/${encodeURIComponent(file)}`, required("IDENTITY_API_BASE_URL")), {
+        method: "GET", cache: "no-store", redirect: "error",
+        headers: { Accept: "application/octet-stream", Authorization: `Bearer ${token}` },
+      }),
+  }, contractId, claimId, lineId, fileVersionId);
+}
+
+function ipcPaymentEvidenceRequestDependencies() {
+  return {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestIpcPaymentEvidence: (token: string, contract: string, ipc: string, kind: string, file: string, method: "GET" | "HEAD") =>
+      fetch(new URL(`/api/v1/contracts/${encodeURIComponent(contract)}/ipc-versions/${encodeURIComponent(ipc)}/evidence/${encodeURIComponent(kind)}/${encodeURIComponent(file)}`, required("IDENTITY_API_BASE_URL")), {
+        method, cache: "no-store", redirect: "error",
+        headers: { Accept: "application/pdf, image/jpeg, image/png", Authorization: `Bearer ${token}` },
+      }),
+  };
+}
+
+export async function downloadIpcPaymentEvidence(handle: string, contractId: string, ipcVersionId: string, evidenceKind: "approved-payable" | "payment-transfer", fileVersionId: string) {
+  return downloadIpcPaymentEvidenceResult(handle, ipcPaymentEvidenceRequestDependencies(), contractId, ipcVersionId, evidenceKind, fileVersionId);
+}
+
+export async function headIpcPaymentEvidence(handle: string, contractId: string, ipcVersionId: string, evidenceKind: "approved-payable" | "payment-transfer", fileVersionId: string) {
+  return headIpcPaymentEvidenceResult(handle, ipcPaymentEvidenceRequestDependencies(), contractId, ipcVersionId, evidenceKind, fileVersionId);
+}
+
+export async function pendingOwnerIpcClaims(handle: string, contractId: string) {
+  return loadPendingOwnerIpcClaims(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestPendingOwnerIpcClaims: (token: string, id: string) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(id)}/payment-ipc-claims/owner-queue`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+  );
+}
+
+export async function pendingOwnerIpcDisputes(handle: string, contractId: string) {
+  return loadPendingOwnerIpcDisputes(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestPendingOwnerIpcDisputes: (token: string, id: string) => fetch(new URL(`/api/v1/contracts/${encodeURIComponent(id)}/payment-ipc-owner-disputes/re-queue`, required("IDENTITY_API_BASE_URL")), {
+      method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    }),
+  }, contractId);
+}
+
+export async function ownerIpcDisputeHistory(handle: string, contractId: string) {
+  return loadOwnerIpcDisputeHistory(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestOwnerIpcDisputeHistory: (token: string, id: string) => fetch(new URL(`/api/v1/contracts/${encodeURIComponent(id)}/payment-ipc-owner-disputes`, required("IDENTITY_API_BASE_URL")), {
+      method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    }),
+  }, contractId);
+}
+
+export async function ownerEscalatedIpcQuantityDisputes(handle: string, contractId: string) {
+  return loadOwnerIpcQuantityDisputesCommand(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestOwnerIpcQuantityDisputes: (token: string, id: string) => fetch(new URL(`/api/v1/contracts/${encodeURIComponent(id)}/payment-ipc-quantity-disputes`, required("IDENTITY_API_BASE_URL")), { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${token}` } }),
+  }, contractId);
+}
+
+export async function actorIpcQuantityDisputes(handle: string, contractId: string, audience: "contractor" | "re") {
+  return loadActorIpcQuantityDisputesCommand(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestActorIpcQuantityDisputes: (token: string, id: string, role: string) => fetch(new URL(`/api/v1/contracts/${encodeURIComponent(id)}/payment-ipc-quantity-disputes/${role}-queue`, required("IDENTITY_API_BASE_URL")), { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${token}` } }),
+  }, contractId, audience);
+}
+
+export async function paymentIpcStatusHistory(handle: string, contractId: string) {
+  return loadPaymentIpcStatusHistory(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestPaymentIpcStatusHistory: (token: string, id: string) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(id)}/payment-ipc-status-history`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+  );
+}
+
+export async function ipcPaymentPosition(handle: string, contractId: string, ipcVersionId: string) {
+  return loadIpcPaymentPosition(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestIpcPaymentPosition: (token: string, contract: string, ipcVersion: string) => fetch(new URL(
+      `/api/v1/contracts/${encodeURIComponent(contract)}/ipc-versions/${encodeURIComponent(ipcVersion)}/payment-position`,
+      required("IDENTITY_API_BASE_URL"),
+    ), { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${token}` } }),
+  }, contractId, ipcVersionId);
+}
+
+export async function uploadIpcPaymentEvidence(handle: string, input: { kind: "approved-payable" | "payment-transfer"; contractId: string; ipcVersionId: string; businessVersion: number; expectedConcurrencyVersion: number; commandId: string; file: File }) {
+  return uploadIpcPaymentEvidenceCommand(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestUploadIpcPaymentEvidence: (token: string, value: typeof input) => {
+      const endpoint = value.kind === "approved-payable" ? "approved-payable" : "payment-transfer";
+      const form = new FormData();
+      form.append("businessVersion", String(value.businessVersion));
+      form.append("expectedConcurrencyVersion", String(value.expectedConcurrencyVersion));
+      form.append("file", value.file, value.file.name);
+      return fetch(new URL(
+        `/api/v1/contracts/${encodeURIComponent(value.contractId)}/ipc-versions/${encodeURIComponent(value.ipcVersionId)}/evidence/${endpoint}`,
+        required("IDENTITY_API_BASE_URL"),
+      ), { method: "POST", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${token}`, "Idempotency-Key": value.commandId }, body: form });
+    },
+  }, input);
+}
+
+export async function recordIpcPaymentInstallment(handle: string, input: { contractId: string; ipcVersionId: string; commandId: string; businessVersion: number; expectedConcurrencyVersion: number; retryKey: string; transferReference: string; verifiedTransferId: string; amountMinor: number; currency: string; transferredAt: string; evidenceFileVersionIds: string[] }) {
+  return recordIpcPaymentInstallmentCommand(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestRecordIpcPaymentInstallment: (token: string, value: typeof input) => fetch(new URL(
+      `/api/v1/contracts/${encodeURIComponent(value.contractId)}/ipc-versions/${encodeURIComponent(value.ipcVersionId)}/commands/record-verified-payment`,
+      required("IDENTITY_API_BASE_URL"),
+    ), {
+      method: "POST", cache: "no-store", redirect: "error",
+      headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}`, "Idempotency-Key": value.commandId },
+      body: JSON.stringify({ command: {
+        commandId: value.commandId, commandType: "ipc.payment-record",
+        target: { recordType: "ipc-version", recordId: value.ipcVersionId, businessVersion: value.businessVersion },
+        businessVersion: { recordType: "ipc-version", recordId: value.ipcVersionId, businessVersion: value.businessVersion },
+        expectedConcurrencyVersion: value.expectedConcurrencyVersion, retryKey: value.retryKey,
+        transferReference: value.transferReference, verifiedTransferId: value.verifiedTransferId,
+        amountMinor: value.amountMinor, currency: value.currency, transferredAt: value.transferredAt,
+        evidenceFileVersionIds: value.evidenceFileVersionIds,
+      } }),
+    }),
+  }, input);
+}
+
+export async function confirmIpcPaymentReceipt(handle: string, input: { ipcVersionId: string; commandId: string; paymentEventId: string; businessVersion: number; expectedConcurrencyVersion: number; retryKey: string }) {
+  return confirmIpcPaymentReceiptCommand(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestIpcPaymentReceipt: (token: string, value) => fetch(new URL(
+      `/api/v1/ipc-versions/${encodeURIComponent(value.ipcVersionId)}/commands/confirm-receipt`,
+      required("IDENTITY_API_BASE_URL"),
+    ), {
+      method: "POST", cache: "no-store", redirect: "error",
+      headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}`, "Idempotency-Key": value.commandId },
+      body: JSON.stringify({ command: {
+        commandId: value.commandId, commandType: "ipc.receipt-confirm",
+        target: { recordType: "ipc-version", recordId: value.ipcVersionId, businessVersion: value.businessVersion },
+        businessVersion: { recordType: "ipc-version", recordId: value.ipcVersionId, businessVersion: value.businessVersion },
+        expectedConcurrencyVersion: value.expectedConcurrencyVersion, retryKey: value.retryKey,
+        evidenceFileVersionIds: [], verifiedPaymentEventId: value.paymentEventId,
+      } }),
+    }),
+  }, input);
+}
+
+export async function paymentIpcClaimHistory(handle: string, contractId: string, page: number) {
+  return loadContractorIpcClaimHistory(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestContractorIpcClaimHistory: (token: string, id: string, pageNumber: number) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(id)}/payment-ipc-claims/contractor-history?page=${encodeURIComponent(String(pageNumber))}`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+  );
+}
+
+export async function paymentIpcQsDecisionHistory(handle: string, contractId: string, page: number) {
+  return loadPaymentIpcQsDecisionHistory(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestPaymentIpcQsDecisionHistory: (token: string, id: string, pageNumber: number) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(id)}/payment-ipc-claims/qs-history?page=${encodeURIComponent(String(pageNumber))}`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    contractId,
+    page,
+  );
+}
+
+export async function paymentIpcReCertificationHistory(handle: string, contractId: string, page: number) {
+  return loadPaymentIpcReCertificationHistory(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestPaymentIpcReCertificationHistory: (token: string, id: string, pageNumber: number) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(id)}/payment-ipc-re-certification-history?page=${encodeURIComponent(String(pageNumber))}`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${token}` } },
+        ),
+    },
+    contractId,
+    page,
+  );
+}
+
 export async function submitPaymentIpcClaim(
   handle: string,
   input: {
     contractId: string;
     commandId: string;
+    draftId?: string;
+    draftBusinessVersion?: number;
+    revisesClaimId?: string;
+    expectedRevisionBusinessVersion?: number;
     lines: { acceptedQuantityId: string; acceptedQuantityBusinessVersion: number; claimedQuantity: string }[];
   },
 ) {
@@ -3192,7 +5432,11 @@ export async function submitPaymentIpcClaim(
               Authorization: `Bearer ${token}`,
               "Idempotency-Key": value.commandId,
             },
-            body: JSON.stringify({ lines: value.lines }),
+            body: JSON.stringify({
+              ...(value.draftId && value.draftBusinessVersion ? { draftId: value.draftId, draftBusinessVersion: value.draftBusinessVersion } : {}),
+              ...(value.revisesClaimId && value.expectedRevisionBusinessVersion ? { revisesClaimId: value.revisesClaimId, expectedRevisionBusinessVersion: value.expectedRevisionBusinessVersion } : {}),
+              lines: value.lines,
+            }),
           },
         ),
     },
@@ -3210,6 +5454,7 @@ export async function certifyPaymentIpcClaimQuantity(
     expectedConcurrencyVersion: number;
     qsQuantity: string;
     reductionReason: string | null;
+    lineDecisions?: { claimLineId: string; certifiedQuantity: string; reductionReason: string | null; evidenceFileVersionIds: string[] }[];
   },
 ) {
   return certifyPaymentIpcClaimQuantityCommand(
@@ -3239,12 +5484,63 @@ export async function certifyPaymentIpcClaimQuantity(
               expectedConcurrencyVersion: value.expectedConcurrencyVersion,
               qsQuantity: value.qsQuantity,
               ...(value.reductionReason === null ? {} : { reductionReason: value.reductionReason }),
+              ...(value.lineDecisions === undefined ? {} : { lineDecisions: value.lineDecisions }),
             }),
           },
         ),
     },
     input,
   );
+}
+
+export async function recordPaymentIpcQuantityDispute(
+  handle: string,
+  input: {
+    action: "submit" | "re-review" | "escalate" | "resolve";
+    contractId: string;
+    commandId: string;
+    expectedBusinessVersion: number;
+    claimId?: string;
+    claimLineId?: string;
+    disputeId?: string;
+    evidenceFileVersionIds?: string[];
+    supportedQuantity?: string;
+    rationale?: string;
+  },
+) {
+  return recordPaymentIpcQuantityDisputeCommand(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestPaymentIpcQuantityDispute: (token: string, _value: Record<string, unknown>) => {
+      const value = input;
+      const suffix = value.action === "submit" ? "" : `/${encodeURIComponent(value.disputeId ?? "")}/${value.action === "re-review" ? "re-review" : value.action === "resolve" ? "resolve" : "escalate"}`;
+      const body = value.action === "submit"
+        ? { claimId: value.claimId, claimLineId: value.claimLineId, expectedBusinessVersion: value.expectedBusinessVersion, evidenceFileVersionIds: value.evidenceFileVersionIds }
+        : value.action === "escalate"
+          ? { expectedBusinessVersion: value.expectedBusinessVersion }
+          : { expectedBusinessVersion: value.expectedBusinessVersion, supportedQuantity: value.supportedQuantity, rationale: value.rationale };
+      return fetch(new URL(`/api/v1/contracts/${encodeURIComponent(value.contractId)}/payment-ipc-quantity-disputes${suffix}`, required("IDENTITY_API_BASE_URL")), {
+        method: "POST", cache: "no-store", redirect: "error",
+        headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}`, "Idempotency-Key": value.commandId },
+        body: JSON.stringify(body),
+      });
+    },
+  }, input);
+}
+
+export async function uploadPaymentIpcQuantityEvidence(handle: string, input: { kind: "qs" | "re"; contractId: string; targetId: string; lineId?: string; commandId: string; file: File }) {
+  return uploadPaymentIpcQuantityEvidenceCommand(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestUploadPaymentIpcQuantityEvidence: (token: string, _value: Record<string, unknown>) => {
+      const value = input;
+      const path = value.kind === "qs"
+        ? `/api/v1/contracts/${encodeURIComponent(value.contractId)}/payment-ipc-claims/${encodeURIComponent(value.targetId)}/lines/${encodeURIComponent(value.lineId ?? "")}/qs-evidence`
+        : `/api/v1/contracts/${encodeURIComponent(value.contractId)}/payment-ipc-quantity-disputes/${encodeURIComponent(value.targetId)}/re-evidence`;
+      const body = new FormData(); body.append("file", value.file, value.file.name);
+      return fetch(new URL(path, required("IDENTITY_API_BASE_URL")), { method: "POST", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${token}`, "Idempotency-Key": value.commandId }, body });
+    },
+  }, input);
 }
 
 export async function certifyPaymentIpcClaimAsRe(
@@ -3288,6 +5584,100 @@ export async function certifyPaymentIpcClaimAsRe(
     },
     input,
   );
+}
+
+export async function returnPaymentIpcClaimToQs(handle: string, input: {
+  contractId: string; claimId: string; commandId: string; expectedBusinessVersion: number;
+  expectedConcurrencyVersion: number; comments: string;
+}) {
+  return returnPaymentIpcClaimToQsCommand(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestPaymentIpcReturnToQs: (token: string, value: typeof input) => fetch(
+      new URL(`/api/v1/contracts/${encodeURIComponent(value.contractId)}/payment-ipc-claims/${encodeURIComponent(value.claimId)}/commands:return-to-qs`, required("IDENTITY_API_BASE_URL")),
+      { method: "POST", cache: "no-store", redirect: "error", headers: {
+        Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}`, "Idempotency-Key": value.commandId,
+      }, body: JSON.stringify({ comments: value.comments, expectedBusinessVersion: value.expectedBusinessVersion, expectedConcurrencyVersion: value.expectedConcurrencyVersion }) },
+    ),
+  }, input);
+}
+
+export async function approvePaymentIpcClaimAsOwner(
+  handle: string,
+  input: {
+    contractId: string;
+    claimId: string;
+    commandId: string;
+    expectedBusinessVersion: number;
+    expectedConcurrencyVersion: number;
+    retryKey: string;
+    approvedPayableMinor?: number;
+    approvedPayableCurrency?: string;
+    approvedPayableEvidenceFileVersionId?: string;
+  },
+) {
+  return approvePaymentIpcClaimAsOwnerCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestPaymentIpcOwnerApproval: (token: string, value: typeof input) =>
+        fetch(
+          new URL(
+            `/api/v1/ipc-versions/${encodeURIComponent(value.claimId)}/commands/owner-approve`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+              "Idempotency-Key": value.commandId,
+            },
+            body: JSON.stringify({
+              command: {
+                commandId: value.commandId,
+                commandType: "ipc.owner-approve",
+                target: { recordType: "ipc-version", recordId: value.claimId, businessVersion: value.expectedBusinessVersion },
+                businessVersion: { recordType: "ipc-version", recordId: value.claimId, businessVersion: value.expectedBusinessVersion },
+                expectedConcurrencyVersion: value.expectedConcurrencyVersion,
+                evidenceFileVersionIds: [],
+                retryKey: value.retryKey,
+                ...(value.approvedPayableMinor === undefined ? {} : {
+                  approvedPayableMinor: value.approvedPayableMinor,
+                  approvedPayableCurrency: value.approvedPayableCurrency,
+                  approvedPayableEvidenceFileVersionId: value.approvedPayableEvidenceFileVersionId,
+                }),
+              },
+            }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function recordPaymentIpcOwnerDispute(handle: string, input: { contractId: string; claimId: string; commandId: string; expectedBusinessVersion: number; expectedConcurrencyVersion: number; reason: string }) {
+  return recordPaymentIpcOwnerDisputeCommand(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestPaymentIpcOwnerDispute: (token: string, value: typeof input) => fetch(new URL(`/api/v1/contracts/${encodeURIComponent(value.contractId)}/payment-ipc-claims/${encodeURIComponent(value.claimId)}/owner-dispute`, required("IDENTITY_API_BASE_URL")), {
+      method: "POST", cache: "no-store", redirect: "error", headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}`, "Idempotency-Key": value.commandId },
+      body: JSON.stringify({ expectedBusinessVersion: value.expectedBusinessVersion, expectedConcurrencyVersion: value.expectedConcurrencyVersion, reason: value.reason }),
+    }),
+  }, input);
+}
+
+export async function recordPaymentIpcOwnerDisputeReReview(handle: string, input: { contractId: string; disputeId: string; commandId: string; expectedBusinessVersion: number; expectedConcurrencyVersion: number; responseReason: string }) {
+  return recordPaymentIpcOwnerDisputeReReviewCommand(handle, {
+    getSessionCredentials, refreshTokens, rotateSession,
+    requestPaymentIpcOwnerDisputeReReview: (token: string, value: typeof input) => fetch(new URL(`/api/v1/contracts/${encodeURIComponent(value.contractId)}/payment-ipc-owner-disputes/${encodeURIComponent(value.disputeId)}/re-review`, required("IDENTITY_API_BASE_URL")), {
+      method: "POST", cache: "no-store", redirect: "error", headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}`, "Idempotency-Key": value.commandId },
+      body: JSON.stringify({ expectedBusinessVersion: value.expectedBusinessVersion, expectedConcurrencyVersion: value.expectedConcurrencyVersion, responseReason: value.responseReason }),
+    }),
+  }, input);
 }
 
 export async function siteNcrs(handle: string, contractId: string) {
@@ -3931,6 +6321,54 @@ export async function reviewManualSiteNcr(
   );
 }
 
+export async function changeManualSiteNcrDeadline(
+  handle: string,
+  input: {
+    contractId: string;
+    ncrId: string;
+    commandId: string;
+    businessVersion: number;
+    revisionId: string;
+    deadlineAt: string;
+    reason: string;
+  },
+) {
+  return changeManualSiteNcrDeadlineCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestChangeManualSiteNcrDeadline: (token: string, value: typeof input) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(value.contractId)}/site/ncrs/${encodeURIComponent(value.ncrId)}/commands:change-deadline`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+              "Idempotency-Key": value.commandId,
+              "If-Match": `"${value.businessVersion}"`,
+            },
+            body: JSON.stringify({
+              target: { recordType: "ncr", recordId: value.ncrId, businessVersion: value.businessVersion },
+              revisionRef: { recordType: "ncr-deadline-revision", recordId: value.revisionId, businessVersion: value.businessVersion + 1 },
+              deadlineAt: value.deadlineAt,
+              reason: value.reason,
+            }),
+          },
+        ),
+    },
+    input,
+  );
+}
+
 export async function downloadSiteRfiAttachment(
   handle: string,
   contractId: string,
@@ -4216,6 +6654,7 @@ export async function submitSiteInspection(
     drawingBusinessVersion: number;
     evidenceFileVersionIds: string[];
     locationGrid: string;
+    inspectionWindow?: { startDate: string; endDate: string };
     activity: string;
     discipline: string;
     inspectionType: "standard" | "complex";
@@ -4247,6 +6686,7 @@ export async function submitSiteInspection(
             evidenceFileVersionIds: value.evidenceFileVersionIds,
             workItemRef: value.workItemId,
             locationGrid: value.locationGrid,
+            ...(value.inspectionWindow ? { inspectionWindow: value.inspectionWindow } : {}),
             activity: value.activity,
             discipline: value.discipline,
             inspectionType: value.inspectionType,
@@ -4291,6 +6731,7 @@ export async function submitSiteRfiReinspection(
     drawingBusinessVersion: number;
     evidenceFileVersionIds: string[];
     locationGrid: string;
+    inspectionWindow?: { startDate: string; endDate: string };
     activity: string;
     discipline: string;
     inspectionType: "standard" | "complex";
@@ -4328,6 +6769,7 @@ export async function submitSiteRfiReinspection(
               evidenceFileVersionIds: value.evidenceFileVersionIds,
               workItemRef: value.workItemId,
               locationGrid: value.locationGrid,
+              ...(value.inspectionWindow ? { inspectionWindow: value.inspectionWindow } : {}),
               activity: value.activity,
               discipline: value.discipline,
               inspectionType: value.inspectionType,
@@ -4937,6 +7379,74 @@ export async function siteGradeDisputeReceipts(
   );
 }
 
+export async function siteGradeDisputeActionHistory(
+  handle: string,
+  input: { projectId: string; contractId: string; disputeId: string },
+) {
+  return loadSiteGradeDisputeActionHistory(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestHistory: (token: string, value: typeof input) =>
+        fetch(
+          new URL(
+            `/api/v1/site/grade-disputes/${encodeURIComponent(value.disputeId)}/history?projectId=${encodeURIComponent(value.projectId)}&contractId=${encodeURIComponent(value.contractId)}`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "GET",
+            cache: "no-store",
+            redirect: "error",
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function recordSiteGradeDisputeAction(
+  handle: string,
+  input: {
+    contractId: string;
+    disputeId: string;
+    action: "review" | "escalate" | "decide" | "release";
+    commandId: string;
+    payload: Record<string, unknown>;
+  },
+) {
+  return recordSiteGradeDisputeActionCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestAction: (token: string, value: typeof input) =>
+        fetch(
+          new URL(
+            `/api/v1/site/grade-disputes/${encodeURIComponent(value.disputeId)}/commands:${value.action}`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+              "Idempotency-Key": value.commandId,
+            },
+            body: JSON.stringify(value.payload),
+          },
+        ),
+    },
+    input,
+  );
+}
+
 export async function disputeSiteInspectionGrade(
   handle: string,
   input: {
@@ -5013,6 +7523,76 @@ export async function downloadSiteInspectionEvidence(
     },
     contractId,
     inspectionId,
+    fileVersionId,
+  );
+}
+
+export async function downloadSiteContractorDrawingEvidence(handle: string, contractId: string, reviewId: string, fileVersionId: string) {
+  return downloadSiteContractorDrawingEvidenceResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteContractorDrawingEvidence: (token: string, contract: string, review: string, version: string) =>
+        fetch(new URL(
+          `/api/v1/contracts/${encodeURIComponent(contract)}/site/contractor-drawing-reviews/${encodeURIComponent(review)}/evidence/${encodeURIComponent(version)}/content`,
+          required("IDENTITY_API_BASE_URL"),
+        ), {
+          method: "GET",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/octet-stream", Authorization: `Bearer ${token}` },
+        }),
+    },
+    contractId,
+    reviewId,
+    fileVersionId,
+  );
+}
+
+export async function downloadSiteContractorDrawingDisputeEvidence(handle: string, contractId: string, disputeId: string, fileVersionId: string) {
+  return downloadSiteContractorDrawingDisputeEvidenceResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteContractorDrawingDisputeEvidence: (token: string, contract: string, dispute: string, version: string) =>
+        fetch(new URL(
+          `/api/v1/contracts/${encodeURIComponent(contract)}/site/contractor-drawing-disputes/${encodeURIComponent(dispute)}/evidence/${encodeURIComponent(version)}/content`,
+          required("IDENTITY_API_BASE_URL"),
+        ), {
+          method: "GET",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/octet-stream", Authorization: `Bearer ${token}` },
+        }),
+    },
+    contractId,
+    disputeId,
+    fileVersionId,
+  );
+}
+
+export async function downloadSiteContractorDrawingSubmission(handle: string, contractId: string, drawingId: string, fileVersionId: string) {
+  return downloadSiteContractorDrawingSubmissionResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteContractorDrawingSubmission: (token: string, contract: string, drawing: string, version: string) =>
+        fetch(new URL(
+          `/api/v1/contracts/${encodeURIComponent(contract)}/site/contractor-drawings/${encodeURIComponent(drawing)}/source/${encodeURIComponent(version)}/content`,
+          required("IDENTITY_API_BASE_URL"),
+        ), {
+          method: "GET", cache: "no-store", redirect: "error",
+          headers: { Accept: "application/octet-stream", Authorization: `Bearer ${token}` },
+        }),
+    },
+    contractId,
+    drawingId,
     fileVersionId,
   );
 }
@@ -5109,6 +7689,46 @@ export async function claimSiteInspection(
               "Idempotency-Key": command.commandId,
             },
             body: "{}",
+          },
+        ),
+    },
+    input,
+  );
+}
+
+export async function reassignSiteInspection(
+  handle: string,
+  input: {
+    contractId: string;
+    inspectionId: string;
+    commandId: string;
+    targetAccountId: string;
+    recordVersion: number;
+  },
+) {
+  return reassignSiteInspectionCommand(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestSiteReassign: (token: string, command: typeof input) =>
+        fetch(
+          new URL(
+            `/api/v1/contracts/${encodeURIComponent(command.contractId)}/site/inspections/${encodeURIComponent(command.inspectionId)}/commands:reassign`,
+            required("IDENTITY_API_BASE_URL"),
+          ),
+          {
+            method: "POST",
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`,
+              "Idempotency-Key": command.commandId,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ targetAccountId: command.targetAccountId, recordVersion: command.recordVersion }),
           },
         ),
     },
@@ -5537,6 +8157,44 @@ export async function consumeAuthorizationTransactionForCallback(
   state: string,
 ): Promise<string | null> {
   return consumeAuthorizationTransaction(handle, state);
+}
+
+export async function variationOrderHistory(handle: string, contractId: string) {
+  return loadVariationOrderHistory(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestVariationOrderHistory: (token, id) => fetch(
+      new URL(`/api/v1/contracts/${encodeURIComponent(id)}/variation-orders`, required("IDENTITY_API_BASE_URL")),
+      { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${token}` } },
+    ),
+  }, contractId);
+}
+
+export async function submitVariationOrderCommand(handle: string, input: {
+  action: "raise" | "revise" | "re-scope" | "owner-value";
+  contractId: string;
+  variationOrderId?: string;
+  commandId: string;
+  command: Record<string, unknown>;
+}) {
+  return submitVariationOrderCommandResult(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestVariationOrderCommand: (token, value) => {
+      const suffix = value.action === "raise" ? "variation-orders"
+        : `variation-orders/${encodeURIComponent(value.variationOrderId ?? "")}/commands:${value.action === "revise" ? "revise" : value.action}`;
+      return fetch(
+        new URL(`/api/v1/contracts/${encodeURIComponent(value.contractId)}/${suffix}`, required("IDENTITY_API_BASE_URL")),
+        {
+          method: "POST", cache: "no-store", redirect: "error",
+          headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}`, "Idempotency-Key": value.commandId },
+          body: JSON.stringify({ command: value.command }),
+        },
+      );
+    },
+  }, input);
 }
 
 export {

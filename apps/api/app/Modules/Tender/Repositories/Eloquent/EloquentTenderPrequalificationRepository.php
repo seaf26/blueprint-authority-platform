@@ -12,7 +12,7 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
     {
         return DB::table('tender_registrations as registration')
             ->join('tender_packages as package', 'package.id', '=', 'registration.tender_package_id')
-            ->join('tender_prequalification_configurations as configuration', 'configuration.tender_package_id', '=', 'package.id')
+            ->leftJoin('tender_prequalification_configurations as configuration', 'configuration.tender_package_id', '=', 'package.id')
             ->where('registration.company_id', $companyId)
             ->where('registration.state', 'registered')
             ->where('package.state', 'published')
@@ -74,9 +74,12 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
                 'package.business_version as package_business_version',
                 'configuration.initial_deadline',
                 'configuration.resubmission_deadline',
+                'configuration.id as requirements_version_id',
+                'configuration.resubmission_rule',
                 'configuration.bid_deadline',
                 'configuration.required_evidence_kinds',
                 'configuration.required_evidence_formats',
+                'configuration.required_evidence_expiry',
             ]);
 
         return $row === null ? null : (array) $row;
@@ -90,8 +93,8 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
             ->where('package.owner_company_id', $ownerCompanyId)
             ->where('package.state', 'published')
             ->first([
-                'package.id as tender_id', 'package.project_id', 'package.work_field_id',
-                'package.owner_company_id', 'package.business_version as package_business_version',
+                'package.id as tender_id', 'package.project_id',
+                'package.owner_company_id', 'package.business_version as package_business_version', 'configuration.id as requirements_version_id',
             ]);
 
         return $row === null ? null : (array) $row;
@@ -171,11 +174,9 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
                 'attempt.attempt_number',
                 'attempt.status',
                 'attempt.package_business_version',
+                'attempt.requirements_version_id',
                 'attempt.submitted_at',
                 'decision.decision',
-                'decision.score',
-                'decision.criteria_id',
-                'decision.criteria_version',
                 'decision.reason',
                 'decision.evaluated_at',
             ])
@@ -206,9 +207,12 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
                 'package.record_version as package_record_version',
                 'configuration.initial_deadline',
                 'configuration.resubmission_deadline',
+                'configuration.id as requirements_version_id',
+                'configuration.resubmission_rule',
                 'configuration.bid_bond_required',
                 'configuration.required_evidence_kinds',
                 'configuration.required_evidence_formats',
+                'configuration.required_evidence_expiry',
             ]);
 
         return $row === null ? null : (array) $row;
@@ -217,6 +221,20 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
     public function commandForUpdate(string $commandId): ?array
     {
         $row = DB::table('tender_prequalification_commands')->where('command_id', $commandId)->lockForUpdate()->first();
+
+        return $row === null ? null : (array) $row;
+    }
+
+    public function attemptForCommandForUpdate(string $commandId): ?array
+    {
+        $row = DB::table('tender_prequalification_attempts')->where('command_id', $commandId)->lockForUpdate()->first();
+
+        return $row === null ? null : (array) $row;
+    }
+
+    public function lateAttemptForCommandForUpdate(string $commandId): ?array
+    {
+        $row = DB::table('tender_prequalification_late_attempts')->where('command_id', $commandId)->lockForUpdate()->first();
 
         return $row === null ? null : (array) $row;
     }
@@ -233,6 +251,7 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
                 'attempt.attempt_number',
                 'attempt.status',
                 'attempt.package_business_version',
+                'attempt.requirements_version_id',
                 'attempt.submitted_at',
                 'decision.decision',
             ])
@@ -257,6 +276,8 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
                 'package.business_version as package_business_version', 'package.record_version as package_record_version',
                 'attempt.id as attempt_id', 'attempt.company_id', 'attempt.registration_id',
                 'attempt.attempt_number', 'attempt.package_business_version as attempt_package_business_version',
+                'attempt.requirements_version_id as attempt_requirements_version_id',
+                'configuration.id as requirements_version_id',
                 'attempt.registration_business_version', 'attempt.evidence_pins',
                 'registration.record_version as registration_record_version',
                 'registration.business_version as registration_business_version',
@@ -289,6 +310,34 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
         return DB::table('tender_prequalification_decisions')->where('attempt_id', $attemptId)->exists();
     }
 
+    public function decisionForCommandForUpdate(string $commandId): ?array
+    {
+        $row = DB::table('tender_prequalification_decisions as decision')
+            ->join('tender_prequalification_attempts as attempt', 'attempt.id', '=', 'decision.attempt_id')
+            ->where('decision.command_id', $commandId)
+            ->lockForUpdate()
+            ->first([
+                'decision.id', 'decision.attempt_id', 'decision.requirements_version_id', 'decision.decision',
+                'decision.reason', 'decision.evidence_refs', 'decision.evaluator_customer_account_id',
+                'decision.command_fingerprint', 'attempt.registration_id', 'attempt.tender_package_id',
+            ]);
+
+        return $row === null ? null : (array) $row;
+    }
+
+    public function evaluationEventForDecisionForUpdate(string $decisionId, string $eventId): ?array
+    {
+        $row = DB::table('outbox_messages')
+            ->where('event_id', $eventId)
+            ->where('event_type', 'workflow.transition.committed')
+            ->where('aggregate_type', 'tender.qualification')
+            ->where('aggregate_id', $decisionId)
+            ->lockForUpdate()
+            ->first(['event_id', 'scope_company_id', 'scope_project_id', 'payload']);
+
+        return $row === null ? null : (array) $row;
+    }
+
     public function commitEvaluation(array $facts, array $evidenceRefs): array
     {
         $at = now();
@@ -304,10 +353,11 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
         DB::table('tender_prequalification_decisions')->insert([
             'id' => $decisionId,
             'attempt_id' => $facts['attempt_id'],
-            'criteria_id' => $facts['criteria_id'],
-            'criteria_version' => $facts['criteria_version'],
+            'criteria_id' => null,
+            'criteria_version' => null,
+            'requirements_version_id' => $facts['requirements_version_id'],
             'decision' => $facts['decision'],
-            'score' => $facts['score'],
+            'score' => null,
             'evidence_refs' => json_encode($evidenceRefs, JSON_THROW_ON_ERROR),
             'reason' => $facts['reason'],
             'evaluator_customer_account_id' => $facts['actor_id'],
@@ -342,10 +392,8 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
             'metadata' => json_encode([
                 'record' => $record,
                 'attemptId' => $facts['attempt_id'],
-                'criteriaId' => $facts['criteria_id'],
-                'criteriaVersion' => $facts['criteria_version'],
+                'requirementsVersionId' => $facts['requirements_version_id'],
                 'decision' => $facts['decision'],
-                'score' => $facts['score'],
                 'reason' => $facts['reason'],
                 'evidenceRefs' => $evidenceRefs,
             ], JSON_THROW_ON_ERROR),
@@ -370,9 +418,7 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
                 'result' => $record,
                 'evidenceRefs' => $evidenceRefs,
                 'decision' => $facts['decision'],
-                'score' => $facts['score'],
-                'criteriaId' => $facts['criteria_id'],
-                'criteriaVersion' => $facts['criteria_version'],
+                'requirementsVersionId' => $facts['requirements_version_id'],
             ],
         ];
         DB::table('outbox_messages')->insert([
@@ -419,6 +465,7 @@ final readonly class EloquentTenderPrequalificationRepository implements TenderP
             'attempt_number' => $attemptNumber,
             'status' => 'submitted',
             'package_business_version' => $facts['package_business_version'],
+            'requirements_version_id' => $facts['requirements_version_id'],
             'registration_business_version' => $facts['registration_business_version'],
             'submitted_by_customer_account_id' => $facts['actor_id'],
             'evidence_pins' => json_encode($pins, JSON_THROW_ON_ERROR),

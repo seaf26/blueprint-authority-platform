@@ -3,9 +3,10 @@
 namespace App\Modules\IdentityAccess\Services;
 
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
-/** A disposable projection cache; callers must derive the key from current MySQL grants. */
+/** A disposable candidate projection; callers must recheck current MySQL grants and records. */
 final readonly class PermittedProjectListProjectionCache
 {
     private const TTL_SECONDS = 30;
@@ -37,6 +38,17 @@ final readonly class PermittedProjectListProjectionCache
     }
 
     public function invalidateCustomerAccount(string $customerAccountId): void
+    {
+        if (DB::transactionLevel() > 0) {
+            DB::afterCommit(fn () => $this->flushCustomerAccountProjection($customerAccountId));
+
+            return;
+        }
+
+        $this->flushCustomerAccountProjection($customerAccountId);
+    }
+
+    private function flushCustomerAccountProjection(string $customerAccountId): void
     {
         try {
             Cache::store('redis')->tags([$this->accountTag($customerAccountId)])->flush();

@@ -16,6 +16,10 @@ After the Contractor finishes work on a specific item in the signed contract, a 
 
 Every grade has a separate immutable `inspection-grade` ref, actor, inspection time, reason where required, drawing and evidence pins. A/B publish separate decision and verified-quantity refs; B retains an open condition and warning. C retains the failed decision and linked correction IR without automatic NCR or quantity. D retains one linked NCR, and a completed retry returns the prior result/event while a new key for the same graded target is denied. A separately observed manual NCR and Contractor response permit an explicit consultant closure without producing quantity. A dependent IR can receive its **own** grade only after an exact accepted predecessor decision releases it; its claim must also pass that release check.
 
+### Manual NCR corrective-deadline revisions
+
+The deadline recorded when a manual NCR is issued remains immutable. While an NCR is open, an Owner administrator, Owner CEO, Owner Project Manager, or appointed Resident Engineer may append a new deadline only with the current contract-scoped `site.ncr.deadline.change` grant and a reason. That permission is not seeded by default. The revision records the prior and new deadline, actor, role, time, and reason in append-only history with audit and outbox records; it advances the NCR concurrency version without overwriting the original deadline. Contractor response timeliness is evaluated against the deadline that was effective when each response was submitted, so later changes do not rewrite earlier response history. This records no penalty event, rate, cap, amount, or payment effect; those remain unavailable until a matching active signed Contract rule is implemented.
+
 The internal command/event fixture keeps full `EvidenceRef` pins, including original upstream `owningBusinessVersion`, scope, checksum and object version. Public OpenAPI bodies accept application FileVersion IDs and source selectors; the server must resolve the full pin and current authority. Public bodies reject actor, grant, company, fingerprint and storage fields.
 
 ## Scope limits

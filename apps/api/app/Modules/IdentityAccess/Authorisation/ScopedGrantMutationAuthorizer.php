@@ -18,6 +18,8 @@ interface ScopedGrantMutationAuthorizer
 {
     public function authorizeIssue(IssueScopedAccessGrant $command): ?ScopedGrantMutationAuthorization;
 
+    public function authorizeManageExistingGrant(string $actorCustomerAccountId, ScopedAccessGrant $grant): ?ScopedGrantMutationAuthorization;
+
     public function authorizeNarrow(NarrowScopedAccessGrant $command, ScopedAccessGrant $grant): ?ScopedGrantMutationAuthorization;
 
     public function authorizeRevoke(RevokeScopedAccessGrant $command, ScopedAccessGrant $grant): ?ScopedGrantMutationAuthorization;

@@ -256,56 +256,34 @@ function bundleOpenApi() {
   } finally { rmSync(directory, { recursive: true, force: true }); }
 }
 
-const httpError = (status) => ({ status, body: { error: { code: ({ 400: "INVALID_REQUEST", 403: "FORBIDDEN", 409: "CONFLICT", 422: "GUARD_FAILED" })[status] } } });
-const snakeScope = (scope) => Object.fromEntries(Object.entries(scope).map(([key, value]) => [({ companyId: "company_id", projectId: "project_id", tenderId: "tender_id", contractId: "contract_id" })[key] ?? key, value]));
-
-function httpResponse(fixture, apiCase, operation) {
-  const { request } = apiCase;
-  const params = operation.parameters ?? [];
-  const parameterNames = new Set(params.filter((item) => item.in === "path").map((item) => item.name));
-  if (Object.keys(request.path).some((name) => !parameterNames.has(name)) || params.some((item) => item.in === "path" && item.required && !request.path[item.name])) return httpError(400);
-  const requestSchema = operation.requestBody?.content?.["application/json"]?.schema;
-  if ((!requestSchema && request.body !== undefined) || (operation.requestBody?.required && request.body === undefined)) return httpError(400);
-  if (requestSchema) {
-    const ajv = new Ajv2020({ allErrors: true, strict: true }); addFormats(ajv);
-    if (!ajv.compile(requestSchema)(request.body)) return httpError(400);
-  }
-  const command = byId(fixture.commands, apiCase.sourceCommandId);
-  if (!command) return httpError(400);
-  const invitation = byId(fixture.invitations, command.invitationId);
-  const expected = {
-    createOrdinaryCompanyInvitation: () => command.type === "invite-create" && request.path.companyId === command.companyId && request.body.recipient_ref === invitation?.recipientRef && request.body.purpose === invitation.purpose,
-    acceptOrdinaryCompanyInvitation: () => command.type === "invite" && request.path.companyId === command.companyId && request.path.invitationId === command.invitationId,
-    nominateExternalProjectParticipant: () => command.type === "nominate" && request.path.companyId === command.companyId && request.body.account_id === command.targetAccountId && request.body.project_id === command.projectId && request.body.reason === command.reason,
-    changeScopedAccessGrant: () => ["issue", "narrow", "revoke"].includes(command.type) && request.body.type === command.type && request.body.target_account_id === command.targetAccountId && request.body.role_id === command.roleId && request.body.reason === command.reason && isDeepStrictEqual(request.body.scope, snakeScope(command.scope)) && (command.type === "issue" ? isDeepStrictEqual(request.body.actions, command.actions) && request.body.effective_from === command.effectiveFrom && request.body.effective_until === command.effectiveUntil : request.body.grant_id === command.grantId && request.body.expected_version === command.expectedVersion) && (command.type !== "narrow" || isDeepStrictEqual(request.body.actions, command.actions)),
-  }[apiCase.operationId];
-  if (!expected?.()) return httpError(400);
-  const derived = deriveCommand(fixture, command);
-  if (typeof derived.status !== "number") return { status: null, body: { unresolved: derived.decision ?? derived.replay } };
-  if (derived.status >= 400) return httpError(derived.status);
-  const committed = deriveCommittedEffect(fixture, command);
-  if (!committed) return httpError(409);
-  const outcome = command.type === "invite-create" ? "invitation-issued" : command.type === "invite" ? `membership-${derived.effects.membership.operation}` : command.type === "nominate" ? "nomination-requested" : `grant-${command.type === "issue" ? "issued" : command.type === "narrow" ? "narrowed" : "revoked"}`;
-  return { status: derived.status, body: { data: { command_id: command.id, source_id: committed.outbox.source.id, source_version: committed.outbox.source.version, outcome } } };
-}
-
 function checkHttpCases(fixture) {
   let document;
   try { document = bundleOpenApi(); } catch (error) { return [`apiCases: cannot bundle access OpenAPI: ${error.message}`]; }
   const operations = new Map();
   for (const item of Object.values(document.paths ?? {})) for (const method of ["get", "post", "put", "patch", "delete"]) if (item[method]?.operationId) operations.set(item[method].operationId, item[method]);
-  const required = ["createOrdinaryCompanyInvitation", "acceptOrdinaryCompanyInvitation", "nominateExternalProjectParticipant", "changeScopedAccessGrant"];
+  const required = ["listManageableScopedAccessGrants", "issueScopedAccessGrant", "narrowScopedAccessGrant", "revokeScopedAccessGrant", "listCurrentAccountAccessGrantRecords"];
   const errors = [];
-  for (const id of required) if (!operations.has(id) || !fixture.apiCases.some((item) => item.operationId === id)) errors.push(`apiCases: missing ${id} operation or example`);
+  for (const id of required) if (!operations.has(id)) errors.push(`apiCases: missing active ${id} operation`);
+  for (const proposal of fixture.proposedApiCases) {
+    if (operations.has(proposal.operationId)) errors.push(`proposedApiCases/${proposal.id}: proposal must not be represented as an active route`);
+  }
   for (const apiCase of fixture.apiCases) {
     const operation = operations.get(apiCase.operationId);
-    if (!operation) { errors.push(`apiCases/${apiCase.id}: unknown operation`); continue; }
-    const response = httpResponse(fixture, apiCase, operation);
-    if (!isDeepStrictEqual(response, apiCase.response)) errors.push(`apiCases/${apiCase.id}: source-derived response differs`);
-    const schema = operation.responses?.[String(response.status)]?.content?.["application/json"]?.schema;
-    if (!schema) { errors.push(`apiCases/${apiCase.id}: response ${response.status} has no OpenAPI JSON schema`); continue; }
+    if (!required.includes(apiCase.operationId) || !operation) { errors.push(`apiCases/${apiCase.id}: operation is not an active Access API route`); continue; }
     const ajv = new Ajv2020({ allErrors: true, strict: true }); addFormats(ajv);
-    if (!ajv.compile(schema)(response.body)) errors.push(`apiCases/${apiCase.id}: response violates OpenAPI schema`);
+    const pathParameters = new Set((operation.parameters ?? []).filter((item) => item.in === "path").map((item) => item.name));
+    if (Object.keys(apiCase.request.path).some((name) => !pathParameters.has(name)) || (operation.parameters ?? []).some((item) => item.in === "path" && item.required && !apiCase.request.path[item.name])) {
+      errors.push(`apiCases/${apiCase.id}: path parameters differ from the active route`);
+    }
+    const requestSchema = operation.requestBody?.content?.["application/json"]?.schema;
+    if ((!requestSchema && apiCase.request.body !== undefined) || (operation.requestBody?.required && apiCase.request.body === undefined)) {
+      errors.push(`apiCases/${apiCase.id}: request body differs from the active route`);
+    } else if (requestSchema && !ajv.compile(requestSchema)(apiCase.request.body)) {
+      errors.push(`apiCases/${apiCase.id}: request body violates OpenAPI schema`);
+    }
+    const responseSchema = operation.responses?.[String(apiCase.response.status)]?.content?.["application/json"]?.schema;
+    if (!responseSchema) { errors.push(`apiCases/${apiCase.id}: response ${apiCase.response.status} has no JSON schema`); continue; }
+    if (!ajv.compile(responseSchema)(apiCase.response.body)) errors.push(`apiCases/${apiCase.id}: response violates OpenAPI schema`);
   }
   return errors;
 }

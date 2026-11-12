@@ -18,6 +18,7 @@ The fixture proves synthetic allowed and denied examples for exact-version histo
 
 No OpenAPI operation, live API route, storage bucket/key/URL, Autodesk SDK/webhook, signed URL, provider credential, recipient policy, event protocol, cryptographic upload implementation, retention/deletion policy, signature method, production lifetime, or browser revocation guarantee is selected. A successful synthetic decision cannot retract bytes already delivered. Business modules continue to own record membership, issue/revision, approval/signature, field-use and notification semantics.
 
+
 The slice deliberately requires `ScopeRef.projectId`; company-only evidence and mixed-scope export remain follow-ups. Conversion success only establishes exact asset readiness: it never approves, freezes, releases, or makes a record field-eligible. An unapproved design can still be submitted for review after confirmation with a logged warning; rejected/RR/superseded/unapproved-design/unresolved-Major states remain ineligible for field use.
 
 ## Acceptance matrix

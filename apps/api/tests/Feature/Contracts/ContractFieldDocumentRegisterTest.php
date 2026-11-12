@@ -1,0 +1,469 @@
+<?php
+
+namespace Tests\Feature\Contracts;
+
+use App\Models\User;
+use App\Modules\IdentityAccess\Models\Company;
+use App\Modules\IdentityAccess\Models\CustomerAccount;
+use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
+use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\Projects\Models\Project;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Passport\Passport;
+use Tests\TestCase;
+
+final class ContractFieldDocumentRegisterTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const OWNER_COMPANY = '51000000-0000-0000-0000-000000000001';
+
+    private const CONTRACTOR_COMPANY = '51000000-0000-0000-0000-000000000002';
+
+    private const CONSULTANT_COMPANY = '51000000-0000-0000-0000-000000000003';
+
+    private const PROJECT = '52000000-0000-0000-0000-000000000001';
+
+    private const CONTRACT = '53000000-0000-0000-0000-000000000001';
+
+    private const OWNER_READER = '54000000-0000-0000-0000-000000000001';
+
+    private const CONSULTANT_READER = '54000000-0000-0000-0000-000000000002';
+
+    private const CONTRACTOR_READER = '54000000-0000-0000-0000-000000000003';
+
+    /** @var array<string,User> */
+    private array $users = [];
+
+    public function test_field_register_fails_closed_for_an_unresolvable_design_source_and_keeps_it_in_not_for_site_use_history(): void
+    {
+        $this->setUpContractReaders();
+        $this->insertDrawing([
+            'id' => '55000000-0000-0000-0000-000000000001',
+            'series_id' => '56000000-0000-0000-0000-000000000001',
+            'series_revision' => 1,
+            'design_drawing_id' => '57000000-0000-0000-0000-000000000001',
+            'design_revision_id' => '58000000-0000-0000-0000-000000000001',
+            'design_revision_business_version' => 4,
+            'file_version_id' => '59000000-0000-0000-0000-000000000001',
+            'status' => 'approved-for-field',
+            'business_version' => 2,
+            'drawing_number' => 'S-100',
+            'submitted_at' => now()->subMinute(),
+        ]);
+        $this->insertDrawing([
+            'id' => '55000000-0000-0000-0000-000000000002',
+            'series_id' => '56000000-0000-0000-0000-000000000002',
+            'series_revision' => 1,
+            'design_drawing_id' => '57000000-0000-0000-0000-000000000002',
+            'design_revision_id' => '58000000-0000-0000-0000-000000000002',
+            'design_revision_business_version' => 2,
+            'file_version_id' => '59000000-0000-0000-0000-000000000002',
+            'status' => 'submitted',
+            'business_version' => 1,
+            'drawing_number' => 'S-101',
+            'submitted_at' => now(),
+        ]);
+
+        Passport::actingAs($this->users[self::OWNER_READER]);
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/field-documents')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/field-documents/history')
+            ->assertOk()
+            ->assertJsonPath('data.0.site_use', 'not-for-site-use')
+            ->assertJsonPath('data.0.reason', 'design-source-not-current')
+            ->assertJsonPath('data.0.shop_revision', [
+                'record_type' => 'shop-drawing',
+                'record_id' => '55000000-0000-0000-0000-000000000001',
+                'business_version' => 2,
+            ])
+            ->assertJsonPath('data.0.design_revision', [
+                'record_type' => 'design.drawing-revision',
+                'record_id' => '58000000-0000-0000-0000-000000000001',
+                'business_version' => 4,
+            ])
+            ->assertJsonPath('data.0.file_version_id', '59000000-0000-0000-0000-000000000001')
+            ->assertJsonPath('data.1.site_use', 'not-for-site-use')
+            ->assertJsonPath('data.1.reason', 'submitted')
+            ->assertJsonPath('data.1.field_eligible', false);
+    }
+
+    public function test_field_register_and_history_keep_current_contract_read_scope_for_an_execution_consultant_and_conceal_revoked_grants(): void
+    {
+        $this->setUpContractReaders();
+        Passport::actingAs($this->users[self::CONSULTANT_READER]);
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/field-documents')->assertOk();
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/field-documents/history')->assertOk();
+
+        DB::table('scoped_access_grants')->where('customer_account_id', self::CONSULTANT_READER)->update([
+            'status' => 'revoked',
+            'revoked_at' => now(),
+        ]);
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/field-documents')->assertNotFound();
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/field-documents/history')->assertNotFound();
+    }
+
+    public function test_field_drawing_stream_serves_only_current_approved_shop_file_and_stops_after_grant_revocation(): void
+    {
+        Storage::fake('local');
+        $this->setUpContractReaders();
+        $drawingId = '55000000-0000-0000-0000-000000000009';
+        $designDrawingId = '57000000-0000-0000-0000-000000000009';
+        $revisionId = '58000000-0000-0000-0000-000000000009';
+        $designFileVersionId = '64000000-0000-0000-0000-000000000009';
+        $shopFileVersionId = '59000000-0000-0000-0000-000000000009';
+        $bytes = "%PDF-1.7\nSynthetic approved shop drawing\n";
+        Storage::disk('local')->put('controlled-evidence/originals/m02-design-object-v4', $bytes);
+        $this->seedCurrentDesignSource($designDrawingId, $revisionId, $designFileVersionId, 4);
+        DB::table('controlled_file_versions')->where('file_version_id', $designFileVersionId)->update([
+            'object_version_id' => 'm02-design-object-v4',
+            'checksum_sha256' => hash('sha256', $bytes),
+        ]);
+        $this->insertDrawing([
+            'id' => $drawingId,
+            'series_id' => '56000000-0000-0000-0000-000000000009',
+            'series_revision' => 1,
+            'design_drawing_id' => $designDrawingId,
+            'design_revision_id' => $revisionId,
+            'design_revision_business_version' => 4,
+            'design_file_version_id' => $designFileVersionId,
+            'file_version_id' => $shopFileVersionId,
+            'status' => 'approved-for-field',
+            'business_version' => 2,
+            'drawing_number' => 'S-109',
+            'submitted_at' => now(),
+        ]);
+        DB::table('controlled_file_versions')->insert([
+            'id' => 'file-version:'.$shopFileVersionId,
+            'file_version_id' => $shopFileVersionId,
+            'file_id' => '69000000-0000-0000-0000-000000000009',
+            'filename' => 'S-109-approved.pdf',
+            'media_type' => 'application/pdf',
+            'uploader_actor_id' => self::CONTRACTOR_READER,
+            'uploader_company_id' => self::CONTRACTOR_COMPANY,
+            'server_recorded_at' => now(),
+            'object_version_id' => 'm02-shop-object-v2',
+            'checksum_sha256' => hash('sha256', $bytes),
+            'project_id' => self::PROJECT,
+            'scope_company_id' => self::CONTRACTOR_COMPANY,
+            'scope_contract_id' => self::CONTRACT,
+            'scope_tender_id' => null,
+            'owning_record_type' => 'shop-drawing',
+            'owning_record_id' => $drawingId,
+            'owning_business_version' => 2,
+            'lifecycle' => 'original',
+            'replaces_file_version_id' => null,
+            'source_design_evidence_ref' => null,
+            'correction' => null,
+            'created_at' => now(),
+        ]);
+        Storage::disk('local')->put('controlled-evidence/originals/m02-shop-object-v2', $bytes);
+
+        $path = '/api/v1/contracts/'.self::CONTRACT.'/field-documents/'.$drawingId.'/content';
+        Passport::actingAs($this->users[self::CONTRACTOR_READER]);
+        $download = $this->get($path);
+        $download
+            ->assertOk()
+            ->assertHeader('Content-Length', (string) strlen($bytes))
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        self::assertStringContainsString('private', (string) $download->headers->get('Cache-Control'));
+        self::assertStringContainsString('no-store', (string) $download->headers->get('Cache-Control'));
+        self::assertSame($bytes, $download->streamedContent());
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/field-documents/55000000-0000-0000-0000-000000000099/content')->assertNotFound();
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.field-drawing.download.completed')->where('record_id', $drawingId)->count());
+
+        DB::table('scoped_access_grants')->where('customer_account_id', self::CONTRACTOR_READER)->update([
+            'status' => 'revoked',
+            'revoked_at' => now(),
+        ]);
+        $this->getJson($path)->assertNotFound();
+        self::assertSame(1, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
+
+        Passport::actingAs($this->users[self::OWNER_READER]);
+        $ownerDownload = $this->get($path)->assertOk();
+        self::assertSame($bytes, $ownerDownload->streamedContent());
+        self::assertSame(2, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
+        DB::table('controlled_file_versions')->where('file_version_id', $shopFileVersionId)->update(['owning_business_version' => 1]);
+        $this->getJson($path)->assertNotFound();
+        self::assertSame(2, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
+        DB::table('controlled_file_versions')->where('file_version_id', $shopFileVersionId)->update(['owning_business_version' => 2]);
+        DB::table('design_drawing_revisions')->where('id', $revisionId)->update(['status' => 'rejected']);
+        $this->getJson($path)->assertNotFound();
+        self::assertSame(2, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
+    }
+
+    public function test_open_major_comment_moves_an_exact_current_design_source_out_of_the_field_register_without_selecting_another_revision(): void
+    {
+        $this->setUpContractReaders();
+        $this->seedCurrentDesignSource(
+            '57000000-0000-0000-0000-000000000003',
+            '58000000-0000-0000-0000-000000000003',
+            '64000000-0000-0000-0000-000000000003',
+            4,
+        );
+        $this->insertDrawing([
+            'id' => '55000000-0000-0000-0000-000000000003',
+            'series_id' => '56000000-0000-0000-0000-000000000003',
+            'series_revision' => 1,
+            'design_drawing_id' => '57000000-0000-0000-0000-000000000003',
+            'design_revision_id' => '58000000-0000-0000-0000-000000000003',
+            'design_revision_business_version' => 4,
+            'design_file_version_id' => '64000000-0000-0000-0000-000000000003',
+            'file_version_id' => '59000000-0000-0000-0000-000000000003',
+            'status' => 'approved-for-field',
+            'business_version' => 2,
+            'drawing_number' => 'S-102',
+            'submitted_at' => now(),
+        ]);
+
+        Passport::actingAs($this->users[self::OWNER_READER]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/field-documents')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.shop_revision.record_id', '55000000-0000-0000-0000-000000000003')
+            ->assertJsonPath('data.0.design_revision.business_version', 4)
+            ->assertJsonPath('data.0.file_version_id', '59000000-0000-0000-0000-000000000003');
+
+        DB::table('design_comments')->insert([
+            'id' => '65000000-0000-0000-0000-000000000003',
+            'project_id' => self::PROJECT,
+            'drawing_id' => '57000000-0000-0000-0000-000000000003',
+            'revision_id' => '58000000-0000-0000-0000-000000000003',
+            'discipline' => 'structural',
+            'classification' => 'major',
+            'text' => 'Open structural coordination conflict.',
+            'state' => 'open',
+            'author_customer_account_id' => self::OWNER_READER,
+            'assigned_reviewer_customer_account_id' => self::OWNER_READER,
+            'assigned_engineer_customer_account_id' => self::CONSULTANT_READER,
+            'record_version' => 1,
+            'business_revision' => 1,
+            'create_command_id' => '66000000-0000-0000-0000-000000000003',
+            'create_command_fingerprint' => hash('sha256', 'm02-open-major'),
+            'recorded_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/field-documents')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/field-documents/history')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.shop_revision.record_id', '55000000-0000-0000-0000-000000000003')
+            ->assertJsonPath('data.0.field_eligible', false)
+            ->assertJsonPath('data.0.site_use', 'not-for-site-use')
+            ->assertJsonPath('data.0.reason', 'design-source-not-current');
+    }
+
+    private function setUpContractReaders(): void
+    {
+        foreach ([
+            [self::OWNER_COMPANY, 'Owner'],
+            [self::CONTRACTOR_COMPANY, 'Contractor'],
+            [self::CONSULTANT_COMPANY, 'Consultant'],
+        ] as [$id, $label]) {
+            Company::query()->create(['id' => $id, 'label' => $label, 'company_types' => [$label], 'status' => 'active', 'record_version' => 1]);
+        }
+        Project::query()->create([
+            'id' => self::PROJECT,
+            'label' => 'M-02 field register',
+            'owner_company_id' => self::OWNER_COMPANY,
+            'creator_customer_user_id' => User::factory()->create()->id,
+            'status' => 'active',
+            'record_version' => 1,
+            'business_revision' => 1,
+            'settings_version' => 1,
+            'timezone' => 'Africa/Cairo',
+            'currency' => 'EGP',
+            'settings_source_refs' => ['fixture:m02-field-register:v1'],
+        ]);
+        DB::table('contracts')->insert([
+            'id' => self::CONTRACT,
+            'project_id' => self::PROJECT,
+            'owner_company_id' => self::OWNER_COMPANY,
+            'awarded_company_id' => self::CONTRACTOR_COMPANY,
+            'tender_package_id' => '60000000-0000-0000-0000-000000000001',
+            'tender_business_version' => 1,
+            'accepted_loa_ref' => json_encode(['recordType' => 'tender.loa', 'recordId' => '61000000-0000-0000-0000-000000000001', 'businessVersion' => 1], JSON_THROW_ON_ERROR),
+            'terms_file_version_id' => '62000000-0000-0000-0000-000000000001',
+            'state' => 'Active',
+            'programme_status' => 'PendingApproval',
+            'site_activation' => 'Available',
+            'business_version' => 2,
+            'record_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->createReader(self::OWNER_READER, self::OWNER_COMPANY);
+        $this->createReader(self::CONSULTANT_READER, self::CONSULTANT_COMPANY);
+        $this->createReader(self::CONTRACTOR_READER, self::CONTRACTOR_COMPANY);
+        DB::table('execution_appointments')->insert([
+            'id' => '63000000-0000-0000-0000-000000000001',
+            'project_id' => self::PROJECT,
+            'contract_id' => self::CONTRACT,
+            'company_id' => self::CONSULTANT_COMPANY,
+            'effective_from' => now()->subHour(),
+            'effective_until' => now()->addHour(),
+            'status' => 'active',
+            'record_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    /** @param array<string,mixed> $drawing */
+    private function insertDrawing(array $drawing): void
+    {
+        DB::table('site_contractor_drawings')->insert($drawing + [
+            'project_id' => self::PROJECT,
+            'contract_id' => self::CONTRACT,
+            'contract_business_version' => 2,
+            'contractor_company_id' => self::CONTRACTOR_COMPANY,
+            'design_file_version_id' => '64000000-0000-0000-0000-000000000001',
+            'evidence_ref' => json_encode(['scope' => ['contractId' => self::CONTRACT]], JSON_THROW_ON_ERROR),
+            'discipline' => 'structural',
+            'title' => 'Synthetic field drawing',
+            'parent_review_id' => null,
+            'submitted_by_customer_account_id' => self::OWNER_READER,
+            'reviewed_by_customer_account_id' => $drawing['status'] === 'submitted' ? null : self::CONSULTANT_READER,
+            'review_reason' => $drawing['status'] === 'submitted' ? null : 'Approved previously.',
+            'reviewed_at' => $drawing['status'] === 'submitted' ? null : now(),
+            'record_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function createReader(string $accountId, string $companyId): void
+    {
+        $user = User::factory()->create();
+        $this->users[$accountId] = $user;
+        CustomerAccount::query()->create([
+            'id' => $accountId,
+            'company_id' => $companyId,
+            'label' => 'field-register-reader',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $accountId, 'user_id' => $user->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => (string) str()->uuid(),
+            'customer_account_id' => $accountId,
+            'company_id' => $companyId,
+            'role_id' => 'field-register-reader',
+            'permission_ids' => ['contract.read'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['Active']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT,
+            'effective_from' => now()->subHour(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => $accountId,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+    }
+
+    private function seedCurrentDesignSource(string $drawingId, string $revisionId, string $fileVersionId, int $businessVersion): void
+    {
+        DB::table('design_drawings')->insert([
+            'id' => $drawingId,
+            'project_id' => self::PROJECT,
+            'discipline' => 'structural',
+            'drawing_number' => 'D-'.$drawingId,
+            'drawing_number_normalized' => 'D-'.$drawingId,
+            'title' => 'Current structural source',
+            'drawing_type' => 'structural',
+            'scale' => null,
+            'status' => 'approved',
+            'command_id' => '67000000-0000-0000-0000-000000000003',
+            'command_fingerprint' => hash('sha256', 'm02-design-drawing'),
+            'registered_by_customer_account_id' => self::OWNER_READER,
+            'record_version' => 1,
+            'business_revision' => 1,
+            'registered_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('design_drawing_revisions')->insert([
+            'id' => $revisionId,
+            'project_id' => self::PROJECT,
+            'drawing_id' => $drawingId,
+            'discipline' => 'structural',
+            'revision_code' => 'A',
+            'revision_code_normalized' => 'A',
+            'file_version_id' => $fileVersionId,
+            'evidence_ref' => json_encode(['fileVersionId' => $fileVersionId], JSON_THROW_ON_ERROR),
+            'recorded_by_customer_account_id' => self::CONSULTANT_READER,
+            'uploader_company_id' => self::CONSULTANT_COMPANY,
+            'evidence_uploader_actor_id' => self::CONSULTANT_READER,
+            'evidence_uploaded_at' => now(),
+            'status' => 'approved',
+            'record_version' => 2,
+            'business_revision' => $businessVersion,
+            'command_id' => '68000000-0000-0000-0000-000000000003',
+            'command_fingerprint' => hash('sha256', 'm02-design-revision'),
+            'recorded_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('controlled_file_versions')->insert([
+            'id' => 'file-version:'.$fileVersionId,
+            'file_version_id' => $fileVersionId,
+            'file_id' => '69000000-0000-0000-0000-000000000003',
+            'filename' => 'S-102-A.dwg',
+            'media_type' => 'application/acad',
+            'uploader_actor_id' => self::CONSULTANT_READER,
+            'uploader_company_id' => self::CONSULTANT_COMPANY,
+            'server_recorded_at' => now(),
+            'object_version_id' => 'm02-design-object-v4',
+            'checksum_sha256' => str_repeat('a', 64),
+            'project_id' => self::PROJECT,
+            'scope_company_id' => self::CONSULTANT_COMPANY,
+            'scope_contract_id' => null,
+            'scope_tender_id' => null,
+            'owning_record_type' => 'design-drawing-revision',
+            'owning_record_id' => $revisionId,
+            'owning_business_version' => $businessVersion,
+            'lifecycle' => 'original',
+            'replaces_file_version_id' => null,
+            'source_design_evidence_ref' => null,
+            'correction' => null,
+            'created_at' => now(),
+        ]);
+        DB::table('design_revision_ceo_decisions')->insert([
+            'id' => '70000000-0000-0000-0000-000000000003',
+            'project_id' => self::PROJECT,
+            'drawing_id' => $drawingId,
+            'revision_id' => $revisionId,
+            'owner_company_id' => self::OWNER_COMPANY,
+            'technical_signer_customer_account_id' => self::OWNER_READER,
+            'decided_by_customer_account_id' => self::OWNER_READER,
+            'decision' => 'approved',
+            'reason' => null,
+            'source_business_version' => $businessVersion,
+            'result_record_version' => 2,
+            'command_id' => '71000000-0000-0000-0000-000000000003',
+            'command_fingerprint' => hash('sha256', 'm02-design-ceo'),
+            'result' => json_encode(['outcome' => 'approved'], JSON_THROW_ON_ERROR),
+            'decided_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+}

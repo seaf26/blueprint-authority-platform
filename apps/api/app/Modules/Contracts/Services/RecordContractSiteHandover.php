@@ -3,6 +3,7 @@
 namespace App\Modules\Contracts\Services;
 
 use App\Models\User;
+use App\Modules\Contracts\DTOs\AcceptedLetterOfAwardReference;
 use App\Modules\Contracts\Repositories\Contracts\ContractSiteHandoverRepository;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
@@ -42,7 +43,12 @@ final readonly class RecordContractSiteHandover
         ];
         $fingerprint = hash('sha256', json_encode(['contract_id' => $contractId, 'actor_id' => $actor->id, ...$canonical], JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($actor, $contractId, $commandId, $canonical, $fingerprint): array {
+        return DB::transaction(function () use ($user, $actor, $contractId, $commandId, $canonical, $fingerprint): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
+                return ['status' => 'denied'];
+            }
+
             $contract = $this->handovers->contractForUpdate($contractId);
             if ($contract === null || $contract['owner_company_id'] !== $actor->company_id && $contract['awarded_company_id'] !== $actor->company_id
                 && $this->executionRole($actor->id, $contract) === null) {
@@ -63,6 +69,9 @@ final readonly class RecordContractSiteHandover
             }
             if ($contract['state'] !== 'Active') {
                 return ['status' => 'contract-inactive'];
+            }
+            if (! $this->hasAcceptedLoaReference($contract)) {
+                return ['status' => 'accepted-loa-unavailable'];
             }
             if ((int) $contract['business_version'] !== $canonical['contract_business_version']
                 || (int) $contract['record_version'] !== $canonical['expected_contract_record_version']) {
@@ -131,7 +140,12 @@ final readonly class RecordContractSiteHandover
             ...$canonical,
         ], JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($actor, $contractId, $handoverId, $commandId, $canonical, $fingerprint): array {
+        return DB::transaction(function () use ($user, $actor, $contractId, $handoverId, $commandId, $canonical, $fingerprint): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
+                return ['status' => 'denied'];
+            }
+
             $contract = $this->handovers->contractForUpdate($contractId);
             if ($contract === null || ($contract['owner_company_id'] !== $actor->company_id && $contract['awarded_company_id'] !== $actor->company_id
                 && $this->executionRole($actor->id, $contract) === null)) {
@@ -151,6 +165,9 @@ final readonly class RecordContractSiteHandover
             }
             if ($contract['state'] !== 'Active') {
                 return ['status' => 'contract-inactive'];
+            }
+            if (! $this->hasAcceptedLoaReference($contract)) {
+                return ['status' => 'accepted-loa-unavailable'];
             }
             $handover = $this->handovers->handoverForUpdate($contractId, $handoverId);
             if ($handover === null) {
@@ -204,78 +221,27 @@ final readonly class RecordContractSiteHandover
         if ($actor === null) {
             return ['status' => 'denied'];
         }
-        $fingerprint = hash('sha256', json_encode([
-            'contract_id' => $contractId,
-            'handover_id' => $handoverId,
-            'actor_id' => $actor->id,
-            'expected_handover_version' => $expectedVersion,
-        ], JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($actor, $contractId, $handoverId, $commandId, $expectedVersion, $fingerprint): array {
-            $contract = $this->handovers->contractForUpdate($contractId);
-            if ($contract === null) {
-                return ['status' => 'inaccessible'];
+        return DB::transaction(function () use ($user, $actor, $contractId, $handoverId): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
+                return ['status' => 'denied'];
             }
+            $actor = $currentActor;
+
+            $contract = $this->handovers->contractForUpdate($contractId);
             $handover = $this->handovers->handoverForUpdate($contractId, $handoverId);
-            if ($handover === null) {
+            if ($contract === null || $handover === null) {
                 return ['status' => 'inaccessible'];
             }
             $roleId = $this->roleForActor($actor->id, $handover);
-            if ($roleId === null) {
-                return ['status' => 'denied'];
-            }
-            $roles = $this->authorizedRoles($actor->id, $actor->company_id, $contract, 'contract.handover.sign', [$roleId]);
-            if ($roles === []) {
+            if ($roleId === null || $this->authorizedRoles($actor->id, $actor->company_id, $contract, 'contract.handover.sign', [$roleId]) === []) {
                 return ['status' => 'denied'];
             }
 
-            $prior = $this->handovers->commandForUpdate($commandId);
-            if ($prior !== null) {
-                if ($prior['actor_id'] !== $actor->id || ! hash_equals($prior['fingerprint'], $fingerprint)) {
-                    return ['status' => 'retry-conflict'];
-                }
-
-                return ['status' => 'replayed', 'result' => $prior['result']];
-            }
-            if ($contract['state'] !== 'Active') {
-                return ['status' => 'contract-inactive'];
-            }
-            if ((int) $contract['business_version'] !== (int) $handover['contract_business_version']) {
-                return ['status' => 'stale-contract'];
-            }
-            $requiredHandover = is_string($contract['required_handover_ref'])
-                ? json_decode($contract['required_handover_ref'], true, 512, JSON_THROW_ON_ERROR)
-                : $contract['required_handover_ref'];
-            if (! is_array($requiredHandover)
-                || ($requiredHandover['recordId'] ?? null) !== $handoverId
-                || (int) ($requiredHandover['businessVersion'] ?? 0) !== (int) $handover['business_version']) {
-                return ['status' => 'stale-handover'];
-            }
-            if ((int) $handover['business_version'] !== $expectedVersion) {
-                return ['status' => 'stale-handover'];
-            }
-            if ($this->handovers->signatureRoles($handover['id']) !== []
-                && in_array($roleId, $this->handovers->signatureRoles($handover['id']), true)) {
-                return ['status' => 'signature-exists'];
-            }
-
-            $facts = [
-                'command_type' => 'contracts.site-handover.sign',
-                'command_id' => $commandId,
-                'fingerprint' => $fingerprint,
-                'actor_id' => $actor->id,
-                'company_id' => $actor->company_id,
-                'contract_id' => $contractId,
-                'project_id' => $contract['project_id'],
-                'contract_business_version' => (int) $contract['business_version'],
-                'programme_status' => $contract['programme_status'],
-                'contract_record_version' => (int) $contract['record_version'],
-                'role_id' => $roleId,
-                'handover_revision_id' => $handover['id'],
-                'handover' => $handover,
-            ];
-
-            return ['status' => 'committed', 'result' => $this->handovers->recordSignature($facts)];
+            // No accepted signature method/legal-effect policy is available. Keep this
+            // command closed so a role grant cannot create signatures or activate Site.
+            return ['status' => 'signature-policy-unavailable'];
         });
     }
 
@@ -331,5 +297,11 @@ final readonly class RecordContractSiteHandover
             $handover['created_by_customer_account_id'] => 'execution-resident-engineer',
             default => null,
         };
+    }
+
+    /** @param array<string,mixed> $contract */
+    private function hasAcceptedLoaReference(array $contract): bool
+    {
+        return AcceptedLetterOfAwardReference::from($contract['accepted_loa_ref'] ?? null) !== null;
     }
 }

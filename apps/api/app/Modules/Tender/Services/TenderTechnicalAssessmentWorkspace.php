@@ -32,7 +32,7 @@ final readonly class TenderTechnicalAssessmentWorkspace
             return ['status' => 'denied'];
         }
         $criteria = DB::table('tender_evaluation_criteria')->where('configuration_id', $configuration->id)->orderBy('criterion_key')->get()
-            ->map(static fn (object $row): array => ['criterion_id' => $row->criterion_key, 'label' => $row->label, 'weight' => (float) $row->weight, 'minimum_score' => (float) $row->minimum_score, 'maximum_score' => (float) $row->maximum_score, 'evidence_required' => (bool) $row->evidence_required])->all();
+            ->map(static fn (object $row): array => ['criterion_id' => $row->criterion_key, 'label' => $row->label, 'label_ar' => $row->label_ar, 'weight' => (float) $row->weight, 'minimum_score' => (float) $row->minimum_score, 'maximum_score' => (float) $row->maximum_score, 'evidence_required' => (bool) $row->evidence_required])->all();
         if ($criteria === []) {
             return ['status' => 'unavailable'];
         }
@@ -60,7 +60,7 @@ final readonly class TenderTechnicalAssessmentWorkspace
             $records[] = ['bid_id' => $bid->id, 'company_id' => $bid->company_id, 'bid_version' => $version, 'package_version' => (int) $package->business_version, 'technical_file_version_id' => $technicalFileId, 'team_members' => $team, 'assessment_id' => $assessment?->id, 'assessment_version' => $assessment === null ? null : (int) $assessment->assessment_version, 'weighted_score_percentage' => $assessment === null ? null : (float) $assessment->weighted_score_percentage, 'scores' => $scores];
         }
 
-        return ['status' => 'ready', 'data' => ['tender_id' => $tenderId, 'package_version' => (int) $package->business_version, 'package_record_version' => (int) $package->record_version, 'configuration_version' => (int) $configuration->business_version, 'criteria' => $criteria, 'bids' => $records]];
+        return ['status' => 'ready', 'data' => ['tender_id' => $tenderId, 'project_id' => $package->project_id, 'package_version' => (int) $package->business_version, 'package_record_version' => (int) $package->record_version, 'configuration_version' => (int) $configuration->business_version, 'criteria' => $criteria, 'bids' => $records]];
     }
 
     /**
@@ -74,7 +74,13 @@ final readonly class TenderTechnicalAssessmentWorkspace
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($actor, $tenderId, $bidId, $commandId, $input): array {
+        return DB::transaction(function () use ($user, $actor, $tenderId, $bidId, $commandId, $input): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
+                return ['status' => 'denied'];
+            }
+            $actor = $currentActor;
+
             $package = DB::table('tender_packages')->where('id', $tenderId)->lockForUpdate()->first();
             if ($package === null || $package->state !== 'published') {
                 return ['status' => 'inaccessible'];

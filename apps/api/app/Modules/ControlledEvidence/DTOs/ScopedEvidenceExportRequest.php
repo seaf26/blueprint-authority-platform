@@ -3,10 +3,9 @@
 namespace App\Modules\ControlledEvidence\DTOs;
 
 /**
- * Exact immutable source requested by a future export delivery adapter.
+ * Exact immutable source requested by the single-file scoped stream.
  *
- * This is deliberately an internal authorization input: no HTTP response or storage delivery shape
- * has been approved for exports.
+ * This internal input never exposes object-storage identifiers or locations.
  */
 final readonly class ScopedEvidenceExportRequest
 {

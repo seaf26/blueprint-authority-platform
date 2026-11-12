@@ -111,6 +111,63 @@ final readonly class EloquentContractSiteHandoverRepository implements ContractS
             ->all();
     }
 
+    public function currentAttachment(string $revisionId, string $contractId, string $handoverId, int $businessVersion, string $fileVersionId): ?array
+    {
+        $row = DB::table('contract_site_handover_attachments as attachment')
+            ->join('controlled_file_versions as file_version', 'file_version.file_version_id', '=', 'attachment.file_version_id')
+            ->where('attachment.handover_revision_id', $revisionId)
+            ->where('attachment.contract_id', $contractId)
+            ->where('attachment.handover_id', $handoverId)
+            ->where('attachment.business_version', $businessVersion)
+            ->where('attachment.file_version_id', $fileVersionId)
+            ->first([
+                'attachment.project_id',
+                'attachment.uploaded_by_customer_account_id',
+                'file_version.uploader_company_id',
+            ]);
+
+        return $row === null ? null : [
+            'project_id' => $row->project_id,
+            'uploader_company_id' => $row->uploader_company_id,
+            'uploaded_by_customer_account_id' => $row->uploaded_by_customer_account_id,
+        ];
+    }
+
+    public function recordAttachmentDeliveryStarted(string $deliveryId, string $fileVersionId, array $context): void
+    {
+        $this->recordAttachmentDelivery($deliveryId, $fileVersionId, $context, 'started', null);
+    }
+
+    public function recordAttachmentDeliveryCompleted(string $deliveryId, string $fileVersionId, array $context, int $bytesSent): void
+    {
+        $this->recordAttachmentDelivery($deliveryId, $fileVersionId, $context, 'completed', $bytesSent);
+    }
+
+    /** @param array<string,mixed> $context */
+    private function recordAttachmentDelivery(string $deliveryId, string $fileVersionId, array $context, string $event, ?int $bytesSent): void
+    {
+        $at = now();
+        DB::table('contract_site_handover_audits')->insert([
+            'id' => (string) Str::uuid(),
+            'action' => 'contracts.site-handover.attachment-download-'.$event,
+            'actor_customer_account_id' => $context['actor_customer_account_id'],
+            'company_id' => $context['company_id'],
+            'project_id' => $context['project_id'],
+            'record_id' => $context['handover_id'],
+            'metadata' => json_encode([
+                'deliveryId' => $deliveryId,
+                'fileVersionId' => $fileVersionId,
+                'contractId' => $context['contract_id'],
+                'businessVersion' => $context['business_version'],
+                'actorUserId' => $context['actor_user_id'],
+                'event' => $event,
+                'bytesSent' => $bytesSent,
+            ], JSON_THROW_ON_ERROR),
+            'occurred_at' => $at,
+            'created_at' => $at,
+        ]);
+    }
+
     public function createHandover(array $facts): array
     {
         $at = now();
@@ -279,6 +336,7 @@ final readonly class EloquentContractSiteHandoverRepository implements ContractS
         $this->auditAndOutbox($facts, $facts['handover_id'], $eventId, 'contracts.site-handover.attachment-added', $result, [
             'handoverVersion' => $facts['business_version'],
             'fileVersionId' => $facts['file_version_id'],
+            'evidenceRefs' => $facts['evidence_refs'],
         ]);
 
         return $result + ['event_id' => $eventId];
@@ -334,7 +392,7 @@ final readonly class EloquentContractSiteHandoverRepository implements ContractS
                 'kind' => 'workflow-transition',
                 'transition' => $facts['command_type'],
                 'result' => $result,
-                'evidenceRefs' => [],
+                'evidenceRefs' => $facts['evidence_refs'] ?? [],
                 'attribution' => ['actorId' => $facts['actor_id'], 'roleReference' => $facts['role_id']],
             ], JSON_THROW_ON_ERROR),
             'occurred_at' => $at,

@@ -25,6 +25,11 @@ final readonly class EloquentProjectReadReferenceReader implements ProjectReadRe
             $project->record_version,
             $project->owner_company_id,
             $project->status,
+            $project->settings_version,
+            $project->timezone,
+            $project->currency,
+            $project->ui_locale,
+            $project->country,
         );
     }
 
@@ -40,6 +45,11 @@ final readonly class EloquentProjectReadReferenceReader implements ProjectReadRe
             $project->record_version,
             $project->owner_company_id,
             $project->status,
+            $project->settings_version,
+            $project->timezone,
+            $project->currency,
+            $project->ui_locale,
+            $project->country,
         ), $this->projects->listAfter($projectIds, $projectId, $limit));
     }
 }

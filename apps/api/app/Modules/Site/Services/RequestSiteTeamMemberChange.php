@@ -29,19 +29,39 @@ final readonly class RequestSiteTeamMemberChange
             return ['status' => 'inaccessible'];
         }
 
-        return DB::transaction(function () use ($account, $contractId, $commandId, $input): array {
+        return DB::transaction(function () use ($user, $account, $contractId, $commandId, $input): array {
+            $currentAccount = $this->authority->customerAccountFor($user);
+            if ($currentAccount === null || $currentAccount->id !== $account->id || $currentAccount->company_id !== $account->company_id) {
+                return ['status' => 'inaccessible'];
+            }
+            $account = $currentAccount;
             $contract = $this->contracts->contractForSiteForUpdate($contractId);
             if ($contract === null || $contract->awardedCompanyId !== $account->company_id || ! $this->authorized($account->id, $contract, 'site.team.change.request', AppointmentRequirement::None, ['contractor-site-manager'])) {
                 return ['status' => 'inaccessible'];
             }
-            $fingerprint = hash('sha256', json_encode(['contractId' => $contractId, 'actor' => $account->id, 'input' => $input], JSON_THROW_ON_ERROR));
-            $prior = $this->teams->requestForCommand($commandId);
-            if ($prior !== null) {
-                return $prior->submitted_by_customer_account_id === $account->id && hash_equals($prior->command_fingerprint, $fingerprint) ? ['status' => 'replayed', 'result' => $this->requestResult($prior)] : ['status' => 'retry-conflict'];
-            }
             $cvRef = $this->teams->siteTeamCvEvidenceRef($input['cv_file_version_id'], $contract->projectId, $contract->id, $account->company_id, $input['member_id'], $input['team_version'], $input['cv_version']);
             if ($cvRef === null) {
                 return ['status' => 'evidence-invalid'];
+            }
+            $fingerprint = hash('sha256', json_encode(['contractId' => $contractId, 'actor' => $account->id, 'input' => $input], JSON_THROW_ON_ERROR));
+            $prior = $this->teams->requestForCommand($commandId);
+            if ($prior !== null) {
+                if ($prior->contract_id !== $contract->id || $prior->project_id !== $contract->projectId
+                    || $prior->company_id !== $account->company_id || $prior->member_id !== $input['member_id']
+                    || $prior->cv_file_version_id !== $input['cv_file_version_id']
+                    || (int) $prior->team_version !== $input['team_version'] || (int) $prior->cv_version !== $input['cv_version']
+                    || $prior->command_id !== $commandId || $prior->name !== trim($input['name'])
+                    || $prior->role !== trim($input['role']) || $prior->change_type !== $input['change_type']
+                    || $prior->replaces_member_id !== $input['replaces_member_id']
+                    || $prior->reason !== trim($input['reason'])
+                    || ! in_array($prior->state, ['pending', 'approved', 'rejected'], true)) {
+                    return ['status' => 'source-changed'];
+                }
+
+                return $prior->submitted_by_customer_account_id === $account->id
+                    && hash_equals($prior->command_fingerprint, $fingerprint)
+                        ? ['status' => 'replayed', 'result' => $this->requestResult($prior)]
+                        : ['status' => 'retry-conflict'];
             }
             if (($input['change_type'] === 'addition' && $input['replaces_member_id'] !== null) || ($input['change_type'] === 'replacement' && ($input['replaces_member_id'] === null || $input['replaces_member_id'] === $input['member_id']))) {
                 return ['status' => 'invalid'];

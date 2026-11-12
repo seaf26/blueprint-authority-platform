@@ -22,6 +22,12 @@ final class LocalSiteAcceptancePreviewSeeder extends Seeder
 
     private const OWNER_ACCOUNT_ID = LocalSiteTeamPreviewContractSeeder::OWNER_ACCOUNT_ID;
 
+    private const QS_ACCOUNT_ID = 'c3000000-0000-4000-8000-000000000004';
+
+    private const RESIDENT_ENGINEER_ACCOUNT_ID = 'c3000000-0000-4000-8000-000000000005';
+
+    private const OWNER_FINANCE_ACCOUNT_ID = 'c3000000-0000-4000-8000-000000000006';
+
     private const WORK_ITEM_ID = 'c3000000-0000-4000-8000-000000000010';
 
     private const DRAWING_ID = 'c3000000-0000-4000-8000-000000000013';
@@ -41,6 +47,26 @@ final class LocalSiteAcceptancePreviewSeeder extends Seeder
     private const CONSULTANT_GRANT_ID = 'c3000000-0000-4000-8000-000000000031';
 
     private const CONTRACTOR_GRANT_ID = 'c3000000-0000-4000-8000-000000000032';
+
+    private const CONTRACTOR_PROGRAMME_GRANT_ID = 'c3000000-0000-4000-8000-000000000060';
+
+    private const CONSULTANT_PROGRAMME_GRANT_ID = 'c3000000-0000-4000-8000-000000000061';
+
+    private const QS_PAYMENT_GRANT_ID = 'c3000000-0000-4000-8000-000000000062';
+
+    private const RESIDENT_ENGINEER_PAYMENT_GRANT_ID = 'c3000000-0000-4000-8000-000000000063';
+
+    private const OWNER_FINANCE_PAYMENT_GRANT_ID = 'c3000000-0000-4000-8000-000000000064';
+
+    private const CONTRACTOR_PAYMENT_RECEIPT_GRANT_ID = 'c3000000-0000-4000-8000-000000000068';
+
+    private const OWNER_FINANCE_INSTALLMENT_GRANT_ID = 'c3000000-0000-4000-8000-000000000069';
+
+    private const CONSULTANT_NCR_CLOSE_GRANT_ID = 'c3000000-0000-4000-8000-000000000065';
+
+    private const CONTRACTOR_NCR_RESPOND_GRANT_ID = 'c3000000-0000-4000-8000-000000000066';
+
+    private const RESIDENT_ENGINEER_NCR_RAISE_GRANT_ID = 'c3000000-0000-4000-8000-000000000067';
 
     public function run(bool $accountsOnly = false): void
     {
@@ -72,15 +98,55 @@ final class LocalSiteAcceptancePreviewSeeder extends Seeder
             }
 
             $this->ensurePreviewContractRemainsLocked($contract);
+            $this->assertPaymentPreviewQueuesRemainEmpty();
 
             $this->ensureCompany();
             $this->ensureAccounts($password);
+            $this->ensureOwnerPreviewPassword($password);
             $this->ensureGrant(self::CONSULTANT_GRANT_ID, self::CONSULTANT_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID, 'execution-site-engineer', [
                 'contract.read', 'site.ir.claim', 'site.drawing.review', 'site.ir.grade-a', 'site.ir.grade-b', 'site.ir.grade-c', 'site.ir.grade-d',
             ]);
             $this->ensureGrant(self::CONTRACTOR_GRANT_ID, self::CONTRACTOR_ACCOUNT_ID, LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID, 'contractor-site-manager', [
-                'contract.read', 'site.ir.submit', 'site.ir.dispute',
+                'contract.read', 'site.ir.submit', 'site.ir.dispute', 'site.daily-report.read',
             ]);
+            $this->ensureGrant(self::QS_PAYMENT_GRANT_ID, self::QS_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID, 'execution-quantity-surveyor', [
+                'contract.read', 'payments.ipc.qs-certify',
+            ]);
+            $this->ensureGrant(self::RESIDENT_ENGINEER_PAYMENT_GRANT_ID, self::RESIDENT_ENGINEER_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID, 'execution-resident-engineer', [
+                'contract.read', 'payments.ipc.re-certify',
+            ]);
+            $this->ensureGrant(
+                self::OWNER_FINANCE_PAYMENT_GRANT_ID,
+                self::OWNER_FINANCE_ACCOUNT_ID,
+                LocalSiteTeamPreviewContractSeeder::OWNER_COMPANY_ID,
+                'owner-finance',
+                ['contract.read', 'ipc.owner-approve'],
+                ['Payment'],
+                ['re-certified'],
+            );
+            $this->ensureGrant(
+                self::OWNER_FINANCE_INSTALLMENT_GRANT_ID,
+                self::OWNER_FINANCE_ACCOUNT_ID,
+                LocalSiteTeamPreviewContractSeeder::OWNER_COMPANY_ID,
+                'owner-finance',
+                ['contract.read', 'payment.installment.verify'],
+                ['Payment'],
+                ['OwnerApproved', 'PartiallyPaid', 'Paid'],
+            );
+            $this->ensureGrant(
+                self::CONTRACTOR_PAYMENT_RECEIPT_GRANT_ID,
+                self::CONTRACTOR_ACCOUNT_ID,
+                LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID,
+                'contractor-director',
+                ['contract.read', 'payment.receipt.confirm'],
+                ['Payment'],
+                ['PartiallyPaid', 'Paid'],
+            );
+            $this->ensureGrant(self::CONSULTANT_NCR_CLOSE_GRANT_ID, self::CONSULTANT_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID, 'execution-site-engineer', ['site.ncr.close']);
+            $this->ensureGrant(self::CONTRACTOR_NCR_RESPOND_GRANT_ID, self::CONTRACTOR_ACCOUNT_ID, LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID, 'contractor-site-manager', ['site.ncr.respond']);
+            $this->ensureGrant(self::RESIDENT_ENGINEER_NCR_RAISE_GRANT_ID, self::RESIDENT_ENGINEER_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID, 'execution-resident-engineer', ['site.ncr.raise']);
+            $this->ensureProgrammeGrant(self::CONTRACTOR_PROGRAMME_GRANT_ID, self::CONTRACTOR_ACCOUNT_ID, LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID, 'contractor-site-manager', ['contract.programme.read', 'contract.programme.submit', 'contract.progress.submit']);
+            $this->ensureProgrammeGrant(self::CONSULTANT_PROGRAMME_GRANT_ID, self::CONSULTANT_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID, 'execution-resident-engineer', ['contract.programme.read', 'contract.programme.review']);
 
             if ($accountsOnly) {
                 return;
@@ -120,6 +186,9 @@ final class LocalSiteAcceptancePreviewSeeder extends Seeder
     {
         $this->ensureLogin('preview.consultant@example.test', 'Synthetic Site Reviewer', self::CONSULTANT_COMPANY_ID, self::CONSULTANT_ACCOUNT_ID, $password);
         $this->ensureLogin('preview.contractor@example.test', 'Synthetic Site Manager', LocalSiteTeamPreviewContractSeeder::CONTRACTOR_COMPANY_ID, self::CONTRACTOR_ACCOUNT_ID, $password);
+        $this->ensureLogin('preview.qs@example.test', 'Synthetic Quantity Surveyor', self::CONSULTANT_COMPANY_ID, self::QS_ACCOUNT_ID, $password);
+        $this->ensureLogin('preview.resident-engineer@example.test', 'Synthetic Resident Engineer', self::CONSULTANT_COMPANY_ID, self::RESIDENT_ENGINEER_ACCOUNT_ID, $password);
+        $this->ensureLogin('preview.owner-finance@example.test', 'Synthetic Owner Finance', LocalSiteTeamPreviewContractSeeder::OWNER_COMPANY_ID, self::OWNER_FINANCE_ACCOUNT_ID, $password);
     }
 
     private function ensureLogin(string $email, string $name, string $companyId, string $accountId, string $password): void
@@ -149,6 +218,8 @@ final class LocalSiteAcceptancePreviewSeeder extends Seeder
                 throw new RuntimeException('A deterministic Site preview account is linked to a different login identity.');
             }
 
+            $user->forceFill(['password' => Hash::make($password)])->save();
+
             return;
         }
         if (! $created) {
@@ -160,9 +231,36 @@ final class LocalSiteAcceptancePreviewSeeder extends Seeder
         DB::table('customer_account_login_identities')->insert(['customer_account_id' => $accountId, 'user_id' => $user->id, 'created_at' => now(), 'updated_at' => now()]);
     }
 
-    /** @param list<string> $permissions */
-    private function ensureGrant(string $id, string $accountId, string $companyId, string $role, array $permissions): void
+    private function ensureOwnerPreviewPassword(string $password): void
     {
+        $identity = DB::table('customer_account_login_identities')
+            ->where('customer_account_id', self::OWNER_ACCOUNT_ID)
+            ->first();
+        if ($identity === null) {
+            return;
+        }
+
+        $user = User::query()->find($identity->user_id);
+        if ($user === null || ! str_ends_with(strtolower($user->email), '.test')
+            || ! str_contains(strtolower($user->name), 'preview')) {
+            throw new RuntimeException('The Owner preview identity is not a verified synthetic local login.');
+        }
+
+        $user->forceFill(['password' => Hash::make($password)])->save();
+    }
+
+    /** @param list<string> $permissions */
+    private function ensureGrant(
+        string $id,
+        string $accountId,
+        string $companyId,
+        string $role,
+        array $permissions,
+        array $phases = ['Execution'],
+        array $recordStates = ['ALL_RECORD_STATES'],
+    ): void
+    {
+        $restrictions = ['phases' => $phases, 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => $recordStates];
         $existing = DB::table('scoped_access_grants')->where('id', $id)->first();
         if ($existing !== null) {
             if ($existing->customer_account_id !== $accountId || $existing->company_id !== $companyId
@@ -171,7 +269,7 @@ final class LocalSiteAcceptancePreviewSeeder extends Seeder
                 || $existing->scope_contract_id !== LocalSiteTeamPreviewContractSeeder::CONTRACT_ID
                 || $this->decodeJson($existing->permission_ids) !== $permissions
                 || $this->decodeJson($existing->context) !== []
-                || $this->decodeJson($existing->restrictions) !== ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']]
+                || $this->decodeJson($existing->restrictions) !== $restrictions
                 || $existing->scope_company_id !== null || $existing->scope_tender_id !== null
                 || (int) $existing->grant_version !== 1 || (int) $existing->record_version !== 1
                 || $existing->grantor_customer_account_id !== self::OWNER_ACCOUNT_ID
@@ -189,12 +287,42 @@ final class LocalSiteAcceptancePreviewSeeder extends Seeder
         DB::table('scoped_access_grants')->insert([
             'id' => $id, 'customer_account_id' => $accountId, 'company_id' => $companyId, 'role_id' => $role,
             'permission_ids' => json_encode($permissions, JSON_THROW_ON_ERROR), 'context' => json_encode([], JSON_THROW_ON_ERROR),
-            'restrictions' => json_encode(['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']], JSON_THROW_ON_ERROR),
+            'restrictions' => json_encode($restrictions, JSON_THROW_ON_ERROR),
             'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => LocalSiteTeamPreviewContractSeeder::PROJECT_ID,
             'scope_tender_id' => null, 'scope_contract_id' => LocalSiteTeamPreviewContractSeeder::CONTRACT_ID,
             'effective_from' => $now->copy()->subMinute(), 'effective_until' => $now->copy()->addYears(2),
             'grantor_customer_account_id' => self::OWNER_ACCOUNT_ID, 'grant_version' => 1, 'record_version' => 1,
             'status' => 'active', 'revoked_at' => null, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+    }
+
+    /** @param list<string> $permissions */
+    private function ensureProgrammeGrant(string $id, string $accountId, string $companyId, string $role, array $permissions): void
+    {
+        $existing = DB::table('scoped_access_grants')->where('id', $id)->first();
+        $restrictions = ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']];
+        if ($existing !== null) {
+            if ($existing->customer_account_id !== $accountId || $existing->company_id !== $companyId || $existing->role_id !== $role
+                || $existing->scope_kind !== 'contract' || $existing->scope_project_id !== LocalSiteTeamPreviewContractSeeder::PROJECT_ID
+                || $existing->scope_contract_id !== LocalSiteTeamPreviewContractSeeder::CONTRACT_ID
+                || $this->decodeJson($existing->permission_ids) !== $permissions || $this->decodeJson($existing->context) !== []
+                || $this->decodeJson($existing->restrictions) !== $restrictions || $existing->scope_company_id !== null || $existing->scope_tender_id !== null
+                || $existing->grantor_customer_account_id !== self::OWNER_ACCOUNT_ID || $existing->status !== 'active' || $existing->revoked_at !== null
+                || Carbon::parse($existing->effective_from)->isFuture() || ! Carbon::parse($existing->effective_until)->isFuture()) {
+                throw new RuntimeException('A deterministic synthetic programme preview grant ID conflicts with another record.');
+            }
+            return;
+        }
+        $now = now();
+        DB::table('scoped_access_grants')->insert([
+            'id' => $id, 'customer_account_id' => $accountId, 'company_id' => $companyId, 'role_id' => $role,
+            'permission_ids' => json_encode($permissions, JSON_THROW_ON_ERROR), 'context' => json_encode([], JSON_THROW_ON_ERROR),
+            'restrictions' => json_encode($restrictions, JSON_THROW_ON_ERROR), 'scope_kind' => 'contract', 'scope_company_id' => null,
+            'scope_project_id' => LocalSiteTeamPreviewContractSeeder::PROJECT_ID, 'scope_tender_id' => null,
+            'scope_contract_id' => LocalSiteTeamPreviewContractSeeder::CONTRACT_ID, 'effective_from' => $now->copy()->subMinute(),
+            'effective_until' => $now->copy()->addYears(2), 'grantor_customer_account_id' => self::OWNER_ACCOUNT_ID,
+            'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+            'created_at' => $now, 'updated_at' => $now,
         ]);
     }
 
@@ -232,6 +360,15 @@ final class LocalSiteAcceptancePreviewSeeder extends Seeder
                 'required_handover_ref' => null,
                 'updated_at' => now(),
             ]);
+        }
+    }
+
+    private function assertPaymentPreviewQueuesRemainEmpty(): void
+    {
+        if (DB::table('payment_ipc_claims')
+            ->where('contract_id', LocalSiteTeamPreviewContractSeeder::CONTRACT_ID)
+            ->exists()) {
+            throw new RuntimeException('The local Payment preview requires empty IPC queues until a current activated Site source chain is available.');
         }
     }
 

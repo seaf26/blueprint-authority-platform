@@ -74,3 +74,158 @@ live attachment access remain open. This contract does not prove MySQL atomicity
 rollback silence, concurrent claims, real provider delivery or formal action
 execution. The separate Design discipline vocabulary gap does not change the
 accepted grant schema in this slice; these Site examples use Structural scope.
+
+## PL-16 coding checkpoint — 2026-11-09
+
+The runtime now accepts only an explicit `communications.in-app.requested` v1
+outbox event for generic in-app materialization. It does not consume unrelated
+workflow events. A valid intent binds recipient, exact project/contract and
+contract business version, exact source reference, current required permission,
+appointment requirement, discipline, and record state. Delivery resolves the
+recipient's current active account and scoped grant against the current active
+Site Contract before materializing a Site inbox row; loss of authority is
+persisted as a suppressed delivery attempt. Existing Site inbox list/open/read
+paths independently recheck current scope and permission.
+
+Each terminal delivery outcome is recorded in a database-only attempt ledger and
+the Foundation consumer inbox deduplicates repeated event delivery. Invalid
+intents fail closed with an observable attempt and no recipient row. Relay
+backoff remains the observable retry state for unexpected consumer failures.
+No provider, email channel, or worker execution was added. The internal relay
+is scheduled separately. Focused
+regression source covers durable event handling, fail-closed attempt recording,
+and duplicate event suppression; rollback/retry/revocation integration coverage
+remains deferred to the coordinated bulk pass.
+
+### PL-16 source-binding follow-up
+
+Generic Site notices persist the resolved source record type, ID and business
+version. The inbox supports exact source checks for RFI records, meeting actions,
+inspection requests/reassignments, Grade D decisions and responses, manual NCR
+responses/deadlines, drawing reviews, and Grade disputes. List, open/read and
+bulk-read re-resolve the current source, expected state and recipient relationship
+before exposing or mutating a notice. RFI assignments bind to the latest exact
+route recipient; RFI answers bind to the original submitter. Inspection claim
+notices require the current `execution-site-engineer` role, and a reassignment
+notice also binds to its exact current claimant. Grade D response and manual NCR
+deadline notices require their source-approved recipient roles; a Grade D
+response alert is addressed only to the account that issued its NCR. All such
+notices fail closed for stale, guessed, wrong-recipient or unsupported sources;
+the source tuple is not returned in the inbox projection. Existing direct Site
+notices with a completely absent tuple retain their current scoped-permission,
+appointment and record-state checks; partial tuples are not legacy and fail
+closed.
+
+The generic notification materializer applies the same source checks before it
+creates an inbox row. RFI assignment intents require the exact latest route
+recipient, current appointment, and one of the two roles allowed by the routing
+command. RFI answer intents require an issued answer and the original submitting
+account. Meeting-action completion intents require the exact account that issued
+the referenced meeting minutes, even if another account has a valid Contract
+scoped `site.meeting.read` grant. A correctly scoped but unrelated recipient is
+recorded as suppressed; it does not receive a duplicate or new notification row.
+
+### PL-16 RFI assignment producer checkpoint
+
+Site RFI assignment now writes one explicit `communications.in-app.requested` v1
+outbox intent in the same transaction as its existing route, audit, transition
+outbox entry and direct Site notice. The intent carries the assignment event ID
+as its logical source-event key plus the exact routed RFI/source version,
+current Contract version, recipient, current permission/appointment facts,
+discipline, state, category, target and title. The direct notice stores the same
+exact RFI source tuple and uses that source-event key, so relay materialization
+collapses into the existing one-recipient logical notice via its deterministic
+dedupe key. No relay, provider, email or scheduler is invoked by assignment.
+
+### PL-16 RFI answer producer checkpoint
+
+Answering an RFI now writes the same explicit `communications.in-app.requested`
+v1 intent in the answer transaction as its immutable answer, RFI state change,
+command, audit, workflow transition outbox event and immediate Site inbox row.
+The intent and direct notice share the answer transition event ID as the logical
+source-event key, so later relay materialization deduplicates to one notice for
+the original submitting Contractor account. Both bind the exact answered
+`site.rfi` version, Project, Contract and Contract business version; the current
+recipient gate is `site.rfi.read` in the answered state with the RFI discipline
+and no execution appointment. The payload contains only the static existing
+notification copy and safe target—not answer text, attachment contents, file
+metadata, email, or provider instructions. Delivery still re-resolves current
+source/contract/account/grant authority fail-closed; worker, relay scheduling,
+email and provider activation remain disabled. Regression source is unrun and
+asserts the exact intent, source-key dedupe, and absence of answer text.
+
+### PL-16 meeting-action completion producer checkpoint
+
+Completing a Site meeting action now emits a typed `communications.in-app.requested`
+v1 intent in the same transaction as the completion record, command, audit,
+workflow transition and immediate notification to the minutes issuer. The intent
+and immediate row share the transition event ID as their logical source-event
+key, pin the exact completed `site-meeting-action` and meeting-minutes versions,
+and bind the exact Project, Contract and Contract version. The recipient must
+retain `site.meeting.read` authority; the intent carries only the static existing
+completion title and safe minutes target, never action title, meeting text,
+completion evidence, attachment data or provider instructions. Materialization
+and inbox read re-resolve the completed action and its exact minutes/Contract
+chain, suppressing stale, mismatched or unauthorized intents. The internal relay
+is scheduled; email and provider activation remain disabled. Source regression is unrun and
+covers exact intent binding, one logical direct/relay notice and absent evidence
+data.
+
+### PL-16 Grade D NCR response producer checkpoint
+
+A Contractor Grade D NCR response now writes an explicit
+`communications.in-app.requested` v1 intent in the same transaction as the
+immutable response, command, audit, workflow transition and existing direct
+notice to the original issuing Consultant/RE. The response transition event ID
+is the shared logical source-event key, with the exact immutable
+`site.ncr-response` source and a separately pinned parent NCR version, Project,
+Contract and Contract business version. The recipient remains subject to the
+existing `site.ir.grade-d` execution-appointment, discipline and rejected-state
+grant; materialization and inbox visibility re-resolve the response, parent NCR
+and linked rejected inspection before allowing it. The intent contains only the
+static existing title and safe inspection target—never response/action text,
+evidence identifiers or contents, payment eligibility, email or provider data.
+Stale, guessed, mismatched or no-longer-authorized records fail closed. The
+internal relay is scheduled; email and provider activation remain disabled;
+source regression is unrun and
+asserts exact binding, direct/relay dedupe and sensitive-data exclusion.
+
+### PL-16 Grade D NCR creation recipient checkpoint
+
+A committed Grade D decision now writes one typed `communications.in-app.requested`
+v1 intent per currently authorized, source-bound recipient in the same database
+transaction as the immutable decision, linked NCR, command receipt, audit and
+Grade D workflow transition. The RE recipient is the designated Resident Engineer
+(`created_by_customer_account_id` in the Contracts-owned current handover source);
+the separate grading Site Engineer
+remains only the immutable decision actor. The Contractor Site Manager and Owner
+Project Manager are likewise exact current handover designations. Each intent shares the transition event
+ID as its logical source-event key and pins the Grade D decision, linked NCR,
+Project, Contract and Contract version. Duplicate recipient accounts collapse to
+one intent. Missing designation, inactive account, wrong company, stale handover,
+lost scope/discipline/role grant, or lost RE appointment suppresses only that
+recipient—no account is guessed and the Grade D outcome itself is unchanged.
+
+Materialization and notification reads re-resolve the decision → NCR → rejected
+inspection chain, the latest Grade D NCR decision, and the current handover
+designation before applying the exact `site.ncr.read` grant. A missing latest
+decision is valid; an inconsistent lookup or a latest `closed` decision suppresses
+materialization and hides any existing inbox row. The intent is limited to static title, safe inspection
+target and role/authority facts; it excludes NCR reason, evidence, response,
+payment, email and provider data. The scheduled relay is internal-only; it does
+not enable email or provider workers. The API title remains the static English
+source value; the command center maps only this recognized system title to the
+existing EN/AR dashboard copy at render time, while unrecognized/authored titles
+retain their source text and natural direction. Regression sources are deferred.
+
+### PL-16 meeting-action materialization key and role-filter refinement
+
+The MySQL-backed consumer must treat JSON object key order as non-semantic while
+still requiring exact key sets for source, minutes and NCR references. An empty
+candidate-role list means the permission is not restricted to a named role; it
+must be passed to `ScopedAccessPolicy` as an unrestricted role filter, while
+current permission, account, contract, assignment and exact-source checks remain
+mandatory. The synthetic meeting-action regression now covers a forged recipient
+being suppressed and a persisted, correctly scoped completion intent being
+materialized without creating a duplicate notice. Regression source was added;
+the coordinated API/MySQL pass is still pending, so PL-16 remains open.

@@ -12,16 +12,30 @@
 - [x] Add a server-side dashboard view for the exact Tender evaluation queue.
 - [x] Add grant-filtered evaluator Tender discovery and a My Tender reviews dashboard link to the queue.
 - [x] Allow an authorized Owner evaluator to privately download only exact original evidence versions pinned to current undecided Tender submissions; record start/completion delivery audit events.
-- [x] Scope centrally managed evaluator criteria versions to the exact project and platform-managed work field. Decisions require that exact active assignment and retain the criteria version; no pass threshold is invented or calculated.
+- [x] Scope centrally managed evaluator criteria versions to the exact project and platform-managed work field for the later technical-scoring workflow. This does not apply to prequalification, which is Pass/Fail against the package requirements version.
 - [x] Verify the one permitted resubmission after a Fail decision; preserve both attempts and decisions, and reject no-decision/third attempt within the configured window.
 - [x] Deny unqualified access to restricted package files and sealed-bid submission.
-- [ ] Configure and activate approved criteria content per project and work field; the platform must not seed a placeholder rubric or infer a pass threshold. No values, rubric content, or pass threshold have been supplied.
-- [x] Connect the Owner evaluator queue and conditional decision form to the dashboard; keep submission unavailable until an active exact Project + Work Field criteria version is returned. Implementation and local evidence are recorded here; story acceptance remains open for end review.
+- [ ] Configure and activate approved post-price-opening technical criteria per project and work field; the platform must not seed a placeholder rubric or infer a pass threshold. No values, rubric content, or pass threshold have been supplied.
+- [x] Connect the Owner prequalification evaluator queue and Pass/Fail decision form to the dashboard; bind decisions to the exact package requirements version and omit score and central criteria fields. Implementation and local evidence are recorded here; story acceptance remains open for end review.
 - [x] Add the protected Tender setup dashboard for catalog and exact Project + Work Field criteria management; owner review and protected Platform grant provisioning remain open.
-- [ ] Configure real criteria content for each Project + Work Field only after the responsible authority supplies the rubric, values and threshold.
+- [ ] Configure real post-price-opening technical criteria for each Project + Work Field only after the responsible authority supplies the rubric, values and threshold. Financial opening/scoring remain closed pending an approved opening method.
 - [x] Run full API suite and contract suite after the work-field contract change; preserve accepted requirements pins and report any pre-existing failures separately.
 - [x] Update T-02 progress evidence after full current verification.
-- [ ] Complete the BA-T03/BA-T04/BA-T05 criterion mapping after evaluator and bidder workflows are implemented.
+- [ ] Complete owner review of the T-02 / BA-T05 Pass/Fail and exact package-requirements alignment; no status is closed by implementation evidence alone.
+
+## 2026-11-05 — approved T-02 / BA-T05 stage alignment
+
+- **Owner decision:** prequalification before bid opening is Pass/Fail only. Each decision binds the exact immutable package requirements version, attempt and pinned evidence, evaluator, and decision time; it has no score or central criteria ID/version.
+- Weighted technical and financial scoring belongs after price opening. Preserve the separate post-opening technical assessment workflow. Financial opening and financial scoring remain closed until an approved opening method exists; do not infer rubric/catalog values or thresholds.
+- The historical centrally managed criteria/score requirement applies to the later technical-scoring stage only. It does not authorize prequalification scoring or financial opening/scoring.
+- [ ] Review and accept the T-02 / BA-T05 contract and implementation alignment; story and gate status remain open.
+
+## 2026-11-05 — verification after Owner stage decision
+
+- **Focused MySQL API:** `php artisan test tests/Feature/Tender/TenderPrequalificationSubmissionTest.php` passed 18/18 (137 assertions), including exact requirements-version binding, resubmission, denial, and exclusion of legacy rubric/score data from pre-qualification.
+- **Static and contracts:** targeted Pint and PHPStan passed; OpenAPI lint passed for 9 documents. Full contract suite passed 453/455; the two failures are current PL-01 accepted-pin drift for EV-TENDER. Those pins remain unchanged pending the approved evidence-review process.
+- **Web local preview:** role buttons and server-side local sign-in worked for Owner, Consultant, and Contractor; the shortcut remains explicitly local-development-only. Web targeted Biome and TypeScript checks passed; build was not run because only 417 MiB was free.
+- T-02 / BA-T05 remains open for Owner review. Post-price-opening technical criteria, grant provisioning, financial opening controls, and downstream Tender/Contract dependencies are not complete. No story or gate is marked Done.
 
 ## 2026-10-27 — Tender setup authority confirmed
 

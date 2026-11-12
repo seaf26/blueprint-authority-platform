@@ -14,5 +14,12 @@ final readonly class SiteContractSnapshot
         public string $siteActivation,
         public string $programmeStatus,
         public int $businessVersion,
+        public ?int $paymentQuantityReviewWindowSeconds = null,
+        public ?string $paymentQuantityDisputeContractorAction = null,
+        public ?string $paymentQuantityDisputeReReviewAction = null,
+        public ?string $paymentQuantityDisputeEscalationAction = null,
+        public ?string $paymentQuantityDisputeOwnerResolutionAction = null,
+        public ?string $tenderPackageId = null,
+        public ?int $tenderBusinessVersion = null,
     ) {}
 }

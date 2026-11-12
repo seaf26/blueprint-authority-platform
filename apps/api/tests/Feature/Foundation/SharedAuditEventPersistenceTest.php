@@ -4,13 +4,13 @@ namespace Tests\Feature\Foundation;
 
 use App\Modules\Foundation\Services\AppendSharedAuditEvent;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 final class SharedAuditEventPersistenceTest extends TestCase
 {
-    use DatabaseMigrations;
+    use RefreshDatabase;
 
     public function test_committed_audit_event_is_stored_with_server_recorded_time_and_exact_scope(): void
     {
@@ -53,6 +53,30 @@ final class SharedAuditEventPersistenceTest extends TestCase
         } catch (QueryException $exception) {
             self::assertStringContainsString('append-only', strtolower($exception->getMessage()));
         }
+    }
+
+    public function test_audit_events_reject_a_duplicate_source_record_version_with_a_new_event_id(): void
+    {
+        $event = $this->event();
+        DB::transaction(fn () => app(AppendSharedAuditEvent::class)->append($event));
+
+        $duplicate = $this->event();
+        $duplicate['eventId'] = '51000000-0000-4000-8000-000000000099';
+
+        try {
+            DB::transaction(fn () => app(AppendSharedAuditEvent::class)->append($duplicate));
+            self::fail('A source record version must produce only one shared audit event.');
+        } catch (QueryException $exception) {
+            self::assertStringContainsString('shared_audit_record_version_once', strtolower($exception->getMessage()));
+        }
+
+        $this->assertDatabaseCount('shared_audit_events', 1);
+        $this->assertDatabaseHas('shared_audit_events', [
+            'event_id' => $event['eventId'],
+            'record_id' => $event['record']['recordId'],
+            'after_version' => 1,
+        ]);
+        $this->assertDatabaseMissing('shared_audit_events', ['event_id' => $duplicate['eventId']]);
     }
 
     public function test_audit_write_requires_an_enclosing_domain_transaction_and_rolls_back_with_it(): void

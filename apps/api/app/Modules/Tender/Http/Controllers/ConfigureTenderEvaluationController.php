@@ -21,6 +21,7 @@ final class ConfigureTenderEvaluationController extends Controller
             'criteria.*.criterionId' => ['required', 'string', 'min:1', 'max:80', 'distinct'],
             'criteria.*.category' => ['required', 'in:technical'],
             'criteria.*.label' => ['required', 'string', 'min:1', 'max:240'],
+            'criteria.*.labelAr' => ['sometimes', 'nullable', 'string', 'min:1', 'max:240'],
             'criteria.*.weight' => ['required', 'numeric', 'min:0', 'max:100'],
             'criteria.*.minimumScore' => ['required', 'numeric'],
             'criteria.*.maximumScore' => ['required', 'numeric'],
@@ -34,7 +35,7 @@ final class ConfigureTenderEvaluationController extends Controller
             return $this->error('INVALID_REQUEST', 422);
         }
         foreach ($input['criteria'] as $criterion) {
-            if (array_diff(array_keys($criterion), ['criterionId', 'category', 'label', 'weight', 'minimumScore', 'maximumScore', 'evidenceRequired']) !== []) {
+            if (array_diff(array_keys($criterion), ['criterionId', 'category', 'label', 'labelAr', 'weight', 'minimumScore', 'maximumScore', 'evidenceRequired']) !== []) {
                 return $this->error('INVALID_REQUEST', 422);
             }
         }
@@ -45,6 +46,7 @@ final class ConfigureTenderEvaluationController extends Controller
         }
         $criteria = array_map(static fn (array $criterion): array => [
             'criterion_id' => $criterion['criterionId'], 'category' => $criterion['category'], 'label' => $criterion['label'],
+            'label_ar' => $criterion['labelAr'] ?? null,
             'weight' => (float) $criterion['weight'], 'minimum_score' => (float) $criterion['minimumScore'],
             'maximum_score' => (float) $criterion['maximumScore'], 'evidence_required' => $criterion['evidenceRequired'],
         ], $input['criteria']);

@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDateTime } from "@/lib/i18n/project-date";
 
 import { SiteEvidencePreview } from "./site-evidence-preview";
 
@@ -33,14 +34,13 @@ type HistoryItem = {
 type HistoryResponse = { status: string; items?: HistoryItem[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function SiteRfiHistory({ locale }: { locale: DashboardLocale }) {
+export function SiteRfiHistory({ locale, timeZone }: { locale: DashboardLocale; timeZone: string }) {
   const search = useSearchParams();
   const contractId = search.get("contractId");
   const previewCopy = dashboardMessages[locale].siteInspection;
   const reinspectionCopy = previewCopy.reinspection;
   const historyCopy = dashboardMessages[locale].siteInspection.rfiHistory;
-  const dateFormatter = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
-  const numberFormatter = new Intl.NumberFormat(locale);
+  const numberFormatter = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB");
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "hidden">("loading");
   const [items, setItems] = useState<HistoryItem[]>([]);
 
@@ -86,7 +86,7 @@ export function SiteRfiHistory({ locale }: { locale: DashboardLocale }) {
             <summary className="cursor-pointer font-medium">
               {item.subject} · {historyCopy.stateLabels[item.state]}
             </summary>
-            <p className="mt-3 text-sm whitespace-pre-wrap">{item.question}</p>
+            <p dir="auto" className="mt-3 text-sm whitespace-pre-wrap">{item.question}</p>
             {item.attachments.length > 0 ? (
               <div className="mt-3 flex flex-col gap-1 text-sm">
                 <span className="font-medium">{historyCopy.questionFiles}</span>
@@ -106,14 +106,14 @@ export function SiteRfiHistory({ locale }: { locale: DashboardLocale }) {
               </div>
             ) : null}
             <p className="text-muted-foreground mt-2 text-xs">
-              {historyCopy.submitted} {dateFormatter.format(new Date(item.submittedAt))}
+              {historyCopy.submitted} {formatProjectDateTime(item.submittedAt, locale, timeZone)}
             </p>
             {item.answer ? (
               <div className="bg-muted mt-4 rounded-md p-3">
                 <h3 className="text-sm font-medium">{historyCopy.formalAnswer}</h3>
-                <p className="mt-2 text-sm whitespace-pre-wrap">{item.answer.text}</p>
+                <p dir="auto" className="mt-2 text-sm whitespace-pre-wrap">{item.answer.text}</p>
                 <p className="text-muted-foreground mt-2 text-xs">
-                  {historyCopy.issued} {dateFormatter.format(new Date(item.answer.issuedAt))} ·{" "}
+                  {historyCopy.issued} {formatProjectDateTime(item.answer.issuedAt, locale, timeZone)} ·{" "}
                   {historyCopy.linkedToRevision} v
                   <bdi dir="ltr">{numberFormatter.format(item.answer.designRevisionRef.businessVersion)}</bdi>
                 </p>

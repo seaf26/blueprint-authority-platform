@@ -10,8 +10,10 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Tender\Models\TenderPrequalificationConfiguration;
 use App\Modules\Tender\Repositories\Contracts\TenderRegistrationRepository;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 
 final readonly class UploadTenderPrequalificationEvidence
 {
@@ -54,11 +56,18 @@ final readonly class UploadTenderPrequalificationEvidence
 
         $requiredKinds = $this->decodeStringList($context['required_evidence_kinds'] ?? null);
         $formatMap = $this->decodeFormatMap($context['required_evidence_formats'] ?? null);
-        if ($requiredKinds === null || $formatMap === null) {
+        $expiryRequirements = TenderPrequalificationConfiguration::expiryRequirementsFor($requiredKinds ?? [], $context['required_evidence_expiry'] ?? null);
+        if ($requiredKinds === null || $formatMap === null || $expiryRequirements === null) {
             return ['status' => 'source-unavailable'];
         }
         if (! in_array($evidenceKind, $requiredKinds, true) || ! array_key_exists($evidenceKind, $formatMap)) {
             return ['status' => 'category-not-required'];
+        }
+        if ($expiryRequirements[$evidenceKind] && $expiresAt === null) {
+            return ['status' => 'expiry-required'];
+        }
+        if ($expiresAt !== null && Carbon::parse($expiresAt)->startOfDay()->lessThan(now()->startOfDay())) {
+            return ['status' => 'expired'];
         }
 
         $mediaType = $file->getMimeType();
@@ -75,7 +84,7 @@ final readonly class UploadTenderPrequalificationEvidence
             owningRecordType: 'tender.prequalification-evidence',
             owningRecordId: $registrationId,
             businessVersion: (int) $context['registration_business_version'],
-            stillAuthorized: function (bool $isReplay) use ($user, $actor, $tenderId, $registrationId, $evidenceKind, $formatMap): bool {
+            stillAuthorized: function (bool $isReplay) use ($user, $actor, $tenderId, $registrationId, $evidenceKind, $expiresAt, $formatMap, $expiryRequirements): bool {
                 $currentActor = $this->authority->customerAccountFor($user);
                 $current = $this->registrations->registrationUploadContext($tenderId, $registrationId);
                 if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id
@@ -87,9 +96,13 @@ final readonly class UploadTenderPrequalificationEvidence
 
                 $requiredKinds = $this->decodeStringList($current['required_evidence_kinds'] ?? null);
                 $currentFormatMap = $this->decodeFormatMap($current['required_evidence_formats'] ?? null);
-                if ($requiredKinds === null || $currentFormatMap === null
+                $currentExpiryRequirements = TenderPrequalificationConfiguration::expiryRequirementsFor($requiredKinds ?? [], $current['required_evidence_expiry'] ?? null);
+                if ($requiredKinds === null || $currentFormatMap === null || $currentExpiryRequirements === null
                     || ! in_array($evidenceKind, $requiredKinds, true)
-                    || ($currentFormatMap[$evidenceKind] ?? null) !== $formatMap[$evidenceKind]) {
+                    || ($currentFormatMap[$evidenceKind] ?? null) !== $formatMap[$evidenceKind]
+                    || ($currentExpiryRequirements[$evidenceKind] ?? null) !== $expiryRequirements[$evidenceKind]
+                    || ($currentExpiryRequirements[$evidenceKind] && $expiresAt === null)
+                    || ($expiresAt !== null && Carbon::parse($expiresAt)->startOfDay()->lessThan(now()->startOfDay()))) {
                     return false;
                 }
 

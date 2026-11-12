@@ -8,18 +8,30 @@ import type { Metadata } from "next";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { activeTenderWorkFields, permittedProjectDetails, projectDocuments, SESSION_COOKIE } from "@/server/auth/bff";
 
 import { TenderPublicationForm } from "./tender-publication-form";
 
-export const metadata: Metadata = {
-  title: "Create Tender | Blueprint Authority",
-  description: "Prepare an Owner supplied Tender package from a permitted project.",
-};
+export async function generateMetadata({ params }: { params: Promise<{ projectId: string }> }): Promise<Metadata> {
+  const [cookieStore, { projectId }] = await Promise.all([cookies(), params]);
+  const handle = cookieStore.get(SESSION_COOKIE)?.value;
+  const fallbackLocale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const locale = await projectDashboardLocale(handle, projectId, fallbackLocale);
+  const copy = dashboardMessages[locale].tenderPublication;
+
+  return { title: copy.metadataTitle, description: copy.metadataDescription };
+}
 
 export default async function Page({ params }: { params: Promise<{ projectId: string }> }) {
-  const handle = (await cookies()).get(SESSION_COOKIE)?.value;
+  const cookieStore = await cookies();
+  const handle = cookieStore.get(SESSION_COOKIE)?.value;
+  let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  let copy = dashboardMessages[locale].tenderPublication;
   const { projectId } = await params;
+  locale = await projectDashboardLocale(handle, projectId, locale);
+  copy = dashboardMessages[locale].tenderPublication;
   if (!handle) redirect("/auth/v2/login");
 
   const project = await permittedProjectDetails(handle, projectId);
@@ -33,53 +45,53 @@ export default async function Page({ params }: { params: Promise<{ projectId: st
   if (project.status !== "ready") {
     content = (
       <PublicationNotice
-        title={project.status === "inaccessible" ? "Project unavailable" : "Project could not be loaded"}
-        description="Tender preparation requires a project currently visible to your account."
+        title={project.status === "inaccessible" ? copy.projectUnavailable : copy.projectLoadFailed}
+        description={copy.projectUnavailableDescription}
       />
     );
   } else if (fields.status !== "ready") {
     content = (
       <PublicationNotice
         title={
-          fields.status === "denied" ? "Current account cannot list work fields" : "Work fields could not be loaded"
+          fields.status === "denied" ? copy.workFieldsDenied : copy.workFieldsUnavailable
         }
-        description="The work-field list is provided by the API. Refresh to retry; contact platform support if the list is not configured."
+        description={copy.workFieldsDescription}
       />
     );
   } else if (documents.status !== "ready") {
     content = (
       <PublicationNotice
-        title="Project documents unavailable"
-        description="Tender sources must come from the current project document register."
+        title={copy.documentsUnavailable}
+        description={copy.documentsDescription}
       />
     );
   } else if (fields.workFields.length === 0) {
     content = (
       <PublicationNotice
-        title="No work fields are configured"
-        description="A platform administrator must add an active work field before a Tender package can be prepared. No sample fields are shown."
+        title={copy.noWorkFields}
+        description={copy.noWorkFieldsDescription}
       />
     );
   } else {
     content = (
-      <TenderPublicationForm projectId={projectId} workFields={fields.workFields} documents={documents.documents} />
+      <TenderPublicationForm projectId={projectId} workFields={fields.workFields} documents={documents.documents} locale={locale} timeZone={project.project.settings.timezone ?? "UTC"} copy={copy} />
     );
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Create a Tender package</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{copy.createTitle}</h1>
           <p className="text-muted-foreground text-sm">
             {project.status === "ready" ? project.project.label : `Project ${projectId}`}
           </p>
         </div>
         <Button asChild variant="outline">
-          <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>Project overview</Link>
+          <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>{copy.projectOverview}</Link>
         </Button>
         <Button asChild variant="outline">
-          <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/documents`}>Manage project documents</Link>
+          <Link href={`/dashboard/projects/${encodeURIComponent(projectId)}/documents`}>{copy.manageDocuments}</Link>
         </Button>
       </div>
 

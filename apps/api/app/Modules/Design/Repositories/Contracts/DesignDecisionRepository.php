@@ -7,6 +7,9 @@ interface DesignDecisionRepository
     /** @return array<string,mixed>|null */
     public function revisionForProject(string $projectId, string $drawingId, string $revisionId, bool $forUpdate = false): ?array;
 
+    /** @return array<string,mixed>|null */
+    public function submissionForRevision(string $projectId, string $drawingId, string $revisionId, bool $forUpdate = false): ?array;
+
     public function hasOpenMajorComments(string $drawingId): bool;
 
     /** @return array{fingerprint:string,actor_id:string,result:array<string,mixed>}|null */

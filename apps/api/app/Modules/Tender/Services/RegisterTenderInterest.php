@@ -48,10 +48,7 @@ final readonly class RegisterTenderInterest
                 $fingerprint = $this->fingerprint($tenderId, $actor->id, $actor->company_id, $input);
                 $prior = $this->registrations->commandForUpdate($input['command_id']);
                 if ($prior !== null) {
-                    return $prior['actor_customer_account_id'] === $actor->id
-                        && hash_equals($prior['command_fingerprint'], $fingerprint)
-                        ? ['status' => 'replayed', 'result' => json_decode($prior['result'], true, 512, JSON_THROW_ON_ERROR)]
-                        : ['status' => 'retry-conflict'];
+                    return $this->replayResult($prior, $tender, $tenderId, $actor->id, $actor->company_id, $input['command_id'], $fingerprint);
                 }
 
                 if ($tender['state'] !== 'published') {
@@ -129,20 +126,88 @@ final readonly class RegisterTenderInterest
      */
     private function recoverCommandCollision(User $user, string $accountId, string $companyId, string $tenderId, array $input): array
     {
-        $tender = $this->registrations->tenderForUpdate($tenderId);
-        if ($tender === null || ! $this->currentlyAuthorized($user, $accountId, $companyId, $tenderId, $tender['project_id'], $tender['state'])) {
-            return ['status' => 'denied'];
+        return DB::transaction(function () use ($user, $accountId, $companyId, $tenderId, $input): array {
+            $tender = $this->registrations->tenderForUpdate($tenderId);
+            if ($tender === null || ! $this->currentlyAuthorized($user, $accountId, $companyId, $tenderId, $tender['project_id'], $tender['state'])) {
+                return ['status' => 'denied'];
+            }
+
+            $prior = $this->registrations->commandForUpdate($input['command_id']);
+            if ($prior === null) {
+                return ['status' => 'source-unavailable'];
+            }
+            $fingerprint = $this->fingerprint($tenderId, $accountId, $companyId, $input);
+
+            return $this->replayResult($prior, $tender, $tenderId, $accountId, $companyId, $input['command_id'], $fingerprint);
+        });
+    }
+
+    /**
+     * @param array<string,mixed> $prior
+     * @param array<string,mixed> $tender
+     * @return array{status:string,result?:array<string,mixed>} /
+     */
+    private function replayResult(
+        array $prior,
+        array $tender,
+        string $tenderId,
+        string $accountId,
+        string $companyId,
+        string $commandId,
+        string $fingerprint,
+    ): array {
+        if (($prior['tender_package_id'] ?? null) !== $tenderId
+            || ($prior['project_id'] ?? null) !== $tender['project_id']
+            || ($prior['actor_customer_account_id'] ?? null) !== $accountId
+            || ! hash_equals((string) ($prior['command_fingerprint'] ?? ''), $fingerprint)) {
+            return ['status' => 'retry-conflict'];
         }
 
-        $prior = $this->registrations->commandForUpdate($input['command_id']);
-        if ($prior === null) {
-            return ['status' => 'source-unavailable'];
+        try {
+            $result = json_decode((string) $prior['result'], true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return ['status' => 'retry-conflict'];
         }
-        $fingerprint = $this->fingerprint($tenderId, $accountId, $companyId, $input);
+        $registrationId = $prior['registration_id'] ?? null;
+        $registration = is_string($registrationId)
+            ? $this->registrations->registrationForCompanyForUpdate($tenderId, $companyId)
+            : null;
+        $event = is_array($result) && is_string($result['eventId'] ?? null) && is_string($registrationId)
+            ? $this->registrations->registrationEventForUpdate($registrationId, $result['eventId'])
+            : null;
+        try {
+            $eventPayload = $event === null ? null : json_decode((string) $event['payload'], true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return ['status' => 'retry-conflict'];
+        }
+        $recordRef = ['recordType' => 'tender.registration', 'recordId' => $registrationId, 'businessVersion' => 1];
 
-        return $prior['actor_customer_account_id'] === $accountId && hash_equals($prior['command_fingerprint'], $fingerprint)
-            ? ['status' => 'replayed', 'result' => json_decode($prior['result'], true, 512, JSON_THROW_ON_ERROR)]
-            : ['status' => 'retry-conflict'];
+        if (! is_array($result) || ($result['outcome'] ?? null) !== 'committed'
+            || ! is_string($registrationId) || ! is_string($result['resultId'] ?? null) || ! is_string($result['eventId'] ?? null)
+            || $registration === null || $registration['id'] !== $registrationId
+            || $registration['tender_package_id'] !== $tenderId || $registration['project_id'] !== $tender['project_id']
+            || $registration['company_id'] !== $companyId || $registration['representative_customer_account_id'] !== $accountId
+            || $registration['state'] !== 'registered' || (int) $registration['business_version'] !== 1
+            || $registration['command_id'] !== $commandId
+            || ! hash_equals((string) $registration['command_fingerprint'], $fingerprint)
+            || $event === null || $event['scope_company_id'] !== $companyId || $event['scope_project_id'] !== $tender['project_id']
+            || $event['event_type'] !== 'workflow.transition.committed' || (int) $event['schema_version'] !== 2
+            || ! is_array($eventPayload) || ($eventPayload['eventId'] ?? null) !== $result['eventId']
+            || ($eventPayload['eventType'] ?? null) !== 'workflow.transition.committed'
+            || ($eventPayload['schemaVersion'] ?? null) !== 2
+            || ($eventPayload['producer'] ?? null) !== ['name' => 'tender', 'version' => '1.0.0']
+            || ($eventPayload['source'] ?? null) !== $recordRef
+            || ($eventPayload['scope'] ?? null) !== ['projectId' => $tender['project_id'], 'companyId' => $companyId, 'tenderId' => $tenderId]
+            || ($eventPayload['causationId'] ?? null) !== $commandId
+            || ($eventPayload['attribution'] ?? null) !== ['actorId' => $accountId, 'organisationId' => $companyId, 'roleReference' => 'contractor-contracts-manager']
+            || ($eventPayload['payload']['kind'] ?? null) !== 'workflow-transition'
+            || ($eventPayload['payload']['transition'] ?? null) !== 'tender.register'
+            || ($eventPayload['payload']['result'] ?? null) !== $recordRef
+            || ($eventPayload['payload']['evidenceRefs'] ?? null) !== []) {
+            return ['status' => 'retry-conflict'];
+        }
+
+        return ['status' => 'replayed', 'result' => $result];
     }
 
     /** @param array{command_id:string,expected_concurrency_version:int,business_version:int} $input */

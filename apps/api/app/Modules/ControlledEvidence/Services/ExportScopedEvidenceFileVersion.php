@@ -11,8 +11,6 @@ use App\Modules\Foundation\Authorization\CurrentActionExecutionGuard;
 
 /**
  * Resolves a private exact source only after live project/company export authority is established.
- *
- * Delivery remains outside this service until an approved export API/output contract exists.
  */
 final readonly class ExportScopedEvidenceFileVersion
 {

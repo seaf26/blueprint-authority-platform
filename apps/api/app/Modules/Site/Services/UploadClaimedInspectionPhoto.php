@@ -77,6 +77,9 @@ final readonly class UploadClaimedInspectionPhoto
             || ! $this->access->allows(new ScopedAccessRequest($actorId, 'site.ir.grade-c', ScopedGrantScope::contract($contract->projectId, $contract->id), AppointmentRequirement::Execution, now(), ['execution-site-engineer'], phase: 'Execution', discipline: $inspection->discipline, recordState: 'claimed'))) {
             return ['status' => 'denied'];
         }
+        if (! SiteGradeDisputeReleaseGate::allows($inspection)) {
+            return ['status' => 'release-required'];
+        }
 
         return ['status' => 'ready', 'project_id' => $contract->projectId, 'contract_id' => $contract->id, 'business_version' => (int) $inspection->business_version];
     }

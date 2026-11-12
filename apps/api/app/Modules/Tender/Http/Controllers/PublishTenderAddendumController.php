@@ -12,7 +12,7 @@ final class PublishTenderAddendumController extends Controller
 {
     public function __invoke(Request $request, string $tenderId, TenderAddendumService $service): JsonResponse
     {
-        if (array_diff(array_keys($request->all()), ['expected_concurrency_version', 'business_version', 'source_clarification_id', 'source_response_version', 'affected_file_version_ids']) !== []) {
+        if (array_diff(array_keys($request->all()), ['expected_concurrency_version', 'business_version', 'source_clarification_id', 'source_response_version', 'affected_file_version_ids', 'supersedes_number']) !== []) {
             return $this->error('INVALID_REQUEST', 'Only declared addendum fields are accepted.', 422);
         }
         $input = $request->validate([
@@ -22,7 +22,9 @@ final class PublishTenderAddendumController extends Controller
             'source_response_version' => ['required', 'integer', 'min:1'],
             'affected_file_version_ids' => ['required', 'array', 'min:1', 'max:30'],
             'affected_file_version_ids.*' => ['required', 'uuid', 'distinct'],
+            'supersedes_number' => ['sometimes', 'nullable', 'integer', 'min:1'],
         ]);
+        $input['supersedes_number'] = isset($input['supersedes_number']) ? (int) $input['supersedes_number'] : null;
         $user = $request->user();
         $commandId = $request->header('Idempotency-Key');
         if (! $user instanceof User) {
@@ -36,10 +38,11 @@ final class PublishTenderAddendumController extends Controller
         return match ($outcome['status']) {
             'published' => response()->json(['data' => $outcome['record']], 202),
             'replayed' => response()->json(['data' => $outcome['record']]),
-            'retry-conflict' => $this->error('COMMAND_ID_REUSED', 'The idempotency key was already used with different input.', 409),
+            'retry-conflict' => $this->error('COMMAND_ID_REUSED', 'The idempotency key conflicts with the stored addendum result or its source history.', 409),
             'stale' => $this->error('VERSION_CONFLICT', 'The Tender package has changed; refresh it before issuing an addendum.', 409),
             'window-closed' => $this->error('TENDER_WINDOW_CLOSED', 'Addenda can only be issued before the bid deadline.', 422),
             'source-not-publishable' => $this->error('ADDENDUM_SOURCE_INVALID', 'The selected scope change response cannot be issued as an addendum.', 422),
+            'predecessor-invalid' => $this->error('ADDENDUM_PREDECESSOR_INVALID', 'The selected predecessor does not exist for this Tender or has already been superseded.', 422),
             'documents-invalid' => $this->error('PROJECT_DOCUMENT_VERSION_INVALID', 'Every affected version must be a current project document version not already issued.', 422),
             'denied' => $this->error('FORBIDDEN', 'Current Owner Tender addendum authority is required.', 403),
             'inaccessible' => $this->error('TENDER_NOT_FOUND', 'Tender not found.', 404),

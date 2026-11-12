@@ -37,13 +37,17 @@ final readonly class ScopedGrantScope
     public static function fromStored(string $kind, ?string $companyId, ?string $projectId, ?string $tenderId, ?string $contractId): self
     {
         return match ($kind) {
-            'company' => $companyId === null ? throw new DomainException('A company scope needs a company ID.') : self::company($companyId),
-            'project' => $projectId === null ? throw new DomainException('A project scope needs a project ID.') : self::project($projectId),
-            'tender' => $projectId === null || $tenderId === null
-                ? throw new DomainException('A tender scope needs project and tender IDs.')
+            'company' => $companyId === null || $projectId !== null || $tenderId !== null || $contractId !== null
+                ? throw new DomainException('A company scope needs only a company ID.')
+                : self::company($companyId),
+            'project' => $projectId === null || $companyId !== null || $tenderId !== null || $contractId !== null
+                ? throw new DomainException('A project scope needs only a project ID.')
+                : self::project($projectId),
+            'tender' => $projectId === null || $tenderId === null || $companyId !== null || $contractId !== null
+                ? throw new DomainException('A tender scope needs only project and tender IDs.')
                 : self::tender($projectId, $tenderId),
-            'contract' => $projectId === null || $contractId === null
-                ? throw new DomainException('A contract scope needs project and contract IDs.')
+            'contract' => $projectId === null || $contractId === null || $companyId !== null || $tenderId !== null
+                ? throw new DomainException('A contract scope needs only project and contract IDs.')
                 : self::contract($projectId, $contractId),
             default => throw new DomainException('Unsupported grant scope.'),
         };

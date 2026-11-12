@@ -39,6 +39,8 @@ final readonly class ListScopedSiteNcrs
             }
             $issuedAt = Carbon::parse($ncr->issued_at);
             $latestResponse = $this->ncrs->latestResponse($ncr->id);
+            $deadlineRevisions = $this->ncrs->deadlineRevisionsForNcr($ncr->id);
+            $currentDeadline = $deadlineRevisions === [] ? $ncr->deadline_at : $deadlineRevisions[array_key_last($deadlineRevisions)]->revised_deadline_at;
             $evidence = $this->evidence($ncr->evidence_refs, 'ncr', $contract, 'site-ncr', $ncr->id, 1, $ncr->issuer_company_id);
             foreach ($this->ncrs->responsesForNcr($ncr->id) as $response) {
                 $evidence = [...$evidence, ...$this->evidence($response->evidence_refs, 'response', $contract, 'site-ncr-response', $response->id, (int) $response->business_version, $response->submitted_by_company_id)];
@@ -60,7 +62,18 @@ final readonly class ListScopedSiteNcrs
                 'issuedByAccountId' => $ncr->issued_by_customer_account_id,
                 'issuedAt' => $issuedAt->toISOString(),
                 'ageHours' => max(0, (int) floor($issuedAt->diffInSeconds(now()) / 3600)),
-                'deadlineAt' => Carbon::parse($ncr->deadline_at)->toISOString(),
+                'originalDeadlineAt' => Carbon::parse($ncr->deadline_at)->toISOString(),
+                'deadlineAt' => Carbon::parse($currentDeadline)->toISOString(),
+                'deadlineRevisions' => array_map(static fn (object $revision): array => [
+                    'ref' => ['recordId' => (string) $revision->id, 'businessVersion' => (int) $revision->business_version],
+                    'previousDeadlineAt' => Carbon::parse($revision->previous_deadline_at)->toISOString(),
+                    'revisedDeadlineAt' => Carbon::parse($revision->revised_deadline_at)->toISOString(),
+                    'reason' => (string) $revision->reason,
+                    'authorityRole' => (string) $revision->authority_role,
+                    'decidedByAccountId' => (string) $revision->decided_by_customer_account_id,
+                    'decidedAt' => Carbon::parse($revision->decided_at)->toISOString(),
+                ], $deadlineRevisions),
+                'canChangeDeadline' => $ncr->state === 'open' && $this->canChangeDeadline($actor->id, $actor->company_id, $contract, $ncr->discipline),
                 'evidenceCount' => count($evidence),
                 'evidence' => $evidence,
                 'latestResponseRef' => $latestResponse === null ? null : ['recordType' => 'ncr-response', 'recordId' => $latestResponse->id, 'businessVersion' => (int) $latestResponse->business_version],
@@ -106,7 +119,7 @@ final readonly class ListScopedSiteNcrs
         $scope = ScopedGrantScope::contract($contract->projectId, $contract->id);
         foreach ($states as $state) {
             foreach ($disciplines as $discipline) {
-                if ($this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.read', $scope, AppointmentRequirement::None, now(), ['contractor-site-manager', 'owner-project-manager'], phase: 'Execution', discipline: $discipline, recordState: $state))
+                if ($this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.read', $scope, AppointmentRequirement::None, now(), ['contractor-site-manager', 'owner-administrator', 'owner-ceo', 'owner-project-manager'], phase: 'Execution', discipline: $discipline, recordState: $state))
                     || $this->access->allows(new ScopedAccessRequest($actorId, 'site.ncr.read', $scope, AppointmentRequirement::Execution, now(), ['execution-resident-engineer', 'execution-site-engineer'], phase: 'Execution', discipline: $discipline, recordState: $state))) {
                     return true;
                 }
@@ -114,5 +127,36 @@ final readonly class ListScopedSiteNcrs
         }
 
         return false;
+    }
+
+    private function canChangeDeadline(string $actorId, string $companyId, SiteContractSnapshot $contract, string $discipline): bool
+    {
+        $scope = ScopedGrantScope::contract($contract->projectId, $contract->id);
+        if ($companyId === $contract->ownerCompanyId && $this->access->allows(new ScopedAccessRequest(
+            $actorId,
+            'site.ncr.deadline.change',
+            $scope,
+            AppointmentRequirement::None,
+            now(),
+            ['owner-administrator', 'owner-ceo', 'owner-project-manager'],
+            phase: 'Execution',
+            discipline: $discipline,
+            recordState: 'open',
+        ))) {
+            return true;
+        }
+
+        return $this->contracts->activeExecutionAppointmentId($companyId, $contract->projectId, $contract->id, now()) !== null
+            && $this->access->allows(new ScopedAccessRequest(
+                $actorId,
+                'site.ncr.deadline.change',
+                $scope,
+                AppointmentRequirement::Execution,
+                now(),
+                ['execution-resident-engineer'],
+                phase: 'Execution',
+                discipline: $discipline,
+                recordState: 'open',
+            ));
     }
 }

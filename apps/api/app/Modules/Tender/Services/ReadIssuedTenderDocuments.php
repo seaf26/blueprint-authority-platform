@@ -3,6 +3,7 @@
 namespace App\Modules\Tender\Services;
 
 use App\Models\User;
+use App\Modules\Tender\Contracts\IssuedTenderDocumentsReader;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
@@ -13,7 +14,7 @@ use App\Modules\Tender\Repositories\Contracts\IssuedTenderDocumentsRepository;
 use App\Modules\Tender\Repositories\Contracts\TenderAddendumRepository;
 use JsonException;
 
-final readonly class ReadIssuedTenderDocuments
+final readonly class ReadIssuedTenderDocuments implements IssuedTenderDocumentsReader
 {
     /** @var list<string> */
     private const ROLES = ['contractor-estimator'];
@@ -103,7 +104,7 @@ final readonly class ReadIssuedTenderDocuments
         }
 
         return ['status' => 'ready', 'data' => [
-            'package_id' => $tenderId, 'package_business_version' => (int) $context['package_business_version'],
+            'package_id' => $tenderId, 'project_id' => $context['project_id'], 'package_business_version' => (int) $context['package_business_version'],
             'package_record_version' => (int) $context['package_record_version'],
             'issued_at' => $context['issued_at'], 'documents' => $output,
             'addenda' => $this->addenda->publishedAddendaForCompany($tenderId, $actor->company_id),

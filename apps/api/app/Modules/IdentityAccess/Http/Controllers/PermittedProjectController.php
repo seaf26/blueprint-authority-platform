@@ -8,6 +8,7 @@ use App\Modules\IdentityAccess\Projects\ProjectReadReference;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\IdentityAccess\Services\PermittedProjectAccess;
+use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -46,7 +47,8 @@ final class PermittedProjectController extends Controller
         }
 
         return response()->json([
-            'data' => $this->projectData($project),
+            'data' => $this->projectData($project, $authority->customerAccountFor($user)->company_id === $project->ownerCompanyId
+                && $authority->roleForProjectAction($user, 'project.settings.manage', $projectId, AppointmentRequirement::None, ['owner-ceo', 'owner-project-manager']) !== null),
             'meta' => [
                 'correlation_id' => (string) Str::uuid(),
                 'data_as_of' => now()->toIso8601String(),
@@ -101,13 +103,21 @@ final class PermittedProjectController extends Controller
         ], 404);
     }
 
-    /** @return array{id: string, label: string, record_version: int} */
-    private function projectData(ProjectReadReference $project): array
+    /** @return array{id: string, label: string, record_version: int, settings: array{settings_version: int, timezone: ?string, currency: ?string, ui_locale: ?string, country: ?string, can_manage: bool}} */
+    private function projectData(ProjectReadReference $project, bool $canManage): array
     {
         return [
             'id' => $project->id,
             'label' => $project->label,
             'record_version' => $project->recordVersion,
+            'settings' => [
+                'settings_version' => $project->settingsVersion,
+                'timezone' => $project->timezone,
+                'currency' => $project->currency,
+                'ui_locale' => $project->uiLocale,
+                'country' => $project->country,
+                'can_manage' => $canManage,
+            ],
         ];
     }
 }

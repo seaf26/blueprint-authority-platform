@@ -8,6 +8,8 @@ use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Services\UploadScopedEvidenceFileVersion;
 use App\Modules\Design\Models\DesignTransmittal;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRevisionRepository;
+use App\Modules\Design\Repositories\Contracts\DesignProjectConceptGateRepository;
+use App\Modules\Design\Repositories\Contracts\DesignConceptApprovalRepository;
 use App\Modules\Design\Repositories\Contracts\DesignTransmittalRepository;
 use App\Modules\Foundation\Authorization\ActionAuthorizationRequest;
 use App\Modules\Foundation\Authorization\ActionScope;
@@ -38,6 +40,9 @@ final readonly class DesignTransmittalService
         private ProjectReadReferenceReader $projects,
         private ScopedAccessGrantRepository $grants,
         private DesignDrawingRevisionRepository $revisions,
+        private DesignProjectConceptGateRepository $conceptGates,
+        private DesignConceptApprovalRepository $conceptApprovals,
+        private DesignConceptApprovalService $conceptApprovalService,
         private DesignTransmittalRepository $transmittals,
         private DesignTransmittalReviewQueueProjectionCache $reviewQueueProjections,
         private FileVersionRepository $fileVersions,
@@ -59,10 +64,6 @@ final readonly class DesignTransmittalService
         if ($revisionIds === [] || count($revisionIds) !== count(array_unique($revisionIds))) {
             return ['status' => 'invalid', 'record' => null];
         }
-        if (! $this->authorized($user, $projectId, [])) {
-            return ['status' => 'denied', 'record' => null];
-        }
-
         $fingerprint = $this->fingerprint(['project_id' => $projectId, 'included_revision_ids' => $revisionIds]);
         $result = null;
         try {
@@ -70,16 +71,24 @@ final readonly class DesignTransmittalService
                 new ActionAuthorizationRequest(self::PERMISSION, new ActionScope($projectId, $account->company_id), $input['command_id']),
                 function () use (&$result, $user, $projectId, $account, $project, $revisionIds, $input, $fingerprint): void {
                     $result = DB::transaction(function () use ($user, $projectId, $account, $project, $revisionIds, $input, $fingerprint): array {
+                        $snapshot = $this->revisionSnapshot($projectId, $account->company_id, $revisionIds);
+                        if ($snapshot === null) {
+                            return ['status' => 'inaccessible', 'record' => null];
+                        }
+                        if (! $this->currentConsultantDocumentControllerAuthority(
+                            $user,
+                            $projectId,
+                            $account->id,
+                            $account->company_id,
+                            array_column($snapshot, 'discipline'),
+                        )) {
+                            return ['status' => 'denied', 'record' => null];
+                        }
                         $prior = $this->transmittals->findCommand($input['command_id']);
                         if ($prior !== null) {
                             return hash_equals($prior['fingerprint'], $fingerprint)
                                 ? ['status' => 'replayed', 'record' => $prior['result']]
                                 : ['status' => 'retry-conflict', 'record' => null];
-                        }
-
-                        $snapshot = $this->revisionSnapshot($projectId, $account->company_id, $revisionIds);
-                        if ($snapshot === null || ! $this->authorized($user, $projectId, array_column($snapshot, 'discipline'))) {
-                            return ['status' => 'inaccessible', 'record' => null];
                         }
 
                         $transmittal = $this->transmittals->create([
@@ -122,6 +131,16 @@ final readonly class DesignTransmittalService
 
             return $result;
         } catch (QueryException $exception) {
+            $snapshot = $this->revisionSnapshot($projectId, $account->company_id, $revisionIds);
+            if ($snapshot === null || ! $this->currentConsultantDocumentControllerAuthority(
+                $user,
+                $projectId,
+                $account->id,
+                $account->company_id,
+                array_column($snapshot, 'discipline'),
+            )) {
+                return ['status' => 'denied', 'record' => null];
+            }
             $prior = $this->transmittals->findCommand($input['command_id']);
             if ($prior !== null) {
                 return hash_equals($prior['fingerprint'], $fingerprint)
@@ -233,8 +252,17 @@ final readonly class DesignTransmittalService
         try {
             $decision = $this->actionGuard->execute(
                 new ActionAuthorizationRequest(self::PERMISSION, new ActionScope($projectId, $account->company_id), $input['command_id']),
-                function () use (&$result, $user, $account, $projectId, $transmittalId, $input, $fingerprint): void {
-                    $result = DB::transaction(function () use ($user, $account, $projectId, $transmittalId, $input, $fingerprint): array {
+                function () use (&$result, $user, $account, $projectId, $transmittalId, $disciplines, $input, $fingerprint): void {
+                    $result = DB::transaction(function () use ($user, $account, $projectId, $transmittalId, $disciplines, $input, $fingerprint): array {
+                        if (! $this->currentConsultantDocumentControllerAuthority(
+                            $user,
+                            $projectId,
+                            $account->id,
+                            $account->company_id,
+                            $disciplines,
+                        )) {
+                            return ['status' => 'denied', 'record' => null];
+                        }
                         $prior = $this->transmittals->findCommand($input['command_id']);
                         if ($prior !== null) {
                             return hash_equals($prior['fingerprint'], $fingerprint)
@@ -281,15 +309,45 @@ final readonly class DesignTransmittalService
                             return ['status' => 'inaccessible', 'record' => null];
                         }
 
+                        $lockedDisciplines = array_column($draft->included_revision_snapshot, 'discipline');
+                        $approvedConcept = null;
+                        if (in_array('architectural', $lockedDisciplines, true)) {
+                            $this->conceptGates->lockProject($projectId);
+                            $conceptGate = $this->conceptGates->findForProjectForUpdate($projectId);
+                            if ($conceptGate === null || $conceptGate['enabled'] === null) {
+                                return ['status' => 'concept-gate-unconfigured', 'record' => null];
+                            }
+                            if ((bool) $conceptGate['enabled']) {
+                                $approvedConcept = $this->conceptApprovalService->currentApprovedForIssue($projectId);
+                                if ($approvedConcept === null) {
+                                    return ['status' => 'concept-approval-required', 'record' => null];
+                                }
+                                $submission = $approvedConcept['submission'];
+                                $decision = $approvedConcept['decision'];
+                                $this->conceptApprovals->linkIssue([
+                                    'transmittal_id' => $draft->id,
+                                    'project_id' => $projectId,
+                                    'submission_id' => $submission['id'],
+                                    'decision_id' => $decision['id'],
+                                    'file_version_id' => $submission['file_version_id'],
+                                    'business_version' => (int) $submission['business_version'],
+                                ]);
+                            }
+                        }
+
                         $issueNumber = $this->transmittals->allocateIssueNumber($projectId);
                         $this->transmittals->issue($draft, $issueNumber, $account->id, $input['command_id'], $fingerprint);
+                        $evidenceRefs = array_column($draft->included_revision_snapshot, 'evidence_ref');
+                        if ($approvedConcept !== null) {
+                            $evidenceRefs[] = $approvedConcept['evidence_ref'];
+                        }
                         $events = $this->transmittals->recordChange([
                             'transition' => 'design.transmittal.issue',
                             'transmittal' => $draft,
                             'actor_id' => $account->id,
                             'company_id' => $account->company_id,
                             'command_id' => $input['command_id'],
-                            'evidence_refs' => array_column($draft->included_revision_snapshot, 'evidence_ref'),
+                            'evidence_refs' => $evidenceRefs,
                             'metadata' => ['issue_number' => $issueNumber, 'recipient_company_id' => $draft->recipient_company_id],
                         ]);
                         $record = $this->issueResult($draft, $events['event_id']);
@@ -305,6 +363,15 @@ final readonly class DesignTransmittalService
 
             return $result;
         } catch (QueryException $exception) {
+            if (! $this->currentConsultantDocumentControllerAuthority(
+                $user,
+                $projectId,
+                $account->id,
+                $account->company_id,
+                $disciplines,
+            )) {
+                return ['status' => 'denied', 'record' => null];
+            }
             $prior = $this->transmittals->findCommand($input['command_id']);
             if ($prior !== null) {
                 return hash_equals($prior['fingerprint'], $fingerprint)
@@ -356,6 +423,9 @@ final readonly class DesignTransmittalService
                 ),
                 function () use (&$result, $user, $account, $project, $projectId, $transmittalId, $input, $reviewerAccountIds, $fingerprint): void {
                     $result = DB::transaction(function () use ($user, $account, $project, $projectId, $transmittalId, $input, $reviewerAccountIds, $fingerprint): array {
+                        if (! $this->currentOwnerDocumentControllerAuthority($user, $projectId, $account->id, $project->ownerCompanyId)) {
+                            return ['status' => 'denied', 'record' => null];
+                        }
                         $prior = $this->transmittals->findCommand($input['command_id']);
                         if ($prior !== null) {
                             return hash_equals($prior['fingerprint'], $fingerprint)
@@ -384,6 +454,10 @@ final readonly class DesignTransmittalService
                             return ['status' => 'denied', 'record' => null];
                         }
 
+                        if (! $this->transmittals->lockProjectForUpdate($projectId)) {
+                            return ['status' => 'inaccessible', 'record' => null];
+                        }
+
                         foreach ($reviewerAccountIds as $reviewerAccountId) {
                             if ($reviewerAccountId === $account->id) {
                                 return ['status' => 'reviewer-ineligible', 'record' => null];
@@ -403,6 +477,10 @@ final readonly class DesignTransmittalService
                         }
 
                         $receivedAt = now();
+                        $reviewSlaDurationSeconds = $this->transmittals->reviewSlaDurationSecondsForProjectForUpdate($projectId);
+                        $reviewDueAt = $reviewSlaDurationSeconds === null
+                            ? null
+                            : Carbon::parse($receivedAt)->addSeconds($reviewSlaDurationSeconds);
                         $receiptId = (string) Str::uuid();
                         $this->transmittals->createReceiptAndAssignments([
                             'id' => $receiptId,
@@ -411,6 +489,8 @@ final readonly class DesignTransmittalService
                             'received_by_customer_account_id' => $account->id,
                             'source_business_version' => (int) $issued->business_revision,
                             'received_at' => $receivedAt,
+                            'review_sla_duration_seconds' => $reviewSlaDurationSeconds,
+                            'review_due_at' => $reviewDueAt,
                             'status' => 'under-review',
                             'record_version' => 1,
                         ], $reviewerAccountIds, $account->id);
@@ -427,6 +507,8 @@ final readonly class DesignTransmittalService
                             'metadata' => [
                                 'receipt_id' => $receiptId,
                                 'received_at' => $receivedAt->toISOString(),
+                                'review_sla_duration_seconds' => $reviewSlaDurationSeconds,
+                                'review_due_at' => $reviewDueAt?->toISOString(),
                                 'reviewer_account_ids' => $reviewerAccountIds,
                             ],
                         ]);
@@ -445,6 +527,10 @@ final readonly class DesignTransmittalService
                             'receipt' => [
                                 'status' => 'under-review',
                                 'receivedAt' => $receivedAt->toISOString(),
+                                'reviewSlaDurationSeconds' => $reviewSlaDurationSeconds,
+                                'reviewDueAt' => $reviewDueAt?->toISOString(),
+                                'reviewSlaStatus' => $reviewSlaDurationSeconds === null ? 'not-configured' : 'within-sla',
+                                'overdue' => $reviewSlaDurationSeconds === null ? null : false,
                                 'assignedReviewerCustomerAccountIds' => $reviewerAccountIds,
                             ],
                         ];
@@ -461,6 +547,9 @@ final readonly class DesignTransmittalService
 
             return $result;
         } catch (QueryException $exception) {
+            if (! $this->currentOwnerDocumentControllerAuthority($user, $projectId, $account->id, $project->ownerCompanyId)) {
+                return ['status' => 'denied', 'record' => null];
+            }
             $prior = $this->transmittals->findCommand($input['command_id']);
             if ($prior !== null) {
                 return hash_equals($prior['fingerprint'], $fingerprint)
@@ -528,6 +617,12 @@ final readonly class DesignTransmittalService
         foreach ($items as &$item) {
             $item['sentAt'] = Carbon::parse($item['sentAt'])->toISOString();
             $item['receivedAt'] = Carbon::parse($item['receivedAt'])->toISOString();
+            $item['reviewDueAt'] = $item['reviewDueAt'] === null ? null : Carbon::parse($item['reviewDueAt'])->toISOString();
+            $isConfigured = $item['reviewSlaDurationSeconds'] !== null && $item['reviewDueAt'] !== null;
+            $item['reviewSlaStatus'] = ! $isConfigured
+                ? 'not-configured'
+                : (Carbon::parse($item['reviewDueAt'])->isPast() ? 'overdue' : 'within-sla');
+            $item['overdue'] = $isConfigured ? $item['reviewSlaStatus'] === 'overdue' : null;
         }
 
         return ['status' => 'available', 'items' => $items];
@@ -596,6 +691,37 @@ final readonly class DesignTransmittalService
             [self::OWNER_DOCUMENT_CONTROLLER_ROLE],
             phase: 'Design',
         ) === self::OWNER_DOCUMENT_CONTROLLER_ROLE;
+    }
+
+    /** @param list<string> $disciplines */
+    private function currentConsultantDocumentControllerAuthority(
+        User $user,
+        string $projectId,
+        string $accountId,
+        string $companyId,
+        array $disciplines,
+    ): bool {
+        $currentAccount = $this->authority->customerAccountFor($user);
+
+        return $currentAccount !== null
+            && $currentAccount->id === $accountId
+            && $currentAccount->company_id === $companyId
+            && $this->authorized($user, $projectId, $disciplines);
+    }
+
+    private function currentOwnerDocumentControllerAuthority(
+        User $user,
+        string $projectId,
+        string $accountId,
+        ?string $ownerCompanyId,
+    ): bool {
+        $currentAccount = $this->authority->customerAccountFor($user);
+
+        return $ownerCompanyId !== null
+            && $currentAccount !== null
+            && $currentAccount->id === $accountId
+            && $currentAccount->company_id === $ownerCompanyId
+            && $this->hasOwnerDocumentControllerAuthority($user, $projectId);
     }
 
     /** @param list<string> $revisionIds

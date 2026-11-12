@@ -4,6 +4,7 @@ namespace App\Modules\Site\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\Site\Services\DownloadGradeCCorrectionEvidence;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,14 +28,28 @@ final class DownloadGradeCCorrectionEvidenceController extends Controller
         }
 
         $delivery = $result['delivery'];
+        $expectedBytes = PrivateEvidenceStreamCompletion::expectedBytes($delivery->stream);
+        if ($expectedBytes === null) {
+            if (is_resource($delivery->stream)) fclose($delivery->stream);
+            return $this->error('EVIDENCE_UNAVAILABLE', 503);
+        }
         $basename = basename(str_replace('\\', '/', $delivery->filename));
         $filename = trim(preg_replace('/[\x00-\x1F\x7F";]/u', '_', $basename) ?? 'site-evidence');
         $filename = $filename === '' ? 'site-evidence' : mb_substr($filename, 0, 180);
 
-        return response()->streamDownload(function () use ($delivery, $download): void {
+        $headRequest = $request->isMethod('HEAD');
+        if ($headRequest && is_resource($delivery->stream)) {
+            fclose($delivery->stream);
+        }
+
+        return response()->streamDownload(function () use ($delivery, $download, $headRequest): void {
+            if ($headRequest) {
+                return;
+            }
+
             try {
                 $bytesSent = fpassthru($delivery->stream);
-                if (! connection_aborted()) {
+                if (PrivateEvidenceStreamCompletion::isComplete($delivery->stream, $bytesSent, connection_aborted() !== 0)) {
                     $download->recordCompleted($delivery, $bytesSent);
                 }
             } finally {
@@ -42,7 +57,7 @@ final class DownloadGradeCCorrectionEvidenceController extends Controller
                     fclose($delivery->stream);
                 }
             }
-        }, $filename, ['Content-Type' => 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store, max-age=0', 'Pragma' => 'no-cache']);
+        }, $filename, ['Content-Type' => 'application/octet-stream', 'Content-Length' => (string) $expectedBytes, 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store, max-age=0', 'Pragma' => 'no-cache']);
     }
 
     private function error(string $code, int $status): JsonResponse

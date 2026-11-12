@@ -162,6 +162,8 @@
             "design.ceo.reject",
             "design.discipline.freeze",
             "design.discipline.configure",
+            "design.concept-gate.configure",
+            "design.drawing-prefix.configure",
             "design.dependency.record",
             "design.discipline.unfreeze",
             "design.concept.submit",
@@ -262,7 +264,9 @@
             "design.ceo.rejected",
             "design.discipline.frozen",
             "design.discipline.unfrozen",
-            "design.concept.approved"
+            "design.concept.approved",
+            "design.concept.submitted",
+            "design.concept.returned-for-revision"
           ]
         },
         "source": {
@@ -312,6 +316,8 @@
                     "design.comment",
                     "design.discipline-package",
                     "design.dependency",
+                    "design.project-concept-gate",
+                    "design.project-drawing-prefix",
                     "design.concept"
                   ]
                 }
@@ -339,11 +345,15 @@
                     "design.ceo.reject",
                     "design.discipline.freeze",
                     "design.discipline.configure",
+                    "design.concept-gate.configure",
+                    "design.drawing-prefix.configure",
                     "design.discipline.unfreeze",
-                    "design.concept.approve",
                     "design.transmittal.receive",
                     "design.drawing.submit",
-                    "design.dependency.record"
+                    "design.dependency.record",
+                    "design.concept.submitted",
+                    "design.concept.approved",
+                    "design.concept.returned-for-revision"
                   ]
                 }
               },

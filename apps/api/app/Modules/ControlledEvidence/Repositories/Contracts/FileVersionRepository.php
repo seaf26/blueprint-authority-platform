@@ -71,6 +71,28 @@ interface FileVersionRepository
         int $businessVersion,
     ): ?FileVersionMetadata;
 
+    /** Resolve an immutable original by its complete project and Contract owner tuple, including uploader/company consistency. */
+    public function findOriginalVersionForOwnerScope(
+        string $fileVersionId,
+        string $projectId,
+        string $contractId,
+        string $owningRecordType,
+        string $owningRecordId,
+        int $businessVersion,
+    ): ?FileVersionMetadata;
+
+    /** Resolve one original Tender revision file in its exact project, bidder, Tender, owner and evidence-kind scope. */
+    public function findOriginalVersionForExactTenderOwner(
+        string $fileVersionId,
+        string $projectId,
+        string $companyId,
+        string $tenderId,
+        string $owningRecordType,
+        string $owningRecordId,
+        int $businessVersion,
+        string $evidenceKind,
+    ): ?FileVersionMetadata;
+
     /**
      * Resolve one immutable original source only where the current company is in its project scope.
      * This does not deliver bytes or a storage location.

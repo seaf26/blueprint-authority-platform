@@ -84,6 +84,10 @@ paths:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1projects~1{projectId}~1tender-work-fields~1{workFieldId}~1criteria-active-version'
   /api/v1/projects/{projectId}/documents:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1projects~1{projectId}~1documents'
+  /api/v1/projects/{projectId}/documents/{documentId}/versions/{businessVersion}/files/{fileVersionId}/content:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1projects~1{projectId}~1documents~1{documentId}~1versions~1{businessVersion}~1files~1{fileVersionId}~1content'
+  /api/v1/projects/{projectId}/evidence/{fileVersionId}/content:
+    $ref: './phases/identity-access.yaml#/paths/~1api~1v1~1projects~1{projectId}~1evidence~1{fileVersionId}~1content'
   /api/v1/tenders/my-evaluation-tenders:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1my-evaluation-tenders'
   /api/v1/tenders/my-technical-review-tenders:
@@ -118,6 +122,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FoundationHealthUnavailableEnvelope'
+        '400':
+          description: The health request is malformed.
   /api/v1/me:
     get:
       operationId: getCurrentUser
@@ -136,6 +142,8 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/UnsupportedPrincipal' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/me/access-grants:
+    $ref: './access-delegation.yaml#/paths/~1api~1v1~1me~1access-grants'
   /api/v1/me/password:
     post:
       operationId: changeCurrentUserPassword
@@ -249,6 +257,8 @@ paths:
         '400': { description: Invalid callback payload. }
         '401': { description: Missing configuration or invalid provider signature. }
   /api/v1/projects:
+    post:
+      $ref: './phases/identity-access.yaml#/paths/~1api~1v1~1projects/post'
     get:
       operationId: listPermittedProjects
       summary: List currently permitted projects.
@@ -302,14 +312,60 @@ paths:
         '403': { $ref: '#/components/responses/UnsupportedPrincipal' }
         '404': { $ref: '#/components/responses/ProjectNotFound' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
-  /api/v1/companies/{companyId}/invitations:
-    $ref: './access-delegation.yaml#/paths/~1api~1v1~1companies~1{companyId}~1invitations'
-  /api/v1/companies/{companyId}/invitations/{invitationId}/acceptances:
-    $ref: './access-delegation.yaml#/paths/~1api~1v1~1companies~1{companyId}~1invitations~1{invitationId}~1acceptances'
-  /api/v1/companies/{companyId}/nominations:
-    $ref: './access-delegation.yaml#/paths/~1api~1v1~1companies~1{companyId}~1nominations'
-  /api/v1/access-grants/commands:
-    $ref: './access-delegation.yaml#/paths/~1api~1v1~1access-grants~1commands'
+  /api/v1/projects/{projectId}/settings/locale:
+    put:
+      operationId: setProjectUiLocale
+      summary: Set or clear the interface locale for one project.
+      description: Requires a current project-scoped project.settings.manage grant held by an Owner role. Existing timezone and currency are unaffected.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetProjectUiLocaleRequest' }
+      responses:
+        '200':
+          description: Project locale recorded.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SetProjectUiLocaleEnvelope' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ProjectNotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+  /api/v1/projects/{projectId}/settings/regional:
+    put:
+      operationId: setProjectRegionalSettings
+      summary: Set or clear regional settings for one project.
+      description: Requires a current project-scoped project.settings.manage grant held by an Owner role. Timezone must be a supported IANA identifier, currency an uppercase ISO 4217 code, and country a supported ISO 3166-1 alpha-2 code. Null values remain unset. This command does not change canonical IDs or project status.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetProjectRegionalSettingsRequest' }
+      responses:
+        '200':
+          description: Project regional settings recorded.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SetProjectRegionalSettingsEnvelope' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/ProjectNotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+  /api/v1/access-grants:
+    $ref: './access-delegation.yaml#/paths/~1api~1v1~1access-grants'
+  /api/v1/access-grants/{grantId}:narrow:
+    $ref: './access-delegation.yaml#/paths/~1api~1v1~1access-grants~1{grantId}:narrow'
+  /api/v1/access-grants/{grantId}:revoke:
+    $ref: './access-delegation.yaml#/paths/~1api~1v1~1access-grants~1{grantId}:revoke'
   /api/v1/company-verification-cases:
     $ref: './company-verification-recovery.yaml#/paths/~1api~1v1~1company-verification-cases'
   /api/v1/company-verification-cases/{caseId}:
@@ -340,8 +396,16 @@ paths:
     $ref: './first-administrator.yaml#/paths/~1api~1v1~1first-administrator-cases~1{caseId}~1outcome'
   /api/v1/contracts/{contractId}:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}'
+  /api/v1/contracts/{contractId}/draft-site-inspection-sla-configuration:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1draft-site-inspection-sla-configuration'
+  /api/v1/contracts/{contractId}/commands:configure-site-inspection-sla:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1commands:configure-site-inspection-sla'
   /api/v1/contracts/{contractId}/field-documents:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1field-documents'
+  /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/content:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1field-documents~1{shopDrawingId}~1content'
+  /api/v1/contracts/{contractId}/field-documents/history:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1field-documents~1history'
   /api/v1/contracts/{contractId}/commands/record-signature:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1commands~1record-signature'
   /api/v1/contracts/{contractId}/commands/activate-site:
@@ -352,8 +416,20 @@ paths:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1commands~1submit-shop'
   /api/v1/contracts/{contractId}/commands/decide-shop:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1commands~1decide-shop'
-  /api/v1/contracts/{contractId}/commands/approve-programme:
-    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1commands~1approve-programme'
+  /api/v1/contracts/{contractId}/programme:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1programme'
+  /api/v1/contracts/{contractId}/programme/drafts:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1programme~1drafts'
+  /api/v1/contracts/{contractId}/programme/{programmeId}/commands:submit:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1programme~1{programmeId}~1commands:submit'
+  /api/v1/contracts/{contractId}/programme/{programmeId}/commands:review:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1programme~1{programmeId}~1commands:review'
+  /api/v1/contracts/{contractId}/programme/{programmeId}/versions/{version}/source-file:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1programme~1{programmeId}~1versions~1{version}~1source-file'
+  /api/v1/contracts/{contractId}/programme/{programmeId}/versions/{version}/source-file/{fileVersionId}:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1programme~1{programmeId}~1versions~1{version}~1source-file~1{fileVersionId}'
+  /api/v1/contracts/{contractId}/weekly-progress:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1weekly-progress'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings~1{drawingId}'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/commands/signoff:
@@ -364,6 +440,14 @@ paths:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1disciplines~1{discipline}~1commands~1unfreeze'
   /api/v1/projects/{projectId}/design/tender-readiness:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1tender-readiness'
+  /api/v1/projects/{projectId}/design/concept-gate:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1concept-gate'
+  /api/v1/projects/{projectId}/design/concepts:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1concepts'
+  /api/v1/projects/{projectId}/design/concepts/{conceptId}/decisions:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1concepts~1{conceptId}~1decisions'
+  /api/v1/projects/{projectId}/design/concepts/{conceptId}/files/{fileVersionId}/content:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1concepts~1{conceptId}~1files~1{fileVersionId}~1content'
   /api/v1/projects/{projectId}/tenders/commands/publish:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1projects~1{projectId}~1tenders~1commands~1publish'
   /api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/issue:
@@ -376,6 +460,8 @@ paths:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1reviewers'
   /api/v1/projects/{projectId}/design/review-queue:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1review-queue'
+  /api/v1/projects/{projectId}/design/transmittals/{transmittalId}/files/{fileVersionId}/content:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1transmittals~1{transmittalId}~1files~1{fileVersionId}~1content'
   /api/v1/projects/{projectId}/design/transmittals:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1transmittals'
   /api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/upload-cover-letter:
@@ -406,30 +492,90 @@ paths:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1disciplines'
   /api/v1/projects/{projectId}/design/register:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1register'
+  /api/v1/projects/{projectId}/design/drawing-prefix:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawing-prefix'
   /api/v1/projects/{projectId}/design/dependencies:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1dependencies'
   /api/v1/projects/{projectId}/design/drawings:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings~1{drawingId}~1revisions'
+  /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/evidence:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings~1{drawingId}~1revisions~1{revisionId}~1evidence'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/commands/attach-evidence:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings~1{drawingId}~1revisions~1{revisionId}~1commands~1attach-evidence'
   /api/v1/projects/{projectId}/design/drawings/{drawingId}/revisions/{revisionId}/commands/upload-evidence:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1drawings~1{drawingId}~1revisions~1{revisionId}~1commands~1upload-evidence'
-  /api/v1/contracts/{contractId}/payment-position:
-    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-position'
+  /api/v1/contracts/{contractId}/variation-orders:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1variation-orders'
+  /api/v1/contracts/{contractId}/variation-orders/{variationOrderId}/commands:revise:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1variation-orders~1{variationOrderId}~1commands:revise'
+  /api/v1/contracts/{contractId}/variation-orders/{variationOrderId}/commands:{decisionRole}:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1variation-orders~1{variationOrderId}~1commands:{decisionRole}'
+  /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/payment-position:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1ipc-versions~1{ipcVersionId}~1payment-position'
   /api/v1/contracts/{contractId}/payment-ipc-claim-options:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claim-options'
+  /api/v1/contracts/{contractId}/payment-ipc-claim-drafts:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claim-drafts'
+  /api/v1/contracts/{contractId}/payment-ipc-claim-drafts/{workItemId}:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claim-drafts~1{workItemId}'
+  /api/v1/contracts/{contractId}/payment-ipc-claim-drafts/{workItemId}/commands:discard:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claim-drafts~1{workItemId}~1commands:discard'
   /api/v1/contracts/{contractId}/payment-ipc-claims:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims'
+  /api/v1/contracts/{contractId}/payment-ipc-claims/contractor-history:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1contractor-history'
+  /api/v1/contracts/{contractId}/payment-ipc-claims/qs-history:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1qs-history'
+  /api/v1/contracts/{contractId}/payment-ipc-re-certification-history:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-re-certification-history'
+  /api/v1/contracts/{contractId}/payment-ipc-status-history:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-status-history'
   /api/v1/contracts/{contractId}/payment-ipc-claims/qs-queue:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1qs-queue'
+  /api/v1/contracts/{contractId}/payment-ipc-claims/qs-queue/{claimId}/lines/{lineId}/source-evidence/{fileVersionId}:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1qs-queue~1{claimId}~1lines~1{lineId}~1source-evidence~1{fileVersionId}'
   /api/v1/contracts/{contractId}/payment-ipc-claims/re-queue:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1re-queue'
+  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/lines/{lineId}/evidence/{fileVersionId}:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1{claimId}~1lines~1{lineId}~1evidence~1{fileVersionId}'
+  /api/v1/contracts/{contractId}/payment-ipc-claims/owner-queue/{claimId}/lines/{lineId}/evidence/{fileVersionId}:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1owner-queue~1{claimId}~1lines~1{lineId}~1evidence~1{fileVersionId}'
+  /api/v1/contracts/{contractId}/payment-ipc-claims/owner-queue:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1owner-queue'
   /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:qs-certify:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1{claimId}~1commands:qs-certify'
+  /api/v1/contracts/{contractId}/payment-ipc-quantity-disputes:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-quantity-disputes'
+  /api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{disputeId}/re-review:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-quantity-disputes~1{disputeId}~1re-review'
+  /api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{disputeId}/escalate:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-quantity-disputes~1{disputeId}~1escalate'
+  /api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{disputeId}/resolve:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-quantity-disputes~1{disputeId}~1resolve'
+  /api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{audience}-queue:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-quantity-disputes~1{audience}-queue'
+  /api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{audience}/{disputeId}/evidence/{source}/{fileVersionId}:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-quantity-disputes~1{audience}~1{disputeId}~1evidence~1{source}~1{fileVersionId}'
+  /api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/contractor-options/{claimId}/lines/{lineId}/evidence/{source}/{fileVersionId}:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-quantity-disputes~1contractor-options~1{claimId}~1lines~1{lineId}~1evidence~1{source}~1{fileVersionId}'
+  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/lines/{lineId}/qs-evidence:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1{claimId}~1lines~1{lineId}~1qs-evidence'
+  /api/v1/contracts/{contractId}/payment-ipc-quantity-disputes/{disputeId}/re-evidence:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-quantity-disputes~1{disputeId}~1re-evidence'
   /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:re-certify:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1{claimId}~1commands:re-certify'
+  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/commands:return-to-qs:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1{claimId}~1commands:return-to-qs'
+  /api/v1/contracts/{contractId}/payment-ipc-owner-disputes:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-owner-disputes'
+  /api/v1/contracts/{contractId}/payment-ipc-owner-disputes/re-queue:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-owner-disputes~1re-queue'
+  /api/v1/contracts/{contractId}/payment-ipc-claims/{claimId}/owner-dispute:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-claims~1{claimId}~1owner-dispute'
+  /api/v1/contracts/{contractId}/payment-ipc-owner-disputes/{disputeId}/re-review:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-ipc-owner-disputes~1{disputeId}~1re-review'
   /api/v1/ipc-versions/{ipcVersionId}/commands/submit:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1ipc-versions~1{ipcVersionId}~1commands~1submit'
   /api/v1/ipc-versions/{ipcVersionId}/commands/qs-certify:
@@ -438,14 +584,26 @@ paths:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1ipc-versions~1{ipcVersionId}~1commands~1re-certify'
   /api/v1/ipc-versions/{ipcVersionId}/commands/owner-approve:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1ipc-versions~1{ipcVersionId}~1commands~1owner-approve'
-  /api/v1/ipc-versions/{ipcVersionId}/commands/record-verified-payment:
-    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1ipc-versions~1{ipcVersionId}~1commands~1record-verified-payment'
+  /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/approved-payable:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1ipc-versions~1{ipcVersionId}~1evidence~1approved-payable'
+  /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/payment-transfer:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1ipc-versions~1{ipcVersionId}~1evidence~1payment-transfer'
+  /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/evidence/{evidenceKind}/{fileVersionId}:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1ipc-versions~1{ipcVersionId}~1evidence~1{evidenceKind}~1{fileVersionId}'
+  /api/v1/contracts/{contractId}/ipc-versions/{ipcVersionId}/commands/record-verified-payment:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1ipc-versions~1{ipcVersionId}~1commands~1record-verified-payment'
   /api/v1/ipc-versions/{ipcVersionId}/commands/confirm-receipt:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1ipc-versions~1{ipcVersionId}~1commands~1confirm-receipt'
   /api/v1/final-account-versions/{finalAccountVersionId}/commands/agree:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1final-account-versions~1{finalAccountVersionId}~1commands~1agree'
   /api/v1/projects/{projectId}/contracts:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1projects~1{projectId}~1contracts'
+  /api/v1/projects/{projectId}/site/inspection-coordination:
+    $ref: './phases/site.yaml#/paths/~1projects~1{projectId}~1site~1inspection-coordination'
+  /api/v1/projects/{projectId}/site/quality-dashboard:
+    $ref: './phases/site.yaml#/paths/~1projects~1{projectId}~1site~1quality-dashboard'
+  /api/v1/projects/{projectId}/site/quality-alert-rules:
+    $ref: './phases/site.yaml#/paths/~1projects~1{projectId}~1site~1quality-alert-rules'
   /api/v1/contracts/{contractId}/site-handover:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site-handover'
   /api/v1/contracts/{contractId}/site-handover/eligible-signers:
@@ -454,6 +612,8 @@ paths:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site-handovers'
   /api/v1/contracts/{contractId}/site-handovers/{handoverId}/attachments:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site-handovers~1{handoverId}~1attachments'
+  /api/v1/contracts/{contractId}/site-handovers/{handoverId}/versions/{businessVersion}/attachments/{fileVersionId}/content:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site-handovers~1{handoverId}~1versions~1{businessVersion}~1attachments~1{fileVersionId}~1content'
   /api/v1/contracts/{contractId}/site-handovers/{handoverId}/commands:revise:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1site-handovers~1{handoverId}~1commands:revise'
   /api/v1/site/inspection-requests/{inspectionRequestId}:
@@ -468,6 +628,10 @@ paths:
     $ref: './phases/site.yaml#/paths/~1site~1inspection-requests~1{inspectionRequestId}~1dispute-context'
   /api/v1/site/inspection-requests/{inspectionRequestId}/dispute-receipts:
     $ref: './phases/site.yaml#/paths/~1site~1inspection-requests~1{inspectionRequestId}~1dispute-receipts'
+  /api/v1/site/grade-disputes/{gradeDisputeId}/history:
+    $ref: './phases/site.yaml#/paths/~1site~1grade-disputes~1{gradeDisputeId}~1history'
+  /api/v1/site/grade-disputes/{gradeDisputeId}/commands:{action}:
+    $ref: './phases/site.yaml#/paths/~1site~1grade-disputes~1{gradeDisputeId}~1commands:{action}'
   /api/v1/site/inspection-requests/{inspectionRequestId}/commands:resubmit-correction:
     $ref: './phases/site.yaml#/paths/~1site~1inspection-requests~1{inspectionRequestId}~1commands:resubmit-correction'
   /api/v1/site/inspection-requests/{inspectionRequestId}/commands:dispute-grade:
@@ -478,6 +642,22 @@ paths:
     $ref: './phases/site.yaml#/paths/~1site~1contractor-drawings~1{drawingId}~1commands:review'
   /api/v1/contracts/{contractId}/site/inspections/queue:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1inspections~1queue'
+  /api/v1/contracts/{contractId}/site/consultant-sla/breaches:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1consultant-sla~1breaches'
+  /api/v1/contracts/{contractId}/penalties/consultant-sla-candidates:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1penalties~1consultant-sla-candidates'
+  /api/v1/contracts/{contractId}/penalties/rules/{fileVersionId}/content:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1penalties~1rules~1{fileVersionId}~1content'
+  /api/v1/contracts/{contractId}/penalties/ncr-response-deadline-candidates:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1penalties~1ncr-response-deadline-candidates'
+  /api/v1/contracts/{contractId}/penalties/milestone-date-variance-sources:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1penalties~1milestone-date-variance-sources'
+  /api/v1/contracts/{contractId}/penalties/shop-drawing-rejection-candidates:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1penalties~1shop-drawing-rejection-candidates'
+  /api/v1/contracts/{contractId}/site/commands:verify-outage:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1commands:verify-outage'
+  /api/v1/contracts/{contractId}/site/outages/{outageId}/evidence:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1outages~1{outageId}~1evidence'
   /api/v1/contracts/{contractId}/site/notifications:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1notifications'
   /api/v1/contracts/{contractId}/site/notifications/stream:
@@ -492,10 +672,20 @@ paths:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawing-options'
   /api/v1/contracts/{contractId}/site/contractor-drawing-history:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawing-history'
+  /api/v1/contracts/{contractId}/site/contractor-drawing-escalations:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawing-escalations'
+  /api/v1/contracts/{contractId}/site/contractor-drawing-reviews/{reviewId}/disputes:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawing-reviews~1{reviewId}~1disputes'
+  /api/v1/contracts/{contractId}/site/contractor-drawing-reviews/{reviewId}/evidence/{fileVersionId}/content:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawing-reviews~1{reviewId}~1evidence~1{fileVersionId}~1content'
   /api/v1/contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawings~1{drawingId}~1evidence'
   /api/v1/contracts/{contractId}/site/contractor-drawings/review-queue:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawings~1review-queue'
+  /api/v1/contracts/{contractId}/site/contractor-drawing-disputes/{disputeId}/evidence/{fileVersionId}/content:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawing-disputes~1{disputeId}~1evidence~1{fileVersionId}~1content'
+  /api/v1/contracts/{contractId}/site/contractor-drawings/{drawingId}/source/{fileVersionId}/content:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawings~1{drawingId}~1source~1{fileVersionId}~1content'
   /api/v1/contracts/{contractId}/site/contractor-drawings/{drawingId}:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1contractor-drawings~1{drawingId}'
   /api/v1/contracts/{contractId}/site/my-inspection-requests:
@@ -530,6 +720,8 @@ paths:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1rfis~1{rfiId}~1question-attachments'
   /api/v1/contracts/{contractId}/site/inspections/{inspectionId}/commands:claim:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1inspections~1{inspectionId}~1commands:claim'
+  /api/v1/contracts/{contractId}/site/inspections/{inspectionId}/commands:reassign:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1inspections~1{inspectionId}~1commands:reassign'
   /api/v1/contracts/{contractId}/site/inspection-requests/{inspectionRequestId}/evidence:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1inspection-requests~1{inspectionRequestId}~1evidence'
   /api/v1/site/inspection-requests/{inspectionRequestId}/inspection-photos:
@@ -546,6 +738,8 @@ paths:
     $ref: './phases/site.yaml#/paths/~1site~1ncrs~1{ncrId}~1commands:respond'
   /api/v1/site/ncrs/{ncrId}/commands:review:
     $ref: './phases/site.yaml#/paths/~1site~1ncrs~1{ncrId}~1commands:review'
+  /api/v1/contracts/{contractId}/site/ncrs/{ncrId}/commands:change-deadline:
+    $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1ncrs~1{ncrId}~1commands:change-deadline'
   /api/v1/contracts/{contractId}/site/ncrs/{ncrId}/evidence/{kind}/{evidenceId}:
     $ref: './phases/site.yaml#/paths/~1contracts~1{contractId}~1site~1ncrs~1{ncrId}~1evidence~1{kind}~1{evidenceId}'
   /api/v1/site/grade-d-ncrs/{ncrId}/commands:respond:
@@ -604,6 +798,8 @@ paths:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1commands:publish'
   /api/v1/tenders/{tenderId}/evaluation-configurations:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1evaluation-configurations'
+  /api/v1/tenders/{tenderId}/evaluation-configuration:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1evaluation-configuration'
   /api/v1/tenders/{tenderId}/evaluation-configurations/commands:amend:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1evaluation-configurations~1commands:amend'
   /api/v1/tenders/{tenderId}/bid-revisions:
@@ -620,10 +816,6 @@ paths:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1{bidId}~1technical-document'
   /api/v1/tenders/{tenderId}/technical-review:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1technical-review'
-  /api/v1/tenders/{tenderId}/technical-recommendations:
-    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1technical-recommendations'
-  /api/v1/tenders/{tenderId}/technical-recommendations/{recommendationId}/decision:
-    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1technical-recommendations~1{recommendationId}~1decision'
   /api/v1/tenders/{tenderId}/committee-clarifications/{requestId}/responses:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1committee-clarifications~1{requestId}~1responses'
   /api/v1/tenders/{tenderId}/committee-clarifications/mine:
@@ -662,6 +854,8 @@ paths:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1draft~1evidence'
   /api/v1/tenders/{tenderId}/bids/my:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1my'
+  /api/v1/tenders/{tenderId}/bids/my/evidence/{fileVersionId}/download:
+    $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1bids~1my~1evidence~1{fileVersionId}~1download'
   /api/v1/tenders/{tenderId}/commands:open:
     $ref: './phases/tender.yaml#/paths/~1api~1v1~1tenders~1{tenderId}~1commands:open'
 components:
@@ -720,6 +914,15 @@ components:
     ProjectNotFound:
       description: Missing or inaccessible project.
       content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } }
+    ContractNotFound:
+      description: Missing or inaccessible contract.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } }
+    Forbidden:
+      description: The current account does not hold the required Owner project settings grant.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } }
+    Conflict:
+      description: The supplied settings version is stale.
+      content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } }
     InvalidRequest:
       description: Invalid request input, including an authority selector or pagination input.
       content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } }
@@ -761,11 +964,14 @@ components:
       additionalProperties: false
     CurrentCustomerUser:
       type: object
-      required: [id, label, company_id, record_version]
+      required: [id, label, company_id, company_types, record_version]
       properties:
         id: { $ref: '../schemas/identity.schema.json#/$defs/CustomerUser/properties/id' }
         label: { $ref: '../schemas/identity.schema.json#/$defs/CustomerUser/properties/label' }
         company_id: { $ref: '../schemas/identity.schema.json#/$defs/CustomerUser/properties/companyId' }
+        company_types:
+          type: array
+          items: { type: string, enum: [Owner, Client, Consultant, Contractor, Platform] }
         record_version: { $ref: '../schemas/identity.schema.json#/$defs/CustomerUser/properties/recordVersion' }
       additionalProperties: false
     ProjectReadReference:
@@ -776,11 +982,481 @@ components:
         label: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/label' }
         record_version: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/recordVersion' }
       additionalProperties: false
+    ProjectRegionalSettings:
+      type: object
+      required: [settings_version, timezone, currency, country, ui_locale, can_manage]
+      properties:
+        settings_version: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/settings/properties/settingsVersion' }
+        timezone: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/settings/properties/timezone' }
+        currency: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/settings/properties/currency' }
+        country: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/settings/properties/country' }
+        ui_locale: { type: [string, 'null'], enum: [en, ar, null] }
+        can_manage: { type: boolean, description: True only when the current user holds a project-scoped Owner project.settings.manage grant. }
+      additionalProperties: false
+    ConsultantSlaPenaltyCandidatesEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/ConsultantSlaPenaltyCandidate' }
+          additionalProperties: false
+        meta:
+          type: object
+          required: [page, has_more, correlation_id, data_as_of]
+          properties:
+            page: { type: integer, minimum: 1 }
+            has_more: { type: boolean }
+            correlation_id: { type: string, format: uuid }
+            data_as_of: { type: string, format: date-time }
+          additionalProperties: false
+      additionalProperties: false
+    ConsultantSlaPenaltyCandidate:
+      type: object
+      required: [source_ref, inspection_ref, inspection_number, recorded_at, original_due_at, adjusted_due_at, escalation_due_at, elapsed_hours_at_breach, verified_outage_hours, response_grade, response_at, elapsed_hours_until_response, status, penalty_rules_ref]
+      properties:
+        source_ref: { $ref: '#/components/schemas/PenaltyCandidateSourceRef' }
+        inspection_ref: { $ref: '#/components/schemas/PenaltyCandidateSourceRef' }
+        inspection_number: { type: [integer, 'null'], minimum: 1 }
+        recorded_at: { type: string, format: date-time }
+        original_due_at: { type: string, format: date-time }
+        adjusted_due_at: { type: string, format: date-time }
+        escalation_due_at: { type: string, format: date-time }
+        elapsed_hours_at_breach: { type: number, minimum: 0, description: Elapsed continuous clock hours after the outage-adjusted deadline when the immutable breach was recorded. }
+        verified_outage_hours: { type: number, minimum: 0, description: Verified outage extension reflected between the original and outage-adjusted deadlines; not a charge calculation. }
+        response_grade: { type: [string, 'null'], enum: [A, B, C, D, null], description: Actual recorded Site grade when available; it is presented as source evidence and does not interpret penalty rules. }
+        response_at: { type: [string, 'null'], format: date-time, description: 'Actual recorded A/B/C/D grade time, when available.' }
+        elapsed_hours_until_response: { type: [number, 'null'], minimum: 0, description: 'Continuous elapsed hours after the outage-adjusted deadline until a grade was recorded, when available.' }
+        status: { type: string, enum: [awaiting-rules-source, pending-review] }
+        penalty_rules_ref:
+          type: [object, 'null']
+          required: [recordType, recordId, businessVersion, fileVersionId]
+          properties:
+            recordType: { type: string, const: penalty-rules }
+            recordId: { type: string, format: uuid }
+            businessVersion: { type: integer, minimum: 1 }
+            fileVersionId: { type: string, format: uuid }
+          additionalProperties: false
+      additionalProperties: false
+    NcrResponseDeadlineCandidatesEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/NcrResponseDeadlineCandidate' }
+          additionalProperties: false
+        meta:
+          type: object
+          required: [page, has_more, correlation_id, data_as_of]
+          properties:
+            page: { type: integer, minimum: 1 }
+            has_more: { type: boolean }
+            correlation_id: { type: string, format: uuid }
+            data_as_of: { type: string, format: date-time }
+          additionalProperties: false
+      additionalProperties: false
+    NcrResponseDeadlineCandidate:
+      type: object
+      required: [ncr_ref, project_id, contract_id, contract_business_version, responsible_company_id, state, origin, severity, deadline_at, current_deadline_at, first_response_effective_deadline_at, deadline_revisions, response_history, first_response_ref, first_response_submitted_at, response_was_timely, elapsed_seconds_after_deadline, event_status, issued_penalty_rules_ref]
+      properties:
+        ncr_ref: { $ref: '#/components/schemas/NcrRecordRef' }
+        project_id: { type: string, format: uuid }
+        contract_id: { type: string, format: uuid }
+        contract_business_version: { type: integer, minimum: 1 }
+        responsible_company_id: { type: string, format: uuid }
+        state: { type: string, enum: [open, closed] }
+        origin: { type: string, enum: [manual] }
+        severity: { type: string, minLength: 1 }
+        deadline_at: { type: string, format: date-time }
+        current_deadline_at: { type: string, format: date-time }
+        first_response_effective_deadline_at: { type: [string, 'null'], format: date-time }
+        deadline_revisions:
+          type: array
+          items:
+            type: object
+            required: [revision_ref, previous_deadline_at, revised_deadline_at, reason, authority_role, decided_by_customer_account_id, decided_by_company_id, decided_at]
+            properties:
+              revision_ref: { $ref: '#/components/schemas/NcrDeadlineRevisionRef' }
+              previous_deadline_at: { type: string, format: date-time }
+              revised_deadline_at: { type: string, format: date-time }
+              reason: { type: string, minLength: 1 }
+              authority_role: { type: string, enum: [owner-administrator, owner-ceo, owner-project-manager, execution-resident-engineer] }
+              decided_by_customer_account_id: { type: string, format: uuid }
+              decided_by_company_id: { type: string, format: uuid }
+              decided_at: { type: string, format: date-time }
+            additionalProperties: false
+        response_history:
+          type: array
+          items:
+            type: object
+            required: [response_ref, submitted_at, effective_deadline_at, response_was_timely]
+            properties:
+              response_ref: { $ref: '#/components/schemas/NcrResponseRecordRef' }
+              submitted_at: { type: string, format: date-time }
+              effective_deadline_at: { type: string, format: date-time }
+              response_was_timely: { type: boolean }
+            additionalProperties: false
+        first_response_ref: { anyOf: [{ $ref: '#/components/schemas/NcrResponseRecordRef' }, { type: 'null' }] }
+        first_response_submitted_at: { type: [string, 'null'], format: date-time }
+        response_was_timely: { type: boolean, description: True when the first persisted Contractor response was recorded on or before the immutable deadline; Consultant review time does not change this comparison. }
+        elapsed_seconds_after_deadline: { type: integer, minimum: 0, description: 'Elapsed wall-clock time until the first response, or the current read time when no response exists. This is not a monetary calculation.' }
+        event_status: { type: string, enum: [no-missed-response, awaiting-active-contract-rule] }
+        issued_penalty_rules_ref:
+          anyOf:
+            - type: object
+              required: [recordType, recordId, businessVersion, fileVersionId]
+              properties:
+                recordType: { type: string, const: penalty-rules }
+                recordId: { type: string, format: uuid }
+                businessVersion: { type: integer, minimum: 1 }
+                fileVersionId: { type: string, format: uuid }
+              additionalProperties: false
+            - type: 'null'
+      additionalProperties: false
+    NcrRecordRef:
+      type: object
+      required: [recordType, recordId, businessVersion]
+      properties:
+        recordType: { type: string, const: ncr }
+        recordId: { type: string, format: uuid }
+        businessVersion: { type: integer, minimum: 1 }
+      additionalProperties: false
+    NcrResponseRecordRef:
+      type: object
+      required: [recordType, recordId, businessVersion]
+      properties:
+        recordType: { type: string, const: ncr-response }
+        recordId: { type: string, format: uuid }
+        businessVersion: { type: integer, minimum: 1 }
+      additionalProperties: false
+    NcrDeadlineRevisionRef:
+      type: object
+      required: [recordType, recordId, businessVersion]
+      properties:
+        recordType: { type: string, const: ncr-deadline-revision }
+        recordId: { type: string, format: uuid }
+        businessVersion: { type: integer, minimum: 2 }
+      additionalProperties: false
+    ShopDrawingRejectionCandidatesEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/ShopDrawingRejectionCandidate' }
+          additionalProperties: false
+      additionalProperties: false
+    MilestoneDateVarianceSourcesEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/MilestoneDateVarianceSource' }
+          additionalProperties: false
+        meta:
+          type: object
+          required: [page, has_more, correlation_id, data_as_of]
+          properties:
+            page: { type: integer, minimum: 1 }
+            has_more: { type: boolean }
+            correlation_id: { type: string, format: uuid }
+            data_as_of: { type: string, format: date-time }
+          additionalProperties: false
+      additionalProperties: false
+    MilestoneDateVarianceSource:
+      type: object
+      required: [source_event_id, programme_ref, report_ref, activity_id, milestone_ref, planned_end, reported_actual_end, week_ending, correction_of_report_id, recorded_at, status]
+      properties:
+        source_event_id: { type: string, format: uuid }
+        programme_ref:
+          allOf:
+            - $ref: '#/components/schemas/PenaltyCandidateSourceRef'
+            - type: object
+              properties: { recordType: { const: contract-programme } }
+        report_ref:
+          allOf:
+            - $ref: '#/components/schemas/PenaltyCandidateSourceRef'
+            - type: object
+              properties: { recordType: { const: contract-weekly-progress-report } }
+        activity_id: { type: string, minLength: 1, maxLength: 120 }
+        milestone_ref: { type: string, minLength: 1, maxLength: 200 }
+        planned_end: { type: string, format: date }
+        reported_actual_end: { type: string, format: date }
+        week_ending: { type: string, format: date }
+        correction_of_report_id: { type: [string, 'null'], format: uuid }
+        recorded_at: { type: string, format: date-time }
+        status: { type: string, const: source-only-no-penalty-event }
+      additionalProperties: false
+    ShopDrawingRejectionCandidate:
+      type: object
+      required: [source_ref, drawing_ref, rejection_number, decision, reason, discipline, drawing_number, title, series_revision, decided_at, history, status, issued_penalty_rules_ref]
+      properties:
+        source_ref:
+          allOf:
+            - $ref: '#/components/schemas/PenaltyCandidateSourceRef'
+            - type: object
+              properties: { recordType: { const: site-contractor-drawing-review } }
+        drawing_ref:
+          allOf:
+            - $ref: '#/components/schemas/PenaltyCandidateSourceRef'
+            - type: object
+              properties: { recordType: { const: shop-drawing } }
+        rejection_number: { type: integer, minimum: 3 }
+        decision: { type: string, enum: [rejected, revise-and-resubmit] }
+        reason: { type: string, minLength: 1 }
+        discipline: { type: string, enum: [Architectural, Structural, Mechanical, Electrical, Plumbing] }
+        drawing_number: { type: string, minLength: 1 }
+        title: { type: string, minLength: 1 }
+        series_revision: { type: integer, minimum: 1 }
+        decided_at: { type: string, format: date-time }
+        history:
+          type: array
+          minItems: 3
+          items:
+            type: object
+            required: [source_ref, drawing_ref, rejection_number, decision, reason, decided_at]
+            properties:
+              source_ref:
+                allOf:
+                  - $ref: '#/components/schemas/PenaltyCandidateSourceRef'
+                  - type: object
+                    properties: { recordType: { const: site-contractor-drawing-review } }
+              drawing_ref:
+                allOf:
+                  - $ref: '#/components/schemas/PenaltyCandidateSourceRef'
+                  - type: object
+                    properties: { recordType: { const: shop-drawing } }
+              rejection_number: { type: integer, minimum: 1 }
+              decision: { type: string, enum: [rejected, revise-and-resubmit] }
+              reason: { type: string, minLength: 1 }
+              decided_at: { type: string, format: date-time }
+            additionalProperties: false
+        status: { type: string, const: source-only-no-penalty-event }
+        issued_penalty_rules_ref:
+          anyOf:
+            - type: object
+              required: [recordType, recordId, businessVersion, fileVersionId]
+              properties:
+                recordType: { type: string, const: penalty-rules }
+                recordId: { type: string, format: uuid }
+                businessVersion: { type: integer, minimum: 1 }
+                fileVersionId: { type: string, format: uuid }
+              additionalProperties: false
+            - type: 'null'
+      additionalProperties: false
+    PenaltyCandidateSourceRef:
+      type: object
+      required: [recordType, recordId, businessVersion]
+      properties:
+        recordType: { type: string, enum: [consultant-sla-breach, inspection-request, site-contractor-drawing-review, shop-drawing] }
+        recordId: { type: string, format: uuid }
+        businessVersion: { type: integer, minimum: 1 }
+      additionalProperties: false
+    SetProjectUiLocaleRequest:
+      type: object
+      required: [expected_settings_version, ui_locale]
+      properties:
+        expected_settings_version: { type: integer, minimum: 1 }
+        ui_locale: { type: [string, 'null'], enum: [en, ar, null] }
+      additionalProperties: false
+    CreateProjectRequest:
+      type: object
+      required: [label]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 160 }
+        ui_locale: { type: [string, 'null'], enum: [en, ar, null] }
+        timezone: { type: [string, 'null'], minLength: 1 }
+        currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$' }
+        country: { type: [string, 'null'], pattern: '^[A-Z]{2}$' }
+      additionalProperties: false
+    CreatedProjectEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [id, label, owner_company_id, creator_customer_user_id, status, record_version, business_revision, settings_version, settings]
+          properties:
+            id: { type: string, format: uuid }
+            label: { type: string, minLength: 1, maxLength: 160 }
+            owner_company_id: { type: string, format: uuid }
+            creator_customer_user_id: { type: integer, minimum: 1 }
+            status: { type: string, const: draft }
+            record_version: { type: integer, const: 1 }
+            business_revision: { type: integer, const: 1 }
+            settings_version: { type: integer, const: 1 }
+            settings:
+              type: object
+              required: [ui_locale, timezone, currency, country, source_refs]
+              properties:
+                ui_locale: { type: [string, 'null'], enum: [en, ar, null] }
+                timezone: { type: [string, 'null'] }
+                currency: { type: [string, 'null'] }
+                country: { type: [string, 'null'], pattern: '^[A-Z]{2}$' }
+                source_refs: { type: array, maxItems: 0 }
+              additionalProperties: false
+          additionalProperties: false
+        meta: { $ref: '#/components/schemas/RequestMetadata' }
+      additionalProperties: false
+    CreateProjectErrorEnvelope:
+      type: object
+      required: [error, meta]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string, enum: [FORBIDDEN, IDEMPOTENCY_CONFLICT, INVALID_REQUEST, INVALID_COUNTRY] }
+            message: { type: string }
+            retryable: { type: boolean, const: false }
+          additionalProperties: false
+        meta: { $ref: '#/components/schemas/RequestMetadata' }
+      additionalProperties: false
+    SetProjectUiLocaleEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [project_id, settings_version, ui_locale]
+          properties:
+            project_id: { type: string, format: uuid }
+            settings_version: { type: integer, minimum: 1 }
+            ui_locale: { type: [string, 'null'], enum: [en, ar, null] }
+          additionalProperties: false
+        meta: { $ref: '#/components/schemas/RequestMetadata' }
+    SetProjectRegionalSettingsRequest:
+      type: object
+      required: [expected_settings_version, timezone, currency, country]
+      properties:
+        expected_settings_version: { type: integer, minimum: 1 }
+        timezone:
+          allOf:
+            - $ref: '../schemas/project.schema.json#/$defs/Project/properties/settings/properties/timezone'
+          description: A supported IANA timezone identifier, or null to clear the setting.
+        currency:
+          allOf:
+            - $ref: '../schemas/project.schema.json#/$defs/Project/properties/settings/properties/currency'
+          description: An uppercase ISO 4217 currency code, or null to clear the setting.
+        country:
+          allOf:
+            - $ref: '../schemas/project.schema.json#/$defs/Project/properties/settings/properties/country'
+          description: A supported ISO 3166-1 alpha-2 country code, or null to clear the setting.
+      additionalProperties: false
+    SetProjectRegionalSettingsEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [project_id, settings_version, timezone, currency, country]
+          properties:
+            project_id: { type: string, format: uuid }
+            settings_version: { type: integer, minimum: 1 }
+            timezone: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/settings/properties/timezone' }
+            currency: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/settings/properties/currency' }
+            country: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/settings/properties/country' }
+          additionalProperties: false
+        meta: { $ref: '#/components/schemas/RequestMetadata' }
+      additionalProperties: false
+    PermittedProjectDetail:
+      type: object
+      required: [id, label, record_version, settings]
+      properties:
+        id: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/id' }
+        label: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/label' }
+        record_version: { $ref: '../schemas/project.schema.json#/$defs/Project/properties/recordVersion' }
+        settings: { $ref: '#/components/schemas/ProjectRegionalSettings' }
+      additionalProperties: false
     CurrentUserEnvelope:
       type: object
       required: [data, meta]
       properties:
         data: { $ref: '#/components/schemas/CurrentCustomerUser' }
+        meta: { $ref: '#/components/schemas/RequestMetadata' }
+      additionalProperties: false
+    CurrentAccountAccessGrant:
+      type: object
+      required: [grantId, roleId, permissionIds, scope, context, restrictions, effectiveFrom, effectiveUntil, recordVersion]
+      properties:
+        grantId: { type: string, format: uuid }
+        roleId: { type: string, minLength: 1 }
+        permissionIds: { type: array, minItems: 1, uniqueItems: true, items: { type: string, minLength: 1 } }
+        scope:
+          description: Exactly one supported scope tuple; unrelated scope IDs must be null.
+          oneOf:
+            - type: object
+              required: [kind, companyId, projectId, tenderId, contractId]
+              properties:
+                kind: { type: string, const: company }
+                companyId: { type: string, format: uuid }
+                projectId: { type: 'null' }
+                tenderId: { type: 'null' }
+                contractId: { type: 'null' }
+              additionalProperties: false
+            - type: object
+              required: [kind, companyId, projectId, tenderId, contractId]
+              properties:
+                kind: { type: string, const: project }
+                companyId: { type: 'null' }
+                projectId: { type: string, format: uuid }
+                tenderId: { type: 'null' }
+                contractId: { type: 'null' }
+              additionalProperties: false
+            - type: object
+              required: [kind, companyId, projectId, tenderId, contractId]
+              properties:
+                kind: { type: string, const: tender }
+                companyId: { type: 'null' }
+                projectId: { type: string, format: uuid }
+                tenderId: { type: string, format: uuid }
+                contractId: { type: 'null' }
+              additionalProperties: false
+            - type: object
+              required: [kind, companyId, projectId, tenderId, contractId]
+              properties:
+                kind: { type: string, const: contract }
+                companyId: { type: 'null' }
+                projectId: { type: string, format: uuid }
+                tenderId: { type: 'null' }
+                contractId: { type: string, format: uuid }
+              additionalProperties: false
+        context: { type: object }
+        restrictions: { type: object }
+        effectiveFrom: { type: string, format: date-time, description: Earlier than effectiveUntil. }
+        effectiveUntil: { type: string, format: date-time, description: Later than effectiveFrom. }
+        recordVersion: { type: integer, minimum: 1 }
+      additionalProperties: false
+    CurrentAccountAccessGrantsEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/CurrentAccountAccessGrant' }
+          additionalProperties: false
         meta: { $ref: '#/components/schemas/RequestMetadata' }
       additionalProperties: false
     PlatformTenderSetupAuthorityIssueRequest:
@@ -866,7 +1542,7 @@ components:
       type: object
       required: [data, meta]
       properties:
-        data: { $ref: '#/components/schemas/ProjectReadReference' }
+        data: { $ref: '#/components/schemas/PermittedProjectDetail' }
         meta: { $ref: '#/components/schemas/RequestMetadata' }
       additionalProperties: false
     PermittedProjectPage:

@@ -49,11 +49,14 @@ paths:
                         maxItems: 50
                         items:
                           type: object
-                          required: [id, category, title, targetPath, readAt, occurredAt]
+                          required: [id, category, title, systemNoticeCode, targetPath, readAt, occurredAt]
                           properties:
                             id: { type: string, format: uuid }
                             category: { type: string, enum: [assigned, returned, approved, overdue] }
                             title: { type: string, maxLength: 255 }
+                            systemNoticeCode:
+                              type: [string, 'null']
+                              enum: [grade-dispute-decision-recorded, grade-d-ncr-recorded, grade-d-ncr-response-submitted, grade-d-ncr-closed, grade-d-ncr-instructions-ready, manual-ncr-response-submitted, manual-ncr-response-reviewed, rfi-response-issued, meeting-action-completed, shop-drawing-first-rejection-warning, shop-drawing-second-rejection-warning, shop-drawing-third-rejection-escalation, site-inspection-sla-breach-recorded, null]
                             targetPath: { type: string, minLength: 1, maxLength: 2048 }
                             readAt: { type: [string, 'null'], format: date-time }
                             occurredAt: { type: string, format: date-time }
@@ -128,7 +131,17 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        '200': { description: Authenticated text/event-stream; ends when current scope is lost }
+        '200':
+          description: Authenticated, private text/event-stream snapshots; the bounded stream ends when current scope is lost.
+          headers:
+            Cache-Control:
+              schema: { type: string }
+            X-Accel-Buffering:
+              schema: { type: string }
+          content:
+            text/event-stream:
+              schema:
+                type: string
         '404': { description: Contract or scoped access unavailable }
   /site/contractor-drawings:
     post:
@@ -172,7 +185,7 @@ paths:
   /contracts/{contractId}/site/inspections/queue:
     get:
       operationId: listOpenSiteInspections
-      summary: List current Contract work inspections the signed-in Consultant Site Engineer can claim
+      summary: List current Contract inspections the signed-in Consultant Site Engineer can claim or reassign
       parameters:
         - $ref: '#/components/parameters/PathContractId'
       responses:
@@ -182,6 +195,66 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SiteInspectionQueue' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
+  /contracts/{contractId}/site/consultant-sla/breaches:
+    get:
+      operationId: listConsultantSiteSlaBreaches
+      summary: List cumulative Consultant SLA breach facts for the owning Contract company
+      description: Owner-administrator only under current exact-Contract contract.read authority. Returns immutable breach timestamps and an exactly linked later grade when present. It does not calculate or create any penalty or fee event.
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+      responses:
+        '200':
+          description: Cumulative immutable Consultant SLA breach history for this exact Contract.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsultantSiteSlaBreachHistory' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /contracts/{contractId}/site/commands:verify-outage:
+    post:
+      operationId: verifySiteSystemOutage
+      summary: Verify one Owner-evidenced system outage interval for the current Contract inspection clock
+      description: The server resolves the supplied FileVersion ID to its complete immutable Owner-scoped system-outage pin. Client actor, company, ownership, checksum, and storage claims are not accepted.
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifySiteSystemOutageCommand' }
+      responses:
+        '201': { $ref: '#/components/responses/CommandAccepted' }
+        '200': { $ref: '#/components/responses/CommandAccepted' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+  /contracts/{contractId}/site/outages/{outageId}/evidence:
+    post:
+      operationId: uploadSiteSystemOutageEvidence
+      summary: Upload one private original evidence FileVersion for a proposed Owner-verified system outage
+      description: The server derives the current Owner actor, project, company, Contract, evidence ownership and immutable storage pin. Only an Owner administrator with the exact Contract-scoped outage-verification grant on an Active/Available Contract may upload. The upload alone does not record an outage interval or change an inspection deadline; the existing verification command remains required.
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+        - $ref: '#/components/parameters/PathOutageId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/UploadSiteSystemOutageEvidence' }
+      responses:
+        '201': { $ref: '#/components/responses/SiteOutageEvidenceAccepted' }
+        '200': { $ref: '#/components/responses/SiteOutageEvidenceAccepted' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
   /contracts/{contractId}/site/my-inspection-requests:
     get:
       operationId: listMySiteInspectionRequests
@@ -196,11 +269,225 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SiteInspectionRequestHistory' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
+  /projects/{projectId}/site/inspection-coordination:
+    get:
+      operationId: listSiteInspectionCoordination
+      summary: Read exact-window cross-Contract overlaps for an authorized project RE
+      description: Requires a current project-scoped site.ir.coordinate grant for the execution-resident-engineer role and current Execution appointments on both exact Contracts in a pair. Only current open inspection requests with exact Contract versions and completed current handovers are considered. The projection includes identifiers, location grid, state and proposed dates only; it never includes activity, evidence, CVs, or private Contractor submission content.
+      parameters:
+        - $ref: '#/components/parameters/PathProjectId'
+      responses:
+        '200':
+          description: Current exact-window overlap pairs and immutable RE coordination decisions.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteInspectionCoordinationRead' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+    post:
+      operationId: recordSiteInspectionCoordination
+      summary: Append an RE sequence, joint-inspection, or release-condition instruction for one exact overlapping pair
+      description: Requires a current project-scoped site.ir.coordinate grant for the execution-resident-engineer role, current Execution appointments on both exact Contracts, and current overlap source versions. Instructions are addressed separately to each of the two awarded Contractor companies. This record does not assign, grade, release payment, or change inspection state.
+      parameters:
+        - $ref: '#/components/parameters/PathProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordSiteInspectionCoordinationCommand' }
+      responses:
+        '201': { $ref: '#/components/responses/CommandAccepted' }
+        '200': { $ref: '#/components/responses/CommandAccepted' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+  /projects/{projectId}/site/quality-dashboard:
+    get:
+      operationId: readProjectSiteQualityDashboard
+      summary: Read an Owner executive's project-scoped Site quality and Consultant SLA report
+      description: Requires current project.read authority held by the project's Owner CEO or Owner Project Manager and contract.read access to each included Site-active Contract under the same role. The inclusive date range is interpreted in the project's configured timezone (UTC when unset) and is limited to 367 dates. Only current active Contracts with a completed current handover and exact Contract-version inspection sources are included. Consultant SLA uses continuous-hour deadlines and verified outage adjustments; inspections without a configured due time are reported as unconfigured. Read-only alerts identify each Grade D result and a period overdue ratio strictly above 10%, with exact source refs. An Owner CEO or Owner Project Manager with project.settings.manage may configure exact severity labels and a count threshold for critical manual NCR alerts; the rule starts unset.
+      parameters:
+        - $ref: '#/components/parameters/PathProjectId'
+        - in: query
+          name: from
+          required: true
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Authorized project-scoped Site quality and Consultant SLA report.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required: [projectId, period, counts, consultantSla, openNcrsBySeverity, alertRule, alerts, inspections, openNcrs]
+                    properties:
+                      projectId: { type: string, format: uuid }
+                      period:
+                        type: object
+                        additionalProperties: false
+                        required: [from, to, timeZone]
+                        properties:
+                          from: { type: string, format: date }
+                          to: { type: string, format: date }
+                          timeZone: { type: string }
+                      counts:
+                        type: object
+                        additionalProperties: false
+                        required: [open, graded, gradeA, gradeB, gradeC, gradeD]
+                        properties:
+                          open: { type: integer, minimum: 0 }
+                          graded: { type: integer, minimum: 0 }
+                          gradeA: { type: integer, minimum: 0 }
+                          gradeB: { type: integer, minimum: 0 }
+                          gradeC: { type: integer, minimum: 0 }
+                          gradeD: { type: integer, minimum: 0 }
+                      consultantSla:
+                        type: object
+                        additionalProperties: false
+                        required: [configured, onTime, overdue, pending, unconfigured]
+                        properties:
+                          configured: { type: integer, minimum: 0 }
+                          onTime: { type: integer, minimum: 0 }
+                          overdue: { type: integer, minimum: 0 }
+                          pending: { type: integer, minimum: 0 }
+                          unconfigured: { type: integer, minimum: 0 }
+                      openNcrsBySeverity: { type: object, additionalProperties: { type: integer, minimum: 0 } }
+                      alertRule:
+                        type: object
+                        additionalProperties: false
+                        required: [businessVersion, criticalSeverityLabels, alertAboveCount, canManage]
+                        allOf:
+                          - oneOf:
+                              - properties:
+                                  criticalSeverityLabels: { type: 'null' }
+                                  alertAboveCount: { type: 'null' }
+                              - properties:
+                                  criticalSeverityLabels: { type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 32 } }
+                                  alertAboveCount: { type: integer, minimum: 0 }
+                        properties:
+                          businessVersion: { type: integer, minimum: 0 }
+                          criticalSeverityLabels: { type: [array, 'null'], minItems: 1, maxItems: 20, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 32 } }
+                          alertAboveCount: { type: [integer, 'null'], minimum: 0, maximum: 1000000 }
+                          canManage: { type: boolean }
+                      alerts:
+                        type: array
+                        items:
+                          oneOf:
+                            - type: object
+                              additionalProperties: false
+                              required: [code, sourceRefs]
+                              properties:
+                                code: { type: string, enum: [grade-d] }
+                                sourceRefs: { type: array, minItems: 1, items: { $ref: '#/components/schemas/SiteRef' } }
+                            - type: object
+                              additionalProperties: false
+                              required: [code, overdueCount, inspectionCount, thresholdPercent, sourceRefs]
+                              properties:
+                                code: { type: string, enum: [consultant-sla-overdue-ratio] }
+                                overdueCount: { type: integer, minimum: 1 }
+                                inspectionCount: { type: integer, minimum: 1 }
+                                thresholdPercent: { type: integer, const: 10 }
+                                sourceRefs: { type: array, minItems: 1, items: { $ref: '#/components/schemas/SiteRef' } }
+                            - type: object
+                              additionalProperties: false
+                              required: [code, openCount, alertAboveCount, sourceRefs]
+                              properties:
+                                code: { type: string, enum: [critical-ncr-count] }
+                                openCount: { type: integer, minimum: 1 }
+                                alertAboveCount: { type: integer, minimum: 0 }
+                                sourceRefs: { type: array, minItems: 1, items: { $ref: '#/components/schemas/SiteRef' } }
+                      inspections:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [ref, contractId, contractorCompanyId, state, grade, gradeDecisionRef, submittedAt, deadlineAt, respondedAt, slaOutcome]
+                          properties:
+                            ref: { $ref: '#/components/schemas/SiteRef' }
+                            contractId: { type: string, format: uuid }
+                            contractorCompanyId: { type: string, format: uuid }
+                            state: { type: string, enum: [open, graded, submitted, claimed, accepted, correction-required, rejected] }
+                            grade: { type: [string, 'null'], enum: [A, B, C, D, null] }
+                            gradeDecisionRef: { oneOf: [{ $ref: '#/components/schemas/SiteRef' }, { type: 'null' }] }
+                            submittedAt: { type: string, format: date-time }
+                            deadlineAt: { type: [string, 'null'], format: date-time }
+                            respondedAt: { type: [string, 'null'], format: date-time }
+                            slaOutcome: { type: string, enum: [on-time, overdue, pending, unconfigured] }
+                      openNcrs:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [ref, contractId, severity, source, linkedInspectionId, issuedAt]
+                          properties:
+                            ref: { $ref: '#/components/schemas/SiteRef' }
+                            contractId: { type: string, format: uuid }
+                            severity: { type: [string, 'null'], maxLength: 64 }
+                            source: { type: string, enum: [manual, grade-d] }
+                            linkedInspectionId: { type: [string, 'null'], format: uuid }
+                            issuedAt: { type: string, format: date-time }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /projects/{projectId}/site/quality-alert-rules:
+    post:
+      operationId: configureProjectSiteQualityAlertRule
+      summary: Configure or clear the Project critical-NCR severity labels and threshold
+      description: Requires a current project.settings.manage grant held by an Owner role. Both exact severity labels and the count threshold must be set together or both null; the initial state is null and disables this alert. The rule history is immutable and the command is idempotent, audited, and emits an outbox event without changing any NCR or payment state.
+      parameters:
+        - $ref: '#/components/parameters/PathProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [command_id, expected_business_version, critical_severity_labels, alert_above_count]
+              allOf:
+                - oneOf:
+                    - properties:
+                        critical_severity_labels: { type: 'null' }
+                        alert_above_count: { type: 'null' }
+                    - properties:
+                        critical_severity_labels: { type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 32 } }
+                        alert_above_count: { type: integer, minimum: 0, maximum: 1000000 }
+              properties:
+                command_id: { type: string, pattern: '^[A-Za-z0-9._:-]{3,128}$', minLength: 3, maxLength: 128 }
+                expected_business_version: { type: integer, minimum: 0, maximum: 4294967294 }
+                critical_severity_labels: { type: [array, 'null'], minItems: 1, maxItems: 20, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 32 } }
+                alert_above_count: { type: [integer, 'null'], minimum: 0, maximum: 1000000 }
+      responses:
+        '201':
+          description: A new immutable Project alert-rule version was recorded.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectSiteQualityAlertRuleCommandResult' }
+        '200':
+          description: The original result for an identical idempotent command was returned.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectSiteQualityAlertRuleCommandResult' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
   /contracts/{contractId}/site/inspections/{inspectionId}/evidence/{fileVersionId}:
     get:
       operationId: downloadSiteInspectionEvidence
-      summary: Download one exact original inspection-request evidence version for a current scoped reader
-      description: The server checks the active Contract, completed current handover, the same scoped inspection-read access used by the detail projection, exact evidence membership and original FileVersion ownership. The stream is private, no-store and audited at start and completion; storage metadata is never returned.
+      summary: Download one exact inspection or Grade C/D decision evidence version for a current scoped reader
+      description: The server checks the active Contract, completed current handover, and the same scoped inspection-read access used by the detail projection. The exact FileVersion must either belong to the original inspection request or be pinned by that IR's immutable Grade C/D decision and projected by the scoped read; its original owner, business version, project, Contract, and company are revalidated. The stream is private, no-store and audited at start and completion; storage metadata is never returned.
       parameters:
         - $ref: '#/components/parameters/PathContractId'
         - $ref: '#/components/parameters/PathInspectionId'
@@ -209,6 +496,7 @@ paths:
         '200':
           description: Exact private inspection evidence attachment.
           headers:
+            Content-Length: { schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
             Cache-Control: { schema: { type: string, example: 'private, no-store, max-age=0' } }
             X-Content-Type-Options: { schema: { type: string, enum: [nosniff] } }
           content:
@@ -235,6 +523,7 @@ paths:
         '200':
           description: Exact private Grade C correction evidence attachment.
           headers:
+            Content-Length: { schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
             Cache-Control: { schema: { type: string, example: 'private, no-store, max-age=0' } }
             X-Content-Type-Options: { schema: { type: string, enum: [nosniff] } }
           content:
@@ -272,13 +561,83 @@ paths:
     get:
       operationId: listSiteContractorDrawingHistory
       summary: List immutable negative Contractor drawing decisions visible to the current awarded Contractor
-      description: The server derives the current awarded Contractor, active Contract and completed current handover, then filters immutable rejected and revise-and-resubmit decisions by the existing drawing-submit discipline scope. Consumed review parents remain visible. The response contains no mutation, appeal, correction, signature, legal, payment, or penalty behavior.
+      description: The server derives the current awarded Contractor, active Contract and completed current handover, then filters immutable rejected and revise-and-resubmit decisions by the existing drawing-submit discipline scope. Consumed review parents remain visible with their exact source FileVersion and any submitted dispute reference/status/time. This read route is read-only; challenge submission is a separate scoped command.
       parameters:
         - $ref: '#/components/parameters/PathContractId'
       responses:
         '200':
           description: Current scoped immutable negative drawing decision history, including consumed parents.
           content: { application/json: { schema: { $ref: '#/components/schemas/SiteContractorDrawingHistory' } } }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+  /contracts/{contractId}/site/contractor-drawing-reviews/{reviewId}/disputes:
+    post:
+      operationId: submitSiteContractorDrawingDispute
+      summary: Submit one immutable Contractor dispute against an exact rejected or returned shop-drawing review
+      description: Current awarded Contractor Site Engineer or Manager authority is rechecked with the exact Contract, handover, review, and same-series private evidence versions. No adjudication deadline, payment, penalty, or automatic approval is inferred.
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+        - name: reviewId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, evidenceFileVersionIds]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 10000 }
+                evidenceFileVersionIds: { type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+              additionalProperties: false
+      responses:
+        '201':
+          description: Immutable dispute receipt; no decision is implied
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteContractorDrawingDisputeReceiptEnvelope' } } }
+        '200':
+          description: Exact idempotent replay of the immutable receipt
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteContractorDrawingDisputeReceiptEnvelope' } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
+  /contracts/{contractId}/site/contractor-drawing-reviews/{reviewId}/evidence/{fileVersionId}/content:
+    get:
+      operationId: downloadSiteContractorDrawingEvidence
+      summary: Stream the exact submitted drawing version to its current awarded Contractor
+      description: Requires current Contractor Site drawing-submit authority, exact negative review membership, active Contract/Site handover, and matching FileVersion owner. Response is private, no-store, binary, and never exposes a storage locator.
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+        - name: reviewId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: fileVersionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Exact private drawing file bytes
+          headers:
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /contracts/{contractId}/site/contractor-drawing-escalations:
+    get:
+      operationId: listSiteContractorDrawingEscalations
+      summary: List third-and-later negative shop-drawing decisions visible to the current appointed Consultant reviewer or scoped Owner
+      description: Returns only exact current-Contract review history for series with at least three negative decisions. No dispute, adjudication, penalty, payment, or mutation action is exposed.
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+      responses:
+        '200':
+          description: Current scoped third-and-later negative decisions with the full negative decision history for each drawing series.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SiteContractorDrawingEscalations' } } }
         '404': { $ref: '#/components/responses/SafeNotFound' }
   /contracts/{contractId}/site/contractor-drawings/{drawingId}/evidence:
     post:
@@ -307,14 +666,54 @@ paths:
   /contracts/{contractId}/site/contractor-drawings/review-queue:
     get:
       operationId: listSiteContractorDrawingReviewQueue
-      summary: List submitted Contractor drawings visible to the current appointed Consultant reviewer
+      summary: List submitted Contractor drawings and disputes visible to the current appointed Consultant reviewer
+      description: Rechecks the current execution appointment, exact Contract/discipline grant, current negative review, and awarded Contractor for each read-only submitted-dispute item. Dispute reason and source references are returned without evidence IDs or adjudication outcomes.
       parameters:
         - $ref: '#/components/parameters/PathContractId'
       responses:
         '200':
-          description: Current scoped submitted-drawing projections.
+          description: Current scoped submitted-drawing and read-only dispute projections.
           content: { application/json: { schema: { $ref: '#/components/schemas/SiteContractorDrawingReviewQueue' } } }
         '404': { $ref: '#/components/responses/SafeNotFound' }
+  /contracts/{contractId}/site/contractor-drawing-disputes/{disputeId}/evidence/{fileVersionId}/content:
+    get:
+      operationId: downloadSiteContractorDrawingDisputeEvidence
+      summary: Stream one exact private file pinned to a submitted drawing dispute for a current Consultant reviewer
+      description: Rechecks current Consultant appointment and site.drawing.review authority for the negative review state and discipline. The requested FileVersion must be pinned to this exact submitted dispute, belong to the same immutable drawing series and awarded Contractor, and remain under the current Contract revision. Bytes are streamed privately with no-store headers and audited on start and successful completion.
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+        - name: disputeId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: fileVersionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Exact private original bytes with no-store and nosniff headers.
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /contracts/{contractId}/site/contractor-drawings/{drawingId}/source/{fileVersionId}/content:
+    get:
+      operationId: downloadSiteContractorDrawingSubmissionSource
+      summary: Stream the exact submitted shop-drawing source for a current appointed Consultant reviewer
+      description: The route rechecks that the drawing remains in the current Consultant review queue, the FileVersion is the exact source pinned to that submitted drawing and belongs to the awarded Contractor, and the actor retains current scoped review authority and appointment. The response is private, no-store, and records exact delivery completion.
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+        - $ref: '#/components/parameters/PathDrawingId'
+        - name: fileVersionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Exact private original bytes with no-store and nosniff headers.
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /contracts/{contractId}/site/contractor-drawings/{drawingId}:
     get:
       operationId: readScopedSiteContractorDrawing
@@ -424,6 +823,10 @@ paths:
       responses:
         '200':
           description: Exact immutable RFI evidence with private no-store headers and an append-only Site download audit.
+          headers:
+            Content-Length: { schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
@@ -548,7 +951,44 @@ paths:
               schema: { $ref: '#/components/schemas/SiteInspectionClaimResult' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
-        '409': { $ref: '#/components/responses/VersionConflict' }
+        '409':
+          description: Exact source conflict or a disputed predecessor without a recorded dependent-inspection release.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /contracts/{contractId}/site/inspections/{inspectionId}/commands:reassign:
+    post:
+      operationId: reassignSiteInspection
+      summary: Reassign a claimed inspection to another eligible engineer in the current execution appointment
+      description: Requires the current Resident Engineer `site.ir.claim` grant, exact inspection record version, and active execution appointment. The target must be a distinct eligible Site Engineer in the same Consultant company. Reassignment preserves the original submitted time, Contract SLA deadline, and any breach identity; after the adjusted due time and before a breach is recorded, the replacement receives a fresh four-hour response window from reassignment time.
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+        - $ref: '#/components/parameters/PathInspectionId'
+        - $ref: '#/components/parameters/ClaimIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteInspectionReassignmentCommand' }
+      responses:
+        '201':
+          description: Assignment transfer committed with immutable history, audit, and outbox event.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteInspectionReassignmentResult' }
+        '200':
+          description: Idempotent replay of the committed assignment transfer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteInspectionReassignmentResult' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409':
+          description: Exact source conflict or a disputed predecessor without a recorded dependent-inspection release.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/ValidationError' }
   /site/inspection-requests/{inspectionRequestId}:
     get:
       operationId: getScopedInspectionRequest
@@ -597,6 +1037,51 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SiteGradeDisputeReceiptHistory' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
+  /site/grade-disputes/{gradeDisputeId}/history:
+    get:
+      operationId: readSiteGradeDisputeHistory
+      summary: Read the append-only dispute, escalation, final decision and release history for a currently authorized party
+      parameters:
+        - name: gradeDisputeId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/ContractId'
+      responses:
+        '200':
+          description: Exact scoped timeline with original grade and all prior decisions, visible only under a current matching grant.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteGradeDisputeHistory' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+  /site/grade-disputes/{gradeDisputeId}/commands:{action}:
+    post:
+      operationId: recordSiteGradeDisputeAction
+      summary: Append a scoped RE decision, Contractor escalation, Owner CEO final decision, or exact dependent-inspection release
+      description: Every action pins the exact dispute and source version and commits its immutable Site row, audit, outbox and any in-app RE notice together. RE uphold permits explicit Contractor escalation; Owner finalization requires and references that exact escalation. Release requires a final decision and one exact dependent IR version. Original grade rows never change. An overturned result is a new operative dispute-decision record and does not create accepted quantity or payment eligibility.
+      parameters:
+        - name: gradeDisputeId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: action
+          in: path
+          required: true
+          schema: { enum: [review, escalate, decide, release] }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteGradeDisputeActionCommand' }
+      responses:
+        '201': { $ref: '#/components/responses/CommandAccepted' }
+        '200': { $ref: '#/components/responses/CommandAccepted' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
   /site/inspection-requests:
     post:
       operationId: submitInspectionRequest
@@ -723,7 +1208,11 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
-        '409': { $ref: '#/components/responses/VersionConflict' }
+        '409':
+          description: Exact source conflict or a disputed predecessor without a recorded dependent-inspection release.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /site/inspection-requests/{inspectionRequestId}/inspection-photos:
     post:
       operationId: uploadClaimedInspectionPhoto
@@ -746,12 +1235,16 @@ paths:
         '200': { $ref: '#/components/responses/CommandAccepted' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
-        '409': { $ref: '#/components/responses/VersionConflict' }
+        '409':
+          description: Upload conflict or a disputed predecessor without a recorded dependent-inspection release.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /site/inspection-requests/{inspectionRequestId}/commands:resubmit-correction:
     post:
       operationId: resubmitGradeCCorrection
       summary: Resubmit corrected work only against the existing Grade C correction follow-up
-      description: The server resolves current Contractor authority, Contract sources and immutable FileVersion pins. It never edits the predecessor IR or Grade C decision and creates no quantity, NCR, SLA or reinspection decision.
+      description: The server resolves current Contractor authority, Contract sources and immutable FileVersion pins. A follow-up to a disputed predecessor remains unavailable until its exact dependent IR version receives a separately recorded authorized release. It never edits the predecessor IR or Grade C decision and creates no quantity, NCR, SLA or reinspection decision.
       parameters:
         - $ref: '#/components/parameters/InspectionRequestId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -773,7 +1266,11 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
-        '409': { $ref: '#/components/responses/VersionConflict' }
+        '409':
+          description: Exact source conflict or the disputed predecessor lacks a recorded authorized release for this dependent inspection.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /site/inspection-requests/{inspectionRequestId}/commands:dispute-grade:
     post:
       operationId: submitSiteGradeDispute
@@ -806,6 +1303,7 @@ paths:
     post:
       operationId: uploadGradeCCorrectionEvidence
       summary: Upload one Contractor correction-evidence file bound server-side to the next Grade C follow-up version
+      description: Upload is unavailable when the follow-up belongs to a disputed predecessor until an authorized release is recorded against that exact dependent inspection version.
       parameters:
         - $ref: '#/components/parameters/InspectionRequestId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -824,7 +1322,11 @@ paths:
         '200': { $ref: '#/components/responses/CommandAccepted' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
-        '409': { $ref: '#/components/responses/VersionConflict' }
+        '409':
+          description: Upload conflict or the disputed predecessor lacks a recorded authorized release for this dependent inspection.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /site/ncrs/{ncrId}/closure:
     post:
       operationId: closeNcrExplicitly
@@ -987,6 +1489,28 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }
+  /contracts/{contractId}/site/ncrs/{ncrId}/commands:change-deadline:
+    post:
+      operationId: changeManualSiteNcrDeadline
+      summary: Append an authorised NCR corrective-deadline revision without rewriting the original deadline or recording a penalty
+      description: Requires a current contract-scoped site.ncr.deadline.change grant held by an Owner administrator, CEO, Project Manager, or appointed Resident Engineer. The explicit grant is not seeded by default. Every revision preserves its prior deadline, reason, actor and time. Penalty calculation remains unavailable until an active signed Contract rule exists.
+      parameters:
+        - $ref: '#/components/parameters/PathContractId'
+        - $ref: '#/components/parameters/NcrId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ManualSiteNcrDeadlineChangeCommand' }
+      responses:
+        '201': { $ref: '#/components/responses/SiteNcrDeadlineChangeAccepted' }
+        '200': { $ref: '#/components/responses/SiteNcrDeadlineChangeAccepted' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/SafeNotFound' }
+        '409': { $ref: '#/components/responses/VersionConflict' }
   /contracts/{contractId}/site/ncrs/{ncrId}/evidence/{kind}/{evidenceId}:
     get:
       operationId: downloadSiteNcrEvidence
@@ -1007,6 +1531,7 @@ paths:
         '200':
           description: Exact private evidence stream; delivery is audited and not cached
           headers:
+            Content-Length: { schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
             Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
             X-Content-Type-Options: { schema: { type: string, const: nosniff } }
           content:
@@ -1168,6 +1693,10 @@ paths:
       responses:
         '200':
           description: Exact immutable meeting-action evidence with private no-store headers and Site download audit.
+          headers:
+            Content-Length: { schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
@@ -1226,7 +1755,7 @@ paths:
   /contracts/{contractId}/site/daily-reports:
     get:
       operationId: listScopedDailyProgressReports
-      summary: List issued daily-report metadata for a current Owner or appointed Execution Consultant in one Contract scope
+      summary: List issued daily-report metadata for the current Owner, appointed Execution Consultant, or awarded Contractor company in one Contract scope
       parameters:
         - $ref: '#/components/parameters/PathContractId'
       responses:
@@ -1239,7 +1768,7 @@ paths:
   /site/daily-reports/{dailyReportId}:
     get:
       operationId: getScopedDailyProgressReport
-      summary: Read one daily-report version only for a current Owner or appointed Execution Consultant grant
+      summary: Read one report version for its awarded Contractor company (issued reports only), current Owner, or appointed Execution Consultant grant
       parameters:
         - name: dailyReportId
           in: path
@@ -1314,6 +1843,7 @@ paths:
           description: Exact private photo stream after current contract, grant, report membership and file ownership checks; delivery is audited and not cached
           headers:
             Content-Disposition: { schema: { type: string } }
+            Content-Length: { schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
             Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
             X-Content-Type-Options: { schema: { type: string, const: nosniff } }
           content:
@@ -1341,6 +1871,7 @@ paths:
         '200':
           description: Exact private evidence stream after current contract, handover, scoped-grant and response-ownership checks; delivery is audited and not cached
           headers:
+            Content-Length: { schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
             Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
             X-Content-Type-Options: { schema: { type: string, const: nosniff } }
           content:
@@ -1447,7 +1978,12 @@ paths:
         - { $ref: '#/components/parameters/PathContractId' }
         - { name: changeId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: "Exact private CV FileVersion; delivery is audited." }
+        '200':
+          description: "Exact private CV FileVersion; delivery is audited."
+          headers:
+            Content-Length: { schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '503': { description: The private evidence store is unavailable. }
         '409': { $ref: '#/components/responses/VersionConflict' }
@@ -1501,6 +2037,12 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    PathOutageId:
+      name: outageId
+      in: path
+      required: true
+      description: Client-generated proposed system-outage record identity; evidence ownership is still resolved and persisted by the server.
+      schema: { type: string, format: uuid }
     PathRfiId:
       name: rfiId
       in: path
@@ -1526,6 +2068,11 @@ components:
       in: query
       required: true
       schema: { type: string, format: uuid }
+    PathProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     ContractId:
       name: contract_id
       in: query
@@ -1547,6 +2094,41 @@ components:
       required: true
       schema: { type: string, pattern: '^"1"$' }
   schemas:
+    ProjectSiteQualityAlertRuleCommandResult:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [project_id, settings, command_id, replayed]
+          properties:
+            project_id: { type: string, format: uuid }
+            settings:
+              type: object
+              additionalProperties: false
+              required: [businessVersion, criticalSeverityLabels, alertAboveCount]
+              allOf:
+                - oneOf:
+                    - properties:
+                        criticalSeverityLabels: { type: 'null' }
+                        alertAboveCount: { type: 'null' }
+                    - properties:
+                        criticalSeverityLabels: { type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 32 } }
+                        alertAboveCount: { type: integer, minimum: 0, maximum: 1000000 }
+              properties:
+                businessVersion: { type: integer, minimum: 1 }
+                criticalSeverityLabels: { type: [array, 'null'], minItems: 1, maxItems: 20, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 32 } }
+                alertAboveCount: { type: [integer, 'null'], minimum: 0, maximum: 1000000 }
+            command_id: { type: string, pattern: '^[A-Za-z0-9._:-]{3,128}$', minLength: 3, maxLength: 128 }
+            replayed: { type: boolean }
+        meta:
+          type: object
+          additionalProperties: false
+          required: [correlation_id]
+          properties:
+            correlation_id: { type: string, format: uuid }
     SiteTeamChangeRequest:
       type: object
       required: [contract_id, member_id, team_version, name, role, cv_file_version_id, cv_version, change_type, replaces_member_id, reason]
@@ -1658,7 +2240,72 @@ components:
       additionalProperties: false
     SiteContractorDrawingHistoryItem:
       type: object
-      required: [drawingRef, reviewRef, decision, reason, discipline, drawingNumber, title, seriesRevision, decidedAt]
+      required: [drawingRef, evidenceFileVersionId, reviewRef, disputeRef, disputeStatus, disputeSubmittedAt, decision, reason, discipline, drawingNumber, title, seriesRevision, rejectionNumber, warningIssued, decidedAt]
+      properties:
+        drawingRef:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: shop-drawing } }
+        reviewRef:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: site-contractor-drawing-review }, businessVersion: { const: 1 } }
+        disputeRef:
+          oneOf:
+            - type: 'null'
+            - allOf:
+                - $ref: '#/components/schemas/SiteRef'
+                - type: object
+                  properties: { recordType: { const: site-contractor-drawing-dispute }, businessVersion: { const: 1 } }
+        disputeStatus: { type: [string, 'null'], enum: [submitted, null] }
+        disputeSubmittedAt: { type: [string, 'null'], format: date-time }
+        evidenceFileVersionId: { type: string, format: uuid, description: Exact private source file version; usable only as dispute evidence under the same current Contractor scope. }
+        decision: { enum: [rejected, revise-and-resubmit] }
+        reason: { type: string, minLength: 1, maxLength: 10000 }
+        discipline: { enum: [Architectural, Structural, Mechanical, Electrical, Plumbing] }
+        drawingNumber: { type: string, minLength: 1, maxLength: 128 }
+        title: { type: string, minLength: 1, maxLength: 255 }
+        seriesRevision: { type: integer, minimum: 1 }
+        rejectionNumber: { type: integer, minimum: 1 }
+        warningIssued: { type: boolean }
+        decidedAt: { type: string, format: date-time }
+      additionalProperties: false
+    SiteContractorDrawingDisputeReceiptEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [result_id, event_id, outcome, status, submitted_at, record_ref, drawing_ref, review_ref]
+          properties:
+            result_id: { type: string, format: uuid }
+            event_id: { type: string, format: uuid }
+            outcome: { enum: [committed, historical-result] }
+            status: { const: submitted }
+            submitted_at: { type: string, format: date-time }
+            record_ref: { $ref: '#/components/schemas/SiteRef' }
+            drawing_ref: { $ref: '#/components/schemas/SiteRef' }
+            review_ref: { $ref: '#/components/schemas/SiteRef' }
+          additionalProperties: false
+      additionalProperties: false
+    SiteContractorDrawingEscalations:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/SiteContractorDrawingEscalationItem' }
+          additionalProperties: false
+      additionalProperties: false
+    SiteContractorDrawingEscalationItem:
+      type: object
+      required: [drawingRef, reviewRef, decision, reason, discipline, drawingNumber, title, seriesRevision, rejectionNumber, warningIssued, decidedAt, history]
       properties:
         drawingRef:
           allOf:
@@ -1676,7 +2323,13 @@ components:
         drawingNumber: { type: string, minLength: 1, maxLength: 128 }
         title: { type: string, minLength: 1, maxLength: 255 }
         seriesRevision: { type: integer, minimum: 1 }
+        rejectionNumber: { type: integer, minimum: 3 }
+        warningIssued: { const: false }
         decidedAt: { type: string, format: date-time }
+        history:
+          type: array
+          minItems: 3
+          items: { $ref: '#/components/schemas/SiteContractorDrawingHistoryItem' }
       additionalProperties: false
     SiteContractorDrawingRead:
       type: object
@@ -1684,12 +2337,14 @@ components:
       properties:
         data:
           type: object
-          required: [ref, discipline, drawingNumber, title, designRevisionRef]
+          required: [ref, discipline, drawingNumber, title, sourceFileVersionId, submittedAt, designRevisionRef]
           properties:
             ref: { $ref: '#/components/schemas/SiteRef' }
             discipline: { type: string }
             drawingNumber: { type: string }
             title: { type: string }
+            sourceFileVersionId: { type: string, format: uuid }
+            submittedAt: { type: string, format: date-time }
             designRevisionRef: { $ref: '#/components/schemas/SiteRef' }
           additionalProperties: false
       additionalProperties: false
@@ -1699,10 +2354,39 @@ components:
       properties:
         data:
           type: object
-          required: [items]
+          required: [items, submittedDisputes]
           properties:
             items: { type: array, items: { $ref: '#/components/schemas/SiteContractorDrawingRead/properties/data' } }
+            submittedDisputes: { type: array, items: { $ref: '#/components/schemas/SiteContractorDrawingDisputeReviewItem' } }
           additionalProperties: false
+      additionalProperties: false
+    SiteContractorDrawingDisputeReviewItem:
+      type: object
+      required: [disputeRef, drawingRef, reviewRef, decision, discipline, drawingNumber, title, reason, evidenceFileVersionIds, status, submittedAt]
+      properties:
+        disputeRef:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: site-contractor-drawing-dispute }, businessVersion: { const: 1 } }
+        drawingRef:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: shop-drawing } }
+        reviewRef:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: site-contractor-drawing-review }, businessVersion: { const: 1 } }
+        decision: { enum: [rejected, revise-and-resubmit] }
+        discipline: { enum: [Architectural, Structural, Mechanical, Electrical, Plumbing] }
+        drawingNumber: { type: string, minLength: 1, maxLength: 128 }
+        title: { type: string, minLength: 1, maxLength: 255 }
+        reason: { type: string, minLength: 1, maxLength: 10000 }
+        evidenceFileVersionIds: { type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+        status: { const: submitted }
+        submittedAt: { type: string, format: date-time }
       additionalProperties: false
     UploadSiteContractorDrawingEvidence:
       type: object
@@ -1712,6 +2396,12 @@ components:
         designRevisionId: { type: string, format: uuid }
         designRevisionBusinessVersion: { type: integer, minimum: 1 }
         discipline: { enum: [Architectural, Structural, Mechanical, Electrical, Plumbing] }
+      additionalProperties: false
+    UploadSiteSystemOutageEvidence:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, format: binary, description: Private original outage evidence bytes; the server owns all scope and storage metadata. Maximum upload is 20 MiB. }
       additionalProperties: false
     SiteRfiSubmissionOptions:
       type: object
@@ -2156,10 +2846,11 @@ components:
               type: array
               items:
                 type: object
-                required: [id, state, work_item, location_grid, activity, inspection_type, submitted_at, record_version]
+                required: [id, inspection_number, state, work_item, location_grid, activity, inspection_type, submitted_at, due_at, original_due_at, adjusted_due_at, inspection_window_start_date, inspection_window_end_date, record_version, current_assignee, assignable_accounts, response_window_started_at, response_window_ends_at]
                 properties:
                   id: { type: string, format: uuid }
-                  state: { const: open }
+                  inspection_number: { type: [integer, 'null'], minimum: 1, description: Server-issued sequential number scoped to the exact Contract; null only for legacy rows. }
+                  state: { enum: [open, claimed] }
                   work_item:
                     type: object
                     required: [id, code, description, discipline]
@@ -2176,7 +2867,31 @@ components:
                   inspection_type: { enum: [standard, complex] }
                   submitted_at: { type: string, format: date-time }
                   due_at: { type: [string, 'null'], format: date-time }
+                  original_due_at: { type: [string, 'null'], format: date-time }
+                  adjusted_due_at: { type: [string, 'null'], format: date-time }
+                  inspection_window_start_date: { type: [string, 'null'], format: date }
+                  inspection_window_end_date: { type: [string, 'null'], format: date }
+                  response_window_started_at: { type: [string, 'null'], format: date-time, description: 'Start of the current four-continuous-hour Consultant review window, bounded below by the outage-adjusted inspection due time and reset on an eligible reassignment before breach.' }
+                  response_window_ends_at: { type: [string, 'null'], format: date-time, description: 'End of the current four-continuous-hour Consultant review window; informational only, with breach creation performed by the server-side deadline scanner.' }
                   record_version: { type: integer, minimum: 1 }
+                  current_assignee:
+                    oneOf:
+                      - type: 'null'
+                      - type: object
+                        required: [id, label]
+                        properties:
+                          id: { type: string, format: uuid }
+                          label: { type: string }
+                        additionalProperties: false
+                  assignable_accounts:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, label]
+                      properties:
+                        id: { type: string, format: uuid }
+                        label: { type: string }
+                      additionalProperties: false
                 additionalProperties: false
           additionalProperties: false
         meta:
@@ -2187,6 +2902,52 @@ components:
             data_as_of: { type: string, format: date-time }
           additionalProperties: false
       additionalProperties: false
+    ConsultantSiteSlaBreachHistory:
+      type: object
+      additionalProperties: false
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [breach_ref, inspection_ref, inspection_number, inspection_state, responsible_company_id, responsible_customer_account_id, submitted_at, original_due_at, adjusted_due_at, escalation_due_at, recorded_at, grade_outcome]
+                properties:
+                  breach_ref: { $ref: '#/components/schemas/SiteRef' }
+                  inspection_ref: { $ref: '#/components/schemas/SiteRef' }
+                  inspection_number: { type: [integer, 'null'], minimum: 1 }
+                  inspection_state: { type: string }
+                  responsible_company_id: { type: string, format: uuid }
+                  responsible_customer_account_id: { type: [string, 'null'], format: uuid }
+                  submitted_at: { type: string, format: date-time }
+                  original_due_at: { type: string, format: date-time }
+                  adjusted_due_at: { type: string, format: date-time }
+                  escalation_due_at: { type: string, format: date-time }
+                  recorded_at: { type: string, format: date-time }
+                  grade_outcome:
+                    oneOf:
+                      - type: 'null'
+                      - type: object
+                        additionalProperties: false
+                        required: [grade, graded_at]
+                        properties:
+                          grade: { type: string, enum: [A, B, C, D] }
+                          graded_at: { type: string, format: date-time }
+        meta:
+          type: object
+          additionalProperties: false
+          required: [page, has_more, correlation_id, data_as_of]
+          properties:
+            page: { type: integer, minimum: 1 }
+            has_more: { type: boolean }
+            correlation_id: { type: string, format: uuid }
+            data_as_of: { type: string, format: date-time }
+      required: [data, meta]
     SiteInspectionClaimResult:
       type: object
       required: [data, meta]
@@ -2201,6 +2962,44 @@ components:
             consultant_company_id: { type: string, format: uuid }
             claimed_at: { type: string, format: date-time }
             record_version: { type: integer, minimum: 1 }
+          additionalProperties: false
+        meta:
+          type: object
+          required: [data_as_of]
+          properties: { data_as_of: { type: string, format: date-time } }
+          additionalProperties: false
+      additionalProperties: false
+    SiteInspectionReassignmentCommand:
+      type: object
+      required: [targetAccountId, recordVersion]
+      properties:
+        targetAccountId: { type: string, format: uuid }
+        recordVersion: { type: integer, minimum: 1 }
+      additionalProperties: false
+    SiteInspectionReassignmentResult:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [outcome, inspectionRef, assignmentRef, assignedTo, assignedAt]
+          properties:
+            outcome: { enum: [committed, historical-result] }
+            inspectionRef: { $ref: '#/components/schemas/SiteRef' }
+            assignmentRef:
+              allOf:
+                - $ref: '#/components/schemas/SiteRef'
+                - type: object
+                  properties:
+                    recordType: { const: inspection-assignment }
+            assignedTo:
+              type: object
+              required: [accountId, label]
+              properties:
+                accountId: { type: string, format: uuid }
+                label: { type: string }
+              additionalProperties: false
+            assignedAt: { type: string, format: date-time }
           additionalProperties: false
         meta:
           type: object
@@ -2243,9 +3042,10 @@ components:
       additionalProperties: false
     InspectionCorrectionHistoryEntry:
       type: object
-      required: [ref, predecessorRef, state, gradeCDecision, gradeABOutcome, gradeDDecision]
+      required: [ref, inspectionNumber, predecessorRef, state, gradeCDecision, gradeABOutcome, gradeDDecision]
       properties:
         ref: { $ref: '#/components/schemas/SiteRef' }
+        inspectionNumber: { type: [integer, 'null'], minimum: 1, description: Server-issued sequential number scoped to the exact Contract; null only for legacy rows. }
         predecessorRef: { oneOf: [{ $ref: '#/components/schemas/SiteRef' }, { type: 'null' }] }
         state: { enum: [submitted, claimed, accepted, correction-required, rejected] }
         gradeCDecision:
@@ -2300,18 +3100,31 @@ components:
       properties:
         data:
           type: object
-          required: [ref, scope, workItemId, locationGrid, activity, inspectionType, discipline, state, submittedAt, dueAt, drawingRef, evidenceFileVersionIds, correctionHistory]
+          required: [ref, inspectionNumber, scope, workItemId, locationGrid, inspectionWindow, activity, inspectionType, discipline, state, submittedAt, dueAt, drawingRef, evidenceFileVersionIds, correctionHistory]
           properties:
             ref: { $ref: '#/components/schemas/SiteRef' }
+            inspectionNumber: { type: [integer, 'null'], minimum: 1, description: Server-issued sequential number scoped to the exact Contract; null only for legacy rows. }
             scope: { $ref: '#/components/schemas/Scope' }
             workItemId: { type: string, format: uuid }
             locationGrid: { type: string }
+            inspectionWindow:
+              oneOf:
+                - type: object
+                  required: [startDate, endDate]
+                  properties:
+                    startDate: { type: string, format: date }
+                    endDate: { type: string, format: date, description: Inclusive proposed end date; must be on or after startDate. }
+                  additionalProperties: false
+                - type: 'null'
+              description: Optional immutable Contractor-proposed inclusive date range. This is not a confirmed appointment or SLA deadline.
             activity: { type: string }
             inspectionType: { enum: [standard, complex] }
             discipline: { type: string }
             state: { enum: [submitted, claimed, accepted, correction-required, rejected] }
             submittedAt: { type: string, format: date-time }
             dueAt: { type: [string, 'null'], format: date-time }
+            originalDueAt: { type: [string, 'null'], format: date-time }
+            adjustedDueAt: { type: [string, 'null'], format: date-time }
             drawingRef: { $ref: '#/components/schemas/SiteRef' }
             linkedNcrRef:
               allOf:
@@ -2325,6 +3138,18 @@ components:
                   properties: { recordType: { const: site-rfi-answer } }
             evidenceFileVersionIds: { type: array, items: { type: string, format: uuid } }
             correctionHistory: { type: array, minItems: 1, items: { $ref: '#/components/schemas/InspectionCorrectionHistoryEntry' }, description: Ordered exact predecessor chain ending at the requested inspection. }
+            coordinationInstructions:
+              type: array
+              description: Contractor-private instructions addressed only to the awarded company for this request. Other Contractors' references and instructions are not returned.
+              items:
+                type: object
+                required: [decisionType, instruction, sequencePosition, recordedAt]
+                properties:
+                  decisionType: { enum: [sequence, joint-inspection, release-condition] }
+                  instruction: { type: string }
+                  sequencePosition: { type: [integer, 'null'], minimum: 1 }
+                  recordedAt: { type: string, format: date-time }
+                additionalProperties: false
             claim:
               type: object
               required: [claimedAt, recordVersion]
@@ -2364,7 +3189,7 @@ components:
               additionalProperties: false
             ncr:
               type: object
-              required: [ref, reason, issuedAt, photoFileVersionIds, responseRef, responseEvidenceFileVersionIds, nextResponseBusinessVersion, canRespond, canReview, canClose, state, redoInspectionRef, acceptedQuantityRef, latestDecision]
+              required: [ref, reason, issuedAt, photoFileVersionIds, responseRef, responseEvidenceFileVersionIds, responseHistory, decisionHistory, nextResponseBusinessVersion, canRespond, canReview, canClose, state, redoInspectionRef, acceptedQuantityRef, latestDecision]
               properties:
                 ref: { $ref: '#/components/schemas/SiteRef' }
                 reason: { type: string }
@@ -2372,6 +3197,33 @@ components:
                 photoFileVersionIds: { type: array, items: { type: string, format: uuid } }
                 responseRef: { oneOf: [{ $ref: '#/components/schemas/SiteRef' }, { type: 'null' }] }
                 responseEvidenceFileVersionIds: { type: array, items: { type: string, format: uuid } }
+                responseHistory:
+                  type: array
+                  items:
+                    type: object
+                    required: [ref, actionTaken, completedAt, submittedAt, evidenceFileVersionIds]
+                    properties:
+                      ref: { $ref: '#/components/schemas/SiteRef' }
+                      actionTaken: { type: string, minLength: 1 }
+                      completedAt: { type: string, format: date-time }
+                      submittedAt: { type: string, format: date-time }
+                      evidenceFileVersionIds: { type: array, minItems: 1, uniqueItems: true, items: { type: string, format: uuid } }
+                    additionalProperties: false
+                decisionHistory:
+                  type: array
+                  items:
+                    type: object
+                    required: [ref, responseRef, decision, reason, furtherInstructions, decidedAt, evidenceFileVersionIds, redoInspectionRef]
+                    properties:
+                      ref: { $ref: '#/components/schemas/SiteRef' }
+                      responseRef: { $ref: '#/components/schemas/SiteRef' }
+                      decision: { enum: [further-instructions, closed] }
+                      reason: { type: string, minLength: 1 }
+                      furtherInstructions: { type: [string, 'null'] }
+                      decidedAt: { type: string, format: date-time }
+                      evidenceFileVersionIds: { type: array, items: { type: string, format: uuid } }
+                      redoInspectionRef: { oneOf: [{ $ref: '#/components/schemas/SiteRef' }, { type: 'null' }] }
+                    additionalProperties: false
                 nextResponseBusinessVersion: { type: [integer, 'null'], minimum: 1 }
                 canRespond: { type: boolean }
                 canReview: { type: boolean }
@@ -2411,7 +3263,7 @@ components:
       properties:
         data:
           type: object
-          required: [ref, scope, discipline, state, decision, evidenceFileVersionIds]
+          required: [ref, scope, disputeRef, allowedActions, dependentInspections, discipline, state, decision, evidenceFileVersionIds]
           properties:
             ref:
               allOf:
@@ -2419,6 +3271,34 @@ components:
                 - type: object
                   properties: { recordType: { const: inspection-request } }
             scope: { $ref: '#/components/schemas/Scope' }
+            disputeRef:
+              oneOf:
+                - $ref: '#/components/schemas/SiteRef'
+                - type: 'null'
+            allowedActions:
+              type: object
+              required: [submit, review, escalate, decide, release]
+              properties:
+                submit: { type: boolean }
+                review: { type: boolean }
+                escalate: { type: boolean }
+                decide: { type: boolean }
+                release: { type: boolean }
+              additionalProperties: false
+            dependentInspections:
+              type: array
+              maxItems: 50
+              items:
+                type: object
+                required: [ref, state]
+                properties:
+                  ref:
+                    allOf:
+                      - $ref: '#/components/schemas/SiteRef'
+                      - type: object
+                        properties: { recordType: { const: inspection-request } }
+                  state: { enum: [submitted, claimed, accepted, correction-required, rejected] }
+                additionalProperties: false
             discipline: { type: string }
             state: { enum: [correction-required, rejected] }
             decision:
@@ -2483,6 +3363,73 @@ components:
           properties:
             projection_version: { const: 1 }
             data_as_of: { type: string, format: date-time }
+    SiteGradeDisputeActionCommand:
+      type: object
+      required: [target, sourceRef, reason, evidenceFileVersionIds]
+      properties:
+        target:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: grade-dispute } }
+        sourceRef: { $ref: '#/components/schemas/SiteRef' }
+        outcome: { enum: [upheld, overturned] }
+        reason: { type: string, minLength: 1, maxLength: 10000 }
+        evidenceFileVersionIds:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items: { type: string, format: uuid }
+        dependentInspectionRef:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: inspection-request } }
+      additionalProperties: false
+      description: For review/decide, outcome and at least one evidence pin are required. For release, dependentInspectionRef is required. sourceRef is the original inspection-grade for review, the exact RE decision for escalation, the exact Contractor escalation for finalization, or the exact final decision for release. Evidence IDs must be selected from the original immutable dispute evidence pins; escalation and release may omit additional evidence.
+    SiteGradeDisputeHistory:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [disputeRef, inspectionRef, originalGrade, originalDecisionRef, operativeDecisionRef, items]
+          properties:
+            disputeRef: { $ref: '#/components/schemas/SiteRef' }
+            inspectionRef: { $ref: '#/components/schemas/SiteRef' }
+            originalGrade: { enum: [C, D] }
+            originalDecisionRef: { $ref: '#/components/schemas/SiteRef' }
+            operativeDecisionRef:
+              description: Exact current operative source. An overturned final decision points to its immutable dispute action; otherwise this is the original Grade C/D decision.
+              $ref: '#/components/schemas/SiteRef'
+            items:
+              type: array
+              items:
+                type: object
+                required: [ref, action, sequence, isFinal, sourceRef, reason, evidenceRefs, actorCustomerAccountId, actorCompanyId, recordedAt]
+                properties:
+                  ref: { $ref: '#/components/schemas/SiteRef' }
+                  action: { enum: [decision, escalate, release] }
+                  sequence: { type: integer, minimum: 1 }
+                  decisionLevel: { type: [string, 'null'], enum: [re, owner, null] }
+                  outcome: { type: [string, 'null'], enum: [upheld, overturned, null] }
+                  isFinal: { type: boolean }
+                  priorActionRef: { oneOf: [{ $ref: '#/components/schemas/SiteRef' }, { type: 'null' }] }
+                  sourceRef: { $ref: '#/components/schemas/SiteRef' }
+                  dependentInspectionRef: { oneOf: [{ $ref: '#/components/schemas/SiteRef' }, { type: 'null' }] }
+                  reason: { type: string }
+                  evidenceRefs: { type: array, items: { type: object } }
+                  actorCustomerAccountId: { type: string, format: uuid }
+                  actorCompanyId: { type: string, format: uuid }
+                  recordedAt: { type: string, format: date-time }
+                additionalProperties: false
+          additionalProperties: false
+        meta:
+          type: object
+          required: [data_as_of]
+          properties: { data_as_of: { type: string, format: date-time } }
+          additionalProperties: false
+      additionalProperties: false
     SiteInspectionRequestHistory:
       type: object
       required: [data, meta]
@@ -2493,7 +3440,11 @@ components:
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/InspectionRequestRead/properties/data' }
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/InspectionRequestRead/properties/data'
+                  - type: object
+                    required: [coordinationInstructions]
           additionalProperties: false
         meta:
           type: object
@@ -2503,6 +3454,113 @@ components:
             data_as_of: { type: string, format: date-time }
           additionalProperties: false
       additionalProperties: false
+    SiteInspectionCoordinationRead:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [overlaps, decisions]
+          properties:
+            overlaps:
+              type: array
+              items:
+                type: object
+                required: [locationGrid, inspections]
+                properties:
+                  locationGrid: { type: string }
+                  inspections:
+                    type: array
+                    minItems: 2
+                    maxItems: 2
+                    items: { $ref: '#/components/schemas/SiteInspectionCoordinationItem' }
+                additionalProperties: false
+            decisions:
+              type: array
+              items: { $ref: '#/components/schemas/SiteInspectionCoordinationDecision' }
+          additionalProperties: false
+        meta:
+          type: object
+          required: [correlation_id, data_as_of]
+          properties:
+            correlation_id: { type: string, format: uuid }
+            data_as_of: { type: string, format: date-time }
+          additionalProperties: false
+      additionalProperties: false
+    SiteInspectionCoordinationItem:
+      type: object
+      required: [inspectionRef, contractId, contractBusinessVersion, contractorCompanyId, state, locationGrid, inspectionWindow, submittedAt]
+      properties:
+        inspectionRef: { $ref: '#/components/schemas/SiteRef' }
+        contractId: { type: string, format: uuid }
+        contractBusinessVersion: { type: integer, minimum: 1 }
+        contractorCompanyId: { type: string, format: uuid }
+        state: { enum: [submitted, claimed] }
+        locationGrid: { type: string }
+        inspectionWindow:
+          type: object
+          required: [startDate, endDate]
+          properties:
+            startDate: { type: string, format: date }
+            endDate: { type: string, format: date }
+          additionalProperties: false
+        submittedAt: { type: string, format: date-time }
+      additionalProperties: false
+    SiteInspectionCoordinationDecision:
+      type: object
+      required: [ref, decisionType, reason, inspectionRefs, contractorInstructions, coordinatorAccountId, recordedAt]
+      properties:
+        ref: { $ref: '#/components/schemas/SiteRef' }
+        decisionType: { enum: [sequence, joint-inspection, release-condition] }
+        reason: { type: string }
+        inspectionRefs: { type: array, minItems: 2, maxItems: 2, items: { $ref: '#/components/schemas/SiteInspectionCoordinationItem' } }
+        contractorInstructions:
+          type: object
+          minProperties: 2
+          maxProperties: 2
+          propertyNames: { pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' }
+          additionalProperties: { type: string, minLength: 1, maxLength: 2000 }
+        coordinatorAccountId: { type: string, format: uuid }
+        recordedAt: { type: string, format: date-time }
+      additionalProperties: false
+    RecordSiteInspectionCoordinationCommand:
+      type: object
+      required: [commandId, decisionType, reason, inspectionRefs, contractorInstructions]
+      properties:
+        commandId: { type: string, format: uuid }
+        decisionType: { enum: [sequence, joint-inspection, release-condition] }
+        reason: { type: string, minLength: 1, maxLength: 4000 }
+        inspectionRefs:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: object
+            required: [recordId, businessVersion]
+            properties:
+              recordId: { type: string, format: uuid }
+              businessVersion: { type: integer, minimum: 1 }
+            additionalProperties: false
+        contractorInstructions:
+          type: object
+          minProperties: 2
+          maxProperties: 2
+          propertyNames: { pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' }
+          additionalProperties: { type: string, minLength: 1, maxLength: 2000 }
+      additionalProperties: false
+    VerifySiteSystemOutageCommand:
+      type: object
+      additionalProperties: false
+      required: [target, startAt, endAt, evidenceFileVersionId]
+      properties:
+        target:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: system-outage }, businessVersion: { const: 1 } }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        evidenceFileVersionId: { type: string, format: uuid, description: 'Controlled Evidence FileVersion identifier; exact Owner scope, ownership and immutable pin are resolved server-side.' }
     SubmitInspectionRequestCommand:
       type: object
       required: [target, contractId, evidenceFileVersionIds, workItemRef, locationGrid, activity, discipline, inspectionType, drawingRef]
@@ -2515,6 +3573,14 @@ components:
         activity: { type: string, minLength: 1, maxLength: 255 }
         discipline: { enum: [Architectural, Structural, Mechanical, Electrical, Plumbing] }
         inspectionType: { enum: [standard, complex] }
+        inspectionWindow:
+          type: object
+          required: [startDate, endDate]
+          properties:
+            startDate: { type: string, format: date }
+            endDate: { type: string, format: date, description: Inclusive proposed end date; must be on or after startDate. }
+          additionalProperties: false
+          description: Optional Contractor-proposed inclusive calendar-date range for coordination; not an appointment or SLA deadline.
         drawingRef: { $ref: '#/components/schemas/SiteRef' }
         ncrRef:
           allOf:
@@ -3060,6 +4126,23 @@ components:
           description: Required with at least one private exact-version reference when decision is closed. Optional with further-instructions.
           items: { type: string, format: uuid }
       additionalProperties: false
+    ManualSiteNcrDeadlineChangeCommand:
+      type: object
+      required: [target, revisionRef, deadlineAt, reason]
+      properties:
+        target:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: ncr } }
+        revisionRef:
+          allOf:
+            - $ref: '#/components/schemas/SiteRef'
+            - type: object
+              properties: { recordType: { const: ncr-deadline-revision }, businessVersion: { type: integer, minimum: 2 } }
+        deadlineAt: { type: string, format: date-time }
+        reason: { type: string, minLength: 1, maxLength: 10000 }
+      additionalProperties: false
     GradeDSiteNcrReviewCommand:
       type: object
       required: [target, contractId, responseRef, decisionRef, decision, reason, furtherInstructions]
@@ -3118,7 +4201,7 @@ components:
               type: array
               items:
                 type: object
-                required: [ref, contractId, discipline, location, description, correctiveAction, severity, state, origin, responsibleCompanyId, issuedByAccountId, issuedAt, ageHours, deadlineAt, evidenceCount, evidence, latestResponseRef]
+                required: [ref, contractId, discipline, location, description, correctiveAction, severity, state, origin, responsibleCompanyId, issuedByAccountId, issuedAt, ageHours, originalDeadlineAt, deadlineAt, deadlineRevisions, canChangeDeadline, evidenceCount, evidence, latestResponseRef]
                 properties:
                   ref: { $ref: '#/components/schemas/SiteRef' }
                   contractId: { type: string, format: uuid }
@@ -3133,7 +4216,27 @@ components:
                   issuedByAccountId: { type: string, format: uuid }
                   issuedAt: { type: string, format: date-time }
                   ageHours: { type: integer, minimum: 0 }
+                  originalDeadlineAt: { type: string, format: date-time }
                   deadlineAt: { type: string, format: date-time }
+                  deadlineRevisions:
+                    type: array
+                    items:
+                      type: object
+                      required: [ref, previousDeadlineAt, revisedDeadlineAt, reason, authorityRole, decidedByAccountId, decidedAt]
+                      properties:
+                        ref:
+                          allOf:
+                            - $ref: '#/components/schemas/SiteRef'
+                            - type: object
+                              properties: { recordType: { const: ncr-deadline-revision } }
+                        previousDeadlineAt: { type: string, format: date-time }
+                        revisedDeadlineAt: { type: string, format: date-time }
+                        reason: { type: string, minLength: 1 }
+                        authorityRole: { type: string, enum: [owner-administrator, owner-ceo, owner-project-manager, execution-resident-engineer] }
+                        decidedByAccountId: { type: string, format: uuid }
+                        decidedAt: { type: string, format: date-time }
+                      additionalProperties: false
+                  canChangeDeadline: { type: boolean, description: True only when the current actor has the dedicated scoped permission for this open NCR. }
                   evidenceCount: { type: integer, minimum: 1 }
                   evidence:
                     type: array
@@ -3174,6 +4277,26 @@ components:
             furtherInstructions: { type: [string, 'null'] }
           additionalProperties: false
       additionalProperties: false
+    SiteNcrDeadlineChangeResult:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [outcome, recordRef, deadlineRevisionRef, previousDeadlineAt, revisedDeadlineAt, penaltyEffect]
+          properties:
+            outcome: { type: string, enum: [committed, historical-result] }
+            recordRef: { $ref: '#/components/schemas/SiteRef' }
+            deadlineRevisionRef:
+              allOf:
+                - $ref: '#/components/schemas/SiteRef'
+                - type: object
+                  properties: { recordType: { const: ncr-deadline-revision } }
+            previousDeadlineAt: { type: string, format: date-time }
+            revisedDeadlineAt: { type: string, format: date-time }
+            penaltyEffect: { const: unavailable-until-active-contract-rule }
+          additionalProperties: false
+      additionalProperties: false
     SiteNcrEvidenceResult:
       type: object
       required: [data]
@@ -3207,6 +4330,7 @@ components:
             outcome: { enum: [committed, historical-result] }
             warnings: { type: array, uniqueItems: true, items: { type: string } }
             record_ref: { $ref: '#/components/schemas/SiteRef' }
+            inspection_number: { type: integer, minimum: 1, description: Server-issued sequential number scoped to the exact Contract. }
             operative_decision_ref: { $ref: '#/components/schemas/SiteRef' }
             accepted_quantity_ref: { $ref: '#/components/schemas/SiteRef' }
             linked_ncr_ref: { $ref: '#/components/schemas/SiteRef' }
@@ -3216,6 +4340,7 @@ components:
                 - type: object
                   properties: { recordType: { const: site-rfi-answer } }
             correction_ir_ref: { $ref: '#/components/schemas/SiteRef' }
+            correction_ir_number: { type: integer, minimum: 1, description: Server-issued sequential number for the newly created Grade C correction IR. }
           additionalProperties: false
       additionalProperties: false
     GradeOutcomeResult:
@@ -3335,8 +4460,14 @@ components:
     SiteNcrReviewAccepted:
       description: Consultant decision recorded. A manual NCR decision never publishes payable quantity.
       content: { application/json: { schema: { $ref: '#/components/schemas/SiteNcrActionResult' } } }
+    SiteNcrDeadlineChangeAccepted:
+      description: Append-only deadline decision recorded. The original deadline remains in history; no penalty or payment effect is created.
+      content: { application/json: { schema: { $ref: '#/components/schemas/SiteNcrDeadlineChangeResult' } } }
     SiteNcrEvidenceAccepted:
       description: Private file uploaded as a current exact-version Site NCR attachment.
+      content: { application/json: { schema: { $ref: '#/components/schemas/SiteNcrEvidenceResult' } } }
+    SiteOutageEvidenceAccepted:
+      description: Private original FileVersion receipt; it does not by itself record a verified outage interval.
       content: { application/json: { schema: { $ref: '#/components/schemas/SiteNcrEvidenceResult' } } }
     SiteMeetingActionEvidenceAccepted:
       description: Private FileVersion uploaded for an assigned open action under current Contract scope.
@@ -3378,6 +4509,15 @@ components:
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     VersionConflict:
       description: Expected exact version or retry fingerprint conflicts; no duplicate mutation/event.
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    SourceUnavailable:
+      description: Required project quality settings are malformed or their immutable command, audit, and outbox sources cannot be reconciled.
+      headers:
+        Cache-Control:
+          schema: { type: string, const: 'private, no-store' }
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    ServiceUnavailable:
+      description: Required private Site source or evidence service is unavailable.
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   securitySchemes:
     currentScopedSession:

@@ -88,3 +88,10 @@ deployment, vault-memory or journal change was made during verification.
 
 The verified contract slice is ready for Seaf review. PL-01 remains In
 progress until Seaf accepts the bounded result.
+## PL-02 scoped grant issuance transport checkpoint — 2026-11-10
+
+- Added the active authenticated issue route backed by the existing exact role/scope delegation service; actor identity is rechecked inside the transaction.
+- Added a nullable server-owned permission allowlist on Owner grant delegations. New issuance fails closed for legacy/unconfigured delegations and rejects requested permissions outside the exact allowlist.
+- Added OpenAPI, v1 aggregate reference, route inventory, and API regression sources for valid issuance, strict scope/field handling, allowlist denial, and transaction-time account remapping.
+- No tests, migrations, static checks, or contract validators were run. PL-02 and the larger access-delegation task remain open for coordinated bulk verification and independent review.
+

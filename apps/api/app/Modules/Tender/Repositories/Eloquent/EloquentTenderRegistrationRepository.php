@@ -26,7 +26,8 @@ final readonly class EloquentTenderRegistrationRepository implements TenderRegis
                 'package.record_version', 'package.issued_at', 'projects.label as project_label',
                 'configuration.initial_deadline', 'configuration.resubmission_deadline',
                 'configuration.bid_deadline', 'configuration.required_evidence_kinds',
-                'configuration.required_evidence_formats', 'registration.id as registration_id',
+                'configuration.required_evidence_formats', 'configuration.required_evidence_expiry',
+                'registration.id as registration_id',
             ])
             ->map(static fn (object $row): array => (array) $row)
             ->all();
@@ -57,6 +58,18 @@ final readonly class EloquentTenderRegistrationRepository implements TenderRegis
         return $row === null ? null : (array) $row;
     }
 
+    public function registrationEventForUpdate(string $registrationId, string $eventId): ?array
+    {
+        $row = DB::table('outbox_messages')
+            ->where('event_id', $eventId)
+            ->where('aggregate_type', 'tender.registration')
+            ->where('aggregate_id', $registrationId)
+            ->lockForUpdate()
+            ->first();
+
+        return $row === null ? null : (array) $row;
+    }
+
     public function registrationUploadContext(string $tenderId, string $registrationId): ?array
     {
         $row = DB::table('tender_registrations as registration')
@@ -76,6 +89,7 @@ final readonly class EloquentTenderRegistrationRepository implements TenderRegis
                 'package.business_version as package_business_version',
                 'configuration.required_evidence_kinds',
                 'configuration.required_evidence_formats',
+                'configuration.required_evidence_expiry',
             ]);
 
         return $row === null ? null : (array) $row;

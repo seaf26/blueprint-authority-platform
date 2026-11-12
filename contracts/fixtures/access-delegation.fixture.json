@@ -1315,7 +1315,23 @@
       "status": "active"
     }
   },
-  "apiCases": [
+  "apiCases": [],
+  "committedReceipts": [],
+  "actorEntitlements": [
+    {
+      "accountId": "account-inviter",
+      "status": "current"
+    }
+  ],
+  "organisationNominations": [
+    {
+      "accountId": "account-owner-member",
+      "companyId": "company-owner",
+      "roleId": "owner-ceo",
+      "status": "verified"
+    }
+  ],
+  "proposedApiCases": [
     {
       "id": "HTTP-INVITE-CREATE",
       "operationId": "createOrdinaryCompanyInvitation",
@@ -1538,21 +1554,6 @@
           }
         }
       }
-    }
-  ],
-  "committedReceipts": [],
-  "actorEntitlements": [
-    {
-      "accountId": "account-inviter",
-      "status": "current"
-    }
-  ],
-  "organisationNominations": [
-    {
-      "accountId": "account-owner-member",
-      "companyId": "company-owner",
-      "roleId": "owner-ceo",
-      "status": "verified"
     }
   ]
 }

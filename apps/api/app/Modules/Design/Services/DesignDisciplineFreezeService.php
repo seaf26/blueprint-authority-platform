@@ -2,12 +2,14 @@
 
 namespace App\Modules\Design\Services;
 
+use Closure;
 use App\Models\User;
 use App\Modules\Design\Repositories\Contracts\DesignDisciplineFreezeRepository;
 use App\Modules\Foundation\Authorization\ActionAuthorizationRequest;
 use App\Modules\Foundation\Authorization\ActionScope;
 use App\Modules\Foundation\Authorization\CurrentActionExecutionGuard;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
+use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use Illuminate\Database\QueryException;
@@ -60,17 +62,22 @@ final readonly class DesignDisciplineFreezeService
             function () use (&$result, $user, $actor, $project, $projectId, $discipline, $input, $fingerprint, $role): void {
                 try {
                     $result = DB::transaction(function () use ($user, $actor, $project, $projectId, $discipline, $input, $fingerprint, $role): array {
-                        $prior = $this->freezes->command($input['command_id']);
-                        if ($prior !== null) {
-                            return $this->commandResult($prior, $actor->id, $fingerprint);
-                        }
                         $package = $this->freezes->packageForUpdate($projectId, $discipline);
                         $currentActor = $this->authority->customerAccountFor($user);
-                        if ($package === null || $currentActor === null || $currentActor->id !== $actor->id) {
+                        if ($package === null || $currentActor === null || $currentActor->id !== $actor->id
+                            || $currentActor->company_id !== $actor->company_id) {
                             return ['status' => 'inaccessible', 'record' => null];
                         }
                         if ($package['id'] !== $input['target_record_id']) {
                             return ['status' => 'target-mismatch', 'record' => null];
+                        }
+                        if ($this->freezeRole($user, $projectId, $discipline, $actor->company_id === $project->ownerCompanyId) !== $role) {
+                            return ['status' => 'denied', 'record' => null];
+                        }
+
+                        $prior = $this->freezes->command($input['command_id']);
+                        if ($prior !== null) {
+                            return $this->commandResult($prior, $actor->id, $fingerprint);
                         }
                         $currentRole = $this->freezeRole($user, $projectId, $discipline, $actor->company_id === $project->ownerCompanyId);
                         if ($currentRole !== $role) {
@@ -104,7 +111,14 @@ final readonly class DesignDisciplineFreezeService
                         ];
                     });
                 } catch (QueryException $exception) {
-                    $result = $this->recoverCommandReceiptCollision($exception, $input['command_id'], $actor->id, $fingerprint);
+                    $result = $this->recoverCommandReceiptCollision(
+                        $exception,
+                        $input['command_id'],
+                        $actor->id,
+                        $fingerprint,
+                        fn (): bool => $this->currentActorMatches($user, $actor)
+                            && $this->freezeRole($user, $projectId, $discipline, $actor->company_id === $project->ownerCompanyId) === $role,
+                    );
                 }
             },
         );
@@ -149,13 +163,10 @@ final readonly class DesignDisciplineFreezeService
             function () use (&$result, $user, $actor, $project, $projectId, $discipline, $input, $fingerprint, $role): void {
                 try {
                     $result = DB::transaction(function () use ($user, $actor, $project, $projectId, $discipline, $input, $fingerprint, $role): array {
-                        $prior = $this->freezes->command($input['command_id']);
-                        if ($prior !== null) {
-                            return $this->commandResult($prior, $actor->id, $fingerprint);
-                        }
                         $package = $this->freezes->packageForUpdate($projectId, $discipline);
                         $currentActor = $this->authority->customerAccountFor($user);
-                        if ($package === null || $currentActor === null || $currentActor->id !== $actor->id) {
+                        if ($package === null || $currentActor === null || $currentActor->id !== $actor->id
+                            || $currentActor->company_id !== $actor->company_id) {
                             return ['status' => 'inaccessible', 'record' => null];
                         }
                         if ($package['id'] !== $input['target_record_id']) {
@@ -163,6 +174,11 @@ final readonly class DesignDisciplineFreezeService
                         }
                         if ($this->unfreezeRole($user, $projectId, $discipline, $actor->company_id === $project->ownerCompanyId) !== $role) {
                             return ['status' => 'denied', 'record' => null];
+                        }
+
+                        $prior = $this->freezes->command($input['command_id']);
+                        if ($prior !== null) {
+                            return $this->commandResult($prior, $actor->id, $fingerprint);
                         }
                         if ((int) $package['record_version'] !== $input['expected_record_version']
                             || (int) $package['business_revision'] !== $input['target_business_version']) {
@@ -198,7 +214,14 @@ final readonly class DesignDisciplineFreezeService
                         ];
                     });
                 } catch (QueryException $exception) {
-                    $result = $this->recoverCommandReceiptCollision($exception, $input['command_id'], $actor->id, $fingerprint);
+                    $result = $this->recoverCommandReceiptCollision(
+                        $exception,
+                        $input['command_id'],
+                        $actor->id,
+                        $fingerprint,
+                        fn (): bool => $this->currentActorMatches($user, $actor)
+                            && $this->unfreezeRole($user, $projectId, $discipline, $actor->company_id === $project->ownerCompanyId) === $role,
+                    );
                 }
             },
         );
@@ -210,7 +233,7 @@ final readonly class DesignDisciplineFreezeService
         return $result ?? ['status' => 'denied', 'record' => null];
     }
 
-    /** @return array{ready:bool,missing:list<string>,freezeRefs:list<array<string,mixed>>,packages:list<array<string,mixed>>,freezeAllowedDisciplines:list<string>,unfreezeAllowedDisciplines:list<string>}|null */
+    /** @return array{ready:bool,missing:list<string>,blockers:list<array{discipline:string,reasons:list<array<string,mixed>>}>,freezeRefs:list<array<string,mixed>>,packages:list<array<string,mixed>>,freezeAllowedDisciplines:list<string>,unfreezeAllowedDisciplines:list<string>}|null */
     public function tenderReadiness(User $user, string $projectId): ?array
     {
         if (! $this->workspaceAccess->currentUserCanReadAllDisciplines($user, $projectId)) {
@@ -279,6 +302,13 @@ final readonly class DesignDisciplineFreezeService
         ) === self::OWNER_CEO ? self::OWNER_CEO : null;
     }
 
+    private function currentActorMatches(User $user, CustomerAccount $expected): bool
+    {
+        $current = $this->authority->customerAccountFor($user);
+
+        return $current !== null && $current->id === $expected->id && $current->company_id === $expected->company_id;
+    }
+
     /** @param array{fingerprint:string,actor_id:string,result:array<string,mixed>} $command
      * @return array{status:string,record:array<string,mixed>|null}
      */
@@ -290,10 +320,20 @@ final readonly class DesignDisciplineFreezeService
     }
 
     /** @return array{status:string,record:array<string,mixed>|null} */
-    private function recoverCommandReceiptCollision(QueryException $exception, string $commandId, string $actorId, string $fingerprint): array
+    private function recoverCommandReceiptCollision(
+        QueryException $exception,
+        string $commandId,
+        string $actorId,
+        string $fingerprint,
+        Closure $currentPolicyAllows,
+    ): array
     {
         if (! in_array((string) $exception->getCode(), ['23000', '23505'], true)) {
             throw $exception;
+        }
+
+        if (! $currentPolicyAllows()) {
+            return ['status' => 'denied', 'record' => null];
         }
 
         $command = $this->freezes->command($commandId);

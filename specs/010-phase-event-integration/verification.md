@@ -146,3 +146,58 @@ defaulted.
 
 - Contracts CI test command completed: `383` tests, `381` passed, `2` failed in PL-01 coverage inventory assertions. The authoritative coverage command reports 15 current EV-TENDER/EV-CONTRACTS/EV-SITE pin and locator mismatches; the accepted pins remain unchanged.
 - The Contracts phase and Payments/closeout validators are now registered and pass through `validate-phase-integration.mjs`. This does not clear the separate accepted-evidence review gate or prove runtime implementation.
+
+## P-01 penalty-rules provenance boundary checkpoint — 2026-11-09
+
+- **Task:** P-01 provenance-only slice; this is not P-01 completion. **Revision:**
+  `5470a1d` on the shared dirty worktree. **Owned files:** the phase-integration
+  fixture/schema/validator regression, the new Penalties read-only DTO/resolver,
+  and Tender's published provenance DTO/interface.
+- The integration schema now admits only a versioned `penalty-rules` record mapped
+  to the exact `tender.package` business version and immutable issued evidence
+  (`fileVersionId`, `fileId`, `objectVersionId`, SHA-256, scope, and owning
+  business version). Mapping and supplied-record objects reject extra fields, so
+  formulas, rates, thresholds, money, approvals, and payment state are absent by
+  construction. Missing or malformed source facts resolve as `unavailable`.
+- `ResolvePenaltyRulesProvenance` is read-only and fail-closed. It accepts only
+  a Tender package identifier, derives the Penalties rule record and business
+  version from exactly one immutable Penalties-owned provenance-source row, and
+  returns it only when every Tender FileVersion/ownership pin matches Tender's
+  published DTO. No rule is activated and no module table is written by this
+  resolver.
+- Penalties owns `penalty_rule_version_provenance_sources`: version metadata
+  only, with update/delete rejection triggers. Its internal reader returns
+  `null` for no source, duplicate source rows, or malformed source metadata;
+  Tender remains the sole owner of its optional issued-package pin reader.
+- **Focused checks:** Node 22 `node --test --test-name-pattern='penalty-rule
+  provenance' scripts/validate-phase-integration.test.mjs` passed `2/2`; PHP
+  `php artisan test tests/Unit/Penalties/PenaltyRulesProvenanceResolverTest.php
+  tests/Unit/Tender/EloquentIssuedTenderPenaltyRulesProvenanceReaderTest.php`
+  passed `5/5` with `28` assertions; targeted Pint, PHP lint, and
+  `git diff --check` passed for the owned files.
+- **2026-11-09 source follow-up checks:** `php artisan test
+  tests/Unit/Penalties/PenaltyRulesProvenanceResolverTest.php
+  tests/Unit/Penalties/EloquentPenaltyRulesVersionProvenanceSourceTest.php
+  tests/Unit/Tender/EloquentIssuedTenderPenaltyRulesProvenanceReaderTest.php`
+  passed `9/9` with `39` assertions (including the real SQLite migration's
+  update/delete rejection). Targeted `vendor/bin/pint --test`, `vendor/bin/phpstan
+  analyse --memory-limit=1G`, `php artisan about`, and `git diff --check` also
+  passed for the owned API files. P-01 remains open.
+- A later shared-worktree recheck of the broad phase-integration suite is blocked
+  by an unrelated aggregate OpenAPI omission: `GET
+  /api/v1/contracts/{contractId}/field-documents/history` is present in the
+  Contracts-phase document but absent from the aggregate (`222` where `223`
+  operations are expected). This slice did not edit either OpenAPI document; do
+  not treat the focused provenance checks as a green broad integration gate.
+- **Open dependency:** the Penalties source has no registration command, route,
+  actor authority, duty separation, or lifecycle policy because none is approved;
+  consequently no runtime path creates source rows. Current Tender runtime
+  publication also constructs only BOQ, conditions, specifications, and drawing
+  pins; it does not emit an issued `penaltyRules` pin. Tender exposes a read-only
+  internal port which returns exact facts only when such a pin exists, otherwise
+  `null`; the resolver must therefore remain unavailable in runtime until both a
+  separately authorized Penalties source-registration policy and Tender
+  publication contract supply exact immutable sources. P-02–P-06 rule
+  interpretation, charge calculation, decisions, ledgers, reservations, IPC
+  deductions, settlement, Tender award/LOA, and contract activation remain out
+  of scope.

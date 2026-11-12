@@ -43,6 +43,7 @@ final readonly class ListMyTenderOpenings
             }
             $items[] = [
                 'tender_id' => $tender['tender_id'],
+                'project_id' => $tender['project_id'],
                 'package_number' => $tender['package_number'],
                 'opening_at' => $tender['opening_at'],
                 'viewer_role' => $role,

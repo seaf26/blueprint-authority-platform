@@ -62,6 +62,7 @@
       "required": [
         "now",
         "package",
+        "proposedPublicationRequest",
         "designSource",
         "designFreezes",
         "grants",
@@ -99,6 +100,9 @@
         },
         "package": {
           "$ref": "https://blueprint-authority.local/contracts/tender/v1#/$defs/TenderPackage"
+        },
+        "proposedPublicationRequest": {
+          "$ref": "https://blueprint-authority.local/contracts/tender/v1#/$defs/ProposedTenderPackagePublicationCommand"
         },
         "designFreezes": {
           "type": "array",
@@ -244,8 +248,7 @@
               "decisionAt",
               "evidence",
               "submissionRef",
-              "criteriaRef",
-              "score",
+              "requirementsVersionId",
               "evaluatorActorId"
             ],
             "properties": {
@@ -278,13 +281,13 @@
               },
               "evidence": {
                 "type": "array",
-                "minItems": 7,
+                "minItems": 6,
+                "maxItems": 7,
                 "items": {
                   "type": "object",
                   "required": [
                     "kind",
-                    "ref",
-                    "expiresAt"
+                    "ref"
                   ],
                   "properties": {
                     "kind": {
@@ -302,7 +305,10 @@
                       "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
                     },
                     "expiresAt": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "format": "date-time"
                     }
                   },
@@ -312,12 +318,8 @@
               "submissionRef": {
                 "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
               },
-              "criteriaRef": {
-                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef"
-              },
-              "score": {
-                "type": "integer",
-                "minimum": 0
+              "requirementsVersionId": {
+                "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
               },
               "evaluatorActorId": {
                 "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
@@ -1176,8 +1178,11 @@
             "packageId",
             "initialDeadline",
             "resubmissionDeadline",
+            "resubmissionRule",
             "maxAttempts",
             "requiredEvidenceKinds",
+            "requiredEvidenceExpiry",
+            "requirementsVersionId",
             "attempts"
           ],
           "properties": {
@@ -1192,13 +1197,21 @@
               "type": "string",
               "format": "date-time"
             },
+            "resubmissionRule": {
+              "enum": [
+                "not_allowed",
+                "after_fail_until_deadline"
+              ]
+            },
             "maxAttempts": {
               "type": "integer",
               "minimum": 1
             },
             "requiredEvidenceKinds": {
               "type": "array",
-              "minItems": 7,
+              "minItems": 6,
+              "maxItems": 7,
+              "uniqueItems": true,
               "items": {
                 "enum": [
                   "companyRegistration",
@@ -1209,7 +1222,39 @@
                   "solvencyLetter",
                   "bidBond"
                 ]
-              }
+              },
+              "allOf": [
+                { "contains": { "const": "companyRegistration" }, "minContains": 1, "maxContains": 1 },
+                { "contains": { "const": "projectHistory" }, "minContains": 1, "maxContains": 1 },
+                { "contains": { "const": "employeeCount" }, "minContains": 1, "maxContains": 1 },
+                { "contains": { "const": "equipment" }, "minContains": 1, "maxContains": 1 },
+                { "contains": { "const": "financialStatements" }, "minContains": 1, "maxContains": 1 },
+                { "contains": { "const": "solvencyLetter" }, "minContains": 1, "maxContains": 1 }
+              ]
+            },
+            "requiredEvidenceExpiry": {
+              "type": "object",
+              "required": [
+                "companyRegistration",
+                "projectHistory",
+                "employeeCount",
+                "equipment",
+                "financialStatements",
+                "solvencyLetter"
+              ],
+              "properties": {
+                "companyRegistration": { "type": "boolean" },
+                "projectHistory": { "type": "boolean" },
+                "employeeCount": { "type": "boolean" },
+                "equipment": { "type": "boolean" },
+                "financialStatements": { "type": "boolean" },
+                "solvencyLetter": { "type": "boolean" },
+                "bidBond": { "type": "boolean" }
+              },
+              "additionalProperties": false
+            },
+            "requirementsVersionId": {
+              "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
             },
             "attempts": {
               "type": "array",
@@ -1221,6 +1266,7 @@
                   "companyId",
                   "packageId",
                   "attempt",
+                  "requirementsVersionId",
                   "submittedAt",
                   "status",
                   "evidenceRefs"
@@ -1239,6 +1285,9 @@
                     "type": "integer",
                     "minimum": 1
                   },
+                  "requirementsVersionId": {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                  },
                   "submittedAt": {
                     "type": "string",
                     "format": "date-time"
@@ -1252,7 +1301,8 @@
                   },
                   "evidenceRefs": {
                     "type": "array",
-                    "minItems": 7,
+                    "minItems": 6,
+                    "maxItems": 7,
                     "items": {
                       "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/EvidenceRef"
                     }

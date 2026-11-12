@@ -182,7 +182,7 @@
           }
         },
         "conceptGateEnabled": {
-          "type": "boolean"
+          "type": ["boolean", "null"]
         },
         "projectParties": {
           "type": "object",

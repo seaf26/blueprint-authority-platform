@@ -8,10 +8,22 @@ use RuntimeException;
 
 final readonly class LaravelWorkflowOutboxEventBus implements WorkflowOutboxEventBus
 {
-    public function __construct(private Dispatcher $events) {}
+    /** @param iterable<WorkflowOutboxConsumer> $consumers */
+    public function __construct(private Dispatcher $events, private iterable $consumers = []) {}
 
     public function publish(WorkflowOutboxMessagePublished $event): void
     {
+        $handled = false;
+        foreach ($this->consumers as $consumer) {
+            if (! $consumer->supports($event)) {
+                continue;
+            }
+            $consumer->consume($event);
+            $handled = true;
+        }
+        if ($handled) {
+            return;
+        }
         if (! $this->events->hasListeners(WorkflowOutboxMessagePublished::class)) {
             throw new RuntimeException('No internal workflow event consumer is registered.');
         }

@@ -53,7 +53,7 @@ final readonly class EloquentTenderEvaluationRepository implements TenderEvaluat
         foreach ($criteria as $criterion) {
             DB::table('tender_evaluation_criteria')->insert([
                 'id' => (string) Str::uuid(), 'configuration_id' => $id, 'criterion_key' => $criterion['criterion_id'],
-                'category' => $criterion['category'], 'label' => $criterion['label'], 'weight' => $criterion['weight'],
+                'category' => $criterion['category'], 'label' => $criterion['label'], 'label_ar' => $criterion['label_ar'] ?? null, 'weight' => $criterion['weight'],
                 'minimum_score' => $criterion['minimum_score'], 'maximum_score' => $criterion['maximum_score'],
                 'evidence_required' => $criterion['evidence_required'], 'created_at' => $now,
             ]);
@@ -111,7 +111,7 @@ final readonly class EloquentTenderEvaluationRepository implements TenderEvaluat
     private function readConfiguration(array $row): array
     {
         $row['criteria'] = DB::table('tender_evaluation_criteria')->where('configuration_id', $row['id'])->orderBy('criterion_key')->get()
-            ->map(static fn (object $item): array => ['criterion_id' => $item->criterion_key, 'category' => $item->category, 'label' => $item->label, 'weight' => (float) $item->weight, 'minimum_score' => (float) $item->minimum_score, 'maximum_score' => (float) $item->maximum_score, 'evidence_required' => (bool) $item->evidence_required])->all();
+            ->map(static fn (object $item): array => ['criterion_id' => $item->criterion_key, 'category' => $item->category, 'label' => $item->label, 'label_ar' => $item->label_ar, 'weight' => (float) $item->weight, 'minimum_score' => (float) $item->minimum_score, 'maximum_score' => (float) $item->maximum_score, 'evidence_required' => (bool) $item->evidence_required])->all();
         $row['committee_account_ids'] = DB::table('tender_evaluation_committee_members')->where('configuration_id', $row['id'])->orderBy('customer_account_id')->pluck('customer_account_id')->all();
         $row['approval_account_ids'] = DB::table('tender_evaluation_approval_members')->where('configuration_id', $row['id'])->orderBy('customer_account_id')->pluck('customer_account_id')->all();
 

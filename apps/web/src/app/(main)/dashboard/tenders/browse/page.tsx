@@ -3,22 +3,24 @@ import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
-import { SESSION_COOKIE, tenderOpportunities } from "@/server/auth/bff";
+import { formatProjectDateTime } from "@/lib/i18n/project-date";
+import { permittedProjectDetails, SESSION_COOKIE, tenderOpportunities } from "@/server/auth/bff";
 
 import { RegisterInterestButton } from "./register-interest-button";
 
-export const metadata = { title: "Browse Tenders | Blueprint Authority" };
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = resolveDashboardLocale((await cookies()).get("ba_locale")?.value);
+  return { title: `${dashboardMessages[locale].opportunities.title} | Blueprint Authority` };
+}
 
-function formatDate(value: string | null, locale: "en" | "ar"): string {
+function formatDate(value: string | null, locale: "en" | "ar", timeZone: string): string {
   if (!value) return "—";
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+  return formatProjectDateTime(value, locale, timeZone);
 }
 
 export default async function Page() {
@@ -59,82 +61,119 @@ export default async function Page() {
       </Card>
     );
   } else {
+    const projectIds = [...new Set(result.opportunities.map((opportunity) => opportunity.projectId))];
+    const projectSettings = new Map(await Promise.all(projectIds.map(async (projectId) => {
+      const project = await permittedProjectDetails(handle, projectId);
+      return [projectId, project.status === "ready" ? project.project.settings : null] as const;
+    })));
     content = (
       <div className="grid gap-4">
-        {result.opportunities.map((opportunity) => (
-          <Card key={opportunity.tenderId}>
+        {result.opportunities.map((opportunity) => {
+          const settings = projectSettings.get(opportunity.projectId);
+          const projectLocale = settings?.uiLocale ?? locale;
+          const timeZone = settings?.timezone ?? "UTC";
+          const projectCopy = dashboardMessages[projectLocale].opportunities;
+          return (
+            <Card key={opportunity.tenderId} lang={projectLocale} dir={projectLocale === "ar" ? "rtl" : "ltr"}>
             <CardHeader>
-              <CardTitle>{opportunity.packageNumber}</CardTitle>
-              <CardDescription>{opportunity.projectLabel}</CardDescription>
+              <CardTitle dir="auto">{opportunity.packageNumber}</CardTitle>
+              <CardDescription dir="auto">{opportunity.projectLabel}</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-5">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <h3 className="font-medium">{copy.scope}</h3>
+                  <h3 className="font-medium">{projectCopy.scope}</h3>
                   <p className="text-muted-foreground text-sm">
                     {opportunity.scope.kind === "full_project"
-                      ? copy.fullProject
-                      : `${copy.sections}: ${opportunity.scope.sections.map((section) => (typeof section === "string" ? section : JSON.stringify(section))).join(", ") || "—"}`}
+                      ? projectCopy.fullProject
+                      : (
+                          <>
+                            {projectCopy.sections}: {" "}
+                            <bdi dir="auto">{opportunity.scope.sections.join(", ")}</bdi>
+                          </>
+                        )}
                   </p>
                 </div>
                 <div>
-                  <h3 className="font-medium">{copy.requirements}</h3>
+                  <h3 className="font-medium">{projectCopy.requirements}</h3>
                   <ul className="text-muted-foreground list-inside list-disc text-sm">
                     {opportunity.requiredEvidence.map((item) => {
                       const kind = String(item);
-                      const label = copy.evidenceLabels[kind as keyof typeof copy.evidenceLabels] ?? kind;
-                      return <li key={kind}>{label}</li>;
+                      const label = projectCopy.evidenceLabels[kind as keyof typeof projectCopy.evidenceLabels] ?? kind;
+                      const formats = opportunity.acceptedEvidenceFormats[kind] ?? [];
+                      return (
+                        <li key={kind} dir="auto">
+                          <span>{label}</span>
+                          <span className="text-muted-foreground ms-1 text-xs">
+                            · {projectCopy.acceptedFormats}: <bdi dir="ltr">{formats.join(", ")}</bdi>
+                            {" · "}{opportunity.requiredEvidenceExpiry[kind] ? projectCopy.expiryRequired : projectCopy.expiryOptional}
+                          </span>
+                        </li>
+                      );
                     })}
                   </ul>
                 </div>
               </div>
               <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                  <dt className="text-muted-foreground">{copy.published}</dt>
-                  <dd>{formatDate(opportunity.issuedAt, locale)}</dd>
+                  <dt className="text-muted-foreground">{projectCopy.published}</dt>
+                  <dd>{formatDate(opportunity.issuedAt, projectLocale, timeZone)}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">{copy.prequalificationDue}</dt>
-                  <dd>{formatDate(opportunity.initialDeadline, locale)}</dd>
+                  <dt className="text-muted-foreground">{projectCopy.prequalificationDue}</dt>
+                  <dd>{formatDate(opportunity.initialDeadline, projectLocale, timeZone)}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">{copy.resubmissionDue}</dt>
-                  <dd>{formatDate(opportunity.resubmissionDeadline, locale)}</dd>
+                  <dt className="text-muted-foreground">{projectCopy.resubmissionDue}</dt>
+                  <dd>{formatDate(opportunity.resubmissionDeadline, projectLocale, timeZone)}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">{copy.bidDue}</dt>
-                  <dd>{formatDate(opportunity.bidDeadline, locale)}</dd>
+                  <dt className="text-muted-foreground">{projectCopy.bidDue}</dt>
+                  <dd>{formatDate(opportunity.bidDeadline, projectLocale, timeZone)}</dd>
                 </div>
               </dl>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 {opportunity.registered ? (
                   <>
                     <p role="status" className="text-sm font-medium">
-                      {copy.registered}
+                      {projectCopy.registered}
                     </p>
                     <Button asChild variant="outline">
-                      <Link href="/dashboard/tenders">{copy.openRegistration}</Link>
+                      <Link href="/dashboard/tenders">{projectCopy.openRegistration}</Link>
+                    </Button>
+                    <Button asChild variant="outline">
+                      <Link href={`/dashboard/tenders/${encodeURIComponent(opportunity.tenderId)}/status`}>
+                        {dashboardMessages[projectLocale].tenderStatus.title}
+                      </Link>
                     </Button>
                   </>
                 ) : (
-                  <RegisterInterestButton
-                    tenderId={opportunity.tenderId}
-                    businessVersion={opportunity.businessVersion}
-                    recordVersion={opportunity.recordVersion}
-                    locale={locale}
-                    canRegister={opportunity.canRegister}
-                  />
+                  <>
+                    <RegisterInterestButton
+                      tenderId={opportunity.tenderId}
+                      businessVersion={opportunity.businessVersion}
+                      recordVersion={opportunity.recordVersion}
+                      locale={projectLocale}
+                      canRegister={opportunity.canRegister}
+                    />
+                    <Button asChild variant="outline">
+                      <Link href={`/dashboard/tenders/${encodeURIComponent(opportunity.tenderId)}/status`}>
+                        {dashboardMessages[projectLocale].tenderStatus.title}
+                      </Link>
+                    </Button>
+                  </>
                 )}
               </div>
             </CardContent>
-          </Card>
-        ))}
+            </Card>
+          );
+        })}
       </div>
     );
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>

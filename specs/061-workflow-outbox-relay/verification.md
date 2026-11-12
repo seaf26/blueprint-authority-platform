@@ -6,7 +6,10 @@
 - Added `outbox:relay`. It claims at most 500 due rows per run using `FOR UPDATE SKIP LOCKED`, a unique claim token, and a five-minute recovery lease. Successful dispatch sets `published_at`; failures are retried with capped exponential backoff and a generic error string.
 - Added the immutable `WorkflowOutboxMessagePublished` event, carrying the original event ID/type/version/scope and payload. The default bus refuses to acknowledge records until a listener exists. Event consumers must deduplicate on the stable ID because a crash after dispatch and before acknowledgement can result in a repeated event.
 - Added `WorkflowEventInbox::consume`, which records a unique `(consumer_id, event_id)` receipt and runs a database-only callback in the same MySQL transaction. If the effect fails, the receipt rolls back so the event can be retried; duplicate source IDs do not rerun that consumer callback.
-- The relay command was not run against the development database. Notification routing and channel consumers are not present, so pending local rows remain untouched.
+- The relay command is registered once per minute with `withoutOverlapping()` and
+  `onOneServer()` against the configured shared database cache. It was not run
+  against the development database. The schedule dispatches internal consumers
+  only; no email/provider or separate worker is enabled.
 
 ## Checks
 
@@ -21,5 +24,7 @@
 
 ## Remaining proof and limits
 
-- No Communications consumer, in-app notification persistence, recipient/channel resolution, external send, reminder schedule, or delivery-status lifecycle is included.
+- No external channel/provider, external send, reminder schedule, or provider
+  delivery-status lifecycle is included. Database-only in-app materializers may
+  consume explicit intents under their own current-authority rules.
 - The full contracts rerun remains review-blocked by the previously recorded PL-01 Tender API-pin findings; accepted evidence pins were not changed.

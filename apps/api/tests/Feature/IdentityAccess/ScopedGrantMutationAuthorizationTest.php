@@ -9,6 +9,7 @@ use App\Modules\IdentityAccess\DTOs\NarrowScopedAccessGrant;
 use App\Modules\IdentityAccess\DTOs\RevokeScopedAccessGrant;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
+use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\IdentityAccessAudit;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
@@ -20,6 +21,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Passport\Passport;
 use Tests\TestCase;
 
 final class ScopedGrantMutationAuthorizationTest extends TestCase
@@ -174,6 +176,471 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
 
         $payload = json_decode((string) DB::table('outbox_messages')->sole()->payload, true, 512, JSON_THROW_ON_ERROR);
         self::assertSame($audit->metadata, $payload['mutation']);
+    }
+
+    public function test_narrow_http_route_reduces_permissions_and_keeps_the_existing_scope_context_and_audit_chain(): void
+    {
+        $this->seedOwnerAdministrator();
+        $this->seedDelegation('delegation-design', self::CONSULTANT_COMPANY_ID, 'design-discipline-engineer', ScopedGrantScope::project(self::PROJECT_ID));
+        $this->seedNomination('nomination-design', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID);
+        $this->seedDesignAppointment('design-discipline-engineer');
+        $grant = $this->service()->issue($this->issueCommand(
+            '56000000-0000-4000-8000-000000000031',
+            self::DESIGN_ACCOUNT_ID,
+            'design-discipline-engineer',
+            ['design.workspace.read', 'project.read'],
+            ScopedGrantScope::project(self::PROJECT_ID),
+        ));
+        $this->loginOwnerAdministrator();
+
+        $url = '/api/v1/access-grants/'.$grant->id.':narrow';
+        $this->patchJson($url, [
+            'expected_record_version' => 1,
+            'permission_ids' => ['design.workspace.read'],
+            'effective_from' => $grant->effective_from->toIso8601String(),
+            'effective_until' => now()->addMinutes(20)->toIso8601String(),
+            'reason' => 'Reduce this Engineer grant to the read-only workspace duty.',
+            'scope' => ['kind' => 'project', 'project_id' => self::PROJECT_ID],
+        ])->assertUnprocessable();
+
+        $this->patchJson($url, [
+            'expected_record_version' => 1,
+            'permission_ids' => ['design.workspace.read'],
+            'effective_from' => $grant->effective_from->toIso8601String(),
+            'effective_until' => now()->addMinutes(20)->toIso8601String(),
+            'reason' => 'Reduce this Engineer grant to the read-only workspace duty.',
+        ])->assertOk()
+            ->assertJsonPath('data.id', $grant->id)
+            ->assertJsonPath('data.permission_ids', ['design.workspace.read'])
+            ->assertJsonPath('data.scope.kind', 'project')
+            ->assertJsonPath('data.scope.project_id', self::PROJECT_ID)
+            ->assertJsonPath('data.context', [])
+            ->assertJsonPath('data.restrictions', [
+                'phases' => ['ALL_PHASES'],
+                'disciplines' => ['ALL_DISCIPLINES'],
+                'recordStates' => ['ALL_RECORD_STATES'],
+            ])
+            ->assertJsonPath('data.record_version', 2)
+            ->assertJsonPath('data.grant_version', 2);
+
+        self::assertDatabaseCount('scoped_access_grant_histories', 2);
+        self::assertDatabaseHas('scoped_access_grant_histories', [
+            'scoped_access_grant_id' => $grant->id,
+            'change' => 'narrowed',
+            'source_version_before' => 1,
+            'source_version_after' => 2,
+        ]);
+        self::assertDatabaseCount('shared_audit_events', 2);
+        self::assertDatabaseCount('outbox_messages', 2);
+    }
+
+    public function test_issue_http_route_uses_the_authenticated_actor_exact_scope_and_service_authorization(): void
+    {
+        $this->seedOwnerAdministrator();
+        $this->seedDelegation('delegation-design-http', self::CONSULTANT_COMPANY_ID, 'design-discipline-engineer', ScopedGrantScope::project(self::PROJECT_ID));
+        $this->seedNomination('nomination-design-http', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID);
+        $this->seedDesignAppointment('design-discipline-engineer');
+        $user = $this->loginOwnerAdministrator();
+
+        $body = [
+            'target_account_id' => self::DESIGN_ACCOUNT_ID,
+            'role_id' => 'design-discipline-engineer',
+            'permission_ids' => ['design.workspace.read'],
+            'scope' => ['kind' => 'project', 'project_id' => self::PROJECT_ID],
+            'effective_from' => now()->subMinute()->toIso8601String(),
+            'effective_until' => now()->addMinutes(30)->toIso8601String(),
+            'context' => ['phase' => 'Design', 'designDisciplines' => ['architectural']],
+            'restrictions' => ['recordStates' => ['ALL_RECORD_STATES']],
+            'reason' => 'Issue the nominated project role for the approved Design appointment.',
+        ];
+        $headers = ['Idempotency-Key' => '56000000-0000-4000-8000-000000000097'];
+        $this->postJson('/api/v1/access-grants', $body, $headers)->assertCreated()
+            ->assertJsonPath('data.target_account_id', self::DESIGN_ACCOUNT_ID)
+            ->assertJsonPath('data.role_id', 'design-discipline-engineer')
+            ->assertJsonPath('data.scope.kind', 'project')
+            ->assertJsonPath('data.scope.project_id', self::PROJECT_ID)
+            ->assertJsonPath('data.permission_ids.0', 'design.workspace.read')
+            ->assertJsonPath('data.record_version', 1)
+            ->assertHeader('Cache-Control', 'private, no-store');
+
+        self::assertDatabaseCount('scoped_access_grants', 1);
+        self::assertDatabaseHas('scoped_access_grant_histories', ['change' => 'issued', 'delegation_authority_id' => 'delegation-design-http']);
+        self::assertDatabaseCount('shared_audit_events', 1);
+        self::assertDatabaseCount('outbox_messages', 1);
+
+        $this->postJson('/api/v1/access-grants', $body, $headers)
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'GRANT_COMMAND_CONFLICT');
+        self::assertDatabaseCount('scoped_access_grants', 1);
+        self::assertDatabaseCount('shared_audit_events', 1);
+        self::assertDatabaseCount('outbox_messages', 1);
+
+        $this->assertDatabaseHas('customer_account_login_identities', [
+            'user_id' => $user->id,
+            'customer_account_id' => self::ACTOR_ACCOUNT_ID,
+        ]);
+    }
+
+    public function test_managed_grant_list_requires_current_delegation_and_returns_only_minimal_issued_records(): void
+    {
+        $this->seedOwnerAdministrator();
+        $this->seedDelegation('delegation-design-managed-list', self::CONSULTANT_COMPANY_ID, 'design-discipline-engineer', ScopedGrantScope::project(self::PROJECT_ID));
+        $this->seedNomination('nomination-design-managed-list', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID);
+        $this->seedDesignAppointment('design-discipline-engineer');
+        $grant = $this->service()->issue($this->issueCommand(
+            '56000000-0000-4000-8000-000000000301',
+            self::DESIGN_ACCOUNT_ID,
+            'design-discipline-engineer',
+            ['design.workspace.read'],
+            ScopedGrantScope::project(self::PROJECT_ID),
+        ));
+        ScopedAccessGrant::query()->create([
+            'id' => '56000000-0000-4000-8000-000000000302',
+            'customer_account_id' => self::DESIGN_ACCOUNT_ID,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'role_id' => 'design-discipline-engineer',
+            'permission_ids' => ['design.workspace.read'],
+            'context' => ['phase' => 'Design', 'designDisciplines' => ['architectural']],
+            'restrictions' => ['recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'project',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => null,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addMinutes(30),
+            'grantor_customer_account_id' => self::NOMINATOR_ACCOUNT_ID,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+        ]);
+        $this->getJson('/api/v1/access-grants')->assertUnauthorized();
+        $this->loginOwnerAdministrator();
+
+        $this->getJson('/api/v1/access-grants')
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'private, no-store')
+            ->assertJsonCount(2, 'data.items')
+            ->assertJsonPath('data.items.0.id', $grant->id)
+            ->assertJsonPath('data.items.0.target_account_id', self::DESIGN_ACCOUNT_ID)
+            ->assertJsonPath('data.items.0.record_version', 1)
+            ->assertJsonPath('data.items.1.id', '56000000-0000-4000-8000-000000000302')
+            ->assertJsonPath('page.next_cursor', null)
+            ->assertJsonMissingPath('data.items.0.context')
+            ->assertJsonMissingPath('data.items.0.restrictions');
+        $this->getJson('/api/v1/access-grants?after=not-a-uuid')->assertUnprocessable();
+
+        DB::table('owner_grant_delegations')
+            ->where('id', 'delegation-design-managed-list')
+            ->update(['status' => 'revoked']);
+
+        $this->getJson('/api/v1/access-grants')
+            ->assertOk()
+            ->assertJsonCount(0, 'data.items');
+    }
+
+    public function test_managed_grant_list_denies_if_login_identity_disappears_inside_transaction(): void
+    {
+        $this->seedOwnerAdministrator();
+        $this->seedDelegation('delegation-design-managed-list-identity', self::CONSULTANT_COMPANY_ID, 'design-discipline-engineer', ScopedGrantScope::project(self::PROJECT_ID));
+        $this->seedNomination('nomination-design-managed-list-identity', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID);
+        $this->seedDesignAppointment('design-discipline-engineer');
+        $grant = $this->service()->issue($this->issueCommand(
+            '56000000-0000-4000-8000-000000000303',
+            self::DESIGN_ACCOUNT_ID,
+            'design-discipline-engineer',
+            ['design.workspace.read'],
+            ScopedGrantScope::project(self::PROJECT_ID),
+        ));
+        $user = $this->loginOwnerAdministrator();
+        $mappingRemoved = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved, $user): void {
+            if ($mappingRemoved || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_account_login_identities')
+                || str_starts_with(strtolower(trim($query)), 'delete')) {
+                return;
+            }
+
+            $mappingRemoved = true;
+            DB::table('customer_account_login_identities')->where('user_id', $user->id)->delete();
+        });
+
+        $response = $this->getJson('/api/v1/access-grants');
+        $response
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'GRANTS_UNAVAILABLE')
+            ->assertJsonMissingPath('data.items');
+
+        self::assertTrue($mappingRemoved);
+        self::assertStringNotContainsString($grant->id, $response->getContent());
+        self::assertDatabaseHas('scoped_access_grants', [
+            'id' => $grant->id,
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+    }
+
+    public function test_managed_grant_list_denies_if_login_identity_is_remapped_inside_transaction(): void
+    {
+        $this->seedOwnerAdministrator();
+        $this->seedDelegation('delegation-design-managed-list-remap', self::CONSULTANT_COMPANY_ID, 'design-discipline-engineer', ScopedGrantScope::project(self::PROJECT_ID));
+        $this->seedNomination('nomination-design-managed-list-remap', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID);
+        $this->seedDesignAppointment('design-discipline-engineer');
+        $grant = $this->service()->issue($this->issueCommand(
+            '56000000-0000-4000-8000-000000000304',
+            self::DESIGN_ACCOUNT_ID,
+            'design-discipline-engineer',
+            ['design.workspace.read'],
+            ScopedGrantScope::project(self::PROJECT_ID),
+        ));
+        $user = $this->loginOwnerAdministrator();
+        $mappingChanged = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingChanged, $user): void {
+            if ($mappingChanged || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_account_login_identities')
+                || str_starts_with(strtolower(trim($query)), 'update')) {
+                return;
+            }
+
+            $mappingChanged = true;
+            DB::table('customer_account_login_identities')
+                ->where('user_id', $user->id)
+                ->update(['customer_account_id' => self::DESIGN_ACCOUNT_ID]);
+        });
+
+        $response = $this->getJson('/api/v1/access-grants');
+        $response
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'GRANTS_UNAVAILABLE')
+            ->assertJsonMissingPath('data.items');
+
+        self::assertTrue($mappingChanged);
+        self::assertStringNotContainsString($grant->id, $response->getContent());
+        self::assertDatabaseHas('scoped_access_grants', [
+            'id' => $grant->id,
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+    }
+
+    public function test_issue_http_route_rejects_scope_replacement_and_unknown_fields(): void
+    {
+        $this->seedOwnerAdministrator();
+        $this->seedDelegation('delegation-design-http', self::CONSULTANT_COMPANY_ID, 'design-discipline-engineer', ScopedGrantScope::project(self::PROJECT_ID));
+        $this->seedNomination('nomination-design-http', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID);
+        $this->seedDesignAppointment('design-discipline-engineer');
+        $this->loginOwnerAdministrator();
+        $body = [
+            'target_account_id' => self::DESIGN_ACCOUNT_ID,
+            'role_id' => 'design-discipline-engineer',
+            'permission_ids' => ['design.workspace.read'],
+            'scope' => ['kind' => 'project', 'project_id' => self::PROJECT_ID],
+            'effective_from' => now()->subMinute()->toIso8601String(),
+            'effective_until' => now()->addMinutes(30)->toIso8601String(),
+            'context' => ['phase' => 'Design', 'designDisciplines' => ['architectural']],
+            'restrictions' => ['recordStates' => ['ALL_RECORD_STATES']],
+            'reason' => 'Issue the nominated project role for the approved Design appointment.',
+        ];
+
+        $headers = ['Idempotency-Key' => '56000000-0000-4000-8000-000000000096'];
+        $this->postJson('/api/v1/access-grants', $body)->assertUnprocessable();
+        $this->postJson('/api/v1/access-grants', [...$body, 'unexpected' => true], $headers)->assertUnprocessable();
+        $this->postJson('/api/v1/access-grants', [...$body, 'scope' => ['kind' => 'project', 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID]], $headers)
+            ->assertUnprocessable();
+        self::assertDatabaseCount('scoped_access_grants', 0);
+        self::assertDatabaseCount('shared_audit_events', 0);
+        self::assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_issue_rejects_permissions_outside_the_delegation_allowlist(): void
+    {
+        $this->seedOwnerAdministrator();
+        $this->seedDelegation(
+            'delegation-design-allowlist',
+            self::CONSULTANT_COMPANY_ID,
+            'design-discipline-engineer',
+            ScopedGrantScope::project(self::PROJECT_ID),
+            ['design.workspace.read'],
+        );
+        $this->seedNomination('nomination-design-allowlist', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID);
+        $this->seedDesignAppointment('design-discipline-engineer');
+
+        $this->assertMutationDenied(fn (): ScopedAccessGrant => $this->service()->issue($this->issueCommand(
+            grantId: '56000000-0000-4000-8000-000000000099',
+            targetAccountId: self::DESIGN_ACCOUNT_ID,
+            roleId: 'design-discipline-engineer',
+            permissions: ['project.read'],
+            scope: ScopedGrantScope::project(self::PROJECT_ID),
+        )));
+        self::assertDatabaseCount('scoped_access_grants', 0);
+        self::assertDatabaseCount('shared_audit_events', 0);
+        self::assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_issue_rechecks_the_authenticated_account_mapping_inside_the_transaction(): void
+    {
+        $this->seedOwnerAdministrator();
+        $this->seedDelegation('delegation-design-identity', self::CONSULTANT_COMPANY_ID, 'design-discipline-engineer', ScopedGrantScope::project(self::PROJECT_ID));
+        $this->seedNomination('nomination-design-identity', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID);
+        $this->seedDesignAppointment('design-discipline-engineer');
+        $user = $this->loginOwnerAdministrator();
+        DB::table('customer_account_login_identities')->where('user_id', $user->id)->update(['customer_account_id' => self::DESIGN_ACCOUNT_ID]);
+
+        $this->assertMutationDenied(fn (): ScopedAccessGrant => $this->service()->issue($this->issueCommand(
+            grantId: '56000000-0000-4000-8000-000000000098',
+            targetAccountId: self::DESIGN_ACCOUNT_ID,
+            roleId: 'design-discipline-engineer',
+            permissions: ['design.workspace.read'],
+            scope: ScopedGrantScope::project(self::PROJECT_ID),
+            authenticatedUserId: $user->id,
+        )));
+        self::assertDatabaseCount('scoped_access_grants', 0);
+        self::assertDatabaseCount('shared_audit_events', 0);
+        self::assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_narrow_and_revoke_http_routes_require_authentication_before_mutation(): void
+    {
+        $grantId = '56000000-0000-4000-8000-000000000032';
+
+        $this->patchJson('/api/v1/access-grants/'.$grantId.':narrow', [
+            'expected_record_version' => 1,
+            'permission_ids' => ['design.workspace.read'],
+            'effective_from' => now()->toIso8601String(),
+            'effective_until' => now()->addHour()->toIso8601String(),
+            'reason' => 'Unauthenticated requests cannot mutate grants.',
+        ])->assertUnauthorized();
+
+        $this->postJson('/api/v1/access-grants/'.$grantId.':revoke', [
+            'expected_record_version' => 1,
+            'reason' => 'Unauthenticated requests cannot mutate grants.',
+        ])->assertUnauthorized();
+
+        self::assertDatabaseCount('scoped_access_grants', 0);
+        self::assertDatabaseCount('scoped_access_grant_histories', 0);
+        self::assertDatabaseCount('identity_access_audits', 0);
+        self::assertDatabaseCount('shared_audit_events', 0);
+        self::assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_revoke_http_route_still_works_when_target_account_is_inactive(): void
+    {
+        $this->seedOwnerAdministrator();
+        $this->seedDelegation('delegation-design', self::CONSULTANT_COMPANY_ID, 'design-discipline-engineer', ScopedGrantScope::project(self::PROJECT_ID));
+        $this->seedNomination('nomination-design', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID);
+        $this->seedDesignAppointment('design-discipline-engineer');
+        $grant = $this->service()->issue($this->issueCommand(
+            '56000000-0000-4000-8000-000000000032',
+            self::DESIGN_ACCOUNT_ID,
+            'design-discipline-engineer',
+            ['design.workspace.read'],
+            ScopedGrantScope::project(self::PROJECT_ID),
+        ));
+        CustomerAccount::query()->whereKey(self::DESIGN_ACCOUNT_ID)->update(['status' => 'inactive']);
+        $this->loginOwnerAdministrator();
+
+        $this->postJson('/api/v1/access-grants/'.$grant->id.':revoke', [
+            'expected_record_version' => 1,
+            'reason' => 'Remove access after the staff account became inactive.',
+        ])->assertOk()
+            ->assertJsonPath('data.id', $grant->id)
+            ->assertJsonPath('data.status', 'revoked')
+            ->assertJsonPath('data.record_version', 2)
+            ->assertJsonPath('data.grant_version', 2);
+
+        self::assertDatabaseHas('scoped_access_grant_histories', [
+            'scoped_access_grant_id' => $grant->id,
+            'change' => 'revoked',
+            'source_version_before' => 1,
+            'source_version_after' => 2,
+        ]);
+        self::assertDatabaseCount('shared_audit_events', 2);
+        self::assertDatabaseCount('outbox_messages', 2);
+    }
+
+    public function test_narrow_http_route_rechecks_the_authenticated_account_mapping_inside_its_transaction(): void
+    {
+        $this->seedOwnerAdministrator();
+        $this->seedDelegation('delegation-design', self::CONSULTANT_COMPANY_ID, 'design-discipline-engineer', ScopedGrantScope::project(self::PROJECT_ID));
+        $this->seedNomination('nomination-design', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID);
+        $this->seedDesignAppointment('design-discipline-engineer');
+        $grant = $this->service()->issue($this->issueCommand(
+            '56000000-0000-4000-8000-000000000033',
+            self::DESIGN_ACCOUNT_ID,
+            'design-discipline-engineer',
+            ['design.workspace.read', 'project.read'],
+            ScopedGrantScope::project(self::PROJECT_ID),
+        ));
+        $user = $this->loginOwnerAdministrator();
+        $mappingRemoved = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved, $user): void {
+            if ($mappingRemoved || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_account_login_identities')
+                || str_starts_with(strtolower(trim($query)), 'delete')) {
+                return;
+            }
+
+            $mappingRemoved = true;
+            DB::table('customer_account_login_identities')->where('user_id', $user->id)->delete();
+        });
+
+        $this->patchJson('/api/v1/access-grants/'.$grant->id.':narrow', [
+            'expected_record_version' => 1,
+            'permission_ids' => ['design.workspace.read'],
+            'effective_from' => $grant->effective_from->toIso8601String(),
+            'effective_until' => now()->addMinutes(20)->toIso8601String(),
+            'reason' => 'Remove project read from this grant.',
+        ])->assertNotFound()
+            ->assertJsonPath('error.code', 'GRANT_NOT_AVAILABLE');
+
+        self::assertTrue($mappingRemoved);
+        self::assertDatabaseHas('customer_account_login_identities', ['user_id' => $user->id, 'customer_account_id' => self::ACTOR_ACCOUNT_ID]);
+        self::assertSame(1, (int) DB::table('scoped_access_grants')->where('id', $grant->id)->value('record_version'));
+        self::assertDatabaseCount('scoped_access_grant_histories', 1);
+        self::assertDatabaseCount('identity_access_audits', 1);
+        self::assertDatabaseCount('outbox_messages', 1);
+        self::assertDatabaseCount('shared_audit_events', 1);
+    }
+
+    public function test_revoke_http_route_rechecks_the_authenticated_account_mapping_inside_its_transaction(): void
+    {
+        $this->seedOwnerAdministrator();
+        $this->seedDelegation('delegation-design', self::CONSULTANT_COMPANY_ID, 'design-discipline-engineer', ScopedGrantScope::project(self::PROJECT_ID));
+        $this->seedNomination('nomination-design', self::DESIGN_ACCOUNT_ID, self::CONSULTANT_COMPANY_ID);
+        $this->seedDesignAppointment('design-discipline-engineer');
+        $grant = $this->service()->issue($this->issueCommand(
+            '56000000-0000-4000-8000-000000000034',
+            self::DESIGN_ACCOUNT_ID,
+            'design-discipline-engineer',
+            ['design.workspace.read'],
+            ScopedGrantScope::project(self::PROJECT_ID),
+        ));
+        $user = $this->loginOwnerAdministrator();
+        $mappingRemoved = false;
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, $connection) use (&$mappingRemoved, $user): void {
+            if ($mappingRemoved || $connection->transactionLevel() < 2
+                || ! str_contains($query, 'customer_account_login_identities')
+                || str_starts_with(strtolower(trim($query)), 'delete')) {
+                return;
+            }
+
+            $mappingRemoved = true;
+            DB::table('customer_account_login_identities')->where('user_id', $user->id)->delete();
+        });
+
+        $this->postJson('/api/v1/access-grants/'.$grant->id.':revoke', [
+            'expected_record_version' => 1,
+            'reason' => 'Recheck current actor identity before revocation.',
+        ])->assertNotFound()
+            ->assertJsonPath('error.code', 'GRANT_NOT_AVAILABLE');
+
+        self::assertTrue($mappingRemoved);
+        self::assertDatabaseHas('customer_account_login_identities', ['user_id' => $user->id, 'customer_account_id' => self::ACTOR_ACCOUNT_ID]);
+        self::assertDatabaseHas('scoped_access_grants', ['id' => $grant->id, 'status' => 'active', 'record_version' => 1]);
+        self::assertDatabaseCount('scoped_access_grant_histories', 1);
+        self::assertDatabaseCount('identity_access_audits', 1);
+        self::assertDatabaseCount('outbox_messages', 1);
+        self::assertDatabaseCount('shared_audit_events', 1);
     }
 
     public function test_issue_fails_closed_without_current_independent_owner_authority_or_target_nomination(): void
@@ -473,6 +940,18 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         return $this->app->make(ScopedAccessGrantService::class);
     }
 
+    private function loginOwnerAdministrator(): User
+    {
+        $user = User::factory()->create();
+        CustomerAccountLoginIdentity::query()->create([
+            'customer_account_id' => self::ACTOR_ACCOUNT_ID,
+            'user_id' => $user->id,
+        ]);
+        Passport::actingAs($user);
+
+        return $user;
+    }
+
     private function issueCommand(
         string $grantId,
         string $targetAccountId,
@@ -480,6 +959,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         array $permissions,
         ScopedGrantScope $scope,
         string $actorIpAddress = '192.0.2.44',
+        ?int $authenticatedUserId = null,
     ): IssueScopedAccessGrant {
         return new IssueScopedAccessGrant(
             $grantId,
@@ -494,6 +974,7 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
             ['phases' => ['ALL_PHASES'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
             'design staffing for the assigned project',
             $actorIpAddress,
+            $authenticatedUserId,
         );
     }
 
@@ -512,14 +993,23 @@ final class ScopedGrantMutationAuthorizationTest extends TestCase
         ]);
     }
 
-    private function seedDelegation(string $id, string $targetCompanyId, string $roleId, ScopedGrantScope $scope): void
+    private function seedDelegation(string $id, string $targetCompanyId, string $roleId, ScopedGrantScope $scope, ?array $permissionIds = null): void
     {
+        $permissionIds ??= match ($roleId) {
+            'design-discipline-engineer' => ['design.workspace.read', 'project.read'],
+            'owner-ceo' => ['identity.grant.issue', 'project.create'],
+            'contractor-estimator' => ['tender.bid.prepare'],
+            'contractor-director' => ['contract.sign'],
+            'execution-resident-engineer' => ['contract.read'],
+            default => [],
+        };
         DB::table('owner_grant_delegations')->insert([
             'id' => $id,
             'actor_customer_account_id' => self::ACTOR_ACCOUNT_ID,
             'owner_company_id' => self::OWNER_COMPANY_ID,
             'target_company_id' => $targetCompanyId,
             'target_role_id' => $roleId,
+            'permission_ids' => json_encode($permissionIds, JSON_THROW_ON_ERROR),
             'scope_kind' => $scope->kind,
             'scope_company_id' => $scope->companyId,
             'scope_project_id' => $scope->projectId,

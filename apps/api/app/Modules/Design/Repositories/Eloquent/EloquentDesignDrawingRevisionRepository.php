@@ -76,6 +76,139 @@ final readonly class EloquentDesignDrawingRevisionRepository implements DesignDr
             ->first();
     }
 
+    public function findForDrawing(string $projectId, string $drawingId, string $revisionId): ?DesignDrawingRevision
+    {
+        return DesignDrawingRevision::query()
+            ->whereKey($revisionId)
+            ->where('project_id', $projectId)
+            ->where('drawing_id', $drawingId)
+            ->first();
+    }
+
+    public function findSubmissionByCommand(string $commandId): ?array
+    {
+        $row = DB::table('design_drawing_submissions')->where('command_id', $commandId)->first();
+
+        return $row === null ? null : (array) $row;
+    }
+
+    public function findSubmissionForRevision(string $projectId, string $drawingId, string $revisionId, bool $forUpdate = false): ?array
+    {
+        $query = DB::table('design_drawing_submissions')
+            ->where('project_id', $projectId)
+            ->where('drawing_id', $drawingId)
+            ->where('revision_id', $revisionId);
+        if ($forUpdate) {
+            $query->lockForUpdate();
+        }
+        $row = $query->first();
+
+        return $row === null ? null : (array) $row;
+    }
+
+    public function submissionHasExactRecordedSources(array $submission, array $expected): bool
+    {
+        $auditRows = DB::table('design_audits')
+            ->where('action', 'design.drawing.submit')
+            ->where('project_id', $expected['project_id'])
+            ->where('record_id', $expected['revision_id'])
+            ->get();
+        if ($auditRows->count() !== 1) {
+            return false;
+        }
+        $audit = $auditRows->first();
+        try {
+            $auditMetadata = json_decode((string) $audit->metadata, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return false;
+        }
+        if (! is_array($auditMetadata)
+            || ($audit->actor_customer_account_id ?? null) !== $expected['actor_id']
+            || ($audit->company_id ?? null) !== $expected['company_id']
+            || ($auditMetadata['submission_id'] ?? null) !== ($submission['id'] ?? null)
+            || ($auditMetadata['file_version_id'] ?? null) !== $expected['file_version_id']) {
+            return false;
+        }
+
+        $outboxRows = DB::table('outbox_messages')->where('event_id', $submission['event_id'])->get();
+        if ($outboxRows->count() !== 1) {
+            return false;
+        }
+        $outbox = $outboxRows->first();
+        try {
+            $event = json_decode((string) $outbox->payload, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return false;
+        }
+
+        $record = [
+            'recordType' => 'design.drawing-revision',
+            'recordId' => $expected['revision_id'],
+            'businessVersion' => (int) $expected['business_version'],
+        ];
+        $requiredEventKeys = ['eventId', 'eventType', 'schemaVersion', 'producer', 'source', 'scope', 'occurredAt', 'recordedAt', 'attribution', 'correlationId', 'causationId', 'payload'];
+        if (! is_array($event)) {
+            return false;
+        }
+        $eventKeys = array_keys($event);
+        sort($eventKeys);
+        sort($requiredEventKeys);
+
+        return $eventKeys === $requiredEventKeys
+            && ($outbox->event_type ?? null) === 'workflow.transition.committed'
+            && (int) ($outbox->schema_version ?? 0) === 2
+            && ($outbox->aggregate_type ?? null) === 'design.drawing-revision'
+            && ($outbox->aggregate_id ?? null) === $expected['revision_id']
+            && ($outbox->scope_company_id ?? null) === $expected['company_id']
+            && ($outbox->scope_project_id ?? null) === $expected['project_id']
+            && ($event['eventId'] ?? null) === $submission['event_id']
+            && ($event['eventType'] ?? null) === 'workflow.transition.committed'
+            && (int) ($event['schemaVersion'] ?? 0) === 2
+            && ($event['producer'] ?? null) === ['name' => 'blueprint-authority-api', 'version' => '0.1.0']
+            && ($event['source'] ?? null) === $record
+            && ($event['scope'] ?? null) === ['projectId' => $expected['project_id']]
+            && is_string($event['occurredAt'] ?? null)
+            && $event['occurredAt'] === ($event['recordedAt'] ?? null)
+            && ($event['attribution'] ?? null) === [
+                'actorId' => $expected['actor_id'],
+                'organisationId' => $expected['company_id'],
+                'roleReference' => $expected['role_reference'],
+            ]
+            && is_string($event['correlationId'] ?? null)
+            && Str::isUuid($event['correlationId'])
+            && ($event['causationId'] ?? null) === $expected['command_id']
+            && ($event['payload'] ?? null) === [
+                'kind' => 'workflow-transition',
+                'transition' => 'design.drawing.submit',
+                'result' => $record,
+                'evidenceRefs' => [$expected['evidence_ref']],
+            ];
+    }
+
+    public function createSubmission(array $attributes): array
+    {
+        $id = $attributes['id'] ?? (string) Str::uuid();
+        DB::table('design_drawing_submissions')->insert(array_merge($attributes, ['submitted_at' => now()]));
+
+        return (array) DB::table('design_drawing_submissions')->where('id', $id)->first();
+    }
+
+    /** @param array{id:string,action:string,actor_customer_account_id:string,company_id:string,project_id:string,record_id:string,metadata:array<string,mixed>,occurred_at:mixed} $audit */
+    public function recordEvidenceDeliveryAudit(array $audit): void
+    {
+        DB::table('design_audits')->insert([
+            'id' => $audit['id'],
+            'action' => $audit['action'],
+            'actor_customer_account_id' => $audit['actor_customer_account_id'],
+            'company_id' => $audit['company_id'],
+            'project_id' => $audit['project_id'],
+            'record_id' => $audit['record_id'],
+            'metadata' => json_encode($audit['metadata'], JSON_THROW_ON_ERROR),
+            'occurred_at' => $audit['occurred_at'],
+            'created_at' => $audit['occurred_at'],
+        ]);
+    }
+
     public function listOpenReservations(string $projectId, string $drawingId): array
     {
         return DesignRevisionReservation::query()
@@ -120,10 +253,10 @@ final readonly class EloquentDesignDrawingRevisionRepository implements DesignDr
     }
 
     /** @param array<string, mixed> $change */
-    public function recordChange(array $change): void
+    public function recordChange(array $change): string
     {
         $occurredAt = now();
-        $eventId = (string) Str::uuid();
+        $eventId = $change['event_id'] ?? (string) Str::uuid();
         $result = [
             'recordType' => 'design.drawing-revision',
             'recordId' => $change['record_id'],
@@ -179,6 +312,8 @@ final readonly class EloquentDesignDrawingRevisionRepository implements DesignDr
             'created_at' => $occurredAt,
             'updated_at' => $occurredAt,
         ]);
+
+        return $eventId;
     }
 
     /** @return array<string, mixed> */

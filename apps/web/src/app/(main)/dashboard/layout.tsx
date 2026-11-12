@@ -52,6 +52,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         variant={variant}
         collapsible={collapsible}
         locale={locale}
+        companyTypes={account.customer.companyTypes}
         user={{ name: account.customer.label, detail: dashboardMessages[locale].nav.currentAccount }}
       />
       <SidebarInset
@@ -73,12 +74,12 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         >
           <div className="flex w-full items-center justify-between px-4 lg:px-6">
             <div className="flex items-center gap-1 lg:gap-2">
-              <SidebarTrigger aria-label={dashboardMessages[locale].nav.toggleSidebar} className="-ml-1" />
+              <SidebarTrigger aria-label={dashboardMessages[locale].nav.toggleSidebar} className="-ms-1" />
               <Separator
                 orientation="vertical"
                 className="mx-2 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
               />
-              <SearchDialog locale={locale} />
+              <SearchDialog locale={locale} companyTypes={account.customer.companyTypes} />
             </div>
             <div className="flex items-center gap-2">
               <LocaleSwitcher locale={locale} />
@@ -97,6 +98,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
 }
 
 function CurrentAccountUnavailable({ locale }: { locale: "en" | "ar" }) {
+  const copy = dashboardMessages[locale].nav;
   return (
     <main
       className="flex min-h-screen items-center justify-center p-6"
@@ -104,14 +106,8 @@ function CurrentAccountUnavailable({ locale }: { locale: "en" | "ar" }) {
       lang={locale}
     >
       <section className="bg-card text-card-foreground w-full max-w-lg rounded-lg border p-6">
-        <h1 className="text-lg font-semibold">
-          {locale === "ar" ? "بيانات الحساب غير متاحة" : "Account details unavailable"}
-        </h1>
-        <p className="text-muted-foreground mt-2 text-sm">
-          {locale === "ar"
-            ? "تعذر التحقق من حساب الشركة الحالي. حدّث الصفحة للمحاولة مرة أخرى."
-            : "The dashboard could not verify the current company account. Refresh this page to try again."}
-        </p>
+        <h1 className="text-lg font-semibold">{copy.accountUnavailableTitle}</h1>
+        <p className="text-muted-foreground mt-2 text-sm">{copy.accountUnavailableDescription}</p>
       </section>
     </main>
   );

@@ -1,0 +1,26 @@
+{
+  "eventId": "123e4567-e89b-42d3-a456-426614174501",
+  "eventType": "contracts.programme.milestone-date-variance.recorded",
+  "schemaVersion": 1,
+  "producer": { "module": "contracts", "version": "1.0.0" },
+  "source": { "recordType": "contract-weekly-progress-report", "recordId": "123e4567-e89b-42d3-a456-426614174502", "businessVersion": 1 },
+  "scope": {
+    "projectId": "123e4567-e89b-42d3-a456-426614174504",
+    "companyId": "123e4567-e89b-42d3-a456-426614174505",
+    "contractId": "123e4567-e89b-42d3-a456-426614174506"
+  },
+  "occurredAt": "2026-11-15T10:00:00+00:00",
+  "recordedAt": "2026-11-15T10:00:00+00:00",
+  "causationId": "123e4567-e89b-42d3-a456-426614174507",
+  "payload": {
+    "kind": "reported-milestone-date-variance-source",
+    "programmeRef": { "recordType": "contract-programme", "recordId": "123e4567-e89b-42d3-a456-426614174503", "businessVersion": 1 },
+    "reportRef": { "recordType": "contract-weekly-progress-report", "recordId": "123e4567-e89b-42d3-a456-426614174502", "businessVersion": 1 },
+    "activityId": "A-1",
+    "milestoneRef": "Synthetic milestone A-1",
+    "plannedEnd": "2026-11-02",
+    "reportedActualEnd": "2026-11-05",
+    "weekEnding": "2026-11-15",
+    "correctionOfReportId": null
+  }
+}

@@ -7,6 +7,11 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class EloquentSiteGradeDNcrRepository implements SiteGradeDNcrRepository
 {
+    public function decision(string $decisionId): ?object
+    {
+        return DB::table('site_inspection_grade_d_decisions')->where('id', $decisionId)->first();
+    }
+
     public function ncrForUpdate(string $ncrId): ?object
     {
         return DB::table('site_ncrs')->where('id', $ncrId)->lockForUpdate()->first();
@@ -15,6 +20,16 @@ final readonly class EloquentSiteGradeDNcrRepository implements SiteGradeDNcrRep
     public function ncr(string $ncrId): ?object
     {
         return DB::table('site_ncrs')->where('id', $ncrId)->first();
+    }
+
+    public function ncrForDecision(string $decisionId): ?object
+    {
+        return DB::table('site_ncrs')->where('grade_d_decision_id', $decisionId)->first();
+    }
+
+    public function inspectionForNcr(string $ncrId): ?object
+    {
+        return DB::table('site_inspection_requests')->where('grade_d_ncr_id', $ncrId)->first();
     }
 
     public function openForContract(string $contractId, int $contractBusinessVersion): array
@@ -41,6 +56,11 @@ final readonly class EloquentSiteGradeDNcrRepository implements SiteGradeDNcrRep
         return DB::table('site_grade_d_ncr_responses')->where('id', $responseId)->lockForUpdate()->first();
     }
 
+    public function response(string $responseId): ?object
+    {
+        return DB::table('site_grade_d_ncr_responses')->where('id', $responseId)->first();
+    }
+
     public function responseExists(string $responseId): bool
     {
         return DB::table('site_grade_d_ncr_responses')->where('id', $responseId)->exists();
@@ -51,6 +71,16 @@ final readonly class EloquentSiteGradeDNcrRepository implements SiteGradeDNcrRep
         return DB::table('site_grade_d_ncr_responses')->where('ncr_id', $ncrId)->orderByDesc('business_version')->first();
     }
 
+    public function responsesForNcr(string $ncrId): array
+    {
+        return DB::table('site_grade_d_ncr_responses')
+            ->where('ncr_id', $ncrId)
+            ->orderBy('business_version')
+            ->orderBy('id')
+            ->get()
+            ->all();
+    }
+
     public function responseForNcr(string $responseId, string $ncrId): ?object
     {
         return DB::table('site_grade_d_ncr_responses')->where('id', $responseId)->where('ncr_id', $ncrId)->first();
@@ -59,6 +89,21 @@ final readonly class EloquentSiteGradeDNcrRepository implements SiteGradeDNcrRep
     public function latestDecision(string $ncrId): ?object
     {
         return DB::table('site_grade_d_ncr_decisions')->where('ncr_id', $ncrId)->orderByDesc('business_version')->first();
+    }
+
+    public function ncrDecision(string $decisionId): ?object
+    {
+        return DB::table('site_grade_d_ncr_decisions')->where('id', $decisionId)->first();
+    }
+
+    public function decisionsForNcr(string $ncrId): array
+    {
+        return DB::table('site_grade_d_ncr_decisions')
+            ->where('ncr_id', $ncrId)
+            ->orderBy('business_version')
+            ->orderBy('id')
+            ->get()
+            ->all();
     }
 
     public function acceptedGradeARedoForNcr(string $ncrId, ?string $inspectionId, string $contractId, int $contractBusinessVersion): ?object

@@ -7,7 +7,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { submitLoginCredentials } from "@/lib/auth/login-flow.mjs";
 
-export function LoginForm() {
+type LoginFormCopy = {
+  email: string;
+  password: string;
+  submitting: string;
+  submit: string;
+  sessionNotice: string;
+  credentialsRejected: string;
+  unavailable: string;
+};
+
+export function LoginForm({ copy }: { copy: LoginFormCopy }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -23,21 +33,17 @@ export function LoginForm() {
     setIsSubmitting(false);
 
     if (!result.ok) {
-      setError(
-        result.reason === "credentials"
-          ? "Check your email and password, then try again."
-          : "Sign-in is temporarily unavailable. Please try again shortly.",
-      );
+      setError(result.reason === "credentials" ? copy.credentialsRejected : copy.unavailable);
       return;
     }
 
-    window.location.assign("/dashboard/default");
+    window.location.assign("/dashboard/projects");
   }
 
   return (
     <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">{copy.email}</Label>
         <Input
           autoComplete="username"
           id="email"
@@ -49,7 +55,7 @@ export function LoginForm() {
         />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="password">{copy.password}</Label>
         <Input
           autoComplete="current-password"
           id="password"
@@ -66,10 +72,10 @@ export function LoginForm() {
         </p>
       ) : null}
       <Button className="w-full" disabled={isSubmitting} type="submit">
-        {isSubmitting ? "Signing in…" : "Sign in"}
+        {isSubmitting ? copy.submitting : copy.submit}
       </Button>
       <p className="text-muted-foreground text-center text-xs">
-        Your session is stored securely by Blueprint Authority. Tokens are not kept in your browser.
+        {copy.sessionNotice}
       </p>
     </form>
   );

@@ -4,6 +4,7 @@ import {
   readCookie,
   requestHasTrustedOrigin,
   requestHasValidCsrf,
+  downloadDesignRevisionEvidence,
   retryProjectDesignRevisionEvidenceAttach,
   SESSION_COOKIE,
   submitProjectDesignRevisionEvidence,
@@ -32,6 +33,33 @@ function responseFor(result: { status: string; [key: string]: unknown }): NextRe
 
 function validUuid(value: FormDataEntryValue | null): value is string {
   return typeof value === "string" && UUID.test(value);
+}
+
+export async function GET(request: Request, { params }: RouteContext) {
+  const sessionHandle = readCookie(request.headers.get("cookie"), SESSION_COOKIE);
+  if (!sessionHandle) return NextResponse.json({ status: "unauthenticated" }, { status: 401 });
+
+  const { projectId, drawingId, revisionId } = await params;
+  if (![projectId, drawingId, revisionId].every((value) => UUID.test(value))) {
+    return NextResponse.json({ status: "inaccessible" }, { status: 404 });
+  }
+
+  const result = await downloadDesignRevisionEvidence(sessionHandle, projectId, drawingId, revisionId);
+  if (result.status !== "ready") {
+    const status = { unauthenticated: 401, denied: 403, inaccessible: 404, unavailable: 502 }[result.status] ?? 502;
+    return NextResponse.json({ status: result.status }, { status });
+  }
+
+  return new Response(result.response.body, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/octet-stream",
+      "Content-Disposition": "attachment; filename=design-revision-evidence",
+      "Cache-Control": "private, no-store, max-age=0",
+      Pragma: "no-cache",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 
 export async function POST(request: Request, { params }: RouteContext) {

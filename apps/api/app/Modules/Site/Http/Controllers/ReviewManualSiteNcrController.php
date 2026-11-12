@@ -31,7 +31,7 @@ final class ReviewManualSiteNcrController extends Controller
             'target' => ['required', 'array:recordType,recordId,businessVersion'], 'target.recordType' => ['required', 'in:ncr'], 'target.recordId' => ['required', 'uuid', 'in:'.$ncrId], 'target.businessVersion' => ['required', 'integer', 'min:1'],
             'contractId' => ['required', 'uuid'], 'decisionRef' => ['required', 'array:recordType,recordId,businessVersion'], 'decisionRef.recordType' => ['required', 'in:ncr-decision'], 'decisionRef.recordId' => ['required', 'uuid'], 'decisionRef.businessVersion' => ['required', 'integer', 'in:1'],
             'responseRef' => ['required', 'array:recordType,recordId,businessVersion'], 'responseRef.recordType' => ['required', 'in:ncr-response'], 'responseRef.recordId' => ['required', 'uuid'], 'responseRef.businessVersion' => ['required', 'integer', 'min:1'],
-            'decision' => ['required', 'in:closed,further-instructions'], 'reason' => ['required', 'string', 'min:1', 'max:10000'], 'furtherInstructions' => ['nullable', 'string', 'max:10000'],
+            'decision' => ['required', 'in:closed,further-instructions'], 'reason' => ['required', 'string', 'min:1', 'max:10000', 'regex:/\S/'], 'furtherInstructions' => ['nullable', 'string', 'max:10000'],
             'evidenceFileVersionIds' => ['array'], 'evidenceFileVersionIds.*' => ['required', 'uuid', 'distinct'],
         ]);
         $commandId = $request->header('Idempotency-Key');

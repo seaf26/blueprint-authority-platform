@@ -11,10 +11,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { myTenderTechnicalReviews, SESSION_COOKIE } from "@/server/auth/bff";
 
-export const metadata: Metadata = {
-  title: "Technical bid review | Blueprint Authority",
-  description: "Tender packages where your current committee grant allows technical assessment.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const cookieStore = await cookies();
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].technicalList;
+  return { title: `${copy.title} | Blueprint Authority`, description: copy.description };
+}
 
 export default async function Page() {
   const cookieStore = await cookies();

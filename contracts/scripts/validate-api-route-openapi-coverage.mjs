@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 const contractRoot = fileURLToPath(new URL("..", import.meta.url));
 const redocly = join(contractRoot, "node_modules", "@redocly", "cli", "bin", "cli.js");
 const approvedContractFiles = [
+  "openapi/phases/identity-access.yaml",
   "openapi/access-delegation.yaml",
   "openapi/phases/design.yaml",
   "openapi/phases/tender.yaml",

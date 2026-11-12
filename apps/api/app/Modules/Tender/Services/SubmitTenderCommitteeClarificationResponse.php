@@ -30,7 +30,14 @@ final readonly class SubmitTenderCommitteeClarificationResponse
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($actor, $tenderId, $requestId, $commandId, $input): array {
+        return DB::transaction(function () use ($user, $actor, $tenderId, $requestId, $commandId, $input): array {
+            $currentActor = $this->authority->customerAccountFor($user);
+            if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id
+                || ! in_array('Contractor', $currentActor->company->company_types, true)) {
+                return ['status' => 'denied'];
+            }
+            $actor = $currentActor;
+
             $request = $this->clarifications->requestByIdForUpdate($tenderId, $requestId);
             if ($request === null || $request['bidder_company_id'] !== $actor->company_id) {
                 return ['status' => 'inaccessible'];

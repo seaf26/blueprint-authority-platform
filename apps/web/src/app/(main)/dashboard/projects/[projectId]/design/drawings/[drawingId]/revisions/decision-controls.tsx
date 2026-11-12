@@ -5,7 +5,16 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
 type Revision = {
   revisionId: string;
@@ -15,6 +24,37 @@ type Revision = {
   businessVersion: number;
 };
 type Action = "signoff" | "approve" | "reject";
+type DecisionCopy = {
+  unsavedChanges: string;
+  leaveUnsavedConfirm: string;
+  confirmationTitle: string;
+  cancel: string;
+  confirmSignoff: string;
+  confirmApprove: string;
+  confirmReject: string;
+  enterReason: string;
+  refreshSession: string;
+  signoffSuccess: string;
+  approveSuccess: string;
+  rejectSuccess: string;
+  conflict: string;
+  sessionExpired: string;
+  unavailable: string;
+  invalid: string;
+  retry: string;
+  networkError: string;
+  signoffButton: string;
+  signoffHelper: string;
+  ownerHelper: string;
+  approveButton: string;
+  rejectButton: string;
+  rejectionReason: string;
+  rejectionPlaceholder: string;
+  awaitingEvidence: string;
+  approved: string;
+  rejected: string;
+  noAction: string;
+};
 
 function csrfToken(): string | null {
   const cookie = document.cookie
@@ -34,30 +74,32 @@ export function DecisionControls({
   projectId,
   drawingId,
   revision,
+  copy,
+  locale,
 }: {
   projectId: string;
   drawingId: string;
   revision: Revision;
+  copy: DecisionCopy;
+  locale: DashboardLocale;
 }) {
   const router = useRouter();
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
+  const dirtyKey = `design-revision-decision-${revision.revisionId}`;
   const [pending, startTransition] = useTransition();
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [confirmationAction, setConfirmationAction] = useState<Action | null>(null);
   const commandRef = useRef<{ intent: string; id: string } | null>(null);
 
   async function decide(action: Action) {
-    const prompt =
-      action === "signoff"
-        ? "Record technical sign-off for this exact revision?"
-        : `Record the CEO ${action} decision for this exact revision?`;
-    if (!window.confirm(prompt)) return;
     if (action === "reject" && reason.trim().length === 0) {
-      setMessage("Enter a reason before rejecting this revision.");
+      setMessage(copy.enterReason);
       return;
     }
     const csrf = csrfToken();
     if (!csrf) {
-      setMessage("Refresh the page to restore the secure session.");
+      setMessage(copy.refreshSession);
       return;
     }
 
@@ -91,44 +133,92 @@ export function DecisionControls({
         if (response.status === 201 && body?.status === "submitted") {
           commandRef.current = null;
           setReason("");
-          setMessage(action === "signoff" ? "Technical sign-off recorded." : `CEO ${action} recorded.`);
+          clearDirty(dirtyKey);
+          setMessage(action === "signoff" ? copy.signoffSuccess : action === "approve" ? copy.approveSuccess : copy.rejectSuccess);
           router.refresh();
         } else if (response.status === 409) {
           commandRef.current = null;
-          setMessage("This revision changed. Refresh the page before trying again.");
+          setMessage(copy.conflict);
           router.refresh();
         } else if (response.status === 401) {
           commandRef.current = null;
-          setMessage("Your session expired. Sign in again to continue.");
+          setMessage(copy.sessionExpired);
         } else if (response.status === 403 || response.status === 404) {
           commandRef.current = null;
-          setMessage("This decision is not available for your current project access.");
+          setMessage(copy.unavailable);
         } else if (response.status === 422) {
           commandRef.current = null;
-          setMessage("The decision could not be accepted. Check the revision and required review steps.");
+          setMessage(copy.invalid);
         } else {
-          setMessage("The decision could not be confirmed. Retry to safely check the same command.");
+          setMessage(copy.retry);
         }
       } catch {
-        setMessage("The decision could not reach the server. Retry to safely check the same command.");
+        setMessage(copy.networkError);
       }
     });
   }
 
-  if (revision.status === "draft" && revision.fileVersionId) {
+  function requestDecision(action: Action) {
+    if (action === "reject" && reason.trim().length === 0) {
+      setMessage(copy.enterReason);
+      return;
+    }
+    setMessage(null);
+    setConfirmationAction(action);
+  }
+
+  const confirmationText = confirmationAction === "signoff"
+    ? copy.confirmSignoff
+    : confirmationAction === "approve"
+      ? copy.confirmApprove
+      : copy.confirmReject;
+  const confirmationButton = confirmationAction === "signoff"
+    ? copy.signoffButton
+    : confirmationAction === "approve"
+      ? copy.approveButton
+      : copy.rejectButton;
+  const confirmationDialog = (
+    <Dialog open={confirmationAction !== null} onOpenChange={(open) => !open && !pending && setConfirmationAction(null)}>
+      <DialogContent lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>{copy.confirmationTitle}</DialogTitle>
+          <DialogDescription>{confirmationText}</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirmationAction(null)}>
+            {copy.cancel}
+          </Button>
+          <Button
+            type="button"
+            variant={confirmationAction === "reject" ? "destructive" : "default"}
+            disabled={pending || confirmationAction === null}
+            onClick={() => {
+              if (confirmationAction === null) return;
+              const action = confirmationAction;
+              setConfirmationAction(null);
+              void decide(action);
+            }}
+          >
+            {confirmationButton}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+
+  if (revision.status === "submitted" && revision.fileVersionId) {
     return (
       <div className="flex flex-col items-start gap-2">
-        <Button type="button" size="sm" disabled={pending} onClick={() => decide("signoff")}>
-          Record technical sign-off
+        <Button type="button" size="sm" disabled={pending} onClick={() => requestDecision("signoff")}>
+          {copy.signoffButton}
         </Button>
-        <p className="text-muted-foreground text-xs">
-          Assigned Owner Technical Reviewer; open Major comments block sign-off.
-        </p>
+        <p className="text-muted-foreground text-xs">{copy.signoffHelper}</p>
         {message ? (
           <p role="status" aria-live="polite" className="text-sm">
             {message}
           </p>
         ) : null}
+        {confirmationDialog}
       </div>
     );
   }
@@ -136,40 +226,47 @@ export function DecisionControls({
   if (revision.status === "pending-ceo-approval") {
     return (
       <div className="flex min-w-64 flex-col items-start gap-2">
-        <p className="text-muted-foreground text-xs">
-          Owner CEO decision. The technical signer cannot decide this revision.
-        </p>
+        <p className="text-muted-foreground text-xs">{copy.ownerHelper}</p>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" disabled={pending} onClick={() => decide("approve")}>
-            Approve
+          <Button type="button" size="sm" disabled={pending} onClick={() => requestDecision("approve")}>
+            {copy.approveButton}
           </Button>
-          <Button type="button" size="sm" variant="destructive" disabled={pending} onClick={() => decide("reject")}>
-            Reject
+          <Button type="button" size="sm" variant="destructive" disabled={pending} onClick={() => requestDecision("reject")}>
+            {copy.rejectButton}
           </Button>
         </div>
         <label className="w-full text-xs font-medium" htmlFor={`rejection-reason-${revision.revisionId}`}>
-          Rejection reason
+          {copy.rejectionReason}
         </label>
         <Textarea
           id={`rejection-reason-${revision.revisionId}`}
           value={reason}
+          dir="auto"
           maxLength={2000}
-          onChange={(event) => setReason(event.target.value)}
-          placeholder="Required only when rejecting"
+          disabled={pending}
+          onChange={(event) => {
+            const value = event.target.value;
+            setReason(value);
+            if (value) markDirty(dirtyKey);
+            else clearDirty(dirtyKey);
+          }}
+          placeholder={copy.rejectionPlaceholder}
           rows={3}
         />
+        {hasUnsavedChanges ? <p className="text-muted-foreground text-xs" role="status">{copy.unsavedChanges}</p> : null}
         {message ? (
           <p role="status" aria-live="polite" className="text-sm">
             {message}
           </p>
         ) : null}
+        {confirmationDialog}
       </div>
     );
   }
 
-  if (revision.status === "awaiting_evidence")
-    return <span className="text-muted-foreground">Attach evidence first</span>;
-  if (revision.status === "approved") return <span className="text-muted-foreground">CEO approved</span>;
-  if (revision.status === "rejected") return <span className="text-muted-foreground">CEO rejected</span>;
-  return <span className="text-muted-foreground">No decision action available</span>;
+  if (revision.status === "awaiting_evidence") return <span className="text-muted-foreground">{copy.awaitingEvidence}</span>;
+  if (revision.status === "draft") return null;
+  if (revision.status === "approved") return <span className="text-muted-foreground">{copy.approved}</span>;
+  if (revision.status === "rejected") return <span className="text-muted-foreground">{copy.rejected}</span>;
+  return <span className="text-muted-foreground">{copy.noAction}</span>;
 }

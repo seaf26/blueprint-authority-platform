@@ -306,7 +306,7 @@ export function deriveDesignOutcome(fixture, transition) {
     if (record.ref.recordType !== "design.drawing-revision" || record.state !== "draft" ||
         !facts.assignments.some((item) => item.actorId === transition.actorId &&
           item.kind === "discipline-engineer" && item.revisionId === revisionId) ||
-        (record.discipline === "architectural" && facts.conceptGateEnabled &&
+        (record.discipline === "architectural" && facts.conceptGateEnabled !== false &&
           (facts.conceptApproval?.projectId !== record.scope.projectId ||
             facts.conceptApproval?.state !== "approved"))) return "denied";
     return "committed";

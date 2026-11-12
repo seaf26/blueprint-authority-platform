@@ -30,7 +30,7 @@ final readonly class TenderPackagePublicationService
     ) {}
 
     /**
-     * @param  array{command_id:string,work_field_id:string,scope:array{kind:string,section_refs:list<string>},boq_file_version_id:?string,condition_file_version_ids:list<string>,specification_file_version_ids:list<string>,proposed_penalty_text:string,bid_bond_required:bool,bid_bond_requirement_text:?string,required_evidence_formats:array<string,list<string>>,prequalification:array{initial_deadline:string,resubmission_deadline:string},bid_deadline:string,opening_at:string}  $input
+     * @param  array{command_id:string,work_field_id:string,scope:array{kind:string,section_refs:list<string>},boq_file_version_id:?string,penalty_rules_file_version_id?:string|null,condition_file_version_ids:list<string>,specification_file_version_ids:list<string>,proposed_penalty_text:string,bid_bond_required:bool,bid_bond_requirement_text:?string,required_evidence_formats:array<string,list<string>>,required_evidence_expiry:array<string,bool>,prequalification:array{initial_deadline:string,resubmission_deadline:string,resubmission_rule:string},bid_deadline:string,opening_at:string}  $input
      * @return array{status:string,record:array<string,mixed>|null,blockers?:list<array<string,mixed>>}
      */
     public function publish(User $user, string $projectId, array $input): array
@@ -49,12 +49,14 @@ final readonly class TenderPackagePublicationService
             'work_field_id' => $input['work_field_id'],
             'scope' => $input['scope'],
             'boq_file_version_id' => $input['boq_file_version_id'],
+            'penalty_rules_file_version_id' => $input['penalty_rules_file_version_id'] ?? null,
             'condition_file_version_ids' => $input['condition_file_version_ids'],
             'specification_file_version_ids' => $input['specification_file_version_ids'],
             'proposed_penalty_text' => $input['proposed_penalty_text'],
             'bid_bond_required' => $input['bid_bond_required'],
             'bid_bond_requirement_text' => $input['bid_bond_requirement_text'],
             'required_evidence_formats' => $input['required_evidence_formats'],
+            'required_evidence_expiry' => $input['required_evidence_expiry'],
             'prequalification' => $input['prequalification'],
             'bid_deadline' => $input['bid_deadline'],
             'opening_at' => $input['opening_at'],
@@ -65,16 +67,16 @@ final readonly class TenderPackagePublicationService
             function () use (&$outcome, $user, $actor, $projectId, $input, $fingerprint, $role): void {
                 $outcome = DB::transaction(function () use ($user, $actor, $projectId, $input, $fingerprint, $role): array {
                     $project = $this->packages->projectForUpdate($projectId);
+                    $currentActor = $this->authority->customerAccountFor($user);
+                    if ($project === null || $currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id
+                        || $project['owner_company_id'] !== $actor->company_id || $this->publisherRole($user, $projectId) !== $role) {
+                        return ['status' => 'denied', 'record' => null];
+                    }
                     $prior = $this->packages->commandForUpdate($input['command_id']);
                     if ($prior !== null) {
                         return $prior['actor_customer_account_id'] === $actor->id && hash_equals($prior['command_fingerprint'], $fingerprint)
                             ? ['status' => 'replayed', 'record' => json_decode($prior['result'], true, 512, JSON_THROW_ON_ERROR)]
                             : ['status' => 'retry-conflict', 'record' => null];
-                    }
-                    $currentActor = $this->authority->customerAccountFor($user);
-                    if ($project === null || $currentActor === null || $currentActor->id !== $actor->id
-                        || $project['owner_company_id'] !== $actor->company_id || $this->publisherRole($user, $projectId) !== $role) {
-                        return ['status' => 'denied', 'record' => null];
                     }
                     if (! $this->packages->activeWorkFieldForUpdate($input['work_field_id'])) {
                         return ['status' => 'blocked', 'record' => null, 'blockers' => [['type' => 'work-field-unavailable']]];
@@ -93,7 +95,7 @@ final readonly class TenderPackagePublicationService
                     if ($missing !== []) {
                         return ['status' => 'blocked', 'record' => null, 'blockers' => array_map(static fn (array $pin): array => ['type' => 'file-version-unavailable', 'fileVersionId' => $pin['file_version_id'], 'kind' => $pin['kind']], $missing)];
                     }
-                    $sourcePins = array_values(array_filter($pins, static fn (array $pin): bool => in_array($pin['kind'], ['boq', 'conditions', 'specifications'], true)));
+                    $sourcePins = array_values(array_filter($pins, static fn (array $pin): bool => in_array($pin['kind'], ['boq', 'conditions', 'specifications', 'penaltyRules'], true)));
                     $registeredSources = $this->projectDocuments->currentTenderSourcesForUpdate($projectId, array_column($sourcePins, 'file_version_id'));
                     $unregistered = array_values(array_filter($sourcePins, static function (array $pin) use ($registeredSources): bool {
                         $source = $registeredSources[$pin['file_version_id']] ?? null;
@@ -128,6 +130,7 @@ final readonly class TenderPackagePublicationService
                         'bid_bond_required' => $input['bid_bond_required'],
                         'bid_bond_requirement_text' => $input['bid_bond_requirement_text'],
                         'required_evidence_formats' => $input['required_evidence_formats'],
+                        'required_evidence_expiry' => $input['required_evidence_expiry'],
                         'prequalification' => $input['prequalification'] + ['clarification_deadline' => null],
                         'bid_deadline' => $input['bid_deadline'],
                         'opening_at' => $input['opening_at'],
@@ -139,8 +142,8 @@ final readonly class TenderPackagePublicationService
         return ! $authorization->allowed || $outcome === null ? ['status' => 'denied', 'record' => null] : $outcome;
     }
 
-    /** @param array{ready:bool,missing:list<string>} $readiness
-     * @param  array{scope:array{kind:string,section_refs:list<string>},boq_file_version_id:?string,condition_file_version_ids:list<string>,specification_file_version_ids:list<string>,proposed_penalty_text:string,bid_bond_required:bool,bid_bond_requirement_text:?string,required_evidence_formats:array<string,list<string>>,prequalification:array{initial_deadline:string,resubmission_deadline:string},bid_deadline:string,opening_at:string}  $input
+    /** @param array{ready:bool,missing:list<string>,freezeRefs:list<array<string,mixed>>,packages:list<array<string,mixed>>} $readiness
+     * @param  array{scope:array{kind:string,section_refs:list<string>},boq_file_version_id:?string,penalty_rules_file_version_id?:string|null,condition_file_version_ids:list<string>,specification_file_version_ids:list<string>,proposed_penalty_text:string,bid_bond_required:bool,bid_bond_requirement_text:?string,required_evidence_formats:array<string,list<string>>,required_evidence_expiry:array<string,bool>,prequalification:array{initial_deadline:string,resubmission_deadline:string,resubmission_rule:string},bid_deadline:string,opening_at:string}  $input
      * @return list<array<string,mixed>>
      */
     private function packageBlockers(array $readiness, string $projectId, array $input): array
@@ -171,19 +174,46 @@ final readonly class TenderPackagePublicationService
         if ($requiredKinds !== $formatKinds || $this->evidenceFormatsAreInvalid($input['required_evidence_formats'])) {
             $blockers[] = ['type' => 'prequalification-evidence-formats-incomplete'];
         }
+        if (TenderPrequalificationConfiguration::expiryRequirementsFor($requiredKinds, $input['required_evidence_expiry']) === null) {
+            $blockers[] = ['type' => 'prequalification-evidence-expiry-requirements-incomplete'];
+        }
         if ($input['scope']['kind'] === 'sections'
             && (count($input['scope']['section_refs']) !== 1
                 || trim($input['scope']['section_refs'][0]) === ''
                 || mb_strlen($input['scope']['section_refs'][0]) > 128)) {
             $blockers[] = ['type' => 'section-ref-invalid'];
         }
+        foreach ($this->duplicatePackagePinIds($readiness, $projectId, $input) as $fileVersionId) {
+            $blockers[] = ['type' => 'file-version-duplicated', 'fileVersionId' => $fileVersionId];
+        }
 
         return $blockers;
+    }
+
+    /** @param array{freezeRefs:list<array<string,mixed>>} $readiness
+     * @param  array{boq_file_version_id:?string,penalty_rules_file_version_id?:string|null,condition_file_version_ids:list<string>,specification_file_version_ids:list<string>}  $input
+     * @return list<string>
+     */
+    private function duplicatePackagePinIds(array $readiness, string $projectId, array $input): array
+    {
+        $counts = [];
+        foreach ($this->packagePins($readiness, $projectId, $input) as $pin) {
+            $fileVersionId = $pin['file_version_id'];
+            $counts[$fileVersionId] = ($counts[$fileVersionId] ?? 0) + 1;
+        }
+        $duplicates = array_keys(array_filter($counts, static fn (int $count): bool => $count > 1));
+        sort($duplicates);
+
+        return $duplicates;
     }
 
     /** @param array<string,list<string>> $formats */
     private function evidenceFormatsAreInvalid(array $formats): bool
     {
+        if ($formats === [] || count($formats) > count(TenderPrequalificationConfiguration::BASE_REQUIRED_EVIDENCE_KINDS) + 1) {
+            return true;
+        }
+
         foreach ($formats as $mimeTypes) {
             if ($mimeTypes === [] || count($mimeTypes) !== count(array_unique($mimeTypes))) {
                 return true;
@@ -218,7 +248,7 @@ final readonly class TenderPackagePublicationService
     }
 
     /** @param array{freezeRefs:list<array<string,mixed>>} $readiness
-     * @param  array{boq_file_version_id:?string,condition_file_version_ids:list<string>,specification_file_version_ids:list<string>}  $input
+     * @param  array{boq_file_version_id:?string,penalty_rules_file_version_id?:string|null,condition_file_version_ids:list<string>,specification_file_version_ids:list<string>}  $input
      * @return list<array{file_version_id:string,kind:string,source_ref:array<string,mixed>}>
      */
     private function packagePins(array $readiness, string $projectId, array $input): array
@@ -226,6 +256,9 @@ final readonly class TenderPackagePublicationService
         $pins = [];
         if ($input['boq_file_version_id'] !== null) {
             $pins[] = ['file_version_id' => $input['boq_file_version_id'], 'kind' => 'boq', 'source_ref' => []];
+        }
+        if (($input['penalty_rules_file_version_id'] ?? null) !== null) {
+            $pins[] = ['file_version_id' => $input['penalty_rules_file_version_id'], 'kind' => 'penaltyRules', 'source_ref' => []];
         }
         foreach ($input['condition_file_version_ids'] as $fileVersionId) {
             $pins[] = ['file_version_id' => $fileVersionId, 'kind' => 'conditions', 'source_ref' => []];
@@ -245,16 +278,7 @@ final readonly class TenderPackagePublicationService
             }
         }
 
-        $seen = [];
-
-        return array_values(array_filter($pins, static function (array $pin) use (&$seen): bool {
-            if (isset($seen[$pin['file_version_id']])) {
-                return false;
-            }
-            $seen[$pin['file_version_id']] = true;
-
-            return true;
-        }));
+        return $pins;
     }
 
     private function publisherRole(User $user, string $projectId): ?string

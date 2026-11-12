@@ -40,6 +40,30 @@ test("integration refuses broken producer, scope, company, version, authority, a
   }
 });
 
+test("penalty-rule provenance admits only an exact non-financial issued-record mapping", () => {
+  for (const [label, mutate] of [
+    ["unmapped rule-version reference", (f) => { delete f.tender.penaltyRulesMapping.rulesVersionRef; }],
+    ["formula", (f) => { f.penalties.suppliedRulesVersions[0].formula = "rate * delay"; }],
+    ["money", (f) => { f.tender.penaltyRulesMapping.amountMinor = 1; }],
+    ["approval", (f) => { f.penalties.suppliedRulesVersions[0].approval = "approved"; }],
+    ["ledger entry", (f) => { f.penalties.suppliedRulesVersions[0].ledgerEntryId = "synthetic-ledger-entry"; }],
+    ["payment eligibility", (f) => { f.tender.penaltyRulesMapping.paymentEligibility = "blocked"; }],
+  ]) {
+    assert.match(errorsFor(mutate).join("\n"), /integration\/schema/, label);
+  }
+});
+
+test("penalty-rule provenance rejects stale package versions and every mismatched immutable pin", () => {
+  for (const [label, mutate] of [
+    ["stale package version", (f) => { f.tender.penaltyRulesMapping.packageRef.businessVersion += 1; }],
+    ["stale rules version", (f) => { f.contract.penaltyRulesRef.businessVersion += 1; }],
+    ["checksum", (f) => { f.penalties.suppliedRulesVersions[0].issuedEvidence.checksumSha256 = "f".repeat(64); }],
+    ["file owner", (f) => { f.penalties.suppliedRulesVersions[0].issuedEvidence.owningBusinessVersion.businessVersion += 1; }],
+  ]) {
+    assert.match(errorsFor(mutate).join("\n"), /integration\/tender: original issued penalty evidence and supplied Penalties rules mapping required/, label);
+  }
+});
+
 test("integration protects programme, inspection, payment, closeout, retry and transport decisions", () => {
   for (const [label, mutate] of [
     ["programme pending", (f) => { f.site.programme.state = "missing"; }],
@@ -74,8 +98,11 @@ test("aggregate comparison fails a deliberately missing phase operation or dupli
   const root = { security: [{ BearerAuth: [] }], paths: {
     "/api/v1/health": { get: operation("getHealth") },
     "/api/v1/me": { get: operation("getCurrentUser") },
-    "/api/v1/projects": { get: operation("listPermittedProjects") },
+    "/api/v1/me/password": { post: operation("changeCurrentUserPassword") },
+    "/api/v1/projects": { get: operation("listPermittedProjects"), post: operation("createProject") },
     "/api/v1/projects/{projectId}": { get: operation("getPermittedProject") },
+    "/api/v1/projects/{projectId}/settings/regional": { put: operation("setProjectRegionalSettings") },
+    "/api/v1/projects/{projectId}/evidence/{fileVersionId}/content": { get: operation("streamExactScopedEvidenceFileVersion") },
     "/api/v1/billing/subscription": { get: operation("readCompanySubscription") },
     "/api/v1/billing/subscription/paymob/callback": { post: operation("receivePaymobCompanySubscriptionCallback", []) },
     "/api/v1/platform/tender-setup-authorities": { post: operation("issuePlatformTenderSetupAuthority") },
@@ -88,6 +115,14 @@ test("aggregate comparison fails a deliberately missing phase operation or dupli
     "/api/v1/platform/tender-setup-authorities/{grantId}:revoke": { post: operation("revokePlatformTenderSetupAuthority") },
   } };
   const documents = new Map([["openapi/v1.yaml", root], ["openapi/access-delegation.yaml", accessDelegation], ["openapi/phases/site.yaml", phase]]);
+  root.paths["/api/v1/site/inspection-requests"].post.requestBody = {
+    required: true,
+    content: { "application/json": { schema: { type: "object", properties: { commandId: { type: "string" } } } } },
+  };
+  phase.paths["/site/inspection-requests"].post.requestBody = {
+    content: { "application/json": { schema: { properties: { commandId: { type: "string" } }, type: "object" } } },
+    required: true,
+  };
   assert.deepEqual(compareOpenApiDocuments(documents), []);
   delete root.paths["/api/v1/site/inspection-requests"];
   assert.match(compareOpenApiDocuments(documents).join("\n"), /aggregate missing POST \/api\/v1\/site\/inspection-requests/);
@@ -100,8 +135,11 @@ test("aggregate registers the public Paymob HMAC callback without requiring a us
   const root = { security: [{ BearerAuth: [] }], paths: {
     "/api/v1/health": { get: operation("getHealth") },
     "/api/v1/me": { get: operation("getCurrentUser") },
-    "/api/v1/projects": { get: operation("listPermittedProjects") },
+    "/api/v1/me/password": { post: operation("changeCurrentUserPassword") },
+    "/api/v1/projects": { get: operation("listPermittedProjects"), post: operation("createProject") },
     "/api/v1/projects/{projectId}": { get: operation("getPermittedProject") },
+    "/api/v1/projects/{projectId}/settings/regional": { put: operation("setProjectRegionalSettings") },
+    "/api/v1/projects/{projectId}/evidence/{fileVersionId}/content": { get: operation("streamExactScopedEvidenceFileVersion") },
     "/api/v1/billing/subscription": { get: operation("readCompanySubscription") },
     "/api/v1/billing/subscription/paymob/callback": { post: operation("receivePaymobCompanySubscriptionCallback", []) },
     "/api/v1/platform/tender-setup-authorities": { post: operation("issuePlatformTenderSetupAuthority") },

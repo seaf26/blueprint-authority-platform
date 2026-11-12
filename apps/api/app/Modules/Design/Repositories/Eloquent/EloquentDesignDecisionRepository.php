@@ -21,8 +21,22 @@ final readonly class EloquentDesignDecisionRepository implements DesignDecisionR
         }
         $row = $query->first([
             'revisions.id', 'revisions.project_id', 'revisions.drawing_id', 'revisions.discipline',
-            'revisions.status', 'revisions.record_version', 'revisions.business_revision',
+            'revisions.status', 'revisions.record_version', 'revisions.business_revision', 'revisions.file_version_id',
         ]);
+
+        return $row === null ? null : (array) $row;
+    }
+
+    public function submissionForRevision(string $projectId, string $drawingId, string $revisionId, bool $forUpdate = false): ?array
+    {
+        $query = DB::table('design_drawing_submissions')
+            ->where('project_id', $projectId)
+            ->where('drawing_id', $drawingId)
+            ->where('revision_id', $revisionId);
+        if ($forUpdate) {
+            $query->lockForUpdate();
+        }
+        $row = $query->first();
 
         return $row === null ? null : (array) $row;
     }

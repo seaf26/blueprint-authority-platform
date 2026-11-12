@@ -27,3 +27,26 @@ Local implementation evidence for PAY-IPC-03A only. This checkpoint is not owner
 - This command records quantity certification only. It does not create money, rate, period, due date, RE certification, Owner approval, payment/receipt, provider, or dashboard behavior.
 - The focused Payments checks above pass. A full aggregate API suite was not run for this bounded slice; the existing worktree contains extensive independent dirty work, so aggregate failures would not be attributable to PAY-IPC-03A without a separate verification task.
 - Seaf review and every story/gate acceptance remain open.
+
+## QS measured quantity coding checkpoint — 2026-11-10
+
+- Added an optional nullable measured quantity to each immutable QS line decision and exact history projection. The EN/AR queue displays the entered measurement and variance from the Contractor submission; certification remains an explicit separate value.
+- Updated the API controller, BFF route/parser/types, OpenAPI, synthetic fixture and regression sources. Existing requests that omit measurement remain accepted, and a changed measurement under the same idempotency key conflicts.
+- The prior RED/GREEN evidence above predates this change. No tests, migration, formatter, static analysis, OpenAPI validation, browser walkthrough or build was run for this checkpoint. PAY-IPC-03A remains unverified for the new behavior and open for owner review.
+
+## QS queue progressive disclosure — 2026-11-10
+
+- The pending QS queue now opens the first claim and places each additional claim behind a keyboard-operable native disclosure. Its summary keeps the claim reference/version, submitted quantity, and project-localized received time visible, reducing the number of simultaneous assessment forms while preserving direct access to all source evidence and decision fields.
+- Disclosure state is retained across queue refreshes, including an intentionally collapsed claim; it does not clear measurements, quantities, reasons, or uploaded evidence. English and Arabic labels are localized, focus indication is visible, and the chevron transition respects reduced-motion preferences.
+- Regression source was extended. No test, lint, typecheck, build, or browser walkthrough was run; this UI change remains queued for the coordinated bulk pass and PAY-IPC-03B review.
+
+## RE queue progressive disclosure — 2026-11-10
+
+- Applied the same native disclosure pattern to the Resident Engineer queue. The first pending claim opens by default; other claims show their claim/version, submitted and QS-certified quantities, and QS decision timestamp in the summary.
+- The English and Arabic summary label is localized. Expansion state survives queue refreshes, form state remains mounted while collapsed, keyboard focus is visible, and the chevron respects reduced-motion preferences.
+- Regression source was extended in `apps/web/scripts/payment-re-certification.test.mjs`. No workflow/API behavior changed. No test, lint, typecheck, build, or authenticated browser walkthrough was run; the UI remains unverified pending the coordinated bulk pass.
+
+## QS reduction-reason field — 2026-11-10
+
+- Changed the per-line QS reduction reason from a single-line input to the shared multiline textarea. The existing required-when-reduced validation, 4,000-character maximum, draft preservation, and command payload are unchanged.
+- Extended `apps/web/scripts/payment-qs-certification.test.mjs` to cover the field type and bound. No test, lint, typecheck, build, or browser walkthrough was run; include this in the coordinated bulk pass.

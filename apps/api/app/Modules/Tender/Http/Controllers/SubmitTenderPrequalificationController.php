@@ -45,6 +45,7 @@ final class SubmitTenderPrequalificationController extends Controller
             'late', 'late-replayed' => $this->error('PREQUALIFICATION_SUBMISSION_LATE', 'The configured prequalification window has closed.', 422),
             'retry-conflict' => $this->error('IDEMPOTENCY_CONFLICT', 'The idempotency key was used with different input.', 409),
             'stale-business-version', 'stale-concurrency-version' => $this->error('VERSION_CONFLICT', 'The Tender or registration changed; reload its current version before retrying.', 409),
+            'evidence-expiry-required' => $this->error('PREQUALIFICATION_EVIDENCE_EXPIRY_REQUIRED', 'One or more selected evidence categories require an expiry date.', 422),
             'evidence-expired' => $this->error('PREQUALIFICATION_EVIDENCE_EXPIRED', 'One or more selected evidence versions are explicitly expired.', 422),
             'evidence-incomplete' => $this->error('PREQUALIFICATION_EVIDENCE_INCOMPLETE', 'The exact required evidence versions are missing, duplicated, mismatched, or outside this registration.', 422),
             'attempt-limit', 'resubmission-not-permitted' => $this->error('PREQUALIFICATION_ATTEMPT_NOT_PERMITTED', 'A further attempt is not permitted for the current qualification state.', 422),

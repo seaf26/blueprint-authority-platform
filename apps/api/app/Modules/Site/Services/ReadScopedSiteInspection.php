@@ -3,6 +3,7 @@
 namespace App\Modules\Site\Services;
 
 use App\Models\User;
+use App\Modules\Contracts\DTOs\SiteContractSnapshot;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
@@ -12,6 +13,7 @@ use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteGradeDNcrRepository;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /** Builds a non-storage Site projection only after current actor/company/contract authority is re-established. */
 final readonly class ReadScopedSiteInspection
@@ -22,6 +24,7 @@ final readonly class ReadScopedSiteInspection
         private SiteContractSourceReader $contracts,
         private SiteInspectionRepository $inspections,
         private SiteGradeDNcrRepository $gradeDNcrs,
+        private SiteInspectionDeadline $deadlines,
     ) {}
 
     /** @return array{status:string,data?:array<string,mixed>} */
@@ -57,18 +60,30 @@ final readonly class ReadScopedSiteInspection
         if ($correctionHistory === null) {
             return ['status' => 'inaccessible'];
         }
+        if (($inspection->inspection_window_start_date === null) !== ($inspection->inspection_window_end_date === null)
+            || ($inspection->inspection_window_start_date !== null
+                && $inspection->inspection_window_end_date < $inspection->inspection_window_start_date)) {
+            return ['status' => 'inaccessible'];
+        }
 
+        $clock = $this->deadlines->forInspection($inspection);
         $data = [
             'ref' => $this->ref('inspection-request', $inspection->id, (int) $inspection->business_version),
+            'inspectionNumber' => $inspection->inspection_number === null ? null : (int) $inspection->inspection_number,
             'scope' => ['projectId' => $projectId, 'contractId' => $contractId],
             'workItemId' => $inspection->contract_work_item_id,
             'locationGrid' => $inspection->location_grid,
+            'inspectionWindow' => $inspection->inspection_window_start_date === null && $inspection->inspection_window_end_date === null
+                ? null
+                : ['startDate' => (string) $inspection->inspection_window_start_date, 'endDate' => (string) $inspection->inspection_window_end_date],
             'activity' => $inspection->activity,
             'inspectionType' => $inspection->inspection_type,
             'discipline' => $inspection->discipline,
             'state' => $inspection->state,
             'submittedAt' => $inspection->submitted_at === null ? null : Carbon::parse($inspection->submitted_at)->toISOString(),
             'dueAt' => $inspection->due_at === null ? null : Carbon::parse($inspection->due_at)->toISOString(),
+            'originalDueAt' => $clock['originalDueAt']?->toISOString(),
+            'adjustedDueAt' => $clock['adjustedDueAt']?->toISOString(),
             'drawingRef' => $this->ref('shop-drawing', $inspection->site_contractor_drawing_id, (int) $inspection->drawing_business_version),
             'evidenceFileVersionIds' => $this->fileIds($inspection->evidence_refs),
             'correctionHistory' => $correctionHistory,
@@ -120,8 +135,19 @@ final readonly class ReadScopedSiteInspection
             ];
         }
         if ($ncr !== null) {
+            $gradeD = $this->inspections->gradeDDecisionForInspection($inspectionId);
+            $history = $this->gradeDNcrHistory($ncr, $gradeD, $contract);
+            if ($history === null) {
+                return ['status' => 'inaccessible'];
+            }
             $response = $this->gradeDNcrs->latestResponse($ncr->id);
             $ncrDecision = $this->gradeDNcrs->latestDecision($ncr->id);
+            if (($response === null) !== ($history['responseHistory'] === [])
+                || ($response !== null && $response->id !== $history['responseHistory'][array_key_last($history['responseHistory'])]['ref']['recordId'])
+                || ($ncrDecision === null) !== ($history['decisionHistory'] === [])
+                || ($ncrDecision !== null && $ncrDecision->id !== $history['decisionHistory'][array_key_last($history['decisionHistory'])]['ref']['recordId'])) {
+                return ['status' => 'inaccessible'];
+            }
             $responseHasReview = $response !== null && $ncrDecision !== null && $ncrDecision->response_id === $response->id;
             $eligibleRedo = $isGradeDNcrReviewer && $response !== null
                 ? $this->gradeDNcrs->acceptedGradeARedoForNcr($ncr->id, $ncrDecision?->redo_inspection_request_id, $contractId, $contract->businessVersion)
@@ -150,6 +176,7 @@ final readonly class ReadScopedSiteInspection
                     'furtherInstructions' => $ncrDecision->further_instructions,
                     'redoInspectionRef' => $ncrDecision->redo_inspection_request_id === null ? null : $this->ref('inspection-request', $ncrDecision->redo_inspection_request_id, (int) $ncrDecision->redo_inspection_business_version),
                 ],
+                ...$history,
             ];
         }
         if (($followUp = $this->followUp($inspection, $contract)) !== null) {
@@ -271,6 +298,7 @@ final readonly class ReadScopedSiteInspection
             }
             $history[] = [
                 'ref' => $this->ref('inspection-request', $current->id, (int) $current->business_version),
+                'inspectionNumber' => $current->inspection_number === null ? null : (int) $current->inspection_number,
                 'predecessorRef' => null,
                 'state' => $current->state,
                 'gradeCDecision' => $gradeC === null ? null : [
@@ -388,6 +416,107 @@ final readonly class ReadScopedSiteInspection
         }
 
         return count(array_unique($ids)) === count($ids) ? $ids : null;
+    }
+
+    /** @return list<string>|null */
+    private function optionalStrictFileIds(mixed $refs): ?array
+    {
+        if (is_string($refs)) {
+            try {
+                $refs = json_decode($refs, true, 512, JSON_THROW_ON_ERROR);
+            } catch (\JsonException) {
+                return null;
+            }
+        }
+        if (! is_array($refs) || ! array_is_list($refs)) {
+            return null;
+        }
+        if ($refs === []) {
+            return [];
+        }
+
+        return $this->strictFileIds($refs);
+    }
+
+    /** @return array{responseHistory:list<array<string,mixed>>,decisionHistory:list<array<string,mixed>>}|null */
+    private function gradeDNcrHistory(object $ncr, ?object $gradeD, SiteContractSnapshot $contract): ?array
+    {
+        if ($gradeD === null || $ncr->grade_d_decision_id !== $gradeD->id
+            || $ncr->inspection_request_id !== $gradeD->inspection_request_id
+            || $ncr->project_id !== $gradeD->project_id || $ncr->contract_id !== $contract->id
+            || $ncr->project_id !== $contract->projectId || (int) $ncr->contract_business_version !== $contract->businessVersion) {
+            return null;
+        }
+
+        $responses = [];
+        $responsesById = [];
+        $lastResponseVersion = 0;
+        foreach ($this->gradeDNcrs->responsesForNcr($ncr->id) as $response) {
+            $version = (int) $response->business_version;
+            $evidence = $this->strictFileIds($response->evidence_refs);
+            if ($response->ncr_id !== $ncr->id || ! Str::isUuid($response->id) || $version < 1 || $version <= $lastResponseVersion
+                || $response->submitted_by_company_id !== $contract->awardedCompanyId
+                || ! is_string($response->action_taken) || trim($response->action_taken) === '' || $evidence === null) {
+                return null;
+            }
+            try {
+                $completedAt = Carbon::parse($response->completed_at)->toISOString();
+                $submittedAt = Carbon::parse($response->submitted_at)->toISOString();
+            } catch (\Throwable) {
+                return null;
+            }
+            $entry = [
+                'ref' => $this->ref('ncr-response', $response->id, $version),
+                'actionTaken' => $response->action_taken,
+                'completedAt' => $completedAt,
+                'submittedAt' => $submittedAt,
+                'evidenceFileVersionIds' => $evidence,
+            ];
+            $responses[] = $entry;
+            $responsesById[$response->id] = $entry['ref'];
+            $lastResponseVersion = $version;
+        }
+
+        $decisions = [];
+        $lastDecisionVersion = 0;
+        foreach ($this->gradeDNcrs->decisionsForNcr($ncr->id) as $decision) {
+            $version = (int) $decision->business_version;
+            $evidence = $this->optionalStrictFileIds($decision->evidence_refs);
+            $responseRef = $responsesById[$decision->response_id] ?? null;
+            if ($decision->ncr_id !== $ncr->id || ! Str::isUuid($decision->id) || $version < 1 || $version <= $lastDecisionVersion
+                || $responseRef === null || $responseRef['businessVersion'] !== (int) $decision->response_business_version
+                || ! in_array($decision->decision, ['further-instructions', 'closed'], true)
+                || ! is_string($decision->reason) || trim($decision->reason) === ''
+                || ! (is_string($decision->further_instructions) || $decision->further_instructions === null) || $evidence === null) {
+                return null;
+            }
+            try {
+                $decidedAt = Carbon::parse($decision->decided_at)->toISOString();
+            } catch (\Throwable) {
+                return null;
+            }
+            $redoRef = null;
+            if ($decision->redo_inspection_request_id !== null) {
+                $redoVersion = (int) $decision->redo_inspection_business_version;
+                if (! Str::isUuid($decision->redo_inspection_request_id) || $redoVersion < 1) {
+                    return null;
+                }
+                $redoRef = $this->ref('inspection-request', $decision->redo_inspection_request_id, $redoVersion);
+            }
+            $decisions[] = [
+                'ref' => $this->ref('ncr-decision', $decision->id, $version),
+                'responseRef' => $responseRef,
+                'decision' => $decision->decision,
+                'reason' => $decision->reason,
+                'furtherInstructions' => $decision->further_instructions,
+                'decidedAt' => $decidedAt,
+                'evidenceFileVersionIds' => $evidence,
+                'redoInspectionRef' => $redoRef,
+            ];
+            $lastDecisionVersion = $version;
+        }
+
+        return ['responseHistory' => $responses, 'decisionHistory' => $decisions];
     }
 
     /** @return array{recordType:string,recordId:string,businessVersion:int} */

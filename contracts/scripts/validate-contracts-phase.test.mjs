@@ -57,6 +57,35 @@ test("contracts phase accepts the supplied authoritative candidate", () => {
   assert.deepEqual(validateContractsPhase(), []);
 });
 
+test("M-04 retains the legacy approval fixture while exposing the runtime submit/review and exact private preview contract", () => {
+  const candidate = fixture();
+  const programme = candidate.facts.programme;
+  const contractSchema = JSON.parse(readFileSync(new URL("../schemas/contracts-phase-contracts.schema.json", import.meta.url), "utf8"));
+  const actions = contractSchema.$defs.ContractCommand.properties.action.enum;
+
+  assert.ok(actions.includes("programme.approve"));
+  assert.ok(actions.includes("programme.submit"));
+  assert.ok(actions.includes("programme.review"));
+  assert.deepEqual(programme.runtimeCompatibility.legacyApproval, { action: "programme.approve", mapsToReviewDecision: "approve" });
+  assert.deepEqual(programme.runtimeCompatibility.sourcePreview, {
+    contractId: programme.contractRef.recordId,
+    programmeId: programme.ref.recordId,
+    businessVersion: programme.ref.businessVersion,
+    fileVersionId: programme.sourceEvidence.fileVersionId,
+    privateNoStore: true,
+  });
+  assert.deepEqual(validateContractsPhase(), []);
+});
+
+test("M-04 rejects a guessed or cross-revision private source preview target", () => {
+  for (const mutate of [
+    (candidate) => { candidate.facts.programme.runtimeCompatibility.sourcePreview.fileVersionId = "80000000-0000-0000-0000-000000000202"; },
+    (candidate) => { candidate.facts.programme.runtimeCompatibility.sourcePreview.businessVersion += 1; },
+    (candidate) => { candidate.facts.programme.runtimeCompatibility.sourcePreview.contractId = "50000000-0000-0000-0000-000000000002"; },
+    (candidate) => { candidate.facts.programme.runtimeCompatibility.sourcePreview.privateNoStore = false; },
+  ]) assert.notDeepEqual(errorsFor(mutate), []);
+});
+
 test("contracts phase consumes the project-scoped Design revision and exact approved handoff", () => {
   const candidate = fixture();
   const design = candidate.facts.designRevisions[1];

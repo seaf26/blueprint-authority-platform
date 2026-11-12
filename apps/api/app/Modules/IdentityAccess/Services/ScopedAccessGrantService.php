@@ -8,14 +8,17 @@ use App\Modules\IdentityAccess\Authorisation\ScopedGrantMutationAuthorizer;
 use App\Modules\IdentityAccess\DTOs\IssueScopedAccessGrant;
 use App\Modules\IdentityAccess\DTOs\NarrowScopedAccessGrant;
 use App\Modules\IdentityAccess\DTOs\RevokeScopedAccessGrant;
+use App\Modules\IdentityAccess\Exceptions\ScopedGrantCommandConflict;
 use App\Modules\IdentityAccess\Models\IdentityAccessAudit;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrantHistory;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountRepository;
+use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\IdentityAccess\Repositories\Contracts\IdentityAccessAuditRepository;
 use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
 use DomainException;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
 
 final readonly class ScopedAccessGrantService
@@ -23,6 +26,7 @@ final readonly class ScopedAccessGrantService
     public function __construct(
         private DatabaseManager $database,
         private CustomerAccountRepository $accounts,
+        private CustomerAccountLoginIdentityRepository $loginIdentities,
         private ScopedAccessGrantRepository $grants,
         private IdentityAccessAuditRepository $audits,
         private ScopedGrantMutationAuthorizer $authorizer,
@@ -33,6 +37,11 @@ final readonly class ScopedAccessGrantService
     public function issue(IssueScopedAccessGrant $command): ScopedAccessGrant
     {
         $grant = $this->database->transaction(function () use ($command): ScopedAccessGrant {
+            if ($command->authenticatedUserId !== null
+                && $this->loginIdentities->findCustomerAccountIdForUserForUpdate($command->authenticatedUserId) !== $command->actorCustomerAccountId) {
+                throw new DomainException('The authenticated customer account changed before grant issuance.');
+            }
+
             $account = $this->accounts->find($command->customerAccountId);
             if ($account === null || $account->status !== 'active') {
                 throw new DomainException('An active customer account is required for a grant.');
@@ -50,30 +59,41 @@ final readonly class ScopedAccessGrantService
             }
 
             $authorization = $this->authorizer->authorizeIssue($command);
-            if ($authorization === null) {
+            if ($authorization === null || array_diff($command->permissionIds, $authorization->permissionIds) !== []) {
                 throw new DomainException('Current authority does not permit issuing this scoped grant.');
             }
+            if ($this->grants->findForUpdate($command->id) !== null) {
+                throw new ScopedGrantCommandConflict('The grant command identifier has already been used.');
+            }
 
-            $grant = $this->grants->save(new ScopedAccessGrant([
-                'id' => $command->id,
-                'customer_account_id' => $account->id,
-                'company_id' => $account->company_id,
-                'role_id' => $command->roleId,
-                'permission_ids' => $command->permissionIds,
-                'context' => $command->context,
-                'restrictions' => $command->restrictions,
-                'scope_kind' => $command->scope->kind,
-                'scope_company_id' => $command->scope->companyId,
-                'scope_project_id' => $command->scope->projectId,
-                'scope_tender_id' => $command->scope->tenderId,
-                'scope_contract_id' => $command->scope->contractId,
-                'effective_from' => $command->effectiveFrom,
-                'effective_until' => $command->effectiveUntil,
-                'grantor_customer_account_id' => $command->actorCustomerAccountId,
-                'grant_version' => 1,
-                'record_version' => 1,
-                'status' => 'active',
-            ]));
+            try {
+                $grant = $this->grants->save(new ScopedAccessGrant([
+                    'id' => $command->id,
+                    'customer_account_id' => $account->id,
+                    'company_id' => $account->company_id,
+                    'role_id' => $command->roleId,
+                    'permission_ids' => $command->permissionIds,
+                    'context' => $command->context,
+                    'restrictions' => $command->restrictions,
+                    'scope_kind' => $command->scope->kind,
+                    'scope_company_id' => $command->scope->companyId,
+                    'scope_project_id' => $command->scope->projectId,
+                    'scope_tender_id' => $command->scope->tenderId,
+                    'scope_contract_id' => $command->scope->contractId,
+                    'effective_from' => $command->effectiveFrom,
+                    'effective_until' => $command->effectiveUntil,
+                    'grantor_customer_account_id' => $command->actorCustomerAccountId,
+                    'grant_version' => 1,
+                    'record_version' => 1,
+                    'status' => 'active',
+                ]));
+            } catch (QueryException $exception) {
+                if (in_array((string) $exception->getCode(), ['23000', '23505'], true)) {
+                    throw new ScopedGrantCommandConflict('The grant command identifier has already been used.', 0, $exception);
+                }
+
+                throw $exception;
+            }
 
             $this->recordChange('issued', $grant, $command->actorCustomerAccountId, $command->actorIpAddress, $command->reason, null, $authorization);
 
@@ -164,6 +184,11 @@ final readonly class ScopedAccessGrantService
     public function revoke(RevokeScopedAccessGrant $command): ScopedAccessGrant
     {
         $grant = $this->database->transaction(function () use ($command): ScopedAccessGrant {
+            if ($command->authenticatedUserId !== null
+                && $this->loginIdentities->findCustomerAccountIdForUserForUpdate($command->authenticatedUserId) !== $command->actorCustomerAccountId) {
+                throw new DomainException('The authenticated customer account mapping changed.');
+            }
+
             $grant = $this->grants->findForUpdate($command->grantId);
             if ($grant === null || $grant->status !== 'active') {
                 throw new DomainException('An active scoped grant is required for revocation.');
@@ -199,6 +224,11 @@ final readonly class ScopedAccessGrantService
     public function narrow(NarrowScopedAccessGrant $command): ScopedAccessGrant
     {
         $grant = $this->database->transaction(function () use ($command): ScopedAccessGrant {
+            if ($command->authenticatedUserId !== null
+                && $this->loginIdentities->findCustomerAccountIdForUserForUpdate($command->authenticatedUserId) !== $command->actorCustomerAccountId) {
+                throw new DomainException('The authenticated customer account mapping changed.');
+            }
+
             $grant = $this->grants->findForUpdate($command->grantId);
             if ($grant === null || $grant->status !== 'active') {
                 throw new DomainException('An active scoped grant is required for narrowing.');

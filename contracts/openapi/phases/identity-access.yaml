@@ -1,0 +1,100 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Blueprint Authority Identity Access and controlled-evidence API
+  version: 0.1.0-identity-access
+  license: { name: Proprietary, identifier: LicenseRef-Proprietary }
+  description: Active Identity Access and exact scoped-evidence operations. Authority is resolved from current server-side identity and grants.
+servers: [{ url: https://blueprint-authority.local }]
+paths:
+  /api/v1/projects:
+    post:
+      operationId: createProject
+      summary: Create a non-operational draft project for the current company.
+      description: >-
+        Requires current company-scoped project.create authority held by an Owner CEO or Owner Project Manager.
+        The request accepts a label and optional presentation settings; company and creator are derived from the authenticated account.
+        Omitted or null settings remain unset. The locale is en/ar, timezone is an IANA identifier, and currency is an ISO 4217 code.
+        New records use status draft and version counters 1. This command creates no access grants; project reads still require
+        current project.read authority. An Idempotency-Key scoped to the current customer account replays exact retries and
+        conflicts on changed input. Project, immutable audit, command receipt, and outbox event are written atomically.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 3, maxLength: 128, pattern: '^[A-Za-z0-9._:-]+$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '../v1.yaml#/components/schemas/CreateProjectRequest' }
+      responses:
+        '200':
+          description: Exact idempotent retry replayed.
+          content: { application/json: { schema: { $ref: '../v1.yaml#/components/schemas/CreatedProjectEnvelope' } } }
+        '201':
+          description: Draft project created.
+          content: { application/json: { schema: { $ref: '../v1.yaml#/components/schemas/CreatedProjectEnvelope' } } }
+        '401': { $ref: '../v1.yaml#/components/responses/Unauthenticated' }
+        '403':
+          description: Current company-scoped Owner project creation authority is required.
+          content: { application/json: { schema: { $ref: '../v1.yaml#/components/schemas/CreateProjectErrorEnvelope' } } }
+        '409':
+          description: The Idempotency-Key was already used with different input.
+          content: { application/json: { schema: { $ref: '../v1.yaml#/components/schemas/CreateProjectErrorEnvelope' } } }
+        '422':
+          description: The label, request shape, or Idempotency-Key is invalid; unsupported well-formed country codes return INVALID_COUNTRY.
+          content: { application/json: { schema: { $ref: '../v1.yaml#/components/schemas/CreateProjectErrorEnvelope' } } }
+  /api/v1/projects/{projectId}/evidence/{fileVersionId}/content:
+    get:
+      operationId: streamExactScopedEvidenceFileVersion
+      summary: Stream one exact private evidence FileVersion under the current export grant.
+      description: >-
+        Requires the current scoped design.evidence.export grant for the exact project, company, and optional Contract scope.
+        The request must repeat the exact immutable owning-record type, ID, and business version. Only original, non-replaced,
+        non-Tender FileVersions can be streamed. Authorization failures and guessed or mismatched source tuples are concealed
+        as 404. The response streams bytes with no-store and nosniff headers; immutable start/completion audit records include
+        delivered byte count, and completion is recorded only for a complete stream. This endpoint provides one file at a time
+        and does not create a bulk archive, signed URL, provider link, or storage locator.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: fileVersionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: owningRecordType
+          in: query
+          required: true
+          schema: { type: string, pattern: '^[a-z][a-z0-9.-]{1,63}$' }
+        - name: owningRecordId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: businessVersion
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 2147483647 }
+        - name: contractId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Exact source bytes; response body contains no metadata or storage locator.
+          headers:
+            Content-Disposition: { schema: { type: string } }
+            Content-Length: { schema: { type: integer, minimum: 0 } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
+        '401': { $ref: '../v1.yaml#/components/responses/Unauthenticated' }
+        '404': { description: The exact FileVersion and owner tuple are unavailable under current authority. }
+        '503': { $ref: '../v1.yaml#/components/responses/SourceUnavailable' }
+components:
+  securitySchemes:
+    BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }

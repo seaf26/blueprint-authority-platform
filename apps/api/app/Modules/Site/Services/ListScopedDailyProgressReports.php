@@ -37,7 +37,9 @@ final readonly class ListScopedDailyProgressReports
         $consultantCanRead = $account->company_id !== $contract->ownerCompanyId
             && $this->contracts->activeExecutionAppointmentId($account->company_id, $contract->projectId, $contract->id, now()) !== null
             && $this->access->allows($this->readRequest($account->id, $contract, AppointmentRequirement::Execution));
-        if (! $ownerCanRead && ! $consultantCanRead) {
+        $contractorCanRead = $account->company_id === $contract->awardedCompanyId
+            && $this->access->allows($this->readRequest($account->id, $contract, AppointmentRequirement::None));
+        if (! $ownerCanRead && ! $consultantCanRead && ! $contractorCanRead) {
             return ['status' => 'inaccessible', 'items' => []];
         }
 
@@ -45,6 +47,7 @@ final readonly class ListScopedDailyProgressReports
         foreach ($this->reports->reportsForContract($contract->id) as $report) {
             if ($report->project_id !== $contract->projectId || $report->contract_id !== $contract->id
                 || (int) $report->contract_business_version !== $contract->businessVersion || $report->state !== 'issued'
+                || ($contractorCanRead && $report->author_company_id !== $contract->awardedCompanyId)
                 || ! is_string($report->report_date) || ! is_string($report->submitted_at)) {
                 continue;
             }

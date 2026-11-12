@@ -334,6 +334,7 @@ test("Contractor drawing OpenAPI covers private proposal upload, scoped reads, s
     for (const path of [
       "/contracts/{contractId}/site/contractor-drawing-options",
       "/contracts/{contractId}/site/contractor-drawing-history",
+      "/contracts/{contractId}/site/contractor-drawing-escalations",
       "/contracts/{contractId}/site/contractor-drawings/review-queue",
       "/contracts/{contractId}/site/contractor-drawings/{drawingId}",
       "/site/contractor-drawings",
@@ -406,19 +407,50 @@ test("Contractor drawing OpenAPI covers private proposal upload, scoped reads, s
       data: {
         items: [{
           drawingRef: target,
+          evidenceFileVersionId: drawing.evidence.fileVersionId,
           reviewRef: parentReviewRef,
+          disputeRef: null,
+          disputeStatus: null,
+          disputeSubmittedAt: null,
           decision: "revise-and-resubmit",
           reason: "Update the reinforcement schedule.",
           discipline: "Structural",
           drawingNumber: "S-101",
           title: "Footing layout",
           seriesRevision: 1,
+          rejectionNumber: 1,
+          warningIssued: true,
           decidedAt: "2026-10-26T10:30:00Z",
         }],
       },
     };
     assert.equal(validate("SiteContractorDrawingHistory", drawingHistory), true);
     assert.equal(validate("SiteContractorDrawingHistory", { ...drawingHistory, data: { items: [{ ...drawingHistory.data.items[0], decision: "approved-for-field" }] } }), false);
+    const escalationHistory = [1, 2, 3].map((rejectionNumber) => ({
+      ...drawingHistory.data.items[0],
+      drawingRef: { ...target, recordId: `20000000-0000-0000-0000-00000000000${rejectionNumber}` },
+      reviewRef: { ...parentReviewRef, recordId: `30000000-0000-0000-0000-00000000000${rejectionNumber}` },
+      seriesRevision: rejectionNumber,
+      rejectionNumber,
+      warningIssued: rejectionNumber <= 2,
+    }));
+    const escalation = {
+      drawingRef: escalationHistory[2].drawingRef,
+      reviewRef: escalationHistory[2].reviewRef,
+      decision: escalationHistory[2].decision,
+      reason: escalationHistory[2].reason,
+      discipline: escalationHistory[2].discipline,
+      drawingNumber: escalationHistory[2].drawingNumber,
+      title: escalationHistory[2].title,
+      seriesRevision: escalationHistory[2].seriesRevision,
+      rejectionNumber: escalationHistory[2].rejectionNumber,
+      warningIssued: escalationHistory[2].warningIssued,
+      decidedAt: escalationHistory[2].decidedAt,
+      history: escalationHistory,
+    };
+    assert.equal(validate("SiteContractorDrawingEscalations", { data: { items: [escalation] } }), true);
+    assert.equal(validate("SiteContractorDrawingEscalations", { data: { items: [{ ...escalation, warningIssued: true }] } }), false);
+    assert.equal(validate("SiteContractorDrawingEscalations", { data: { items: [{ ...escalation, history: [] }] } }), false);
     const approval = { target, decision: "approved-for-field", reason: "Current source reviewed for field use." };
     assert.equal(validate("ApproveContractorDrawingCommand", approval), true);
     assert.equal(validate("ApproveContractorDrawingCommand", { ...approval, target: negativeTarget, decision: "rejected" }), true);

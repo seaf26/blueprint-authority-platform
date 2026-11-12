@@ -2,16 +2,23 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import Link from "next/link";
-
 import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ChevronDown } from "lucide-react";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import { formatProjectDateTime } from "@/lib/i18n/project-date";
+import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
+import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+import { readBoundedPrivateFilePreview } from "@/lib/tenders/private-file-preview.mjs";
 import type { TenderTechnicalReview } from "@/server/auth/dashboard-data.mjs";
+
+import { TenderPrivateFilePreview } from "../../documents/private-file-preview";
 
 type Clarification = {
   requestId: string;
@@ -29,7 +36,8 @@ type ScoreDraft = { value: string; evidence: string; rationale: string };
 type CvPreview = {
   memberId: string;
   status: "loading" | "ready" | "unsupported" | "error";
-  format?: "pdf" | "text";
+  format?: "pdf" | "image" | "text";
+  mediaType?: "image/png" | "image/jpeg" | "image/webp";
   text?: string;
   url?: string;
 };
@@ -39,65 +47,154 @@ function csrfToken() {
     .split(";")
     .map((item) => item.trim())
     .find((item) => item.startsWith("ba_csrf="));
-  return cookie ? decodeURIComponent(cookie.slice("ba_csrf=".length)) : null;
+  if (!cookie) return null;
+  try {
+    return decodeURIComponent(cookie.slice("ba_csrf=".length));
+  } catch {
+    return null;
+  }
 }
 
-function criterionLabel(key: string, configuredLabel: string, locale: DashboardLocale) {
+function criterionLabel(key: string, configuredLabel: string, locale: DashboardLocale, arabicLabel: string | null) {
   if (locale !== "ar") return configuredLabel;
+  if (arabicLabel?.trim()) return arabicLabel;
   if (key === "execution-methodology") return "منهجية التنفيذ";
   if (key === "team-capacity") return "كفاءة فريق العمل المقترح";
   return configuredLabel;
+}
+
+function initialScoreDrafts(workspace: TenderTechnicalReview): Record<string, Record<string, ScoreDraft>> {
+  return Object.fromEntries(
+    workspace.bids.map((bid) => [
+      bid.bidId,
+      Object.fromEntries(
+        workspace.criteria.map((criterion) => {
+          const existing = bid.scores.find((score) => score.criterion_id === criterion.criterionId);
+          return [
+            criterion.criterionId,
+            {
+              value: existing ? String(existing.score) : "",
+              evidence: existing?.evidence_file_version_id ?? "",
+              rationale: existing?.rationale ?? "",
+            },
+          ];
+        }),
+      ),
+    ]),
+  );
 }
 
 export function TenderTechnicalReviewWorkspace({
   workspace,
   history,
   locale,
+  timeZone,
 }: {
   workspace: TenderTechnicalReview;
   history: Clarification[];
   locale: DashboardLocale;
+  timeZone: string;
 }) {
   const copy = dashboardMessages[locale].technical;
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const [message, setMessage] = useState("");
   const [pendingBid, setPendingBid] = useState<string | null>(null);
+  const [pendingClarificationBid, setPendingClarificationBid] = useState<string | null>(null);
   const [selectedBidId, setSelectedBidId] = useState(workspace.bids[0]?.bidId ?? "");
   const [cvPreview, setCvPreview] = useState<CvPreview | null>(null);
-  const [scores, setScores] = useState<Record<string, Record<string, ScoreDraft>>>(() =>
-    Object.fromEntries(
-      workspace.bids.map((bid) => [
-        bid.bidId,
-        Object.fromEntries(
-          workspace.criteria.map((criterion) => {
-            const existing = bid.scores.find((score) => score.criterion_id === criterion.criterionId);
-            return [
-              criterion.criterionId,
-              {
-                value: existing ? String(existing.score) : "",
-                evidence: existing?.evidence_file_version_id ?? "",
-                rationale: existing?.rationale ?? "",
-              },
-            ];
-          }),
-        ),
-      ]),
-    ),
+  const [scores, setScores] = useState<Record<string, Record<string, ScoreDraft>>>(() => initialScoreDrafts(workspace));
+  const [savedScores, setSavedScores] = useState<Record<string, Record<string, ScoreDraft>>>(() =>
+    initialScoreDrafts(workspace),
   );
+  const [activeCriterionId, setActiveCriterionId] = useState(() => {
+    const firstBid = workspace.bids[0];
+    const firstIncomplete = workspace.criteria.find((criterion) => {
+      const existing = firstBid?.scores.find((score) => score.criterion_id === criterion.criterionId);
+      const score = existing ? Number(existing.score) : Number.NaN;
+      return (
+        !existing ||
+        !Number.isFinite(score) ||
+        score < criterion.minimumScore ||
+        score > criterion.maximumScore ||
+        (criterion.evidenceRequired && !existing.evidence_file_version_id)
+      );
+    });
+    return firstIncomplete?.criterionId ?? workspace.criteria[0]?.criterionId ?? "";
+  });
   const clarificationCommands = useRef<Record<string, string>>({});
   const scoreCommands = useRef<Record<string, string>>({});
   const cvPreviewUrl = useRef<string | null>(null);
   const cvPreviewRequest = useRef(0);
+  const cvPreviewAbort = useRef<AbortController | null>(null);
   const selectedBid = workspace.bids.find((bid) => bid.bidId === selectedBidId) ?? workspace.bids[0];
+  const selectedBidScores = selectedBid ? scores[selectedBid.bidId] ?? {} : {};
+  const completeCriterionCount = workspace.criteria.filter((criterion) => {
+    const draft = selectedBidScores[criterion.criterionId];
+    const score = Number(draft?.value);
+    return (
+      draft?.value.trim() !== "" &&
+      Number.isFinite(score) &&
+      score >= criterion.minimumScore &&
+      score <= criterion.maximumScore &&
+      (!criterion.evidenceRequired || Boolean(draft?.evidence))
+    );
+  }).length;
+  const formatCount = (value: number) =>
+    new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(value);
+  const formatScore = (value: number) =>
+    new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(value);
+  const formatScoreBound = (value: number) =>
+    new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", {
+      maximumFractionDigits: 8,
+    }).format(value);
+  const formatPercentage = (value: number) => `${formatScore(value)}${locale === "ar" ? "٪" : "%"}`;
+  const activeCriterionIndex = Math.max(
+    0,
+    workspace.criteria.findIndex((criterion) => criterion.criterionId === activeCriterionId),
+  );
+  const nextIncompleteCriterion =
+    selectedBid && workspace.criteria.length > 1
+      ? [
+          ...workspace.criteria.slice(activeCriterionIndex + 1),
+          ...workspace.criteria.slice(0, activeCriterionIndex),
+        ].find((criterion) => {
+          const draft = selectedBidScores[criterion.criterionId];
+          const score = Number(draft?.value);
+          return (
+            !draft?.value.trim() ||
+            !Number.isFinite(score) ||
+            score < criterion.minimumScore ||
+            score > criterion.maximumScore ||
+            (criterion.evidenceRequired && !draft.evidence)
+          );
+        }) ?? null
+      : null;
+  const activeCriterion = workspace.criteria[activeCriterionIndex];
+  const hasUnsavedScores = useMemo(() => JSON.stringify(scores) !== JSON.stringify(savedScores), [scores, savedScores]);
+
+  useEffect(() => {
+    if (hasUnsavedScores) markDirty("tender-technical-scores");
+    else clearDirty("tender-technical-scores");
+  }, [clearDirty, hasUnsavedScores, markDirty]);
 
   useEffect(
     () => () => {
+      cvPreviewRequest.current += 1;
+      cvPreviewAbort.current?.abort();
+      cvPreviewAbort.current = null;
       if (cvPreviewUrl.current) URL.revokeObjectURL(cvPreviewUrl.current);
+      cvPreviewUrl.current = null;
     },
     [],
   );
 
   function clearCvPreview() {
     cvPreviewRequest.current += 1;
+    cvPreviewAbort.current?.abort();
+    cvPreviewAbort.current = null;
     if (cvPreviewUrl.current) {
       URL.revokeObjectURL(cvPreviewUrl.current);
       cvPreviewUrl.current = null;
@@ -113,11 +210,13 @@ export function TenderTechnicalReviewWorkspace({
 
     clearCvPreview();
     const requestId = cvPreviewRequest.current;
+    const controller = new AbortController();
+    cvPreviewAbort.current = controller;
     setCvPreview({ memberId: member.member_id, status: "loading" });
     try {
       const response = await fetch(
         `/api/tenders/${encodeURIComponent(workspace.tenderId)}/bids/${encodeURIComponent(bid.bidId)}/team-members/${encodeURIComponent(member.member_id)}/cv`,
-        { cache: "no-store", credentials: "same-origin" },
+        { cache: "no-store", credentials: "same-origin", signal: controller.signal },
       );
       if (
         !response.ok ||
@@ -126,32 +225,37 @@ export function TenderTechnicalReviewWorkspace({
       ) {
         throw new Error("CV preview request failed");
       }
-      const file = await response.blob();
-      if (requestId !== cvPreviewRequest.current) return;
-      if (file.size > 20 * 1024 * 1024) {
+      const preview = await readBoundedPrivateFilePreview(response);
+      if (requestId !== cvPreviewRequest.current || controller.signal.aborted) return;
+      if (cvPreviewAbort.current === controller) cvPreviewAbort.current = null;
+      if (preview.status === "unsupported") {
         setCvPreview({ memberId: member.member_id, status: "unsupported" });
         return;
       }
-      const bytes = await file.arrayBuffer();
-      const signature = new TextDecoder().decode(bytes.slice(0, 5));
-      if (signature === "%PDF-") {
-        const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      if (preview.format === "pdf") {
+        const url = URL.createObjectURL(new Blob([preview.bytes], { type: "application/pdf" }));
         cvPreviewUrl.current = url;
         setCvPreview({ memberId: member.member_id, status: "ready", format: "pdf", url });
         return;
       }
-      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      const containsBinaryControl = Array.from(text).some((character) => {
-        const code = character.charCodeAt(0);
-        return (code < 32 && code !== 9 && code !== 10 && code !== 13) || code === 127;
-      });
-      if (containsBinaryControl) {
-        setCvPreview({ memberId: member.member_id, status: "unsupported" });
+      if (preview.format === "image") {
+        const url = URL.createObjectURL(new Blob([preview.bytes], { type: preview.mediaType }));
+        cvPreviewUrl.current = url;
+        setCvPreview({
+          memberId: member.member_id,
+          status: "ready",
+          format: "image",
+          mediaType: preview.mediaType,
+          url,
+        });
         return;
       }
-      setCvPreview({ memberId: member.member_id, status: "ready", format: "text", text });
+      setCvPreview({ memberId: member.member_id, status: "ready", format: "text", text: preview.text });
     } catch {
-      if (requestId === cvPreviewRequest.current) setCvPreview({ memberId: member.member_id, status: "error" });
+      if (cvPreviewAbort.current === controller) cvPreviewAbort.current = null;
+      if (requestId === cvPreviewRequest.current && !controller.signal.aborted) {
+        setCvPreview({ memberId: member.member_id, status: "error" });
+      }
     }
   }
 
@@ -180,6 +284,10 @@ export function TenderTechnicalReviewWorkspace({
   }, [scores, selectedBid, workspace.criteria]);
 
   async function recordScore(bid: TenderTechnicalReview["bids"][number]) {
+    if (workspace.criteria.length === 0) {
+      setMessage(copy.criteriaEmpty);
+      return;
+    }
     const csrf = csrfToken();
     if (!csrf) {
       setMessage(copy.refreshSession);
@@ -193,12 +301,16 @@ export function TenderTechnicalReviewWorkspace({
       rationale: bidScores[criterion.criterionId]?.rationale.trim() || null,
     }));
     if (
-      payload.some(
-        (item) =>
+      payload.some((item) => {
+        const criterion = workspace.criteria.find((candidate) => candidate.criterionId === item.criterion_id);
+        return (
+          !criterion ||
           !Number.isFinite(item.score) ||
-          (workspace.criteria.find((criterion) => criterion.criterionId === item.criterion_id)?.evidenceRequired &&
-            !item.evidence_file_version_id),
-      )
+          item.score < criterion.minimumScore ||
+          item.score > criterion.maximumScore ||
+          (criterion.evidenceRequired && !item.evidence_file_version_id)
+        );
+      })
     ) {
       setMessage(copy.completeFields);
       return;
@@ -227,10 +339,11 @@ export function TenderTechnicalReviewWorkspace({
       const result = await response.json();
       if (response.ok && result.status === "recorded") {
         scoreCommands.current[bid.bidId] = crypto.randomUUID();
+        setSavedScores((state) => ({ ...state, [bid.bidId]: { ...bidScores } }));
         setMessage(
           interpolate(copy.recorded, {
             version: result.assessmentVersion,
-            score: Number(result.weightedScorePercentage).toFixed(1),
+            score: formatScore(Number(result.weightedScorePercentage)),
           }),
         );
       } else {
@@ -255,7 +368,17 @@ export function TenderTechnicalReviewWorkspace({
       setMessage(copy.refreshSession);
       return;
     }
+    const responseDeadlineInput = form.get("response_deadline");
+    const responseDeadline =
+      typeof responseDeadlineInput === "string" && responseDeadlineInput !== ""
+        ? projectDateTimeInputToIso(responseDeadlineInput, timeZone)
+        : null;
+    if (responseDeadlineInput && !responseDeadline) {
+      setMessage(dashboardMessages[locale].projectTimeInputInvalid);
+      return;
+    }
     clarificationCommands.current[bid.bidId] ??= crypto.randomUUID();
+    setPendingClarificationBid(bid.bidId);
     try {
       const response = await fetch(
         `/api/tenders/${encodeURIComponent(workspace.tenderId)}/bids/${encodeURIComponent(bid.bidId)}/committee-clarifications`,
@@ -272,13 +395,14 @@ export function TenderTechnicalReviewWorkspace({
             bid_version: bid.bidVersion,
             recipient: form.get("recipient"),
             content: form.get("content"),
-            response_deadline: form.get("response_deadline") || null,
+            response_deadline: responseDeadline,
           }),
         },
       );
       const result = await response.json();
       if (response.ok && result.status === "recorded") {
         clarificationCommands.current[bid.bidId] = crypto.randomUUID();
+        clearDirty(`tender-clarification:${bid.bidId}`);
         setMessage(copy.clarificationSaved);
         formElement.reset();
       } else {
@@ -286,17 +410,15 @@ export function TenderTechnicalReviewWorkspace({
       }
     } catch {
       setMessage(copy.clarificationUnconfirmed);
+    } finally {
+      setPendingClarificationBid(null);
     }
   }
 
   return (
     <main className="mx-auto grid w-full max-w-7xl gap-5" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
+      {hasUnsavedChanges ? <Alert role="status"><AlertDescription>{copy.unsavedPageChanges}</AlertDescription></Alert> : null}
       <header className="space-y-3">
-        <Button asChild variant="outline" size="sm">
-          <Link href={`/dashboard/tenders/${encodeURIComponent(workspace.tenderId)}/evaluation/recommendation`}>
-            {copy.recommendationLink}
-          </Link>
-        </Button>
         <div className="flex flex-wrap gap-2">
           <Badge variant="secondary">{copy.eyebrow}</Badge>
           <Badge variant="outline">
@@ -334,7 +456,7 @@ export function TenderTechnicalReviewWorkspace({
                 const status =
                   bid.weightedScorePercentage === null
                     ? copy.notAssessed
-                    : `${bid.weightedScorePercentage.toFixed(1)}%`;
+                    : formatPercentage(bid.weightedScorePercentage);
                 return (
                   <Button
                     key={bid.bidId}
@@ -343,6 +465,19 @@ export function TenderTechnicalReviewWorkspace({
                     onClick={() => {
                       clearCvPreview();
                       setSelectedBidId(bid.bidId);
+                      const bidScores = scores[bid.bidId] ?? {};
+                      const nextCriterion = workspace.criteria.find((criterion) => {
+                        const draft = bidScores[criterion.criterionId];
+                        const score = Number(draft?.value);
+                        return (
+                          !draft?.value.trim() ||
+                          !Number.isFinite(score) ||
+                          score < criterion.minimumScore ||
+                          score > criterion.maximumScore ||
+                          (criterion.evidenceRequired && !draft.evidence)
+                        );
+                      });
+                      setActiveCriterionId(nextCriterion?.criterionId ?? workspace.criteria[0]?.criterionId ?? "");
                       setMessage("");
                     }}
                     type="button"
@@ -350,9 +485,6 @@ export function TenderTechnicalReviewWorkspace({
                   >
                     <span className="grid min-w-0 gap-1">
                       <span className="font-medium">{interpolate(copy.bid, { number: index + 1 })}</span>
-                      <span className="truncate font-mono text-xs opacity-80" dir="ltr">
-                        {bid.companyId.slice(0, 8)}
-                      </span>
                     </span>
                     <span className="text-xs opacity-85">{status}</span>
                   </Button>
@@ -367,9 +499,6 @@ export function TenderTechnicalReviewWorkspace({
                     {interpolate(copy.bid, {
                       number: workspace.bids.findIndex((bid) => bid.bidId === selectedBid.bidId) + 1,
                     })}
-                    <span className="font-mono text-sm font-normal" dir="ltr">
-                      {selectedBid.companyId.slice(0, 8)}
-                    </span>
                   </CardTitle>
                   <CardDescription>
                     {interpolate(copy.bidVersion, {
@@ -384,19 +513,42 @@ export function TenderTechnicalReviewWorkspace({
                     ? copy.notAssessed
                     : interpolate(copy.yourScore, {
                         version: selectedBid.assessmentVersion ?? 1,
-                        score: selectedBid.weightedScorePercentage.toFixed(1),
+                        score: formatScore(selectedBid.weightedScorePercentage),
                       })}
                 </Badge>
               </CardHeader>
 
               <CardContent className="grid gap-6">
-                <a
-                  className="text-primary inline-flex w-fit items-center gap-2 text-sm font-medium underline-offset-4 hover:underline"
-                  href={`/api/tenders/${encodeURIComponent(workspace.tenderId)}/bids/${encodeURIComponent(selectedBid.bidId)}/technical-document`}
-                >
-                  {copy.technicalDocument}
-                  <span className="text-muted-foreground text-xs font-normal">· {copy.audited}</span>
-                </a>
+                <details className="group rounded-xl border p-4" key={selectedBid.bidId}>
+                  <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 font-medium">
+                    <span>{copy.submissionMaterials}</span>
+                    <span className="text-muted-foreground text-sm font-normal">
+                      {interpolate(copy.submissionMaterialsCount, {
+                        files: formatCount(1 + selectedBid.teamMembers.length),
+                        members: formatCount(selectedBid.teamMembers.length),
+                      })}
+                    </span>
+                    <ChevronDown aria-hidden="true" className="ms-auto size-4 shrink-0 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" />
+                  </summary>
+                  <div className="mt-4 grid gap-5">
+                <section className="grid gap-2" aria-label={copy.technicalDocument}>
+                  <p className="text-muted-foreground text-xs">{copy.audited}</p>
+                  <TenderPrivateFilePreview
+                    key={selectedBid.bidId}
+                    copy={{
+                      previewFile: copy.previewTechnicalDocument,
+                      closePreview: copy.closeTechnicalPreview,
+                      download: copy.downloadTechnicalDocument,
+                      previewLoading: copy.loadingTechnicalDocument,
+                      previewFailed: copy.failedTechnicalDocument,
+                      previewUnsupported: copy.unsupportedTechnicalDocument,
+                      previewTitle: copy.technicalDocumentPreviewTitle,
+                    }}
+                    fileLabel={copy.technicalDocument}
+                    fileUrl={`/api/tenders/${encodeURIComponent(workspace.tenderId)}/bids/${encodeURIComponent(selectedBid.bidId)}/technical-document`}
+                    locale={locale}
+                  />
+                </section>
 
                 <section aria-label={copy.team} className="grid gap-2">
                   <h2 className="text-sm font-semibold">{copy.team}</h2>
@@ -410,9 +562,9 @@ export function TenderTechnicalReviewWorkspace({
                         <div className="grid gap-2" key={member.member_id}>
                           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-medium">{member.name}</p>
+                              <p className="truncate text-sm font-medium"><bdi dir="auto">{member.name}</bdi></p>
                               <p className="text-muted-foreground text-xs">
-                                {member.role} · {interpolate(copy.cvVersion, { version: member.cv_version })}
+                                <bdi dir="auto">{member.role}</bdi> · {interpolate(copy.cvVersion, { version: member.cv_version })}
                               </p>
                             </div>
                             <div className="flex items-center gap-3">
@@ -451,6 +603,26 @@ export function TenderTechnicalReviewWorkspace({
                                   title={interpolate(copy.cvPreviewTitle, { name: member.name })}
                                 />
                               ) : null}
+                              {memberPreview.status === "ready" && memberPreview.format === "image" && memberPreview.url ? (
+                                <div className="max-h-[min(75vh,900px)] overflow-auto rounded-lg border bg-muted/20 p-2">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    className="mx-auto h-auto max-w-full object-contain"
+                                    src={memberPreview.url}
+                                    alt={member.name}
+                                    onError={() => {
+                                      if (cvPreviewUrl.current !== memberPreview.url) return;
+                                      URL.revokeObjectURL(memberPreview.url);
+                                      cvPreviewUrl.current = null;
+                                      setCvPreview((current) =>
+                                        current?.memberId === member.member_id && current.url === memberPreview.url
+                                          ? { memberId: member.member_id, status: "unsupported" }
+                                          : current,
+                                      );
+                                    }}
+                                  />
+                                </div>
+                              ) : null}
                               {memberPreview.status === "ready" && memberPreview.format === "text" ? (
                                 <pre
                                   className="bg-muted/40 max-h-[min(75vh,900px)] overflow-auto rounded-lg border p-4 text-sm break-words whitespace-pre-wrap"
@@ -473,6 +645,8 @@ export function TenderTechnicalReviewWorkspace({
                     <p className="text-muted-foreground text-sm">{copy.noTeam}</p>
                   )}
                 </section>
+                  </div>
+                </details>
 
                 <section aria-label={copy.scoring} className="grid gap-3">
                   <div className="flex flex-wrap items-end justify-between gap-2 border-b pb-3">
@@ -481,129 +655,284 @@ export function TenderTechnicalReviewWorkspace({
                       <p className="text-muted-foreground text-xs">
                         {interpolate(copy.criteriaRequired, { count: workspace.criteria.length })}
                       </p>
+                      <p className="text-muted-foreground mt-1 text-xs" aria-live="polite">
+                        {interpolate(copy.criteriaProgress, {
+                          complete: formatCount(completeCriterionCount),
+                          total: formatCount(workspace.criteria.length),
+                        })}
+                      </p>
+                      {hasUnsavedScores ? (
+                        <p className="mt-1 text-amber-700 text-xs dark:text-amber-300" role="status">
+                          {copy.unsavedChanges}
+                        </p>
+                      ) : null}
                     </div>
                     <div className="text-sm" aria-live="polite">
                       <span className="text-muted-foreground">{copy.scorePreview}: </span>
                       <strong className="tabular-nums">
-                        {draftPercentage === null ? "—" : `${draftPercentage.toFixed(1)}${locale === "ar" ? "٪" : "%"}`}
+                        {draftPercentage === null ? "—" : formatPercentage(draftPercentage)}
                       </strong>
                     </div>
                   </div>
 
-                  {workspace.criteria.map((criterion, index) => {
-                    const label = criterionLabel(criterion.criterionId, criterion.label, locale);
-                    const draft = scores[selectedBid.bidId]?.[criterion.criterionId] ?? {
-                      value: "",
-                      evidence: "",
-                      rationale: "",
-                    };
-                    const hasScore = draft.value.trim() !== "";
-                    const hasEvidence = !criterion.evidenceRequired || draft.evidence !== "";
-                    const complete = hasScore && hasEvidence;
-                    const evidence = [
-                      { id: selectedBid.technicalFileVersionId, label: copy.technicalProposal },
-                      ...selectedBid.teamMembers.map((member) => ({
-                        id: member.cv_file_version_id,
-                        label: `${member.name} · ${member.role} CV`,
-                      })),
-                    ];
-                    return (
-                      <details
-                        className="rounded-xl border"
-                        open={index === 0 || hasScore || draft.evidence !== ""}
-                        key={`${selectedBid.bidId}:${criterion.criterionId}`}
+                  {activeCriterion ? (
+                    <div className="grid gap-4 md:grid-cols-[minmax(12rem,0.8fr)_minmax(0,2fr)]">
+                      <nav
+                        aria-label={copy.criteriaNavigation}
+                        className="flex gap-1.5 overflow-x-auto pb-1 md:grid md:content-start md:overflow-visible md:pb-0"
                       >
-                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 marker:hidden [&::-webkit-details-marker]:hidden">
-                          <span className="grid min-w-0 gap-1">
-                            <span className="truncate text-sm font-semibold">{label}</span>
-                            <span className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                              <span>{interpolate(copy.weight, { weight: criterion.weight })}</span>
-                              <span>
-                                {interpolate(copy.range, { min: criterion.minimumScore, max: criterion.maximumScore })}
+                        {workspace.criteria.map((criterion) => {
+                          const draft = scores[selectedBid.bidId]?.[criterion.criterionId] ?? {
+                            value: "",
+                            evidence: "",
+                            rationale: "",
+                          };
+                          const score = Number(draft.value);
+                          const complete =
+                            draft.value.trim() !== "" &&
+                            Number.isFinite(score) &&
+                            score >= criterion.minimumScore &&
+                            score <= criterion.maximumScore &&
+                            (!criterion.evidenceRequired || Boolean(draft.evidence));
+                          const active = criterion.criterionId === activeCriterion.criterionId;
+                          return (
+                            <Button
+                              aria-current={active ? "step" : undefined}
+                              className="h-auto min-h-12 min-w-40 shrink-0 justify-between gap-2 px-3 py-2 text-start md:min-w-0"
+                              key={criterion.criterionId}
+                              onClick={() => setActiveCriterionId(criterion.criterionId)}
+                              type="button"
+                              variant={active ? "secondary" : "ghost"}
+                            >
+                              <span className="grid min-w-0 gap-1">
+                                <span className="truncate text-sm font-medium">
+                                  {criterionLabel(criterion.criterionId, criterion.label, locale, criterion.labelAr)}
+                                </span>
+                                <span className="text-muted-foreground text-xs">
+                                  {interpolate(copy.weight, { weight: formatScoreBound(criterion.weight) })}
+                                </span>
                               </span>
-                            </span>
-                          </span>
-                          <Badge className="shrink-0" variant={complete ? "outline" : "secondary"}>
-                            {complete ? copy.criterionComplete : copy.criterionNeedsInput}
-                          </Badge>
-                        </summary>
-                        <fieldset className="grid gap-3 border-t p-4">
-                          <legend className="sr-only">{label}</legend>
-                          <div className="grid gap-3 md:grid-cols-2">
-                            <Label className="grid gap-1.5 text-sm">
-                              {copy.score}
-                              <Input
-                                aria-label={`${label} — ${copy.score}`}
-                                inputMode="decimal"
-                                max={criterion.maximumScore}
-                                min={criterion.minimumScore}
-                                onChange={(event) =>
+                              <Badge className="shrink-0" variant={complete ? "outline" : "secondary"}>
+                                {complete ? copy.criterionComplete : copy.criterionPending}
+                              </Badge>
+                            </Button>
+                          );
+                        })}
+                      </nav>
+
+                      {(() => {
+                        const criterion = activeCriterion;
+                        const label = criterionLabel(criterion.criterionId, criterion.label, locale, criterion.labelAr);
+                        const draft = scores[selectedBid.bidId]?.[criterion.criterionId] ?? {
+                          value: "",
+                          evidence: "",
+                          rationale: "",
+                        };
+                        const score = Number(draft.value);
+                        const inputIssues: string[] = [];
+                        if (draft.value.trim() === "") {
+                          inputIssues.push(copy.scoreMissing);
+                        } else if (
+                          !Number.isFinite(score) ||
+                          score < criterion.minimumScore ||
+                          score > criterion.maximumScore
+                        ) {
+                          inputIssues.push(interpolate(copy.scoreOutOfRange, {
+                            min: formatScoreBound(criterion.minimumScore),
+                            max: formatScoreBound(criterion.maximumScore),
+                          }));
+                        }
+                        if (criterion.evidenceRequired && !draft.evidence) {
+                          inputIssues.push(copy.requiredEvidenceMissing);
+                        }
+                        const evidence = [
+                          { id: selectedBid.technicalFileVersionId, label: copy.technicalProposal },
+                          ...selectedBid.teamMembers.map((member) => ({
+                            id: member.cv_file_version_id,
+                            label: `${member.name} · ${member.role} CV`,
+                          })),
+                        ];
+                        return (
+                          <fieldset
+                            className="grid content-start gap-4 rounded-xl border p-4"
+                            disabled={pendingBid === selectedBid.bidId}
+                            key={`${selectedBid.bidId}:${criterion.criterionId}`}
+                          >
+                            <legend className="sr-only">{label}</legend>
+                            <div className="grid gap-1">
+                              <h3 className="font-semibold">{label}</h3>
+                              <p className="text-muted-foreground text-xs">
+                                {interpolate(copy.weight, { weight: formatScoreBound(criterion.weight) })} ·{" "}
+                                {interpolate(copy.range, {
+                                  min: formatScoreBound(criterion.minimumScore),
+                                  max: formatScoreBound(criterion.maximumScore),
+                                })}
+                              </p>
+                            </div>
+                            <div className="grid gap-3 md:grid-cols-2">
+                              <Label className="grid gap-1.5 text-sm">
+                                {copy.score}
+                                <Input
+                                  aria-label={`${label} — ${copy.score}`}
+                                  inputMode="decimal"
+                                  max={criterion.maximumScore}
+                                  min={criterion.minimumScore}
+                                  onChange={(event) => {
+                                    markDirty("tender-technical-scores");
+                                    setScores((state) => ({
+                                      ...state,
+                                      [selectedBid.bidId]: {
+                                        ...state[selectedBid.bidId],
+                                        [criterion.criterionId]: { ...draft, value: event.target.value },
+                                      },
+                                    }));
+                                  }}
+                                  step="any"
+                                  type="number"
+                                  value={draft.value}
+                                />
+                              </Label>
+                              {criterion.evidenceRequired ? (
+                                <Label className="grid gap-1.5 text-sm">
+                                  {copy.evidence} <span aria-hidden="true">*</span>
+                                  <select
+                                    aria-label={`${label} — ${copy.evidence}`}
+                                    aria-required="true"
+                                    className="bg-background h-9 rounded-md border px-3 text-sm"
+                                    onChange={(event) => {
+                                      markDirty("tender-technical-scores");
+                                      setScores((state) => ({
+                                        ...state,
+                                        [selectedBid.bidId]: {
+                                          ...state[selectedBid.bidId],
+                                          [criterion.criterionId]: { ...draft, evidence: event.target.value },
+                                        },
+                                      }));
+                                    }}
+                                    value={draft.evidence}
+                                  >
+                                    <option value="">{copy.chooseEvidence}</option>
+                                    {evidence.map((item) => (
+                                      <option key={item.id} value={item.id}>
+                                        {item.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </Label>
+                              ) : (
+                                <details className="group rounded-md border px-3 py-2">
+                                  <summary className="flex min-h-8 cursor-pointer items-center justify-between gap-3 text-sm">
+                                    <span>{draft.evidence ? copy.optionalEvidenceSelected : copy.optionalEvidence}</span>
+                                    <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" />
+                                  </summary>
+                                  <Label className="mt-3 grid gap-1.5 text-sm">
+                                    {copy.evidence}
+                                    <select
+                                      aria-label={`${label} — ${copy.evidence}`}
+                                      className="bg-background h-9 rounded-md border px-3 text-sm"
+                                      onChange={(event) => {
+                                        markDirty("tender-technical-scores");
+                                        setScores((state) => ({
+                                          ...state,
+                                          [selectedBid.bidId]: {
+                                            ...state[selectedBid.bidId],
+                                            [criterion.criterionId]: { ...draft, evidence: event.target.value },
+                                          },
+                                        }));
+                                      }}
+                                      value={draft.evidence}
+                                    >
+                                      <option value="">{copy.chooseEvidence}</option>
+                                      {evidence.map((item) => (
+                                        <option key={item.id} value={item.id}>
+                                          {item.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </Label>
+                                </details>
+                              )}
+                            </div>
+                            <details className="group">
+                              <summary className="text-muted-foreground hover:text-foreground w-fit cursor-pointer text-xs underline-offset-4 hover:underline">
+                                {copy.rationale}
+                              </summary>
+                              <textarea
+                                aria-label={`${label} — ${copy.rationale}`}
+                                className="bg-background mt-2 min-h-20 w-full rounded-md border p-3 text-sm"
+                                onChange={(event) => {
+                                  markDirty("tender-technical-scores");
                                   setScores((state) => ({
                                     ...state,
                                     [selectedBid.bidId]: {
                                       ...state[selectedBid.bidId],
-                                      [criterion.criterionId]: { ...draft, value: event.target.value },
+                                      [criterion.criterionId]: { ...draft, rationale: event.target.value },
                                     },
-                                  }))
-                                }
-                                step="any"
-                                type="number"
-                                value={draft.value}
+                                  }));
+                                }}
+                                placeholder={copy.rationalePlaceholder}
+                                value={draft.rationale}
                               />
-                            </Label>
-                            <Label className="grid gap-1.5 text-sm">
-                              {copy.evidence}
-                              {criterion.evidenceRequired ? " *" : ""}
-                              <select
-                                aria-label={`${label} — ${copy.evidence}`}
-                                className="bg-background h-9 rounded-md border px-3 text-sm"
-                                onChange={(event) =>
-                                  setScores((state) => ({
-                                    ...state,
-                                    [selectedBid.bidId]: {
-                                      ...state[selectedBid.bidId],
-                                      [criterion.criterionId]: { ...draft, evidence: event.target.value },
-                                    },
-                                  }))
-                                }
-                                value={draft.evidence}
-                              >
-                                <option value="">{copy.chooseEvidence}</option>
-                                {evidence.map((item) => (
-                                  <option key={item.id} value={item.id}>
-                                    {item.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </Label>
-                          </div>
-                          <details className="group">
-                            <summary className="text-muted-foreground hover:text-foreground w-fit cursor-pointer text-xs underline-offset-4 hover:underline">
-                              {copy.rationale}
-                            </summary>
-                            <textarea
-                              aria-label={`${label} — ${copy.rationale}`}
-                              className="bg-background mt-2 min-h-20 w-full rounded-md border p-3 text-sm"
-                              onChange={(event) =>
-                                setScores((state) => ({
-                                  ...state,
-                                  [selectedBid.bidId]: {
-                                    ...state[selectedBid.bidId],
-                                    [criterion.criterionId]: { ...draft, rationale: event.target.value },
-                                  },
-                                }))
-                              }
-                              placeholder={copy.rationalePlaceholder}
-                              value={draft.rationale}
-                            />
-                          </details>
-                        </fieldset>
-                      </details>
-                    );
-                  })}
+                            </details>
+                            {inputIssues.length > 0 ? (
+                              <ul className="text-muted-foreground list-inside list-disc space-y-1 text-xs" role="status">
+                                {inputIssues.map((issue) => <li key={issue}>{issue}</li>)}
+                              </ul>
+                            ) : null}
+                          </fieldset>
+                        );
+                      })()}
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground rounded-lg border p-4 text-sm">{copy.criteriaEmpty}</p>
+                  )}
+
+                  {activeCriterion ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={activeCriterionIndex === 0}
+                        onClick={() => setActiveCriterionId(workspace.criteria[activeCriterionIndex - 1]?.criterionId ?? "")}
+                      >
+                        {copy.previousCriterion}
+                      </Button>
+                      <span className="text-muted-foreground text-xs tabular-nums" aria-current="step">
+                        {interpolate(copy.criterionPosition, {
+                          current: formatCount(activeCriterionIndex + 1),
+                          total: formatCount(workspace.criteria.length),
+                        })}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={!nextIncompleteCriterion}
+                        onClick={() => {
+                          if (nextIncompleteCriterion) setActiveCriterionId(nextIncompleteCriterion.criterionId);
+                        }}
+                      >
+                        {copy.nextIncompleteCriterion}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={activeCriterionIndex >= workspace.criteria.length - 1}
+                        onClick={() => setActiveCriterionId(workspace.criteria[activeCriterionIndex + 1]?.criterionId ?? "")}
+                      >
+                        {copy.nextCriterion}
+                      </Button>
+                    </div>
+                  ) : null}
 
                   <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <Button disabled={pendingBid !== null} onClick={() => recordScore(selectedBid)} type="button">
+                    <Button
+                      disabled={pendingBid !== null || workspace.criteria.length === 0}
+                      onClick={() => recordScore(selectedBid)}
+                      type="button"
+                    >
                       {pendingBid === selectedBid.bidId ? copy.recording : copy.record}
                     </Button>
                     <span className="text-muted-foreground text-xs">{copy.versioned}</span>
@@ -613,15 +942,16 @@ export function TenderTechnicalReviewWorkspace({
                 <details className="rounded-xl border p-4">
                   <summary className="cursor-pointer font-medium">{copy.clarification}</summary>
                   <p className="text-muted-foreground my-2 text-sm">{copy.clarificationIntro}</p>
-                  <form className="grid gap-3 pt-2" onSubmit={(event) => requestClarification(event, selectedBid)}>
+                  <form className="grid gap-3 pt-2" onChange={() => markDirty(`tender-clarification:${selectedBid.bidId}`)} onSubmit={(event) => requestClarification(event, selectedBid)}>
                     <Label className="grid gap-1.5">
                       {copy.recipient}
-                      <Input autoComplete="email" dir="ltr" name="recipient" required type="email" />
+                      <Input autoComplete="email" dir="ltr" disabled={pendingClarificationBid === selectedBid.bidId} name="recipient" required type="email" />
                     </Label>
                     <Label className="grid gap-1.5">
                       {copy.question}
                       <textarea
                         className="bg-background min-h-24 w-full rounded-md border p-3 text-sm"
+                        disabled={pendingClarificationBid === selectedBid.bidId}
                         maxLength={10000}
                         name="content"
                         required
@@ -629,10 +959,11 @@ export function TenderTechnicalReviewWorkspace({
                     </Label>
                     <Label className="grid gap-1.5">
                       {copy.deadline}
-                      <Input dir="ltr" name="response_deadline" type="datetime-local" />
+                      <Input dir="ltr" disabled={pendingClarificationBid === selectedBid.bidId} name="response_deadline" type="datetime-local" />
                     </Label>
-                    <Button className="w-fit" type="submit" variant="outline">
-                      {copy.recordClarification}
+                    <ProjectTimeZoneNote locale={locale} timeZone={timeZone} className="text-muted-foreground text-xs" />
+                    <Button className="w-fit" disabled={pendingClarificationBid === selectedBid.bidId} type="submit" variant="outline">
+                      {pendingClarificationBid === selectedBid.bidId ? copy.recording : copy.recordClarification}
                     </Button>
                   </form>
                   <div className="mt-5 grid gap-2">
@@ -640,19 +971,17 @@ export function TenderTechnicalReviewWorkspace({
                     {history
                       .filter((request) => request.bidId === selectedBid.bidId)
                       .map((request) => {
-                        const date = new Date(request.requestedAt).toLocaleString(locale === "ar" ? "ar-EG" : "en-US");
+                        const date = formatProjectDateTime(request.requestedAt, locale, timeZone);
                         return (
                           <article className="bg-muted/50 grid gap-2 rounded-lg p-3 text-sm" key={request.requestId}>
                             <p className="font-medium" dir="auto">
                               {request.recipient} · {date}
                             </p>
-                            <p className="whitespace-pre-wrap">{request.content}</p>
+                            <p dir="auto" className="whitespace-pre-wrap">{request.content}</p>
                             {request.responseDeadline ? (
                               <p className="text-muted-foreground text-xs">
                                 {interpolate(copy.responseDue, {
-                                  date: new Date(request.responseDeadline).toLocaleString(
-                                    locale === "ar" ? "ar-EG" : "en-US",
-                                  ),
+                                  date: formatProjectDateTime(request.responseDeadline, locale, timeZone),
                                 })}
                               </p>
                             ) : null}

@@ -5,6 +5,7 @@ namespace App\Modules\Design\Services;
 use App\Models\User;
 use App\Modules\Design\Repositories\Contracts\DesignProjectDisciplineRepository;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
+use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -62,7 +63,18 @@ final readonly class DesignDisciplineLeadAssignmentService
         ], JSON_THROW_ON_ERROR));
 
         try {
-            return DB::transaction(function () use ($actor, $projectId, $discipline, $input, $fingerprint): array {
+            return DB::transaction(function () use ($user, $actor, $projectId, $discipline, $input, $fingerprint): array {
+                $authorizationFailure = $this->currentWritePolicyFailure(
+                    $user,
+                    $actor,
+                    $projectId,
+                    $discipline,
+                    $input['lead_customer_account_id'],
+                );
+                if ($authorizationFailure !== null) {
+                    return $authorizationFailure;
+                }
+
                 $priorCommand = $this->disciplines->findCommandReceipt($input['command_id']);
                 if ($priorCommand !== null) {
                     return hash_equals($priorCommand['command_fingerprint'], $fingerprint)
@@ -135,6 +147,17 @@ final readonly class DesignDisciplineLeadAssignmentService
                 return ['status' => 'assigned', 'record' => $record];
             });
         } catch (QueryException $exception) {
+            $authorizationFailure = $this->currentWritePolicyFailure(
+                $user,
+                $actor,
+                $projectId,
+                $discipline,
+                $input['lead_customer_account_id'],
+            );
+            if ($authorizationFailure !== null) {
+                return $authorizationFailure;
+            }
+
             $priorCommand = $this->disciplines->findCommandReceipt($input['command_id']);
             if ($priorCommand !== null) {
                 return hash_equals($priorCommand['command_fingerprint'], $fingerprint)
@@ -144,6 +167,44 @@ final readonly class DesignDisciplineLeadAssignmentService
 
             throw $exception;
         }
+    }
+
+    /** @return array{status:string,record:null}|null */
+    private function currentWritePolicyFailure(
+        User $user,
+        CustomerAccount $actor,
+        string $projectId,
+        string $discipline,
+        string $leadAccountId,
+    ): ?array {
+        $currentActor = $this->authority->customerAccountFor($user);
+        if ($currentActor === null || $currentActor->id !== $actor->id
+            || $currentActor->company_id !== $actor->company_id
+            || ! $this->authority->customerAccountCanPerformProjectAction(
+                $currentActor->id,
+                self::PERMISSION,
+                $projectId,
+                AppointmentRequirement::Design,
+                [self::ACTOR_ROLE],
+                phase: 'Design',
+                designDisciplines: [$discipline],
+            )) {
+            return ['status' => 'denied', 'record' => null];
+        }
+
+        if (! $this->authority->customerAccountCanPerformProjectAction(
+            $leadAccountId,
+            self::LEAD_PERMISSION,
+            $projectId,
+            AppointmentRequirement::Design,
+            [self::LEAD_ROLE],
+            phase: 'Design',
+            designDisciplines: [$discipline],
+        )) {
+            return ['status' => 'lead-ineligible', 'record' => null];
+        }
+
+        return null;
     }
 
     /** @param array<string, mixed> $receipt

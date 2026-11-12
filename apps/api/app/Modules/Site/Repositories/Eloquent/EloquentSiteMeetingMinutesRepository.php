@@ -63,6 +63,18 @@ final readonly class EloquentSiteMeetingMinutesRepository implements SiteMeeting
             ]);
     }
 
+    public function action(string $actionId): ?object
+    {
+        $row = DB::table('site_meeting_actions as action')
+            ->leftJoin('site_meeting_action_completions as completion', 'completion.action_id', '=', 'action.id')
+            ->where('action.id', $actionId)
+            ->first([
+                'action.*', 'completion.completion_evidence_file_version_ids', 'completion.completed_at',
+            ]);
+
+        return $row === null ? null : $this->decodeAction($row);
+    }
+
     public function commandForUpdate(string $commandId): ?object
     {
         return DB::table('site_meeting_commands')->where('command_id', $commandId)->lockForUpdate()->first();

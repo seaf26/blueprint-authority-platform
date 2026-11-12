@@ -290,7 +290,7 @@ function checkFixture(fixture) {
     eventById.set(event.eventId, event);
     errors.push(...checkEvent(fixture, event, index));
   }
-  const requiredCriteria = ["BA-F01 AC2", "BA-F02 AC2", "BA-F05 AC3", "BA-F07 AC2", "BA-F08 AC2", "BA-F09 AC1", "BA-F09 AC2", "BA-F09 AC3", "BA-F14 AC3", "BA-F14 AC5", "BA-PEN08 AC1", "BA-PEN08 AC2"];
+  const requiredCriteria = ["BA-F01 AC2", "BA-F02 AC2", "BA-F05 AC3", "BA-F07 AC2", "BA-F08 AC2", "BA-F08 AC3", "BA-F09 AC1", "BA-F09 AC2", "BA-F09 AC3", "BA-F14 AC3", "BA-F14 AC5", "BA-PEN08 AC1", "BA-PEN08 AC2"];
   for (const criterion of requiredCriteria) if (!fixture.provenance.sourceCriteria.includes(criterion)) errors.push(`provenance/sourceCriteria: missing ${criterion}`);
   for (const decision of ["DEC-05", "DEC-08", "DEC-10", "DEC-11", "DEC-15", "DEC-21"]) if (!fixture.provenance.decisions.includes(decision)) errors.push(`provenance/decisions: missing ${decision}`);
   for (const scenario of fixture.scenarios) {

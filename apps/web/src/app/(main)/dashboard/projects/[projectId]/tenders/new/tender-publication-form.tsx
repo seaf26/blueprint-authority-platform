@@ -8,23 +8,27 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 import type { TenderWorkField } from "@/server/auth/dashboard-data.mjs";
-
-const EVIDENCE_FORMAT_KINDS = [
-  ["companyRegistration", "Company registration"],
-  ["projectHistory", "Project history"],
-  ["employeeCount", "Employee count"],
-  ["equipment", "Equipment"],
-  ["financialStatements", "Financial statements"],
-  ["solvencyLetter", "Solvency letter"],
-] as const;
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
+import { projectDateTimeInputToIso } from "@/lib/i18n/project-date-time.mjs";
+import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MIME = /^[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+$/;
+const BASE_EVIDENCE_KINDS = [
+  "companyRegistration",
+  "projectHistory",
+  "employeeCount",
+  "equipment",
+  "financialStatements",
+  "solvencyLetter",
+] as const;
 
 type ProjectDocument = {
   id: string;
-  kind: "boq" | "conditions" | "specifications";
+  kind: "boq" | "conditions" | "specifications" | "penaltyRules";
   title: string;
   version: number;
   isCurrent: boolean;
@@ -32,7 +36,15 @@ type ProjectDocument = {
   filename: string;
   mediaType: string;
 };
-type Props = { projectId: string; workFields: TenderWorkField[]; documents: ProjectDocument[] };
+type PublicationCopy = { [Key in keyof typeof dashboardMessages.en.tenderPublication]: string };
+type Props = {
+  projectId: string;
+  workFields: TenderWorkField[];
+  documents: ProjectDocument[];
+  locale: DashboardLocale;
+  timeZone: string;
+  copy: PublicationCopy;
+};
 type PublicationBlocker = { type: string; discipline?: string; kind?: string; fileVersionId?: string };
 type FormStatus =
   | { kind: "idle" }
@@ -67,79 +79,117 @@ function versionIds(values: FormDataEntryValue[]): string[] | null {
     : null;
 }
 
-function localDateToIso(value: FormDataEntryValue | null): string | null {
+function localDateToIso(value: FormDataEntryValue | null, timeZone: string): string | null {
   if (typeof value !== "string" || value.length === 0) return null;
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date.toISOString().replace(/\.\d{3}Z$/, "+00:00") : null;
+  return projectDateTimeInputToIso(value, timeZone)?.replace(/\.\d{3}Z$/, "+00:00") ?? null;
 }
 
-function blockerText(blocker: PublicationBlocker): string {
+function parseEvidenceFormats(
+  value: FormDataEntryValue | null,
+  bidBondRequired: boolean,
+): Record<string, string[]> | null {
+  if (typeof value !== "string") return null;
+  const requiredKinds = bidBondRequired ? [...BASE_EVIDENCE_KINDS, "bidBond"] : BASE_EVIDENCE_KINDS;
+  const allowedKinds = new Set<string>(requiredKinds);
+  const formats: Record<string, string[]> = {};
+  for (const line of value
+    .split("\n")
+    .map((item) => item.trim())
+    .filter(Boolean)) {
+    const [kind, rawFormats, ...extra] = line.split(":");
+    const parsed =
+      rawFormats
+        ?.split(",")
+        .map((item) => item.trim())
+        .filter(Boolean) ?? [];
+    if (
+      extra.length > 0 ||
+      !allowedKinds.has(kind ?? "") ||
+      parsed.length === 0 ||
+      parsed.some((item) => !MIME.test(item)) ||
+      new Set(parsed).size !== parsed.length ||
+      formats[kind]
+    )
+      return null;
+    formats[kind] = parsed;
+  }
+  return Object.keys(formats).length === requiredKinds.length && requiredKinds.every((kind) => formats[kind])
+    ? formats
+    : null;
+}
+
+function parseEvidenceExpiryRequirements(data: FormData, bidBondRequired: boolean): Record<string, boolean> {
+  const requiredKinds = bidBondRequired ? [...BASE_EVIDENCE_KINDS, "bidBond"] : BASE_EVIDENCE_KINDS;
+  return Object.fromEntries(
+    requiredKinds.map((kind) => [kind, data.has(`expiry-required-${kind}`)]),
+  ) as Record<string, boolean>;
+}
+
+function blockerText(blocker: PublicationBlocker, copy: PublicationCopy): string {
   if (blocker.type === "design-freeze-not-current")
-    return `All five Design disciplines must be frozen before a Tender can be published${blocker.discipline ? `; ${blocker.discipline} is not ready` : ""}.`;
+    return interpolate(copy.blockerDesignFreeze, { discipline: blocker.discipline ? `; ${blocker.discipline}` : "" });
   if (blocker.type === "work-field-unavailable")
-    return "That work field is no longer active. Refresh and choose an active field.";
+    return copy.blockerWorkField;
   if (blocker.type === "file-version-unavailable")
-    return `Document version ${blocker.fileVersionId ?? ""} is not available in this project.`;
-  if (blocker.type === "boq-file-version-required") return "Add the exact Bill of Quantities file version.";
+    return interpolate(copy.blockerFileVersion, { id: blocker.fileVersionId ?? "" });
+  if (blocker.type === "boq-file-version-required") return copy.blockerBoq;
   if (blocker.type === "conditions-file-versions-required")
-    return "Add at least one exact contract conditions file version.";
+    return copy.blockerConditions;
   if (blocker.type === "specification-file-versions-required")
-    return "Add at least one exact specification file version.";
+    return copy.blockerSpecifications;
   if (blocker.type === "prequalification-evidence-formats-incomplete")
-    return "Set the allowed file formats for each qualification evidence category.";
+    return copy.blockerEvidence;
+  if (blocker.type === "prequalification-evidence-expiry-requirements-incomplete")
+    return copy.blockerEvidenceExpiry;
   if (blocker.type === "invalid-prequalification-window")
-    return "Check the qualification, bid and opening dates. They must be future dates in order.";
+    return copy.blockerWindow;
   if (blocker.type === "bid-bond-requirement-incomplete")
-    return "Add the Owner-provided bond terms or turn off the bid bond requirement.";
-  return "The API found a Tender publication requirement that is not ready.";
+    return copy.blockerBond;
+  return copy.blockerUnknown;
 }
 
-export function TenderPublicationForm({ projectId, workFields, documents }: Props) {
+export function TenderPublicationForm({ projectId, workFields, documents, locale, timeZone, copy }: Props) {
   const router = useRouter();
+  const draftKey = `tender:publication:${projectId}`;
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const commandRef = useRef<{ fingerprint: string; id: string } | null>(null);
   const [pending, setPending] = useState(false);
   const [requiresBidBond, setRequiresBidBond] = useState(false);
   const [scopeKind, setScopeKind] = useState<"full_project" | "sections">("full_project");
   const [status, setStatus] = useState<FormStatus>({ kind: "idle" });
-  const formatKinds: ReadonlyArray<readonly [string, string]> = requiresBidBond
-    ? [...EVIDENCE_FORMAT_KINDS, ["bidBond", "Bid bond"] as const]
-    : EVIDENCE_FORMAT_KINDS;
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const csrf = csrfToken();
     if (!csrf) {
-      setStatus({ kind: "message", text: "Refresh this page to restore the secure session." });
+      setStatus({ kind: "message", text: copy.sessionRestore });
       return;
     }
     const data = new FormData(event.currentTarget);
-    const formats = Object.fromEntries(
-      formatKinds.map(([key]) => {
-        const value = data.get(`format-${key}`);
-        const parsed =
-          typeof value === "string"
-            ? value
-                .split(/[\n,]/)
-                .map((format) => format.trim())
-                .filter(Boolean)
-            : [];
-        return [key, parsed];
-      }),
-    ) as Record<string, string[]>;
-    const prequalificationInitialDeadline = localDateToIso(data.get("initial-deadline"));
-    const prequalificationResubmissionDeadline = localDateToIso(data.get("resubmission-deadline"));
-    const clarificationDeadline = localDateToIso(data.get("clarification-deadline"));
-    const bidDeadline = localDateToIso(data.get("bid-deadline"));
-    const openingAt = localDateToIso(data.get("opening-at"));
+    const formats = parseEvidenceFormats(data.get("evidence-formats"), requiresBidBond);
+    const expiryRequirements = parseEvidenceExpiryRequirements(data, requiresBidBond);
+    const prequalificationInitialDeadline = localDateToIso(data.get("initial-deadline"), timeZone);
+    const prequalificationResubmissionDeadline = localDateToIso(data.get("resubmission-deadline"), timeZone);
+    const resubmissionRule = data.get("resubmission-rule");
+    const clarificationDeadlineInput = data.get("clarification-deadline");
+    const clarificationDeadline = localDateToIso(clarificationDeadlineInput, timeZone);
+    const bidDeadline = localDateToIso(data.get("bid-deadline"), timeZone);
+    const openingAt = localDateToIso(data.get("opening-at"), timeZone);
     const specifications = versionIds(data.getAll("specification-versions"));
     const conditions = versionIds(data.getAll("condition-versions"));
     const rawSectionRefs = data.get("section-refs");
     const sectionReference = typeof rawSectionRefs === "string" ? rawSectionRefs.trim() : "";
     const sectionRefs = scopeKind === "sections" && sectionReference ? [sectionReference] : [];
     const boq = data.get("boq-version");
+    const penaltyRules = data.get("penalty-rules-version");
     const workFieldId = data.get("work-field-id");
     const proposedPenaltyText = data.get("proposed-terms");
     const bondText = data.get("bid-bond-terms");
+
+    if (clarificationDeadlineInput && !clarificationDeadline) {
+      setStatus({ kind: "message", text: dashboardMessages[locale].projectTimeInputInvalid });
+      return;
+    }
 
     if (
       typeof workFieldId !== "string" ||
@@ -148,20 +198,22 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
       (scopeKind === "sections" && sectionRefs.length !== 1) ||
       typeof boq !== "string" ||
       !UUID.test(boq) ||
+      (penaltyRules !== null && (typeof penaltyRules !== "string" || (penaltyRules !== "" && !UUID.test(penaltyRules)))) ||
       specifications === null ||
       conditions === null ||
       typeof proposedPenaltyText !== "string" ||
       !proposedPenaltyText.trim() ||
       !prequalificationInitialDeadline ||
       !prequalificationResubmissionDeadline ||
+      (resubmissionRule !== "not_allowed" && resubmissionRule !== "after_fail_until_deadline") ||
       !bidDeadline ||
       !openingAt ||
-      formatKinds.some(([key]) => formats[key].length === 0 || formats[key].some((format) => !MIME.test(format))) ||
+      formats === null ||
       (requiresBidBond && (typeof bondText !== "string" || !bondText.trim()))
     ) {
       setStatus({
         kind: "message",
-        text: "Complete each required field. Use exact file-version IDs and valid MIME types.",
+        text: copy.formInvalid,
       });
       return;
     }
@@ -170,15 +222,18 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
       workFieldId,
       scope: { kind: scopeKind, sectionRefs },
       boqFileVersionId: boq,
+      penaltyRulesFileVersionId: typeof penaltyRules === "string" && penaltyRules !== "" ? penaltyRules : null,
       specificationFileVersionIds: specifications,
       conditionFileVersionIds: conditions,
       proposedPenaltyText: proposedPenaltyText.trim(),
       bidBondRequired: requiresBidBond,
       bidBondRequirementText: requiresBidBond && typeof bondText === "string" ? bondText.trim() : null,
       requiredEvidenceFormats: formats,
+      requiredEvidenceExpiry: expiryRequirements,
       prequalification: {
         initialDeadline: prequalificationInitialDeadline,
         resubmissionDeadline: prequalificationResubmissionDeadline,
+        resubmissionRule,
         clarificationDeadline,
       },
       bidDeadline,
@@ -201,6 +256,7 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
         typeof result.packageNumber === "string" &&
         typeof result.tenderId === "string"
       ) {
+        clearDirty(draftKey);
         setStatus({ kind: "published", packageNumber: result.packageNumber, tenderId: result.tenderId });
         router.refresh();
       } else if (result?.status === "blocked" && Array.isArray(result.blockers)) {
@@ -208,46 +264,52 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
       } else if (result?.status === "denied") {
         setStatus({
           kind: "message",
-          text: "Your current account does not have Tender publication authority for this project.",
+          text: copy.denied,
         });
       } else if (result?.status === "unauthenticated") {
-        setStatus({ kind: "message", text: "Your session expired. Sign in again before publishing." });
+        setStatus({ kind: "message", text: copy.sessionExpired });
       } else if (result?.status === "conflict") {
         commandRef.current = null;
         setStatus({
           kind: "message",
-          text: "This command key was already used with different data. Submit the current form again.",
+          text: copy.conflict,
         });
       } else {
-        setStatus({ kind: "message", text: "The Tender package was not published. Check the form and retry." });
+        setStatus({ kind: "message", text: copy.publishFailed });
       }
     } catch {
-      setStatus({ kind: "message", text: "The request did not reach the server. Retry with the same form data." });
+      setStatus({ kind: "message", text: copy.network });
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <form className="space-y-6" onSubmit={submit}>
+    <form
+      className="space-y-6"
+      dir={locale === "ar" ? "rtl" : "ltr"}
+      lang={locale}
+      onChange={() => markDirty(draftKey)}
+      onSubmit={submit}
+    >
+      {hasUnsavedChanges ? <p className="text-muted-foreground text-sm" role="status">{copy.unsavedStatus}</p> : null}
+      <fieldset disabled={pending} className="contents">
       <Card>
         <CardHeader>
-          <CardTitle>Package scope</CardTitle>
-          <CardDescription>
-            Choose a platform-managed work field. Tender publication is available only after every Design discipline is
-            frozen.
-          </CardDescription>
+          <CardTitle>{copy.scopeTitle}</CardTitle>
+          <CardDescription>{copy.scopeDescription}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
+          <ProjectTimeZoneNote locale={locale} timeZone={timeZone} className="text-muted-foreground text-sm sm:col-span-2" />
           <label className="grid gap-2 text-sm font-medium" htmlFor="work-field-id">
-            Work field
+            {copy.workField}
             <select
               id="work-field-id"
               name="work-field-id"
               required
               className="border-input bg-background h-9 w-full rounded-lg border px-3 text-sm"
             >
-              <option value="">Choose a work field</option>
+              <option value="">{copy.chooseWorkField}</option>
               {workFields.map((field) => (
                 <option key={field.id} value={field.id}>
                   {field.label} ({field.code})
@@ -256,7 +318,7 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
             </select>
           </label>
           <label className="grid gap-2 text-sm font-medium" htmlFor="tender-scope-kind">
-            Tender scope
+            {copy.scope}
             <select
               id="tender-scope-kind"
               name="tender-scope-kind"
@@ -264,25 +326,24 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
               onChange={(event) => setScopeKind(event.target.value as "full_project" | "sections")}
               className="border-input bg-background h-9 w-full rounded-lg border px-3 text-sm"
             >
-              <option value="full_project">Full project</option>
-              <option value="sections">One section</option>
+              <option value="full_project">{copy.fullProject}</option>
+              <option value="sections">{copy.oneSection}</option>
             </select>
           </label>
           {scopeKind === "sections" ? (
             <label className="grid gap-2 text-sm font-medium" htmlFor="section-refs">
-              Section number / reference
+              {copy.sectionReference}
               <Input
                 id="section-refs"
                 name="section-refs"
                 required
                 maxLength={128}
                 autoComplete="off"
-                placeholder="Enter the section number or reference from the BOQ"
+                placeholder={copy.sectionPlaceholder}
                 aria-describedby="section-refs-help"
               />
               <span id="section-refs-help" className="text-muted-foreground font-normal">
-                Use the exact references shown in the BOQ. Each section stays a separate Tender package with its own
-                package version and bid records.
+                {copy.sectionHelp}
               </span>
             </label>
           ) : null}
@@ -291,21 +352,18 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
 
       <Card>
         <CardHeader>
-          <CardTitle>Tender documents</CardTitle>
-          <CardDescription>
-            Choose the current files from this project’s document register. Publishing pins the exact versions you
-            select, so later document updates do not change this Tender package.
-          </CardDescription>
+          <CardTitle>{copy.documentsTitle}</CardTitle>
+          <CardDescription>{copy.documentsDescription}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
-          <Field id="boq-version" label="Bill of Quantities (BOQ)">
+          <Field id="boq-version" label={copy.boq}>
             <select
               id="boq-version"
               name="boq-version"
               required
               className="border-input bg-background h-9 w-full rounded-lg border px-3 text-sm"
             >
-              <option value="">Choose current BOQ</option>
+              <option value="">{copy.chooseBoq}</option>
               {documents
                 .filter((item) => item.kind === "boq" && item.isCurrent)
                 .map((item) => (
@@ -315,7 +373,24 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
                 ))}
             </select>
           </Field>
-          <Field id="specification-versions" label="Specifications">
+          <Field id="penalty-rules-version" label={copy.penaltyRules}>
+            <select
+              id="penalty-rules-version"
+              name="penalty-rules-version"
+              className="border-input bg-background h-9 w-full rounded-lg border px-3 text-sm"
+            >
+              <option value="">{copy.penaltyRulesOptional}</option>
+              {documents
+                .filter((item) => item.kind === "penaltyRules" && item.isCurrent)
+                .map((item) => (
+                  <option key={item.fileVersionId} value={item.fileVersionId}>
+                    {item.title} · v{item.version} · {item.filename}
+                  </option>
+                ))}
+            </select>
+            <p className="text-muted-foreground text-sm">{copy.penaltyRulesHelp}</p>
+          </Field>
+          <Field id="specification-versions" label={copy.specifications}>
             <select
               id="specification-versions"
               name="specification-versions"
@@ -336,7 +411,7 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
                 ))}
             </select>
           </Field>
-          <Field id="condition-versions" label="Tender conditions">
+          <Field id="condition-versions" label={copy.conditions}>
             <select
               id="condition-versions"
               name="condition-versions"
@@ -362,20 +437,17 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
 
       <Card>
         <CardHeader>
-          <CardTitle>Owner-provided terms</CardTitle>
-          <CardDescription>
-            Enter the Tender wording approved by the Owner. The platform does not calculate rates, periods, penalties,
-            or legal terms.
-          </CardDescription>
+          <CardTitle>{copy.termsTitle}</CardTitle>
+          <CardDescription>{copy.termsDescription}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
-          <Field id="proposed-terms" label="Tender and proposed penalty terms">
+          <Field id="proposed-terms" label={copy.proposedTerms}>
             <Textarea
               id="proposed-terms"
               name="proposed-terms"
               required
               maxLength={10000}
-              placeholder="Owner-provided Tender terms"
+              placeholder={copy.proposedTermsPlaceholder}
             />
           </Field>
           <label className="flex items-center gap-3 text-sm font-medium">
@@ -386,44 +458,73 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
               onChange={(event) => setRequiresBidBond(event.target.checked)}
               className="accent-primary size-4"
             />
-            Require a bid bond
+            {copy.requireBond}
           </label>
           {requiresBidBond ? (
-            <Field id="bid-bond-terms" label="Owner-provided bid bond terms">
+            <Field id="bid-bond-terms" label={copy.bondTerms}>
               <Textarea id="bid-bond-terms" name="bid-bond-terms" required maxLength={10000} />
             </Field>
           ) : null}
-          <div className="grid gap-4 sm:grid-cols-2">
-            {formatKinds.map(([key, label]) => (
-              <Field key={key} id={`format-${key}`} label={`Accepted MIME types for ${label}`}>
-                <Input id={`format-${key}`} name={`format-${key}`} required placeholder="Comma-separated MIME types" />
-              </Field>
-            ))}
-          </div>
+          <Field id="evidence-formats" label={copy.evidenceFormats}>
+            <Textarea
+              id="evidence-formats"
+              name="evidence-formats"
+              required
+              dir="ltr"
+              placeholder={copy.evidenceFormatsPlaceholder}
+            />
+          </Field>
+          <p className="text-muted-foreground text-sm">{copy.evidenceFormatsHelp}</p>
+          <Field id="evidence-expiry-requirements" label={copy.evidenceExpiryRequirements}>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(requiresBidBond ? [...BASE_EVIDENCE_KINDS, "bidBond"] : BASE_EVIDENCE_KINDS).map((kind) => (
+                <label className="flex items-center gap-3 rounded-lg border px-3 py-2 text-sm" key={kind}>
+                  <input
+                    type="checkbox"
+                    name={`expiry-required-${kind}`}
+                    className="accent-primary size-4"
+                  />
+                  {dashboardMessages[locale].opportunities.evidenceLabels[
+                    kind as keyof typeof dashboardMessages.en.opportunities.evidenceLabels
+                  ] ?? kind}
+                </label>
+              ))}
+            </div>
+          </Field>
+          <p className="text-muted-foreground text-sm">{copy.evidenceExpiryRequirementsHelp}</p>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Deadlines</CardTitle>
-          <CardDescription>
-            These dates are supplied by the Owner; the API checks their order and that they are in the future.
-          </CardDescription>
+          <CardTitle>{copy.deadlinesTitle}</CardTitle>
+          <CardDescription>{copy.deadlinesDescription}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
-          <Field id="initial-deadline" label="Qualification submission deadline">
+          <Field id="initial-deadline" label={copy.initialDeadline}>
             <Input id="initial-deadline" name="initial-deadline" type="datetime-local" required />
           </Field>
-          <Field id="resubmission-deadline" label="One allowed resubmission deadline">
+          <Field id="resubmission-deadline" label={copy.resubmissionDeadline}>
             <Input id="resubmission-deadline" name="resubmission-deadline" type="datetime-local" required />
           </Field>
-          <Field id="clarification-deadline" label="Clarification deadline (optional)">
+          <Field id="resubmission-rule" label={copy.resubmissionRule}>
+            <select
+              id="resubmission-rule"
+              name="resubmission-rule"
+              required
+              className="border-input bg-background h-9 w-full rounded-lg border px-3 text-sm"
+            >
+              <option value="not_allowed">{copy.resubmissionNotAllowed}</option>
+              <option value="after_fail_until_deadline">{copy.resubmissionAfterFail}</option>
+            </select>
+          </Field>
+          <Field id="clarification-deadline" label={copy.clarificationDeadline}>
             <Input id="clarification-deadline" name="clarification-deadline" type="datetime-local" />
           </Field>
-          <Field id="bid-deadline" label="Bid submission deadline">
+          <Field id="bid-deadline" label={copy.bidDeadline}>
             <Input id="bid-deadline" name="bid-deadline" type="datetime-local" required />
           </Field>
-          <Field id="opening-at" label="Bid opening time">
+          <Field id="opening-at" label={copy.openingAt}>
             <Input id="opening-at" name="opening-at" type="datetime-local" required />
           </Field>
         </CardContent>
@@ -432,9 +533,9 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
       {status.kind === "published" ? (
         <Card role="status">
           <CardHeader>
-            <CardTitle>Tender published</CardTitle>
+            <CardTitle>{copy.published}</CardTitle>
             <CardDescription>
-              {status.packageNumber} · Tender ID {status.tenderId}
+              {status.packageNumber} · {interpolate(copy.tenderId, { id: status.tenderId })}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -443,7 +544,7 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
               variant="outline"
               onClick={() => router.push(`/dashboard/tenders/${encodeURIComponent(status.tenderId)}/opening`)}
             >
-              Configure committee and opening
+              {copy.configureOpening}
             </Button>
           </CardContent>
         </Card>
@@ -451,12 +552,12 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
       {status.kind === "blocked" ? (
         <Card role="alert">
           <CardHeader>
-            <CardTitle>Publication requirements are not ready</CardTitle>
+            <CardTitle>{copy.blockersTitle}</CardTitle>
           </CardHeader>
           <CardContent>
-            <ul className="list-disc space-y-2 pl-5 text-sm">
+            <ul className="list-disc space-y-2 ps-5 text-sm">
               {status.blockers.map((blocker, index) => (
-                <li key={`${blocker.type}-${blocker.fileVersionId ?? index}`}>{blockerText(blocker)}</li>
+                <li key={`${blocker.type}-${blocker.fileVersionId ?? index}`}>{blockerText(blocker, copy)}</li>
               ))}
             </ul>
           </CardContent>
@@ -470,12 +571,13 @@ export function TenderPublicationForm({ projectId, workFields, documents }: Prop
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending || status.kind === "published"}>
-          {pending ? "Publishing…" : "Publish Tender package"}
+          {pending ? copy.publishing : copy.publish}
         </Button>
         <p className="text-muted-foreground text-xs">
-          The API decides whether publication succeeds. A screen submission alone does not publish a Tender.
+          {copy.apiNotice}
         </p>
       </div>
+      </fieldset>
     </form>
   );
 }

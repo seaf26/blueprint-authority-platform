@@ -16,6 +16,8 @@ interface SiteMeetingMinutesRepository
 
     public function actionForUpdate(string $actionId): ?object;
 
+    public function action(string $actionId): ?object;
+
     public function commandForUpdate(string $commandId): ?object;
 
     /** @return list<object> */

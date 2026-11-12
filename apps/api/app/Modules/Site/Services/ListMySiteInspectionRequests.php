@@ -15,6 +15,7 @@ final readonly class ListMySiteInspectionRequests
         private SiteContractSourceReader $contracts,
         private SiteInspectionRepository $inspections,
         private ReadScopedSiteInspection $scopedRead,
+        private SiteInspectionCoordinationInstructionProjection $coordinationInstructions,
     ) {}
 
     /** @return array{status:string,items:list<array<string,mixed>>} */
@@ -29,10 +30,18 @@ final readonly class ListMySiteInspectionRequests
         }
 
         $items = [];
+        $decisions = $this->inspections->coordinationDecisionsForProject($contract->projectId);
         foreach ($this->inspections->submittedByAccountForContract($contract->projectId, $contract->id, $account->id) as $row) {
             $read = $this->scopedRead->read($user, $contract->projectId, $contract->id, $row->id);
             if ($read['status'] === 'ready' && isset($read['data'])) {
-                $items[] = $read['data'];
+                $data = $read['data'];
+                $data['coordinationInstructions'] = $this->coordinationInstructions->forRequest(
+                    $decisions,
+                    $row->id,
+                    $contract->id,
+                    $account->company_id,
+                );
+                $items[] = $data;
             }
         }
 

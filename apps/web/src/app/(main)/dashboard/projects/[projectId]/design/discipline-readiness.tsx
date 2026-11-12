@@ -8,19 +8,21 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { interpolate, type DashboardLocale, type DashboardLocaleCopy, type dashboardMessages } from "@/lib/i18n/dashboard-locale";
+import {
   commandForUnfreezeIntent,
   isTerminalUnfreezeResponse,
   unfreezeIntent,
 } from "@/lib/design-unfreeze-retry.mjs";
 import type { ProjectDesignTenderReadinessResult } from "@/server/auth/dashboard-data.mjs";
-
-const LABELS: Record<string, string> = {
-  architectural: "Architectural",
-  structural: "Structural",
-  mep: "MEP",
-  "low-current": "Low Current",
-  civil: "Civil",
-};
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
 function csrfToken(): string | null {
   const cookie = document.cookie
@@ -39,26 +41,66 @@ function csrfToken(): string | null {
 export function DisciplineReadiness({
   projectId,
   result,
+  locale,
+  copy,
 }: {
   projectId: string;
   result: ProjectDesignTenderReadinessResult;
+  locale: DashboardLocale;
+  copy: DashboardLocaleCopy<typeof dashboardMessages.en.workspace.design.disciplineReadiness>;
 }) {
   const router = useRouter();
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
+  const dirtyKey = `design-discipline-unfreeze-${projectId}`;
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
   const unfreezeCommand = useRef<{ intent: string; commandId: string } | null>(null);
+  const [freezeTarget, setFreezeTarget] = useState<{
+    discipline: string;
+    recordId: string;
+    businessVersion: number;
+    concurrencyVersion: number;
+  } | null>(null);
+  const [unfreezeTarget, setUnfreezeTarget] = useState<{
+    discipline: string;
+    recordId: string;
+    businessVersion: number;
+    concurrencyVersion: number;
+  } | null>(null);
+  const [unfreezeReason, setUnfreezeReason] = useState("");
   const [blockers, setBlockers] = useState<
     Array<{ type: string; drawingId: string; drawingNumber: string; commentId?: string; status: string }>
   >([]);
 
+  function disciplineLabel(discipline: string): string {
+    return copy.disciplines[discipline as keyof typeof copy.disciplines] ?? discipline;
+  }
+
+  function blockerStatusLabel(status: string): string {
+    return copy.blockerStates[status as keyof typeof copy.blockerStates] ?? status;
+  }
+
+  function readinessReasonLabel(type: string): string {
+    switch (type) {
+      case "package-missing":
+        return copy.reasonPackageMissing;
+      case "package-not-frozen":
+        return copy.reasonPackageNotFrozen;
+      case "freeze-record-missing":
+        return copy.reasonFreezeRecordMissing;
+      case "freeze-conditions-blocked":
+        return copy.reasonFreezeConditionsBlocked;
+      case "freeze-snapshot-stale":
+        return copy.reasonFreezeSnapshotStale;
+      default:
+        return type;
+    }
+  }
+
   async function freeze(discipline: string, recordId: string, businessVersion: number, concurrencyVersion: number) {
-    if (
-      !window.confirm(`Freeze ${LABELS[discipline]}? New drawings and revisions will be blocked for this discipline.`)
-    )
-      return;
     const csrf = csrfToken();
     if (!csrf) {
-      setMessage("Refresh the page to restore the secure session.");
+      setMessage(copy.refreshSession);
       return;
     }
     setMessage(null);
@@ -79,10 +121,10 @@ export function DisciplineReadiness({
         );
         const body = await response.json().catch(() => null);
         if (response.status === 201 && body?.status === "frozen") {
-          setMessage(`${LABELS[discipline]} is frozen.`);
+          setMessage(interpolate(copy.frozen, { discipline: disciplineLabel(discipline) }));
           router.refresh();
         } else if (body?.status === "blocked") {
-          setMessage(`Cannot freeze ${LABELS[discipline]} until these items are resolved:`);
+          setMessage(interpolate(copy.blocked, { discipline: disciplineLabel(discipline) }));
           const items = Array.isArray(body.blockers) ? body.blockers : [];
           setBlockers(
             items.filter(
@@ -108,33 +150,34 @@ export function DisciplineReadiness({
             ),
           );
         } else if (response.status === 422) {
-          setMessage("The freeze request was invalid. Refresh and try again.");
+          setMessage(copy.invalidFreeze);
         } else if (response.status === 409) {
-          setMessage("The package changed or is already frozen. Refresh the page before trying again.");
+          setMessage(copy.changedFreeze);
           router.refresh();
         } else if (response.status === 401) {
-          setMessage("Your session expired. Sign in again to continue.");
+          setMessage(copy.sessionExpired);
         } else if (response.status === 403 || response.status === 404) {
-          setMessage("This freeze action is not available for your current project access.");
+          setMessage(copy.deniedFreeze);
         } else {
-          setMessage("The freeze request could not be completed. Try again later.");
+          setMessage(copy.failedFreeze);
         }
       } catch {
-        setMessage("The freeze request could not reach the server. Try again later.");
+        setMessage(copy.networkFreeze);
       }
     });
   }
 
-  async function unfreeze(discipline: string, recordId: string, businessVersion: number, concurrencyVersion: number) {
-    const reason = window.prompt(`Why must ${LABELS[discipline]} be reopened? This reason is recorded in the decision history.`);
-    if (reason === null) return;
+  async function unfreeze() {
+    if (!unfreezeTarget) return;
+    const { discipline, recordId, businessVersion, concurrencyVersion } = unfreezeTarget;
+    const reason = unfreezeReason;
     if (reason.trim().length === 0 || reason.length > 2000) {
-      setMessage("A non-empty reason of up to 2,000 characters is required to reopen a package.");
+      setMessage(copy.invalidReason);
       return;
     }
     const csrf = csrfToken();
     if (!csrf) {
-      setMessage("Refresh the page to restore the secure session.");
+      setMessage(copy.refreshSession);
       return;
     }
     setMessage(null);
@@ -169,22 +212,25 @@ export function DisciplineReadiness({
         if (isTerminalUnfreezeResponse(response.status) && unfreezeCommand.current?.commandId === command.commandId)
           unfreezeCommand.current = null;
         if (response.status === 201 && body?.status === "unfrozen") {
-          setMessage(`${LABELS[discipline]} has been reopened. Tender readiness is now refreshed.`);
+          setMessage(interpolate(copy.reopened, { discipline: disciplineLabel(discipline) }));
+          setUnfreezeTarget(null);
+          setUnfreezeReason("");
+          clearDirty(dirtyKey);
           router.refresh();
         } else if (response.status === 422) {
-          setMessage("The unfreeze request was invalid. Refresh and try again.");
+          setMessage(copy.invalidUnfreeze);
         } else if (response.status === 409) {
-          setMessage("The package changed or is no longer frozen. Refresh the page before trying again.");
+          setMessage(copy.changedUnfreeze);
           router.refresh();
         } else if (response.status === 401) {
-          setMessage("Your session expired. Sign in again to continue.");
+          setMessage(copy.sessionExpired);
         } else if (response.status === 403 || response.status === 404) {
-          setMessage("This unfreeze action is not available for your current project access.");
+          setMessage(copy.deniedUnfreeze);
         } else {
-          setMessage("The unfreeze request could not be completed. Try again later.");
+          setMessage(copy.failedUnfreeze);
         }
       } catch {
-        setMessage("The unfreeze request could not reach the server. Try again later.");
+        setMessage(copy.networkUnfreeze);
       }
     });
   }
@@ -192,15 +238,15 @@ export function DisciplineReadiness({
   function readinessContent() {
     if (result.status === "inaccessible") {
       return (
-        <p className="text-muted-foreground text-sm">
-          Readiness is shown only to users with access across all five Design disciplines.
+        <p role="status" className="text-muted-foreground text-sm">
+          {copy.inaccessible}
         </p>
       );
     }
     if (result.status !== "ready") {
       return (
         <p role="status" className="text-muted-foreground text-sm">
-          Design readiness could not be loaded. Refresh the page to try again.
+          {copy.unavailable}
         </p>
       );
     }
@@ -209,24 +255,27 @@ export function DisciplineReadiness({
       <>
         <p className="text-sm" role="status">
           {result.ready
-            ? "All five packages are frozen and match the current drawing register."
-            : `${result.missing.length} discipline package${result.missing.length === 1 ? " is" : "s are"} not ready.`}
+            ? copy.allReady
+            : interpolate(result.missing.length === 1 ? copy.missingOne : copy.missingOther, {
+                count: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(result.missing.length),
+              })}
         </p>
         <ul className="divide-y rounded-md border">
           {result.packages.map((item) => {
             const canFreeze = result.freezeAllowedDisciplines.includes(item.discipline);
             const canUnfreeze = result.unfreezeAllowedDisciplines.includes(item.discipline);
+            const readinessBlocker = result.blockers.find((blocker) => blocker.discipline === item.discipline);
             const frozen = item.state === "frozen" && !result.missing.includes(item.discipline);
             const stale = item.state === "frozen" && result.missing.includes(item.discipline);
-            let statusLabel = "Open";
-            if (frozen) statusLabel = "Frozen";
-            else if (stale) statusLabel = "Needs review";
-            else if (item.state === null) statusLabel = "Not configured";
+            let statusLabel = copy.statuses.open;
+            if (frozen) statusLabel = copy.statuses.frozen;
+            else if (stale) statusLabel = copy.statuses.needsReview;
+            else if (item.state === null) statusLabel = copy.statuses.notConfigured;
 
             return (
               <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3" key={item.discipline}>
                 <div className="flex items-center gap-3">
-                  <span className="font-medium">{LABELS[item.discipline]}</span>
+                  <span className="font-medium">{disciplineLabel(item.discipline)}</span>
                   <Badge variant={frozen ? "default" : "secondary"}>{statusLabel}</Badge>
                 </div>
                 {!frozen &&
@@ -241,10 +290,16 @@ export function DisciplineReadiness({
                     onClick={() => {
                       if (item.recordId === null || item.businessVersion === null || item.concurrencyVersion === null)
                         return;
-                      void freeze(item.discipline, item.recordId, item.businessVersion, item.concurrencyVersion);
+                      setMessage(null);
+                      setFreezeTarget({
+                        discipline: item.discipline,
+                        recordId: item.recordId,
+                        businessVersion: item.businessVersion,
+                        concurrencyVersion: item.concurrencyVersion,
+                      });
                     }}
                   >
-                    {pending ? "Working…" : "Freeze package"}
+                    {pending ? copy.working : copy.freezeButton}
                   </Button>
                 ) : null}
                 {frozen && canUnfreeze && item.recordId !== null && item.businessVersion !== null && item.concurrencyVersion !== null ? (
@@ -255,11 +310,85 @@ export function DisciplineReadiness({
                     onClick={() => {
                       if (item.recordId === null || item.businessVersion === null || item.concurrencyVersion === null)
                         return;
-                      void unfreeze(item.discipline, item.recordId, item.businessVersion, item.concurrencyVersion);
+                      if (unfreezeCommand.current === null) setUnfreezeReason("");
+                      setMessage(null);
+                      setUnfreezeTarget({
+                        discipline: item.discipline,
+                        recordId: item.recordId,
+                        businessVersion: item.businessVersion,
+                        concurrencyVersion: item.concurrencyVersion,
+                      });
                     }}
                   >
-                    {pending ? "Working…" : "Reopen package"}
+                    {pending ? copy.working : copy.reopenButton}
                   </Button>
+                ) : null}
+                {readinessBlocker ? (
+                  <div className="basis-full space-y-3 border-t pt-3 text-sm">
+                    <p className="font-medium">{copy.readinessDetails}</p>
+                    <ul className="space-y-3">
+                      {readinessBlocker.reasons.map((reason, reasonIndex) => (
+                        <li className="space-y-2" key={`${item.discipline}-${reason.type}-${reasonIndex}`}>
+                          <p>{readinessReasonLabel(reason.type)}</p>
+                          {reason.blockers?.length ? (
+                            <ul className="space-y-2 ps-4 text-muted-foreground">
+                              {reason.blockers.map((blocker) => (
+                                <li key={`${blocker.drawingId}-${blocker.type}-${blocker.type === "major-comment-not-closed" ? blocker.commentId : "revision"}`}>
+                                  <span dir="ltr">{blocker.drawingNumber}</span>: {" "}
+                                  {blocker.type === "drawing-not-approved"
+                                    ? interpolate(copy.drawingBlocker, {
+                                        status: blockerStatusLabel(blocker.currentRevisionStatus),
+                                      })
+                                    : interpolate(copy.commentBlocker, {
+                                        status: blockerStatusLabel(blocker.commentState),
+                                      })}
+                                  <details className="ms-2 inline-block text-xs text-muted-foreground">
+                                    <summary className="cursor-pointer">{copy.fileReference}</summary>
+                                    <span className="mt-1 block break-all" dir="ltr">
+                                      {copy.drawingRecord}: {blocker.drawingId}
+                                      {blocker.type === "drawing-not-approved" && blocker.currentRevisionId
+                                        ? ` · ${copy.currentRevision}: ${blocker.currentRevisionId}`
+                                        : null}
+                                      {blocker.type === "major-comment-not-closed" && blocker.commentId
+                                        ? ` · ${copy.commentRecord}: ${blocker.commentId}`
+                                        : null}
+                                    </span>
+                                  </details>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                          {(["frozenSnapshot", "currentSnapshot"] as const).map((snapshotType) => {
+                            const snapshot = reason[snapshotType];
+                            if (!snapshot) return null;
+                            const label = snapshotType === "frozenSnapshot" ? copy.frozenSnapshot : copy.currentSnapshot;
+                            return (
+                              <div className="space-y-1" key={snapshotType}>
+                                <p className="text-muted-foreground">{label}</p>
+                                {snapshot.length === 0 ? (
+                                  <p className="text-muted-foreground">{copy.snapshotEmpty}</p>
+                                ) : (
+                                  <ul className="space-y-1 text-xs text-muted-foreground">
+                                    {snapshot.map((revision) => (
+                                      <li className="break-all" key={`${revision.drawingId}-${revision.revisionId}`} dir="ltr">
+                                        {interpolate(copy.businessVersion, { version: revision.businessVersion })}
+                                        <details className="mt-1">
+                                          <summary className="cursor-pointer">{copy.fileReference}</summary>
+                                          <span className="block break-all" dir="ltr">
+                                            {copy.drawingRecord}: {revision.drawingId} · {copy.revisionRecord}: {revision.revisionId} · {copy.fileVersion}: {revision.fileVersionId}
+                                          </span>
+                                        </details>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ) : null}
               </li>
             );
@@ -270,10 +399,10 @@ export function DisciplineReadiness({
   }
 
   return (
-    <Card>
+    <Card lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <CardHeader>
-        <CardTitle>Design readiness</CardTitle>
-        <CardDescription>All five discipline packages must be frozen before a tender can proceed.</CardDescription>
+        <CardTitle>{copy.title}</CardTitle>
+        <CardDescription>{copy.description}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {readinessContent()}
@@ -283,18 +412,127 @@ export function DisciplineReadiness({
           </p>
         ) : null}
         {blockers.length > 0 ? (
-          <ul className="list-disc space-y-1 pl-5 text-sm" aria-label="Freeze blockers">
+          <ul className="list-disc space-y-1 ps-5 text-sm" aria-label={copy.blockersLabel}>
             {blockers.map((blocker) => (
               <li key={`${blocker.drawingId}-${blocker.commentId ?? blocker.type}`}>
-                {blocker.drawingNumber}:{" "}
-                {blocker.type === "drawing-not-approved"
-                  ? `latest revision is ${blocker.status}`
-                  : `Major comment is ${blocker.status}`}
+                <span dir="ltr">{blocker.drawingNumber}</span>: {" "}
+                <span dir="auto">
+                  {blocker.type === "drawing-not-approved"
+                    ? interpolate(copy.drawingBlocker, { status: blockerStatusLabel(blocker.status) })
+                    : interpolate(copy.commentBlocker, { status: blockerStatusLabel(blocker.status) })}
+                </span>
               </li>
             ))}
           </ul>
         ) : null}
       </CardContent>
+      <Dialog
+        open={freezeTarget !== null}
+        onOpenChange={(open) => !open && !pending && setFreezeTarget(null)}
+      >
+        <DialogContent lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>{copy.freezeButton}</DialogTitle>
+            <DialogDescription>
+              {freezeTarget
+                ? interpolate(copy.confirmFreeze, { discipline: disciplineLabel(freezeTarget.discipline) })
+                : copy.confirmFreeze}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" disabled={pending} onClick={() => setFreezeTarget(null)}>
+              {copy.cancel}
+            </Button>
+            <Button
+              type="button"
+              disabled={pending || freezeTarget === null}
+              onClick={() => {
+                if (freezeTarget === null) return;
+                const target = freezeTarget;
+                setFreezeTarget(null);
+                void freeze(target.discipline, target.recordId, target.businessVersion, target.concurrencyVersion);
+              }}
+            >
+              {pending ? copy.working : copy.freezeButton}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={unfreezeTarget !== null}
+        onOpenChange={(open) => {
+          if (open || pending) return;
+          if (unfreezeReason && !window.confirm(copy.leaveUnsavedConfirm)) return;
+          if (unfreezeReason) clearDirty(dirtyKey);
+          setUnfreezeTarget(null);
+          if (unfreezeCommand.current === null) setUnfreezeReason("");
+        }}
+      >
+        <DialogContent lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} showCloseButton={false}>
+          <form
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void unfreeze();
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>{copy.reopenButton}</DialogTitle>
+              <DialogDescription>
+                {unfreezeTarget
+                  ? interpolate(copy.confirmUnfreeze, { discipline: disciplineLabel(unfreezeTarget.discipline) })
+                  : copy.confirmUnfreeze}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="design-unfreeze-reason">
+                {copy.unfreezeReasonLabel}
+              </label>
+              <Textarea
+                id="design-unfreeze-reason"
+                autoFocus
+                required
+                maxLength={2000}
+                value={unfreezeReason}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setUnfreezeReason(value);
+                  if (value) markDirty(dirtyKey);
+                  else clearDirty(dirtyKey);
+                }}
+                aria-invalid={unfreezeReason.length > 0 && unfreezeReason.trim().length === 0}
+                aria-describedby="design-unfreeze-reason-count"
+                disabled={pending}
+                rows={4}
+              />
+              {hasUnsavedChanges ? <p className="text-muted-foreground text-xs" role="status">{copy.unsavedChanges}</p> : null}
+              <p id="design-unfreeze-reason-count" className="text-end text-xs text-muted-foreground">
+                {interpolate(copy.reasonCount, {
+                  count: new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(unfreezeReason.length),
+                })}
+              </p>
+            </div>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending}
+                onClick={() => {
+                  if (unfreezeReason && !window.confirm(copy.leaveUnsavedConfirm)) return;
+                  if (unfreezeReason) clearDirty(dirtyKey);
+                  setUnfreezeTarget(null);
+                  if (unfreezeCommand.current === null) setUnfreezeReason("");
+                }}
+              >
+                {copy.cancel}
+              </Button>
+              <Button type="submit" disabled={pending || unfreezeReason.trim().length === 0}>
+                {pending ? copy.working : copy.confirmReopen}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

@@ -4,6 +4,7 @@ namespace App\Modules\Tender\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\Tender\Services\DownloadTenderBidTeamCv;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,17 +26,24 @@ final class DownloadTenderBidTeamCvController extends Controller
             return response()->json(['error' => ['code' => 'TEAM_CV_NOT_FOUND']], 404);
         }
         $delivery = $result['delivery'];
+        $expectedBytes = PrivateEvidenceStreamCompletion::expectedBytes($delivery['stream']);
+        if ($expectedBytes === null) {
+            if (is_resource($delivery['stream'])) fclose($delivery['stream']);
+            return response()->json(['error' => ['code' => 'EVIDENCE_UNAVAILABLE']], 503);
+        }
         $basename = basename(str_replace('\\', '/', $delivery['filename']));
         $filename = trim(preg_replace('/[\x00-\x1F\x7F";]/u', '_', $basename) ?? 'team-cv');
 
-        return response()->streamDownload(function () use ($delivery, $download): void {
+        $headRequest = $request->isMethod('HEAD');
+        if ($headRequest && is_resource($delivery['stream'])) fclose($delivery['stream']);
+        return response()->streamDownload(function () use ($delivery, $download, $expectedBytes, $headRequest): void {
+            if ($headRequest) {
+                if (is_resource($delivery['stream'])) fclose($delivery['stream']);
+                return;
+            }
             try {
-                $streamStat = fstat($delivery['stream']);
-                $expectedBytes = is_array($streamStat)
-                    ? $streamStat[7]
-                    : null;
                 $sent = fpassthru($delivery['stream']);
-                if ($expectedBytes !== null && $sent === $expectedBytes && ! connection_aborted()) {
+                if ($sent === $expectedBytes && ! connection_aborted()) {
                     $download->completed($delivery, $sent);
                 }
             } finally {
@@ -43,6 +51,6 @@ final class DownloadTenderBidTeamCvController extends Controller
                     fclose($delivery['stream']);
                 }
             }
-        }, $filename === '' ? 'team-cv' : mb_substr($filename, 0, 180), ['Content-Type' => 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store, max-age=0', 'Pragma' => 'no-cache']);
+        }, $filename === '' ? 'team-cv' : mb_substr($filename, 0, 180), ['Content-Type' => 'application/octet-stream', 'Content-Length' => (string) $expectedBytes, 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store, max-age=0', 'Pragma' => 'no-cache']);
     }
 }

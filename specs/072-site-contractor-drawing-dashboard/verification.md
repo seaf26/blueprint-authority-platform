@@ -30,3 +30,9 @@
 - LIMITATION / FAIL: `contracts/npm run validate` still fails the accepted-artifact PL-01 coverage gate: EV-TENDER, EV-CONTRACTS, and EV-SITE fixture/test pin and stale-operation findings. The feature-specific missing aggregate endpoint is no longer reported. The accepted PL-01 inventory has not been refreshed; this is not a passing aggregate validation result.
 - PASS: `git diff --check` emitted no whitespace errors. The final process check found no PHPUnit process. Existing shared `php artisan serve` (port 18080) and Next dev (port 18082) processes remain running and were not started, stopped, or used by this verification.
 - No browser/API live authenticated integration was run, no server or external provider was started, and owner review is pending. The story remains not Done.
+
+## 2026-11-10 current source reconciliation — verification pending
+
+The earlier “rejection/resubmission is not implemented” notes are historical. Current source now includes immutable negative-review history, warning notices for the first two rejections, exact negative-review parent selection, same-series revision numbering, and one-child-per-review enforcement. The API feature source covers a rejected drawing returning as an exact resubmission option, removal of that option after access is narrowed, rejection of a mismatched drawing identity, duplicate child, approved-parent revision, and cross-Contract revision. The Contractor UI submits the exact selected review reference and renders the returned history/warning fields.
+
+These source files are present in the current checkout, but this reconciliation did not execute their tests or browser walkthrough. Treat implementation as present and verification as pending; do not use this entry to close W-03/M-02 or claim owner acceptance. The authenticated bilingual workflow and current bulk checks remain required.

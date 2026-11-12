@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blueprint-authority.local/contracts/site-drawing-penalty-candidate-event/v1",
+  "title": "Site drawing rejection candidate source event v1",
+  "type": "object",
+  "required": ["eventId", "eventType", "schemaVersion", "producer", "source", "scope", "occurredAt", "recordedAt", "causationId", "payload"],
+  "properties": {
+    "eventId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+    "eventType": { "const": "site.drawing.negative-review-candidate.recorded" },
+    "schemaVersion": { "const": 1 },
+    "producer": {
+      "type": "object",
+      "required": ["module", "version"],
+      "properties": { "module": { "const": "site-contract" }, "version": { "const": "1.0.0" } },
+      "additionalProperties": false
+    },
+    "source": {
+      "allOf": [
+        { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+        { "type": "object", "properties": { "recordType": { "const": "site-contractor-drawing-review" }, "businessVersion": { "const": 1 } } }
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "required": ["projectId", "companyId", "contractId"],
+      "properties": {
+        "projectId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "companyId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "contractId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" }
+      },
+      "additionalProperties": false
+    },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "recordedAt": { "type": "string", "format": "date-time" },
+    "causationId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+    "payload": {
+      "type": "object",
+      "required": ["kind", "reviewRef", "drawingRef", "seriesId", "seriesRevision", "contractBusinessVersion", "rejectionNumber", "decision", "reason", "decidedAt"],
+      "properties": {
+        "kind": { "const": "shop-drawing-negative-review-candidate" },
+        "reviewRef": {
+          "allOf": [
+            { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+            { "type": "object", "properties": { "recordType": { "const": "site-contractor-drawing-review" }, "businessVersion": { "const": 1 } } }
+          ]
+        },
+        "drawingRef": {
+          "allOf": [
+            { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/BusinessVersionRef" },
+            { "type": "object", "properties": { "recordType": { "const": "shop-drawing" } } }
+          ]
+        },
+        "seriesId": { "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid" },
+        "seriesRevision": { "type": "integer", "minimum": 1 },
+        "contractBusinessVersion": { "type": "integer", "minimum": 1 },
+        "rejectionNumber": { "type": "integer", "minimum": 3 },
+        "decision": { "enum": ["rejected", "revise-and-resubmit"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 10000 },
+        "decidedAt": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

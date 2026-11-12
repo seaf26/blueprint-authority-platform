@@ -27,26 +27,42 @@ final readonly class ReviewSiteTeamMemberChange
             return ['status' => 'inaccessible'];
         }
 
-        return DB::transaction(function () use ($account, $changeId, $commandId, $input): array {
+        return DB::transaction(function () use ($user, $account, $changeId, $commandId, $input): array {
+            $currentAccount = $this->authority->customerAccountFor($user);
+            if ($currentAccount === null || $currentAccount->id !== $account->id || $currentAccount->company_id !== $account->company_id) {
+                return ['status' => 'inaccessible'];
+            }
+            $account = $currentAccount;
             $change = $this->teams->requestForUpdate($changeId);
             $contract = $change === null ? null : $this->contracts->contractForSiteForUpdate($change->contract_id);
             if ($change === null || $contract === null || ! $this->access->allows(new ScopedAccessRequest($account->id, 'site.team.change.review', ScopedGrantScope::contract($contract->projectId, $contract->id), AppointmentRequirement::Execution, now(), ['execution-site-engineer'], phase: 'Execution', recordState: 'Active'))) {
                 return ['status' => 'inaccessible'];
             }
+            $cvRef = $this->teams->siteTeamCvEvidenceRef($change->cv_file_version_id, $contract->projectId, $contract->id, $change->company_id, $change->member_id, (int) $change->team_version, (int) $change->cv_version);
+            if ($cvRef === null) {
+                return ['status' => 'stale'];
+            }
             $fingerprint = hash('sha256', json_encode(['changeId' => $changeId, 'actor' => $account->id, 'input' => $input], JSON_THROW_ON_ERROR));
             $prior = $this->teams->reviewForCommand($commandId);
             if ($prior !== null) {
-                return $prior->reviewer_customer_account_id === $account->id && hash_equals($prior->command_fingerprint, $fingerprint) ? ['status' => 'replayed', 'result' => $this->reviewResult($prior)] : ['status' => 'retry-conflict'];
+                if ($prior->reviewer_customer_account_id !== $account->id || $prior->change_request_id !== $change->id
+                    || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                    return ['status' => 'retry-conflict'];
+                }
+                $result = $this->reviewResult($prior);
+                if ($change->state !== $prior->decision || (int) $change->team_version !== (int) $prior->team_version
+                    || (int) $change->cv_version !== (int) $prior->cv_version
+                    || $this->teams->currentReview($changeId)?->id !== $prior->id) {
+                    return ['status' => 'stale'];
+                }
+
+                return ['status' => 'replayed', 'result' => $result];
             }
             if ($change->state !== 'pending' || (int) $change->team_version !== $input['team_version'] || (int) $change->cv_version !== $input['cv_version']) {
                 return ['status' => 'stale'];
             }
             if ($input['decision'] === 'approved' && $change->change_type === 'replacement'
                 && ($change->replaces_member_id === null || $this->teams->currentTeamMemberForContract($contract->id, $contract->projectId, $contract->awardedCompanyId, $change->replaces_member_id) === null)) {
-                return ['status' => 'stale'];
-            }
-            $cvRef = $this->teams->siteTeamCvEvidenceRef($change->cv_file_version_id, $contract->projectId, $contract->id, $change->company_id, $change->member_id, (int) $change->team_version, (int) $change->cv_version);
-            if ($cvRef === null) {
                 return ['status' => 'stale'];
             }
             $current = $this->teams->currentReview($changeId);

@@ -2,20 +2,33 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import type { Metadata } from "next";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, interpolate, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
+import { projectDashboardLocale } from "@/server/auth/project-locale";
 import { permittedProjectDetails, projectDocuments, SESSION_COOKIE } from "@/server/auth/bff";
 
 import { WorkspaceHeader } from "../../../_components/workspace-header";
 import { ProjectDocumentRegister } from "./project-document-register";
 
+export async function generateMetadata({ params }: { params: Promise<{ projectId: string }> }): Promise<Metadata> {
+  const [{ projectId }, cookieStore] = await Promise.all([params, cookies()]);
+  const fallback = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const locale = await projectDashboardLocale(cookieStore.get(SESSION_COOKIE)?.value, projectId, fallback);
+  const copy = dashboardMessages[locale].workspace.documents;
+  return { title: `${copy.title} | Blueprint Authority`, description: copy.metadataDescription };
+}
+
 export default async function Page({ params }: { params: Promise<{ projectId: string }> }) {
   const cookieStore = await cookies();
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
-  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
-  const copy = dashboardMessages[locale].workspace.documents;
+  let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  let copy = dashboardMessages[locale].workspace.documents;
   const { projectId } = await params;
+  locale = await projectDashboardLocale(handle, projectId, locale);
+  copy = dashboardMessages[locale].workspace.documents;
   if (!handle) redirect("/auth/v2/login");
   const [project, result] = await Promise.all([
     permittedProjectDetails(handle, projectId),
@@ -41,7 +54,7 @@ export default async function Page({ params }: { params: Promise<{ projectId: st
         }
       />
       {result.status === "ready" ? (
-        <ProjectDocumentRegister projectId={projectId} documents={result.documents} />
+        <ProjectDocumentRegister projectId={projectId} documents={result.documents} locale={locale} />
       ) : (
         <Card>
           <CardHeader>

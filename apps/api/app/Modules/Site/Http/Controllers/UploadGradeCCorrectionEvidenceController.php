@@ -30,6 +30,7 @@ final class UploadGradeCCorrectionEvidenceController extends Controller
             'replayed' => response()->json(['data' => ['file_version_id' => $result['result']['file_version_id']]], 200),
             'retry-conflict' => $this->error('IDEMPOTENCY_CONFLICT', 'The Idempotency-Key was used for different evidence bytes.', 409),
             'inaccessible' => $this->error('INSPECTION_REQUEST_NOT_FOUND', 'The correction follow-up was not found.', 404),
+            'release-required' => $this->error('INSPECTION_RELEASE_REQUIRED', 'The predecessor dispute has no recorded authorized release for this dependent inspection.', 409),
             default => $this->error('FORBIDDEN', 'Current Contractor authority is required.', 403),
         };
     }

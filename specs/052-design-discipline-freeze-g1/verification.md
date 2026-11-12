@@ -120,3 +120,11 @@
 - **Worktree:** `git diff --check` passed. No accepted evidence pins, stories, or release gates were changed to Done.
 
 **Status remains review pending:** this evidence does not constitute Owner review, final acceptance, or deployment readiness. Historic Tender reads and the accepted evidence-pin inventory remain open.
+
+## Current-checkout MySQL follow-up — 2026-11-05
+
+- Serial MySQL freeze/publication regressions passed: 4 tests / 94 assertions. Coverage includes exact Owner CEO freeze, all-five readiness, scoped reasoned unfreeze, immutable prior freeze history, and blocking a new publication after unfreeze while preserving an already-published Tender pin.
+- Added a section-scope stale-freeze regression. A Section Tender is rejected when Architectural's current revision no longer matches its freeze; no Tender package, file pin, freeze pin, command receipt, audit, or outbox record is written. Passed 1 test / 10 assertions. This is test-only; runtime behavior did not change.
+- Targeted Pint and `git diff --check` passed.
+- These selected serial checks do not verify concurrent-writer/deadlock behavior or historical Tender snapshot reads. The accepted-pin gate, D-04/PL-06 dependencies, and Owner review also remain open. D-05 remains Review.
+- An independent verifier reran the earlier focused set serially on MySQL: 9 tests / 220 assertions across the freeze/publication, Grade A/B, and IPC paths. That run preceded the added command-receipt assertion; the updated section regression passed separately at 1 test / 10 assertions, and the verifier confirmed the added zero-command-receipt assertion is correctly scoped.

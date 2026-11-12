@@ -67,7 +67,7 @@ test("leaves unknown dashboard paths for the existing not-found route", () => {
 test("redirects template routes to the project list with a neutral notice", () => {
   assert.equal(
     dashboardRouteRedirect(new URL("https://blueprint.test/dashboard/finance?account=sample"))?.toString(),
-    "https://blueprint.test/dashboard/default?notice=template-route",
+    "https://blueprint.test/dashboard/projects?notice=template-route",
   );
   assert.equal(dashboardRouteRedirect(new URL("https://blueprint.test/dashboard/projects/project-123")), null);
   assert.equal(dashboardRouteRedirect(new URL("https://blueprint.test/dashboard/not-a-product-route")), null);

@@ -4,6 +4,7 @@ namespace App\Modules\Site\Services;
 
 use App\Models\User;
 use App\Modules\Contracts\DTOs\SiteContractSnapshot;
+use App\Modules\Contracts\Repositories\Contracts\SiteContractInspectionSlaReader;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
@@ -11,6 +12,7 @@ use App\Modules\Design\Repositories\Contracts\ApprovedDesignRevisionReader;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
+use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Events\SiteCommittedEventEnvelope;
@@ -26,19 +28,25 @@ final readonly class SubmitSiteInspection
     /** @var list<string> */
     private const SUBMIT_ROLES = ['contractor-site-engineer'];
 
+    /** @var list<string> */
+    private const CLAIM_ROLES = ['execution-site-engineer'];
+
     public function __construct(
         private CurrentCustomerAuthority $authority,
         private ScopedAccessPolicy $access,
         private SiteContractSourceReader $contracts,
+        private SiteContractInspectionSlaReader $inspectionSla,
         private ApprovedDesignRevisionReader $designRevisions,
         private FileVersionRepository $fileVersions,
         private SiteInspectionRepository $inspections,
         private SiteGradeDNcrRepository $gradeDNcrs,
         private SiteRfiRepository $rfis,
+        private ScopedAccessGrantRepository $grants,
+        private RecordSiteNotification $notifications,
     ) {}
 
     /**
-     * @param  array{command_id:string,target_id:string,target_business_version:int,contract_id:string,evidence_file_version_ids:list<string>,work_item_id:string,location_grid:string,activity:string,discipline:string,inspection_type:string,drawing_id:string,drawing_business_version:int,ncr_id:?string,ncr_business_version:?int,rfi_answer_id:?string,rfi_answer_business_version:?int,rfi_reinspection_follow_up:bool}  $input
+     * @param  array{command_id:string,target_id:string,target_business_version:int,contract_id:string,evidence_file_version_ids:list<string>,work_item_id:string,location_grid:string,activity:string,discipline:string,inspection_type:string,inspection_window_start_date:?string,inspection_window_end_date:?string,drawing_id:string,drawing_business_version:int,ncr_id:?string,ncr_business_version:?int,rfi_answer_id:?string,rfi_answer_business_version:?int,rfi_reinspection_follow_up:bool}  $input
      * @return array{status:string,result?:array<string,mixed>}
      */
     public function execute(User $user, array $input): array
@@ -48,36 +56,65 @@ final readonly class SubmitSiteInspection
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($account, $input): array {
+        return DB::transaction(function () use ($user, $account, $input): array {
+            $currentAccount = $this->authority->customerAccountFor($user);
+            if ($currentAccount === null || $currentAccount->id !== $account->id || $currentAccount->company_id !== $account->company_id) {
+                return ['status' => 'denied'];
+            }
+            $account = $currentAccount;
+
             $contract = $this->contracts->contractForSiteForUpdate($input['contract_id']);
             if ($contract === null) {
                 return ['status' => 'inaccessible'];
             }
-
-            $fingerprint = $this->fingerprint($account->id, $input);
-            $prior = $this->inspections->submissionCommandForUpdate($input['command_id']);
-            if ($prior !== null) {
-                if (! hash_equals($prior->command_fingerprint, $fingerprint)) {
-                    return ['status' => 'retry-conflict'];
-                }
-
-                return ['status' => 'replayed', 'result' => $this->decodeResult($prior->result)];
-            }
-            if (! $this->siteIsAvailable($contract) || $this->inspections->inspectionExists($input['target_id'])) {
-                return ['status' => $this->inspections->inspectionExists($input['target_id']) ? 'target-exists' : 'source-changed'];
+            if (! $this->siteIsAvailable($contract)) {
+                return ['status' => 'source-changed'];
             }
             if ($account->company_id !== $contract->awardedCompanyId
                 || ! $this->authorized($account->id, $contract, $input['discipline'])) {
                 return ['status' => 'denied'];
             }
-
             $handover = $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion);
+            if ($handover === null) {
+                return ['status' => 'source-changed'];
+            }
+
             $workItem = $this->contracts->workItemForSite($contract->id, $input['work_item_id'], $contract->businessVersion)
                 ?? $this->contracts->workItemForSiteSourceLocator($contract->id, $input['work_item_id'], $contract->businessVersion);
-            $drawing = $this->inspections->contractorDrawing($input['drawing_id']);
             $evidence = $this->submissionEvidence($input['evidence_file_version_ids'], $contract, $account->id, $account->company_id, $input);
+            $fingerprint = $this->fingerprint($account->id, $input);
+            $prior = $this->inspections->submissionCommandForUpdate($input['command_id']);
+            if ($prior !== null) {
+                $inspection = $this->inspections->inspectionForUpdate($input['target_id']);
+                if ($prior->inspection_request_id !== $input['target_id']
+                    || $prior->project_id !== $contract->projectId
+                    || $prior->actor_customer_account_id !== $account->id
+                    || ! hash_equals($prior->command_fingerprint, $fingerprint)
+                    || $workItem === null
+                    || $evidence === null
+                    || ! $this->submittedInspectionMatches($inspection, $contract, $account->id, $workItem, $evidence, $input)) {
+                    return ['status' => 'retry-conflict'];
+                }
+
+                $result = $this->decodeResult($prior->result);
+                if (($result['result_id'] ?? null) !== $input['target_id']
+                    || ($result['record_ref']['recordType'] ?? null) !== 'inspection-request'
+                    || ($result['record_ref']['recordId'] ?? null) !== $input['target_id']
+                    || ($result['record_ref']['businessVersion'] ?? null) !== $input['target_business_version']
+                    || ! is_numeric($result['inspection_number'] ?? null)
+                    || (int) $result['inspection_number'] !== (int) $inspection->inspection_number) {
+                    return ['status' => 'retry-conflict'];
+                }
+
+                return ['status' => 'replayed', 'result' => $result];
+            }
+            if ($this->inspections->inspectionExists($input['target_id'])) {
+                return ['status' => 'target-exists'];
+            }
+
+            $drawing = $this->inspections->contractorDrawing($input['drawing_id']);
             $gradeDNcr = $input['ncr_id'] === null ? null : $this->gradeDNcrs->ncrForUpdate($input['ncr_id']);
-            if ($handover === null || $workItem === null
+            if ($workItem === null
                 || $workItem->projectId !== $contract->projectId
                 || $workItem->discipline !== $input['discipline']
                 || $workItem->contractBusinessVersion !== $contract->businessVersion
@@ -90,7 +127,12 @@ final readonly class SubmitSiteInspection
                 return ['status' => 'source-changed'];
             }
 
+            // contractForSiteForUpdate() serializes submissions within this exact Contract.
+            $inspectionNumber = $this->inspections->nextInspectionNumberForContract($contract->id);
             $at = now();
+            $slaTerms = $this->inspectionSla->siteInspectionSlaTermsForSite($contract->id, $contract->businessVersion);
+            $inspectionClass = $workItem->inspectionClass;
+            $dueAt = $slaTerms?->dueAtFor($inspectionClass, $at);
             $eventId = (string) Str::uuid();
             $recordRef = $this->recordRef($input['target_id'], $input['target_business_version']);
             $result = [
@@ -99,6 +141,7 @@ final readonly class SubmitSiteInspection
                 'outcome' => 'committed',
                 'warnings' => [],
                 'record_ref' => $recordRef,
+                'inspection_number' => $inspectionNumber,
             ];
             if ($gradeDNcr !== null) {
                 $result['linked_ncr_ref'] = ['recordType' => 'ncr', 'recordId' => $gradeDNcr->id, 'businessVersion' => (int) $gradeDNcr->business_version];
@@ -108,6 +151,7 @@ final readonly class SubmitSiteInspection
             }
             $this->inspections->createInspection([
                 'id' => $input['target_id'],
+                'inspection_number' => $inspectionNumber,
                 'predecessor_inspection_request_id' => $gradeDNcr?->inspection_request_id,
                 'grade_d_ncr_id' => $gradeDNcr?->id,
                 'project_id' => $contract->projectId,
@@ -123,13 +167,15 @@ final readonly class SubmitSiteInspection
                 'evidence_refs' => json_encode(array_map(static fn (FileVersionMetadata $version): array => $version->evidenceRef, $evidence), JSON_THROW_ON_ERROR),
                 'drawing_business_version' => $input['drawing_business_version'],
                 'location_grid' => $input['location_grid'],
+                'inspection_window_start_date' => $input['inspection_window_start_date'],
+                'inspection_window_end_date' => $input['inspection_window_end_date'],
                 'activity' => $input['activity'],
                 'discipline' => $input['discipline'],
-                'inspection_type' => $input['inspection_type'],
+                'inspection_type' => $inspectionClass ?? $input['inspection_type'],
                 'state' => 'submitted',
                 'submitted_by_customer_account_id' => $account->id,
                 'submitted_at' => $at,
-                'due_at' => null,
+                'due_at' => $dueAt,
                 'business_version' => $input['target_business_version'],
                 'record_version' => 1,
                 'created_at' => $at,
@@ -151,7 +197,7 @@ final readonly class SubmitSiteInspection
                 'company_id' => $account->company_id,
                 'project_id' => $contract->projectId,
                 'record_id' => $input['target_id'],
-                'metadata' => json_encode(['contractId' => $contract->id, 'workItemId' => $workItem->id, 'drawingId' => $drawing->id, 'gradeDNcrId' => $gradeDNcr?->id, 'rfiAnswerId' => $input['rfi_answer_id'], 'rfiAnswerBusinessVersion' => $input['rfi_answer_business_version']], JSON_THROW_ON_ERROR),
+                'metadata' => json_encode(['contractId' => $contract->id, 'workItemId' => $workItem->id, 'drawingId' => $drawing->id, 'gradeDNcrId' => $gradeDNcr?->id, 'rfiAnswerId' => $input['rfi_answer_id'], 'rfiAnswerBusinessVersion' => $input['rfi_answer_business_version'], 'inspectionWindow' => $input['inspection_window_start_date'] === null ? null : ['startDate' => $input['inspection_window_start_date'], 'endDate' => $input['inspection_window_end_date']]], JSON_THROW_ON_ERROR),
                 'occurred_at' => $at,
                 'created_at' => $at,
             ]);
@@ -188,14 +234,99 @@ final readonly class SubmitSiteInspection
                 'created_at' => $at,
                 'updated_at' => $at,
             ]);
+            $this->notifyEligibleInspectors($contract, $input, $eventId, $at);
 
             return ['status' => 'submitted', 'result' => $result];
         }, 3);
     }
 
+    /** @param array{target_id:string,activity:string,discipline:string} $input */
+    private function notifyEligibleInspectors(SiteContractSnapshot $contract, array $input, string $eventId, \Illuminate\Support\Carbon $at): void
+    {
+        $scope = ScopedGrantScope::contract($contract->projectId, $contract->id);
+        $targetPath = '/dashboard/site/inspections/'.$input['target_id'].'?projectId='.$contract->projectId.'&contractId='.$contract->id;
+        foreach ($this->contracts->activeExecutionAppointmentCompanyIdsForSite($contract->projectId, $contract->id, $at) as $companyId) {
+            $recipients = $this->grants->activeCandidateCustomerAccountIdsForContractAction(
+                $companyId,
+                $contract->projectId,
+                $contract->id,
+                'site.ir.claim',
+                self::CLAIM_ROLES,
+                $at,
+            );
+            foreach ($recipients as $recipientId) {
+                if (! $this->access->allows(new ScopedAccessRequest(
+                    $recipientId,
+                    'site.ir.claim',
+                    $scope,
+                    AppointmentRequirement::Execution,
+                    $at,
+                    self::CLAIM_ROLES,
+                    phase: 'Execution',
+                    discipline: $input['discipline'],
+                    recordState: 'submitted',
+                ))) {
+                    continue;
+                }
+
+                $this->notifications->record(
+                    'site.ir.submit:'.$eventId,
+                    $recipientId,
+                    $contract->projectId,
+                    $contract->id,
+                    'assigned',
+                    $input['activity'],
+                    $targetPath,
+                    'site.ir.claim',
+                    true,
+                    $input['discipline'],
+                    $at,
+                    [
+                        'record_type' => 'site.inspection-request',
+                        'record_id' => $input['target_id'],
+                        'business_version' => 1,
+                    ],
+                );
+            }
+        }
+    }
+
     private function siteIsAvailable(SiteContractSnapshot $contract): bool
     {
         return $contract->state === 'Active' && $contract->siteActivation === 'Available';
+    }
+
+    /**
+     * @param array<string,mixed> $input
+     * @param list<FileVersionMetadata> $evidence
+     */
+    private function submittedInspectionMatches(?object $inspection, SiteContractSnapshot $contract, string $accountId, object $workItem, array $evidence, array $input): bool
+    {
+        if ($inspection === null || $inspection->id !== $input['target_id'] || $inspection->project_id !== $contract->projectId
+            || $inspection->contract_id !== $contract->id || (int) $inspection->contract_business_version !== $contract->businessVersion
+            || $inspection->submitted_by_customer_account_id !== $accountId
+            || (int) $inspection->business_version < $input['target_business_version']
+            || $inspection->contract_work_item_id !== $workItem->id
+            || $inspection->site_contractor_drawing_id !== $input['drawing_id']
+            || (int) $inspection->drawing_business_version !== $input['drawing_business_version']
+            || $inspection->grade_d_ncr_id !== $input['ncr_id']
+            || $inspection->linked_rfi_answer_id !== $input['rfi_answer_id']
+            || ($inspection->linked_rfi_answer_business_version === null ? null : (int) $inspection->linked_rfi_answer_business_version) !== $input['rfi_answer_business_version']
+            || ($inspection->inspection_window_start_date === null ? null : (string) $inspection->inspection_window_start_date) !== $input['inspection_window_start_date']
+            || ($inspection->inspection_window_end_date === null ? null : (string) $inspection->inspection_window_end_date) !== $input['inspection_window_end_date']
+            || $inspection->location_grid !== $input['location_grid'] || $inspection->activity !== $input['activity']
+            || $inspection->discipline !== $input['discipline']
+            || $inspection->inspection_type !== ($workItem->inspectionClass ?? $input['inspection_type'])) {
+            return false;
+        }
+
+        $evidenceRefs = json_decode((string) $inspection->evidence_refs, true);
+        if (! is_array($evidenceRefs)) {
+            return false;
+        }
+        $expectedRefs = array_map(static fn (FileVersionMetadata $version): array => $version->evidenceRef, $evidence);
+
+        return $evidenceRefs === $expectedRefs;
     }
 
     private function authorized(string $accountId, SiteContractSnapshot $contract, string $discipline): bool

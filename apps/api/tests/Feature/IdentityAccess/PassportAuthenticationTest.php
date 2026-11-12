@@ -94,13 +94,82 @@ class PassportAuthenticationTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.id', self::CUSTOMER_ACCOUNT_ID)
             ->assertJsonPath('data.company_id', self::COMPANY_ID)
+            ->assertJsonPath('data.company_types.0', 'Client')
             ->assertJsonPath('data.record_version', 1);
+    }
+
+    public function test_current_access_grant_inventory_returns_only_time_effective_records_for_the_authenticated_account(): void
+    {
+        $user = $this->mappedUser();
+        Passport::actingAs($user);
+
+        ScopedAccessGrant::query()->create([
+            'id' => '80000000-0000-0000-0000-000000000010',
+            'customer_account_id' => self::CUSTOMER_ACCOUNT_ID,
+            'company_id' => self::COMPANY_ID,
+            'role_id' => 'consultant-site-engineer',
+            'permission_ids' => ['site.ir.claim', 'site.ir.grade-a'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'project',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => null,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::CUSTOMER_ACCOUNT_ID,
+            'grant_version' => 2,
+            'record_version' => 2,
+            'status' => 'active',
+        ]);
+        ScopedAccessGrant::query()->create([
+            'id' => '80000000-0000-0000-0000-000000000011',
+            'customer_account_id' => self::CUSTOMER_ACCOUNT_ID,
+            'company_id' => self::COMPANY_ID,
+            'role_id' => 'contractor-site-engineer',
+            'permission_ids' => ['payments.ipc.submit'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Payments'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'project',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => null,
+            'effective_from' => now()->subDays(2),
+            'effective_until' => now()->subDay(),
+            'grantor_customer_account_id' => self::CUSTOMER_ACCOUNT_ID,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+        ]);
+
+        $this->getJson('/api/v1/me/access-grants')
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'private, no-store')
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.grantId', '80000000-0000-0000-0000-000000000010')
+            ->assertJsonPath('data.items.0.roleId', 'consultant-site-engineer')
+            ->assertJsonPath('data.items.0.permissionIds.0', 'site.ir.claim')
+            ->assertJsonPath('data.items.0.scope.projectId', self::PROJECT_ID)
+            ->assertJsonPath('data.items.0.recordVersion', 2)
+            ->assertJsonPath('meta.source_version', 1);
+    }
+
+    public function test_current_access_grant_inventory_requires_a_mapped_customer_account(): void
+    {
+        $this->getJson('/api/v1/me/access-grants')->assertUnauthorized();
+
+        Passport::actingAs(User::factory()->create());
+        $this->getJson('/api/v1/me/access-grants')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'UNSUPPORTED_PRINCIPAL');
     }
 
     public function test_project_path_requires_a_current_database_grant_and_hides_denials(): void
     {
         $this->app->instance(ProjectReadReferenceReader::class, new InMemoryProjectReadReferenceReader([
-            self::PROJECT_ID => new ProjectReadReference(self::PROJECT_ID, 'Synthetic Project', 3, self::COMPANY_ID, 'fixture-active'),
+            self::PROJECT_ID => new ProjectReadReference(self::PROJECT_ID, 'Synthetic Project', 3, self::COMPANY_ID, 'fixture-active', 1, 'Africa/Cairo', 'EGP'),
         ]));
 
         $user = $this->mappedUser();
@@ -137,7 +206,9 @@ class PassportAuthenticationTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.id', self::PROJECT_ID)
             ->assertJsonPath('data.label', 'Synthetic Project')
-            ->assertJsonPath('data.record_version', 3);
+            ->assertJsonPath('data.record_version', 3)
+            ->assertJsonPath('data.settings.timezone', 'Africa/Cairo')
+            ->assertJsonPath('data.settings.currency', 'EGP');
 
         $grant->forceFill(['restrictions' => [
             'phases' => ['Design'],

@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import type { Metadata } from "next";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -10,17 +12,75 @@ import {
   interpolate,
   resolveDashboardLocale,
 } from "@/lib/i18n/dashboard-locale";
-import { SESSION_COOKIE, siteGradeDisputeContext, siteGradeDisputeReceipts, siteInspection } from "@/server/auth/bff";
-import type { SiteGradeDisputeReceiptHistoryResult } from "@/server/auth/dashboard-data.mjs";
+import {
+  permittedProjectDetails,
+  SESSION_COOKIE,
+  siteGradeDisputeActionHistory,
+  siteGradeDisputeContext,
+  siteGradeDisputeReceipts,
+  siteInspection,
+} from "@/server/auth/bff";
+import type {
+  SiteGradeDisputeActionHistory,
+  SiteGradeDisputeActionHistoryResult,
+  SiteGradeDisputeContext,
+  SiteGradeDisputeReceiptHistoryResult,
+} from "@/server/auth/dashboard-data.mjs";
+import { projectDashboardLocale } from "@/server/auth/project-locale";
 
 import { SiteEvidencePreview } from "../../site-evidence-preview";
 import { SiteCorrectionResubmissionForm } from "./site-correction-resubmission-form";
 import { SiteGradeDNcrResponseForm } from "./site-grade-d-ncr-response-form";
 import { SiteGradeDNcrReviewForm } from "./site-grade-d-ncr-review-form";
+import { SiteGradeDisputeActions } from "./site-grade-dispute-actions";
 import { SiteGradeDisputeForm } from "./site-grade-dispute-form";
 import { SiteInspectionGradeForm } from "./site-inspection-grade-form";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  params: Promise<{ inspectionId: string }>;
+  searchParams: Promise<{ projectId?: string }>;
+}): Promise<Metadata> {
+  const [{ projectId }, cookieStore] = await Promise.all([searchParams, cookies()]);
+  let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  if (projectId && UUID.test(projectId)) {
+    locale = await projectDashboardLocale(cookieStore.get(SESSION_COOKIE)?.value, projectId, locale);
+  }
+  const copy = dashboardMessages[locale].siteInspection;
+  return { title: `${copy.request.title} | Blueprint Authority`, description: copy.metadataDescription };
+}
+
+function localizedInspectionState(state: string, locale: DashboardLocale) {
+  const labels = dashboardMessages[locale].siteInspection.states as Record<string, string>;
+  return Object.hasOwn(labels, state) ? labels[state] : state;
+}
+
+function localizedDiscipline(discipline: string, locale: DashboardLocale) {
+  const labels = dashboardMessages[locale].siteContractorDrawings.disciplines;
+  return labels[discipline as keyof typeof labels] ?? discipline;
+}
+
+function formatDateTime(value: string, locale: DashboardLocale, timeZone: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  try {
+    return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone,
+    }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "UTC",
+    }).format(date);
+  }
+}
+
 export default async function Page({
   params,
   searchParams,
@@ -31,17 +91,29 @@ export default async function Page({
   const { inspectionId } = await params;
   const { contractId = "", projectId = "" } = await searchParams;
   const cookieStore = await cookies();
-  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
-  const copy = dashboardMessages[locale].siteInspection;
+  let locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  let copy = dashboardMessages[locale].siteInspection;
   if (![inspectionId, contractId, projectId].every((value) => UUID.test(value)))
     return <Status detail={copy.invalidScopeDetail} locale={locale} title={copy.invalidScopeTitle} />;
   const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
-  const [result, disputeContext, disputeHistory] = await Promise.all([
+  const [projectResult, result, disputeContext, disputeHistory] = await Promise.all([
+    permittedProjectDetails(handle, projectId),
     siteInspection(handle, { inspectionId, contractId, projectId }),
     siteGradeDisputeContext(handle, { inspectionId, contractId, projectId }),
     siteGradeDisputeReceipts(handle, { inspectionId, contractId, projectId }),
   ]);
+  if (projectResult.status === "ready") locale = projectResult.project.settings.uiLocale ?? locale;
+  const timeZone = projectResult.status === "ready" ? projectResult.project.settings.timezone ?? "UTC" : "UTC";
+  copy = dashboardMessages[locale].siteInspection;
+  const actionHistory =
+    disputeContext.status === "ready" && disputeContext.context.disputeRef
+      ? await siteGradeDisputeActionHistory(handle, {
+          projectId,
+          contractId,
+          disputeId: disputeContext.context.disputeRef.recordId,
+        })
+      : ({ status: "inaccessible" } as const);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
   if (result.status === "inaccessible" && (disputeContext.status === "ready" || disputeHistory.status === "ready"))
     return (
@@ -49,9 +121,11 @@ export default async function Page({
         context={disputeContext.status === "ready" ? disputeContext.context : null}
         contractId={contractId}
         copy={copy}
+        actionHistory={actionHistory}
         history={disputeHistory}
         inspectionId={inspectionId}
         locale={locale}
+        timeZone={timeZone}
         projectId={projectId}
       />
     );
@@ -62,6 +136,12 @@ export default async function Page({
   const item = result.inspection;
   const gradeDNcr = item.ncr;
   const gradeDResponseId = gradeDNcr?.responseRef?.recordId;
+  const gradeDResponseAwaitingReview = Boolean(
+    gradeDNcr?.responseRef &&
+      (gradeDNcr.latestDecision === null ||
+        gradeDNcr.latestDecision.responseRef.recordId !== gradeDNcr.responseRef.recordId ||
+        gradeDNcr.latestDecision.responseRef.businessVersion !== gradeDNcr.responseRef.businessVersion),
+  );
   const correctionFollowUp = item.correctionFollowUp;
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
@@ -71,11 +151,28 @@ export default async function Page({
       <Card>
         <CardHeader>
           <CardTitle>
-            {copy.summaryTitle} {item.state}
+            {copy.summaryTitle} <bdi dir="auto">{localizedInspectionState(item.state, locale)}</bdi>
           </CardTitle>
           <CardDescription>
-            {item.activity} · {item.locationGrid} · {item.discipline}
+            <bdi dir="auto">{item.activity}</bdi> · <bdi dir="auto">{item.locationGrid}</bdi> ·{" "}
+            <bdi dir="auto">{localizedDiscipline(item.discipline, locale)}</bdi>
           </CardDescription>
+          {item.inspectionNumber !== null ? (
+            <p>
+              {copy.inspectionNumber}:{" "}
+              <bdi dir="ltr">
+                {new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(item.inspectionNumber)}
+              </bdi>
+            </p>
+          ) : null}
+          <p>
+            {copy.originalDue}:{" "}
+            {item.originalDueAt ? formatDateTime(item.originalDueAt, locale, timeZone) : copy.noDeadline}
+          </p>
+          <p>
+            {copy.adjustedDue}:{" "}
+            {item.adjustedDueAt ? formatDateTime(item.adjustedDueAt, locale, timeZone) : copy.noDeadline}
+          </p>
           <p>
             {copy.drawing}: {item.drawingRef.recordId} v{item.drawingRef.businessVersion}
           </p>
@@ -106,39 +203,57 @@ export default async function Page({
           </div>
           {item.decision ? (
             <p>
-              {copy.decision}: {item.decision.reason}
+              {copy.decision}: <bdi dir="auto">{item.decision.reason}</bdi>
             </p>
           ) : null}
-          <DisputeReceiptHistory copy={copy} history={disputeHistory} locale={locale} />
+          {disputeContext.status === "ready" && disputeContext.context.disputeRef ? null : (
+            <DisputeReceiptHistory copy={copy} history={disputeHistory} locale={locale} timeZone={timeZone} />
+          )}
           {disputeContext.status === "ready" ? (
             <section aria-labelledby="site-grade-dispute-title" className="mt-4 flex flex-col gap-2">
               <h2 className="font-semibold" id="site-grade-dispute-title">
                 {copy.dispute.title}
               </h2>
               <p>
-                {copy.dispute.decision}: {disputeContext.context.decision.grade} ·{" "}
-                {disputeContext.context.decision.reason}
+                {copy.dispute.decision}: <bdi dir="auto">{disputeContext.context.decision.grade}</bdi> ·{" "}
+                <bdi dir="auto">{disputeContext.context.decision.reason}</bdi>
               </p>
-              <SiteGradeDisputeForm
-                contractId={contractId}
-                copy={copy}
-                decision={disputeContext.context.decision}
-                evidenceFileVersionIds={disputeContext.context.evidenceFileVersionIds}
-                inspectionId={inspectionId}
-                locale={locale}
-                target={disputeContext.context.ref}
-              />
+              {disputeContext.context.allowedActions.submit && !disputeContext.context.disputeRef ? (
+                <SiteGradeDisputeForm
+                  contractId={contractId}
+                  copy={copy}
+                  decision={disputeContext.context.decision}
+                  evidenceFileVersionIds={disputeContext.context.evidenceFileVersionIds}
+                  inspectionId={inspectionId}
+                  locale={locale}
+                  target={disputeContext.context.ref}
+                />
+              ) : null}
+              {disputeContext.context.disputeRef && actionHistory.status === "ready" ? (
+                <SiteGradeDisputeWorkspace
+                  actions={actionHistory.history.items}
+                  context={disputeContext.context}
+                  contractId={contractId}
+                  copy={copy}
+                  history={actionHistory}
+                  locale={locale}
+                  timeZone={timeZone}
+                />
+              ) : null}
+              {disputeContext.context.disputeRef && actionHistory.status === "unavailable" ? (
+                <p className="text-muted-foreground text-sm" role="status">{copy.dispute.historyUnavailable}</p>
+              ) : null}
             </section>
           ) : null}
           {item.gradeOutcome ? (
             <div className="mt-3 flex flex-col gap-1">
               <p>
                 {interpolate(copy.acceptedGrade, { grade: item.gradeOutcome.grade })}:{" "}
-                {item.gradeOutcome.acceptedQuantity.verifiedQuantity} {item.gradeOutcome.acceptedQuantity.unit}
+                <bdi dir="ltr">{item.gradeOutcome.acceptedQuantity.verifiedQuantity} {item.gradeOutcome.acceptedQuantity.unit}</bdi>
               </p>
               {item.gradeOutcome.grade === "B" ? (
                 <p>
-                  {copy.openContractorCondition}: {item.gradeOutcome.conditionDescription}
+                  {copy.openContractorCondition}: <bdi dir="auto">{item.gradeOutcome.conditionDescription}</bdi>
                 </p>
               ) : null}
             </div>
@@ -146,41 +261,108 @@ export default async function Page({
           {gradeDNcr ? (
             <div className="mt-3 flex flex-col gap-2">
               <p>
-                {copy.ncr}: {gradeDNcr.reason}
+                {copy.ncr}: <bdi dir="auto">{gradeDNcr.reason}</bdi>
               </p>
-              {gradeDNcr.responseRef ? <p>{copy.contractorResponseAwaitingReview}</p> : null}
-              {gradeDResponseId && gradeDNcr.responseEvidenceFileVersionIds.length > 0 ? (
-                <div className="flex flex-col gap-1">
-                  <p>{copy.contractorResponseEvidence}</p>
-                  {gradeDNcr.responseEvidenceFileVersionIds.map((fileVersionId, index) => {
-                    if (!gradeDResponseId) return null;
-                    return (
-                      <SiteEvidencePreview
-                        key={`${contractId}:${gradeDNcr.ref.recordId}:${gradeDResponseId}:${fileVersionId}`}
-                        closeLabel={copy.closePreview}
-                        downloadLabel={copy.openOrDownloadFile}
-                        failedLabel={copy.previewFailed}
-                        href={`/api/contracts/${encodeURIComponent(contractId)}/site-grade-d-ncrs/${encodeURIComponent(gradeDNcr.ref.recordId)}/responses/${encodeURIComponent(gradeDResponseId)}/evidence/${encodeURIComponent(fileVersionId)}`}
-                        label={`${copy.evidence} ${index + 1}`}
-                        loadingLabel={copy.previewLoading}
-                        previewLabel={copy.previewFile}
-                        unsupportedLabel={copy.previewUnsupported}
-                      />
-                    );
-                  })}
-                </div>
-              ) : null}
-              {gradeDNcr.latestDecision ? (
-                <p>
-                  {copy.consultantInstruction}: {gradeDNcr.latestDecision.furtherInstructions}
-                </p>
-              ) : null}
+              {gradeDResponseAwaitingReview ? <p>{copy.contractorResponseAwaitingReview}</p> : null}
+              <section aria-labelledby="site-grade-d-ncr-response-history-title" className="flex flex-col gap-2">
+                <h3 className="font-medium" id="site-grade-d-ncr-response-history-title">
+                  {copy.responseHistoryTitle}
+                </h3>
+                {gradeDNcr.responseHistory.length === 0 ? (
+                  <p>{copy.noNcrResponses}</p>
+                ) : (
+                  <ol className="flex flex-col gap-2">
+                    {gradeDNcr.responseHistory.map((response) => (
+                      <li
+                        className="rounded-lg border p-3"
+                        id={`site-grade-d-ncr-response-${response.ref.recordId}`}
+                        key={`${response.ref.recordId}:${response.ref.businessVersion}`}
+                      >
+                        <p className="font-medium">
+                          {interpolate(copy.responseVersion, { version: String(response.ref.businessVersion) })}
+                        </p>
+                        <p dir="auto">{response.actionTaken}</p>
+                        <p>
+                          {copy.gradeDNcrResponse.completedAt}: {formatDateTime(response.completedAt, locale, timeZone)}
+                        </p>
+                        <p>
+                          {copy.submittedAt}: {formatDateTime(response.submittedAt, locale, timeZone)}
+                        </p>
+                        {response.evidenceFileVersionIds.length > 0 ? (
+                          <div className="flex flex-col gap-1">
+                            <p>{copy.contractorResponseEvidence}</p>
+                            {response.evidenceFileVersionIds.map((fileVersionId, index) => (
+                              <SiteEvidencePreview
+                                key={`${contractId}:${gradeDNcr.ref.recordId}:${response.ref.recordId}:${fileVersionId}`}
+                                closeLabel={copy.closePreview}
+                                downloadLabel={copy.openOrDownloadFile}
+                                failedLabel={copy.previewFailed}
+                                href={`/api/contracts/${encodeURIComponent(contractId)}/site-grade-d-ncrs/${encodeURIComponent(gradeDNcr.ref.recordId)}/responses/${encodeURIComponent(response.ref.recordId)}/evidence/${encodeURIComponent(fileVersionId)}`}
+                                label={`${copy.evidence} ${index + 1}`}
+                                loadingLabel={copy.previewLoading}
+                                previewLabel={copy.previewFile}
+                                unsupportedLabel={copy.previewUnsupported}
+                              />
+                            ))}
+                          </div>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </section>
+              <section aria-labelledby="site-grade-d-ncr-decision-history-title" className="flex flex-col gap-2">
+                <h3 className="font-medium" id="site-grade-d-ncr-decision-history-title">
+                  {copy.decisionHistoryTitle}
+                </h3>
+                {gradeDNcr.decisionHistory.length === 0 ? (
+                  <p>{copy.noNcrDecisions}</p>
+                ) : (
+                  <ol className="flex flex-col gap-2">
+                    {gradeDNcr.decisionHistory.map((decision) => (
+                      <li
+                        className="rounded-lg border p-3"
+                        key={`${decision.ref.recordId}:${decision.ref.businessVersion}`}
+                      >
+                        <p className="font-medium">
+                          {interpolate(copy.decisionVersion, { version: String(decision.ref.businessVersion) })}
+                        </p>
+                        <p>{decision.decision === "closed" ? copy.decisionClosed : copy.decisionFurtherInstructions}</p>
+                        <p>
+                          {copy.gradeDNcrReview.reason}: <bdi dir="auto">{decision.reason}</bdi>
+                        </p>
+                        {decision.furtherInstructions ? (
+                          <p>
+                            {copy.gradeDNcrReview.furtherInstructions}: <bdi dir="auto">{decision.furtherInstructions}</bdi>
+                          </p>
+                        ) : null}
+                        <p>
+                          {copy.decidedAt}: {formatDateTime(decision.decidedAt, locale, timeZone)}
+                        </p>
+                        <p>
+                          {copy.responseReference}:{" "}
+                          <a
+                            className="underline underline-offset-4"
+                            href={`#site-grade-d-ncr-response-${decision.responseRef.recordId}`}
+                          >
+                            {decision.responseRef.recordId} v{decision.responseRef.businessVersion}
+                          </a>
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </section>
               {gradeDNcr.canRespond ? (
                 <SiteGradeDNcrResponseForm
                   businessVersion={gradeDNcr.ref.businessVersion}
                   contractId={contractId}
+                  copy={copy.gradeDNcrResponse}
+                  locale={locale}
                   ncrId={gradeDNcr.ref.recordId}
                   responseBusinessVersion={gradeDNcr.nextResponseBusinessVersion ?? 1}
+                  serverTime={result.serverTime}
+                  timeZone={timeZone}
                 />
               ) : null}
               {(gradeDNcr.canReview || gradeDNcr.canClose) && gradeDNcr.responseRef ? (
@@ -190,7 +372,9 @@ export default async function Page({
                   canClose={gradeDNcr.canClose}
                   canReview={gradeDNcr.canReview}
                   contractId={contractId}
+                  copy={copy.gradeDNcrReview}
                   decisionBusinessVersion={(gradeDNcr.latestDecision?.ref.businessVersion ?? 0) + 1}
+                  locale={locale}
                   ncrId={gradeDNcr.ref.recordId}
                   redoInspectionRef={gradeDNcr.redoInspectionRef}
                   responseBusinessVersion={gradeDNcr.responseRef.businessVersion}
@@ -242,16 +426,27 @@ export default async function Page({
                             {entry.gradeCDecision.ref.recordId} v{entry.gradeCDecision.ref.businessVersion}
                           </bdi>
                         </p>
-                        <p>{entry.gradeCDecision.reason}</p>
-                        {entry.gradeCDecision.evidenceFileVersionIds.length > 0 ? <p>{copy.evidenceIds}</p> : null}
+                        <p><bdi dir="auto">{entry.gradeCDecision.reason}</bdi></p>
                         {entry.gradeCDecision.evidenceFileVersionIds.length > 0 ? (
-                          <ul className="list-inside list-disc">
-                            {entry.gradeCDecision.evidenceFileVersionIds.map((fileVersionId) => (
-                              <li key={fileVersionId}>
-                                <bdi dir="ltr">{fileVersionId}</bdi>
-                              </li>
+                          <div className="grid gap-3">
+                            {entry.gradeCDecision.evidenceFileVersionIds.map((fileVersionId, index) => (
+                              <div className="grid gap-1" key={fileVersionId}>
+                                <bdi className="text-muted-foreground text-xs" dir="ltr">
+                                  {fileVersionId}
+                                </bdi>
+                                <SiteEvidencePreview
+                                  closeLabel={copy.closePreview}
+                                  downloadLabel={copy.openOrDownloadFile}
+                                  failedLabel={copy.previewFailed}
+                                  href={`/api/contracts/${encodeURIComponent(contractId)}/site-inspections/${encodeURIComponent(entry.ref.recordId)}/evidence/${encodeURIComponent(fileVersionId)}`}
+                                  label={`${copy.grade} C · ${copy.evidenceFor.replace("{number}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1))}`}
+                                  loadingLabel={copy.previewLoading}
+                                  previewLabel={copy.previewFile}
+                                  unsupportedLabel={copy.previewUnsupported}
+                                />
+                              </div>
                             ))}
-                          </ul>
+                          </div>
                         ) : null}
                       </div>
                     ) : null}
@@ -287,7 +482,7 @@ export default async function Page({
                             {entry.gradeDDecision.ref.recordId} v{entry.gradeDDecision.ref.businessVersion}
                           </bdi>
                         </p>
-                        <p>{entry.gradeDDecision.reason}</p>
+                        <p><bdi dir="auto">{entry.gradeDDecision.reason}</bdi></p>
                         <p>
                           {copy.ncr}:{" "}
                           <bdi dir="ltr">
@@ -295,15 +490,26 @@ export default async function Page({
                             {entry.gradeDDecision.linkedNcrRef.businessVersion}
                           </bdi>
                         </p>
-                        {entry.gradeDDecision.evidenceFileVersionIds.length > 0 ? <p>{copy.evidenceIds}</p> : null}
                         {entry.gradeDDecision.evidenceFileVersionIds.length > 0 ? (
-                          <ul className="list-inside list-disc">
-                            {entry.gradeDDecision.evidenceFileVersionIds.map((fileVersionId) => (
-                              <li key={fileVersionId}>
-                                <bdi dir="ltr">{fileVersionId}</bdi>
-                              </li>
+                          <div className="grid gap-3">
+                            {entry.gradeDDecision.evidenceFileVersionIds.map((fileVersionId, index) => (
+                              <div className="grid gap-1" key={fileVersionId}>
+                                <bdi className="text-muted-foreground text-xs" dir="ltr">
+                                  {fileVersionId}
+                                </bdi>
+                                <SiteEvidencePreview
+                                  closeLabel={copy.closePreview}
+                                  downloadLabel={copy.openOrDownloadFile}
+                                  failedLabel={copy.previewFailed}
+                                  href={`/api/contracts/${encodeURIComponent(contractId)}/site-inspections/${encodeURIComponent(entry.ref.recordId)}/evidence/${encodeURIComponent(fileVersionId)}`}
+                                  label={`${copy.grade} D · ${copy.evidenceFor.replace("{number}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(index + 1))}`}
+                                  loadingLabel={copy.previewLoading}
+                                  previewLabel={copy.previewFile}
+                                  unsupportedLabel={copy.previewUnsupported}
+                                />
+                              </div>
                             ))}
-                          </ul>
+                          </div>
                         ) : null}
                       </div>
                     ) : null}
@@ -315,7 +521,7 @@ export default async function Page({
           {correctionFollowUp ? (
             <div className="flex flex-col gap-1">
               <p>
-                {copy.followUp}: {correctionFollowUp.state}
+                {copy.followUp}: <bdi dir="auto">{localizedInspectionState(correctionFollowUp.state, locale)}</bdi>
               </p>
               {correctionFollowUp.evidenceFileVersionIds.map((fileVersionId, index) => (
                 <SiteEvidencePreview
@@ -360,6 +566,7 @@ export default async function Page({
 }
 
 function RestrictedDisputeView({
+  actionHistory,
   context,
   contractId,
   copy,
@@ -367,20 +574,17 @@ function RestrictedDisputeView({
   inspectionId,
   locale,
   projectId,
+  timeZone,
 }: {
-  context: {
-    ref: { recordId: string; businessVersion: number };
-    discipline: string;
-    state: string;
-    decision: { ref: { recordId: string; businessVersion: number }; grade: "C" | "D"; reason: string };
-    evidenceFileVersionIds: string[];
-  } | null;
+  context: SiteGradeDisputeContext | null;
+  actionHistory: SiteGradeDisputeActionHistoryResult;
   contractId: string;
   copy: (typeof dashboardMessages)[DashboardLocale]["siteInspection"];
   history: SiteGradeDisputeReceiptHistoryResult;
   inspectionId: string;
   locale: DashboardLocale;
   projectId: string;
+  timeZone: string;
 }) {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale}>
@@ -394,26 +598,161 @@ function RestrictedDisputeView({
           {context ? (
             <>
               <p>
-                {context.discipline} · {context.state}
+                <bdi dir="auto">{localizedDiscipline(context.discipline, locale)}</bdi> ·{" "}
+                <bdi dir="auto">{localizedInspectionState(context.state, locale)}</bdi>
               </p>
               <p>
-                {copy.dispute.decision}: {context.decision.grade} · {context.decision.reason}
+                {copy.dispute.decision}: <bdi dir="auto">{context.decision.grade}</bdi> ·{" "}
+                <bdi dir="auto">{context.decision.reason}</bdi>
               </p>
-              <SiteGradeDisputeForm
-                contractId={contractId}
-                copy={copy}
-                decision={context.decision}
-                evidenceFileVersionIds={context.evidenceFileVersionIds}
-                inspectionId={inspectionId}
-                locale={locale}
-                target={context.ref}
-              />
+              {context.allowedActions.submit && !context.disputeRef ? (
+                <SiteGradeDisputeForm
+                  contractId={contractId}
+                  copy={copy}
+                  decision={context.decision}
+                  evidenceFileVersionIds={context.evidenceFileVersionIds}
+                  inspectionId={inspectionId}
+                  locale={locale}
+                  target={context.ref}
+                />
+              ) : null}
+              {context.disputeRef && actionHistory.status === "ready" ? (
+                <SiteGradeDisputeWorkspace
+                  actions={actionHistory.history.items}
+                  context={context}
+                  contractId={contractId}
+                  copy={copy}
+                  history={actionHistory}
+                  locale={locale}
+                  timeZone={timeZone}
+                />
+              ) : null}
+              {context.disputeRef && actionHistory.status === "unavailable" ? (
+                <p className="text-muted-foreground text-sm" role="status">{copy.dispute.historyUnavailable}</p>
+              ) : null}
             </>
           ) : null}
-          <DisputeReceiptHistory copy={copy} history={history} locale={locale} />
+          {context?.disputeRef ? null : <DisputeReceiptHistory copy={copy} history={history} locale={locale} timeZone={timeZone} />}
         </CardHeader>
       </Card>
     </div>
+  );
+}
+
+function SiteGradeDisputeWorkspace({
+  actions,
+  context,
+  contractId,
+  copy,
+  history,
+  locale,
+  timeZone,
+}: {
+  actions: SiteGradeDisputeActionHistory["items"];
+  context: SiteGradeDisputeContext;
+  contractId: string;
+  copy: (typeof dashboardMessages)[DashboardLocale]["siteInspection"];
+  history: SiteGradeDisputeActionHistoryResult;
+  locale: DashboardLocale;
+  timeZone: string;
+}) {
+  if (history.status !== "ready" || !context.disputeRef) return null;
+  return (
+    <>
+      <section aria-labelledby="site-grade-dispute-action-history" className="grid gap-2">
+        <h3 className="font-medium" id="site-grade-dispute-action-history">
+          {copy.dispute.timelineTitle}
+        </h3>
+        <p>
+          {copy.dispute.operativeDecisionReference}: {" "}
+          <bdi dir="ltr">
+            {history.history.operativeDecisionRef.recordId} · v{history.history.operativeDecisionRef.businessVersion}
+          </bdi>
+        </p>
+        {history.history.items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{copy.dispute.noTimeline}</p>
+        ) : (
+          <ol className="grid gap-2">
+            {history.history.items.map((item) => (
+              <li className="rounded-md border p-3" key={item.ref.recordId}>
+                <p className="font-medium">
+                  {
+                    copy.dispute[
+                      item.action === "decision"
+                        ? item.decisionLevel === "owner"
+                          ? "finalDecision"
+                          : "review"
+                        : item.action === "escalate"
+                          ? "escalation"
+                          : "release"
+                    ]
+                  }{" "}
+                  · {copy.dispute.sequence.replace("{number}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(item.sequence))}
+                </p>
+                {item.outcome ? (
+                  <p>{item.outcome === "upheld" ? copy.dispute.upheld : copy.dispute.overturned}</p>
+                ) : null}
+                <p>
+                  {copy.dispute.reason}: <bdi dir="auto">{item.reason}</bdi>
+                </p>
+                <p>
+                  {copy.dispute.sourceReference}:{" "}
+                  <bdi dir="ltr">
+                    {item.sourceRef.recordId} · v{item.sourceRef.businessVersion}
+                  </bdi>
+                </p>
+                {item.priorActionRef ? (
+                  <p>
+                    {copy.dispute.priorAction}:{" "}
+                    <bdi dir="ltr">
+                      {item.priorActionRef.recordId} · v{item.priorActionRef.businessVersion}
+                    </bdi>
+                  </p>
+                ) : null}
+                {item.dependentInspectionRef ? (
+                  <p>
+                    {copy.dispute.dependentInspection}:{" "}
+                    <bdi dir="ltr">
+                      {item.dependentInspectionRef.recordId} · v{item.dependentInspectionRef.businessVersion}
+                    </bdi>
+                  </p>
+                ) : null}
+                {item.evidenceRefs.length > 0 ? (
+                  <div className="grid gap-1">
+                    <p>{copy.dispute.actionEvidence}</p>
+                    {item.evidenceRefs.map((ref, index) => (
+                      <SiteEvidencePreview
+                        key={`${context.ref.recordId}:${item.ref.recordId}:${ref.fileVersionId}`}
+                        closeLabel={copy.closePreview}
+                        downloadLabel={copy.openOrDownloadFile}
+                        failedLabel={copy.previewFailed}
+                        href={`/api/contracts/${encodeURIComponent(contractId)}/site-inspections/${encodeURIComponent(context.ref.recordId)}/evidence/${encodeURIComponent(ref.fileVersionId)}`}
+                        label={`${copy.evidence} ${index + 1}`}
+                        loadingLabel={copy.previewLoading}
+                        previewLabel={copy.previewFile}
+                        unsupportedLabel={copy.previewUnsupported}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+                <time dateTime={item.recordedAt}>{formatDateTime(item.recordedAt, locale, timeZone)}</time>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+      <SiteGradeDisputeActions
+        actions={actions}
+        allowed={context.allowedActions}
+        dependentInspections={context.dependentInspections}
+        contractId={contractId}
+        copy={copy.dispute}
+        decisionRef={{ recordType: "inspection-grade", ...context.decision.ref }}
+        disputeRef={{ recordType: "grade-dispute", ...context.disputeRef }}
+        evidenceIds={context.evidenceFileVersionIds}
+        locale={locale}
+      />
+    </>
   );
 }
 
@@ -421,10 +760,12 @@ function DisputeReceiptHistory({
   copy,
   history,
   locale,
+  timeZone,
 }: {
   copy: (typeof dashboardMessages)[DashboardLocale]["siteInspection"];
   history: SiteGradeDisputeReceiptHistoryResult;
   locale: DashboardLocale;
+  timeZone: string;
 }) {
   if (history.status === "unavailable")
     return (
@@ -444,14 +785,18 @@ function DisputeReceiptHistory({
       ) : (
         <ul className="grid gap-2">
           {history.history.items.map((item) => {
-            const date = new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-              dateStyle: "medium",
-              timeStyle: "short",
-              timeZone: "UTC",
-            }).format(new Date(item.submittedAt));
+            const date = formatDateTime(item.submittedAt, locale, timeZone);
             return (
               <li className="rounded-md border p-3" key={item.ref.recordId}>
-                <p className="font-medium">{copy.dispute.submittedStatus}</p>
+                <p className="font-medium">
+                  {copy.dispute.submittedStatus} · {copy.dispute.pendingReview}
+                </p>
+                <p>
+                  {copy.dispute.receiptReference}:{" "}
+                  <bdi dir="ltr">
+                    {item.ref.recordId} · v{item.ref.businessVersion}
+                  </bdi>
+                </p>
                 <p>{interpolate(copy.dispute.submittedAt, { date })}</p>
                 <p>{interpolate(copy.dispute.originalGrade, { grade: item.originalGrade })}</p>
                 <p>

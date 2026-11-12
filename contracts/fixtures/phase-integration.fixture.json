@@ -314,7 +314,7 @@
     "penaltyRulesMapping": {
       "rulesVersionRef": {
         "recordType": "penalty-rules",
-        "recordId": "penalties-rules-v1",
+        "recordId": "60000000-0000-4000-8000-000000000001",
         "businessVersion": 1
       },
       "projectId": "20000000-0000-4000-8000-000000000001",
@@ -454,7 +454,7 @@
     "currency": "EGP",
     "penaltyRulesRef": {
       "recordType": "penalty-rules",
-      "recordId": "penalties-rules-v1",
+      "recordId": "60000000-0000-4000-8000-000000000001",
       "businessVersion": 1
     },
     "state": "Active",
@@ -2159,7 +2159,7 @@
       {
         "ref": {
           "recordType": "penalty-rules",
-          "recordId": "penalties-rules-v1",
+          "recordId": "60000000-0000-4000-8000-000000000001",
           "businessVersion": 1
         },
         "projectId": "20000000-0000-4000-8000-000000000001",

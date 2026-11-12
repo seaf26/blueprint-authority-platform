@@ -46,21 +46,26 @@ final readonly class DownloadSiteInspectionEvidence
             $readableEvidence = $disputeContext['status'] === 'ready'
                 && in_array($fileVersionId, $disputeContext['context']['evidenceFileVersionIds'], true);
         }
-        if (! $readableEvidence) {
-            return ['status' => 'inaccessible'];
-        }
-        $businessVersion = $this->evidenceBusinessVersion($inspection->evidence_refs, $inspectionId, $fileVersionId);
-        if ($businessVersion === null || $this->versions->findOriginalVersionForOwner(
+        $decisionOwner = $read['status'] === 'ready'
+            ? $this->gradeDecisionEvidenceOwner($inspection, $fileVersionId, $read['data'])
+            : null;
+        $readableEvidence = $readableEvidence || $decisionOwner !== null;
+        $sourceBusinessVersion = $this->evidenceBusinessVersion($inspection->evidence_refs, $inspectionId, $fileVersionId);
+        $sourceOwner = $sourceBusinessVersion === null
+            ? $decisionOwner
+            : [$contract->awardedCompanyId, $sourceBusinessVersion, 'inspection-request'];
+        if (! $readableEvidence || $sourceOwner === null || $this->versions->findOriginalVersionForOwner(
             $fileVersionId,
             $contract->projectId,
-            $contract->awardedCompanyId,
-            'inspection-request',
+            $sourceOwner[0],
+            $sourceOwner[2],
             $inspectionId,
-            $businessVersion,
+            $sourceOwner[1],
             $contract->id,
         ) === null) {
             return ['status' => 'inaccessible'];
         }
+        $businessVersion = $sourceOwner[1];
 
         $metadata = $this->privateFiles->findOriginal($fileVersionId, $contract->projectId);
         $stream = $metadata === null ? false : $this->objects->open($metadata['object_version_id'], $metadata['checksum_sha256']);
@@ -105,6 +110,57 @@ final readonly class DownloadSiteInspectionEvidence
                 && is_int($version) && $version > 0) {
                 return $version;
             }
+        }
+
+        return null;
+    }
+
+    /** @param array<string,mixed> $scopedData
+     * @return array{0:string,1:int,2:string}|null
+     */
+    private function gradeDecisionEvidenceOwner(object $inspection, string $fileVersionId, array $scopedData): ?array
+    {
+        $gradeC = $this->inspections->gradeCDecisionForInspection($inspection->id);
+        $gradeD = $this->inspections->gradeDDecisionForInspection($inspection->id);
+        if ($gradeC !== null && $gradeD !== null) {
+            return null;
+        }
+        $decision = $gradeC ?? $gradeD;
+        $projected = $scopedData['decision'] ?? null;
+        if ($decision === null || ! is_array($projected)
+            || ($projected['ref']['recordId'] ?? null) !== $decision->id
+            || ! in_array($fileVersionId, $projected['photoFileVersionIds'] ?? [], true)
+            || $decision->inspection_request_id !== $inspection->id
+            || $decision->project_id !== $inspection->project_id
+            || $decision->contract_id !== $inspection->contract_id
+            || (int) $decision->contract_business_version !== (int) $inspection->contract_business_version) {
+            return null;
+        }
+
+        try {
+            $refs = json_decode((string) $decision->inspection_photo_evidence_refs, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return null;
+        }
+        if (! is_array($refs) || ! array_is_list($refs)) {
+            return null;
+        }
+
+        foreach ($refs as $ref) {
+            $owner = is_array($ref) ? ($ref['owningBusinessVersion'] ?? null) : null;
+            $scope = is_array($ref) ? ($ref['scope'] ?? null) : null;
+            $version = is_array($owner) ? ($owner['businessVersion'] ?? null) : null;
+            if (! is_array($owner) || ! is_array($scope) || ($ref['fileVersionId'] ?? null) !== $fileVersionId
+                || ($owner['recordType'] ?? null) !== 'inspection-evidence'
+                || ($owner['recordId'] ?? null) !== $inspection->id
+                || ! is_int($version) || $version < 1
+                || ($scope['projectId'] ?? null) !== $inspection->project_id
+                || ($scope['contractId'] ?? null) !== $inspection->contract_id
+                || ($scope['companyId'] ?? null) !== $decision->consultant_company_id) {
+                continue;
+            }
+
+            return [$decision->consultant_company_id, $version, 'inspection-evidence'];
         }
 
         return null;

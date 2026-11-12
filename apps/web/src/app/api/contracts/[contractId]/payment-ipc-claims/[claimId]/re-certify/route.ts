@@ -54,6 +54,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ con
         replayed: 200,
         unauthenticated: 401,
         denied: 403,
+        "subscription-required": 403,
         inaccessible: 404,
         conflict: 409,
         blocked: 422,

@@ -3,11 +3,14 @@
 namespace App\Modules\IdentityAccess\Services;
 
 use App\Models\User;
-use App\Modules\IdentityAccess\Appointments\ConsultantAppointmentAccess;
+use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
+use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Projects\ProjectReadReference;
 use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
+use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use Illuminate\Support\Collection;
 
 final readonly class PermittedProjectAccess
@@ -21,7 +24,7 @@ final readonly class PermittedProjectAccess
     public function __construct(
         private CurrentCustomerAuthority $authority,
         private ScopedAccessGrantRepository $grants,
-        private ConsultantAppointmentAccess $appointments,
+        private ScopedAccessPolicy $policy,
     ) {}
 
     /**
@@ -79,75 +82,21 @@ final readonly class PermittedProjectAccess
      */
     public function allowsWithCurrentGrants(CustomerAccount $account, Collection $grants, ProjectReadReference $project, array $selectors): bool
     {
-        foreach ($grants as $grant) {
-            if ($this->grantMatches($grant, $project, $selectors, $account->company_id)
-                && $this->companyAndAppointmentMatch($grant, $project, $account->company_id, $selectors)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /** @param array{phase?:string,discipline?:string,design_discipline?:string} $selectors */
-    private function grantMatches(ScopedAccessGrant $grant, ProjectReadReference $project, array $selectors, string $accountCompanyId): bool
-    {
-        if ($grant->company_id !== $accountCompanyId || $grant->scope_kind !== 'project' || $grant->scope_project_id !== $project->id
-            || ! in_array('project.read', $grant->permission_ids, true)) {
+        $externalCompany = $project->ownerCompanyId !== $account->company_id;
+        if ($externalCompany && ($selectors['phase'] ?? null) !== 'Design') {
             return false;
         }
 
-        $context = $grant->context;
-        $restrictions = $grant->restrictions;
-        if (! is_array($context) || ! is_array($restrictions)
-            || ! $this->recordStateMatches($restrictions['recordStates'] ?? null, $project->recordState)) {
-            return false;
-        }
-
-        $isDesignV3 = ($context['phase'] ?? null) === 'Design' && is_array($context['designDisciplines'] ?? null);
-        if ($isDesignV3) {
-            return ($selectors['phase'] ?? null) === 'Design'
-                && ! isset($selectors['discipline'])
-                && isset($selectors['design_discipline'])
-                && in_array($selectors['design_discipline'], $context['designDisciplines'], true);
-        }
-
-        return $this->restrictionMatches($restrictions['phases'] ?? null, $selectors['phase'] ?? null, 'ALL_PHASES')
-            && $this->restrictionMatches($restrictions['disciplines'] ?? null, $selectors['discipline'] ?? null, 'ALL_DISCIPLINES')
-            && ! isset($selectors['design_discipline']);
-    }
-
-    /** @param array{phase?:string,discipline?:string,design_discipline?:string} $selectors */
-    private function companyAndAppointmentMatch(ScopedAccessGrant $grant, ProjectReadReference $project, string $accountCompanyId, array $selectors): bool
-    {
-        if ($project->ownerCompanyId === $accountCompanyId) {
-            return true;
-        }
-        if (($selectors['phase'] ?? null) !== 'Design' && ($grant->context['phase'] ?? null) !== 'Design') {
-            return false;
-        }
-
-        return $this->appointments->hasEffectiveDesignAppointment($accountCompanyId, $project->id, $grant->role_id, now());
-    }
-
-    private function restrictionMatches(mixed $values, ?string $selector, string $allValue): bool
-    {
-        if (! is_array($values) || $values === []) {
-            return false;
-        }
-        if ($selector === null) {
-            return $values === [$allValue];
-        }
-
-        return $values === [$allValue] || in_array($selector, $values, true);
-    }
-
-    private function recordStateMatches(mixed $states, ?string $recordState): bool
-    {
-        if (! is_array($states) || $states === [] || $recordState === null) {
-            return false;
-        }
-
-        return $states === ['ALL_RECORD_STATES'] || in_array($recordState, $states, true);
+        return $this->policy->allowsWithCurrentGrants(new ScopedAccessRequest(
+            $account->id,
+            'project.read',
+            ScopedGrantScope::project($project->id),
+            $externalCompany ? AppointmentRequirement::Design : AppointmentRequirement::None,
+            now(),
+            phase: $selectors['phase'] ?? null,
+            discipline: $selectors['discipline'] ?? null,
+            designDisciplines: isset($selectors['design_discipline']) ? [$selectors['design_discipline']] : null,
+            recordState: $project->recordState,
+        ), $grants, $account);
     }
 }

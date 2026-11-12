@@ -43,28 +43,6 @@ final readonly class ReadTenderEvaluationQueue
             return ['status' => 'denied'];
         }
 
-        $criteria = null;
-        if (is_string($context['work_field_id'] ?? null)) {
-            $standard = $this->prequalification->activeCriteriaStandardForEvaluation($context['project_id'], $context['work_field_id']);
-            if ($standard !== null) {
-                try {
-                    $document = is_string($standard['standard_document'])
-                        ? json_decode($standard['standard_document'], true, 512, JSON_THROW_ON_ERROR)
-                        : $standard['standard_document'];
-                } catch (JsonException) {
-                    return ['status' => 'unavailable'];
-                }
-                if (! is_array($document) || array_is_list($document)) {
-                    return ['status' => 'unavailable'];
-                }
-                $criteria = [
-                    'id' => $standard['id'],
-                    'version' => (int) $standard['version'],
-                    'document' => $document,
-                ];
-            }
-        }
-
         $activeGrants = $this->grants->activeForCustomerAccountAt($actor->id, now());
         $grantFacts = $activeGrants->map(static fn ($grant): array => [
             'id' => $grant->id,
@@ -163,7 +141,7 @@ final readonly class ReadTenderEvaluationQueue
         return ['status' => 'ready', 'data' => [
             'tender_id' => $tenderId,
             'project_id' => $context['project_id'],
-            'criteria' => $criteria,
+            'requirements_version_id' => $context['requirements_version_id'],
             'submissions' => $submissions,
         ]];
     }

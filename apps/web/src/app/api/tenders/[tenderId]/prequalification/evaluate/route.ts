@@ -40,10 +40,8 @@ export async function POST(request: Request, { params }: RouteContext) {
           "business_version",
           "attempt_id",
           "attempt_version",
-          "criteria_id",
-          "criteria_version",
+          "requirements_version_id",
           "decision",
-          "score",
           "reason",
         ].includes(key),
     ) ||
@@ -55,13 +53,9 @@ export async function POST(request: Request, { params }: RouteContext) {
     !UUID.test(input.attempt_id) ||
     !Number.isSafeInteger(input.attempt_version) ||
     (input.attempt_version as number) < 1 ||
-    typeof input.criteria_id !== "string" ||
-    !UUID.test(input.criteria_id) ||
-    !Number.isSafeInteger(input.criteria_version) ||
-    (input.criteria_version as number) < 1 ||
+    typeof input.requirements_version_id !== "string" ||
+    !UUID.test(input.requirements_version_id) ||
     !["Pass", "Fail"].includes(input.decision as string) ||
-    !Number.isSafeInteger(input.score) ||
-    (input.score as number) < 0 ||
     !(input.reason === undefined || input.reason === null || typeof input.reason === "string") ||
     (input.decision === "Fail" && (typeof input.reason !== "string" || input.reason.trim().length === 0)) ||
     !commandId ||
@@ -76,10 +70,8 @@ export async function POST(request: Request, { params }: RouteContext) {
     businessVersion: input.business_version as number,
     attemptId: input.attempt_id as string,
     attemptVersion: input.attempt_version as number,
-    criteriaId: input.criteria_id as string,
-    criteriaVersion: input.criteria_version as number,
+    requirementsVersionId: input.requirements_version_id as string,
     decision: input.decision as "Pass" | "Fail",
-    score: input.score as number,
     reason: typeof input.reason === "string" ? input.reason : null,
   });
   const status =

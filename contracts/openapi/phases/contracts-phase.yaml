@@ -12,6 +12,144 @@ info:
 servers:
   - url: https://blueprint-authority.local
 paths:
+  /api/v1/contracts/{contractId}/penalties/rules/{fileVersionId}/content:
+    get:
+      operationId: downloadCurrentIssuedPenaltyRulesSource
+      tags: [Penalties]
+      summary: Stream the exact penalty-rules FileVersion referenced by a current scoped Contract candidate.
+      description: Requires the same current Owner contract.read authorization as the non-monetary Site SLA candidate projection. The requested FileVersion must be the exact original rules file pinned by the Contract's current published Tender package and Penalties provenance record. Returns private opaque bytes with an exact Content-Length; it does not interpret rule text or activate a penalty effect.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - name: fileVersionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Exact issued FileVersion streamed as private opaque bytes.
+          headers:
+            Content-Disposition: { schema: { type: string } }
+            Content-Length: { description: Expected exact FileVersion byte count., schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
+        '401': { $ref: '../v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '../v1.yaml#/components/responses/ContractNotFound' }
+        '503': { $ref: '../v1.yaml#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/penalties/consultant-sla-candidates:
+    get:
+      operationId: listConsultantSlaPenaltyCandidates
+      tags: [Penalties]
+      summary: Read non-monetary penalty candidates derived from the scoped Site consultant SLA breach history.
+      description: Requires the same current Owner contract.read access as Site's breach history. Each item is a read-only projection of immutable Site source facts, with elapsed clock time derived from recorded source timestamps and the verified outage extension reflected between original and adjusted deadlines. Exact Tender penalty-rules provenance is included only when it matches; missing provenance leaves the item awaiting-rules-source. This operation creates no Penalty record and includes no grace-threshold interpretation, fee formula, amount, currency, approval, payment, or deduction state.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: contractId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+      responses:
+        '401': { $ref: '../v1.yaml#/components/responses/Unauthenticated' }
+        '200':
+          description: Scoped non-monetary source candidates.
+          content:
+            application/json:
+              schema: { $ref: '../v1.yaml#/components/schemas/ConsultantSlaPenaltyCandidatesEnvelope' }
+        '404': { $ref: '../v1.yaml#/components/responses/ContractNotFound' }
+        '422': { $ref: '../v1.yaml#/components/responses/InvalidRequest' }
+        '503': { $ref: '../v1.yaml#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/penalties/ncr-response-deadline-candidates:
+    get:
+      operationId: listNcrResponseDeadlineCandidates
+      tags: [Penalties]
+      summary: Read NCR response deadline candidates without recording a breach or financial event.
+      description: Requires the same current Owner contract.read access as the Site NCR workflow. The first Contractor response is compared with the original immutable deadline, so a timely submission remains non-breaching even if Consultant review happens later. Exact issued penalty-rules provenance is included only when it matches the current contract Tender version. The response explicitly remains awaiting an active signed Contract rule; this operation creates no event, amount, approval, payment, or deduction and does not revise a deadline.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: contractId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+      responses:
+        '401': { $ref: '../v1.yaml#/components/responses/Unauthenticated' }
+        '200':
+          description: Scoped, non-financial NCR deadline projection.
+          content:
+            application/json:
+              schema: { $ref: '../v1.yaml#/components/schemas/NcrResponseDeadlineCandidatesEnvelope' }
+        '404': { $ref: '../v1.yaml#/components/responses/ContractNotFound' }
+        '422': { $ref: '../v1.yaml#/components/responses/InvalidRequest' }
+        '503': { $ref: '../v1.yaml#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/penalties/milestone-date-variance-sources:
+    get:
+      operationId: listMilestoneDateVarianceSources
+      tags: [Penalties]
+      summary: Read reported milestone date variance sources without deciding EOT or penalty liability.
+      description: Requires current Owner contract.read access. Returns only exact immutable baseline and weekly progress report references, the supplied milestone reference, and the reported planned/actual dates. A row means only that the Contractor's report recorded a completed milestone later than its baseline planned end; it does not establish delay liability or a Penalty event. No grace period, EOT, rule interpretation, amount, charge, payment, or deduction is returned or created.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+      responses:
+        '200':
+          description: Scoped source-only milestone date variance history.
+          content: { application/json: { schema: { $ref: '../v1.yaml#/components/schemas/MilestoneDateVarianceSourcesEnvelope' } } }
+        '401': { $ref: '../v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '../v1.yaml#/components/responses/ContractNotFound' }
+        '422': { $ref: '../v1.yaml#/components/responses/InvalidRequest' }
+        '503': { $ref: '../v1.yaml#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/penalties/shop-drawing-rejection-candidates:
+    get:
+      operationId: listShopDrawingRejectionPenaltyCandidates
+      tags: [Penalties]
+      summary: Read third-and-later Site shop-drawing rejection history as non-financial review candidates.
+      description: Uses the current scoped Site drawing-escalation projection. Each row preserves the exact negative review and drawing versions plus rejection history. Exact issued penalty-rules provenance is included only when it matches the Contract Tender version. This source-only operation creates no Penalty event and performs no rule interpretation, liability decision, amount calculation, approval, payment, or deduction.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+      responses:
+        '200':
+          description: Scoped third-and-later rejection sources; no financial effect.
+          content: { application/json: { schema: { $ref: '../v1.yaml#/components/schemas/ShopDrawingRejectionCandidatesEnvelope' } } }
+        '401': { $ref: '../v1.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '../v1.yaml#/components/responses/ContractNotFound' }
+        '503': { $ref: '../v1.yaml#/components/responses/SourceUnavailable' }
+  /api/v1/projects/{projectId}/settings/locale:
+    put:
+      operationId: setProjectUiLocale
+      tags: [Contracts phase]
+      summary: Set or clear the interface locale for one project.
+      description: Requires a current project-scoped project.settings.manage grant held by an Owner role. Existing timezone and currency are unaffected.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '../v1.yaml#/components/schemas/SetProjectUiLocaleRequest' }
+      responses:
+        '200':
+          description: Project locale recorded.
+          content:
+            application/json:
+              schema: { $ref: '../v1.yaml#/components/schemas/SetProjectUiLocaleEnvelope' }
+        '403': { $ref: '../v1.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../v1.yaml#/components/responses/ProjectNotFound' }
+        '409': { $ref: '../v1.yaml#/components/responses/Conflict' }
+        '422': { $ref: '../v1.yaml#/components/responses/InvalidRequest' }
   /api/v1/projects/{projectId}/contracts:
     get:
       operationId: listScopedProjectContracts
@@ -57,6 +195,56 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/draft-site-inspection-sla-configuration:
+    get:
+      operationId: readDraftContractSiteInspectionSlaConfiguration
+      tags: [Contracts phase]
+      summary: Read the owner-administrator's narrow Draft contract SLA configuration projection.
+      description: >-
+        Requires the current Owner-company owner-administrator's exact
+        contract.site-inspection-sla.configure grant. The projection is limited
+        to Draft contracts with a locked Site gate and returns only current
+        version identifiers, non-financial SLA terms, and work-item choices.
+        It never exposes Active-contract Site or Contractor options.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      responses:
+        '200': { description: Current safe draft configuration projection., content: { application/json: { schema: { $ref: '#/components/schemas/DraftContractSiteInspectionSlaConfigurationEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/GuardDenied' }
+  /api/v1/contracts/{contractId}/commands:configure-site-inspection-sla:
+    post:
+      operationId: configureDraftContractSiteInspectionSla
+      tags: [Contracts phase]
+      summary: Publish complete positive Site inspection SLA terms and work-item classes on a new Draft contract version.
+      description: >-
+        Requires the current Owner-company owner-administrator's exact
+        contract.site-inspection-sla.configure grant, Draft state, locked Site
+        gate, matching contract versions, a complete classification of every
+        current work item, and an Idempotency-Key. The command creates one new
+        Contract business version with immutable terms, command, audit, and
+        outbox records; it neither signs nor activates the Contract.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 3, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfigureDraftContractSiteInspectionSlaRequest' }
+      responses:
+        '200': { description: Identical idempotency replay returned the original auditable result., content: { application/json: { schema: { $ref: '#/components/schemas/ConfigureDraftContractSiteInspectionSlaEnvelope' } } } }
+        '201': { description: Complete Draft SLA configuration was published as a new Contract version., content: { application/json: { schema: { $ref: '#/components/schemas/ConfigureDraftContractSiteInspectionSlaEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
   /api/v1/contracts/{contractId}/site-handover:
     get:
       operationId: getScopedContractSiteHandover
@@ -214,6 +402,51 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/InvalidRequest' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/site-handovers/{handoverId}/versions/{businessVersion}/attachments/{fileVersionId}/content:
+    get:
+      operationId: downloadContractSiteHandoverAttachment
+      tags: [Contracts phase]
+      summary: Stream one exact attachment from the current Contract handover version.
+      description: >-
+        Requires current contract.read authority for the exact Contract. The
+        handover tuple must equal the Contract's current required handover and
+        the exact FileVersion must be an immutable attachment member of that
+        revision with its original Controlled Evidence owner scope. Missing,
+        stale, superseded, cross-scope and non-member tuples are concealed as
+        not found. Returns private bytes only; never returns a storage locator.
+        Start and complete delivery audit events are recorded only after all
+        checks succeed, and completion requires the exact byte count without
+        a reported client abort.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - name: handoverId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: businessVersion
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: fileVersionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: One current handover attachment streamed as private opaque bytes.
+          headers:
+            Content-Disposition: { schema: { type: string } }
+            Content-Length: { description: 'Expected exact FileVersion byte count, allowing clients to detect truncation.', schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/contracts/{contractId}/site-handovers/{handoverId}/commands:revise:
     post:
       operationId: reviseContractSiteHandover
@@ -257,13 +490,71 @@ paths:
       tags: [Contracts phase]
       summary: Read eligible field-document references for one scoped contract.
       description: >-
-        Only current eligible approved references may be returned. Rejected,
-        superseded, unapproved-design and open-Major items remain unavailable
-        as field instructions; the API never resolves latest unrelated versions.
+        Requires current scoped contract.read authority. Only exact eligible
+        approved references may be returned. The Server revalidates the pinned
+        Design revision and FileVersion through the Design published read
+        boundary; rejected, superseded, unapproved-design and open-Major items
+        remain unavailable as field instructions. The API never chooses a
+        numerically highest revision when authoritative current selection is
+        absent.
       security: [{ BearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/ContractId' }]
       responses:
         '200': { description: Bounded current field references., content: { application/json: { schema: { $ref: '#/components/schemas/FieldDocumentListEnvelope' }, examples: { pendingProgramme: { $ref: '#/components/examples/PendingProgrammeFieldDocuments' } } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/field-documents/{shopDrawingId}/content:
+    get:
+      operationId: downloadCurrentSiteFieldDrawing
+      tags: [Contracts phase]
+      summary: Stream the exact Contractor drawing currently approved for field use.
+      description: >-
+        Requires current scoped contract.read authority, an Active Contract
+        with Site Available, and the exact Shop drawing in the current field
+        register. That register revalidates the drawing's approved Design
+        revision; the stream then verifies the exact Contractor FileVersion
+        owner tuple before opening one private object.
+        Superseded, rejected, guessed, or no-longer-current references are
+        concealed. No storage locator is returned; successful bytes are
+        checksum-verified, length-pinned, no-store, and audited.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - name: shopDrawingId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Exact current approved Contractor Shop FileVersion bytes.
+          headers:
+            Content-Length: { description: Exact FileVersion byte count., schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
+  /api/v1/contracts/{contractId}/field-documents/history:
+    get:
+      operationId: listScopedNotForSiteUseFieldDocumentHistory
+      tags: [Contracts phase]
+      summary: Read exact historical Shop references that are not field instructions.
+      description: >-
+        Requires the same current scoped contract.read authority as the current
+        field register, including the effective execution appointment for a
+        Consultant. Every item is explicitly not for site use and retains its
+        exact Shop revision, Design revision and FileVersion reference. This
+        history never promotes or selects a replacement revision.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      responses:
+        '200': { description: Bounded historical references that must not be used on site., content: { application/json: { schema: { $ref: '#/components/schemas/NotForSiteUseFieldDocumentHistoryEnvelope' }, examples: { notForSiteUse: { $ref: '#/components/examples/NotForSiteUseFieldDocuments' } } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -379,16 +670,229 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/GuardDenied' }
-  /api/v1/contracts/{contractId}/commands/approve-programme:
-    post:
-      operationId: approveExactProgrammeRevision
+  /api/v1/contracts/{contractId}/programme:
+    get:
+      operationId: readContractProgrammeWorkspace
       tags: [Contracts phase]
-      summary: Approve a submitted programme version using a supplied RE override if dates differ.
+      summary: Read scoped programme revisions and weekly progress history.
       security: [{ BearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/ContractId' }]
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ProgrammeApprovalRequest' }, examples: { override: { $ref: '#/components/examples/ProgrammeApprovalCommand' } } } } }
       responses:
-        '201': { description: Baseline decision committed., content: { application/json: { schema: { $ref: '#/components/schemas/ContractResultEnvelope' } } } }
+        '200': { description: Scoped programme workspace., content: { application/json: { schema: { $ref: '#/components/schemas/ContractProgrammeWorkspaceEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/contracts/{contractId}/programme/drafts:
+    post:
+      operationId: saveContractProgrammeDraft
+      tags: [Contracts phase]
+      summary: Save a Contractor programme draft or rejected-version revision.
+      description: >-
+        Draft edits are mutable only before submission. Submitted and rejected
+        versions remain immutable; a correction after rejection creates the next
+        version under the same programme identity. Every draft pins the current
+        Contract business version and an exact private source FileVersion when supplied.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ContractProgrammeDraftRequest' } } } }
+      responses:
+        '200': { description: Draft revision updated., content: { application/json: { schema: { $ref: '#/components/schemas/ContractProgrammeResultEnvelope' } } } }
+        '201': { description: Draft revision created., content: { application/json: { schema: { $ref: '#/components/schemas/ContractProgrammeResultEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+  /api/v1/contracts/{contractId}/programme/{programmeId}/commands:submit:
+    post:
+      operationId: submitContractProgramme
+      tags: [Contracts phase]
+      summary: Submit an exact Contractor programme draft for review.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { name: programmeId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ContractProgrammeTransitionRequest' } } } }
+      responses:
+        '201': { description: Exact version submitted., content: { application/json: { schema: { $ref: '#/components/schemas/ContractProgrammeResultEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/GuardDenied' }
+  /api/v1/contracts/{contractId}/programme/{programmeId}/commands:review:
+    post:
+      operationId: reviewContractProgramme
+      tags: [Contracts phase]
+      summary: Reject or approve the exact submitted programme revision.
+      description: Approval requires authoritative completion-date provenance; a mismatching date requires a reasoned override by a currently appointed Resident Engineer.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { name: programmeId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ContractProgrammeReviewRequest' } } } }
+      responses:
+        '201': { description: Review decision committed., content: { application/json: { schema: { $ref: '#/components/schemas/ContractProgrammeResultEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/GuardDenied' }
+  /api/v1/contracts/{contractId}/programme/{programmeId}/versions/{version}/source-file:
+    post:
+      operationId: uploadContractProgrammeSourceFile
+      tags: [Contracts phase]
+      summary: Upload an exact private source file to a Contractor programme draft.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - { name: programmeId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [file], properties: { file: { type: string, format: binary } }, additionalProperties: false }
+      responses:
+        '201': { description: Private source FileVersion created., content: { application/json: { schema: { $ref: '#/components/schemas/ContractProgrammeResultEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidRequest' }
+  /api/v1/contracts/{contractId}/programme/{programmeId}/versions/{version}/source-file/{fileVersionId}:
+    get:
+      operationId: downloadContractProgrammeSourceFile
+      tags: [Contracts phase]
+      summary: Stream one exact private source FileVersion after current Contract programme-read authorization.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ContractId' }
+        - { name: programmeId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: fileVersionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Exact FileVersion bytes streamed with no-store headers., headers: { Content-Length: { description: 'Expected exact FileVersion byte count, allowing clients to detect truncation.', schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }, Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }, X-Content-Type-Options: { schema: { type: string, const: nosniff } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { description: Private source temporarily unavailable. }
+  /api/v1/contracts/{contractId}/weekly-progress:
+    post:
+      operationId: submitContractWeeklyProgress
+      tags: [Contracts phase]
+      summary: Append Contractor actual progress against the exact approved baseline.
+      description: Corrections are new append-only reports with a reason and exact prior-report reference; no payment or schedule calculation is performed.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ContractWeeklyProgressRequest' } } } }
+      responses:
+        '201': { description: Weekly report appended., content: { application/json: { schema: { $ref: '#/components/schemas/ContractProgrammeResultEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/GuardDenied' }
+  /api/v1/contracts/{contractId}/completion-workspace:
+    get:
+      operationId: readContractCompletionWorkspace
+      tags: [Contracts phase]
+      summary: Read scoped completion, DLP configuration, and defect history.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }]
+      responses:
+        '200': { description: Workspace with current actor capabilities and server timestamp., content: { application/json: { schema: { $ref: '#/components/schemas/ContractCompletionWorkspaceEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/contracts/{contractId}/completion:
+    put:
+      operationId: configureContractCompletion
+      tags: [Contracts phase]
+      summary: Set or clear optional DLP duration and closure authority.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [expected_configuration_record_version, defects_liability_duration_days, defect_closure_authority_role_id], properties: { expected_configuration_record_version: { type: integer, minimum: 0 }, defects_liability_duration_days: { type: [integer, 'null'], minimum: 1, maximum: 36500 }, defect_closure_authority_role_id: { type: [string, 'null'], maxLength: 96 } }, additionalProperties: false } } } }
+      responses:
+        '200': { description: Idempotent replay., content: { application/json: { schema: { $ref: '#/components/schemas/ContractCompletionConfigurationEnvelope' } } } }
+        '201': { description: Configuration updated., content: { application/json: { schema: { $ref: '#/components/schemas/ContractCompletionConfigurationEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/GuardDenied' }
+  /api/v1/contracts/{contractId}/completion-certificates:
+    post:
+      operationId: issueContractCompletionCertificate
+      tags: [Contracts phase]
+      summary: Issue the next immutable practical completion certificate version.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [expected_contract_record_version, effective_date, outstanding_items, evidence_file_version_ids], properties: { expected_contract_record_version: { type: integer, minimum: 1 }, effective_date: { type: string, format: date }, outstanding_items: { type: array, maxItems: 100, items: { type: string, maxLength: 2000 } }, evidence_file_version_ids: { type: array, maxItems: 30, uniqueItems: true, items: { type: string, format: uuid } } }, additionalProperties: false } } } }
+      responses:
+        '200': { description: Idempotent replay., content: { application/json: { schema: { $ref: '#/components/schemas/ContractCompletionCertificateEnvelope' } } } }
+        '201': { description: Certificate issued and pending exact-version Owner CEO approval., content: { application/json: { schema: { $ref: '#/components/schemas/ContractCompletionCertificateEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/GuardDenied' }
+  /api/v1/contracts/{contractId}/completion-certificates/{certificateId}/commands:countersign:
+    post:
+      operationId: countersignContractCompletionCertificate
+      tags: [Contracts phase]
+      summary: Record internal Owner CEO approval for the exact certificate version.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { name: certificateId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [certificate_version], properties: { certificate_version: { type: integer, minimum: 1 } }, additionalProperties: false } } } }
+      responses:
+        '200': { description: Idempotent replay., content: { application/json: { schema: { $ref: '#/components/schemas/ContractCompletionCountersignEnvelope' } } } }
+        '201': { description: Approval recorded., content: { application/json: { schema: { $ref: '#/components/schemas/ContractCompletionCountersignEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/GuardDenied' }
+  /api/v1/contracts/{contractId}/defects:
+    post:
+      operationId: reportContractDefect
+      tags: [Contracts phase]
+      summary: Record a defect against the currently effective certificate during its DLP.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [certificate_id, certificate_version, description, responsible_party_reference, evidence_file_version_ids], properties: { certificate_id: { type: string, format: uuid }, certificate_version: { type: integer, minimum: 1 }, description: { type: string, maxLength: 10000 }, responsible_party_reference: { type: string, format: uuid }, evidence_file_version_ids: { type: array, maxItems: 30, uniqueItems: true, items: { type: string, format: uuid } } }, additionalProperties: false } } } }
+      responses:
+        '200': { description: Idempotent replay., content: { application/json: { schema: { $ref: '#/components/schemas/ContractCompletionDefectEnvelope' } } } }
+        '201': { description: Defect report appended., content: { application/json: { schema: { $ref: '#/components/schemas/ContractCompletionDefectEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/GuardDenied' }
+  /api/v1/contracts/{contractId}/defects/{defectId}/commands:record-correction:
+    post:
+      operationId: recordContractDefectCorrection
+      tags: [Contracts phase]
+      summary: Append a responsible party correction and scoped evidence.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { name: defectId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [correction, evidence_file_version_ids], properties: { correction: { type: string, maxLength: 10000 }, evidence_file_version_ids: { type: array, maxItems: 30, uniqueItems: true, items: { type: string, format: uuid } } }, additionalProperties: false } } } }
+      responses:
+        '200': { description: Idempotent replay., content: { application/json: { schema: { $ref: '#/components/schemas/ContractCompletionCorrectionEnvelope' } } } }
+        '201': { description: Correction appended., content: { application/json: { schema: { $ref: '#/components/schemas/ContractCompletionCorrectionEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/GuardDenied' }
+  /api/v1/contracts/{contractId}/defects/{defectId}/commands:decide-closure:
+    post:
+      operationId: decideContractDefectClosure
+      tags: [Contracts phase]
+      summary: Append configured closure authority decision; acceptance closes defect projection.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/ContractId' }, { name: defectId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [decision, reason], properties: { decision: { enum: [accept, reject] }, reason: { type: string, maxLength: 4000 } }, additionalProperties: false } } } }
+      responses:
+        '200': { description: Idempotent replay., content: { application/json: { schema: { $ref: '#/components/schemas/ContractCompletionClosureEnvelope' } } } }
+        '201': { description: Closure decision appended., content: { application/json: { schema: { $ref: '#/components/schemas/ContractCompletionClosureEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -412,6 +916,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 3, maxLength: 128 }
   responses:
     Unauthenticated: { description: Missing or invalid current authentication., content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } } }
     Forbidden: { description: Current authority does not allow the scoped operation., content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } } }
@@ -421,6 +930,201 @@ components:
     GuardDenied: { description: Current supplied facts do not satisfy a confirmed lifecycle guard., content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } } }
     SourceUnavailable: { description: Required authoritative source is unavailable; never infer approval., content: { application/json: { schema: { $ref: '#/components/schemas/ApiErrorEnvelope' } } } }
   schemas:
+    ContractCompletionWorkspaceEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [project_id, contract_id, versions, configuration, certificate, defects, capabilities]
+          properties:
+            project_id: { type: string, format: uuid }
+            contract_id: { type: string, format: uuid }
+            versions:
+              type: object
+              required: [contract_business_version, contract_record_version, certificate_version]
+              properties:
+                contract_business_version: { type: integer, minimum: 1 }
+                contract_record_version: { type: integer, minimum: 1 }
+                certificate_version: { type: [integer, 'null'], minimum: 1 }
+              additionalProperties: false
+            configuration:
+              oneOf:
+                - { type: 'null' }
+                - type: object
+                  required: [defects_liability_duration_days, defect_closure_authority_role_id, record_version]
+                  properties:
+                    defects_liability_duration_days: { type: [integer, 'null'], minimum: 1 }
+                    defect_closure_authority_role_id: { type: [string, 'null'] }
+                    record_version: { type: integer, minimum: 1 }
+                  additionalProperties: false
+            certificate:
+              oneOf:
+                - { type: 'null' }
+                - { $ref: '#/components/schemas/ContractCompletionCertificate' }
+            defects: { type: array, items: { $ref: '#/components/schemas/ContractCompletionDefect' } }
+            capabilities:
+              type: object
+              required: [can_configure, can_issue_certificate, can_countersign, can_report_defect, can_record_correction, can_decide_closure]
+              properties:
+                can_configure: { type: boolean }
+                can_issue_certificate: { type: boolean }
+                can_countersign: { type: boolean }
+                can_report_defect: { type: boolean }
+                can_record_correction: { type: boolean }
+                can_decide_closure: { type: boolean }
+              additionalProperties: false
+          additionalProperties: false
+        meta: { $ref: '#/components/schemas/ResponseMeta' }
+      additionalProperties: false
+    ContractCompletionCertificate:
+      type: object
+      required: [certificate_id, certificate_version, contract_record_version, effective_date, outstanding_items, evidence_file_version_ids, issued_by_customer_account_id, issuer_role_reference, issued_at, owner_ceo_approval, effective, defects_liability_end_date]
+      properties:
+        certificate_id: { type: string, format: uuid }
+        certificate_version: { type: integer, minimum: 1 }
+        contract_record_version: { type: integer, minimum: 1 }
+        effective_date: { type: string, format: date }
+        outstanding_items: { type: array, maxItems: 100, items: { type: string, maxLength: 2000 } }
+        evidence_file_version_ids: { type: array, maxItems: 30, uniqueItems: true, items: { type: string, format: uuid } }
+        issued_by_customer_account_id: { type: string, format: uuid }
+        issuer_role_reference: { type: string, minLength: 1, maxLength: 96 }
+        issued_at: { type: string, format: date-time }
+        owner_ceo_approval: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/ContractCompletionApproval' }] }
+        effective: { type: boolean }
+        defects_liability_end_date: { type: [string, 'null'], format: date }
+      additionalProperties: false
+    ContractCompletionApproval:
+      type: object
+      required: [id, certificate_id, certificate_version, actor_customer_account_id, role_reference, approved_at]
+      properties:
+        id: { type: string, format: uuid }
+        certificate_id: { type: string, format: uuid }
+        certificate_version: { type: integer, minimum: 1 }
+        actor_customer_account_id: { type: string, format: uuid }
+        role_reference: { const: owner-ceo }
+        approved_at: { type: string, format: date-time }
+      additionalProperties: false
+    ContractCompletionDefect:
+      type: object
+      required: [defect_id, contract_id, certificate_id, certificate_version, description, responsible_party_reference, evidence_file_version_ids, reported_by_customer_account_id, reported_at, status, corrections, closure_decisions]
+      properties:
+        defect_id: { type: string, format: uuid }
+        contract_id: { type: string, format: uuid }
+        certificate_id: { type: string, format: uuid }
+        certificate_version: { type: integer, minimum: 1 }
+        description: { type: string, minLength: 1, maxLength: 10000 }
+        responsible_party_reference: { type: string, format: uuid }
+        evidence_file_version_ids: { type: array, maxItems: 30, uniqueItems: true, items: { type: string, format: uuid } }
+        reported_by_customer_account_id: { type: string, format: uuid }
+        reported_at: { type: string, format: date-time }
+        status: { enum: [open, closed] }
+        corrections: { type: array, items: { $ref: '#/components/schemas/ContractDefectCorrection' } }
+        closure_decisions: { type: array, items: { $ref: '#/components/schemas/ContractDefectClosureDecision' } }
+      additionalProperties: false
+    ContractDefectCorrection:
+      type: object
+      required: [correction_id, correction, evidence_file_version_ids, actor_customer_account_id, recorded_at]
+      properties:
+        correction_id: { type: string, format: uuid }
+        correction: { type: string, minLength: 1, maxLength: 10000 }
+        evidence_file_version_ids: { type: array, maxItems: 30, uniqueItems: true, items: { type: string, format: uuid } }
+        actor_customer_account_id: { type: string, format: uuid }
+        recorded_at: { type: string, format: date-time }
+      additionalProperties: false
+    ContractDefectClosureDecision:
+      type: object
+      required: [decision_id, decision, reason, actor_customer_account_id, role_reference, decided_at]
+      properties:
+        decision_id: { type: string, format: uuid }
+        decision: { enum: [accept, reject] }
+        reason: { type: string, minLength: 1, maxLength: 4000 }
+        actor_customer_account_id: { type: string, format: uuid }
+        role_reference: { type: string, minLength: 1, maxLength: 96 }
+        decided_at: { type: string, format: date-time }
+      additionalProperties: false
+    ContractCompletionConfigurationEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [contract_id, defects_liability_duration_days, defect_closure_authority_role_id, record_version]
+          properties:
+            contract_id: { type: string, format: uuid }
+            defects_liability_duration_days: { type: [integer, 'null'], minimum: 1 }
+            defect_closure_authority_role_id: { type: [string, 'null'] }
+            record_version: { type: integer, minimum: 1 }
+          additionalProperties: false
+      additionalProperties: false
+    ContractCompletionCertificateEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [certificate_id, certificate_version, effective]
+          properties:
+            certificate_id: { type: string, format: uuid }
+            certificate_version: { type: integer, minimum: 1 }
+            effective: { const: false }
+          additionalProperties: false
+      additionalProperties: false
+    ContractCompletionCountersignEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [certificate_id, certificate_version, approval_id, effective]
+          properties:
+            certificate_id: { type: string, format: uuid }
+            certificate_version: { type: integer, minimum: 1 }
+            approval_id: { type: string, format: uuid }
+            effective: { type: boolean }
+          additionalProperties: false
+      additionalProperties: false
+    ContractCompletionDefectEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [defect_id, certificate_id, certificate_version, status]
+          properties:
+            defect_id: { type: string, format: uuid }
+            certificate_id: { type: string, format: uuid }
+            certificate_version: { type: integer, minimum: 1 }
+            status: { const: open }
+          additionalProperties: false
+      additionalProperties: false
+    ContractCompletionCorrectionEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [correction_id, defect_id, recorded_at]
+          properties:
+            correction_id: { type: string, format: uuid }
+            defect_id: { type: string, format: uuid }
+            recorded_at: { type: string, format: date-time }
+          additionalProperties: false
+      additionalProperties: false
+    ContractCompletionClosureEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [decision_id, defect_id, decision, status]
+          properties:
+            decision_id: { type: string, format: uuid }
+            defect_id: { type: string, format: uuid }
+            decision: { enum: [accept, reject] }
+            status: { enum: [open, closed] }
+          additionalProperties: false
+      additionalProperties: false
     EligibleContractHandoverSignersEnvelope:
       type: object
       required: [data, meta]
@@ -494,6 +1198,97 @@ components:
       properties:
         data_as_of: { type: string, format: date-time }
       additionalProperties: true
+    DraftContractSiteInspectionSlaConfigurationEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [contract_id, state, site_activation, business_version, record_version, sla_terms, work_items]
+          properties:
+            contract_id: { type: string, format: uuid }
+            state: { const: Draft }
+            site_activation: { const: Locked }
+            business_version: { type: integer, minimum: 1 }
+            record_version: { type: integer, minimum: 1 }
+            sla_terms:
+              anyOf: [{ type: 'null' }, { $ref: '#/components/schemas/ContractSiteInspectionSlaTerms' }]
+            work_items:
+              type: array
+              items: { $ref: '#/components/schemas/DraftContractSiteInspectionSlaWorkItem' }
+          additionalProperties: false
+        meta: { $ref: '#/components/schemas/ResponseMeta' }
+      additionalProperties: false
+    ConfigureDraftContractSiteInspectionSlaRequest:
+      type: object
+      required: [expected_contract_business_version, expected_contract_record_version, standard_hours, complex_hours, work_items]
+      properties:
+        expected_contract_business_version: { type: integer, minimum: 1 }
+        expected_contract_record_version: { type: integer, minimum: 1 }
+        standard_hours: { $ref: '#/components/schemas/PositiveSlaHours' }
+        complex_hours: { $ref: '#/components/schemas/PositiveSlaHours' }
+        work_items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [work_item_id, inspection_class]
+            properties:
+              work_item_id: { type: string, format: uuid }
+              inspection_class: { enum: [standard, complex] }
+            additionalProperties: false
+      additionalProperties: false
+    PositiveSlaHours:
+      anyOf:
+        - { type: number, exclusiveMinimum: 0, maximum: 99999.999 }
+        - { type: string, pattern: '^(?:0\\.(?:00[1-9]|0[1-9][0-9]|[1-9][0-9]{2})|[1-9][0-9]{0,4}(?:\\.[0-9]{1,3})?)$' }
+    ConfigureDraftContractSiteInspectionSlaEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [contract_id, contract_business_version, contract_record_version, standard_hours, complex_hours, site_activation, terms_reference, audit_id, event_id]
+          properties:
+            contract_id: { type: string, format: uuid }
+            contract_business_version: { type: integer, minimum: 1 }
+            contract_record_version: { type: integer, minimum: 1 }
+            standard_hours: { type: string, pattern: '^[0-9]+\\.[0-9]{3}$' }
+            complex_hours: { type: string, pattern: '^[0-9]+\\.[0-9]{3}$' }
+            site_activation: { const: Locked }
+            terms_reference: { $ref: '#/components/schemas/ContractSiteInspectionSlaTermsReference' }
+            audit_id: { type: string, format: uuid }
+            event_id: { type: string, format: uuid }
+          additionalProperties: false
+        meta: { $ref: '#/components/schemas/ResponseMeta' }
+      additionalProperties: false
+    ContractSiteInspectionSlaTerms:
+      type: object
+      required: [terms_reference, standard_hours, complex_hours]
+      properties:
+        terms_reference: { $ref: '#/components/schemas/ContractSiteInspectionSlaTermsReference' }
+        standard_hours: { type: string, pattern: '^[0-9]+\\.[0-9]{3}$' }
+        complex_hours: { type: string, pattern: '^[0-9]+\\.[0-9]{3}$' }
+      additionalProperties: false
+    ContractSiteInspectionSlaTermsReference:
+      type: object
+      required: [record_type, record_id, contract_business_version, terms_version]
+      properties:
+        record_type: { const: contract-site-inspection-sla-terms }
+        record_id: { type: string, format: uuid }
+        contract_business_version: { type: integer, minimum: 1 }
+        terms_version: { type: integer, minimum: 1 }
+      additionalProperties: false
+    DraftContractSiteInspectionSlaWorkItem:
+      type: object
+      required: [work_item_id, item_code, display_label, inspection_class]
+      properties:
+        work_item_id: { type: string, format: uuid }
+        item_code: { type: string, minLength: 1 }
+        display_label: { type: string, minLength: 1 }
+        inspection_class:
+          anyOf: [{ type: 'null' }, { enum: [standard, complex] }]
+      additionalProperties: false
     ContractReadEnvelope:
       type: object
       required: [data]
@@ -568,14 +1363,125 @@ components:
         decision: { enum: [Approved, ApprovedWithComments, Rejected, ReviseAndResubmit] }
         decision_reason: { type: string, minLength: 1, description: Required for Rejected or ReviseAndResubmit. }
       additionalProperties: false
-    ProgrammeApprovalRequest:
+    ContractProgrammeDraftRequest:
       type: object
-      required: [command_id, expected_concurrency_version, business_version, programme_revision]
+      required: [expected_contract_business_version, expected_contract_record_version, planned_completion_date, activities, source_file_version_id]
       properties:
-        command_id: { type: string, format: uuid }
-        expected_concurrency_version: { type: integer, minimum: 1 }
-        business_version: { type: integer, minimum: 1 }
-        programme_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
+        expected_contract_business_version: { type: integer, minimum: 1 }
+        expected_contract_record_version: { type: integer, minimum: 1 }
+        programme_id: { type: string, format: uuid, description: Omit for the first draft so the server establishes the single programme identity; reuse that identity only when correcting a rejected version. }
+        planned_completion_date: { type: string, format: date }
+        source_file_version_id: { type: [string, 'null'], format: uuid }
+        activities: { type: array, minItems: 1, maxItems: 5000, items: { $ref: '#/components/schemas/ContractProgrammeActivity' } }
+      additionalProperties: false
+    ContractProgrammeActivity:
+      type: object
+      required: [activity_id, discipline, planned_start, planned_end]
+      properties:
+        activity_id: { type: string, minLength: 1, maxLength: 120 }
+        discipline: { type: string, minLength: 1, maxLength: 120 }
+        planned_start: { type: string, format: date }
+        planned_end: { type: string, format: date }
+        duration_days: { type: [integer, 'null'], minimum: 1, maximum: 36500, description: May be omitted or null when no approved duration/calendar convention applies; any supplied value must be an integer from 1 to 36500. }
+        calendar_ref: { type: [string, 'null'], maxLength: 120, description: Optional supplied calendar reference. It is stored with the version but is not resolved or used for calculations. }
+        predecessors: { type: array, maxItems: 5000, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 200 } }
+        resources: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 200 } }
+        milestone_ref: { type: [string, 'null'], maxLength: 200 }
+        critical_path: { type: boolean, description: Contractor-supplied critical-path classification, versioned with this programme; not calculated by the system. }
+        cash_flow:
+          type: array
+          maxItems: 1200
+          description: Optional Contractor-supplied cash-flow source values. No totals, conversion, payment or eligibility effects are inferred.
+          items:
+            type: object
+            required: [period, amount_minor, currency]
+            properties:
+              period: { type: string, format: date }
+              amount_minor: { type: integer, minimum: 0, maximum: 9000000000000000 }
+              currency: { type: string, pattern: '^[A-Z]{3}$' }
+            additionalProperties: false
+      additionalProperties: false
+    ContractProgrammeTransitionRequest:
+      type: object
+      required: [expected_contract_business_version, expected_contract_record_version, expected_programme_business_version]
+      properties:
+        expected_contract_business_version: { type: integer, minimum: 1 }
+        expected_contract_record_version: { type: integer, minimum: 1 }
+        expected_programme_business_version: { type: integer, minimum: 1 }
+      additionalProperties: false
+    ContractProgrammeReviewRequest:
+      allOf:
+        - $ref: '#/components/schemas/ContractProgrammeTransitionRequest'
+        - type: object
+          required: [decision, resident_engineer_override]
+          properties:
+            decision: { enum: [approve, reject] }
+            reason: { type: string, maxLength: 4000 }
+            resident_engineer_override: { type: boolean }
+      additionalProperties: false
+    ContractWeeklyProgressRequest:
+      type: object
+      required: [expected_contract_business_version, week_ending, actuals, correction_of_report_id, correction_reason]
+      properties:
+        expected_contract_business_version: { type: integer, minimum: 1 }
+        week_ending: { type: string, format: date }
+        actuals:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [activity_id, percent_complete]
+            properties:
+              activity_id: { type: string }
+              actual_start: { type: [string, 'null'], format: date }
+              actual_end: { type: [string, 'null'], format: date }
+              percent_complete: { type: number, minimum: 0, maximum: 100 }
+            additionalProperties: false
+        correction_of_report_id: { type: [string, 'null'], format: uuid }
+        correction_reason: { type: [string, 'null'], maxLength: 4000 }
+      additionalProperties: false
+    ContractProgrammeResultEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { type: object, additionalProperties: true }
+      additionalProperties: false
+    ContractProgrammeWorkspaceEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          properties:
+            weekly_reports:
+              type: array
+              items:
+                type: object
+                properties:
+                  schedule_comparison:
+                    type: array
+                    description: Present to Owner and currently appointed Execution Consultant readers. Values compare actual dates against the exact approved baseline; completion variance is unavailable without a versioned planned-progress curve.
+                    items: { $ref: '#/components/schemas/ContractProgrammeScheduleComparison' }
+                additionalProperties: true
+          additionalProperties: true
+        meta: { $ref: '#/components/schemas/ResponseMeta' }
+      additionalProperties: false
+    ContractProgrammeScheduleComparison:
+      type: object
+      required: [activity_id, critical_path, planned_start, actual_start, start_variance_calendar_days, planned_end, actual_end, end_variance_calendar_days, percent_complete, critical_activity_delayed, completion_variance_percent_points, completion_variance_status]
+      properties:
+        activity_id: { type: string }
+        critical_path: { type: boolean }
+        planned_start: { type: string, format: date }
+        actual_start: { type: [string, 'null'], format: date }
+        start_variance_calendar_days: { type: [integer, 'null'], description: Signed calendar-day difference; no working calendar is inferred. }
+        planned_end: { type: string, format: date }
+        actual_end: { type: [string, 'null'], format: date }
+        end_variance_calendar_days: { type: [integer, 'null'], description: Signed calendar-day difference; no working calendar is inferred. }
+        percent_complete: { type: number, minimum: 0, maximum: 100 }
+        critical_activity_delayed: { type: boolean }
+        completion_variance_percent_points: { type: 'null' }
+        completion_variance_status: { const: unavailable-no-versioned-planned-progress-curve }
       additionalProperties: false
     ContractResultEnvelope:
       type: object
@@ -603,8 +1509,29 @@ components:
               shop_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
               design_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
               design_revision_id: { type: string, format: uuid }
-              file_version_id: { type: string, format: uuid }
+              file_version_id: { type: string, format: uuid, description: Exact Contractor Shop drawing FileVersion currently approved for field use. }
               field_eligible: { const: true }
+            additionalProperties: false
+        programme_status: { enum: [PendingApproval, BaselineLocked] }
+      additionalProperties: false
+    NotForSiteUseFieldDocumentHistoryEnvelope:
+      type: object
+      required: [data, programme_status]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required: [discipline, shop_revision, design_revision, design_revision_id, file_version_id, field_eligible, site_use, reason]
+            properties:
+              discipline: { type: string }
+              shop_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
+              design_revision: { $ref: '#/components/schemas/ExactRevisionRef' }
+              design_revision_id: { type: string, format: uuid }
+              file_version_id: { type: string, format: uuid }
+              field_eligible: { const: false }
+              site_use: { const: not-for-site-use }
+              reason: { enum: [design-source-not-current, submitted, rejected, revise-and-resubmit] }
             additionalProperties: false
         programme_status: { enum: [PendingApproval, BaselineLocked] }
       additionalProperties: false
@@ -637,8 +1564,6 @@ components:
       value: { command_id: c0000000-0000-0000-0000-000000000004, expected_concurrency_version: 2, business_version: 2, shop_revision: { record_type: shop-drawing, record_id: 74000000-0000-0000-0000-000000000001, business_version: 1 }, design_revision: { record_type: design.drawing-revision, record_id: 10000000-0000-4000-8000-000000000001, business_version: 8 }, design_revision_id: 12000000-0000-4000-8000-000000000002, confirmed_design_warning: true }
     ShopDecisionCommand:
       value: { command_id: c0000000-0000-0000-0000-000000000013, expected_concurrency_version: 2, business_version: 2, shop_revision: { record_type: shop-drawing, record_id: 74000000-0000-0000-0000-000000000003, business_version: 1 }, design_revision: { record_type: design.drawing-revision, record_id: 10000000-0000-4000-8000-000000000001, business_version: 9 }, design_revision_id: 12000000-0000-4000-8000-000000000009, decision: Approved }
-    ProgrammeApprovalCommand:
-      value: { command_id: c0000000-0000-0000-0000-000000000005, expected_concurrency_version: 2, business_version: 2, programme_revision: { record_type: programme, record_id: 75000000-0000-0000-0000-000000000001, business_version: 1 } }
     ActiveContractRead:
       value:
         data: { contract_id: 50000000-0000-0000-0000-000000000001, record_version: 2, business_version: 2, state: Active, programme_status: PendingApproval, site_activation: Available }
@@ -651,6 +1576,18 @@ components:
             design_revision_id: 12000000-0000-4000-8000-000000000009
             file_version_id: 80000000-0000-0000-0000-000000000103
             field_eligible: true
+        programme_status: PendingApproval
+    NotForSiteUseFieldDocuments:
+      value:
+        data:
+          - discipline: architectural
+            shop_revision: { record_type: shop-drawing, record_id: 74000000-0000-0000-0000-000000000001, business_version: 2 }
+            design_revision: { record_type: design.drawing-revision, record_id: 10000000-0000-4000-8000-000000000001, business_version: 8 }
+            design_revision_id: 12000000-0000-4000-8000-000000000002
+            file_version_id: 80000000-0000-0000-0000-000000000101
+            field_eligible: false
+            site_use: not-for-site-use
+            reason: design-source-not-current
         programme_status: PendingApproval
     RecordSignatureCommand:
       value: { command_id: c0000000-0000-0000-0000-000000000002, expected_concurrency_version: 2, business_version: 2, retry_key: retry.contracts.alpha.1, input_fingerprint: dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd }

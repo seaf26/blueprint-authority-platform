@@ -11,6 +11,44 @@ info:
 servers:
   - url: https://blueprint-authority.local
 paths:
+  /api/v1/projects/{projectId}/documents/{documentId}/versions/{businessVersion}/files/{fileVersionId}/content:
+    get:
+      operationId: downloadExactProjectDocumentVersion
+      summary: Stream one exact private project document FileVersion.
+      description: Requires current Owner procurement authority for the project. The server confirms the exact document, immutable business version and FileVersion membership before opening bytes. A request cannot select an owning record type or another module. One file is streamed per request; bulk export and signed URLs are not supported.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: documentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: businessVersion
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: fileVersionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: One private file stream. A completion audit is recorded only when the full byte count is sent and the client connection remains open.
+          headers:
+            Content-Disposition: { description: Sanitized attachment filename., schema: { type: string } }
+            Content-Length: { description: 'Expected exact FileVersion byte count, allowing clients to detect truncation.', schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
+            Cache-Control: { schema: { type: string, const: 'max-age=0, no-store, private' } }
+            Pragma: { schema: { type: string, const: no-cache } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { description: "The project or exact document version is outside the caller's current Owner authority or scope." }
+        '503': { description: The exact private source is unavailable; no content is returned. }
   /api/v1/projects/{projectId}/documents:
     get:
       operationId: listProjectTenderDocuments
@@ -47,7 +85,7 @@ paths:
               properties:
                 commandId: { type: string, format: uuid }
                 documentId: { type: string, format: uuid }
-                kind: { type: string, enum: [boq, conditions, specifications] }
+                kind: { type: string, enum: [boq, conditions, specifications, penaltyRules] }
                 title: { type: string, minLength: 1, maxLength: 255 }
                 expectedVersion: { type: integer, minimum: 0, default: 0 }
                 file: { type: string, format: binary }
@@ -174,6 +212,7 @@ paths:
     get:
       operationId: listMyTenderEvaluatorPackages
       summary: List published Tenders covered by the current Owner evaluator grants.
+      description: Returns the authorized Tender's exact project scope for presentation settings. Authorization remains checked against each Tender; no bidder or financial-envelope data is returned.
       security: [{ BearerAuth: [] }]
       responses:
         '200': { description: Current evaluator-scoped Tender packages., content: { application/json: { schema: { $ref: '#/components/schemas/MyTenderEvaluationsEnvelope' } } } }
@@ -183,7 +222,8 @@ paths:
   /api/v1/tenders/my-technical-review-tenders:
     get:
       operationId: listMyTenderTechnicalReviews
-      summary: List published Tenders available to the current technical evaluator.
+      summary: List published Tenders assigned to the current Owner or Consultant technical evaluator.
+      description: Returns only packages that explicitly include the current account in the current evaluation committee. Current Tender-scoped technical-review authority is rechecked for every result. Consultant access requires the current design-project-director role; the response does not contain bids or financial data.
       security: [{ BearerAuth: [] }]
       responses:
         '200': { description: Current technical evaluator's authorized Tender list and response metadata. }
@@ -193,11 +233,16 @@ paths:
     get:
       operationId: listTenderOpportunities
       summary: List Tender opportunities currently available to the authenticated Contractor company.
+      description: >-
+        Returns published package scope, qualification evidence categories, accepted MIME types,
+        and each category's frozen expiry-date requirement for the current Contractor company.
+        The projection contains no bidder rival records, uploaded bid evidence, sealed bid contents, or monetary values.
       security: [{ BearerAuth: [] }]
       responses:
-        '200': { description: Current company-scoped opportunities and response metadata. }
+        '200': { description: Current company-scoped opportunities and response metadata., content: { application/json: { schema: { $ref: '#/components/schemas/TenderOpportunitiesEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/tenders/my-registrations:
     get:
       operationId: listMyTenderPrequalificationRegistrations
@@ -205,8 +250,9 @@ paths:
       description: >-
         The server derives the current company and filters registrations through current
         contractor-contracts-manager grants scoped to each exact Tender and project.
-        It returns only package identifiers, deadlines and concurrency versions for the
-        authenticated company. An inaccessible registration is omitted; rival companies
+        The project_id is this same authorized project scope and is for reading permitted
+        project presentation settings. The response contains package identifiers, deadlines,
+        and concurrency versions for the authenticated company. An inaccessible registration is omitted; rival companies
         and Owner company details are not disclosed.
       security: [{ BearerAuth: [] }]
       responses:
@@ -228,13 +274,17 @@ paths:
   /api/v1/projects/{projectId}/tenders/commands/publish:
     post:
       operationId: proposeAndPublishTenderPackage
-      summary: PROPOSED — publish a full-project or section tender package after current all-five Design-freeze verification.
+      summary: PROPOSED — publish a full-project or declared single-section tender package after current all-five Design-freeze verification.
       description: >-
-        Owner review remains pending for the draft/publish API shape and any
-        commercial interpretation. The Owner supplies specifications, exact
-        document versions, bond requirement text, qualification windows, bid
-        deadline and opening time. The server rejects a schedule that is not
-        future or ordered and does not calculate/default dates or bid terms.
+        Owner review remains pending for the draft/publish API shape, tender
+        preparer relationship/maker-checker rule, and any commercial
+        interpretation. The Owner supplies specifications, exact document
+        versions, bond requirement text, qualification windows, per-category
+        evidence-expiry requirements, bid deadline and opening time. A section
+        request carries one declared section reference and the exact BOQ version;
+        it does not allocate or interpret BOQ lines. The server rejects a
+        schedule that is not future or ordered and does not calculate/default
+        dates or bid terms.
         The server pins BOQ, specifications, conditions and all five
         server-resolved Design drawing versions.
       x-status: proposed-owner-review-pending
@@ -251,11 +301,14 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/ProposedTenderPackagePublicationCommand' }
       responses:
-        '201': { $ref: '#/components/responses/ProposedPublicationCommitted' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/VersionConflict' }
-        '422': { $ref: '#/components/responses/PublicationGuardFailed' }
+        '201': { $ref: '#/components/responses/TenderPackagePublicationCommitted' }
+        '200': { $ref: '#/components/responses/TenderPackagePublicationReplayed' }
+        '401': { $ref: '#/components/responses/TenderPackagePublicationError' }
+        '403': { $ref: '#/components/responses/TenderPackagePublicationError' }
+        '404': { $ref: '#/components/responses/TenderPackagePublicationError' }
+        '409': { $ref: '#/components/responses/TenderPackagePublicationError' }
+        '422': { $ref: '#/components/responses/TenderPackagePublicationRejected' }
+        '503': { $ref: '#/components/responses/TenderPackagePublicationError' }
   /api/v1/tenders/{tenderId}:
     get:
       operationId: getTenderPackage
@@ -347,7 +400,15 @@ paths:
       security: [{ BearerAuth: [] }]
       parameters: [ { $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/FileVersionId' } ]
       responses:
-        '200': { description: Exact pinned file bytes., content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        '200':
+          description: One exact package-pinned file stream. A completed transfer is audited only after the full byte count is sent and the connection remains open.
+          headers:
+            Content-Disposition: { description: Sanitized attachment filename., schema: { type: string } }
+            Content-Length: { description: 'Expected exact FileVersion byte count, allowing clients to detect truncation.', schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
+            Cache-Control: { schema: { type: string, const: 'max-age=0, no-store, private' } }
+            Pragma: { schema: { type: string, const: no-cache } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/TenderNotFound' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
@@ -359,10 +420,17 @@ paths:
       security: [{ BearerAuth: [] }]
       parameters: [ { $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/FileVersionId' } ]
       responses:
-        '200': { description: Exact pinned evidence bytes., content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        '200':
+          description: One exact private evidence stream. A completed transfer is audited only after the full byte count is sent and the connection remains open.
+          headers:
+            Content-Disposition: { description: Sanitized attachment filename., schema: { type: string } }
+            Content-Length: { description: 'Expected exact FileVersion byte count, allowing clients to detect truncation.', schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }
+            Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }
+            Pragma: { schema: { type: string, const: no-cache } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content: { application/octet-stream: { schema: { type: string, format: binary } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { description: Evidence version is not pinned to an undecided submission visible to the current evaluator. }
+        '404': { description: 'Evidence version is not pinned to an undecided submission visible to the current evaluator, or the current actor lacks access.' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/tenders/{tenderId}/status:
     get:
@@ -374,6 +442,7 @@ paths:
       responses:
         '200': { description: Current role-scoped tender status., content: { application/json: { schema: { $ref: '#/components/schemas/TenderStatusEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/TenderNotFound' }
         '503': { $ref: '#/components/responses/SourceUnavailable' }
   /api/v1/tenders/{tenderId}/commands:publish:
@@ -494,90 +563,7 @@ paths:
         and awards are excluded. Assessment scores are individual assessor records and do not select a winner.
       security: [{ BearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/TenderId' }]
-      responses: { '200': { description: Technical review workspace. }, '401': { $ref: '#/components/responses/Unauthenticated' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/TenderNotFound' }, '503': { $ref: '#/components/responses/SourceUnavailable' } }
-  /api/v1/tenders/{tenderId}/technical-recommendations:
-    get:
-      operationId: readTenderTechnicalRecommendation
-      summary: Read the current technical recommendation for an exact Tender.
-      security: [{ BearerAuth: [] }]
-      parameters: [{ $ref: '#/components/parameters/TenderId' }]
-      responses:
-        '200': { description: 'Current recommendation, decision state, and version metadata.' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/TenderNotFound' }
-        '503': { $ref: '#/components/responses/SourceUnavailable' }
-    post:
-      operationId: createTenderTechnicalRecommendation
-      summary: Submit a version-bound technical recommendation for an exact Tender.
-      security: [{ BearerAuth: [] }]
-      parameters: [{ $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [package_version, configuration_version, items]
-              properties:
-                package_version: { type: integer, minimum: 1 }
-                configuration_version: { type: integer, minimum: 1 }
-                items:
-                  type: array
-                  minItems: 1
-                  maxItems: 100
-                  items:
-                    type: object
-                    required: [bid_id, bid_version, assessment_id, assessment_version, position, disposition, rationale]
-                    properties:
-                      bid_id: { type: string, format: uuid }
-                      bid_version: { type: integer, minimum: 1 }
-                      assessment_id: { type: string, format: uuid }
-                      assessment_version: { type: integer, minimum: 1 }
-                      position: { type: integer, minimum: 1 }
-                      disposition: { type: string, enum: [preferred, alternative, clarification_required] }
-                      rationale: { type: string, minLength: 1, maxLength: 4000 }
-                    additionalProperties: false
-              additionalProperties: false
-      responses:
-        '201': { description: Technical recommendation recorded. }
-        '200': { description: Identical idempotent replay. }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/TenderNotFound' }
-        '409': { description: Conflicting retry or current recommendation state prevents submission. }
-        '422': { description: Invalid recommendation input or source references. }
-        '503': { $ref: '#/components/responses/SourceUnavailable' }
-  /api/v1/tenders/{tenderId}/technical-recommendations/{recommendationId}/decision:
-    post:
-      operationId: decideTenderTechnicalRecommendation
-      summary: Record the authorized decision for an exact technical recommendation.
-      security: [{ BearerAuth: [] }]
-      parameters:
-        - { $ref: '#/components/parameters/TenderId' }
-        - { name: recommendationId, in: path, required: true, schema: { type: string, format: uuid } }
-        - { $ref: '#/components/parameters/IdempotencyKey' }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [package_version, configuration_version, decision, rationale]
-              properties:
-                package_version: { type: integer, minimum: 1 }
-                configuration_version: { type: integer, minimum: 1 }
-                decision: { type: string, enum: [approved, returned, rejected] }
-                rationale: { type: string, minLength: 1, maxLength: 4000 }
-              additionalProperties: false
-      responses:
-        '200': { description: Technical recommendation decision recorded or identical replay. }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/TenderNotFound' }
-        '409': { description: 'Stale Tender version, conflicting retry, or recommendation already decided.' }
-        '422': { description: Invalid decision input. }
-        '503': { $ref: '#/components/responses/SourceUnavailable' }
+      responses: { '200': { description: Technical review workspace., content: { application/json: { schema: { $ref: '#/components/schemas/TenderTechnicalReviewEnvelope' } } } }, '401': { $ref: '#/components/responses/Unauthenticated' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/TenderNotFound' }, '503': { $ref: '#/components/responses/SourceUnavailable' } }
   /api/v1/tenders/{tenderId}/bids/{bidId}/technical-assessments:
     post:
       operationId: recordTenderTechnicalAssessment
@@ -590,19 +576,19 @@ paths:
   /api/v1/tenders/{tenderId}/bids/{bidId}/team-members/{memberId}/cv:
     get:
       operationId: downloadTenderBidTeamCv
-      summary: Download the exact proposed team member CV for an assigned committee assessor.
-      description: Access is limited to the current eligible bid and committee. Every delivery is audited and private storage references are never returned.
+      summary: Download the exact proposed team member CV for the assigned committee or owning qualified bidder.
+      description: Access is limited to the current eligible bid and either its assigned committee or its current registered and qualified Contractor account with scoped bid-submit authority. Cross-company and guessed IDs are concealed. Every delivery is audited and private storage references are never returned.
       security: [{ BearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/TenderId' }, { name: bidId, in: path, required: true, schema: { type: string, format: uuid } }, { name: memberId, in: path, required: true, schema: { type: string, format: uuid } }]
-      responses: { '200': { description: Private CV attachment., content: { application/octet-stream: { schema: { type: string, format: binary } } } }, '401': { $ref: '#/components/responses/Unauthenticated' }, '404': { $ref: '#/components/responses/TenderNotFound' }, '503': { $ref: '#/components/responses/SourceUnavailable' } }
+      responses: { '200': { description: Private CV attachment., headers: { Content-Length: { schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }, Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }, X-Content-Type-Options: { schema: { type: string, const: nosniff } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } }, '401': { $ref: '#/components/responses/Unauthenticated' }, '404': { $ref: '#/components/responses/TenderNotFound' }, '503': { $ref: '#/components/responses/SourceUnavailable' } }
   /api/v1/tenders/{tenderId}/bids/{bidId}/technical-document:
     get:
       operationId: downloadTenderTechnicalBidDocument
-      summary: Download the current technical submission for an assigned committee assessor.
-      description: Only eligible bids passing current prequalification are available. The exact original version is streamed privately and every delivery is audited.
+      summary: Download the current technical submission for an assigned committee assessor or its owning qualified bidder.
+      description: Only eligible bids passing current prequalification are available. Access is limited to the assigned committee or the current registered and qualified Contractor account that owns the bid and has scoped bid-submit authority. The exact current original or revised version is streamed privately and every delivery is audited. Financial-envelope contents remain unavailable.
       security: [{ BearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/TenderId' }, { name: bidId, in: path, required: true, schema: { type: string, format: uuid } }]
-      responses: { '200': { description: Private technical submission., content: { application/octet-stream: { schema: { type: string, format: binary } } } }, '401': { $ref: '#/components/responses/Unauthenticated' }, '404': { $ref: '#/components/responses/TenderNotFound' }, '503': { $ref: '#/components/responses/SourceUnavailable' } }
+      responses: { '200': { description: Private technical submission., headers: { Content-Length: { schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }, Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }, X-Content-Type-Options: { schema: { type: string, const: nosniff } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } }, '401': { $ref: '#/components/responses/Unauthenticated' }, '404': { $ref: '#/components/responses/TenderNotFound' }, '503': { $ref: '#/components/responses/SourceUnavailable' } }
   /api/v1/tenders/{tenderId}/prequalification/commands:evaluate:
     post:
       operationId: evaluateTenderPrequalification
@@ -638,7 +624,7 @@ paths:
     get:
       operationId: readTenderClarification
       summary: Read a clarification and its versioned answer as its requester or appointed Project Director.
-      description: Other qualified bidders cannot read the clarification until a numbered addendum publishes the change.
+      description: Clarification responses remain requester-specific. If the Owner publishes a shared-scope change, other bidders receive it through the numbered addendum and its exact issued file versions, not through the requester’s clarification thread.
       security: [{ BearerAuth: [] }]
       parameters: [ { $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/ClarificationId' } ]
       responses: { '200': { description: Scoped clarification details. }, '401': { $ref: '#/components/responses/Unauthenticated' }, '404': { $ref: '#/components/responses/TenderNotFound' } }
@@ -650,7 +636,7 @@ paths:
       security: [{ BearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/TenderId' }]
       responses:
-        '200': { description: Current project document choices and pending scope changes. }
+        '200': { description: 'Current project document choices, issued addendum history and pending scope changes.', content: { application/json: { schema: { $ref: '#/components/schemas/AddendumWorkspaceEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/TenderNotFound' }
@@ -666,6 +652,7 @@ paths:
     post:
       operationId: acknowledgeTenderAddendum
       summary: Record the current qualified company's acknowledgement of the exact issued addendum.
+      description: The addendum must include the authenticated Contractor company in its immutable issue-time recipient snapshot with a known package business version. The command binds the exact addendum version and that stored package version; acknowledgements are company-specific, immutable, and idempotent.
       security: [{ BearerAuth: [] }]
       parameters: [ { $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/AddendumNumber' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AddendumAcknowledgementCommand' } } } }
@@ -674,7 +661,7 @@ paths:
     post:
       operationId: submitSealedTenderBid
       summary: Create one immutable server-timed sealed bid receipt.
-      description: Requires current package/company qualification and all required acknowledgements strictly before the authoritative deadline. The request carries one technical FileVersion ID and one server-created financial-envelope selector; the server resolves their exact Tender/company scope. It accepts no price, storage locator, financial-envelope value, or decryption request.
+      description: Requires current package/company qualification and acknowledgements matching the addendum and package business versions frozen in this company's immutable issue-time recipient snapshots, strictly before the authoritative deadline. The request carries one technical FileVersion ID and one server-created financial-envelope selector; the server resolves their exact Tender/company scope. It accepts no price, storage locator, financial-envelope value, or decryption request.
       security: [{ BearerAuth: [] }]
       parameters: [ { $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SealedBidCommand' } } } }
@@ -682,8 +669,8 @@ paths:
   /api/v1/tenders/{tenderId}/bids/draft/evidence:
     post:
       operationId: uploadSealedTenderBidEvidence
-      summary: Upload one private bid document, encrypted financial envelope, or named team-member CV for the current company's bid draft.
-      description: Requires current qualified Estimator authority. Technical and team CV bytes use Controlled Evidence; financial bytes are stored only as a Tender-owned authenticated encrypted envelope. Each named team member has one immutable, tender/company/draft-scoped CV FileVersion. A replacement is not accepted by this contract.
+      summary: Upload private bid evidence or exact revision evidence for the current company.
+      description: Requires current qualified Estimator authority. Initial technical and team CV bytes use Controlled Evidence; financial bytes are stored only as immutable Tender-owned authenticated encrypted envelopes. revision_technical creates a new immutable technical FileVersion, and revision_financial creates a new immutable encrypted envelope; both require the bidder's own current bid. Bid revisions preserve the originally submitted team. No team or financial contents are returned.
       security: [{ BearerAuth: [] }]
       parameters: [ { $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
@@ -694,13 +681,15 @@ paths:
               type: object
               required: [envelope, file]
               properties:
-                envelope: { type: string, enum: [technical, financial, team_cv] }
+                envelope: { type: string, enum: [technical, financial, team_cv, revision_technical, revision_financial] }
                 member_id: { type: string, format: uuid, description: Required for team_cv only. }
                 name: { type: string, minLength: 1, maxLength: 240, description: Required for team_cv only. }
                 role: { type: string, minLength: 1, maxLength: 120, description: Required for team_cv only. }
+                bid_id: { type: string, format: uuid, description: Required for revision_technical and revision_financial only; must identify the current bid for this authenticated company and Tender. }
                 file: { type: string, format: binary }
               additionalProperties: false
       responses:
+        '200': { description: Exact idempotent replay of the evidence upload., content: { application/json: { schema: { $ref: '#/components/schemas/BidEvidenceUploadEnvelope' } } } }
         '201': { description: Exact private FileVersion ID or server-created financial-envelope selector recorded for this bidder envelope., content: { application/json: { schema: { $ref: '#/components/schemas/BidEvidenceUploadEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -721,6 +710,14 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/TenderNotFound' }
+  /api/v1/tenders/{tenderId}/bids/my/evidence/{fileVersionId}/download:
+    get:
+      operationId: downloadOwnTenderBidDraftEvidence
+      summary: Stream one exact technical draft file or named-team CV for the current qualified bidder.
+      description: Requires current scoped bid-submit authority and current eligibility for the published Tender. Only the authenticated Contractor company's current technical file or staged CV may be streamed; financial envelope files and selectors are never accepted. Delivery is private, no-store, byte-counted, and audited.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }, { name: fileVersionId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Exact private technical/CV file., headers: { Content-Length: { schema: { type: string, pattern: '^(0|[1-9][0-9]*)$' } }, Content-Disposition: { schema: { type: string, pattern: '^attachment;' } }, Cache-Control: { schema: { type: string, const: 'private, no-store, max-age=0' } }, Pragma: { schema: { type: string, const: no-cache } }, X-Content-Type-Options: { schema: { type: string, const: nosniff } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } }, '401': { $ref: '#/components/responses/Unauthenticated' }, '403': { $ref: '#/components/responses/Forbidden' }, '404': { $ref: '#/components/responses/TenderNotFound' }, '503': { $ref: '#/components/responses/SourceUnavailable' } }
   /api/v1/tenders/{tenderId}/commands:open:
     post:
       operationId: openTenderEnvelopes
@@ -737,6 +734,17 @@ paths:
       parameters: [{ $ref: '#/components/parameters/TenderId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TenderEvaluationConfigurationCommand' } } } }
       responses: { '201': { $ref: '#/components/responses/CommandAccepted' }, '403': { $ref: '#/components/responses/Forbidden' }, '409': { $ref: '#/components/responses/VersionConflict' }, '422': { $ref: '#/components/responses/GuardFailed' } }
+  /api/v1/tenders/{tenderId}/evaluation-configuration:
+    get:
+      operationId: readTenderEvaluationConfigurationWorkspace
+      summary: Read current technical criteria and only current scoped committee/approval account candidates for the Owner procurement manager.
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenderId' }]
+      responses:
+        '200': { description: 'Tender package version, immutable current criteria configuration, and eligible scoped account candidates only.', headers: { Cache-Control: { schema: { type: string, const: 'private, no-store' } } }, content: { application/json: { schema: { $ref: '#/components/schemas/TenderEvaluationConfigurationWorkspaceEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/TenderNotFound' }
   /api/v1/tenders/{tenderId}/evaluation-configurations/commands:amend:
     post:
       operationId: amendTenderEvaluationCriteria
@@ -825,10 +833,13 @@ components:
     FileVersionId: { name: fileVersionId, in: path, required: true, schema: { type: string, format: uuid } }
     ClarificationId: { name: clarificationId, in: path, required: true, schema: { type: string, format: uuid } }
     AddendumNumber: { name: addendumNumber, in: path, required: true, schema: { type: integer, minimum: 1 } }
-    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 3, maxLength: 128 }, description: Opaque retry identity; it never grants authority. }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 3, maxLength: 128, pattern: '^[A-Za-z0-9._:-]{3,128}$' }, description: Opaque retry identity; it never grants authority. }
     TenderEvidenceUploadIdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 3, maxLength: 128, pattern: '^[A-Za-z0-9._:-]{3,128}$' }, description: Opaque upload retry identity; it never grants authority. }
   responses:
-    ProposedPublicationCommitted: { description: 'PROPOSED owner-review-pending immutable tender package issue; no bid, notification, payment, delivery, or opening action occurs.' }
+    TenderPackagePublicationCommitted: { description: 'New immutable tender package issue. The body records only the package issue result; it contains no bid, notification, payment, delivery, or opening action.', content: { application/json: { schema: { $ref: '#/components/schemas/TenderPackagePublicationCommittedEnvelope' } } } }
+    TenderPackagePublicationReplayed: { description: 'Identical idempotent retry of the original tender package issue. The body is the original immutable result.', content: { application/json: { schema: { $ref: '#/components/schemas/TenderPackagePublicationCommittedEnvelope' } } } }
+    TenderPackagePublicationError: { description: 'Endpoint-specific denied, inaccessible, retry-conflict, or unavailable response. No package is disclosed or changed.', content: { application/json: { schema: { $ref: '#/components/schemas/TenderPackagePublicationErrorEnvelope' } } } }
+    TenderPackagePublicationRejected: { description: 'Validation error, request-shape rejection, or package guard failure. No tender is published.', content: { application/json: { schema: { oneOf: [{ $ref: '#/components/schemas/LaravelValidationError' }, { allOf: [{ $ref: '#/components/schemas/TenderPackagePublicationErrorEnvelope' }, { not: { $ref: '#/components/schemas/TenderPackagePublicationGuardFailedEnvelope' } }] }, { $ref: '#/components/schemas/TenderPackagePublicationGuardFailedEnvelope' }] }, examples: { guard_failed: { $ref: '#/components/examples/TenderPackagePublicationBlocked' } } } } }
     CommandAccepted: { description: Command accepted or identical original result returned., content: { application/json: { schema: { $ref: '#/components/schemas/CommandResultEnvelope' }, examples: { accepted: { $ref: '#/components/examples/CommandAccepted' } } } } }
     TenderRegistrationEvidenceUploaded: { description: '201 for a newly recorded immutable file version; 200 for the identical idempotent replay. The response contains version metadata only, never a storage locator.', content: { application/json: { schema: { $ref: '#/components/schemas/TenderRegistrationEvidenceUploadEnvelope' } } } }
     TenderEvidenceUploadError: { description: 'Endpoint-specific error envelope for invalid request, authentication, authorization, registration access, idempotency conflict, or unavailable package requirements.', content: { application/json: { schema: { $ref: '#/components/schemas/TenderEvidenceUploadErrorEnvelope' } } } }
@@ -866,6 +877,40 @@ components:
         code: { type: string }
         label: { type: string }
         active: { type: boolean }
+      additionalProperties: false
+    TenderOpportunity:
+      type: object
+      required: [tender_id, project_id, project_label, package_number, scope, issued_at, initial_deadline, resubmission_deadline, bid_deadline, required_evidence, accepted_evidence_formats, required_evidence_expiry, business_version, record_version, registered, can_register]
+      properties:
+        tender_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        project_label: { type: string }
+        package_number: { type: string, minLength: 1 }
+        scope:
+          type: object
+          required: [kind, sections]
+          properties:
+            kind: { enum: [full_project, sections] }
+            sections: { type: array, items: { type: string } }
+          additionalProperties: false
+        issued_at: { type: [string, 'null'], format: date-time }
+        initial_deadline: { type: [string, 'null'], format: date-time }
+        resubmission_deadline: { type: [string, 'null'], format: date-time }
+        bid_deadline: { type: [string, 'null'], format: date-time }
+        required_evidence: { type: array, minItems: 1, items: { type: string, minLength: 1 } }
+        accepted_evidence_formats: { $ref: '#/components/schemas/TenderPrequalificationEvidenceFormats' }
+        required_evidence_expiry: { $ref: '#/components/schemas/TenderPrequalificationEvidenceExpiryRequirements' }
+        business_version: { type: integer, minimum: 1 }
+        record_version: { type: integer, minimum: 1 }
+        registered: { type: boolean }
+        can_register: { type: boolean }
+      additionalProperties: false
+    TenderOpportunitiesEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/TenderOpportunity' } }
+        meta: { $ref: '#/components/schemas/Metadata' }
       additionalProperties: false
     TenderWorkFieldEnvelope:
       type: object
@@ -968,7 +1013,7 @@ components:
       required: [evidence_kind, file]
       properties:
         evidence_kind: { type: string, minLength: 1, maxLength: 64 }
-        expires_at: { type: [string, 'null'], format: date, description: Optional validity end date in YYYY-MM-DD form. }
+        expires_at: { type: [string, 'null'], format: date, description: Validity end date in YYYY-MM-DD form. Required only when the published package marks this exact evidence category as expiry-required; an explicit past date is always rejected. }
         file: { type: string, format: binary }
       additionalProperties: false
     TenderRegistrationEvidenceUploadRecord:
@@ -997,7 +1042,7 @@ components:
       type: object
       required: [code, message, retryable]
       properties:
-        code: { enum: [INVALID_REQUEST, UNAUTHENTICATED, FORBIDDEN, REGISTRATION_NOT_FOUND, IDEMPOTENCY_CONFLICT, EVIDENCE_CATEGORY_NOT_REQUIRED, EVIDENCE_FORMAT_NOT_ALLOWED, SOURCE_UNAVAILABLE] }
+        code: { enum: [INVALID_REQUEST, UNAUTHENTICATED, FORBIDDEN, REGISTRATION_NOT_FOUND, IDEMPOTENCY_CONFLICT, EVIDENCE_CATEGORY_NOT_REQUIRED, EVIDENCE_FORMAT_NOT_ALLOWED, EVIDENCE_EXPIRY_REQUIRED, EVIDENCE_EXPIRED, SOURCE_UNAVAILABLE] }
         message: { type: string }
         retryable: { type: boolean }
       additionalProperties: false
@@ -1022,9 +1067,73 @@ components:
       required: [message]
       properties: { message: { const: 'Unauthenticated.' } }
       additionalProperties: false
+    TenderPackagePublicationResult:
+      type: object
+      required: [outcome, result, record, packageNumber, issuedAt]
+      properties:
+        outcome: { const: committed }
+        result:
+          type: object
+          required: [resultId, eventId]
+          properties:
+            resultId: { type: string, format: uuid }
+            eventId: { type: string, format: uuid }
+          additionalProperties: false
+        record:
+          type: object
+          required: [recordType, recordId, businessVersion]
+          properties:
+            recordType: { const: tender.package }
+            recordId: { type: string, format: uuid }
+            businessVersion: { type: integer, minimum: 1 }
+          additionalProperties: false
+        packageNumber: { type: string, minLength: 1 }
+        issuedAt: { type: string, format: date-time }
+      additionalProperties: false
+    TenderPackagePublicationCommittedEnvelope:
+      type: object
+      required: [data]
+      properties: { data: { $ref: '#/components/schemas/TenderPackagePublicationResult' } }
+      additionalProperties: false
+    TenderPackagePublicationBlocker:
+      type: object
+      required: [type]
+      properties:
+        type: { enum: [design-freeze-not-current, work-field-unavailable, boq-file-version-required, conditions-file-versions-required, specification-file-versions-required, bid-bond-requirement-incomplete, prequalification-evidence-formats-incomplete, prequalification-evidence-expiry-requirements-incomplete, section-ref-invalid, file-version-duplicated, invalid-prequalification-window, file-version-unavailable, project-document-version-not-current] }
+        discipline: { type: string, minLength: 1 }
+        fileVersionId: { type: string, format: uuid }
+        kind: { type: string, minLength: 1 }
+      additionalProperties: false
+    TenderPackagePublicationError:
+      type: object
+      required: [code, message, retryable]
+      properties:
+        code: { enum: [UNAUTHENTICATED, COMMAND_ID_REUSED, FORBIDDEN, PROJECT_NOT_FOUND, SOURCE_UNAVAILABLE, INVALID_IDEMPOTENCY_KEY, INVALID_REQUEST] }
+        message: { type: string, minLength: 1, maxLength: 160 }
+        retryable: { type: boolean }
+      additionalProperties: false
+    TenderPackagePublicationErrorEnvelope:
+      type: object
+      required: [error]
+      properties: { error: { $ref: '#/components/schemas/TenderPackagePublicationError' } }
+      additionalProperties: false
+    TenderPackagePublicationGuardFailed:
+      type: object
+      required: [code, message, retryable, blockers]
+      properties:
+        code: { const: TENDER_GUARD_FAILED }
+        message: { type: string, minLength: 1, maxLength: 160 }
+        retryable: { type: boolean }
+        blockers: { type: array, minItems: 1, items: { $ref: '#/components/schemas/TenderPackagePublicationBlocker' } }
+      additionalProperties: false
+    TenderPackagePublicationGuardFailedEnvelope:
+      type: object
+      required: [error]
+      properties: { error: { $ref: '#/components/schemas/TenderPackagePublicationGuardFailed' } }
+      additionalProperties: false
     ProposedTenderPackagePublicationCommand:
       type: object
-      required: [work_field_id, scope, boq_file_version_id, specification_file_version_ids, condition_file_version_ids, proposed_penalty_text, bid_bond_required, required_evidence_formats, prequalification, bid_deadline, opening_at]
+      required: [work_field_id, scope, boq_file_version_id, specification_file_version_ids, condition_file_version_ids, proposed_penalty_text, bid_bond_required, required_evidence_formats, required_evidence_expiry, prequalification, bid_deadline, opening_at]
       properties:
         work_field_id: { type: string, format: uuid, description: Must refer to an active platform-managed work field. }
         scope:
@@ -1032,32 +1141,26 @@ components:
           required: [kind, section_refs]
           properties:
             kind: { enum: [full_project, sections] }
-            section_refs: { type: array, items: { type: string, minLength: 1, maxLength: 128 } }
+            section_refs: { type: array, description: 'For full_project this must be empty. For sections it contains exactly one declared section reference; no BOQ line allocation is accepted.', items: { type: string, minLength: 1, maxLength: 128 } }
           additionalProperties: false
-        boq_file_version_id: { type: string, format: uuid }
+        boq_file_version_id: { type: [string, 'null'], format: uuid, description: 'Exact BOQ file version pinned to the tender package. A null value is accepted only to return its explicit publication guard; the API accepts no line-level BOQ partition or allocation fields.' }
+        penalty_rules_file_version_id: { type: [string, 'null'], format: uuid, description: 'Optional exact Owner-registered penalty-rules FileVersion included in the immutable issue. It is disclosed as a document only; no formula or financial effect is inferred.' }
         specification_file_version_ids: { type: array, minItems: 1, items: { type: string, format: uuid }, uniqueItems: true }
-        condition_file_version_ids: { type: array, minItems: 1, items: { type: string, format: uuid }, uniqueItems: true }
+        condition_file_version_ids: { type: array, items: { type: string, format: uuid }, uniqueItems: true }
         proposed_penalty_text: { type: string, minLength: 1, maxLength: 10000, description: 'Owner-supplied proposed rule text is versioned with the package; no penalty formula, rate, or period is interpreted or evaluated.' }
         bid_bond_required: { type: boolean }
-        bid_bond_requirement_text: { type: string, minLength: 1, maxLength: 10000 }
+        bid_bond_requirement_text: { type: [string, 'null'], minLength: 1, maxLength: 10000 }
         required_evidence_formats:
-          type: object
-          required: [companyRegistration, projectHistory, employeeCount, equipment, financialStatements, solvencyLetter]
-          properties:
-            companyRegistration: { $ref: '#/components/schemas/RequiredEvidenceFormats' }
-            projectHistory: { $ref: '#/components/schemas/RequiredEvidenceFormats' }
-            employeeCount: { $ref: '#/components/schemas/RequiredEvidenceFormats' }
-            equipment: { $ref: '#/components/schemas/RequiredEvidenceFormats' }
-            financialStatements: { $ref: '#/components/schemas/RequiredEvidenceFormats' }
-            solvencyLetter: { $ref: '#/components/schemas/RequiredEvidenceFormats' }
-            bidBond: { $ref: '#/components/schemas/RequiredEvidenceFormats' }
-          additionalProperties: false
+          $ref: '#/components/schemas/TenderPrequalificationEvidenceFormats'
+        required_evidence_expiry:
+          $ref: '#/components/schemas/TenderPrequalificationEvidenceExpiryRequirements'
         prequalification:
           type: object
-          required: [initial_deadline, resubmission_deadline]
+          required: [initial_deadline, resubmission_deadline, resubmission_rule]
           properties:
             initial_deadline: { type: string, format: date-time }
             resubmission_deadline: { type: string, format: date-time }
+            resubmission_rule: { enum: [not_allowed, after_fail_until_deadline] }
             clarification_deadline: { type: [string, 'null'], format: date-time, description: 'Optional owner-supplied cutoff. Clarification submission remains unavailable when no deadline is configured.' }
           additionalProperties: false
         bid_deadline: { type: string, format: date-time }
@@ -1072,49 +1175,87 @@ components:
                 type: object
                 required: [bidBond]
                 properties: { bidBond: { $ref: '#/components/schemas/RequiredEvidenceFormats' } }
+              required_evidence_expiry:
+                type: object
+                required: [bidBond]
+                properties: { bidBond: { type: boolean } }
         - if: { properties: { bid_bond_required: { const: false } }, required: [bid_bond_required] }
           then:
-            not:
-              required: [bid_bond_requirement_text]
-              properties: { bid_bond_requirement_text: { type: string } }
             properties:
-              bid_bond_requirement_text: { type: string }
+              bid_bond_requirement_text: { type: [string, 'null'] }
               required_evidence_formats:
                 type: object
                 not:
                   required: [bidBond]
                   properties: { bidBond: { $ref: '#/components/schemas/RequiredEvidenceFormats' } }
-                properties: { bidBond: { $ref: '#/components/schemas/RequiredEvidenceFormats' } }
+              required_evidence_expiry:
+                type: object
+                not:
+                  required: [bidBond]
+                  properties: { bidBond: { type: boolean } }
+                properties: { bidBond: { type: boolean } }
         - if: { properties: { scope: { properties: { kind: { const: sections } }, required: [kind] } }, required: [scope] }
           then: { properties: { scope: { properties: { section_refs: { minItems: 1, maxItems: 1 } } } } }
+        - if: { properties: { scope: { properties: { kind: { const: full_project } }, required: [kind] } }, required: [scope] }
+          then: { properties: { scope: { properties: { section_refs: { maxItems: 0 } } } } }
       additionalProperties: false
     RequiredEvidenceFormats:
       type: array
       minItems: 1
       uniqueItems: true
       items: { type: string, minLength: 3, maxLength: 127, pattern: '^[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+$' }
+    TenderPrequalificationEvidenceFormats:
+      type: object
+      required: [companyRegistration, projectHistory, employeeCount, equipment, financialStatements, solvencyLetter]
+      properties:
+        companyRegistration: { $ref: '#/components/schemas/RequiredEvidenceFormats' }
+        projectHistory: { $ref: '#/components/schemas/RequiredEvidenceFormats' }
+        employeeCount: { $ref: '#/components/schemas/RequiredEvidenceFormats' }
+        equipment: { $ref: '#/components/schemas/RequiredEvidenceFormats' }
+        financialStatements: { $ref: '#/components/schemas/RequiredEvidenceFormats' }
+        solvencyLetter: { $ref: '#/components/schemas/RequiredEvidenceFormats' }
+        bidBond: { $ref: '#/components/schemas/RequiredEvidenceFormats' }
+      additionalProperties: false
+    TenderPrequalificationEvidenceExpiryRequirements:
+      type: object
+      description: Per-category expiry policy frozen with the package. true requires a non-expired expires_at value; false permits an absent value but never a past value.
+      required: [companyRegistration, projectHistory, employeeCount, equipment, financialStatements, solvencyLetter]
+      properties:
+        companyRegistration: { type: boolean }
+        projectHistory: { type: boolean }
+        employeeCount: { type: boolean }
+        equipment: { type: boolean }
+        financialStatements: { type: boolean }
+        solvencyLetter: { type: boolean }
+        bidBond: { type: boolean }
+      additionalProperties: false
     Metadata: { type: object, required: [correlation_id, data_as_of], properties: { correlation_id: { type: string, format: uuid }, data_as_of: { type: string, format: date-time } }, additionalProperties: false }
     TenderRead: { type: object, required: [id, work_field_id, package_number, state, business_version, scope], properties: { id: { type: string, format: uuid }, work_field_id: { type: string, format: uuid }, package_number: { type: string }, state: { enum: [draft, published, closed] }, business_version: { type: integer, minimum: 1 }, scope: { type: object, required: [project_id], properties: { project_id: { type: string, format: uuid }, tender_id: { type: string, format: uuid } }, additionalProperties: false }, addendum_numbers: { type: array, items: { type: integer, minimum: 1 } }, sealed_bid_count: { type: integer, minimum: 0 } }, additionalProperties: false }
     TenderReadEnvelope: { type: object, required: [data, meta], properties: { data: { $ref: '#/components/schemas/TenderRead' }, meta: { $ref: '#/components/schemas/Metadata' } }, additionalProperties: false }
     VersionedCommand: { type: object, required: [expected_concurrency_version, business_version], properties: { expected_concurrency_version: { type: integer, minimum: 1 }, business_version: { type: integer, minimum: 1 }, evidence_file_version_ids: { type: array, items: { type: string, format: uuid } } }, additionalProperties: false }
-    PrequalificationSubmissionCommand: { type: object, required: [expected_concurrency_version, business_version, evidence_file_version_ids], properties: { expected_concurrency_version: { type: integer, minimum: 1 }, business_version: { type: integer, minimum: 1 }, evidence_file_version_ids: { type: array, minItems: 6, maxItems: 7, uniqueItems: true, items: { type: string, format: uuid } } }, additionalProperties: false, description: 'Exactly one current FileVersion is required for each Owner-configured category: six baseline kinds, plus bidBond only when configured. The server checks MIME, explicit expiry, exact registration scope, attempt count and configured window, then freezes full immutable evidence pins.' }
-    PrequalificationEvaluationCommand: { type: object, required: [expected_concurrency_version, business_version, attempt_id, attempt_version, criteria_id, criteria_version, decision, score], properties: { expected_concurrency_version: { type: integer, minimum: 1 }, business_version: { type: integer, minimum: 1 }, attempt_id: { type: string, format: uuid }, attempt_version: { type: integer, minimum: 1 }, criteria_id: { type: string, format: uuid }, criteria_version: { type: integer, minimum: 1 }, decision: { enum: [Pass, Fail] }, score: { type: integer, minimum: 0 }, reason: { type: [string, 'null'], minLength: 1 } }, allOf: [ { if: { properties: { decision: { const: Fail } }, required: [decision] }, then: { properties: { reason: { type: string, minLength: 1 } }, required: [reason] } } ], additionalProperties: false }
+    PrequalificationSubmissionCommand: { type: object, required: [expected_concurrency_version, business_version, evidence_file_version_ids], properties: { expected_concurrency_version: { type: integer, minimum: 1 }, business_version: { type: integer, minimum: 1 }, evidence_file_version_ids: { type: array, minItems: 6, maxItems: 7, uniqueItems: true, items: { type: string, format: uuid } } }, additionalProperties: false, description: 'Exactly one current FileVersion is required for each of the six BA-T04 baseline categories and the optional bid-bond category when required by the package. The server checks MIME, the frozen per-category expiry policy, explicit expiry, exact registration scope, attempt count and configured window, then freezes full immutable evidence pins.' }
+    PrequalificationEvaluationCommand: { type: object, required: [expected_concurrency_version, business_version, attempt_id, attempt_version, requirements_version_id, decision], properties: { expected_concurrency_version: { type: integer, minimum: 1 }, business_version: { type: integer, minimum: 1 }, attempt_id: { type: string, format: uuid }, attempt_version: { type: integer, minimum: 1 }, requirements_version_id: { type: string, format: uuid }, decision: { enum: [Pass, Fail] }, reason: { type: [string, 'null'], minLength: 1 } }, allOf: [ { if: { properties: { decision: { const: Fail } }, required: [decision] }, then: { properties: { reason: { type: string, minLength: 1 } }, required: [reason] } } ], additionalProperties: false }
     ClarificationSubmitCommand: { type: object, required: [expected_concurrency_version, business_version, source_file_version_id, question_text], properties: { expected_concurrency_version: { type: integer, minimum: 1 }, business_version: { type: integer, minimum: 1 }, source_file_version_id: { type: string, format: uuid }, question_text: { type: string, minLength: 1, maxLength: 10000 } }, additionalProperties: false, description: 'The source file version must be an exact version issued in this Tender package; requester identity comes from the current account.' }
     ClarificationAnswerCommand: { type: object, required: [expected_concurrency_version, business_version, question_version, status, answer_text], properties: { expected_concurrency_version: { type: integer, minimum: 1 }, business_version: { type: integer, minimum: 1 }, question_version: { type: integer, minimum: 1 }, status: { enum: [OutOfScope, ScopeChangePending, Answered] }, answer_text: { type: string, minLength: 1, maxLength: 10000 }, reason: { type: string, minLength: 1 } }, allOf: [ { if: { properties: { status: { const: OutOfScope } }, required: [status] }, then: { properties: { reason: { type: string, minLength: 1 } }, required: [reason] } } ], additionalProperties: false }
-    AddendumPublishCommand: { type: object, required: [expected_concurrency_version, business_version, source_clarification_id, source_response_version, affected_file_version_ids], properties: { expected_concurrency_version: { type: integer, minimum: 1 }, business_version: { type: integer, minimum: 1 }, source_clarification_id: { type: string, format: uuid }, source_response_version: { type: integer, minimum: 1 }, affected_file_version_ids: { type: array, minItems: 1, items: { type: string, format: uuid } } }, additionalProperties: false, description: 'The server assigns the next number, resolves file pins and preserves prior issues.' }
+    AddendumPublishCommand: { type: object, required: [expected_concurrency_version, business_version, source_clarification_id, source_response_version, affected_file_version_ids], properties: { expected_concurrency_version: { type: integer, minimum: 1 }, business_version: { type: integer, minimum: 1 }, source_clarification_id: { type: string, format: uuid }, source_response_version: { type: integer, minimum: 1 }, affected_file_version_ids: { type: array, minItems: 1, items: { type: string, format: uuid } }, supersedes_number: { type: [integer, 'null'], minimum: 1, description: Optional explicit earlier addendum number that this addendum replaces; not inferred from sequence. } }, additionalProperties: false, description: 'The server assigns the next number, resolves file pins and preserves prior issues.' }
     AddendumAcknowledgementCommand: { type: object, required: [expected_concurrency_version, business_version, addendum_version], properties: { expected_concurrency_version: { type: integer, minimum: 1 }, business_version: { type: integer, minimum: 1 }, addendum_version: { type: integer, minimum: 1 } }, additionalProperties: false }
     IssuedDrawingSource: { type: object, required: [design_package_id, design_package_version, drawing_id, revision_id, revision_code, revision_version], properties: { design_package_id: { type: string, format: uuid }, design_package_version: { type: integer, minimum: 1 }, drawing_id: { type: string, format: uuid }, revision_id: { type: string, format: uuid }, revision_code: { type: string, minLength: 1 }, revision_version: { type: integer, minimum: 1 } }, additionalProperties: false, description: 'Exact Design package and included drawing-revision selectors. Full original EvidenceRef pins remain server-side.' }
     IssuedDocument: { type: object, required: [kind, file_version_id], properties: { kind: { enum: [boq, drawings, specifications, conditions, bidBondRules, penaltyRules] }, file_version_id: { type: string, format: uuid }, source: { $ref: '#/components/schemas/IssuedDrawingSource' } }, allOf: [ { if: { properties: { kind: { const: drawings } }, required: [kind] }, then: { properties: { source: { $ref: '#/components/schemas/IssuedDrawingSource' } }, required: [source] }, else: { not: { properties: { source: { $ref: '#/components/schemas/IssuedDrawingSource' } }, required: [source] } } } ], additionalProperties: false }
-    AddendumRead: { type: object, required: [number, business_version, issued_at, changed_file_version_ids], properties: { number: { type: integer, minimum: 1 }, business_version: { type: integer, minimum: 1 }, issued_at: { type: string, format: date-time }, supersedes_number: { type: integer, minimum: 1 }, changed_file_version_ids: { type: array, minItems: 1, items: { type: string, format: uuid } } }, additionalProperties: false }
-    IssuedDocuments: { type: object, required: [package_id, package_business_version, package_record_version, issued_at, documents, addenda], properties: { package_id: { type: string, format: uuid }, package_business_version: { type: integer, minimum: 1 }, package_record_version: { type: integer, minimum: 1 }, issued_at: { type: string, format: date-time }, documents: { type: array, minItems: 3, items: { $ref: '#/components/schemas/IssuedDocument' } }, addenda: { type: array, items: { $ref: '#/components/schemas/AddendumRead' } } }, additionalProperties: false }
+    AddendumRead: { type: object, required: [id, number, business_version, issued_at, acknowledged, changed_file_version_ids], properties: { id: { type: string, format: uuid }, number: { type: integer, minimum: 1 }, business_version: { type: integer, minimum: 1 }, issued_at: { type: string, format: date-time }, acknowledged: { type: boolean, description: Company-specific acknowledgement state bound to the immutable issue-time package business version. Addenda are returned only to companies with a known version in the immutable recipient snapshot. }, supersedes_number: { type: [integer, 'null'], minimum: 1 }, changed_file_version_ids: { type: array, minItems: 1, items: { type: string, format: uuid } } }, additionalProperties: false }
+    AddendumWorkspace: { type: object, required: [tender_id, project_id, package_business_version, package_record_version, bid_deadline, current_documents, pending_scope_changes, published_addenda], properties: { tender_id: { type: string, format: uuid }, project_id: { type: string, format: uuid }, package_business_version: { type: integer, minimum: 1 }, package_record_version: { type: integer, minimum: 1 }, bid_deadline: { type: [string, 'null'], format: date-time }, current_documents: { type: array, items: { $ref: '#/components/schemas/AddendumWorkspaceDocument' } }, pending_scope_changes: { type: array, items: { $ref: '#/components/schemas/AddendumPendingScopeChange' } }, published_addenda: { type: array, items: { $ref: '#/components/schemas/PublishedAddendumHistoryItem' } } }, additionalProperties: false }
+    AddendumWorkspaceDocument: { type: object, required: [project_document_id, kind, title, version, file_version_id, filename, media_type], properties: { project_document_id: { type: string, format: uuid }, kind: { enum: [boq, conditions, specifications, penaltyRules] }, title: { type: string }, version: { type: integer, minimum: 1 }, file_version_id: { type: string, format: uuid }, filename: { type: string }, media_type: { type: string } }, additionalProperties: false }
+    AddendumPendingScopeChange: { type: object, required: [clarification_id, question_text, source_file_version_id, requester_company_id, asked_at, response_version, answer_text, answered_at], properties: { clarification_id: { type: string, format: uuid }, question_text: { type: string }, source_file_version_id: { type: string, format: uuid }, requester_company_id: { type: string, format: uuid }, asked_at: { type: string, format: date-time }, response_version: { type: integer, minimum: 1 }, answer_text: { type: string }, answered_at: { type: string, format: date-time } }, additionalProperties: false }
+    PublishedAddendumHistoryItem: { type: object, required: [number, business_version, issued_at, supersedes_number], properties: { number: { type: integer, minimum: 1 }, business_version: { type: integer, minimum: 1 }, issued_at: { type: string, format: date-time }, supersedes_number: { type: [integer, 'null'], minimum: 1 } }, additionalProperties: false }
+    AddendumWorkspaceEnvelope: { type: object, required: [data, meta], properties: { data: { $ref: '#/components/schemas/AddendumWorkspace' }, meta: { $ref: '#/components/schemas/Metadata' } }, additionalProperties: false }
+    IssuedDocuments: { type: object, required: [package_id, project_id, package_business_version, package_record_version, issued_at, documents, addenda], properties: { package_id: { type: string, format: uuid }, project_id: { type: string, format: uuid }, package_business_version: { type: integer, minimum: 1 }, package_record_version: { type: integer, minimum: 1 }, issued_at: { type: string, format: date-time }, documents: { type: array, minItems: 3, items: { $ref: '#/components/schemas/IssuedDocument' } }, addenda: { type: array, items: { $ref: '#/components/schemas/AddendumRead' } } }, additionalProperties: false }
     IssuedDocumentsEnvelope: { type: object, required: [data, meta], properties: { data: { $ref: '#/components/schemas/IssuedDocuments' }, meta: { $ref: '#/components/schemas/Metadata' } }, additionalProperties: false }
     PendingTenderItem: { type: object, required: [kind, recordId, accountableParty, ageMinutes], properties: { kind: { enum: [clarification, addendum] }, recordId: { type: string, format: uuid }, accountableParty: { type: string, minLength: 3 }, ageMinutes: { type: integer, minimum: 0 } }, additionalProperties: false }
-    OwnerTenderStatus: { type: object, required: [audience, packageId, stage, counts, deadlines, pendingItems], properties: { audience: { const: owner }, packageId: { type: string, format: uuid }, stage: { enum: [draft, published, closed] }, counts: { type: object, required: [registered, qualified, disqualified, bidSubmitted, noBidQualified], properties: { registered: { type: integer, minimum: 0 }, qualified: { type: integer, minimum: 0 }, disqualified: { type: integer, minimum: 0 }, bidSubmitted: { type: integer, minimum: 0 }, noBidQualified: { type: integer, minimum: 0 } }, additionalProperties: false }, deadlines: { type: object, required: [prequalification, bid, opening], properties: { prequalification: { type: string, format: date-time }, bid: { type: string, format: date-time }, opening: { type: string, format: date-time } }, additionalProperties: false }, pendingItems: { type: array, items: { $ref: '#/components/schemas/PendingTenderItem' } } }, additionalProperties: false }
-    ContractorTenderStatus: { type: object, required: [audience, packageId, registration, qualification, acknowledgedAddendumNumbers, bidStatus, clarificationIds], properties: { audience: { const: contractor }, packageId: { type: string, format: uuid }, registration: { enum: [none, registered] }, qualification: { enum: [none, Pass, Fail, not-current] }, acknowledgedAddendumNumbers: { type: array, items: { type: integer, minimum: 1 } }, bidStatus: { enum: [submitted, no-bid] }, clarificationIds: { type: array, items: { type: string, format: uuid } } }, additionalProperties: false }
-    ContractorPrequalificationEvidenceRequirement: { type: object, required: [evidence_kind, accepted_media_types], properties: { evidence_kind: { type: string, minLength: 1 }, accepted_media_types: { type: array, minItems: 1, items: { type: string, minLength: 1 } } }, additionalProperties: false }
+    OwnerTenderStatus: { type: object, required: [audience, packageId, projectId, packageBusinessVersion, bidDeadlineVersion, stage, counts, deadlines, pendingItems], properties: { audience: { const: owner }, packageId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, packageBusinessVersion: { type: integer, minimum: 1 }, bidDeadlineVersion: { type: integer, minimum: 1 }, stage: { enum: [draft, published, closed] }, counts: { type: object, required: [registered, qualified, disqualified, bidSubmitted, noBidQualified], properties: { registered: { type: integer, minimum: 0 }, qualified: { type: integer, minimum: 0 }, disqualified: { type: integer, minimum: 0 }, bidSubmitted: { type: integer, minimum: 0 }, noBidQualified: { type: integer, minimum: 0 } }, additionalProperties: false }, deadlines: { type: object, required: [prequalification, bid, opening], properties: { prequalification: { type: string, format: date-time }, bid: { type: string, format: date-time }, opening: { type: string, format: date-time } }, additionalProperties: false }, pendingItems: { type: array, items: { $ref: '#/components/schemas/PendingTenderItem' } } }, additionalProperties: false }
+    ContractorTenderStatus: { type: object, required: [audience, packageId, projectId, stage, packageBusinessVersion, bidDeadlineVersion, bidDeadline, registration, qualification, acknowledgedAddendumNumbers, bidStatus, clarificationIds], properties: { audience: { const: contractor }, packageId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, stage: { enum: [draft, published, closed] }, packageBusinessVersion: { type: integer, minimum: 1 }, bidDeadlineVersion: { type: integer, minimum: 1 }, bidDeadline: { type: string, format: date-time, description: 'Current effective deadline, including the latest issued extension.' }, registration: { enum: [none, registered] }, qualification: { enum: [none, Pass, Fail, not-current] }, acknowledgedAddendumNumbers: { type: array, items: { type: integer, minimum: 1 } }, bidStatus: { enum: [submitted, not-submitted, no-bid], description: not-submitted applies while the effective bid window remains open; no-bid applies once the package is closed or the latest bid deadline has passed. }, clarificationIds: { type: array, items: { type: string, format: uuid } } }, additionalProperties: false }
+    ContractorPrequalificationEvidenceRequirement: { type: object, required: [evidence_kind, accepted_media_types, expiry_required], properties: { evidence_kind: { type: string, minLength: 1 }, accepted_media_types: { type: array, minItems: 1, items: { type: string, minLength: 1 } }, expiry_required: { type: boolean, description: Whether this evidence category must have a non-expired expiry date before upload or submission. } }, additionalProperties: false }
     ContractorPrequalificationEvidenceVersion: { type: object, required: [file_version_id, filename, media_type, server_recorded_at, evidence_kind, expires_at], properties: { file_version_id: { type: string, format: uuid }, filename: { type: string, minLength: 1 }, media_type: { type: string, minLength: 1 }, server_recorded_at: { type: string, format: date-time }, evidence_kind: { type: string, minLength: 1 }, expires_at: { type: [string, 'null'], format: date } }, additionalProperties: false }
-    ContractorPrequalificationAttempt: { type: object, required: [id, attempt_number, status, package_business_version, submitted_at, decision, score, reason, evaluated_at], properties: { id: { type: string, format: uuid }, attempt_number: { type: integer, minimum: 1, maximum: 2 }, status: { type: string }, package_business_version: { type: integer, minimum: 1 }, submitted_at: { type: string, format: date-time }, decision: { type: [string, 'null'], enum: [Pass, Fail, null] }, score: { type: [integer, 'null'], minimum: 0 }, reason: { type: [string, 'null'] }, evaluated_at: { type: [string, 'null'], format: date-time } }, additionalProperties: false }
-    ContractorPrequalificationWorkspace: { type: object, required: [tender_id, registration_id, registration_state, package_business_version, registration_business_version, registration_record_version, deadlines, required_evidence, evidence_versions, attempts], properties: { tender_id: { type: string, format: uuid }, registration_id: { type: string, format: uuid }, registration_state: { const: registered }, package_business_version: { type: integer, minimum: 1 }, registration_business_version: { type: integer, minimum: 1 }, registration_record_version: { type: integer, minimum: 1 }, deadlines: { type: object, required: [initial, resubmission, bid], properties: { initial: { type: string, format: date-time }, resubmission: { type: string, format: date-time }, bid: { type: string, format: date-time } }, additionalProperties: false }, required_evidence: { type: array, minItems: 6, maxItems: 7, items: { $ref: '#/components/schemas/ContractorPrequalificationEvidenceRequirement' } }, evidence_versions: { type: array, items: { $ref: '#/components/schemas/ContractorPrequalificationEvidenceVersion' } }, attempts: { type: array, maxItems: 2, items: { $ref: '#/components/schemas/ContractorPrequalificationAttempt' } } }, additionalProperties: false }
+    ContractorPrequalificationAttempt: { type: object, required: [id, attempt_number, status, package_business_version, requirements_version_id, submitted_at, decision, reason, evaluated_at], properties: { id: { type: string, format: uuid }, attempt_number: { type: integer, minimum: 1, maximum: 2 }, status: { type: string }, package_business_version: { type: integer, minimum: 1 }, requirements_version_id: { type: [string, 'null'], format: uuid }, submitted_at: { type: string, format: date-time }, decision: { type: [string, 'null'], enum: [Pass, Fail, null] }, reason: { type: [string, 'null'] }, evaluated_at: { type: [string, 'null'], format: date-time } }, additionalProperties: false }
+    ContractorPrequalificationWorkspace: { type: object, required: [tender_id, project_id, registration_id, registration_state, package_business_version, requirements_version_id, registration_business_version, registration_record_version, server_time, deadlines, resubmission_rule, required_evidence, evidence_versions, attempts], properties: { tender_id: { type: string, format: uuid }, project_id: { type: string, format: uuid }, registration_id: { type: string, format: uuid }, registration_state: { const: registered }, package_business_version: { type: integer, minimum: 1 }, requirements_version_id: { type: string, format: uuid }, registration_business_version: { type: integer, minimum: 1 }, registration_record_version: { type: integer, minimum: 1 }, server_time: { type: string, format: date-time, description: Authoritative API response time used only for presentation countdowns; the submit command rechecks the deadline transactionally. }, deadlines: { type: object, required: [initial, resubmission, bid], properties: { initial: { type: string, format: date-time }, resubmission: { type: string, format: date-time }, bid: { type: string, format: date-time } }, additionalProperties: false }, resubmission_rule: { enum: [not_allowed, after_fail_until_deadline] }, required_evidence: { type: array, minItems: 1, maxItems: 20, items: { $ref: '#/components/schemas/ContractorPrequalificationEvidenceRequirement' } }, evidence_versions: { type: array, items: { $ref: '#/components/schemas/ContractorPrequalificationEvidenceVersion' } }, attempts: { type: array, maxItems: 2, items: { $ref: '#/components/schemas/ContractorPrequalificationAttempt' } } }, additionalProperties: false }
     ContractorPrequalificationWorkspaceEnvelope: { type: object, required: [data, meta], properties: { data: { $ref: '#/components/schemas/ContractorPrequalificationWorkspace' }, meta: { $ref: '#/components/schemas/Metadata' } }, additionalProperties: false }
     TenderEvaluationQueueEnvelope:
       type: object
@@ -1122,19 +1263,11 @@ components:
       properties:
         data:
           type: object
-          required: [tender_id, criteria, submissions]
+          required: [tender_id, project_id, requirements_version_id, submissions]
           properties:
             tender_id: { type: string, format: uuid }
-            criteria:
-              oneOf:
-                - type: 'null'
-                - type: object
-                  required: [id, version, document]
-                  properties:
-                    id: { type: string, format: uuid }
-                    version: { type: integer, minimum: 1 }
-                    document: { type: object, minProperties: 1, additionalProperties: true }
-                  additionalProperties: false
+            project_id: { type: string, format: uuid }
+            requirements_version_id: { type: string, format: uuid }
             submissions:
               type: array
               items:
@@ -1167,11 +1300,29 @@ components:
           additionalProperties: false
         meta: { $ref: '#/components/schemas/Metadata' }
       additionalProperties: false
-    MyTenderRegistration: { type: object, required: [tender_id, registration_id, package_number, initial_deadline, package_business_version, registration_record_version], properties: { tender_id: { type: string, format: uuid }, registration_id: { type: string, format: uuid }, package_number: { type: string, minLength: 1 }, initial_deadline: { type: string, format: date-time }, package_business_version: { type: integer, minimum: 1 }, registration_record_version: { type: integer, minimum: 1 } }, additionalProperties: false }
+    TenderTechnicalReviewEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [tender_id, project_id, package_version, package_record_version, configuration_version, criteria, bids]
+          properties:
+            tender_id: { type: string, format: uuid }
+            project_id: { type: string, format: uuid }
+            package_version: { type: integer, minimum: 1 }
+            package_record_version: { type: integer, minimum: 1 }
+            configuration_version: { type: integer, minimum: 1 }
+            criteria: { type: array, items: { type: object, required: [criterion_id, label, weight, minimum_score, maximum_score, evidence_required], properties: { criterion_id: { type: string }, label: { type: string }, label_ar: { type: [string, 'null'] }, weight: { type: number }, minimum_score: { type: number }, maximum_score: { type: number }, evidence_required: { type: boolean } }, additionalProperties: false } }
+            bids: { type: array, items: { type: object, required: [bid_id, company_id, bid_version, package_version, technical_file_version_id, team_members, assessment_id, assessment_version, weighted_score_percentage, scores], properties: { bid_id: { type: string, format: uuid }, company_id: { type: string, format: uuid }, bid_version: { type: integer, minimum: 1 }, package_version: { type: integer, minimum: 1 }, technical_file_version_id: { type: string, format: uuid }, team_members: { type: array, items: { type: object, required: [member_id, name, role, cv_file_version_id, cv_version], properties: { member_id: { type: string, format: uuid }, name: { type: string }, role: { type: string }, cv_file_version_id: { type: string, format: uuid }, cv_version: { type: integer, minimum: 1 } }, additionalProperties: false } }, assessment_id: { type: [string, 'null'], format: uuid }, assessment_version: { type: [integer, 'null'], minimum: 1 }, weighted_score_percentage: { type: [number, 'null'], minimum: 0, maximum: 100 }, scores: { type: array, items: { type: object, required: [criterion_id, score, evidence_file_version_id, rationale], properties: { criterion_id: { type: string }, score: { type: number }, evidence_file_version_id: { type: [string, 'null'], format: uuid }, rationale: { type: [string, 'null'] } }, additionalProperties: false } } }, additionalProperties: false } }
+          additionalProperties: false
+        meta: { $ref: '#/components/schemas/Metadata' }
+      additionalProperties: false
+    MyTenderRegistration: { type: object, required: [tender_id, project_id, registration_id, package_number, initial_deadline, package_business_version, registration_record_version], properties: { tender_id: { type: string, format: uuid }, project_id: { type: string, format: uuid }, registration_id: { type: string, format: uuid }, package_number: { type: string, minLength: 1 }, initial_deadline: { type: [string, 'null'], format: date-time }, package_business_version: { type: integer, minimum: 1 }, registration_record_version: { type: integer, minimum: 1 } }, additionalProperties: false }
     MyTenderRegistrationsEnvelope: { type: object, required: [data, meta], properties: { data: { type: array, items: { $ref: '#/components/schemas/MyTenderRegistration' } }, meta: { $ref: '#/components/schemas/Metadata' } }, additionalProperties: false }
-    MyTenderOpening: { type: object, required: [tender_id, package_number, opening_at, viewer_role], properties: { tender_id: { type: string, format: uuid }, package_number: { type: string, minLength: 1 }, opening_at: { type: string, format: date-time }, viewer_role: { enum: [owner-procurement-manager, owner-tender-committee-chair, owner-tender-committee-member] } }, additionalProperties: false }
+    MyTenderOpening: { type: object, required: [tender_id, project_id, package_number, opening_at, viewer_role], properties: { tender_id: { type: string, format: uuid }, project_id: { type: string, format: uuid }, package_number: { type: string, minLength: 1 }, opening_at: { type: string, format: date-time }, viewer_role: { enum: [owner-procurement-manager, owner-tender-committee-chair, owner-tender-committee-member] } }, additionalProperties: false }
     MyTenderOpeningsEnvelope: { type: object, required: [data, meta], properties: { data: { type: array, items: { $ref: '#/components/schemas/MyTenderOpening' } }, meta: { $ref: '#/components/schemas/Metadata' } }, additionalProperties: false }
-    MyTenderEvaluationsEnvelope: { type: object, required: [data, meta], properties: { data: { type: array, items: { type: object, required: [tender_id, package_number, package_business_version, initial_deadline], properties: { tender_id: { type: string, format: uuid }, package_number: { type: string, minLength: 1 }, package_business_version: { type: integer, minimum: 1 }, initial_deadline: { type: string, format: date-time } }, additionalProperties: false } }, meta: { $ref: '#/components/schemas/Metadata' } }, additionalProperties: false }
+    MyTenderEvaluationsEnvelope: { type: object, required: [data, meta], properties: { data: { type: array, items: { type: object, required: [tender_id, project_id, package_number, package_business_version, initial_deadline], properties: { tender_id: { type: string, format: uuid }, project_id: { type: string, format: uuid }, package_number: { type: string, minLength: 1 }, package_business_version: { type: integer, minimum: 1 }, initial_deadline: { type: string, format: date-time } }, additionalProperties: false } }, meta: { $ref: '#/components/schemas/Metadata' } }, additionalProperties: false }
     TenderStatus: { oneOf: [ { $ref: '#/components/schemas/OwnerTenderStatus' }, { $ref: '#/components/schemas/ContractorTenderStatus' } ] }
     TenderStatusEnvelope: { type: object, required: [data, meta], properties: { data: { $ref: '#/components/schemas/TenderStatus' }, meta: { $ref: '#/components/schemas/Metadata' } }, additionalProperties: false }
     PublishTenderCommand: { type: object, required: [expected_concurrency_version, business_version], properties: { expected_concurrency_version: { type: integer, minimum: 1 }, business_version: { type: integer, minimum: 1 } }, additionalProperties: false, description: 'The server resolves all five current frozen Design packages, every included drawing revision, and original full evidence pins from authoritative source facts. The request cannot choose a subset.' }
@@ -1183,7 +1334,7 @@ components:
     TenderOpeningCandidate: { type: object, required: [account_id, label, role_reference], properties: { account_id: { type: string, format: uuid }, label: { type: string, minLength: 1 }, role_reference: { enum: [owner-tender-committee-chair, owner-tender-committee-member] } }, additionalProperties: false }
     TenderOpeningMember: { type: object, required: [customer_account_id, label, role_reference, checked_in, checked_in_at], properties: { customer_account_id: { type: string, format: uuid }, label: { type: string, minLength: 1 }, role_reference: { enum: [owner-tender-committee-chair, owner-tender-committee-member] }, checked_in: { type: boolean }, checked_in_at: { type: [string, 'null'], format: date-time } }, additionalProperties: false }
     TenderOpeningConfigurationRead: { type: object, required: [id, version, chair_account_id, opening_at, required_attendance, member_count, members], properties: { id: { type: string, format: uuid }, version: { type: integer, minimum: 1 }, chair_account_id: { type: string, format: uuid }, opening_at: { type: string, format: date-time }, required_attendance: { type: integer, minimum: 1 }, member_count: { type: integer, minimum: 1 }, members: { type: array, minItems: 1, items: { $ref: '#/components/schemas/TenderOpeningMember' } } }, additionalProperties: false }
-    TenderOpeningWorkspaceRead: { type: object, required: [tender_id, viewer_account_id, viewer_role, eligible_members, configuration, attendance, readiness, financial_envelope_protection], properties: { tender_id: { type: string, format: uuid }, viewer_account_id: { type: string, format: uuid }, viewer_role: { enum: [owner-procurement-manager, owner-tender-committee-chair, owner-tender-committee-member] }, eligible_members: { type: array, items: { $ref: '#/components/schemas/TenderOpeningCandidate' }, description: 'Populated only for Owner Procurement Managers. Every candidate has a currently valid exact-Tender grant.' }, configuration: { oneOf: [{ $ref: '#/components/schemas/TenderOpeningConfigurationRead' }, { type: 'null' }] }, attendance: { type: object, required: [present_count, required_count], properties: { present_count: { type: integer, minimum: 0 }, required_count: { type: [integer, 'null'], minimum: 1 } }, additionalProperties: false }, readiness: { type: object, required: [can_open, time_reached, quorum_met, blockers], properties: { can_open: { const: false }, time_reached: { type: boolean }, quorum_met: { type: boolean }, blockers: { type: array, items: { enum: [committee-configuration-missing, scheduled-time-not-reached, attendance-threshold-not-met, financial-envelope-protection-unvalidated] } } }, additionalProperties: false }, financial_envelope_protection: { const: unvalidated } }, additionalProperties: false }
+    TenderOpeningWorkspaceRead: { type: object, required: [tender_id, project_id, viewer_account_id, viewer_role, eligible_members, configuration, attendance, readiness, financial_envelope_protection], properties: { tender_id: { type: string, format: uuid }, project_id: { type: string, format: uuid }, viewer_account_id: { type: string, format: uuid }, viewer_role: { enum: [owner-procurement-manager, owner-tender-committee-chair, owner-tender-committee-member] }, eligible_members: { type: array, items: { $ref: '#/components/schemas/TenderOpeningCandidate' }, description: 'Populated only for Owner Procurement Managers. Every candidate has a currently valid exact-Tender grant.' }, configuration: { oneOf: [{ $ref: '#/components/schemas/TenderOpeningConfigurationRead' }, { type: 'null' }] }, attendance: { type: object, required: [present_count, required_count], properties: { present_count: { type: integer, minimum: 0 }, required_count: { type: [integer, 'null'], minimum: 1 } }, additionalProperties: false }, readiness: { type: object, required: [can_open, time_reached, quorum_met, blockers], properties: { can_open: { const: false }, time_reached: { type: boolean }, quorum_met: { type: boolean }, blockers: { type: array, items: { enum: [committee-configuration-missing, opening-before-current-bid-deadline, scheduled-time-not-reached, attendance-threshold-not-met, financial-envelope-protection-unvalidated] } } }, additionalProperties: false }, financial_envelope_protection: { const: unvalidated } }, additionalProperties: false }
     TenderOpeningWorkspaceEnvelope: { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/TenderOpeningWorkspaceRead' } }, additionalProperties: false }
     BidEvidenceUploadEnvelope:
       type: object
@@ -1206,6 +1357,20 @@ components:
                 envelope: { const: financial }
                 financial_envelope_id: { type: string, format: uuid }
               additionalProperties: false
+            - type: object
+              required: [bid_id, envelope, file_version_id]
+              properties:
+                bid_id: { type: string, format: uuid }
+                envelope: { const: revision_technical }
+                file_version_id: { type: string, format: uuid }
+              additionalProperties: false
+            - type: object
+              required: [draft_id, envelope, financial_envelope_id]
+              properties:
+                draft_id: { type: string, format: uuid }
+                envelope: { const: revision_financial }
+                financial_envelope_id: { type: string, format: uuid }
+              additionalProperties: false
       additionalProperties: false
     MySealedTenderBidEnvelope:
       type: object
@@ -1213,7 +1378,7 @@ components:
       properties:
         data:
           type: object
-          required: [tender_id, package_business_version, package_record_version, draft_id, status, technical_file_version_id, financial_envelope_id, receipt]
+          required: [tender_id, package_business_version, package_record_version, draft_id, status, technical_file_version_id, financial_envelope_id, draft_team_members, team_members, receipt, revision]
           properties:
             tender_id: { type: string, format: uuid }
             package_business_version: { type: integer, minimum: 1 }
@@ -1222,6 +1387,34 @@ components:
             status: { type: string, enum: [not-started, open, submitted] }
             technical_file_version_id: { type: [string, 'null'], format: uuid }
             financial_envelope_id: { type: [string, 'null'], format: uuid }
+            draft_team_members:
+              type: array
+              description: The authenticated bidder's unsealed draft team only; CV selectors remain private to that bidder.
+              items:
+                type: object
+                required: [member_id, name, role, cv_file_version_id, cv_version]
+                properties:
+                  member_id: { type: string, format: uuid }
+                  name: { type: string, minLength: 1, maxLength: 240 }
+                  role: { type: string, minLength: 1, maxLength: 120 }
+                  cv_file_version_id: { type: string, format: uuid }
+                  cv_version: { type: integer, minimum: 1 }
+                additionalProperties: false
+            team_members:
+              type: array
+              description: The authenticated bidder's sealed team only; it contains no financial material or rival information.
+              items:
+                type: object
+                required: [member_id, bid_id, bid_version, name, role, cv_file_version_id, cv_version]
+                properties:
+                  member_id: { type: string, format: uuid }
+                  bid_id: { type: string, format: uuid }
+                  bid_version: { type: integer, minimum: 1 }
+                  name: { type: string, minLength: 1, maxLength: 240 }
+                  role: { type: string, minLength: 1, maxLength: 120 }
+                  cv_file_version_id: { type: string, format: uuid }
+                  cv_version: { type: integer, minimum: 1 }
+                additionalProperties: false
             receipt:
               oneOf:
                 - type: 'null'
@@ -1233,45 +1426,110 @@ components:
                     business_version: { type: integer, minimum: 1 }
                     server_received_at: { type: string, format: date-time }
                   additionalProperties: false
+            revision:
+              oneOf:
+                - type: 'null'
+                - type: object
+                  required: [current_bid_id, current_bid_version, expected_concurrency_version, deadline_at, deadline_version]
+                  properties:
+                    current_bid_id: { type: string, format: uuid }
+                    current_bid_version: { type: integer, minimum: 1 }
+                    expected_concurrency_version: { type: integer, minimum: 1 }
+                    deadline_at: { type: string, format: date-time }
+                    deadline_version: { type: integer, minimum: 1, description: Latest append-only Tender deadline version resolved by the server. }
+                  additionalProperties: false
           additionalProperties: false
         meta: { $ref: '#/components/schemas/Metadata' }
       additionalProperties: false
     OpeningCommand: { allOf: [ { $ref: '#/components/schemas/VersionedCommand' } ], description: 'Actual attendees and opening configuration are authoritative facts, not request fields.' }
     TenderEvaluationCriterion:
       type: object
-      required: [id, category, label, weight, scale, evidence_required]
+      required: [criterion_id, category, label, weight, minimum_score, maximum_score, evidence_required]
       properties:
-        id: { type: string, minLength: 1, maxLength: 80 }
+        criterion_id: { type: string, minLength: 1, maxLength: 80 }
         category: { const: technical }
         label: { type: string, minLength: 1, maxLength: 240 }
+        label_ar: { type: [string, 'null'], minLength: 1, maxLength: 240, description: Optional Arabic display label; the UI falls back to the primary label when absent. }
         weight: { type: number, minimum: 0, maximum: 100 }
-        scale:
-          type: object
-          required: [minimum, maximum]
-          properties: { minimum: { type: number }, maximum: { type: number } }
-          additionalProperties: false
+        minimum_score: { type: number }
+        maximum_score: { type: number }
         evidence_required: { type: boolean }
       additionalProperties: false
-    TenderEvaluationConfiguration:
+    TenderEvaluationAccountCandidate:
       type: object
-      required: [tender_id, version, package_version, amendment_allowed, criteria]
+      required: [account_id, label, role_reference]
       properties:
-        tender_id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid }
+        label: { type: string, minLength: 1 }
+        role_reference: { type: string, minLength: 1 }
+      additionalProperties: false
+    TenderEvaluationConfigurationWorkspaceEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [tender_id, project_id, package_version, package_record_version, expected_version, configuration, committee_candidates, approval_candidates, published_addenda]
+          properties:
+            tender_id: { type: string, format: uuid }
+            project_id: { type: string, format: uuid }
+            package_version: { type: integer, minimum: 1 }
+            package_record_version: { type: integer, minimum: 1 }
+            expected_version: { type: integer, minimum: 0 }
+            configuration: { oneOf: [{ $ref: '#/components/schemas/TenderEvaluationConfigurationWorkspaceRecord' }, { type: 'null' }] }
+            committee_candidates: { type: array, items: { $ref: '#/components/schemas/TenderEvaluationAccountCandidate' } }
+            approval_candidates: { type: array, items: { $ref: '#/components/schemas/TenderEvaluationAccountCandidate' } }
+            published_addenda: { type: array, items: { $ref: '#/components/schemas/TenderEvaluationPublishedAddendum' } }
+          additionalProperties: false
+      additionalProperties: false
+    TenderEvaluationPublishedAddendum:
+      type: object
+      required: [number, business_version]
+      properties:
+        number: { type: integer, minimum: 1 }
+        business_version: { type: integer, minimum: 1 }
+      additionalProperties: false
+    TenderEvaluationConfigurationWorkspaceRecord:
+      type: object
+      required: [id, version, package_version, amendment_allowed, criteria, committee_account_ids, approval_account_ids]
+      properties:
+        id: { type: string, format: uuid }
         version: { type: integer, minimum: 1 }
         package_version: { type: integer, minimum: 1 }
         amendment_allowed: { type: boolean }
         criteria_addendum_id: { type: [string, 'null'], format: uuid }
-        criteria: { type: array, minItems: 1, items: { $ref: '#/components/schemas/TenderEvaluationCriterion' } }
+        criteria: { type: array, minItems: 2, items: { $ref: '#/components/schemas/TenderEvaluationCriterion' } }
+        committee_account_ids: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+        approval_account_ids: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
       additionalProperties: false
     TenderEvaluationConfigurationCommand:
       type: object
-      required: [expected_concurrency_version, business_version, package_version, criteria, committee_account_ids]
+      required: [commandId, expectedVersion, packageVersion, amendmentAllowed, criteria, committeeAccountIds, approvalAccountIds]
       properties:
-        expected_concurrency_version: { type: integer, minimum: 1 }
-        business_version: { type: integer, minimum: 1 }
-        package_version: { type: integer, minimum: 1 }
-        criteria: { type: array, minItems: 1, items: { $ref: '#/components/schemas/TenderEvaluationCriterion' } }
-        committee_account_ids: { type: array, minItems: 1, uniqueItems: true, items: { type: string, format: uuid } }
+        commandId: { type: string, minLength: 3, maxLength: 128 }
+        expectedVersion: { type: integer, minimum: 0 }
+        packageVersion: { type: integer, minimum: 1 }
+        amendmentAllowed: { type: boolean }
+        criteria:
+          type: array
+          minItems: 2
+          maxItems: 100
+          description: Criteria must have a positive combined weight; the service rejects an all-zero rubric.
+          items:
+            type: object
+            required: [criterionId, category, label, weight, minimumScore, maximumScore, evidenceRequired]
+            properties:
+              criterionId: { type: string, minLength: 1, maxLength: 80 }
+              category: { const: technical }
+              label: { type: string, minLength: 1, maxLength: 240 }
+              labelAr: { type: [string, 'null'], minLength: 1, maxLength: 240 }
+              weight: { type: number, minimum: 0, maximum: 100 }
+              minimumScore: { type: number }
+              maximumScore: { type: number }
+              evidenceRequired: { type: boolean }
+            additionalProperties: false
+        committeeAccountIds: { type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
+        approvalAccountIds: { type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
       additionalProperties: false
     TenderCriteriaAmendmentCommand:
       type: object
@@ -1284,6 +1542,7 @@ components:
         criteria:
           type: array
           minItems: 2
+          description: Criteria must have a positive combined weight; the service rejects an all-zero amendment.
           items:
             type: object
             required: [criterion_id, category, label, weight, minimum_score, maximum_score, evidence_required]
@@ -1291,6 +1550,7 @@ components:
               criterion_id: { type: string, minLength: 1, maxLength: 80 }
               category: { const: technical }
               label: { type: string, minLength: 1, maxLength: 240 }
+              label_ar: { type: [string, 'null'], minLength: 1, maxLength: 240 }
               weight: { type: number, minimum: 0, maximum: 100 }
               minimum_score: { type: number }
               maximum_score: { type: number }
@@ -1354,8 +1614,16 @@ components:
       additionalProperties: false
     TenderCommitteeClarificationInboxEnvelope:
       type: object
-      required: [data]
-      properties: { data: { type: array, items: { $ref: '#/components/schemas/TenderCommitteeClarificationInboxItem' } } }
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/TenderCommitteeClarificationInboxItem' } }
+        meta:
+          type: object
+          required: [correlation_id, data_as_of]
+          properties:
+            correlation_id: { type: string, format: uuid }
+            data_as_of: { type: string, format: date-time, description: 'API server timestamp for display-only deadline estimation. The response command remains authoritative.' }
+          additionalProperties: false
       additionalProperties: false
     TenderCommitteeClarificationInboxItem:
       type: object
@@ -1385,7 +1653,7 @@ components:
       additionalProperties: false
     CommandResult: { type: object, required: [outcome, result_id, event_id], properties: { outcome: { enum: [committed, historical-result] }, result_id: { type: string, format: uuid }, event_id: { type: string, format: uuid } }, additionalProperties: false }
     CommandResultEnvelope: { type: object, required: [data, meta], properties: { data: { $ref: '#/components/schemas/CommandResult' }, meta: { $ref: '#/components/schemas/Metadata' } }, additionalProperties: false }
-    ApiError: { type: object, required: [code, message, retryable], properties: { code: { enum: [UNAUTHENTICATED, TENDER_NOT_FOUND, FORBIDDEN, VERSION_CONFLICT, IDEMPOTENCY_CONFLICT, TENDER_GUARD_FAILED, SOURCE_UNAVAILABLE] }, message: { type: string, maxLength: 160 }, retryable: { type: boolean } }, additionalProperties: false }
+    ApiError: { type: object, required: [code, message, retryable], properties: { code: { enum: [UNAUTHENTICATED, TENDER_NOT_FOUND, FORBIDDEN, VERSION_CONFLICT, IDEMPOTENCY_CONFLICT, TENDER_GUARD_FAILED, ADDENDA_ACKNOWLEDGEMENT_REQUIRED, SOURCE_UNAVAILABLE] }, message: { type: string, maxLength: 160 }, retryable: { type: boolean }, missing_addendum_numbers: { type: array, uniqueItems: true, items: { type: integer, minimum: 1 }, description: Sorted issue numbers for addenda in the authenticated company's immutable audience snapshot. }, missing_addendum_ids: { type: array, uniqueItems: true, items: { type: string, format: uuid }, description: Sorted IDs for addenda in the authenticated company's immutable audience snapshot. } }, additionalProperties: false }
     PublicationBlocker: { type: object, required: [discipline, reason], properties: { discipline: { enum: [Architectural, Structural, MEP, LowCurrent, Civil] }, reason: { enum: [missing-freeze, duplicate-freeze, not-current-frozen, drawing-condition-blocked, scope-or-version-mismatch, revision-membership-mismatch, drawing-pin-mismatch] } }, additionalProperties: false }
     PublicationGuardError: { type: object, required: [code, message, retryable, blockers], properties: { code: { const: TENDER_GUARD_FAILED }, message: { type: string, maxLength: 160 }, retryable: { type: boolean }, blockers: { type: array, items: { $ref: '#/components/schemas/PublicationBlocker' } } }, additionalProperties: false }
     PublicationGuardErrorEnvelope: { type: object, required: [error, meta], properties: { error: { $ref: '#/components/schemas/PublicationGuardError' }, meta: { $ref: '#/components/schemas/Metadata' } }, additionalProperties: false }
@@ -1394,3 +1662,4 @@ components:
     TenderRead: { value: { data: { id: 40000000-0000-0000-0000-000000000001, work_field_id: 30000000-0000-0000-0000-000000000099, package_number: TN-2026-001-S1, state: closed, business_version: 2, scope: { project_id: 20000000-0000-4000-8000-000000000001, tender_id: 40000000-0000-0000-0000-000000000001 }, addendum_numbers: [1], sealed_bid_count: 2 }, meta: { correlation_id: 60000000-0000-0000-0000-000000000002, data_as_of: '2026-10-23T10:30:00+03:00' } } }
     CommandAccepted: { value: { data: { outcome: historical-result, result_id: 60000000-0000-0000-0000-000000000010, event_id: 60000000-0000-0000-0000-000000000006 }, meta: { correlation_id: 60000000-0000-0000-0000-000000000002, data_as_of: '2026-10-23T10:30:00+03:00' } } }
     PublicationBlocked: { value: { error: { code: TENDER_GUARD_FAILED, message: 'Design issue blocked publication.', retryable: false, blockers: [ { discipline: Structural, reason: drawing-condition-blocked }, { discipline: Civil, reason: missing-freeze } ] }, meta: { correlation_id: 60000000-0000-0000-0000-000000000002, data_as_of: '2026-10-23T08:00:00+03:00' } } }
+    TenderPackagePublicationBlocked: { value: { error: { code: TENDER_GUARD_FAILED, message: 'Tender package prerequisites are not satisfied.', retryable: false, blockers: [ { type: design-freeze-not-current, discipline: Structural }, { type: prequalification-evidence-expiry-requirements-incomplete } ] } } }

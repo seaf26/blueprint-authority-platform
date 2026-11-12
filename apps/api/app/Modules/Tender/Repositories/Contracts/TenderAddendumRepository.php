@@ -30,12 +30,23 @@ interface TenderAddendumRepository
     /** @return array<string,mixed>|null */
     public function acknowledgementForCompany(string $addendumId, string $companyId): ?array;
 
+    /** @return list<array{id:string,number:int}> */
+    public function unacknowledgedRecipientAddenda(string $tenderId, string $companyId): array;
+
+    /** @return list<int> */
+    public function unacknowledgedRecipientAddendumNumbers(string $tenderId, string $companyId): array;
+
     public function hasUnacknowledgedRecipientAddenda(string $tenderId, string $companyId): bool;
 
     public function responseAlreadyIssued(string $clarificationId, int $responseVersion): bool;
 
     /** @return array<string,mixed>|null */
     public function addendumForNumberForUpdate(string $tenderId, int $number): ?array;
+
+    /** @return array<string,mixed>|null */
+    public function addendumForRecipientNumberForUpdate(string $tenderId, int $number, string $companyId): ?array;
+
+    public function addendumIsSuperseded(string $addendumId): bool;
 
     public function nextNumberForUpdate(string $tenderId): int;
 

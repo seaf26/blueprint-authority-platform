@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "request": {
+    "label": "Synthetic Community Clinic",
+    "ui_locale": "ar",
+    "timezone": "Africa/Cairo",
+    "currency": "EGP",
+    "country": "EG"
+  },
+  "response": {
+    "data": {
+      "id": "d0000000-0000-4000-8000-000000000001",
+      "label": "Synthetic Community Clinic",
+      "owner_company_id": "d0000000-0000-4000-8000-000000000002",
+      "creator_customer_user_id": 101,
+      "status": "draft",
+      "record_version": 1,
+      "business_revision": 1,
+      "settings_version": 1,
+      "settings": {
+        "ui_locale": "ar",
+        "timezone": "Africa/Cairo",
+        "currency": "EGP",
+        "source_refs": [],
+        "country": "EG"
+      }
+    },
+    "meta": {
+      "correlation_id": "d0000000-0000-4000-8000-000000000003",
+      "data_as_of": "2026-11-10T12:00:00Z",
+      "source_version": 1
+    }
+  },
+  "createdEvent": {
+    "event_type": "project.created",
+    "schema_version": 1,
+    "aggregate_type": "project",
+    "aggregate_id": "d0000000-0000-4000-8000-000000000001",
+    "scope_company_id": "d0000000-0000-4000-8000-000000000002",
+    "scope_project_id": "d0000000-0000-4000-8000-000000000001",
+    "project_status": "draft",
+    "record_version": 1,
+    "business_revision": 1,
+    "settings_version": 1,
+    "settings": {
+      "ui_locale": "ar",
+      "timezone": "Africa/Cairo",
+      "currency": "EGP",
+      "source_refs": [],
+      "country": "EG"
+    }
+  }
+}

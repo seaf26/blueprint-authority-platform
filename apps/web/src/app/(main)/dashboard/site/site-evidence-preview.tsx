@@ -11,7 +11,8 @@ import {
 } from "./site-evidence-preview-model.mjs";
 
 type Props = {
-  href: string;
+  href?: string;
+  file?: File;
   label: string;
   previewLabel: string;
   closeLabel: string;
@@ -66,6 +67,7 @@ async function readBoundedBody(response: Response) {
 
 export function SiteEvidencePreview({
   href,
+  file,
   label,
   previewLabel,
   closeLabel,
@@ -106,24 +108,35 @@ export function SiteEvidencePreview({
     requestController.current = controller;
     setPreview({ status: "loading" });
     try {
-      const previewUrl = new URL(href, window.location.origin);
-      if (previewUrl.origin !== window.location.origin || !previewUrl.pathname.startsWith("/api/contracts/")) {
-        throw new Error("Evidence preview must use a protected same-origin route");
+      let bytes: Uint8Array | null;
+      if (file) {
+        if (file.size > SITE_EVIDENCE_PREVIEW_MAX_BYTES) {
+          requestController.current = null;
+          setPreview({ status: "unsupported" });
+          return;
+        }
+        bytes = new Uint8Array(await file.arrayBuffer());
+      } else {
+        if (!href) throw new Error("Evidence preview source is missing");
+        const previewUrl = new URL(href, window.location.origin);
+        if (previewUrl.origin !== window.location.origin || !previewUrl.pathname.startsWith("/api/contracts/")) {
+          throw new Error("Evidence preview must use a protected same-origin route");
+        }
+        const response = await fetch(previewUrl, {
+          cache: "no-store",
+          credentials: "same-origin",
+          redirect: "error",
+          signal: controller.signal,
+        });
+        if (
+          !response.ok ||
+          response.headers.get("content-type") !== "application/octet-stream" ||
+          response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" ||
+          !response.headers.get("cache-control")?.includes("no-store")
+        )
+          throw new Error("Protected evidence response was rejected");
+        bytes = await readBoundedBody(response);
       }
-      const response = await fetch(previewUrl, {
-        cache: "no-store",
-        credentials: "same-origin",
-        redirect: "error",
-        signal: controller.signal,
-      });
-      if (
-        !response.ok ||
-        response.headers.get("content-type") !== "application/octet-stream" ||
-        response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff" ||
-        !response.headers.get("cache-control")?.includes("no-store")
-      )
-        throw new Error("Protected evidence response was rejected");
-      const bytes = await readBoundedBody(response);
       if (currentRequest !== requestId.current) return;
       requestController.current = null;
       if (!bytes) {
@@ -164,9 +177,11 @@ export function SiteEvidencePreview({
         >
           {preview.status === "closed" ? previewLabel : closeLabel}
         </Button>
-        <a className="text-primary text-sm underline underline-offset-4" href={href}>
-          {downloadLabel}
-        </a>
+        {href ? (
+          <a className="text-primary text-sm underline underline-offset-4" href={href}>
+            {downloadLabel}
+          </a>
+        ) : null}
       </div>
       {preview.status !== "closed" ? (
         <div className="grid gap-2" id={previewId}>

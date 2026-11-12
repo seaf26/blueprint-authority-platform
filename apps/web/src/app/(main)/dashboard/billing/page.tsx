@@ -5,41 +5,70 @@ import type { Metadata } from "next";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { dashboardMessages, interpolate, resolveDashboardLocale, type DashboardLocaleCopy } from "@/lib/i18n/dashboard-locale";
 import { companySubscription, SESSION_COOKIE } from "@/server/auth/bff";
 
-export const metadata: Metadata = {
-  title: "Company billing | Blueprint Authority",
-  description: "View your company's accepted platform plan and current subscription period.",
-};
-
-function dateLabel(value: string) {
-  return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(value));
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = resolveDashboardLocale((await cookies()).get("ba_locale")?.value);
+  return {
+    title: `${dashboardMessages[locale].companyBilling.title} | Blueprint Authority`,
+    description: dashboardMessages[locale].companyBilling.description,
+  };
 }
 
-function unavailableCopy(status: string) {
+function dateLabel(value: string, locale: "en" | "ar") {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  }).format(new Date(value));
+}
+
+function stateLabel(state: string, labels: Record<string, string>) {
+  return labels[state] ?? state;
+}
+
+function intervalLabel(
+  count: number,
+  unitName: string,
+  units: Record<string, { one: string; two?: string; other: string }>,
+) {
+  const unit = units[unitName];
+  const label = unit ? unit[count === 1 ? "one" : count === 2 ? "two" : "other"] ?? unit.other : unitName;
+  return `${count} ${label}`;
+}
+
+function unavailableCopy(
+  status: string,
+  copy: DashboardLocaleCopy<(typeof dashboardMessages)["en"]["companyBilling"]>,
+) {
   switch (status) {
     case "denied":
-      return { title: "Billing access required", description: "Your current account cannot view company billing." };
+      return { title: copy.deniedTitle, description: copy.deniedDescription };
     case "inaccessible":
-      return { title: "No subscription information available", description: "Your company does not have a subscription record available to this account." };
+      return { title: copy.inaccessibleTitle, description: copy.inaccessibleDescription };
     default:
-      return { title: "Billing information could not be loaded", description: "Refresh the page to try again." };
+      return { title: copy.unavailableTitle, description: copy.unavailableDescription };
   }
 }
 
 export default async function Page() {
-  const handle = (await cookies()).get(SESSION_COOKIE)?.value;
+  const cookieStore = await cookies();
+  const locale = resolveDashboardLocale(cookieStore.get("ba_locale")?.value);
+  const copy = dashboardMessages[locale].companyBilling;
+  const handle = cookieStore.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
 
   const result = await companySubscription(handle);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
-  const unavailable = unavailableCopy(result.status);
+  const unavailable = unavailableCopy(result.status, copy);
+  const localeIntervalUnits = copy.intervalUnits as Record<string, { one: string; two?: string; other: string }>;
+  const statusLabels = copy.states as Record<string, string>;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Company billing</h1>
-        <p className="text-muted-foreground text-sm">Accepted platform plan terms and the current period for your company.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
+        <p className="text-muted-foreground text-sm">{copy.description}</p>
       </div>
 
       {result.status === "ready" ? (
@@ -48,24 +77,46 @@ export default async function Page() {
             <CardHeader>
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
-                  <CardTitle>{result.subscription.acceptedPlan.code}</CardTitle>
-                  <CardDescription>Accepted plan version {result.subscription.acceptedPlan.version}</CardDescription>
+                  <CardTitle><bdi dir="auto">{result.subscription.acceptedPlan.code}</bdi></CardTitle>
+                  <CardDescription>
+                    {interpolate(copy.acceptedVersion, { version: result.subscription.acceptedPlan.version })}
+                  </CardDescription>
                 </div>
-                <Badge variant={result.subscription.state === "active" ? "secondary" : "outline"}>{result.subscription.state}</Badge>
+                <Badge variant={result.subscription.state === "active" ? "secondary" : "outline"}>
+                  <bdi dir="auto">{stateLabel(result.subscription.state, statusLabels)}</bdi>
+                </Badge>
               </div>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
-              <div className="flex justify-between gap-4"><span className="text-muted-foreground">Price</span><span>{result.subscription.acceptedPlan.amountMinor} minor units {result.subscription.acceptedPlan.currency}</span></div>
-              <div className="flex justify-between gap-4"><span className="text-muted-foreground">Billing interval</span><span>{result.subscription.acceptedPlan.intervalCount} {result.subscription.acceptedPlan.intervalUnit}{result.subscription.acceptedPlan.intervalCount === 1 ? "" : "s"}</span></div>
-              <div className="flex justify-between gap-4"><span className="text-muted-foreground">Accepted</span><span>{dateLabel(result.subscription.acceptedPlan.acceptedAt)}</span></div>
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">{copy.price}</span>
+                <span>
+                  <bdi dir="auto">{result.subscription.acceptedPlan.amountMinor}</bdi> {copy.minorUnits}{" "}
+                  <bdi dir="auto">{result.subscription.acceptedPlan.currency}</bdi>
+                </span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">{copy.interval}</span>
+                <span>
+                  <bdi dir="auto">{intervalLabel(
+                    result.subscription.acceptedPlan.intervalCount,
+                    result.subscription.acceptedPlan.intervalUnit,
+                    localeIntervalUnits,
+                  )}</bdi>
+                </span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">{copy.accepted}</span>
+                <bdi dir="auto">{dateLabel(result.subscription.acceptedPlan.acceptedAt, locale)}</bdi>
+              </div>
               {Object.keys(result.subscription.acceptedPlan.entitlements).length > 0 ? (
                 <div className="border-t pt-3">
-                  <p className="text-muted-foreground mb-2">Plan terms</p>
+                  <p className="text-muted-foreground mb-2">{copy.planTerms}</p>
                   <dl className="grid gap-2">
                     {Object.entries(result.subscription.acceptedPlan.entitlements).map(([name, value]) => (
                       <div className="flex justify-between gap-4" key={name}>
-                        <dt className="text-muted-foreground">{name}</dt>
-                        <dd className="text-right">{typeof value === "string" ? value : JSON.stringify(value)}</dd>
+                        <dt className="text-muted-foreground"><bdi dir="auto">{name}</bdi></dt>
+                        <dd className="text-end"><bdi dir="auto">{typeof value === "string" ? value : JSON.stringify(value)}</bdi></dd>
                       </div>
                     ))}
                   </dl>
@@ -76,17 +127,23 @@ export default async function Page() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Current period</CardTitle>
-              <CardDescription>Period status is shown from the platform subscription record.</CardDescription>
+              <CardTitle>{copy.currentPeriod}</CardTitle>
+              <CardDescription>{copy.periodDescription}</CardDescription>
             </CardHeader>
             <CardContent>
               {result.subscription.currentPeriod ? (
                 <div className="space-y-3 text-sm">
-                  <Badge variant={result.subscription.currentPeriod.state === "verified" ? "secondary" : "outline"}>{result.subscription.currentPeriod.state}</Badge>
-                  <p>{dateLabel(result.subscription.currentPeriod.startsAt)} – {dateLabel(result.subscription.currentPeriod.endsAt)}</p>
+                  <Badge variant={result.subscription.currentPeriod.state === "verified" ? "secondary" : "outline"}>
+                    <bdi dir="auto">{stateLabel(result.subscription.currentPeriod.state, statusLabels)}</bdi>
+                  </Badge>
+                  <p>
+                    <bdi dir="auto">{dateLabel(result.subscription.currentPeriod.startsAt, locale)}</bdi>
+                    {" – "}
+                    <bdi dir="auto">{dateLabel(result.subscription.currentPeriod.endsAt, locale)}</bdi>
+                  </p>
                 </div>
               ) : (
-                <p className="text-muted-foreground text-sm">No current billing period is recorded.</p>
+                <p className="text-muted-foreground text-sm">{copy.noPeriod}</p>
               )}
             </CardContent>
           </Card>
@@ -100,7 +157,7 @@ export default async function Page() {
         </Card>
       )}
 
-      <p className="text-muted-foreground text-xs">This view is read-only. Checkout and payment processing are not available here.</p>
+      <p className="text-muted-foreground text-xs">{copy.readOnly}</p>
     </div>
   );
 }

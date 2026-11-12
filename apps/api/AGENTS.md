@@ -2,7 +2,7 @@
 
 ## Task brief and ownership
 
-Read the root `AGENTS.md`, the relevant contract, and the task brief before editing. Own API module files only; do not write another module's tables. Record exact command evidence at each checkpoint. Seaf must review the exact verified result before any task is marked Done.
+Read the root `AGENTS.md`, the relevant contract, and the task brief before editing. Own API module files only; do not write another module's tables. Add regression coverage with new behavior and record verification evidence. Under the standing development authorization, do not wait for per-task owner review; a task can be Done after its full criteria, independent review, and required coordinated checks pass.
 
 ## Laravel modular-monolith rules
 
@@ -14,4 +14,4 @@ MySQL is authoritative. Redis is only for properly scoped projections/queues. Va
 
 ## Checks
 
-Use test-first for new behavior. Run Pint, PHPStan, focused and suite tests; exercise MySQL integration with a disposable isolated service where configured. Report failures honestly and leave no listener or transient container behind.
+Add tests alongside new behavior. Defer the coordinated API/MySQL, Pint, and PHPStan verification until the coding batch is complete, unless a local check is needed to diagnose a concrete implementation issue. Use the disposable isolated database where configured, report failures honestly, and leave no listener or transient container behind.

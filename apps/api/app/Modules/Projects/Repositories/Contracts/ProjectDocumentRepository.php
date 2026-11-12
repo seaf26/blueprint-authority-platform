@@ -9,6 +9,13 @@ interface ProjectDocumentRepository
     /** @return list<array<string,mixed>> */
     public function listForProject(string $projectId): array;
 
+    /**
+     * Resolve one exact immutable document version in its project and record scope.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findExactVersion(string $projectId, string $documentId, int $businessVersion, string $fileVersionId): ?array;
+
     /** @return array{id:string,project_id:string,owner_company_id:string,document_kind:string,title:string,current_version:int}|null */
     public function findForUpdate(string $documentId, string $projectId): ?array;
 
