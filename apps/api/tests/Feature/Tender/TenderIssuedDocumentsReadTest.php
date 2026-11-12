@@ -1085,8 +1085,9 @@ final class TenderIssuedDocumentsReadTest extends TestCase
             DB::table('tender_sealed_bids')->where('id', $receipt->id)->update([
                 'command_fingerprint' => hash('sha256', 'tampered-sealed-bid-receipt'),
             ]);
-        } catch (QueryException) {
+        } catch (QueryException $exception) {
             $receiptMutationDenied = true;
+            self::assertStringContainsString('immutable', strtolower($exception->getMessage()));
         }
         self::assertTrue($receiptMutationDenied, 'The database must reject mutation of the sealed receipt.');
 
@@ -1109,8 +1110,9 @@ final class TenderIssuedDocumentsReadTest extends TestCase
             DB::table('tender_sealed_bid_evidence')
                 ->where('id', $technicalPin->id)
                 ->update(['evidence_ref' => json_encode(['tampered' => true], JSON_THROW_ON_ERROR)]);
-        } catch (QueryException) {
+        } catch (QueryException $exception) {
             $evidenceMutationDenied = true;
+            self::assertStringContainsString('immutable', strtolower($exception->getMessage()));
         }
         self::assertTrue($evidenceMutationDenied, 'The database must reject mutation of a sealed evidence pin.');
 

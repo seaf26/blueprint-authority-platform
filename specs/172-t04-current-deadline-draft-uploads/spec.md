@@ -31,7 +31,7 @@
 
 ## T-04 / BA-T09 sealed receipt immutability regression — 2026-11-12
 
-- The Tender migration already prevents updates/deletes to sealed bid and evidence history. `TenderIssuedDocumentsReadTest::test_sealed_bid_receipt_immutably_binds_the_exact_financial_envelope` now attempts receipt and evidence-pin mutations/deletions, distinguishes immutability-trigger errors, and confirms the original financial-envelope and technical FileVersion pins remain intact.
+- The Tender migration already prevents updates/deletes to sealed bid and evidence history. `TenderIssuedDocumentsReadTest::test_sealed_bid_receipt_immutably_binds_the_exact_financial_envelope` now attempts receipt and evidence-pin mutations/deletions, asserts that each database error contains `immutable`, and confirms the original financial-envelope and technical FileVersion pins remain intact.
 - This closes a regression-source gap only. No migration, bid command, encryption, opening, email, or financial-read behavior changed; the focused test remains unrun pending coordinated verification.
 
 ## Owner deadline-extension UI checkpoint — 2026-11-08 (historical state)
