@@ -227,6 +227,9 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
                           response={item.response}
                         />
                       ) : null}
+                      {clarificationResult.inbox.viewerRole === "requester" && item.status === "scope_change_pending" && !item.response ? (
+                        <p role="status" className="text-muted-foreground text-sm">{copy.scopeChangePendingForRequester}</p>
+                      ) : null}
                       {clarificationResult.inbox.viewerRole === "project-director" ? (
                         <TenderClarificationAnswer tenderId={tenderId} item={item} locale={locale} />
                       ) : null}

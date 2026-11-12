@@ -208,14 +208,16 @@ final readonly class TenderClarificationService
             DB::table('tender_clarifications')->where('id', $clarificationId)->update(['status' => $status, 'record_version' => (int) $question->record_version + 1, 'business_version' => (int) $question->business_version + 1, 'updated_at' => $now]);
             $record = ['ref' => ['record_type' => 'tender.clarification-response', 'record_id' => $id, 'business_version' => $responseVersion], 'clarification_id' => $clarificationId, 'disposition' => $disposition, 'answered_at' => $now->toISOString()];
             $eventId = $this->auditAndPublish($clarificationId, $tenderId, $question->project_id, $actor->company_id, $actor->id, $roles[0], 'tender.clarification.answer', $record, $now);
-            $this->projectNotifications->recordIfCurrent(
-                $eventId,
-                $question->project_id,
-                $question->requester_customer_account_id,
-                TenderClarificationAnswerNoticeResolver::SOURCE_TYPE,
-                $id,
-                $responseVersion,
-            );
+            if ($disposition !== 'scope_change_pending') {
+                $this->projectNotifications->recordIfCurrent(
+                    $eventId,
+                    $question->project_id,
+                    $question->requester_customer_account_id,
+                    TenderClarificationAnswerNoticeResolver::SOURCE_TYPE,
+                    $id,
+                    $responseVersion,
+                );
+            }
 
             return ['status' => 'answered', 'record' => $record];
         });
@@ -245,6 +247,15 @@ final readonly class TenderClarificationService
             return ['status' => 'inaccessible'];
         }
         $response = DB::table('tender_clarification_responses')->where('clarification_id', $clarificationId)->orderByDesc('response_version')->first();
+        if ($isRequester && $response?->disposition === 'scope_change_pending'
+            && ! DB::table('tender_addenda')
+                ->where('tender_package_id', $tenderId)
+                ->where('source_clarification_id', $clarificationId)
+                ->where('source_response_id', $response->id)
+                ->where('source_response_version', $response->response_version)
+                ->exists()) {
+            $response = null;
+        }
 
         return ['status' => 'ready', 'data' => [
             'id' => $question->id,

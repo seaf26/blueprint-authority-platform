@@ -25,6 +25,12 @@ final readonly class EloquentTenderClarificationRepository implements TenderClar
                 $join->on('response.clarification_id', '=', 'clarification.id')
                     ->on('response.response_version', '=', 'latest_response.response_version');
             })
+            ->leftJoin('tender_addenda as issued_addendum', function ($join): void {
+                $join->on('issued_addendum.tender_package_id', '=', 'clarification.tender_package_id')
+                    ->on('issued_addendum.source_clarification_id', '=', 'clarification.id')
+                    ->on('issued_addendum.source_response_id', '=', 'response.id')
+                    ->on('issued_addendum.source_response_version', '=', 'response.response_version');
+            })
             ->where('clarification.tender_package_id', $tenderId)
             ->orderByDesc('clarification.asked_at');
         if ($requesterAccountId !== null) {
@@ -35,13 +41,19 @@ final readonly class EloquentTenderClarificationRepository implements TenderClar
             'clarification.id', 'clarification.source_file_version_id', 'clarification.question_text', 'clarification.status',
             'clarification.business_version', 'clarification.record_version', 'clarification.asked_at',
             'response.response_version', 'response.disposition', 'response.answer_text', 'response.reason', 'response.answered_at',
-        ])->map(static fn (object $row): array => [
-            'id' => $row->id, 'source_file_version_id' => $row->source_file_version_id, 'question_text' => $row->question_text,
-            'status' => $row->status, 'business_version' => (int) $row->business_version, 'record_version' => (int) $row->record_version,
-            'asked_at' => $row->asked_at, 'response' => $row->response_version === null ? null : [
-                'version' => (int) $row->response_version, 'status' => $row->disposition, 'answer_text' => $row->answer_text,
-                'reason' => $row->reason, 'answered_at' => $row->answered_at,
-            ],
-        ])->all();
+            'issued_addendum.id as issued_addendum_id',
+        ])->map(static function (object $row) use ($requesterAccountId): array {
+            $responseVisible = $row->response_version !== null
+                && ($requesterAccountId === null || $row->disposition !== 'scope_change_pending' || $row->issued_addendum_id !== null);
+
+            return [
+                'id' => $row->id, 'source_file_version_id' => $row->source_file_version_id, 'question_text' => $row->question_text,
+                'status' => $row->status, 'business_version' => (int) $row->business_version, 'record_version' => (int) $row->record_version,
+                'asked_at' => $row->asked_at, 'response' => ! $responseVisible ? null : [
+                    'version' => (int) $row->response_version, 'status' => $row->disposition, 'answer_text' => $row->answer_text,
+                    'reason' => $row->reason, 'answered_at' => $row->answered_at,
+                ],
+            ];
+        })->all();
     }
 }

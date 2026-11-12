@@ -3765,6 +3765,7 @@ export const dashboardMessages = {
       responseStatusOutOfScope: "Out of scope",
       responseStatusScopeChangePending: "Scope change pending",
       scopeChange: "A response marked as a scope change stays pending until an Owner publishes a numbered addendum.",
+      scopeChangePendingForRequester: "A shared-scope change is pending. Its response will appear here only if the Owner issues a numbered addendum.",
       addendaTitle: "Issued addenda",
       addendaLoading: "Loading issued Tender addenda…",
       addendaDescription:
@@ -7590,6 +7591,7 @@ export const dashboardMessages = {
       responseStatusOutOfScope: "خارج النطاق",
       responseStatusScopeChangePending: "تغيير النطاق قيد الانتظار",
       scopeChange: "يبقى الرد المصنف كتغيير في النطاق معلقًا إلى أن يصدر المالك ملحقًا مرقمًا.",
+      scopeChangePendingForRequester: "يوجد تغيير مشترك في النطاق قيد الانتظار. لن تظهر تفاصيل الرد هنا إلا إذا أصدر المالك ملحقًا مرقمًا.",
       addendaTitle: "الملاحق الصادرة",
       addendaLoading: "جارٍ تحميل ملاحق المناقصة الصادرة…",
       addendaDescription: "راجع كل ملف بديل محدد. يجب على شركتك الإقرار بكل ملحق قبل تقديم العرض.",

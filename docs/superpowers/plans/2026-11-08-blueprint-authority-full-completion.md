@@ -1,5 +1,18 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — Keep shared-scope clarification pending
+
+Tender OpenAPI already required shared-scope clarification responses to remain
+private until the Owner issues a numbered addendum, but the API exposed their
+text and created a bidder answer notice immediately. Regression sources now
+require a pending response to stay hidden from requester list/detail and become
+visible only after an addendum pins the exact response ID/version. Runtime
+projections now apply that exact issuance check, and the answer notice path
+excludes `scope_change_pending`; the existing addendum notice remains the
+bidder-facing publication signal. Tests and validators remain deferred to the
+coordinated bulk pass. Independent source review found no issues. PHP syntax,
+Node syntax, and `git diff --check` passed; no suites or validators were run.
+
 ## Coding checkpoint — 2026-11-12 — Tender notice review fixes
 
 An independent source review identified two gaps in Tender notices. The documents

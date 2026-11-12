@@ -18,6 +18,10 @@ const inboxPath = new URL(
   "../src/app/(main)/dashboard/tenders/[tenderId]/documents/tender-committee-clarification-inbox.tsx",
   import.meta.url,
 );
+const documentsPagePath = new URL(
+  "../src/app/(main)/dashboard/tenders/[tenderId]/documents/page.tsx",
+  import.meta.url,
+);
 
 function loadTypescript(path, mocks = {}) {
   const source = readFileSync(path, "utf8");
@@ -91,6 +95,15 @@ test("empty clarification reasons stay hidden", () => {
   );
 
   assert.doesNotMatch(html, /Response reason/);
+});
+
+test("shared-scope response stays pending in the Contractor inbox without exposing draft text", () => {
+  const pageSource = readFileSync(documentsPagePath, "utf8");
+  const localeSource = readFileSync(localePath, "utf8");
+  assert.match(pageSource, /viewerRole === "requester" && item\.status === "scope_change_pending" && !item\.response/);
+  assert.match(pageSource, /copy\.scopeChangePendingForRequester/);
+  assert.match(localeSource, /scopeChangePendingForRequester: "A shared-scope change is pending\. Its response will appear here only if the Owner issues a numbered addendum\./);
+  assert.match(localeSource, /scopeChangePendingForRequester: "يوجد تغيير مشترك في النطاق قيد الانتظار\. لن تظهر تفاصيل الرد هنا إلا إذا أصدر المالك ملحقًا مرقمًا\./);
 });
 
 test("committee deadline presentation uses the API anchor and monotonic elapsed time", () => {

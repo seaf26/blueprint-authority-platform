@@ -44,6 +44,7 @@ final readonly class TenderClarificationAnswerNoticeResolver implements ProjectN
             ->where('clarification.project_id', $projectId)
             ->where('clarification.requester_company_id', $account->company_id)
             ->where('clarification.requester_customer_account_id', $recipientAccountId)
+            ->whereIn('response.disposition', ['answered', 'out_of_scope'])
             ->whereColumn('clarification.status', 'response.disposition')
             ->whereRaw('response.response_version = (select max(latest.response_version) from tender_clarification_responses as latest where latest.clarification_id = clarification.id)')
             ->where('package.project_id', $projectId)

@@ -414,20 +414,19 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         $this->assertDatabaseHas('tender_clarification_responses', ['clarification_id' => $questionId, 'response_version' => 1, 'disposition' => 'scope_change_pending']);
         $answerNotices = DB::table('project_notifications')->where('source_record_id', $responseId)
             ->where('source_type', 'tender.clarification.answered')->get();
-        self::assertCount(1, $answerNotices);
-        self::assertSame(self::CONTRACTOR_ACCOUNT, $answerNotices->first()->recipient_customer_account_id);
+        self::assertCount(0, $answerNotices);
         $noticeResolver = app(\App\Modules\Tender\Services\TenderClarificationAnswerNoticeResolver::class);
-        self::assertSame([
-            'code' => 'tender-clarification-answered',
-            'targetPath' => '/dashboard/tenders/'.self::TENDER.'/documents#clarification-'.$questionId,
-        ], $noticeResolver->resolve(self::PROJECT, $responseId, 1, self::CONTRACTOR_ACCOUNT));
+        self::assertNull($noticeResolver->resolve(self::PROJECT, $responseId, 1, self::CONTRACTOR_ACCOUNT));
         $this->assertDatabaseHas('tender_package_audits', ['action' => 'tender.clarification.answer', 'tender_package_id' => self::TENDER]);
         $this->assertDatabaseHas('outbox_messages', ['aggregate_type' => 'tender.clarification', 'aggregate_id' => $questionId]);
         Passport::actingAs($this->bidder);
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/clarifications/'.$questionId)->assertOk()
             ->assertJsonPath('data.question_text', 'Please clarify this exact BOQ item.')
-            ->assertJsonPath('data.response.status', 'scope_change_pending')
-            ->assertJsonPath('data.response.answer_text', 'The measurement will change; issue a numbered addendum before it takes effect.');
+            ->assertJsonPath('data.status', 'scope_change_pending')
+            ->assertJsonPath('data.response', null);
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/clarifications')->assertOk()
+            ->assertJsonPath('data.clarifications.0.status', 'scope_change_pending')
+            ->assertJsonPath('data.clarifications.0.response', null);
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/documents')->assertOk()
             ->assertJsonPath('data.package_business_version', 1)
             ->assertJsonPath('data.addenda', []);
@@ -471,6 +470,12 @@ final class TenderIssuedDocumentsReadTest extends TestCase
             ->assertJsonPath('data.addenda.0.number', 1)
             ->assertJsonPath('data.addenda.0.acknowledged', false)
             ->assertJsonPath('data.addenda.0.changed_file_version_ids.0', $changedVersion);
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/clarifications/'.$clarificationId)->assertOk()
+            ->assertJsonPath('data.response.status', 'scope_change_pending')
+            ->assertJsonPath('data.response.answer_text', 'The scope will change.');
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/clarifications')->assertOk()
+            ->assertJsonPath('data.clarifications.0.response.status', 'scope_change_pending')
+            ->assertJsonPath('data.clarifications.0.response.answer_text', 'The scope will change.');
         $input = ['expected_concurrency_version' => 1, 'business_version' => 1, 'addendum_version' => 1];
         $acknowledgement = $this->postJson('/api/v1/tenders/'.self::TENDER.'/addenda/1/commands:acknowledge', $input, ['Idempotency-Key' => 'ack-addendum-001'])->assertAccepted()
             ->assertJsonPath('data.number', 1)->json('data');
