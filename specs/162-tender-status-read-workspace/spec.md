@@ -37,7 +37,7 @@ The Owner status projection accepts current `Owner` and legacy `Client` company 
 3. An authorized Contractor Estimator receives the exact `ContractorTenderStatus` shape for its current company only, including the same scoped `projectId` presentation context: own registration, current qualification state, acknowledged addendum numbers, own bid status, and own clarification IDs.
 4. A wrong company, revoked/expired/mismatched grant, unknown tender ID, or unauthorized role receives the contract-appropriate concealed/denied result and no partial projection.
 5. The response contains no monetary values, price/amount fields, sealed-envelope identifiers, file storage metadata, rival company private evidence, or bid document content. The read path does not open, download, compare, rank, or mutate bids.
-6. If a required deadline/source fact is absent or malformed, fail as unavailable under the existing source-unavailable response; do not invent a deadline or stage.
+6. If a required deadline/source fact is absent or malformed, including an impossible calendar date that a date parser could normalize, fail as unavailable under the existing source-unavailable response with no partial projection; do not invent or normalize a deadline or stage.
 7. English and Arabic dashboards link to the status view from the Contractor's opportunity/registration paths and the Owner Procurement Manager's Tender-opening rows. Committee rows do not expose a link to this role-protected view. The page handles ready, empty/no-registration, denied, unauthenticated, and unavailable states, uses locale-aware dates, and supports RTL. When the Contractor has a submitted bid and the separate own-bid endpoint returns its receipt, show the server-received timestamp only.
 8. Email, financial opening, prices, recommendation, award, LOA, signing, and deployment remain unchanged and inactive.
 
@@ -59,6 +59,10 @@ The Contractor status card now explicitly displays the current issued package bu
 ## Owner status navigation — 2026-11-12
 
 The Owner `my-openings` response exposes `can_read_status`, computed by the API through the existing `ScopedAccessPolicy` for `tender.status.read`, the exact Tender/project scope, the current actor, and the published record state. It returns only a boolean capability; it does not return status fields or counts. The UI renders the localized status link only when this value is true. Opening-only Procurement Manager grants and committee grants receive false, while a Procurement Manager grant containing both opening and status-read permissions receives true. The status endpoint's authorization and projection are unchanged, and neither the list page nor BFF probes it. Deferred API, contract, and web regression sources cover the capability; include them in the coordinated bulk pass.
+
+## T-07 malformed deadline checkpoint — 2026-11-13
+
+Required package deadlines now use strict database timestamp parsing that rejects parser warnings and values that do not round-trip exactly. The validated deadline objects are reused for bid-window timing and every returned/formatted deadline, so impossible calendar values cannot be normalized into a successful status projection. Added an API regression source that supplies an impossible stored deadline at the repository boundary; it asserts the existing unavailable response and absence of partial `data`. `php -l` passed for the service and feature regression source, and `git diff --check` passed. The API regression itself was not run and remains deferred to the coordinated API/Tender bulk pass; T-07 remains open.
 
 ## Dependencies and data
 

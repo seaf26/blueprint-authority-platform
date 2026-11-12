@@ -8,6 +8,7 @@ use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Tender\Repositories\Contracts\TenderStatusRepository;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
@@ -120,6 +121,28 @@ final class TenderStatusReadTest extends TestCase
             ->assertJsonPath('data.audience', 'owner')
             ->assertJsonPath('data.packageId', self::TENDER)
             ->assertJsonPath('data.projectId', self::PROJECT);
+    }
+
+    public function test_impossible_required_deadline_makes_status_unavailable_without_partial_projection(): void
+    {
+        $repository = $this->mock(TenderStatusRepository::class);
+        $repository->shouldReceive('packageStatus')->once()->andReturn([
+            'project_id' => self::PROJECT,
+            'owner_company_id' => self::OWNER,
+            'stage' => 'published',
+            'business_version' => '1',
+            'bid_deadline_version' => 1,
+            'prequalification_deadline' => '2026-02-30 12:00:00',
+            'bid_deadline' => now()->addDays(5)->format('Y-m-d H:i:s'),
+            'opening_deadline' => now()->addDays(6)->format('Y-m-d H:i:s'),
+        ]);
+        Passport::actingAs($this->owner);
+
+        $response = $this->getJson('/api/v1/tenders/'.self::TENDER.'/status')
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'TENDER_STATUS_UNAVAILABLE');
+
+        self::assertArrayNotHasKey('data', $response->json());
     }
 
     public function test_contractor_gets_only_its_registration_and_tender_status(): void

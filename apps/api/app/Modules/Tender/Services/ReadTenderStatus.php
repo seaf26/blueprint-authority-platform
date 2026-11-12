@@ -10,7 +10,8 @@ use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Tender\Repositories\Contracts\TenderStatusRepository;
 use Carbon\CarbonImmutable;
-use Throwable;
+use DateTimeImmutable;
+use DateTimeZone;
 
 final readonly class ReadTenderStatus
 {
@@ -37,7 +38,8 @@ final readonly class ReadTenderStatus
             if (! $this->authorized($actor->id, $scope, $state, 'owner-procurement-manager')) {
                 return ['status' => 'denied'];
             }
-            if (! $this->sourcesAvailable($package)) {
+            $deadlines = $this->validatedDeadlines($package);
+            if ($deadlines === null) {
                 return ['status' => 'unavailable'];
             }
             $projection = $this->status->ownerStatus($tenderId, $package['business_version']);
@@ -55,8 +57,8 @@ final readonly class ReadTenderStatus
                     'noBidQualified' => $projection['noBidQualified'],
                 ],
                 'deadlines' => [
-                    'prequalification' => $this->date($package['prequalification_deadline']),
-                    'bid' => $this->date($package['bid_deadline']), 'opening' => $this->date($package['opening_deadline']),
+                    'prequalification' => $this->date($deadlines['prequalification']),
+                    'bid' => $this->date($deadlines['bid']), 'opening' => $this->date($deadlines['opening']),
                 ],
                 'pendingItems' => $projection['pendingItems'],
             ]];
@@ -66,7 +68,8 @@ final readonly class ReadTenderStatus
             || ! $this->authorized($actor->id, $scope, $state, 'contractor-estimator')) {
             return ['status' => 'denied'];
         }
-        if (! $this->sourcesAvailable($package)) {
+        $deadlines = $this->validatedDeadlines($package);
+        if ($deadlines === null) {
             return ['status' => 'unavailable'];
         }
         $projection = $this->status->contractorStatus($tenderId, $actor->company_id, $package['business_version']);
@@ -77,7 +80,7 @@ final readonly class ReadTenderStatus
         $bidStatus = $projection['bidStatus'];
         if ($bidStatus !== 'submitted') {
             $bidWindowClosed = $state === 'closed'
-                || CarbonImmutable::parse($package['bid_deadline'], 'UTC')->utc()->lessThanOrEqualTo(CarbonImmutable::now('UTC'));
+                || $deadlines['bid']->lessThanOrEqualTo(CarbonImmutable::now('UTC'));
             $bidStatus = $bidWindowClosed ? 'no-bid' : 'not-submitted';
         }
 
@@ -86,7 +89,7 @@ final readonly class ReadTenderStatus
             'stage' => $state,
             'packageBusinessVersion' => (int) $package['business_version'],
             'bidDeadlineVersion' => (int) $package['bid_deadline_version'],
-            'bidDeadline' => $this->date($package['bid_deadline']),
+            'bidDeadline' => $this->date($deadlines['bid']),
             'registration' => $projection['registration'], 'qualification' => $projection['qualification'],
             'acknowledgedAddendumNumbers' => $projection['acknowledgedAddendumNumbers'],
             'bidStatus' => $bidStatus, 'clarificationIds' => $projection['clarificationIds'],
@@ -101,31 +104,52 @@ final readonly class ReadTenderStatus
         ));
     }
 
-    private function validDate(mixed $value): bool
+    private function parseDate(mixed $value): ?CarbonImmutable
     {
         if (! is_string($value) || trim($value) === '') {
-            return false;
+            return null;
         }
-        try {
-            CarbonImmutable::parse($value);
 
-            return true;
-        } catch (Throwable) {
-            return false;
+        $timezone = new DateTimeZone('UTC');
+        foreach (['!Y-m-d H:i:s.u', '!Y-m-d H:i:s'] as $format) {
+            $parsed = DateTimeImmutable::createFromFormat($format, $value, $timezone);
+            $errors = DateTimeImmutable::getLastErrors();
+            if ($parsed === false || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))) {
+                continue;
+            }
+            $expectedFormat = ltrim($format, '!');
+            if ($parsed->format($expectedFormat) !== $value) {
+                continue;
+            }
+
+            return CarbonImmutable::instance($parsed);
         }
+
+        return null;
     }
 
-    /** @param array<string,mixed> $package */
-    private function sourcesAvailable(array $package): bool
+    /**
+     * @param array<string,mixed> $package
+     * @return array{prequalification:CarbonImmutable,bid:CarbonImmutable,opening:CarbonImmutable}|null
+     */
+    private function validatedDeadlines(array $package): ?array
     {
-        return in_array($package['stage'], ['draft', 'published', 'closed'], true)
-            && $this->validDate($package['prequalification_deadline'])
-            && $this->validDate($package['bid_deadline'])
-            && $this->validDate($package['opening_deadline']);
+        if (! in_array($package['stage'], ['draft', 'published', 'closed'], true)) {
+            return null;
+        }
+
+        $prequalification = $this->parseDate($package['prequalification_deadline']);
+        $bid = $this->parseDate($package['bid_deadline']);
+        $opening = $this->parseDate($package['opening_deadline']);
+        if ($prequalification === null || $bid === null || $opening === null) {
+            return null;
+        }
+
+        return ['prequalification' => $prequalification, 'bid' => $bid, 'opening' => $opening];
     }
 
-    private function date(string $value): string
+    private function date(CarbonImmutable $value): string
     {
-        return CarbonImmutable::parse($value)->utc()->toISOString();
+        return $value->utc()->toISOString();
     }
 }
