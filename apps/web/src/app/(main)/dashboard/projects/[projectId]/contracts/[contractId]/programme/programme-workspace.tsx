@@ -13,7 +13,7 @@ import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard
 
 import { programmeCopy } from "./programme-copy";
 import { ProgrammeSourcePreview } from "./programme-source-preview";
-import { parseProgrammeCsv, ProgrammeCsvFormatError, type ProgrammeCsvIssue } from "./programme-csv";
+import { parseProgrammeCsv, ProgrammeCsvFormatError, PROGRAMME_CSV_MAX_BYTES, validateProgrammeActivities, type ProgrammeCsvIssue } from "./programme-csv";
 
 type Locale = "en" | "ar";
 type Activity = { activity_id: string; discipline: string; planned_start: string; planned_end: string; duration_days: number | null; calendar_ref: string | null; predecessors: string[]; resources: string[]; milestone_ref: string | null; critical_path: boolean; cash_flow: Array<{ period: string; amount_minor: number; currency: string }> };
@@ -158,6 +158,7 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
   async function uploadSource(event: FormEvent) {
     event.preventDefault();
     if (!programmeId || !latest || !sourceFile) { setMessage(copy.fileRequired); return; }
+    if (sourceFile.size > PROGRAMME_CSV_MAX_BYTES) { setMessage(copy.csvFileTooLarge); return; }
     setWorking(true);
     let imported: ReturnType<typeof parseProgrammeCsv>;
     try { imported = parseProgrammeCsv(await sourceFile.text()); }
@@ -249,17 +250,12 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
   }
 
   function validateActivities(): boolean {
-    const ids = activities.map((activity) => activity.activity_id.trim());
-    const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
-    const invalid = activities.length === 0 || activities.some((activity) => !activity.activity_id.trim() || !activity.discipline.trim()
-      || !validDate(activity.planned_start) || !validDate(activity.planned_end) || activity.planned_end < activity.planned_start
-      || activity.activity_id.trim().length > 120 || activity.discipline.trim().length > 120
-      || (activity.duration_days !== null && (!Number.isInteger(activity.duration_days) || activity.duration_days < 1 || activity.duration_days > 36500))
-      || new Set(ids).size !== ids.length
-      || activity.predecessors.length > 5000 || new Set(activity.predecessors).size !== activity.predecessors.length
-      || activity.predecessors.some((predecessor) => !ids.includes(predecessor) || predecessor === activity.activity_id.trim())
-      || activity.resources.length > 100 || new Set(activity.resources).size !== activity.resources.length);
-    if (invalid || activityImportIssues.length > 0) { setActivityValidationMessage(copy.activityFieldsInvalid); return false; }
+    const currentIssues = validateProgrammeActivities(activities);
+    const issuesByField = new Map<string, ProgrammeCsvIssue>();
+    for (const issue of [...activityImportIssues, ...currentIssues]) issuesByField.set(`${issue.row}:${issue.field}`, issue);
+    const allIssues = [...issuesByField.values()];
+    setActivityImportIssues(allIssues);
+    if (activities.length === 0 || allIssues.length > 0) { setActivityValidationMessage(copy.activityFieldsInvalid); return false; }
     setActivityValidationMessage("");
     return true;
   }
