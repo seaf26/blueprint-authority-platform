@@ -215,6 +215,7 @@ final readonly class EloquentFileVersionRepository implements FileVersionReposit
         string $uploaderCompanyId,
         string $revisionId,
         int $businessVersion,
+        bool $forUpdate = false,
     ): ?FileVersionMetadata {
         $version = FileVersion::query()
             ->where('file_version_id', $fileVersionId)
@@ -229,6 +230,7 @@ final readonly class EloquentFileVersionRepository implements FileVersionReposit
             ->where('owning_business_version', $businessVersion)
             ->where('lifecycle', 'original')
             ->whereNull('replaces_file_version_id')
+            ->when($forUpdate, fn ($query) => $query->lockForUpdate())
             ->first();
 
         if ($version === null) {

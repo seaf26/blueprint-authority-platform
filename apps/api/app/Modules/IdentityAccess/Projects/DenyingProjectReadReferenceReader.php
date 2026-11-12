@@ -9,6 +9,11 @@ final class DenyingProjectReadReferenceReader implements ProjectReadReferenceRea
         return null;
     }
 
+    public function findForUpdate(string $projectId): ?ProjectReadReference
+    {
+        return null;
+    }
+
     /**
      * @param  list<string>  $projectIds
      * @return list<ProjectReadReference>

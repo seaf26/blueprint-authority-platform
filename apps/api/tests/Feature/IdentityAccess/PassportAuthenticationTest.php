@@ -277,6 +277,11 @@ final class InMemoryProjectReadReferenceReader implements ProjectReadReferenceRe
         return $this->projects[$projectId] ?? null;
     }
 
+    public function findForUpdate(string $projectId): ?ProjectReadReference
+    {
+        return $this->projects[$projectId] ?? null;
+    }
+
     /**
      * @param  list<string>  $projectIds
      * @return list<ProjectReadReference>

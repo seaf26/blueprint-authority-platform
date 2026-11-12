@@ -10,12 +10,14 @@ use App\Modules\Design\Repositories\Contracts\DesignCommentRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDecisionRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDisciplineFreezeRepository;
 use App\Modules\Design\Repositories\Contracts\DesignTransmittalRepository;
+use App\Modules\Design\Repositories\Contracts\DesignDrawingRepository;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Projects\Repositories\Contracts\ProjectRepository;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -456,6 +458,44 @@ final class DesignTransmittalTest extends TestCase
         $this->assertDatabaseCount('design_drawing_submissions', 0);
         self::assertSame($auditCount, DB::table('design_audits')->count());
         self::assertSame($outboxCount, DB::table('outbox_messages')->count());
+    }
+
+    public function test_design_drawing_submission_rejects_unavailable_locked_project_or_drawing_without_writes(): void
+    {
+        $engineer = $this->prepareAssignedDesignEngineer();
+        Passport::actingAs($engineer);
+        $url = '/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/commands/submit';
+        $command = [
+            'commandType' => 'design.drawing.submit',
+            'target' => ['recordType' => 'design.drawing-revision', 'recordId' => self::REVISION_ID, 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 1,
+            'fileVersionIds' => [],
+            'revisionId' => self::REVISION_ID,
+        ];
+        $originalRepositories = [
+            ProjectRepository::class => app(ProjectRepository::class),
+            DesignDrawingRepository::class => app(DesignDrawingRepository::class),
+        ];
+
+        foreach ([
+            ['repository' => ProjectRepository::class, 'method' => 'findForUpdate'],
+            ['repository' => DesignDrawingRepository::class, 'method' => 'findForProjectForUpdate'],
+        ] as $index => $missingRecord) {
+            $repository = \Mockery::mock(app($missingRecord['repository']))->makePartial();
+            $repository->shouldReceive($missingRecord['method'])->once()->andReturn(null);
+            $this->app->instance($missingRecord['repository'], $repository);
+            $auditCount = DB::table('design_audits')->count();
+            $outboxCount = DB::table('outbox_messages')->count();
+
+            $this->postJson($url, ['commandId' => 'a5000000-0000-0000-0000-000000000'.(170 + $index), ...$command])
+                ->assertNotFound()->assertJsonPath('error.code', 'REVISION_NOT_FOUND');
+
+            $this->assertDatabaseCount('design_drawing_submissions', 0);
+            self::assertSame($auditCount, DB::table('design_audits')->count());
+            self::assertSame($outboxCount, DB::table('outbox_messages')->count());
+
+            $this->app->instance($missingRecord['repository'], $originalRepositories[$missingRecord['repository']]);
+        }
     }
 
     public function test_assigned_owner_reviewer_can_record_exact_revision_signoff(): void

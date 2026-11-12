@@ -33,6 +33,28 @@ final readonly class EloquentProjectReadReferenceReader implements ProjectReadRe
         );
     }
 
+    public function findForUpdate(string $projectId): ?ProjectReadReference
+    {
+        $project = $this->projects->findForUpdate($projectId);
+
+        if ($project === null) {
+            return null;
+        }
+
+        return new ProjectReadReference(
+            $project->id,
+            $project->label,
+            $project->record_version,
+            $project->owner_company_id,
+            $project->status,
+            $project->settings_version,
+            $project->timezone,
+            $project->currency,
+            $project->ui_locale,
+            $project->country,
+        );
+    }
+
     /**
      * @param  list<string>  $projectIds
      * @return list<ProjectReadReference>

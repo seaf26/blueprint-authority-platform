@@ -9,6 +9,8 @@ interface DesignDrawingRepository
 {
     public function findForProject(string $projectId, string $drawingId): ?DesignDrawing;
 
+    public function findForProjectForUpdate(string $projectId, string $drawingId): ?DesignDrawing;
+
     public function findByCommandId(string $commandId): ?DesignDrawing;
 
     public function findByProjectNumber(string $projectId, string $normalizedNumber): ?DesignDrawing;

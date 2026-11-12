@@ -12,6 +12,11 @@ final class EloquentProjectRepository implements ProjectRepository
         return Project::query()->find($projectId);
     }
 
+    public function findForUpdate(string $projectId): ?Project
+    {
+        return Project::query()->whereKey($projectId)->lockForUpdate()->first();
+    }
+
     /**
      * @param  list<string>  $projectIds
      * @return list<Project>

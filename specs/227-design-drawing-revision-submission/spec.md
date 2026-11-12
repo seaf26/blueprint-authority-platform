@@ -10,6 +10,7 @@ Implement the already-published `submitDesignDrawing` OpenAPI operation so a Con
 - Require the current `design.drawing.submit` project grant, active Design appointment, current drawing-discipline assignment, and exact current CustomerAccount identity. The actor must have the existing Consultant discipline engineer role.
 - Lock the same per-project concept-gate row used by concept decisions and transmittal issue. For Architectural drawings: unset gate blocks submission; enabled gate requires the latest exact-version concept approval; disabled gate permits submission. Non-Architectural drawings do not consult this gate.
 - Submission is a new immutable Design-owned fact linked to the exact existing revision row, source FileVersion, source business revision, record concurrency version, actor, company, and time. Do not mutate the drawing revision row or FileVersion.
+- Inside the write transaction, lock and revalidate the current project and exact project drawing before deriving discipline, assignment, or source authority; then lock the exact revision and original FileVersion. If any current row is unavailable or no longer matches the requested project/drawing/revision/source, return before creating submission, audit, or outbox records.
 - A revision can be submitted once. A corrected drawing is a new exact revision and gets its own submission fact.
 - The Owner Technical Reviewer sign-off command requires this exact revision submission. This command is not a signature, issue/transmittal, contract activation, payment, or legal approval.
 

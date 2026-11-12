@@ -16,6 +16,15 @@ final readonly class EloquentDesignDrawingRepository implements DesignDrawingRep
             ->first();
     }
 
+    public function findForProjectForUpdate(string $projectId, string $drawingId): ?DesignDrawing
+    {
+        return DesignDrawing::query()
+            ->where('project_id', $projectId)
+            ->whereKey($drawingId)
+            ->lockForUpdate()
+            ->first();
+    }
+
     public function findByCommandId(string $commandId): ?DesignDrawing
     {
         return DesignDrawing::query()->where('command_id', $commandId)->first();

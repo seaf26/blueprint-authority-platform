@@ -47,6 +47,7 @@ interface FileVersionRepository
         string $uploaderCompanyId,
         string $revisionId,
         int $businessVersion,
+        bool $forUpdate = false,
     ): ?FileVersionMetadata;
 
     public function findOriginalVersionForOwner(

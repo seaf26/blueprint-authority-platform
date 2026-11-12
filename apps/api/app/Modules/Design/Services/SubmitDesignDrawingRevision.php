@@ -41,22 +41,12 @@ final readonly class SubmitDesignDrawingRevision
     public function execute(User $user, string $projectId, string $drawingId, array $input): array
     {
         $account = $this->authority->customerAccountFor($user);
-        $project = $this->projects->find($projectId);
-        $drawing = $this->drawings->findForProject($projectId, $drawingId);
-        if ($account === null || $project === null || $drawing === null
+        if ($account === null
             || $input['command_type'] !== self::PERMISSION
             || $input['target_record_type'] !== 'design.drawing-revision'
             || $input['target_record_id'] !== $input['revision_id']
             || $input['file_version_ids'] !== []) {
             return ['status' => 'inaccessible'];
-        }
-
-        $role = $this->currentRole($user, $projectId, $drawing->discipline, $account->id, $account->company_id);
-        if ($role === null) {
-            return ['status' => 'denied'];
-        }
-        if (! $this->assignments->isActiveFor($projectId, $account->id, $drawing->discipline)) {
-            return ['status' => 'unassigned'];
         }
 
         $fingerprint = hash('sha256', json_encode([
@@ -71,7 +61,16 @@ final readonly class SubmitDesignDrawingRevision
         ], JSON_THROW_ON_ERROR));
 
         try {
-            return DB::transaction(function () use ($user, $account, $projectId, $drawingId, $drawing, $input, $fingerprint): array {
+            return DB::transaction(function () use ($user, $account, $projectId, $drawingId, $input, $fingerprint): array {
+                // Lock authoritative scope and discipline facts before deriving authority from them.
+                if ($this->projects->findForUpdate($projectId) === null) {
+                    return ['status' => 'inaccessible'];
+                }
+                $drawing = $this->drawings->findForProjectForUpdate($projectId, $drawingId);
+                if ($drawing === null) {
+                    return ['status' => 'inaccessible'];
+                }
+
                 $currentRole = $this->currentRole($user, $projectId, $drawing->discipline, $account->id, $account->company_id);
                 if ($currentRole === null
                     || ! $this->assignments->isActiveForUpdate($projectId, $account->id, $drawing->discipline)) {
@@ -98,6 +97,7 @@ final readonly class SubmitDesignDrawingRevision
                     $account->company_id,
                     $revision->id,
                     1,
+                    true,
                 );
                 if ($source === null || $source->id !== $revision->file_version_id
                     || $source->uploaderCompanyId !== $account->company_id) {
@@ -183,6 +183,10 @@ final readonly class SubmitDesignDrawingRevision
                 return ['status' => 'submitted', 'record' => $this->submissionProjection($record, 'committed', $eventId)];
             });
         } catch (QueryException $exception) {
+            $drawing = $this->drawings->findForProject($projectId, $drawingId);
+            if ($drawing === null) {
+                return ['status' => 'inaccessible'];
+            }
             $currentRole = $this->currentRole($user, $projectId, $drawing->discipline, $account->id, $account->company_id);
             if ($currentRole === null
                 || ! $this->assignments->isActiveFor($projectId, $account->id, $drawing->discipline)) {
