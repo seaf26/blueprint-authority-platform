@@ -38,6 +38,11 @@ Notices use the existing durable project notification store and live stream.
   `#ipc-owner-dispute-{disputeId}`. The UI uses fixed English/Arabic text and does not
   show a quantity, reduction reason, amount, payment status, or file metadata
   in the notification.
+- The payments route resolves only those fixed payment-history fragment forms
+  after hydration. If the exact async history card is not present at the
+  browser's initial hash lookup, the UI observes for that card once, then
+  scrolls and moves focus to it. Claim and Owner dispute history cards accept
+  programmatic focus and retain their locale-specific direction.
 - The immutable Contractor claim history remains the authoritative source for
   the decision details. Existing access checks and sealed financial data
   behavior are unchanged. No transfer, payment eligibility, or email behavior
@@ -64,3 +69,24 @@ Notices use the existing durable project notification store and live stream.
 
 No checks have been run for this implementation checkpoint. PL-16, F-02, and
 W-05 remain open until the coordinated verification and review pass.
+
+## W-05 / PL-16 delayed payment history fragment — 2026-11-13
+
+Task brief: W-05/PL-16 UI gap; owned files are the payment route, its three
+anchored history cards, the focused hash resolver, its deferred Web regression
+source, and this spec. Required contracts are the existing payment notification
+target allowlist and async claim/Owner history cards. Base revision was
+`565f3113af173d5a1d5799337278759a1b79297b`; allowed checks are syntax parsing
+and `git diff --check`. Next dependency is the coordinated Web verification,
+browser walkthrough, and independent review.
+
+Added a fixed-pattern post-hydration hash resolver for claim and Owner dispute
+history fragments. It observes async panel rendering until the exact matching
+card exists, focuses and scrolls that card once, and ignores other fragment
+shapes. The cards are programmatically focusable with a visible ring and retain
+the existing English/Arabic language and direction attributes. The notice
+paths, BFF allowlist, authorization, and payment data are unchanged. Added a
+deferred Web regression source for delayed appearance, one-shot focus/scroll,
+and EN/AR direction compatibility. Only syntax parsing and `git diff --check`
+are permitted for this checkpoint; no tests, lint, typecheck, build, browser,
+DB, validators, or Notion update were run. PL-16, F-02, and W-05 remain open.

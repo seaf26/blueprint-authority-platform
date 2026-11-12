@@ -22,6 +22,7 @@ import { ReIpcOwnerDisputeQueue } from "./re-ipc-owner-dispute-queue";
 import { OwnerIpcInstructionQueue } from "./owner-ipc-instruction-queue";
 import { OwnerIpcDisputeHistory } from "./owner-ipc-dispute-history";
 import { OwnerIpcQuantityDisputes } from "./owner-ipc-quantity-disputes";
+import { PaymentHistoryHashResolver } from "./payment-history-hash-resolver";
 import { ContractorIpcQuantityDisputes } from "./contractor-ipc-quantity-disputes";
 import { ReIpcQuantityDisputes } from "./re-ipc-quantity-disputes";
 import { VariationOrders } from "./variation-orders";
@@ -62,6 +63,7 @@ export default async function Page({ params }: Props) {
 
   return (
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <PaymentHistoryHashResolver />
       <WorkspaceHeader
         locale={locale}
         title={dashboardMessages[locale].workspace.payments.title}

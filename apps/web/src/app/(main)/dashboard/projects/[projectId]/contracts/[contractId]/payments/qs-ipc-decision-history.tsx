@@ -66,7 +66,7 @@ export function QsIpcDecisionHistory({ contractId, locale, timeZone }: { contrac
         <p className="text-muted-foreground text-sm">{copy.description}</p>
       </div>
       {items.map((item) => (
-        <Card id={`ipc-claim-${item.claimRef.recordId}`} key={item.decisionRef.recordId}>
+        <Card id={`ipc-claim-${item.claimRef.recordId}`} key={item.decisionRef.recordId} tabIndex={-1} className="scroll-mt-6 focus:outline-none focus:ring-2 focus:ring-ring">
           <CardHeader>
             <CardTitle className="text-base">
               {copy.decision} <bdi dir="ltr">{item.decisionRef.recordId}</bdi> · {copy.claim} <bdi dir="ltr">{item.claimRef.recordId}</bdi> · {copy.version} <bdi dir="ltr">{item.claimRef.businessVersion}</bdi>
