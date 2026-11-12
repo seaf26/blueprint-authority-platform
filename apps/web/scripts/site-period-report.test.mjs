@@ -185,6 +185,23 @@ test("models unread report and meeting summaries as incomplete instead of empty"
     new URL("../src/app/(main)/dashboard/site/report/site-period-report.tsx", import.meta.url),
     "utf8",
   );
+  const meetingSummary = {
+    ref: { recordId: "meeting-1", businessVersion: 2 },
+    meetingDate: "2026-11-01",
+    meetingType: "Site coordination",
+    openActions: [],
+  };
+  const fallbackMeeting = {
+    ref: meetingSummary.ref,
+    meetingDate: meetingSummary.meetingDate,
+    meetingType: meetingSummary.meetingType,
+    actions: meetingSummary.openActions.map((action) => ({
+      ...action,
+      state: "open",
+      completionEvidenceFileVersionIds: [],
+      completedAt: null,
+    })),
+  };
   const report = deriveSitePeriodReport(
     {
       reports: ready([{
@@ -198,12 +215,7 @@ test("models unread report and meeting summaries as incomplete instead of empty"
       responseRfis: ready([]),
       ncrs: ready([]),
       drawings: ready([]),
-      meetingDetails: ready([{
-        ref: { recordId: "meeting-1", businessVersion: 2 },
-        meetingDate: "2026-11-01",
-        meetingType: "Site coordination",
-        actions: [],
-      }]),
+      meetingDetails: ready([fallbackMeeting]),
     },
     "2026-11-01",
     "2026-11-01",
@@ -218,6 +230,8 @@ test("models unread report and meeting summaries as incomplete instead of empty"
   assert.deepEqual(report.actions, []);
   assert.match(page, /failedReportDetail = true/);
   assert.match(page, /failedMeetingDetail = true/);
+  assert.match(page, /actions: summary\.openActions\.map\(\(action\) => \(\{/);
+  assert.match(page, /return fallback;/);
   assert.match(page, /report\.incompleteSections\.includes\("issues"\)/);
   assert.match(page, /report\.incompleteSections\.includes\("actions"\)/);
   assert.match(page, /report\.issues\.length === 0 && report\.ncrs\.length === 0 && !issuesIncomplete/);
