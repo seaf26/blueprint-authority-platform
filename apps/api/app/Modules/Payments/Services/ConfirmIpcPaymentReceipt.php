@@ -38,7 +38,8 @@ final readonly class ConfirmIpcPaymentReceipt
             return ['status' => 'denied'];
         }
 
-        return DB::connection()->transaction(/** @return array<string, mixed> */ function () use ($user, $account, $input): array {
+        /** @var \Closure(): array<string, mixed> $transaction */
+        $transaction = function () use ($user, $account, $input): array {
             $current = $this->authority->customerAccountFor($user);
             if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) {
                 return ['status' => 'denied'];
@@ -138,7 +139,9 @@ final readonly class ConfirmIpcPaymentReceipt
             ]);
 
             return ['status' => 'confirmed', 'result' => $result];
-        }, 3);
+        };
+
+        return DB::transaction($transaction, 3);
     }
 
     private function contractIsAvailable(?SiteContractSnapshot $contract): bool

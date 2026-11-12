@@ -239,7 +239,8 @@ final readonly class VariationOrderLifecycle
             return ['status' => 'denied'];
         }
 
-        return DB::connection()->transaction(/** @return array<string, mixed> */ function () use ($user, $account, $contractId): array {
+        /** @var \Closure(): array<string, mixed> $transaction */
+        $transaction = function () use ($user, $account, $contractId): array {
             $current = $this->currentAccount($user, $account->id, $account->company_id);
             $contract = $this->contracts->contractForSiteForUpdate($contractId);
             if ($current === null || $contract === null || ! $this->canRead($current->id, $current->company_id, $contract)) {
@@ -265,7 +266,9 @@ final readonly class VariationOrderLifecycle
 
             return ['status' => 'ready', 'data' => ['contractId' => $contract->id, 'projectId' => $contract->projectId, 'items' => $items,
                 'paymentEligibility' => 'unavailable-work-start-source-not-configured']];
-        }, 3);
+        };
+
+        return DB::transaction($transaction, 3);
     }
 
     private function currentAccount(User $user, string $accountId, string $companyId): ?object
