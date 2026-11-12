@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
 import { SiteEvidencePreview } from "../site-evidence-preview";
-import { deriveSitePeriodReport, formatSiteReportDate } from "../site-period-report-model.mjs";
+import { createSiteMeetingFallback, deriveSitePeriodReport, formatSiteReportDate } from "../site-period-report-model.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Queue<T> = { status: "loading" | "ready" | "inaccessible" | "unavailable"; items: T[] };
@@ -280,17 +280,7 @@ export function SitePeriodReport({ locale, timeZone }: { locale: DashboardLocale
     if (meetingDetails.status === "ready") {
       const detailedMeetings = await Promise.all(
         meetingDetails.items.map(async (summary) => {
-          const fallback: Meeting = {
-            ref: summary.ref,
-            meetingDate: summary.meetingDate,
-            meetingType: summary.meetingType,
-            actions: summary.openActions.map((action) => ({
-              ...action,
-              state: "open",
-              completionEvidenceFileVersionIds: [],
-              completedAt: null,
-            })),
-          };
+          const fallback: Meeting = createSiteMeetingFallback(summary);
           try {
             const response = await fetch(
               `${base}/site-meeting-minutes/${encodeURIComponent(summary.ref.recordId)}`,

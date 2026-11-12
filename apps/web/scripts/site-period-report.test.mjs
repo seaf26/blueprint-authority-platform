@@ -1,4 +1,8 @@
-import { deriveSitePeriodReport, formatSiteReportDate } from "../src/app/(main)/dashboard/site/site-period-report-model.mjs";
+import {
+  createSiteMeetingFallback,
+  deriveSitePeriodReport,
+  formatSiteReportDate,
+} from "../src/app/(main)/dashboard/site/site-period-report-model.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -197,17 +201,9 @@ test("models unread report and meeting summaries as incomplete while preserving 
       dueDate: "2026-11-02",
     }],
   };
-  const fallbackMeeting = {
-    ref: meetingSummary.ref,
-    meetingDate: meetingSummary.meetingDate,
-    meetingType: meetingSummary.meetingType,
-    actions: meetingSummary.openActions.map((action) => ({
-      ...action,
-      state: "open",
-      completionEvidenceFileVersionIds: [],
-      completedAt: null,
-    })),
-  };
+  const fallbackMeeting = createSiteMeetingFallback(meetingSummary);
+  const emptyActionsSummary = { ...meetingSummary, openActions: [] };
+  const emptyFallbackMeeting = createSiteMeetingFallback(emptyActionsSummary);
   const report = deriveSitePeriodReport(
     {
       reports: ready([{
@@ -238,7 +234,7 @@ test("models unread report and meeting summaries as incomplete while preserving 
   ]);
   assert.match(page, /failedReportDetail = true/);
   assert.match(page, /failedMeetingDetail = true/);
-  assert.match(page, /actions: summary\.openActions\.map\(\(action\) => \(\{/);
+  assert.match(page, /createSiteMeetingFallback\(summary\)/);
   assert.match(page, /return fallback;/);
   assert.match(page, /report\.incompleteSections\.includes\("issues"\)/);
   assert.match(page, /report\.incompleteSections\.includes\("actions"\)/);
@@ -252,12 +248,7 @@ test("models unread report and meeting summaries as incomplete while preserving 
       responseRfis: ready([]),
       ncrs: ready([]),
       drawings: ready([]),
-      meetingDetails: ready([{
-        ref: meetingSummary.ref,
-        meetingDate: meetingSummary.meetingDate,
-        meetingType: meetingSummary.meetingType,
-        actions: [],
-      }]),
+      meetingDetails: ready([emptyFallbackMeeting]),
     },
     "2026-11-01",
     "2026-11-01",

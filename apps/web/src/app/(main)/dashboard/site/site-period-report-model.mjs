@@ -32,6 +32,23 @@ export function formatSiteReportDate(value, locale, timeZone) {
   }
 }
 
+/**
+ * @param {{ref:{recordId:string,businessVersion:number},meetingDate:string,meetingType:string,openActions:Array<{ref:{recordId:string,businessVersion:number},title:string,ownerAccountId:string,state:"open",dueDate:string}>}} summary
+ */
+export function createSiteMeetingFallback(summary) {
+  return {
+    ref: summary.ref,
+    meetingDate: summary.meetingDate,
+    meetingType: summary.meetingType,
+    actions: summary.openActions.map((action) => ({
+      ...action,
+      state: "open",
+      completionEvidenceFileVersionIds: [],
+      completedAt: null,
+    })),
+  };
+}
+
 export function deriveSitePeriodReport(data, startDate, endDate, detailFailures = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || startDate > endDate)
     return {
