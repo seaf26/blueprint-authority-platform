@@ -586,7 +586,7 @@ final readonly class ListSiteNotifications
         if ($row->source_record_type === 'site.manual-ncr-decision') {
             $decision = DB::table('site_manual_ncr_decisions')->where('id', $row->source_record_id)->first();
             $ncr = $decision === null ? null : $this->manualNcrs->ncr($decision->ncr_id);
-            $response = $ncr === null || $decision === null ? null : $this->manualNcrs->responseForNcr($decision->response_id, $ncr->id);
+            $response = $ncr === null ? null : $this->manualNcrs->responseForNcr($decision->response_id, $ncr->id);
             $latestResponse = $ncr === null ? null : $this->manualNcrs->latestResponse($ncr->id);
             $expectedCategory = $decision?->decision === 'closed' ? 'approved'
                 : ($decision?->decision === 'further-instructions' ? 'returned' : null);
