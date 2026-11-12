@@ -18,6 +18,7 @@ import {
   projectDesignConceptHistory,
   projectDesignDrawingPrefix,
   projectDesignTenderReadiness,
+  projectNotifications,
   permittedProjectDetails,
   SESSION_COOKIE,
 } from "@/server/auth/bff";
@@ -30,6 +31,7 @@ import { ConceptApprovalWorkspace } from "./concept-approval-workspace";
 import { DrawingPrefixSettings } from "./drawing-prefix-settings";
 import { DisciplineReadiness } from "./discipline-readiness";
 import { TransmittalComposer } from "./transmittal-composer";
+import { ProjectNotificationsPanel } from "./review/project-notifications-panel";
 
 export async function generateMetadata({ params }: { params: Promise<{ projectId: string }> }): Promise<Metadata> {
   const [{ projectId }, cookieStore] = await Promise.all([params, cookies()]);
@@ -62,18 +64,20 @@ export default async function Page({ params, searchParams }: PageProps) {
     query.phase === "Design" && typeof query.design_discipline === "string"
       ? `?phase=Design&design_discipline=${encodeURIComponent(query.design_discipline)}`
       : "";
-  const [result, readiness, conceptGate, conceptHistory, drawingPrefix] = await Promise.all([
+  const [result, readiness, conceptGate, conceptHistory, drawingPrefix, notifications] = await Promise.all([
     projectDesignDrawings(handle, projectId),
     projectDesignTenderReadiness(handle, projectId),
     projectDesignConceptGate(handle, projectId),
     projectDesignConceptHistory(handle, projectId),
     projectDesignDrawingPrefix(handle, projectId),
+    projectNotifications(handle, projectId),
   ]);
   if (result.status === "unauthenticated") redirect("/auth/v2/login");
   if (readiness.status === "unauthenticated") redirect("/auth/v2/login");
   if (conceptGate.status === "unauthenticated") redirect("/auth/v2/login");
   if (conceptHistory.status === "unauthenticated") redirect("/auth/v2/login");
   if (drawingPrefix.status === "unauthenticated") redirect("/auth/v2/login");
+  if (notifications.status === "unauthenticated") redirect("/auth/v2/login");
 
   return (
     <div lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -88,6 +92,15 @@ export default async function Page({ params, searchParams }: PageProps) {
             </Link>
           </Button>
         }
+      />
+
+      <ProjectNotificationsPanel
+        projectId={projectId}
+        locale={locale}
+        timeZone={timeZone}
+        status={notifications.status === "ready" ? "ready" : notifications.status === "inaccessible" ? "inaccessible" : "unavailable"}
+        initialItems={notifications.status === "ready" ? notifications.items : []}
+        copy={dashboardMessages[locale].workspace.design.transmittalReviewPage}
       />
 
       <Card>

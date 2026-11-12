@@ -8,6 +8,12 @@ Implemented idempotent per-item and mark-all read commands. Each command recheck
 
 **Independent source-review repair:** reviewer found the API's explicit `422 INVALID_REQUEST` was missing from both OpenAPI operations and that write regressions covered revoked authority but not reassignment/source-version denial. Added both `422` references and extended API regression source for reassigned and mismatched-version notices, plus wrong-recipient/cross-project single reads and zero-change mark-all cases. No tests or contract validation were run; include these cases in the final bulk pass.
 
+## Coding checkpoint — 2026-11-12 — PL-16 Design concept decision notices
+
+**Task brief:** PL-16/D-02 continuation; baseline `8bc3715` on `dev`. Design concept approval/return producer, immutable source resolver, project notification allowlist/BFF/UI, EN/AR copy, OpenAPI, and regression sources. The source is the exact concept submission/decision/FileVersion; only the original submitter account with current Architectural Design read authority receives/opens the notice. Add regression sources now; defer all execution to bulk verification.
+
+Implemented an event-bound notice for exact `approved`/`revise` decisions and rendered it on the Design overview and review workspaces with fixed localized labels and a Design history anchor. Updated Web parsing/BFF target allowlists and OpenAPI schema. Regression source changes cover event binding and authority loss. No checks were run; independent review and bulk verification remain pending.
+
 ## Coding checkpoint — 2026-11-12 — hosted Google Fonts build retry
 
 GitHub run `43184250284` passed Web foundation tests, lint, and typecheck, then

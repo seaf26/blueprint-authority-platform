@@ -46,5 +46,5 @@ interface DesignConceptApprovalRepository
     public function recordDeliveryAudit(array $audit): void;
 
     /** @param array<string,mixed> $facts */
-    public function recordChange(array $facts): void;
+    public function recordChange(array $facts): string;
 }

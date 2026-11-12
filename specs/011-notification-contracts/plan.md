@@ -26,5 +26,9 @@
 - Exposed the localized project inbox in the Design review workspace through
   the session BFF. Render only the static assignment code, date, and internal
   Design review route. No email or provider is invoked.
+- Added concept approval/return notices for the exact original submitter. The
+  transition event ID is shared with the persistent notice; its resolver binds
+  the exact submission/decision/FileVersion and current Architectural read
+  authority. Only a fixed code and Design history anchor are projected.
 - Regression source: `apps/api/tests/Feature/Design/DesignTransmittalTest.php`.
   It remains unexecuted; run the coordinated verification pass separately.

@@ -2885,10 +2885,15 @@ export async function openProjectNotification(handle: string, projectId: string,
   const transmittalIdFromTarget = typeof item?.targetPath === "string"
     ? new URLSearchParams(item.targetPath.split("?")[1] ?? "").get("transmittalId")
     : null;
-  if (!item || item.id !== notificationId || item.code !== "design-transmittal-review-assigned"
-    || typeof item.targetPath !== "string" || !transmittalIdFromTarget
-    || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(transmittalIdFromTarget)
-    || item.targetPath !== `/dashboard/projects/${projectId}/design/review?transmittalId=${transmittalIdFromTarget}`) {
+  const reviewTarget = item?.code === "design-transmittal-review-assigned"
+    && typeof item.targetPath === "string"
+    && transmittalIdFromTarget !== null
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(transmittalIdFromTarget)
+    && new URLSearchParams(item.targetPath.split("?")[1] ?? "").size === 1
+    && item.targetPath === `/dashboard/projects/${projectId}/design/review?transmittalId=${transmittalIdFromTarget}`;
+  const conceptTarget = ["design-concept-approved", "design-concept-returned-for-revision"].includes(String(item?.code))
+    && item.targetPath === `/dashboard/projects/${projectId}#design-concept-approvals`;
+  if (!item || item.id !== notificationId || (!reviewTarget && !conceptTarget)) {
     return { status: "unavailable" as const };
   }
   return { status: "ready" as const, item: { targetPath: item.targetPath } };

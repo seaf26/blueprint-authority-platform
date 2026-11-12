@@ -268,3 +268,15 @@ mandatory. The synthetic meeting-action regression now covers a forged recipient
 being suppressed and a persisted, correctly scoped completion intent being
 materialized without creating a duplicate notice. Regression source was added;
 the coordinated API/MySQL pass is still pending, so PL-16 remains open.
+
+### PL-16 Design concept decision notices — 2026-11-12
+
+Concept approval and return decisions now emit a project notification for the
+exact original submitting account in the same transaction as the immutable
+decision and transition event. The source resolver rechecks the exact concept
+submission, business version, decision/FileVersion tuple, active account and
+company, and current Architectural Design read access. Fixed notice codes map
+to the Design concept-history anchor; decision text and evidence are excluded.
+The Design overview and transmittal review workspaces display the notice in
+English and Arabic using the existing read controls. API and Web regression
+sources remain unrun until the coordinated bulk pass.

@@ -34,6 +34,7 @@ use App\Modules\Design\Repositories\Eloquent\EloquentDesignProjectTransmittalRev
 use App\Modules\Design\Repositories\Eloquent\EloquentDesignTransmittalRepository;
 use App\Modules\Design\Services\EloquentDesignAppointmentLookup;
 use App\Modules\Design\Services\DesignTransmittalReviewerNoticeResolver;
+use App\Modules\Design\Services\DesignConceptDecisionNoticeResolver;
 use App\Modules\IdentityAccess\Appointments\DesignAppointmentLookup;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use Illuminate\Support\ServiceProvider;
@@ -43,10 +44,10 @@ final class DesignServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag(DesignTransmittalReviewerNoticeResolver::class, ProjectNotificationSourceResolver::class);
+        $this->app->tag(DesignConceptDecisionNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->bind(DesignAppointmentRepository::class, EloquentDesignAppointmentRepository::class);
         $this->app->bind(ApprovedDesignRevisionReader::class, EloquentApprovedDesignRevisionReader::class);
         $this->app->bind(DesignTransmittalRepository::class, EloquentDesignTransmittalRepository::class);
-        $this->app->bind(ProjectNotificationSourceResolver::class, DesignTransmittalReviewerNoticeResolver::class);
         $this->app->bind(DesignDisciplineAssignmentRepository::class, EloquentDesignDisciplineAssignmentRepository::class);
         $this->app->bind(DesignDependencyRepository::class, EloquentDesignDependencyRepository::class);
         $this->app->bind(DesignDecisionRepository::class, EloquentDesignDecisionRepository::class);

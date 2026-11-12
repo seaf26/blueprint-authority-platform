@@ -7,11 +7,13 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-type Notice = { id: string; targetPath: string; readAt: string | null; occurredAt: string };
+type Notice = { id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision"; targetPath: string; readAt: string | null; occurredAt: string };
 type Copy = {
   notificationsTitle: string;
   notificationsDescription: string;
   reviewAssignedNotice: string;
+  conceptApprovedNotice: string;
+  conceptReturnedNotice: string;
   noNotifications: string;
   notificationsUnavailable: string;
   markNotificationRead: string;
@@ -106,7 +108,9 @@ export function ProjectNotificationsPanel({
               <li key={notice.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                   <Link className="text-primary underline-offset-4 hover:underline" href={`/api/projects/${encodeURIComponent(projectId)}/notifications/${encodeURIComponent(notice.id)}/open`}>
-                    {copy.reviewAssignedNotice}
+                    {notice.code === "design-transmittal-review-assigned"
+                      ? copy.reviewAssignedNotice
+                      : notice.code === "design-concept-approved" ? copy.conceptApprovedNotice : copy.conceptReturnedNotice}
                   </Link>
                   <time className="text-muted-foreground text-xs" dateTime={notice.occurredAt}>
                     {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(notice.occurredAt))}

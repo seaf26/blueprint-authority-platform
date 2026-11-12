@@ -277,11 +277,14 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
 
     public function test_concept_submission_replay_and_exact_version_decision_preserve_history(): void
     {
+        $submitter = $this->createGrant(self::LEAD_ACCOUNT_ID, 'consultant-discipline-engineer', [
+            'design.workspace.read', 'design.concept.submit',
+        ]);
         $reviewer = $this->createGrant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', [
-            'design.workspace.read', 'design.concept.submit', 'design.concept.approve',
+            'design.workspace.read', 'design.concept.approve',
         ]);
         $this->createAppointment();
-        Passport::actingAs($reviewer);
+        Passport::actingAs($submitter);
         $commandId = 'a2000000-0000-0000-0000-000000000040';
         $upload = static fn () => UploadedFile::fake()->createWithContent('architectural-concept.pdf', '%PDF synthetic concept bytes');
 
@@ -305,6 +308,7 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
             'file' => $upload(),
         ])->assertOk()->assertJsonPath('data.id', $submissionId)->assertJsonPath('data.file_version_id', $fileVersionId);
 
+        Passport::actingAs($reviewer);
         $decision = [
             'command_id' => 'a2000000-0000-0000-0000-000000000041',
             'business_version' => 1,
@@ -325,6 +329,33 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
             ->assertOk()->assertJsonPath('data.items.0.id', $submissionId)
             ->assertJsonPath('data.items.0.state', 'approved')
             ->assertJsonPath('data.items.0.decision.decision', 'approved');
+        self::assertDatabaseCount('project_notifications', 1);
+        Passport::actingAs($submitter);
+        $notifications = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()
+            ->assertJsonPath('data.items.0.code', 'design-concept-approved')
+            ->assertJsonPath('data.items.0.targetPath', '/dashboard/projects/'.self::PROJECT_ID.'#design-concept-approvals')
+            ->assertJsonPath('data.items.0.readAt', null)
+            ->assertJsonMissingPath('data.items.0.fileVersionId');
+        $notificationId = $notifications->json('data.items.0.id');
+        $decisionEvent = DB::table('outbox_messages')
+            ->where('aggregate_type', 'design.concept')
+            ->where('aggregate_id', $submissionId)
+            ->get()
+            ->first(static fn (object $row): bool => (json_decode((string) $row->payload, true)['payload']['transition'] ?? null) === 'design.concept.approved');
+        self::assertNotNull($decisionEvent);
+        $this->assertDatabaseHas('project_notifications', [
+            'id' => $notificationId,
+            'project_id' => self::PROJECT_ID,
+            'recipient_customer_account_id' => self::LEAD_ACCOUNT_ID,
+            'source_type' => 'design.concept.decision-recorded',
+            'source_record_id' => $submissionId,
+            'source_business_version' => 1,
+            'source_event_id' => $decisionEvent->event_id,
+            'read_at' => null,
+        ]);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$notificationId)->assertOk()
+            ->assertJsonPath('data.item.code', 'design-concept-approved');
+        Passport::actingAs($reviewer);
         $this->assertDatabaseCount('design_concept_submissions', 1);
         $this->assertDatabaseCount('design_concept_decisions', 1);
         $this->assertDatabaseCount('design_audits', 2);
@@ -341,6 +372,81 @@ final class DesignDisciplineLeadAssignmentTest extends TestCase
         $this->assertDatabaseCount('design_concept_decisions', 1);
         $this->assertDatabaseCount('design_audits', 2);
         $this->assertDatabaseCount('outbox_messages', 2);
+        Passport::actingAs($submitter);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()
+            ->assertJsonPath('data.items.0.code', 'design-concept-approved');
+        ScopedAccessGrant::query()
+            ->where('customer_account_id', self::LEAD_ACCOUNT_ID)
+            ->where('role_id', 'consultant-discipline-engineer')
+            ->where('status', 'active')
+            ->firstOrFail()
+            ->forceFill(['status' => 'revoked', 'revoked_at' => now()])
+            ->save();
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()->assertJsonCount(0, 'data.items');
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$notificationId)->assertNotFound();
+    }
+
+    public function test_concept_revise_decision_notifies_the_original_submitter_with_a_fixed_code(): void
+    {
+        $submitter = $this->createGrant(self::LEAD_ACCOUNT_ID, 'consultant-discipline-engineer', [
+            'design.workspace.read', 'design.concept.submit',
+        ]);
+        $reviewer = $this->createGrant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', [
+            'design.workspace.read', 'design.concept.approve',
+        ]);
+        $this->createAppointment();
+        Passport::actingAs($submitter);
+        $created = $this->post('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts', [
+            'command_id' => 'a2000000-0000-0000-0000-000000000042',
+            'file' => UploadedFile::fake()->createWithContent('concept-return.pdf', '%PDF synthetic concept bytes'),
+        ])->assertCreated();
+        $submissionId = $created->json('data.id');
+        Passport::actingAs($reviewer);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts/'.$submissionId.'/decisions', [
+            'command_id' => 'a2000000-0000-0000-0000-000000000043',
+            'business_version' => 1,
+            'file_version_id' => $created->json('data.file_version_id'),
+            'decision' => 'revise',
+        ])->assertCreated()->assertJsonPath('data.state', 'revise');
+
+        Passport::actingAs($submitter);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()
+            ->assertJsonPath('data.items.0.code', 'design-concept-returned-for-revision')
+            ->assertJsonPath('data.items.0.targetPath', '/dashboard/projects/'.self::PROJECT_ID.'#design-concept-approvals');
+    }
+
+    public function test_concept_decision_commits_without_a_notice_when_submitter_authority_is_revoked(): void
+    {
+        $submitter = $this->createGrant(self::LEAD_ACCOUNT_ID, 'consultant-discipline-engineer', [
+            'design.workspace.read', 'design.concept.submit',
+        ]);
+        $reviewer = $this->createGrant(self::DIRECTOR_ACCOUNT_ID, 'consultant-project-director', [
+            'design.workspace.read', 'design.concept.approve',
+        ]);
+        $this->createAppointment();
+        Passport::actingAs($submitter);
+        $created = $this->post('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts', [
+            'command_id' => 'a2000000-0000-0000-0000-000000000044',
+            'file' => UploadedFile::fake()->createWithContent('concept-authority-loss.pdf', '%PDF synthetic concept bytes'),
+        ])->assertCreated();
+        $submissionId = $created->json('data.id');
+        ScopedAccessGrant::query()
+            ->where('customer_account_id', self::LEAD_ACCOUNT_ID)
+            ->where('role_id', 'consultant-discipline-engineer')
+            ->where('status', 'active')
+            ->firstOrFail()
+            ->forceFill(['status' => 'revoked', 'revoked_at' => now()])
+            ->save();
+
+        Passport::actingAs($reviewer);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/concepts/'.$submissionId.'/decisions', [
+            'command_id' => 'a2000000-0000-0000-0000-000000000045',
+            'business_version' => 1,
+            'file_version_id' => $created->json('data.file_version_id'),
+            'decision' => 'approved',
+        ])->assertCreated()->assertJsonPath('data.state', 'approved');
+        $this->assertDatabaseCount('design_concept_decisions', 1);
+        $this->assertDatabaseCount('project_notifications', 0);
     }
 
     public function test_project_director_can_configure_clear_and_replay_the_advisory_drawing_prefix(): void

@@ -23,11 +23,24 @@ final readonly class ProjectNotifications
         string $sourceId,
         int $businessVersion,
     ): void {
+        if (! $this->recordIfCurrent($eventId, $projectId, $recipientAccountId, $sourceType, $sourceId, $businessVersion)) {
+            throw new DomainException('The project notification source is unavailable.');
+        }
+    }
+
+    public function recordIfCurrent(
+        string $eventId,
+        string $projectId,
+        string $recipientAccountId,
+        string $sourceType,
+        string $sourceId,
+        int $businessVersion,
+    ): bool {
         $resolver = $this->resolvers->forSource($sourceType);
         if ($resolver === null || ! Str::isUuid($eventId) || ! Str::isUuid($projectId)
             || ! Str::isUuid($recipientAccountId) || ! Str::isUuid($sourceId) || $businessVersion < 1
             || $resolver->resolve($projectId, $sourceId, $businessVersion, $recipientAccountId) === null) {
-            throw new DomainException('The project notification source is unavailable.');
+            return false;
         }
 
         $at = now();
@@ -45,6 +58,8 @@ final readonly class ProjectNotifications
             'created_at' => $at,
             'updated_at' => $at,
         ]);
+
+        return true;
     }
 
     /** @return array{status:string,items:list<array{id:string,code:string,targetPath:string,readAt:mixed,occurredAt:mixed}>} */

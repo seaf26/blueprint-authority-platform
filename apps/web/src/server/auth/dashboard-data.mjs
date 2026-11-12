@@ -5622,11 +5622,19 @@ function parseProjectNotificationsResponse(body, projectId) {
   if (!body || typeof body !== "object" || !body.data || body.data.projectId !== projectId || !Array.isArray(body.data.items)) return null;
   const items = [];
   for (const item of body.data.items) {
+    const reviewParams = new URLSearchParams(typeof item?.targetPath === "string" ? item.targetPath.split("?")[1] ?? "" : "");
+    const reviewTransmittalId = reviewParams.get("transmittalId");
+    const reviewTarget = item?.code === "design-transmittal-review-assigned"
+      && typeof item.targetPath === "string"
+      && reviewParams.size === 1
+      && reviewTransmittalId !== null
+      && UUID_PATTERN.test(reviewTransmittalId)
+      && item.targetPath === `/dashboard/projects/${projectId}/design/review?transmittalId=${reviewTransmittalId}`;
+    const conceptTarget = ["design-concept-approved", "design-concept-returned-for-revision"].includes(item?.code)
+      && item.targetPath === `/dashboard/projects/${projectId}#design-concept-approvals`;
     if (
       !item || typeof item !== "object" || typeof item.id !== "string" || !UUID_PATTERN.test(item.id) ||
-      item.code !== "design-transmittal-review-assigned" || typeof item.targetPath !== "string" ||
-      item.targetPath !== `/dashboard/projects/${projectId}/design/review?transmittalId=${new URLSearchParams(item.targetPath.split("?")[1] ?? "").get("transmittalId")}` ||
-      !UUID_PATTERN.test(new URLSearchParams(item.targetPath.split("?")[1] ?? "").get("transmittalId") ?? "") ||
+      (!reviewTarget && !conceptTarget) || typeof item.targetPath !== "string" ||
       (item.readAt !== null && (typeof item.readAt !== "string" || !Number.isFinite(Date.parse(item.readAt)))) ||
       typeof item.occurredAt !== "string" || !Number.isFinite(Date.parse(item.occurredAt))
     ) return null;

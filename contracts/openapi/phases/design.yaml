@@ -3140,10 +3140,10 @@ components:
       required: [id, code, targetPath, readAt, occurredAt]
       properties:
         id: { type: string, format: uuid }
-        code: { type: string, enum: [design-transmittal-review-assigned] }
+        code: { type: string, enum: [design-transmittal-review-assigned, design-concept-approved, design-concept-returned-for-revision] }
         targetPath:
           type: string
-          pattern: '^/dashboard/projects/[0-9a-f-]{36}/design/review\?transmittalId=[0-9a-f-]{36}$'
+          pattern: '^/dashboard/projects/[0-9a-f-]{36}(/design/review\?transmittalId=[0-9a-f-]{36}|#design-concept-approvals)$'
         readAt: { type: [string, 'null'], format: date-time }
         occurredAt: { type: string, format: date-time }
       additionalProperties: false

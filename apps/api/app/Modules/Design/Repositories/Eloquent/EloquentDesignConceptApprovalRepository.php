@@ -160,7 +160,7 @@ final readonly class EloquentDesignConceptApprovalRepository implements DesignCo
     }
 
     /** @param array<string,mixed> $facts */
-    public function recordChange(array $facts): void
+    public function recordChange(array $facts): string
     {
         $occurredAt = now();
         $eventId = (string) Str::uuid();
@@ -226,5 +226,7 @@ final readonly class EloquentDesignConceptApprovalRepository implements DesignCo
             'created_at' => $occurredAt,
             'updated_at' => $occurredAt,
         ]);
+
+        return $eventId;
     }
 }

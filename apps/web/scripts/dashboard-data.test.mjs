@@ -3844,6 +3844,45 @@ test("project notification projection accepts only fixed Design codes and safe s
       data: { projectId, items: [{ id: notificationId, code: "design-transmittal-review-assigned", targetPath: "/dashboard/site", readAt: null, occurredAt: "2026-11-12T10:00:00Z" }] },
     }),
   }, projectId), { status: "unavailable" });
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: {
+        projectId,
+        items: [{
+          id: notificationId,
+          code: "design-concept-approved",
+          targetPath: `/dashboard/projects/${projectId}#design-concept-approvals`,
+          readAt: null,
+          occurredAt: "2026-11-12T10:00:00Z",
+        }],
+      },
+    }),
+  }, projectId), {
+    status: "ready",
+    items: [{
+      id: notificationId,
+      code: "design-concept-approved",
+      targetPath: `/dashboard/projects/${projectId}#design-concept-approvals`,
+      readAt: null,
+      occurredAt: "2026-11-12T10:00:00Z",
+    }],
+  });
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: {
+        projectId,
+        items: [{
+          id: notificationId,
+          code: "design-concept-approved",
+          targetPath: "https://example.invalid/",
+          readAt: null,
+          occurredAt: "2026-11-12T10:00:00Z",
+        }],
+      },
+    }),
+  }, projectId), { status: "unavailable" });
 });
 
 test("project notification read commands validate identifiers and response envelopes", async () => {

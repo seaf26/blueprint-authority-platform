@@ -11,6 +11,7 @@ use App\Modules\Design\Repositories\Contracts\DesignConceptApprovalRepository;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,7 @@ final readonly class DesignConceptApprovalService
         private DesignConceptApprovalRepository $concepts,
         private FileVersionRepository $fileVersions,
         private UploadScopedEvidenceFileVersion $fileUploads,
+        private ProjectNotifications $projectNotifications,
     ) {}
 
     /** @return array{status:string,record?:array<string,mixed>} */
@@ -211,7 +213,7 @@ final readonly class DesignConceptApprovalService
                     'command_id' => $input['command_id'],
                     'command_fingerprint' => $fingerprint,
                 ]);
-                $this->concepts->recordChange([
+                $eventId = $this->concepts->recordChange([
                     'transition' => $input['decision'] === 'approved'
                         ? 'design.concept.approved'
                         : 'design.concept.returned-for-revision',
@@ -226,6 +228,14 @@ final readonly class DesignConceptApprovalService
                     'evidence_ref' => $metadata->evidenceRef,
                     'state' => $input['decision'],
                 ]);
+                $this->projectNotifications->recordIfCurrent(
+                    $eventId,
+                    $projectId,
+                    $latest['submitted_by_customer_account_id'],
+                    DesignConceptDecisionNoticeResolver::SOURCE_TYPE,
+                    $submissionId,
+                    (int) $input['business_version'],
+                );
 
                 return ['status' => 'decided', 'record' => $this->decisionProjection($latest, $decision)];
             });

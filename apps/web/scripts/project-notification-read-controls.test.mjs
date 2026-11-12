@@ -5,6 +5,7 @@ import test from "node:test";
 const singleRoute = new URL("../src/app/api/projects/[projectId]/notifications/[notificationId]/commands:read/route.ts", import.meta.url);
 const allRoute = new URL("../src/app/api/projects/[projectId]/notifications/commands:read-all/route.ts", import.meta.url);
 const panel = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/review/project-notifications-panel.tsx", import.meta.url);
+const bff = new URL("../src/server/auth/bff.ts", import.meta.url);
 const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
 
 test("project notification commands enforce same-origin CSRF and use exact project-scoped paths", async () => {
@@ -19,11 +20,15 @@ test("project notification commands enforce same-origin CSRF and use exact proje
 });
 
 test("Design notification read actions wait for confirmed results and include English and Arabic labels", async () => {
-  const [panelSource, localeSource] = await Promise.all([readFile(panel, "utf8"), readFile(locale, "utf8")]);
+  const [panelSource, bffSource, localeSource] = await Promise.all([readFile(panel, "utf8"), readFile(bff, "utf8"), readFile(locale, "utf8")]);
   assert.match(panelSource, /X-CSRF-Token/);
   assert.match(panelSource, /if \(!response\.ok[^]*setFailed\(true\)/);
   assert.match(panelSource, /router\.refresh\(\)/);
+  assert.match(bffSource, /design-concept-approved/);
+  assert.match(bffSource, /design-concept-returned-for-revision/);
   assert.match(localeSource, /markAllNotificationsRead: "Mark all read"/);
   assert.match(localeSource, /markAllNotificationsRead: "تعليم الكل كمقروء"/);
+  assert.match(localeSource, /conceptReturnedNotice: "Your Architectural concept was returned for revision\."/);
+  assert.match(localeSource, /conceptReturnedNotice: "أُعيد المفهوم المعماري الذي قدمته للمراجعة والتعديل\."/);
   assert.match(localeSource, /notificationReadFailed:/);
 });
