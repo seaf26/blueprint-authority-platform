@@ -231,7 +231,7 @@ final readonly class EloquentTenderAddendumRepository implements TenderAddendumR
         DB::table('tender_package_audits')->insert([
             'id' => (string) Str::uuid(), 'action' => 'tender.addendum.acknowledge', 'actor_customer_account_id' => $facts['actor_id'],
             'company_id' => $facts['company_id'], 'project_id' => $facts['project_id'], 'tender_package_id' => $facts['tender_id'],
-            'metadata' => json_encode(['acknowledgement_ref' => $record, 'addendum_id' => $facts['addendum_id'], 'addendum_number' => $facts['number'], 'addendum_version' => $facts['addendum_version'], 'package_business_version' => $facts['package_business_version']], JSON_THROW_ON_ERROR),
+            'metadata' => json_encode(['command_id' => $facts['command_id'], 'acknowledgement_ref' => $record, 'addendum_id' => $facts['addendum_id'], 'addendum_number' => $facts['number'], 'addendum_version' => $facts['addendum_version'], 'package_business_version' => $facts['package_business_version']], JSON_THROW_ON_ERROR),
             'occurred_at' => $at, 'created_at' => $at,
         ]);
         $event = $this->event($eventId, $facts, 'tender.addendum.acknowledge', $record, $result, [], $at);

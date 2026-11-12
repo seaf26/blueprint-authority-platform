@@ -443,6 +443,7 @@ final readonly class TenderAddendumService
                 $metadata = json_decode((string) $audit->metadata, true, flags: JSON_THROW_ON_ERROR);
 
                 return is_array($metadata)
+                    && ($metadata['command_id'] ?? null) === $input['command_id']
                     && $this->canonicalizeJson($metadata['acknowledgement_ref'] ?? null) === $this->canonicalizeJson([
                         'record_type' => 'tender.addendum-ack', 'record_id' => $prior['id'], 'business_version' => 1,
                     ])

@@ -14,7 +14,7 @@ An exact Contractor retry of an issued addendum acknowledgement returns its orig
 ## Acceptance
 
 - The persisted acknowledgement binds exact Tender, Project, recipient company, actor, addendum ID/number/version, package business version, command ID/fingerprint, and server acknowledgement time.
-- Exactly one matching `tender.addendum.acknowledge` audit and one matching `workflow.transition.committed` outbox event must reference the same acknowledgement, actor, role, scope, command, result, and time.
+- Exactly one matching `tender.addendum.acknowledge` audit and one matching `workflow.transition.committed` outbox event must reference the same acknowledgement, actor, role, scope, command, result, and time. Audit metadata records `command_id`, and replay validates it against the retried command.
 - A matching retry returns the original receipt only after current account, Contractor qualification/document access, addendum scope, and permission checks still pass.
 - Contractor addendum reads, changed-file access, acknowledgements, and bid-submission gates use the addendum's immutable issue-time recipient snapshot; a registered bidder outside that snapshot cannot read or acknowledge it and is not subject to its acknowledgement gate.
 - Reads and gates count an acknowledgement only when its Tender, Project, company, addendum business version, and immutable recipient snapshot package business version match. A mismatched acknowledgement or recipient row without a historical package version fails closed.
@@ -26,7 +26,7 @@ An exact Contractor retry of an issued addendum acknowledgement returns its orig
 
 ## Verification status
 
-- API regression sources: `TenderAddendumBidRevisionTest::test_addendum_acknowledgement_retry_requires_its_exact_audit_and_outbox_sources` and `TenderIssuedDocumentsReadTest` addendum audience/version cases.
+- API regression sources: `TenderAddendumBidRevisionTest::test_addendum_acknowledgement_retry_requires_its_exact_audit_and_outbox_sources` covers audit command mismatch and missing outbox history, alongside `TenderIssuedDocumentsReadTest` addendum audience/version cases.
 - Source implementation and regression are present; tests, MySQL lifecycle, contract validation, and independent review remain pending the coordinated bulk pass. No Tender task is marked Done.
 
 ## T-03 implementation checkpoint — 2026-11-11

@@ -1466,6 +1466,12 @@ Seaf reaffirmed that routine foundation/task-start/process approvals are granted
 - **Implemented:** publication audit metadata now records `command_id`; replay requires the audit value to equal the retried command. Extended the focused Owner replay regression to tamper with that audit command ID and expect a retry conflict, then restore the audit before the existing outbox integrity cases. Updated [spec 241](../../specs/241-tender-addendum-publication-replay/spec.md).
 - **Verification deferred:** no tests, static analysis, route/OpenAPI validation, or browser walkthrough were run. T-03 remains open for the coordinated bulk pass and independent review.
 
+## T-03 addendum acknowledgement audit command binding — 2026-11-12
+
+- **Gap:** Acknowledgement replay checked the outbox causation ID, but its matching audit metadata did not store or validate the command ID.
+- **Implemented:** acknowledgement audit metadata now records `command_id`; replay requires it to match the retried command. Extended the exact audit/outbox replay regression to corrupt the audit command ID and require a retry conflict, then restore it before the existing missing-outbox case. Updated [spec 240](../../specs/240-tender-addendum-acknowledgement-replay/spec.md).
+- **Verification deferred:** no tests, static analysis, MySQL execution, contract validation, or browser walkthrough were run. T-03 remains open.
+
 ## Coding checkpoint — T-03 clarification retry integrity — 2026-11-11
 
 - **Gap:** Contractor question and Consultant answer retries trusted the stored command fingerprint and returned a record without reconciling the original audit and outbox sources.

@@ -377,7 +377,7 @@ final class TenderAddendumBidRevisionTest extends TestCase
         $grant->update(['permission_ids' => ['tender.bid.submit', 'tender.addendum.acknowledge']]);
         $this->mock(IssuedTenderDocumentsReader::class)
             ->shouldReceive('execute')
-            ->times(6)
+            ->times(8)
             ->with($this->bidder, self::TENDER)
             ->andReturn(['status' => 'ready']);
 
@@ -392,6 +392,17 @@ final class TenderAddendumBidRevisionTest extends TestCase
         self::assertSame('acknowledged', $created['status']);
         $acknowledgementId = $created['record']['record_id'];
         self::assertSame('replayed', $service->acknowledge($this->bidder, self::TENDER, 1, $input)['status']);
+
+        $audit = DB::table('tender_package_audits')->where('action', 'tender.addendum.acknowledge')->first();
+        self::assertNotNull($audit);
+        $originalAuditMetadata = (string) $audit->metadata;
+        $tamperedAuditMetadata = json_decode($originalAuditMetadata, true, flags: JSON_THROW_ON_ERROR);
+        $tamperedAuditMetadata['command_id'] = 'different-acknowledgement-command';
+        DB::table('tender_package_audits')->where('id', $audit->id)->update([
+            'metadata' => json_encode($tamperedAuditMetadata, JSON_THROW_ON_ERROR),
+        ]);
+        self::assertSame('retry-conflict', $service->acknowledge($this->bidder, self::TENDER, 1, $input)['status']);
+        DB::table('tender_package_audits')->where('id', $audit->id)->update(['metadata' => $originalAuditMetadata]);
 
         $outbox = DB::table('outbox_messages')
             ->where('aggregate_type', 'tender.addendum-ack')
