@@ -5674,6 +5674,13 @@ export async function loadProjectNotifications(sessionHandle, dependencies, proj
   return result.status === "response" ? decodeProjectNotifications(result.response, projectId) : result;
 }
 
+export async function openProjectNotificationStream(sessionHandle, dependencies, projectId) {
+  if (typeof projectId !== "string" || !UUID_PATTERN.test(projectId)) return { status: "inaccessible" };
+  return requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestProjectNotificationStream(token, projectId),
+  );
+}
+
 async function decodeProjectNotificationMutation(response, includeCount = false) {
   if (response.status === 401) return { status: "unauthenticated" };
   if (response.status === 403) return { status: "denied" };

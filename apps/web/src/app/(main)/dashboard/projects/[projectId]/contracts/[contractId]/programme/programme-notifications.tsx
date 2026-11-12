@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +21,29 @@ type Copy = {
   failed: string;
 };
 
+const UUID_BODY = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const UUID = new RegExp(`^${UUID_BODY}$`, "i");
+
+function parseInboxEvent(raw: string, projectId: string, contractId: string): Notice[] | null {
+  try {
+    const payload = JSON.parse(raw);
+    if (payload?.projectId !== projectId || !Array.isArray(payload.items) || payload.items.length > 100) return null;
+    const targetPattern = new RegExp(`^/dashboard/projects/${projectId}/contracts/${contractId}/programme#programme-revision-${UUID_BODY}$`, "i");
+    const items: Notice[] = [];
+    for (const item of payload.items) {
+      if (!item || typeof item !== "object" || !UUID.test(item.id ?? "") ||
+          !["contract-programme-approved", "contract-programme-returned"].includes(item.code) ||
+          !targetPattern.test(item.targetPath ?? "") || typeof item.occurredAt !== "string" ||
+          !Number.isFinite(Date.parse(item.occurredAt)) ||
+          (item.readAt !== null && (typeof item.readAt !== "string" || !Number.isFinite(Date.parse(item.readAt))))) return null;
+      items.push({ id: item.id, code: item.code, targetPath: item.targetPath, readAt: item.readAt, occurredAt: item.occurredAt });
+    }
+    return items;
+  } catch {
+    return null;
+  }
+}
+
 function csrfToken(): string | null {
   const value = document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1];
   if (!value) return null;
@@ -29,6 +52,7 @@ function csrfToken(): string | null {
 
 export function ProgrammeNotifications({
   projectId,
+  contractId,
   locale,
   timeZone,
   items,
@@ -36,6 +60,7 @@ export function ProgrammeNotifications({
   copy,
 }: {
   projectId: string;
+  contractId: string;
   locale: "en" | "ar";
   timeZone: string;
   items: Notice[];
@@ -43,8 +68,24 @@ export function ProgrammeNotifications({
   copy: Copy;
 }) {
   const router = useRouter();
+  const [visibleItems, setVisibleItems] = useState(items);
   const [pending, setPending] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => setVisibleItems(items), [items]);
+
+  useEffect(() => {
+    if (!available) return;
+    const stream = new EventSource(`/api/projects/${encodeURIComponent(projectId)}/notifications/stream`);
+    const onInbox = (event: MessageEvent<string>) => {
+      const next = parseInboxEvent(event.data, projectId, contractId);
+      if (next !== null) setVisibleItems(next);
+    };
+    const onAccessRevoked = () => stream.close();
+    stream.addEventListener("inbox", onInbox as EventListener);
+    stream.addEventListener("access-revoked", onAccessRevoked);
+    return () => stream.close();
+  }, [available, contractId, projectId]);
 
   async function markRead(id: string) {
     if (pending) return;
@@ -114,7 +155,7 @@ export function ProgrammeNotifications({
             <CardTitle>{copy.title}</CardTitle>
             <CardDescription>{copy.description}</CardDescription>
           </div>
-          {available && items.some((item) => item.readAt === null) ? (
+          {available && visibleItems.some((item) => item.readAt === null) ? (
             <Button type="button" size="sm" variant="outline" disabled={pending !== null} onClick={() => void markAllRead()}>
               {pending === "all" ? copy.updating : copy.markAllRead}
             </Button>
@@ -124,9 +165,9 @@ export function ProgrammeNotifications({
       <CardContent className="space-y-3" aria-busy={pending !== null}>
         {pending !== null ? <p className="sr-only" role="status">{copy.updating}</p> : null}
         {!available ? <p role="status" className="text-sm text-muted-foreground">{copy.unavailable}</p> : null}
-        {available && items.length === 0 ? <p className="text-sm text-muted-foreground">{copy.empty}</p> : null}
+        {available && visibleItems.length === 0 ? <p className="text-sm text-muted-foreground">{copy.empty}</p> : null}
         {failed ? <p role="alert" className="text-sm text-destructive">{copy.failed}</p> : null}
-        {available ? items.map((notice) => (
+        {available ? visibleItems.map((notice) => (
           <article key={notice.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
             <div className="space-y-1">
               <Link className="text-sm font-medium text-primary underline-offset-4 hover:underline" href={`/api/projects/${encodeURIComponent(projectId)}/notifications/${encodeURIComponent(notice.id)}/open`}>

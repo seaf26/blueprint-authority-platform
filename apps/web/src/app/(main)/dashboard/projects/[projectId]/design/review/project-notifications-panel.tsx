@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-type Notice = { id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned"; targetPath: string; readAt: string | null; occurredAt: string };
+type Notice = { id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned"; targetPath: string; readAt: string | null; occurredAt: string };
 type Copy = {
   notificationsTitle: string;
   notificationsDescription: string;
@@ -17,6 +17,8 @@ type Copy = {
   commentAssignedNotice: string;
   commentReadyForReviewNotice: string;
   commentReturnedNotice: string;
+  programmeApprovedNotice: string;
+  programmeReturnedNotice: string;
   noNotifications: string;
   notificationsUnavailable: string;
   markNotificationRead: string;
@@ -24,6 +26,36 @@ type Copy = {
   notificationsUpdating: string;
   notificationReadFailed: string;
 };
+
+const UUID_BODY = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const UUID = new RegExp(`^${UUID_BODY}$`, "i");
+
+function parseInboxEvent(raw: string, projectId: string): Notice[] | null {
+  try {
+    const payload = JSON.parse(raw);
+    if (payload?.projectId !== projectId || !Array.isArray(payload.items) || payload.items.length > 100) return null;
+    const items: Notice[] = [];
+    for (const item of payload.items) {
+      if (!item || typeof item !== "object" || !UUID.test(item.id ?? "") ||
+          typeof item.occurredAt !== "string" || !Number.isFinite(Date.parse(item.occurredAt)) ||
+          (item.readAt !== null && (typeof item.readAt !== "string" || !Number.isFinite(Date.parse(item.readAt))))) return null;
+      const expectedTarget = item.code === "design-transmittal-review-assigned"
+        ? new RegExp(`^/dashboard/projects/${projectId}/design/review\\?transmittalId=${UUID_BODY}$`, "i").test(item.targetPath ?? "")
+        : item.code === "design-concept-approved" || item.code === "design-concept-returned-for-revision"
+          ? item.targetPath === `/dashboard/projects/${projectId}#design-concept-approvals`
+          : item.code === "design-comment-assigned" || item.code === "design-comment-ready-for-review" || item.code === "design-comment-returned"
+            ? new RegExp(`^/dashboard/projects/${projectId}/design/comments/${UUID_BODY}$`, "i").test(item.targetPath ?? "")
+            : item.code === "contract-programme-approved" || item.code === "contract-programme-returned"
+              ? new RegExp(`^/dashboard/projects/${projectId}/contracts/${UUID_BODY}/programme#programme-revision-${UUID_BODY}$`, "i").test(item.targetPath ?? "")
+              : false;
+      if (!expectedTarget) return null;
+      items.push({ id: item.id, code: item.code, targetPath: item.targetPath, readAt: item.readAt, occurredAt: item.occurredAt });
+    }
+    return items;
+  } catch {
+    return null;
+  }
+}
 
 function csrfToken(): string | null {
   const value = document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1];
@@ -52,6 +84,19 @@ export function ProjectNotificationsPanel({
   const [failed, setFailed] = useState(false);
 
   useEffect(() => setItems(initialItems), [initialItems]);
+
+  useEffect(() => {
+    if (status !== "ready") return;
+    const stream = new EventSource(`/api/projects/${encodeURIComponent(projectId)}/notifications/stream`);
+    const onInbox = (event: MessageEvent<string>) => {
+      const next = parseInboxEvent(event.data, projectId);
+      if (next !== null) setItems(next);
+    };
+    const onAccessRevoked = () => stream.close();
+    stream.addEventListener("inbox", onInbox as EventListener);
+    stream.addEventListener("access-revoked", onAccessRevoked);
+    return () => stream.close();
+  }, [projectId, status]);
 
   const markRead = async (notificationId: string | null) => {
     const csrf = csrfToken();
@@ -116,7 +161,9 @@ export function ProjectNotificationsPanel({
                       : notice.code === "design-concept-approved" ? copy.conceptApprovedNotice
                         : notice.code === "design-concept-returned-for-revision" ? copy.conceptReturnedNotice
                           : notice.code === "design-comment-assigned" ? copy.commentAssignedNotice
-                            : notice.code === "design-comment-ready-for-review" ? copy.commentReadyForReviewNotice : copy.commentReturnedNotice}
+                            : notice.code === "design-comment-ready-for-review" ? copy.commentReadyForReviewNotice
+                              : notice.code === "design-comment-returned" ? copy.commentReturnedNotice
+                                : notice.code === "contract-programme-approved" ? copy.programmeApprovedNotice : copy.programmeReturnedNotice}
                   </Link>
                   <time className="text-muted-foreground text-xs" dateTime={notice.occurredAt}>
                     {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(notice.occurredAt))}

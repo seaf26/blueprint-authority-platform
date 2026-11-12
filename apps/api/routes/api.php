@@ -132,6 +132,7 @@ use App\Modules\ProjectNotifications\Http\Controllers\ListProjectNotificationsCo
 use App\Modules\ProjectNotifications\Http\Controllers\MarkAllProjectNotificationsReadController;
 use App\Modules\ProjectNotifications\Http\Controllers\MarkProjectNotificationReadController;
 use App\Modules\ProjectNotifications\Http\Controllers\OpenProjectNotificationController;
+use App\Modules\ProjectNotifications\Http\Controllers\StreamProjectNotificationsController;
 use App\Modules\Projects\Http\Controllers\SetProjectRegionalSettingsController;
 use App\Modules\Projects\Http\Controllers\SetProjectUiLocaleController;
 use App\Modules\Site\Http\Controllers\AnswerSiteRfiController;
@@ -952,6 +953,8 @@ Route::prefix('v1')->group(function (): void {
             ->name('design.review-queue.index');
         Route::get('projects/{projectId}/notifications', ListProjectNotificationsController::class)
             ->whereUuid('projectId')->name('projects.notifications.index');
+        Route::get('projects/{projectId}/notifications/stream', StreamProjectNotificationsController::class)
+            ->whereUuid('projectId')->name('projects.notifications.stream');
         Route::get('projects/{projectId}/notifications/{notificationId}', OpenProjectNotificationController::class)
             ->whereUuid('projectId')->whereUuid('notificationId')->name('projects.notifications.show');
         Route::post('projects/{projectId}/notifications/{notificationId}/commands:read', MarkProjectNotificationReadController::class)

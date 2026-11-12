@@ -48,6 +48,7 @@ import {
   loadProjectDesignReceiptInbox,
   loadProjectDesignReviewQueue,
   loadProjectNotifications,
+  openProjectNotificationStream,
   markAllProjectNotificationsRead,
   markProjectNotificationRead,
   loadProjectDesignTenderReadiness,
@@ -3960,6 +3961,25 @@ test("project notification projection accepts only fixed Design codes and safe s
       },
     }),
   }, projectId), { status: "unavailable" });
+});
+
+test("project notification stream requires a UUID and uses the current authenticated session", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000001";
+  const response = projectsResponse(200, "event stream");
+  let requested = null;
+  const dependencies = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestProjectNotificationStream: async (token, id) => {
+      requested = { token, id };
+      return response;
+    },
+  };
+  assert.deepEqual(await openProjectNotificationStream("opaque-session", dependencies, "invalid"), { status: "inaccessible" });
+  assert.equal(requested, null);
+  assert.deepEqual(await openProjectNotificationStream("opaque-session", dependencies, projectId), { status: "response", response });
+  assert.deepEqual(requested, { token: "access-token", id: projectId });
 });
 
 test("project notification read commands validate identifiers and response envelopes", async () => {

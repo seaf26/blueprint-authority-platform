@@ -1490,6 +1490,32 @@ paths:
                           occurredAt: '2026-11-12T10:00:00Z'
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+  /api/v1/projects/{projectId}/notifications/stream:
+    get:
+      operationId: streamProjectNotifications
+      summary: Stream the current-authority project notification inbox.
+      description: >-
+        Opens a bounded server-sent event stream that periodically re-resolves
+        each notice against the authenticated recipient, current project grant,
+        and exact source version. The stream ends after a short interval so the
+        client can reconnect. Events contain only the same static codes and
+        validated internal targets as the JSON inbox; no authored content or
+        provider delivery is included.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Bounded project inbox event stream.
+          content:
+            text/event-stream:
+              schema: { type: string }
+              examples:
+                inbox:
+                  value: |-
+                    event: inbox
+                    data: {"projectId":"75000000-0000-0000-0000-000000000001","items":[]}
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
   /api/v1/projects/{projectId}/notifications/{notificationId}:
     get:
       operationId: openProjectNotification

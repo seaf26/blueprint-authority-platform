@@ -51,6 +51,7 @@ export default async function Page({ params }: Props) {
       <Card><CardHeader><CardTitle>{programmeCopy[locale].contract} <bdi dir="ltr">{contract.id.slice(0, 8)}</bdi></CardTitle><CardDescription><bdi dir="auto">{contractState}</bdi></CardDescription></CardHeader></Card>
       <ProgrammeNotifications
         projectId={projectId}
+        contractId={contractId}
         locale={locale}
         timeZone={timeZone}
         available={notifications.status === "ready"}

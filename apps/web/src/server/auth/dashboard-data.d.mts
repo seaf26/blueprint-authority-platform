@@ -2843,6 +2843,18 @@ export function loadProjectNotifications(
   projectId: string,
 ): Promise<ProjectNotificationsResult>;
 
+export function openProjectNotificationStream(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (handle: string, expectedRefreshToken: string, tokens: PassportTokens) => Promise<boolean>;
+    requestProjectNotificationStream: (accessToken: string, projectId: string) => Promise<Response>;
+    now?: () => number;
+  },
+  projectId: string,
+): Promise<{ status: "response"; response: Response } | { status: "unauthenticated" | "unavailable" | "inaccessible" }>;
+
 export function markProjectNotificationRead(
   sessionHandle: string | null | undefined,
   dependencies: {

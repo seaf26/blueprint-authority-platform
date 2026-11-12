@@ -44,6 +44,35 @@ test("Design notification read actions wait for confirmed results and include En
   assert.match(localeSource, /notificationReadFailed:/);
 });
 
+test("project notification live stream is bounded, private, current-session, and validates same-project events", async () => {
+  const streamRoute = new URL("../src/app/api/projects/[projectId]/notifications/stream/route.ts", import.meta.url);
+  const [routeSource, apiSource, bffSource, panelSource, programmePanelSource] = await Promise.all([
+    readFile(streamRoute, "utf8"),
+    readFile(new URL("../../api/app/Modules/ProjectNotifications/Http/Controllers/StreamProjectNotificationsController.php", import.meta.url), "utf8"),
+    readFile(bff, "utf8"),
+    readFile(panel, "utf8"),
+    readFile(programmePanel, "utf8"),
+  ]);
+  assert.match(apiSource, /notifications->list\(\$user, \$projectId\)/);
+  assert.match(apiSource, /for \(\$tick = 0; \$tick < 25; \$tick\+\+\)/);
+  assert.match(apiSource, /access-revoked/);
+  assert.match(apiSource, /private, no-store, no-transform/);
+  assert.match(routeSource, /projectNotificationStream\(handle, projectId\)/);
+  assert.match(routeSource, /private, no-store, no-transform/);
+  assert.match(bffSource, /Accept: "text\/event-stream"/);
+  assert.match(panelSource, /new EventSource\(`/);
+  assert.match(panelSource, /stream\.close\(\)/);
+  assert.match(panelSource, /payload\?\.projectId !== projectId/);
+  assert.match(panelSource, /expectedTarget/);
+  assert.match(panelSource, /programmeApprovedNotice/);
+  assert.match(panelSource, /programmeReturnedNotice/);
+  assert.match(programmePanelSource, /new EventSource\(`/);
+  assert.match(programmePanelSource, /parseInboxEvent\(event\.data, projectId, contractId\)/);
+  assert.match(programmePanelSource, /targetPattern/);
+  assert.match(localeSource, /programmeApprovedNotice: "Your Contract programme version was approved\."/);
+  assert.match(localeSource, /programmeApprovedNotice: "تم اعتماد نسخة برنامج التنفيذ الخاصة بعقدك\."/);
+});
+
 test("Contract programme notification inbox can mark all read in English and Arabic", async () => {
   const [panelSource, copySource] = await Promise.all([readFile(programmePanel, "utf8"), readFile(programmeCopy, "utf8")]);
   assert.match(panelSource, /notifications\/commands:read-all/);

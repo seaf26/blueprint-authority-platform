@@ -1,5 +1,18 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — Project notification live stream
+
+Added a bounded SSE route for the existing project notification projection,
+authenticated through the session BFF and surfaced in the Design and Contract
+programme inbox panels. Each poll re-resolves current source and recipient
+authority; only the existing fixed-code/safe-target projection is sent. The
+browser validates each event and its exact project/Contract target before
+replacing inbox state. API route inventory, phase and aggregate OpenAPI, BFF
+contract, and regression sources were updated in [spec 314](../../specs/314-project-notification-live-stream/spec.md).
+No test, lint, typecheck, OpenAPI validation, build, or browser walkthrough was
+run; include this in the coordinated PL-16/W-05 bulk pass. Email/provider paths
+remain paused; `tmp/` remains untouched.
+
 ## Coding checkpoint — 2026-11-12 — Current Owner type across Tender workflows
 
 Reconciled the `Owner`/legacy `Client` company-type handling across Tender status, prequalification evaluation, addendum publication/read, bid-deadline extension, and committee clarification requests. The shared Owner predicate preserves exact company binding and all existing scoped role/permission checks. Added synthetic regression sources and [spec 313](../../specs/313-tender-owner-company-type-compatibility/spec.md). Existing opening/evaluation list projections already accepted both types. Tests remain deferred to the coordinated bulk MySQL/contract/Web pass; the Tender task statuses remain open.

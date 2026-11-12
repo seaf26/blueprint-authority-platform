@@ -118,6 +118,7 @@ import {
   loadProjectDesignReceiptInbox,
   loadProjectDesignReviewQueue,
   loadProjectNotifications,
+  openProjectNotificationStream,
   loadProjectDesignTenderReadiness,
   loadProjectDesignConceptGate,
   loadProjectDesignConceptHistory,
@@ -2818,6 +2819,19 @@ export function projectNotifications(handle: string, projectId: string) {
       { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` } },
     ),
   }, projectId);
+}
+
+export async function projectNotificationStream(handle: string, projectId: string): Promise<Response | null> {
+  const result = await openProjectNotificationStream(handle, {
+    getSessionCredentials,
+    refreshTokens,
+    rotateSession,
+    requestProjectNotificationStream: (accessToken, id) => fetch(
+      new URL(`/api/v1/projects/${encodeURIComponent(id)}/notifications/stream`, required("IDENTITY_API_BASE_URL")),
+      { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "text/event-stream", Authorization: `Bearer ${accessToken}` } },
+    ),
+  }, projectId);
+  return result.status === "response" && result.response.ok && result.response.body ? result.response : null;
 }
 
 export async function markProjectNotificationRead(handle: string, projectId: string, notificationId: string) {

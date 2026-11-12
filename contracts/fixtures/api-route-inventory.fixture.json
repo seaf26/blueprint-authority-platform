@@ -818,6 +818,11 @@
     },
     {
       "method": "GET",
+      "uri": "api/v1/projects/{projectId}/notifications/stream",
+      "name": "projects.notifications.stream"
+    },
+    {
+      "method": "GET",
       "uri": "api/v1/projects/{projectId}/notifications/{notificationId}",
       "name": "projects.notifications.show"
     },
