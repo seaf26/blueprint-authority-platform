@@ -16,6 +16,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use JsonException;
 
+/**
+ * @phpstan-type VariationOrderReadTransactionResult
+ *     array{status:'not-found'}
+ *     | array{status:'ready',data:array{contractId:string,projectId:string,items:list<array{variationOrderId:mixed,contractBusinessVersion:int,currentBusinessVersion:int,state:mixed,versions:list<array<string,mixed>>}>,paymentEligibility:'unavailable-work-start-source-not-configured'}}
+ */
 final readonly class VariationOrderLifecycle
 {
     private const RE_ROLES = ['execution-resident-engineer'];
@@ -239,7 +244,7 @@ final readonly class VariationOrderLifecycle
             return ['status' => 'denied'];
         }
 
-        /** @var \Closure(): array{status:string,data?:array<string,mixed>} $transaction */
+        /** @var \Closure(): VariationOrderReadTransactionResult $transaction */
         $transaction = function () use ($user, $account, $contractId): array {
             $current = $this->currentAccount($user, $account->id, $account->company_id);
             $contract = $this->contracts->contractForSiteForUpdate($contractId);

@@ -16,6 +16,17 @@ use App\Modules\Payments\Repositories\Contracts\IpcInstallmentLedgerRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+/**
+ * @phpstan-type IpcReceiptTransactionResult
+ *     array{status:'already-received'}
+ *     | array{status:'confirmed',result:array{reference:array{recordType:'ipc-payment-receipt',recordId:non-empty-string,businessVersion:1},paymentEventId:string,outcome:'committed',receivedAt:string|null,paymentStatusChanged:false}}
+ *     | array{status:'denied'}
+ *     | array{status:'duty-separation'}
+ *     | array{status:'payment-not-found'}
+ *     | array{status:'replayed',result:array{reference:array{recordType:'ipc-payment-receipt',recordId:mixed,businessVersion:1},paymentEventId:string,outcome:'historical-result',receivedAt:mixed,paymentStatusChanged:false}}
+ *     | array{status:'retry-conflict'}
+ *     | array{status:'source-changed'}
+ */
 final readonly class ConfirmIpcPaymentReceipt
 {
     private const ROLE = 'contractor-director';
@@ -38,7 +49,7 @@ final readonly class ConfirmIpcPaymentReceipt
             return ['status' => 'denied'];
         }
 
-        /** @var \Closure(): array{status:string,result?:array<string,mixed>} $transaction */
+        /** @var \Closure(): IpcReceiptTransactionResult $transaction */
         $transaction = function () use ($user, $account, $input): array {
             $current = $this->authority->customerAccountFor($user);
             if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) {
