@@ -15,6 +15,8 @@
 ## Checkpoint
 
 - Base revision: `188758decc53b132f82b2d5d54834f0c36b3f234` on `dev`.
+- Implementation checkpoint: `32be0f1` (`Lock current Design submission scope`), pushed to `github/dev`.
 - Owned changes: project read/reference locking, Design drawing locking, optional FileVersion row lock, submission transaction revalidation, API regression source, spec and this mapping.
 - Allowed checks: PHP syntax and `git diff --check` only. Do not run tests, validators, lint, typecheck, build, DB, browser, or Notion checks for this task.
+- Check result: `php -l` passed for every changed PHP source; `git diff --check` passed. No other checks were run.
 - Next dependency: coordinated verification and independent review; D-01 stays open until those pass.
