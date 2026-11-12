@@ -1395,7 +1395,7 @@ final class DesignTransmittalTest extends TestCase
         ]);
     }
 
-    public function test_frozen_discipline_rejects_new_drawings_and_revision_reservations(): void
+    public function test_frozen_discipline_rejects_drawing_and_revision_mutations(): void
     {
         $this->createProjectGrant(
             '95000000-0000-0000-0000-000000000050',
@@ -1406,14 +1406,6 @@ final class DesignTransmittalTest extends TestCase
         );
         $packageIds = $this->createAllDisciplinePackages();
         DB::table('design_drawing_revisions')->where('id', self::REVISION_ID)->update(['status' => 'approved']);
-        Passport::actingAs($this->ownerCeo);
-        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/disciplines/architectural/commands/freeze', [
-            'commandId' => 'a5000000-0000-0000-0000-000000000089',
-            'commandType' => 'design.discipline.freeze',
-            'target' => ['recordType' => 'design.discipline-package', 'recordId' => $packageIds['architectural'], 'businessVersion' => 1],
-            'expectedConcurrencyVersion' => 1,
-            'fileVersionIds' => [],
-        ])->assertCreated();
 
         DesignAppointment::query()->where('project_id', self::PROJECT_ID)->update([
             'authorised_role_ids' => ['consultant-document-controller', 'consultant-discipline-engineer'],
@@ -1447,6 +1439,72 @@ final class DesignTransmittalTest extends TestCase
         ]);
 
         Passport::actingAs($engineer);
+        $pendingRevisionId = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/revisions', [
+            'command_id' => 'a5000000-0000-0000-0000-000000000092',
+            'revision_code' => 'B',
+        ])->assertCreated()->json('data.revision_id');
+        $attachableFileVersionId = '95000000-0000-0000-0000-000000000099';
+        DB::table('controlled_file_versions')->insert([
+            'id' => 'file-version:frozen-pending-revision',
+            'file_version_id' => $attachableFileVersionId,
+            'file_id' => '95000000-0000-0000-0000-000000000098',
+            'filename' => 'ARC-101-B.dwg',
+            'media_type' => 'application/acad',
+            'uploader_actor_id' => $accountId,
+            'uploader_company_id' => self::CONSULTANT_COMPANY_ID,
+            'server_recorded_at' => now(),
+            'object_version_id' => 'object-frozen-pending-revision',
+            'checksum_sha256' => str_repeat('b', 64),
+            'project_id' => self::PROJECT_ID,
+            'scope_company_id' => self::CONSULTANT_COMPANY_ID,
+            'scope_contract_id' => null,
+            'scope_tender_id' => null,
+            'owning_record_type' => 'design-drawing-revision',
+            'owning_record_id' => $pendingRevisionId,
+            'owning_business_version' => 1,
+            'lifecycle' => 'original',
+            'replaces_file_version_id' => null,
+            'source_design_evidence_ref' => null,
+            'correction' => null,
+            'created_at' => now(),
+        ]);
+
+        Passport::actingAs($this->ownerCeo);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/disciplines/architectural/commands/freeze', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000089',
+            'commandType' => 'design.discipline.freeze',
+            'target' => ['recordType' => 'design.discipline-package', 'recordId' => $packageIds['architectural'], 'businessVersion' => 1],
+            'expectedConcurrencyVersion' => 1,
+            'fileVersionIds' => [],
+        ])->assertCreated();
+
+        Passport::actingAs($engineer);
+        Storage::fake('local');
+        $fileVersionCountBeforeUpload = DB::table('controlled_file_versions')->count();
+        $this->post('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/revisions/'.$pendingRevisionId.'/commands/upload-evidence', [
+            'command_id' => 'a5000000-0000-0000-0000-000000000094',
+            'file' => UploadedFile::fake()->createWithContent('ARC-101-B.dwg', 'must not be stored after freeze'),
+        ], ['Accept' => 'application/json'])
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'REVISION_NOT_FOUND');
+        self::assertSame($fileVersionCountBeforeUpload, DB::table('controlled_file_versions')->count());
+        $this->assertDatabaseCount('controlled_file_upload_receipts', 0);
+        self::assertSame([], Storage::disk('local')->allFiles('controlled-evidence/originals'));
+
+        $revisionCountBeforeAttach = DB::table('design_drawing_revisions')->count();
+        $fileVersionCountBeforeAttach = DB::table('controlled_file_versions')->count();
+        $auditCountBeforeAttach = DB::table('design_audits')->count();
+        $outboxCountBeforeAttach = DB::table('outbox_messages')->count();
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/revisions/'.$pendingRevisionId.'/commands/attach-evidence', [
+            'command_id' => 'a5000000-0000-0000-0000-000000000093',
+            'file_version_id' => $attachableFileVersionId,
+        ])->assertStatus(409)->assertJsonPath('error.code', 'DISCIPLINE_FROZEN');
+        self::assertSame($revisionCountBeforeAttach, DB::table('design_drawing_revisions')->count());
+        self::assertSame($fileVersionCountBeforeAttach, DB::table('controlled_file_versions')->count());
+        self::assertSame($auditCountBeforeAttach, DB::table('design_audits')->count());
+        self::assertSame($outboxCountBeforeAttach, DB::table('outbox_messages')->count());
+        $this->assertDatabaseHas('design_revision_reservations', ['id' => $pendingRevisionId, 'status' => 'reserved']);
+
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings', [
             'command_id' => 'a5000000-0000-0000-0000-000000000090',
             'discipline' => 'architectural',
@@ -1456,11 +1514,11 @@ final class DesignTransmittalTest extends TestCase
             'scale' => '1:100',
         ])->assertStatus(409)->assertJsonPath('error.code', 'DISCIPLINE_FROZEN');
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/drawings/'.self::DRAWING_ID.'/revisions', [
-            'command_id' => 'a5000000-0000-0000-0000-000000000091',
-            'revision_code' => 'B',
+            'command_id' => 'a5000000-0000-0000-0000-000000000095',
+            'revision_code' => 'C',
         ])->assertStatus(409)->assertJsonPath('error.code', 'DISCIPLINE_FROZEN');
         $this->assertDatabaseCount('design_drawings', 1);
-        $this->assertDatabaseCount('design_revision_reservations', 0);
+        $this->assertDatabaseCount('design_revision_reservations', 1);
     }
 
     public function test_document_controller_uploads_transmittal_owned_cover_letter_and_issues_immutable_numbered_package(): void

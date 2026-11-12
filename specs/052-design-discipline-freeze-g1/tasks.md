@@ -14,3 +14,9 @@
 - [x] Add a fail-closed dashboard regression for contradictory five-discipline readiness blockers and concealed access.
 - [x] Run the current scoped API, contract, static-analysis and formatting checks and record exact outcomes in `verification.md`.
 - [ ] Owner review and acceptance; do not mark BA-D05, BA-D13, or G1 Done.
+
+## D-05 AC3 frozen-evidence mutation regression follow-up — 2026-11-12
+
+- [x] Extend `DesignTransmittalTest` to cover upload and attachment against a pre-freeze revision reservation after its discipline is frozen.
+- [ ] Execute the focused API regression only in an approved disposable database environment; execution is deferred for this checkpoint.
+- D-05 remains Review; this regression-source change does not alter the freeze policy or mark BA-D05, BA-D13, or G1 Done.

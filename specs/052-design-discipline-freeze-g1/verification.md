@@ -128,3 +128,9 @@
 - Targeted Pint and `git diff --check` passed.
 - These selected serial checks do not verify concurrent-writer/deadlock behavior or historical Tender snapshot reads. The accepted-pin gate, D-04/PL-06 dependencies, and Owner review also remain open. D-05 remains Review.
 - An independent verifier reran the earlier focused set serially on MySQL: 9 tests / 220 assertions across the freeze/publication, Grade A/B, and IPC paths. That run preceded the added command-receipt assertion; the updated section regression passed separately at 1 test / 10 assertions, and the verifier confirmed the added zero-command-receipt assertion is correctly scoped.
+
+## D-05 AC3 frozen-evidence mutation regression source — 2026-11-12
+
+- Extended `DesignTransmittalTest::test_frozen_discipline_rejects_drawing_and_revision_mutations` with a pre-freeze revision reservation and exact scoped evidence metadata. After freeze, the test asserts evidence upload is rejected without a FileVersion, upload receipt, or private storage object; evidence attachment is rejected without changing the reservation, revision count, FileVersion count, audit, or outbox.
+- This is regression source only. The focused PHPUnit/API test was deliberately not run at the Owner's direction; no database was opened or reset. D-05 remains Review.
+- Targeted Pint passed for `apps/api/tests/Feature/Design/DesignTransmittalTest.php`; `git diff --check` passed. No test, static-analysis, build, or browser command was run.
