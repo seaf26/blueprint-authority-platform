@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-type Notice = { id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed" | "payment-ipc-re-certified" | "payment-ipc-returned-to-qs" | "payment-ipc-owner-dispute-reviewed" | "payment-ipc-owner-instruction-recorded" | "tender-bid-deadline-extended" | "tender-addendum-issued"; targetPath: string; readAt: string | null; occurredAt: string };
+type Notice = { id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed" | "payment-ipc-re-certified" | "payment-ipc-returned-to-qs" | "payment-ipc-owner-dispute-reviewed" | "payment-ipc-owner-instruction-recorded" | "tender-bid-deadline-extended" | "tender-addendum-issued" | "tender-clarification-answered"; targetPath: string; readAt: string | null; occurredAt: string };
 type Copy = {
   notificationsTitle: string;
   notificationsDescription: string;
@@ -26,6 +26,7 @@ type Copy = {
   paymentOwnerInstructionNotice: string;
   tenderDeadlineExtendedNotice: string;
   tenderAddendumIssuedNotice: string;
+  tenderClarificationAnsweredNotice: string;
   noNotifications: string;
   notificationsUnavailable: string;
   markNotificationRead: string;
@@ -62,6 +63,8 @@ function parseInboxEvent(raw: string, projectId: string, allowedCodes?: readonly
                 ? new RegExp(`^/dashboard/tenders/${UUID_BODY}/status$`, "i").test(item.targetPath ?? "")
               : item.code === "tender-addendum-issued"
                 ? new RegExp(`^/dashboard/tenders/${UUID_BODY}/documents$`, "i").test(item.targetPath ?? "")
+              : item.code === "tender-clarification-answered"
+                ? new RegExp(`^/dashboard/tenders/${UUID_BODY}/documents#clarification-${UUID_BODY}$`, "i").test(item.targetPath ?? "")
               : false;
       if (!expectedTarget) return null;
       items.push({ id: item.id, code: item.code, targetPath: item.targetPath, readAt: item.readAt, occurredAt: item.occurredAt });
@@ -187,7 +190,8 @@ export function ProjectNotificationsPanel({
                                         : notice.code === "payment-ipc-owner-dispute-reviewed" ? copy.paymentOwnerDisputeReviewedNotice
                                           : notice.code === "payment-ipc-owner-instruction-recorded" ? copy.paymentOwnerInstructionNotice
                                             : notice.code === "tender-bid-deadline-extended" ? copy.tenderDeadlineExtendedNotice
-                                              : notice.code === "tender-addendum-issued" ? copy.tenderAddendumIssuedNotice : copy.paymentQuantityReviewedNotice}
+                                              : notice.code === "tender-addendum-issued" ? copy.tenderAddendumIssuedNotice
+                                                : notice.code === "tender-clarification-answered" ? copy.tenderClarificationAnsweredNotice : copy.paymentQuantityReviewedNotice}
                   </Link>
                   <time className="text-muted-foreground text-xs" dateTime={notice.occurredAt}>
                     {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(notice.occurredAt))}

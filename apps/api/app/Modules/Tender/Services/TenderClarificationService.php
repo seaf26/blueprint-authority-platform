@@ -8,6 +8,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Tender\Repositories\Contracts\IssuedTenderDocumentsRepository;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,7 @@ final readonly class TenderClarificationService
         private ScopedAccessPolicy $access,
         private IssuedTenderDocumentsRepository $documents,
         private ReadIssuedTenderDocuments $issuedDocuments,
+        private ProjectNotifications $projectNotifications,
     ) {}
 
     /** @param array{command_id:string,expected_concurrency_version:int,business_version:int,source_file_version_id:string,question_text:string} $input
@@ -205,7 +207,15 @@ final readonly class TenderClarificationService
             $status = $disposition;
             DB::table('tender_clarifications')->where('id', $clarificationId)->update(['status' => $status, 'record_version' => (int) $question->record_version + 1, 'business_version' => (int) $question->business_version + 1, 'updated_at' => $now]);
             $record = ['ref' => ['record_type' => 'tender.clarification-response', 'record_id' => $id, 'business_version' => $responseVersion], 'clarification_id' => $clarificationId, 'disposition' => $disposition, 'answered_at' => $now->toISOString()];
-            $this->auditAndPublish($clarificationId, $tenderId, $question->project_id, $actor->company_id, $actor->id, $roles[0], 'tender.clarification.answer', $record, $now);
+            $eventId = $this->auditAndPublish($clarificationId, $tenderId, $question->project_id, $actor->company_id, $actor->id, $roles[0], 'tender.clarification.answer', $record, $now);
+            $this->projectNotifications->recordIfCurrent(
+                $eventId,
+                $question->project_id,
+                $question->requester_customer_account_id,
+                TenderClarificationAnswerNoticeResolver::SOURCE_TYPE,
+                $id,
+                $responseVersion,
+            );
 
             return ['status' => 'answered', 'record' => $record];
         });
@@ -432,11 +442,13 @@ final readonly class TenderClarificationService
     }
 
     /** @param array<string,mixed> $record */
-    private function auditAndPublish(string $aggregateId, string $tenderId, string $projectId, string $companyId, string $actorId, string $role, string $transition, array $record, Carbon $at): void
+    private function auditAndPublish(string $aggregateId, string $tenderId, string $projectId, string $companyId, string $actorId, string $role, string $transition, array $record, Carbon $at): string
     {
         DB::table('tender_package_audits')->insert(['id' => (string) Str::uuid(), 'action' => $transition, 'actor_customer_account_id' => $actorId, 'company_id' => $companyId, 'project_id' => $projectId, 'tender_package_id' => $tenderId, 'metadata' => json_encode(['clarification_ref' => $record['ref'], 'status' => $record['status'] ?? $record['disposition']], JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at]);
         $eventId = (string) Str::uuid();
         $event = ['eventId' => $eventId, 'eventType' => 'workflow.transition.committed', 'schemaVersion' => 2, 'producer' => ['name' => 'tender', 'version' => '1.0.0'], 'source' => $record['ref'], 'scope' => ['projectId' => $projectId, 'companyId' => $companyId], 'occurredAt' => $at->toISOString(), 'recordedAt' => $at->toISOString(), 'attribution' => ['actorId' => $actorId, 'organisationId' => $companyId, 'roleReference' => $role], 'correlationId' => (string) Str::uuid(), 'causationId' => $record['ref']['record_id'], 'payload' => ['kind' => 'workflow-transition', 'transition' => $transition, 'result' => $record, 'evidenceRefs' => []]];
         DB::table('outbox_messages')->insert(['id' => (string) Str::uuid(), 'event_id' => $eventId, 'event_type' => $event['eventType'], 'schema_version' => 2, 'aggregate_type' => 'tender.clarification', 'aggregate_id' => $aggregateId, 'scope_company_id' => $companyId, 'scope_project_id' => $projectId, 'payload' => json_encode($event, JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at, 'updated_at' => $at]);
+
+        return $eventId;
     }
 }

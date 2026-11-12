@@ -5660,9 +5660,14 @@ function parseProjectNotificationsResponse(body, projectId) {
       : null;
     const tenderAddendumTarget = item?.code === "tender-addendum-issued"
       && tenderAddendumTargetParts?.[0] === item.targetPath;
+    const tenderClarificationTargetParts = typeof item?.targetPath === "string"
+      ? item.targetPath.match(/^\/dashboard\/tenders\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/documents#clarification-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
+      : null;
+    const tenderClarificationTarget = item?.code === "tender-clarification-answered"
+      && tenderClarificationTargetParts?.[0] === item.targetPath;
     if (
       !item || typeof item !== "object" || typeof item.id !== "string" || !UUID_PATTERN.test(item.id) ||
-      (!reviewTarget && !conceptTarget && !commentTarget && !programmeTarget && !paymentTarget && !tenderDeadlineTarget && !tenderAddendumTarget) || typeof item.targetPath !== "string" ||
+      (!reviewTarget && !conceptTarget && !commentTarget && !programmeTarget && !paymentTarget && !tenderDeadlineTarget && !tenderAddendumTarget && !tenderClarificationTarget) || typeof item.targetPath !== "string" ||
       (item.readAt !== null && (typeof item.readAt !== "string" || !Number.isFinite(Date.parse(item.readAt)))) ||
       typeof item.occurredAt !== "string" || !Number.isFinite(Date.parse(item.occurredAt))
     ) return null;

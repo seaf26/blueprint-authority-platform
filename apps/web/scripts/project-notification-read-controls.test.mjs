@@ -32,6 +32,7 @@ test("Design notification read actions wait for confirmed results and include En
   assert.match(bffSource, /design-concept-returned-for-revision/);
   assert.match(bffSource, /tender-bid-deadline-extended/);
   assert.match(bffSource, /tender-addendum-issued/);
+  assert.match(bffSource, /tender-clarification-answered/);
   assert.match(bffSource, /design-comment-assigned/);
   assert.match(bffSource, /design-comment-ready-for-review/);
   assert.match(bffSource, /design-comment-returned/);
@@ -49,6 +50,8 @@ test("Design notification read actions wait for confirmed results and include En
   assert.match(localeSource, /tenderDeadlineExtendedNotice: "تم تمديد الموعد النهائي لتقديم العروض لهذه المناقصة\."/);
   assert.match(localeSource, /tenderAddendumIssuedNotice: "A new Tender addendum was issued\. Review it and acknowledge the exact version\."/);
   assert.match(localeSource, /tenderAddendumIssuedNotice: "صدر ملحق جديد للمناقصة\. راجعه وأكّد استلام الإصدار المحدد\."/);
+  assert.match(localeSource, /tenderClarificationAnsweredNotice: "Your Tender clarification received a response\. Review the response in your documents workspace\."/);
+  assert.match(localeSource, /tenderClarificationAnsweredNotice: "تم الرد على استفسارك بشأن المناقصة\. راجع الرد في مساحة مستنداتك\."/);
   assert.match(localeSource, /notificationReadFailed:/);
 });
 
@@ -78,11 +81,13 @@ test("project notification live stream is bounded, private, current-session, and
   assert.match(panelSource, /programmeReturnedNotice/);
   assert.match(panelSource, /tender-bid-deadline-extended/);
   assert.match(panelSource, /tender-addendum-issued/);
+  assert.match(panelSource, /tender-clarification-answered/);
   assert.match(panelSource, /allowedCodes/);
   assert.match(tenderStatusSource, /projectNotifications\(handle, workspace\.projectId\)/);
   assert.match(tenderStatusSource, /allowedCodes=\{TENDER_NOTICE_CODES\}/);
   assert.match(tenderDocumentsSource, /projectNotifications\(handle, result\.package\.projectId\)/);
   assert.match(tenderDocumentsSource, /allowedCodes=\{TENDER_ADDENDUM_NOTICE_CODES\}/);
+  assert.match(tenderDocumentsSource, /id=\{`clarification-\$\{item\.id\}`\}/);
   assert.match(panelSource, /paymentQuantityReviewedNotice/);
   assert.match(panelSource, /payments#ipc-claim-/);
   assert.match(programmePanelSource, /new EventSource\(`/);

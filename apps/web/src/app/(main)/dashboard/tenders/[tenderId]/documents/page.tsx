@@ -28,7 +28,7 @@ import { TenderDocumentActions } from "./tender-document-actions";
 import { TenderIssuedFilePreview } from "./private-file-preview";
 import { ProjectNotificationsPanel } from "../../../projects/[projectId]/project-notifications-panel";
 
-const TENDER_ADDENDUM_NOTICE_CODES = ["tender-addendum-issued"] as const;
+const TENDER_ADDENDUM_NOTICE_CODES = ["tender-addendum-issued", "tender-clarification-answered"] as const;
 
 export async function generateMetadata({ params }: { params: Promise<{ tenderId: string }> }): Promise<Metadata> {
   const [{ tenderId }, cookieStore] = await Promise.all([params, cookies()]);
@@ -211,7 +211,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
               <CardContent className="space-y-3">
                 {clarificationResult.inbox.clarifications.length ? (
                   clarificationResult.inbox.clarifications.map((item) => (
-                    <div key={item.id} className="space-y-1 rounded-md border p-3 text-sm">
+                    <div id={`clarification-${item.id}`} key={item.id} className="space-y-1 rounded-md border p-3 text-sm scroll-mt-24">
                         <p className="font-medium" dir="auto">{item.questionText}</p>
                       <p className="text-muted-foreground">
                         {interpolate(copy.asked, { status: item.status, date: formatProjectDateTime(item.askedAt, locale, timeZone) })}

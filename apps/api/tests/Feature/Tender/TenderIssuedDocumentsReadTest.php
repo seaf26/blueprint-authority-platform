@@ -412,6 +412,15 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         DB::table('outbox_messages')->where('event_id', $answerEvent->event_id)->update(['payload' => $originalAnswerPayload]);
         $this->assertDatabaseHas('tender_clarifications', ['id' => $questionId, 'status' => 'scope_change_pending', 'record_version' => 2]);
         $this->assertDatabaseHas('tender_clarification_responses', ['clarification_id' => $questionId, 'response_version' => 1, 'disposition' => 'scope_change_pending']);
+        $answerNotices = DB::table('project_notifications')->where('source_record_id', $responseId)
+            ->where('source_type', 'tender.clarification.answered')->get();
+        self::assertCount(1, $answerNotices);
+        self::assertSame(self::CONTRACTOR_ACCOUNT, $answerNotices->first()->recipient_customer_account_id);
+        $noticeResolver = app(\App\Modules\Tender\Services\TenderClarificationAnswerNoticeResolver::class);
+        self::assertSame([
+            'code' => 'tender-clarification-answered',
+            'targetPath' => '/dashboard/tenders/'.self::TENDER.'/documents#clarification-'.$questionId,
+        ], $noticeResolver->resolve(self::PROJECT, $responseId, 1, self::CONTRACTOR_ACCOUNT));
         $this->assertDatabaseHas('tender_package_audits', ['action' => 'tender.clarification.answer', 'tender_package_id' => self::TENDER]);
         $this->assertDatabaseHas('outbox_messages', ['aggregate_type' => 'tender.clarification', 'aggregate_id' => $questionId]);
         Passport::actingAs($this->bidder);
@@ -424,6 +433,8 @@ final class TenderIssuedDocumentsReadTest extends TestCase
             ->assertJsonPath('data.addenda', []);
         $this->assertDatabaseCount('tender_addenda', 0);
         $this->assertDatabaseHas('tender_packages', ['id' => self::TENDER, 'business_version' => 1]);
+        ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)->update(['permission_ids' => []]);
+        self::assertNull($noticeResolver->resolve(self::PROJECT, $responseId, 1, self::CONTRACTOR_ACCOUNT));
     }
 
     public function test_qualified_estimator_acknowledges_one_exact_addendum_version_idempotently(): void

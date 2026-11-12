@@ -365,3 +365,16 @@ the persistent inbox, live stream, and EN/AR copy. No email or tender-private
 content is included. See
 [`spec 318`](../../specs/318-tender-addendum-issued-notifications/spec.md);
 all regression sources remain deferred to bulk verification.
+
+### T-03 / PL-16 Tender clarification response notices — 2026-11-12
+
+Consultant answers now create a fixed in-app notice in the same transaction as
+the immutable response and transition event. Only the original question
+requester is eligible, while that account remains the active registered
+Contractor representative with `tender.clarification.submit` authority. The
+resolver rechecks the exact response/version, clarification/Tender/project,
+current representative, and scoped grant at every read. The target is the
+exact clarification card in the Contractor documents workspace. The notice
+contains no question or answer text and does not send email. See
+[`spec 319`](../../specs/319-tender-clarification-response-notifications/spec.md);
+regression sources remain deferred to bulk verification.

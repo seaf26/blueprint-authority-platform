@@ -3868,6 +3868,18 @@ test("project notification projection accepts fixed module codes and safe same-p
     requestNotifications: async () => projectsResponse(200, {
       data: {
         projectId,
+        items: [{ id: notificationId, code: "tender-clarification-answered", targetPath: "/dashboard/tenders/00000000-0000-0000-0000-000000000003/documents#clarification-00000000-0000-0000-0000-000000000004", readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+      },
+    }),
+  }, projectId), {
+    status: "ready",
+    items: [{ id: notificationId, code: "tender-clarification-answered", targetPath: "/dashboard/tenders/00000000-0000-0000-0000-000000000003/documents#clarification-00000000-0000-0000-0000-000000000004", readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+  });
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: {
+        projectId,
         items: [{ id: notificationId, code: "tender-bid-deadline-extended", targetPath: "/dashboard/site", readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
       },
     }),
