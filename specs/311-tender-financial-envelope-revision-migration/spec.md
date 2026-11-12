@@ -13,8 +13,8 @@ Allow immutable encrypted financial-envelope revisions per Tender bid draft whil
 
 ## Regression coverage and verification
 
-`apps/api/tests/Feature/Tender/TenderFinancialEnvelopeRevisionSchemaTest.php` asserts the history index exists, the former draft-only unique index is absent, and the exact draft foreign key remains. Run it with the serialized MySQL lifecycle suite and migration cycle during the coordinated bulk pass. The previous hosted API run `43184250284` failed in the pre-fix migration while removing the index; no local test or migration command was run for this fix.
+`apps/api/tests/Feature/Tender/TenderFinancialEnvelopeRevisionSchemaTest.php` asserts the history index exists, the former draft-only unique index is absent, and the exact draft foreign key remains. It also simulates a partial DDL outcome with the foreign key missing, reruns the migration, and asserts that the FK is restored. Run it with the serialized MySQL lifecycle suite and migration cycle during the coordinated bulk pass. The previous hosted API run `43184250284` failed in the pre-fix migration while removing the index; no local test or migration command was run for this fix.
 
 ## Status
 
-Migration repair and regression source are present. Verification is deferred; T-04 remains open.
+Migration repair and regression sources, including the partial-DDL retry case, are present. Verification is deferred; T-04 remains open.
