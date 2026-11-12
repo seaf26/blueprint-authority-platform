@@ -17,7 +17,7 @@ interface ContractCompletionRepository
     public function configurationForUpdate(string $contractId): ?array;
 
     /**
-     * @param array<string,mixed> $facts
+     * @param  array<string,mixed>  $facts
      * @return array<string,mixed>
      */
     public function saveConfiguration(string $contractId, array $facts): array;

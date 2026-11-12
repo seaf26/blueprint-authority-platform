@@ -189,8 +189,8 @@ final readonly class ContractCompletionWorkflow
     }
 
     /**
-     * @param array<string,mixed> $input
-     * @param array<string,mixed> $result
+     * @param  array<string,mixed>  $input
+     * @param  array<string,mixed>  $result
      * @return array<string,mixed>
      */
     private function auditSourceFacts(string $action, array $input, array $result, string $commandId): array
@@ -240,7 +240,7 @@ final readonly class ContractCompletionWorkflow
     }
 
     /**
-     * @param array<string,mixed> $input
+     * @param  array<string,mixed>  $input
      * @return array<string,mixed>
      */
     private function configure(object $contract, object $actor, array $input, Carbon $now): array
@@ -259,7 +259,7 @@ final readonly class ContractCompletionWorkflow
     }
 
     /**
-     * @param array<string,mixed> $input
+     * @param  array<string,mixed>  $input
      * @return array<string,mixed>
      */
     private function issue(object $contract, object $actor, string $role, array $input, string $id, Carbon $now): array
@@ -283,7 +283,7 @@ final readonly class ContractCompletionWorkflow
     }
 
     /**
-     * @param array<string,mixed> $input
+     * @param  array<string,mixed>  $input
      * @return array<string,mixed>
      */
     private function countersign(object $contract, object $actor, string $role, array $input, Carbon $now): array
@@ -307,7 +307,7 @@ final readonly class ContractCompletionWorkflow
     }
 
     /**
-     * @param array<string,mixed> $input
+     * @param  array<string,mixed>  $input
      * @return array<string,mixed>
      */
     private function report(object $contract, object $actor, array $input, string $id, Carbon $now): array
@@ -337,7 +337,7 @@ final readonly class ContractCompletionWorkflow
     }
 
     /**
-     * @param array<string,mixed> $input
+     * @param  array<string,mixed>  $input
      * @return array<string,mixed>
      */
     private function correct(object $contract, object $actor, array $input, string $id, Carbon $now): array
@@ -358,7 +358,7 @@ final readonly class ContractCompletionWorkflow
     }
 
     /**
-     * @param array<string,mixed> $input
+     * @param  array<string,mixed>  $input
      * @return array<string,mixed>
      */
     private function close(object $contract, object $actor, string $role, array $input, string $id, Carbon $now): array
@@ -407,7 +407,7 @@ final readonly class ContractCompletionWorkflow
     }
 
     /**
-     * @param list<string> $allowed
+     * @param  list<string>  $allowed
      * @return list<string>
      */
     private function roles(string $actorId, object $contract, string $permission, array $allowed, bool $requiresExecution = false): array

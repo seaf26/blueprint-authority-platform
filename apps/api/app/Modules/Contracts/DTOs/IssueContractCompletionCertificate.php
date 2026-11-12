@@ -5,8 +5,8 @@ namespace App\Modules\Contracts\DTOs;
 final readonly class IssueContractCompletionCertificate implements ContractCompletionCommand
 {
     /**
-     * @param list<string> $outstandingItems
-     * @param list<string> $evidenceFileVersionIds
+     * @param  list<string>  $outstandingItems
+     * @param  list<string>  $evidenceFileVersionIds
      */
     public function __construct(public int $expectedContractRecordVersion, public string $effectiveDate, public array $outstandingItems, public array $evidenceFileVersionIds) {}
 
