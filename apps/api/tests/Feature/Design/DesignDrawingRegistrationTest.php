@@ -546,6 +546,27 @@ final class DesignDrawingRegistrationTest extends TestCase
         $historyById = collect($history)->keyBy('revision_id');
         self::assertSame($secondRevisionId, $historyById[$firstRevisionId]['superseded_by']['revision_id']);
         self::assertSame($firstRevisionId, $historyById[$secondRevisionId]['supersedes_revision_id']);
+
+        $supersessionMutationDenied = false;
+        try {
+            DB::table('design_drawing_revisions')->where('id', $secondRevisionId)->update(['supersedes_revision_id' => null]);
+        } catch (QueryException $exception) {
+            $supersessionMutationDenied = true;
+            self::assertStringContainsString('immutable', strtolower($exception->getMessage()));
+        }
+        self::assertTrue($supersessionMutationDenied, 'The database must reject changes to an attached revision supersession link.');
+        $supersessionDeleteDenied = false;
+        try {
+            DB::table('design_drawing_revisions')->where('id', $secondRevisionId)->delete();
+        } catch (QueryException $exception) {
+            $supersessionDeleteDenied = true;
+            self::assertStringContainsString('immutable', strtolower($exception->getMessage()));
+        }
+        self::assertTrue($supersessionDeleteDenied, 'The database must reject deletion of an attached supersession link.');
+        $this->assertDatabaseHas('design_drawing_revisions', [
+            'id' => $secondRevisionId,
+            'supersedes_revision_id' => $firstRevisionId,
+        ]);
     }
 
     public function test_assigned_consultant_can_upload_a_private_exact_file_version_with_safe_idempotent_retry(): void
