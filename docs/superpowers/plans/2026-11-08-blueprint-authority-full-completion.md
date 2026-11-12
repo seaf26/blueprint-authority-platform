@@ -1,5 +1,9 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — Local preview database and Tender role accounts
+
+Repaired three MySQL migration blockers encountered while preparing the guarded local preview database: removed an ineffective global `RuntimeException` import that Laravel promoted to an error; ordered the financial-envelope index changes so the foreign key remains indexed; and made the Design transmittal SLA migration retry-safe with explicit MySQL-length-safe foreign-key names. Added regression test sources for those migration contracts; they are deferred to the coordinated bulk pass. Applied the pending migrations to the loopback `blueprint_authority_platform_local` database and ran the guarded `LocalTenderModulePreviewSeeder` successfully. The seeder preserves older immutable local addendum-recipient rows whose package-version field predates the new pin instead of trying to rewrite them. Synthetic role accounts and Tender records are now available for local preview. No tests, lint, static analysis, build, or browser walkthrough were run. `tmp/` remains untracked and excluded from delivery; push this coherent checkpoint to `dev`.
+
 ## Coding checkpoint — 2026-11-12 — Separate Owner Tender evaluator preview
 
 Added a distinct synthetic Owner technical-evaluator account with only Tender-scoped prequalification-evaluate and technical-score permissions. Its EN/AR login shortcut opens the technical review workspace; the Owner Procurement preview account remains separate and unchanged. Regression sources now cover the role, seeded identity/grant, and destination. Detailed scope and boundaries are in [spec 306](../../specs/306-local-owner-tender-evaluator-preview/spec.md). Tests and seeders remain deferred to the bulk pass; no task status changed.

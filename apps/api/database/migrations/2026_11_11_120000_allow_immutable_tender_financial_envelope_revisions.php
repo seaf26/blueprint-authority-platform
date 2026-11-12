@@ -9,12 +9,41 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('tender_bid_draft_financial_envelopes', function (Blueprint $table): void {
-            $table->foreignUuid('revision_for_bid_id')->nullable()->after('draft_id')->constrained('tender_sealed_bids')->restrictOnDelete();
-            $table->dropUnique('tender_financial_envelope_once_per_bidder');
-            $table->dropUnique(['draft_id']);
-            $table->index(['draft_id', 'created_at'], 'tender_financial_envelope_draft_history_idx');
-        });
+        if (! Schema::hasColumn('tender_bid_draft_financial_envelopes', 'revision_for_bid_id')) {
+            Schema::table('tender_bid_draft_financial_envelopes', function (Blueprint $table): void {
+                $table->foreignUuid('revision_for_bid_id')->nullable()->after('draft_id')->constrained('tender_sealed_bids')->restrictOnDelete();
+            });
+        }
+
+        if (! $this->hasIndex('tender_financial_envelope_draft_history_idx')) {
+            Schema::table('tender_bid_draft_financial_envelopes', function (Blueprint $table): void {
+                $table->index(['draft_id', 'created_at'], 'tender_financial_envelope_draft_history_idx');
+            });
+        }
+
+        if ($this->hasIndex('tender_financial_envelope_once_per_bidder')) {
+            Schema::table('tender_bid_draft_financial_envelopes', function (Blueprint $table): void {
+                $table->dropUnique('tender_financial_envelope_once_per_bidder');
+            });
+        }
+
+        if ($this->hasIndex('tender_bid_draft_financial_envelopes_draft_id_unique')) {
+            // Keep the FK's draft_id lookup index in place before dropping its unique form.
+            Schema::table('tender_bid_draft_financial_envelopes', function (Blueprint $table): void {
+                $table->dropUnique('tender_bid_draft_financial_envelopes_draft_id_unique');
+            });
+        }
+    }
+
+    private function hasIndex(string $name): bool
+    {
+        foreach (Schema::getIndexes('tender_bid_draft_financial_envelopes') as $index) {
+            if (($index['name'] ?? null) === $name) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function down(): void

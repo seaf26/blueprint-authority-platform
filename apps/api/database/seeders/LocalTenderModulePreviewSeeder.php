@@ -916,6 +916,13 @@ final class LocalTenderModulePreviewSeeder extends Seeder
 
             return;
         }
+        if ($row->id === $id && $row->addendum_id === $addendumId
+            && $row->tender_package_id === self::TENDER && $row->project_id === self::PROJECT
+            && $row->company_id === $companyId && $row->package_business_version === null) {
+            // These legacy local-only recipient rows predate the package-version pin.
+            // Preserve the immutable history; new rows always record the exact version.
+            return;
+        }
         if ($row->id !== $id || $row->addendum_id !== $addendumId || $row->tender_package_id !== self::TENDER
             || $row->project_id !== self::PROJECT || $row->company_id !== $companyId
             || (int) $row->package_business_version !== $packageBusinessVersion) {
