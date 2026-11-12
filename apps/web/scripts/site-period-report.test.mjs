@@ -15,6 +15,7 @@ test("date-only report dates stay on their recorded calendar day in any project 
   assert.equal(formatSiteReportDate(reportDate, "en", "America/Los_Angeles"), expectedEnglish);
   assert.equal(formatSiteReportDate(reportDate, "en", "Pacific/Kiritimati"), expectedEnglish);
   assert.equal(formatSiteReportDate(reportDate, "ar", "America/Los_Angeles"), expectedArabic);
+  assert.equal(formatSiteReportDate("2026-02-31", "en", "America/Los_Angeles"), "2026-02-31");
 });
 
 test("report timestamps continue using the configured project timezone", () => {

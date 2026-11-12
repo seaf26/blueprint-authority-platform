@@ -15,6 +15,10 @@ const textList = (value) =>
 /** @param {string} value @param {"en"|"ar"} locale @param {string} timeZone */
 export function formatSiteReportDate(value, locale, timeZone) {
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  if (dateOnly) {
+    const datePart = new Date(`${value}T00:00:00Z`);
+    if (Number.isNaN(datePart.getTime()) || datePart.toISOString().slice(0, 10) !== value) return value;
+  }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   const options = { dateStyle: "medium", timeZone: dateOnly ? "UTC" : timeZone };
