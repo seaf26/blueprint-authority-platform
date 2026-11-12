@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -69,19 +69,30 @@ export function ProgrammeNotifications({
 }) {
   const router = useRouter();
   const [visibleItems, setVisibleItems] = useState(items);
+  const revokedRef = useRef(false);
   const [pending, setPending] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
-  useEffect(() => setVisibleItems(items), [items]);
+  useEffect(() => {
+    if (!revokedRef.current) setVisibleItems(items);
+  }, [items]);
 
   useEffect(() => {
     if (!available) return;
+    revokedRef.current = false;
     const stream = new EventSource(`/api/projects/${encodeURIComponent(projectId)}/notifications/stream`);
     const onInbox = (event: MessageEvent<string>) => {
+      if (revokedRef.current) return;
       const next = parseInboxEvent(event.data, projectId, contractId);
       if (next !== null) setVisibleItems(next);
     };
-    const onAccessRevoked = () => stream.close();
+    const onAccessRevoked = () => {
+      revokedRef.current = true;
+      setVisibleItems([]);
+      setPending(null);
+      setFailed(false);
+      stream.close();
+    };
     stream.addEventListener("inbox", onInbox as EventListener);
     stream.addEventListener("access-revoked", onAccessRevoked);
     return () => stream.close();

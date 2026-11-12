@@ -32,3 +32,12 @@
   authority. Only a fixed code and Design history anchor are projected.
 - Regression source: `apps/api/tests/Feature/Design/DesignTransmittalTest.php`.
   It remains unexecuted; run the coordinated verification pass separately.
+
+## PL-16 project.read stream revocation follow-up — 2026-11-13
+
+- [Project notification live stream](../314-project-notification-live-stream/spec.md)
+  now maps the exact-project current `project.read` gate through stream opening
+  and each poll, including client clearing of the Design and programme inboxes
+  after `access-revoked` and the authorized-event-then-revocation API regression.
+- OpenAPI list and stream descriptions document this gate without changing
+  response shapes. Keep PL-16 open until its coordinated verification and review.

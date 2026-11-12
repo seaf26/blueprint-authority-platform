@@ -130,6 +130,54 @@ final class ProjectReadRuntimeTest extends TestCase
         self::assertStringNotContainsString('event: inbox', $stream);
     }
 
+    public function test_project_notification_stream_stops_sending_inbox_after_project_read_is_revoked(): void
+    {
+        $user = $this->mappedUser();
+        $this->createProject();
+        $this->createProjectReadGrant();
+        $calls = 0;
+        $actualNotifications = app(ProjectNotifications::class);
+        $notifications = \Mockery::mock(ProjectNotifications::class);
+        $notifications->shouldReceive('list')->times(3)->andReturnUsing(function () use (&$calls, $actualNotifications, $user): array {
+            $calls++;
+            if ($calls === 1) {
+                return $actualNotifications->list($user, self::PROJECT_ID);
+            }
+            if ($calls === 2) {
+                $result = ['status' => 'ready', 'items' => [[
+                    'id' => '65000000-0000-0000-0000-000000000019',
+                    'code' => 'design-concept-approved',
+                    'targetPath' => '/dashboard/projects/'.self::PROJECT_ID.'#design-concept-approvals',
+                    'readAt' => null,
+                    'occurredAt' => '2026-11-13T10:00:00Z',
+                ]]];
+                ScopedAccessGrant::query()->where('id', '80000000-0000-0000-0000-000000000001')
+                    ->update(['status' => 'revoked', 'revoked_at' => now()]);
+
+                return $result;
+            }
+
+            return $actualNotifications->list($user, self::PROJECT_ID);
+        });
+        $request = Request::create('/api/v1/projects/'.self::PROJECT_ID.'/notifications/stream');
+        $request->setUserResolver(static fn (): User => $user);
+
+        $response = app(StreamProjectNotificationsController::class)($request, self::PROJECT_ID, $notifications);
+        self::assertInstanceOf(\Symfony\Component\HttpFoundation\StreamedResponse::class, $response);
+
+        ob_start();
+        $response->sendContent();
+        $stream = (string) ob_get_clean();
+
+        $inboxPosition = strpos($stream, "event: inbox\n");
+        $revokedPosition = strpos($stream, "event: access-revoked\n");
+        self::assertNotFalse($inboxPosition);
+        self::assertNotFalse($revokedPosition);
+        self::assertLessThan($revokedPosition, $inboxPosition);
+        self::assertSame(1, substr_count($stream, "event: inbox\n"));
+        self::assertStringNotContainsString("event: inbox\n", substr($stream, $revokedPosition));
+    }
+
     private function createProject(): Project
     {
         return Project::query()->create([

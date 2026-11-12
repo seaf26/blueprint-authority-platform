@@ -1485,10 +1485,11 @@ paths:
       summary: List current-authority project notifications.
       description: >-
         Returns only notices whose module-owned source resolver confirms the
-        current recipient account, module-specific scoped authority, exact
-        source version, and current relationship. Notice content is a static
-        code and a validated internal target; authored source content, file
-        references, and provider delivery are excluded.
+        current recipient account, current project-scoped project.read
+        authority for the exact requested project, module-specific scoped
+        authority, exact source version, and current relationship. Notice
+        content is a static code and a validated internal target; authored
+        source content, file references, and provider delivery are excluded.
       security: [{ BearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/ProjectId'
@@ -1548,11 +1549,14 @@ paths:
       summary: Stream the current-authority project notification inbox.
       description: >-
         Opens a bounded server-sent event stream that periodically re-resolves
-        each notice against the authenticated recipient, current project grant,
-        and exact source version. The stream ends after a short interval so the
-        client can reconnect. Events contain only the same static codes and
-        validated internal targets as the JSON inbox; no authored content or
-        provider delivery is included.
+        each notice against the authenticated recipient, current project-scoped
+        project.read authority for the exact requested project, module-specific
+        authority, and exact source version. The same current project.read check
+        is performed before the stream opens and on every poll. The stream ends
+        after a short interval so the client can reconnect. Events contain only
+        the same static codes and validated internal targets as the JSON inbox;
+        loss of project.read emits access-revoked and ends the stream. No
+        authored content or provider delivery is included.
       security: [{ BearerAuth: [] }]
       parameters:
         - $ref: '#/components/parameters/ProjectId'

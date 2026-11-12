@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -100,19 +100,30 @@ export function ProjectNotificationsPanel({
 }) {
   const router = useRouter();
   const [items, setItems] = useState(() => allowedCodes === undefined ? initialItems : initialItems.filter((item) => allowedCodes.includes(item.code)));
+  const revokedRef = useRef(false);
   const [pending, setPending] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
-  useEffect(() => setItems(allowedCodes === undefined ? initialItems : initialItems.filter((item) => allowedCodes.includes(item.code))), [allowedCodes, initialItems]);
+  useEffect(() => {
+    if (!revokedRef.current) setItems(allowedCodes === undefined ? initialItems : initialItems.filter((item) => allowedCodes.includes(item.code)));
+  }, [allowedCodes, initialItems]);
 
   useEffect(() => {
     if (status !== "ready") return;
+    revokedRef.current = false;
     const stream = new EventSource(`/api/projects/${encodeURIComponent(projectId)}/notifications/stream`);
     const onInbox = (event: MessageEvent<string>) => {
+      if (revokedRef.current) return;
       const next = parseInboxEvent(event.data, projectId, allowedCodes);
       if (next !== null) setItems(next);
     };
-    const onAccessRevoked = () => stream.close();
+    const onAccessRevoked = () => {
+      revokedRef.current = true;
+      setItems([]);
+      setPending(null);
+      setFailed(false);
+      stream.close();
+    };
     stream.addEventListener("inbox", onInbox as EventListener);
     stream.addEventListener("access-revoked", onAccessRevoked);
     return () => stream.close();

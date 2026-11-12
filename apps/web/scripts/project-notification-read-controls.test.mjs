@@ -81,6 +81,8 @@ test("project notification live stream is bounded, private, current-session, and
   assert.match(bffSource, /Accept: "text\/event-stream"/);
   assert.match(panelSource, /new EventSource\(`/);
   assert.match(panelSource, /stream\.close\(\)/);
+  assert.match(panelSource, /if \(revokedRef\.current\) return;/);
+  assert.match(panelSource, /const onAccessRevoked = \(\) => \{[\s\S]*?revokedRef\.current = true;[\s\S]*?setItems\(\[\]\);[\s\S]*?setPending\(null\);[\s\S]*?stream\.close\(\);/);
   assert.match(panelSource, /payload\?\.projectId !== projectId/);
   assert.match(panelSource, /expectedTarget/);
   assert.match(panelSource, /programmeApprovedNotice/);
@@ -102,6 +104,8 @@ test("project notification live stream is bounded, private, current-session, and
   assert.match(panelSource, /payments#ipc-claim-/);
   assert.match(programmePanelSource, /new EventSource\(`/);
   assert.match(programmePanelSource, /parseInboxEvent\(event\.data, projectId, contractId\)/);
+  assert.match(programmePanelSource, /if \(revokedRef\.current\) return;/);
+  assert.match(programmePanelSource, /const onAccessRevoked = \(\) => \{[\s\S]*?revokedRef\.current = true;[\s\S]*?setVisibleItems\(\[\]\);[\s\S]*?setPending\(null\);[\s\S]*?stream\.close\(\);/);
   assert.match(programmePanelSource, /targetPattern/);
   assert.match(localeSource, /programmeApprovedNotice: "Your Contract programme version was approved\."/);
   assert.match(localeSource, /programmeApprovedNotice: "تم اعتماد نسخة برنامج التنفيذ الخاصة بعقدك\."/);
