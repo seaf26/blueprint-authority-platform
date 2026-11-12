@@ -284,18 +284,18 @@ final readonly class ContractProgrammeWorkflow
         $occurredAt = $eventTime->toISOString();
         $activities = [];
         foreach ($baselineActivities as $activity) {
-            if (is_array($activity) && is_string($activity['activity_id'] ?? null)) {
+            if (is_string($activity['activity_id'] ?? null)) {
                 $activities[$activity['activity_id']] = $activity;
             }
         }
 
         foreach ($actuals as $actual) {
-            if (! is_array($actual) || ! is_string($actual['activity_id'] ?? null) || ! is_string($actual['actual_end'] ?? null)) {
+            if (! is_string($actual['activity_id'] ?? null) || ! is_string($actual['actual_end'] ?? null)) {
                 continue;
             }
             $baseline = $activities[$actual['activity_id']] ?? null;
-            $milestoneRef = is_array($baseline) ? ($baseline['milestone_ref'] ?? null) : null;
-            $plannedEnd = is_array($baseline) ? ($baseline['planned_end'] ?? null) : null;
+            $milestoneRef = $baseline['milestone_ref'] ?? null;
+            $plannedEnd = $baseline['planned_end'] ?? null;
             if (! is_string($milestoneRef) || trim($milestoneRef) === '' || mb_strlen($milestoneRef) > 200
                 || ! $this->isDateOnly($plannedEnd) || ! $this->isDateOnly($actual['actual_end']) || $actual['actual_end'] <= $plannedEnd) {
                 continue;
@@ -363,7 +363,7 @@ final readonly class ContractProgrammeWorkflow
     {
         $baselineById = [];
         foreach ($baselineActivities as $activity) {
-            if (is_array($activity) && is_string($activity['activity_id'] ?? null)) {
+            if (is_string($activity['activity_id'] ?? null)) {
                 $baselineById[$activity['activity_id']] = $activity;
             }
         }
@@ -374,7 +374,7 @@ final readonly class ContractProgrammeWorkflow
                 continue;
             }
             $baseline = $baselineById[$actual['activity_id']] ?? null;
-            if (! is_array($baseline)) {
+            if ($baseline === null) {
                 continue;
             }
             $plannedStart = $baseline['planned_start'] ?? null;

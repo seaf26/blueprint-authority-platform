@@ -33,30 +33,44 @@ final readonly class ContractCompletionWorkflow
         $isEffective = $latest !== null && $approval !== null && $configuration?->defects_liability_duration_days !== null;
         $endDate = $isEffective ? Carbon::parse($latest->effective_date)->addDays((int) $configuration->defects_liability_duration_days)->toDateString() : null;
         $history = $this->repository->defectHistory($contractId);
-        $corrections = collect($history['corrections'])->groupBy('defect_id');
-        $decisions = collect($history['decisions'])->groupBy('defect_id');
-        $defects = collect($history['defects'])->map(static fn (array $row): object => (object) $row)->map(static fn (object $defect): array => [
-            'defect_id' => $defect->id,
-            'contract_id' => $defect->contract_id,
-            'certificate_id' => $defect->certificate_id,
-            'certificate_version' => (int) $defect->certificate_version,
-            'description' => $defect->description,
-            'responsible_party_reference' => $defect->responsible_party_reference,
-            'evidence_file_version_ids' => json_decode($defect->evidence_file_version_ids, true, 512, JSON_THROW_ON_ERROR),
-            'reported_by_customer_account_id' => $defect->reported_by_customer_account_id,
-            'reported_at' => Carbon::parse($defect->reported_at)->toISOString(),
-            'status' => $defect->status,
-            'corrections' => ($corrections->get($defect->id, collect()))->map(static fn (object $item): array => [
-                'correction_id' => $item->id, 'correction' => $item->correction,
-                'evidence_file_version_ids' => json_decode($item->evidence_file_version_ids, true, 512, JSON_THROW_ON_ERROR),
-                'actor_customer_account_id' => $item->actor_customer_account_id, 'recorded_at' => Carbon::parse($item->recorded_at)->toISOString(),
-            ])->values()->all(),
-            'closure_decisions' => ($decisions->get($defect->id, collect()))->map(static fn (object $item): array => [
-                'decision_id' => $item->id, 'decision' => $item->decision, 'reason' => $item->reason,
-                'actor_customer_account_id' => $item->actor_customer_account_id, 'role_reference' => $item->role_reference,
-                'decided_at' => Carbon::parse($item->decided_at)->toISOString(),
-            ])->values()->all(),
-        ])->values()->all();
+        $correctionsByDefect = [];
+        foreach ($history['corrections'] as $correction) {
+            $correctionsByDefect[$correction['defect_id']][] = [
+                'correction_id' => $correction['id'],
+                'correction' => $correction['correction'],
+                'evidence_file_version_ids' => json_decode($correction['evidence_file_version_ids'], true, 512, JSON_THROW_ON_ERROR),
+                'actor_customer_account_id' => $correction['actor_customer_account_id'],
+                'recorded_at' => Carbon::parse($correction['recorded_at'])->toISOString(),
+            ];
+        }
+        $decisionsByDefect = [];
+        foreach ($history['decisions'] as $decision) {
+            $decisionsByDefect[$decision['defect_id']][] = [
+                'decision_id' => $decision['id'],
+                'decision' => $decision['decision'],
+                'reason' => $decision['reason'],
+                'actor_customer_account_id' => $decision['actor_customer_account_id'],
+                'role_reference' => $decision['role_reference'],
+                'decided_at' => Carbon::parse($decision['decided_at'])->toISOString(),
+            ];
+        }
+        $defects = [];
+        foreach ($history['defects'] as $defect) {
+            $defects[] = [
+                'defect_id' => $defect['id'],
+                'contract_id' => $defect['contract_id'],
+                'certificate_id' => $defect['certificate_id'],
+                'certificate_version' => (int) $defect['certificate_version'],
+                'description' => $defect['description'],
+                'responsible_party_reference' => $defect['responsible_party_reference'],
+                'evidence_file_version_ids' => json_decode($defect['evidence_file_version_ids'], true, 512, JSON_THROW_ON_ERROR),
+                'reported_by_customer_account_id' => $defect['reported_by_customer_account_id'],
+                'reported_at' => Carbon::parse($defect['reported_at'])->toISOString(),
+                'status' => $defect['status'],
+                'corrections' => $correctionsByDefect[$defect['id']] ?? [],
+                'closure_decisions' => $decisionsByDefect[$defect['id']] ?? [],
+            ];
+        }
 
         return ['status' => 'ok', 'data' => [
             'project_id' => $contract->project_id,
