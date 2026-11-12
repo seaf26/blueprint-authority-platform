@@ -27,11 +27,17 @@ test("Design notification read actions wait for confirmed results and include En
   assert.match(bffSource, /design-concept-approved/);
   assert.match(bffSource, /design-concept-returned-for-revision/);
   assert.match(bffSource, /design-comment-assigned/);
+  assert.match(bffSource, /design-comment-ready-for-review/);
+  assert.match(bffSource, /design-comment-returned/);
   assert.match(localeSource, /markAllNotificationsRead: "Mark all read"/);
   assert.match(localeSource, /markAllNotificationsRead: "تعليم الكل كمقروء"/);
   assert.match(localeSource, /conceptReturnedNotice: "Your Architectural concept was returned for revision\."/);
   assert.match(localeSource, /conceptReturnedNotice: "أُعيد المفهوم المعماري الذي قدمته للمراجعة والتعديل\."/);
   assert.match(localeSource, /commentAssignedNotice: "A Design comment was assigned to you\."/);
   assert.match(localeSource, /commentAssignedNotice: "تم إسناد تعليق تصميم إليك\."/);
+  assert.match(localeSource, /commentReadyForReviewNotice: "A Consultant correction is ready for your review\."/);
+  assert.match(localeSource, /commentReadyForReviewNotice: "تصحيح الاستشاري جاهز لمراجعتك\."/);
+  assert.match(localeSource, /commentReturnedNotice: "The comment was returned to you for further response\."/);
+  assert.match(localeSource, /commentReturnedNotice: "أُعيد التعليق إليك لاستكمال الرد\."/);
   assert.match(localeSource, /notificationReadFailed:/);
 });

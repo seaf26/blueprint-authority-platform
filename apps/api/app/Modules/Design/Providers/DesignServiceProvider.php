@@ -36,6 +36,7 @@ use App\Modules\Design\Services\EloquentDesignAppointmentLookup;
 use App\Modules\Design\Services\DesignTransmittalReviewerNoticeResolver;
 use App\Modules\Design\Services\DesignConceptDecisionNoticeResolver;
 use App\Modules\Design\Services\DesignCommentAssignmentNoticeResolver;
+use App\Modules\Design\Services\DesignCommentReviewActionNoticeResolver;
 use App\Modules\IdentityAccess\Appointments\DesignAppointmentLookup;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use Illuminate\Support\ServiceProvider;
@@ -47,6 +48,7 @@ final class DesignServiceProvider extends ServiceProvider
         $this->app->tag(DesignTransmittalReviewerNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->tag(DesignConceptDecisionNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->tag(DesignCommentAssignmentNoticeResolver::class, ProjectNotificationSourceResolver::class);
+        $this->app->tag(DesignCommentReviewActionNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->bind(DesignAppointmentRepository::class, EloquentDesignAppointmentRepository::class);
         $this->app->bind(ApprovedDesignRevisionReader::class, EloquentApprovedDesignRevisionReader::class);
         $this->app->bind(DesignTransmittalRepository::class, EloquentDesignTransmittalRepository::class);

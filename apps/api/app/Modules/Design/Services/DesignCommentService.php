@@ -563,6 +563,7 @@ final readonly class DesignCommentService
                             return ['status' => 'inaccessible', 'comment' => null];
                         }
                         $record = $this->toResult($updated);
+                        $eventId = (string) Str::uuid();
                         $record = $this->comments->recordTransition([
                             'record' => $updated,
                             'result' => $record,
@@ -585,9 +586,18 @@ final readonly class DesignCommentService
                             'notification_action' => 'design.verify-comment',
                             'notification_recipient_id' => $current['assigned_reviewer_customer_account_id'],
                             'notification_company_id' => $project->ownerCompanyId,
+                            'source_event_id' => $eventId,
                             'command_id' => $input['command_id'],
                             'fingerprint' => $fingerprint,
                         ]);
+                        $this->projectNotifications->recordIfCurrent(
+                            $eventId,
+                            $projectId,
+                            $current['assigned_reviewer_customer_account_id'],
+                            DesignCommentReviewActionNoticeResolver::SOURCE_TYPE,
+                            $commentId,
+                            (int) $updated['business_revision'],
+                        );
 
                         return ['status' => 'resolved', 'comment' => $record];
                     });
@@ -763,6 +773,7 @@ final readonly class DesignCommentService
                         }
                         $record = $this->toResult($updated);
                         $ownerNotificationAccount = $toState === 'disputed' ? $engineer : null;
+                        $eventId = $ownerNotificationAccount === null ? null : (string) Str::uuid();
                         $record = $this->comments->recordTransition([
                             'record' => $updated,
                             'result' => $record,
@@ -786,9 +797,20 @@ final readonly class DesignCommentService
                             'notification_action' => $ownerNotificationAccount === null ? null : 'design.respond-comment',
                             'notification_recipient_id' => $ownerNotificationAccount?->id,
                             'notification_company_id' => $ownerNotificationAccount?->company_id,
+                            'source_event_id' => $eventId,
                             'command_id' => $input['command_id'],
                             'fingerprint' => $fingerprint,
                         ]);
+                        if ($eventId !== null && $ownerNotificationAccount !== null) {
+                            $this->projectNotifications->recordIfCurrent(
+                                $eventId,
+                                $projectId,
+                                $ownerNotificationAccount->id,
+                                DesignCommentReviewActionNoticeResolver::SOURCE_TYPE,
+                                $commentId,
+                                (int) $updated['business_revision'],
+                            );
+                        }
 
                         return ['status' => $toState, 'comment' => $record];
                     });

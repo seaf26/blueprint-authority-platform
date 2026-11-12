@@ -292,3 +292,10 @@ contains a fixed code and same-project comment detail target only; it excludes
 the comment text and drawing evidence. The Design inbox renders the notice in
 English and Arabic. API/Web regression sources are deferred to the coordinated
 bulk pass.
+
+The same source-bound inbox now covers a Consultant correction resolved for
+Owner review and an Owner dispute returned to the assigned Consultant Engineer.
+Each notice carries the exact transition event ID and business revision.
+Current comment state, assigned party, Design appointment, discipline and
+corresponding close/dispute/respond permission are rechecked on list/open; newer
+transitions suppress older action notices. Regression sources are deferred.

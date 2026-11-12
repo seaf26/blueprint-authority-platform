@@ -2905,6 +2905,10 @@ final class DesignTransmittalTest extends TestCase
         ])->assertCreated()
             ->assertJsonPath('data.comment.state', 'resolved')
             ->assertJsonPath('data.comment.recordVersion', 3);
+        Passport::actingAs($this->ownerReviewer);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()
+            ->assertJsonFragment(['code' => 'design-comment-ready-for-review']);
+        Passport::actingAs($engineer);
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/close', [
             'commandId' => 'a5000000-0000-0000-0000-000000000055',
             'commandType' => 'design.comment.close',
@@ -2986,6 +2990,8 @@ final class DesignTransmittalTest extends TestCase
                 && ($event['payload']['recipientAccountId'] ?? null) === $engineerAccountId);
         self::assertNotNull($disputeNotice);
         Passport::actingAs($engineer);
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()
+            ->assertJsonFragment(['code' => 'design-comment-returned']);
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/respond', [
             'commandId' => 'a5000000-0000-0000-0000-000000000057',
             'commandType' => 'design.comment.respond',

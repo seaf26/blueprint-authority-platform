@@ -1,22 +1,22 @@
-# Design comment assignment notices
+# Design comment lifecycle notices
 
 ## Task brief
 
-- **Task:** PL-16 / D-02 continuation — surface newly raised drawing comments to their assigned Consultant Design Engineer.
+- **Task:** PL-16 / D-02 continuation — surface comment assignment, return, and Consultant correction review actions to the current responsible party.
 - **Base:** `05971cc` on `dev`.
-- **Source:** exact `design.comment.raise` transition and comment record.
-- **Audience:** the assigned active engineer with current project appointment, discipline access, and `design.comment.respond` permission.
+- **Source:** exact `design.comment.raise`, `design.comment.resolve`, or `design.comment.dispute` transition and comment record.
+- **Audience:** the exact active Owner Reviewer or Consultant Engineer assigned to the current comment action, with the matching project appointment, discipline scope, and action permission.
 - **Data:** synthetic project and accounts from `DesignTransmittalTest`; no credentials or external effects.
 - **Verification:** add regression sources during implementation; defer execution and full contract/UI checks to the coordinated bulk pass.
 
 ## Acceptance
 
-1. Raising a comment writes a persistent project notification in the same transaction as its initial history, audit, and transition outbox event.
-2. The notification is tied to the exact transition event, comment ID, and initial business revision.
-3. List/open re-resolve the exact project comment, current open state, current assigned engineer, active account, Design appointment, discipline, and action permission. Stale or inaccessible notices are suppressed.
-4. The projection contains only a fixed notice code and a same-project comment detail path; no comment text, drawing file, or evidence bytes are included.
-5. The project Design panel renders localized English and Arabic copy and opens the scoped comment record.
+1. Raising a comment writes a persistent assignment notice in the same transaction as its initial history, audit, and transition outbox event.
+2. A Consultant resolving a corrected comment notifies the assigned Owner Reviewer; an Owner dispute notifies the assigned Consultant Engineer. Each notice shares the exact transition event and current business revision.
+3. List/open re-resolve the exact project comment, current state, assigned recipient, active account, Design appointment, discipline, and role permission. A newer response or decision invalidates older notices.
+4. The projection contains only a fixed notice code and a same-project comment detail path; no comment text, explanation, drawing file, or evidence bytes are included.
+5. The project Design panel renders localized English and Arabic copy for assignment, ready-for-review, and returned states and opens the scoped comment record.
 
 ## Limits
 
-No email, reassignment command, automatic comment response, or new authority is introduced. Subsequent review-cycle notices remain a separate continuation.
+No email, reassignment command, automatic comment response, or new authority is introduced.

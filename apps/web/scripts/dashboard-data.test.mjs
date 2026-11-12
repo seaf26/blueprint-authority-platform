@@ -3890,6 +3890,26 @@ test("project notification projection accepts only fixed Design codes and safe s
     status: "ready",
     items: [{ id: notificationId, code: "design-comment-assigned", targetPath: `/dashboard/projects/${projectId}/design/comments/${commentId}`, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
   });
+  const commentResolutionNoticeId = "00000000-0000-0000-0000-000000000005";
+  const commentReturnNoticeId = "00000000-0000-0000-0000-000000000006";
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: {
+        projectId,
+        items: [
+          { id: commentResolutionNoticeId, code: "design-comment-ready-for-review", targetPath: `/dashboard/projects/${projectId}/design/comments/${commentId}`, readAt: null, occurredAt: "2026-11-12T10:01:00Z" },
+          { id: commentReturnNoticeId, code: "design-comment-returned", targetPath: `/dashboard/projects/${projectId}/design/comments/${commentId}`, readAt: null, occurredAt: "2026-11-12T10:02:00Z" },
+        ],
+      },
+    }),
+  }, projectId), {
+    status: "ready",
+    items: [
+      { id: commentResolutionNoticeId, code: "design-comment-ready-for-review", targetPath: `/dashboard/projects/${projectId}/design/comments/${commentId}`, readAt: null, occurredAt: "2026-11-12T10:01:00Z" },
+      { id: commentReturnNoticeId, code: "design-comment-returned", targetPath: `/dashboard/projects/${projectId}/design/comments/${commentId}`, readAt: null, occurredAt: "2026-11-12T10:02:00Z" },
+    ],
+  });
   assert.deepEqual(await loadProjectNotifications("opaque-session", {
     ...base,
     requestNotifications: async () => projectsResponse(200, {

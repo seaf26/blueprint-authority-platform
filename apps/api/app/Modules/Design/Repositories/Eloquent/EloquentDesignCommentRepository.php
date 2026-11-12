@@ -232,7 +232,9 @@ final readonly class EloquentDesignCommentRepository implements DesignCommentRep
     {
         $now = now();
         $record = $facts['record'];
-        $eventId = (string) Str::uuid();
+        $eventId = isset($facts['source_event_id']) && is_string($facts['source_event_id'])
+            ? $facts['source_event_id']
+            : (string) Str::uuid();
         $result = [
             'recordType' => 'design.comment',
             'recordId' => $record['id'],

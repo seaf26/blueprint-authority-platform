@@ -1,8 +1,8 @@
-# Implementation plan — Design comment assignment notices
+# Implementation plan — Design comment lifecycle notices
 
-1. Reuse the project notification resolver contract with a Design-owned exact comment resolver.
-2. Carry the initial transition event ID into the project notice written by the comment raise transaction.
-3. Restrict visibility to the assigned active Consultant Engineer while the comment remains open and current Design authority applies.
-4. Add the fixed code, exact same-project comment target, bilingual panel copy, OpenAPI, and strict Web projection allowlist.
-5. Add deferred API and Web regression sources for exact event binding and safe same-project target parsing.
+1. Reuse the project notification resolver contract with Design-owned exact comment resolvers.
+2. Carry transition event IDs into notices for comment raise, Consultant resolution, and Owner dispute.
+3. Restrict each notice to the exact currently assigned recipient while comment state and current Design authority allow that party to act.
+4. Add fixed codes, exact same-project comment targets, bilingual panel copy, OpenAPI, and strict Web projection allowlists.
+5. Add deferred API and Web regression sources for lifecycle event binding, stale-state suppression, and safe target parsing.
 6. Defer tests, lint, typecheck, OpenAPI validation, build, and browser walkthrough to the coordinated bulk pass.
