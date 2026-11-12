@@ -1,5 +1,13 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Active development workflow — 2026-11-12
+
+This section supersedes earlier feature-branch and end-of-batch push instructions in this plan. `dev` is the shared local and GitHub development/testing branch. Implement on local `dev`, commit each coherent reviewed coding checkpoint, and push it to `github/dev` so the owner can test the accumulated work there. Do not wait for the final bulk verification to publish ordinary development checkpoints. GitHub Actions may run on push; report their actual result and distinguish a workflow that never started from one that executed and failed.
+
+Keep `main` as the stable baseline while development and owner testing happen on `dev`. Do not merge `dev` into `main`, deploy, or activate live providers as part of this workflow. Preserve pre-existing user changes and `tmp/`; stage only the files belonging to the checkpoint being committed. If a change is not yet safe or coherent to commit, say why and keep it explicitly listed as local work rather than implying `dev` contains it. Continue adding regression coverage during coding; the coordinated full test/build/browser pass remains a separate later milestone.
+
+The original planning baseline below records the state and decisions at the time it was written. Its historic branch references and checkpoints are not current operating instructions; use this active workflow and newer dated checkpoints for the current branch state.
+
 ## Coding checkpoint — 2026-11-12 — P-04 NCR Pending-event version key
 
 Aligned the Pending-event unique index with the full service identity by adding `ncr_business_version`; the previous index could reject a new NCR revision as a duplicate. Added a deferred regression for separate event IDs across NCR versions and a guarded down migration that refuses to collapse distinct revisions. No tests or migrations were run. The event remains non-financial and unavailable without exact signed rule/cap inputs; source-registration and runtime-invocation gates remain open.
@@ -203,9 +211,9 @@ The standing authorization approves process and development work; it does not ap
 ## Baseline
 
 - Tracker snapshot on 2026-11-08: 75 tasks — 1 Done, 20 In progress, 13 Review, 40 Unverified, 1 Blocked.
-- Checkout: `feature/blueprint-completion`, at `5470a1ddabdfa7f816a6e1d375bc1f9bcc1df6c3`; local `main` and `github/main` point to the same commit. The worktree is intentionally dirty; preserve all current work.
+- Original planning baseline (2026-11-08): checkout was `feature/blueprint-completion` at `5470a1ddabdfa7f816a6e1d375bc1f9bcc1df6c3`; local `main` and `github/main` matched. This is historical, not the current checkout.
 - Existing worktree currently contains 339 tracked-status paths and 399 untracked paths (737 paths total). Treat these as user work: preserve, inspect, map to task IDs, and do not reset, stash, delete, or broadly reformat.
-- Target delivery branch: `feature/blueprint-completion`. Create it from the current checkout while carrying its existing dirty changes. Push this feature branch only after the complete code batch passes the fresh review and bulk verification. Do not push/merge `main` or deploy.
+- Current target delivery branch: `dev`. The branch exists locally and on GitHub. Push coherent checkpoints as implementation proceeds; reserve any merge to `main` for a separate explicit release decision.
 - **Continuation state (2026-11-09):** branch remains `feature/blueprint-completion` at `5470a1ddabdfa7f816a6e1d375bc1f9bcc1df6c3`; configured remotes are `github` (GitHub URL above) and `origin` (local backup checkout). Current porcelain inventory is 413 tracked/staged-status paths and 465 untracked paths (878 total). The tree remains intentionally dirty; no cleanup, reset, commit, or push was performed in this continuation.
 - **Continuation state (2026-11-10):** branch is still `feature/blueprint-completion` at `5470a1d`; the current porcelain inventory is 1007 paths. Preserve the entire dirty checkout, including `tmp/`; no cleanup, reset, stash, commit, or push was performed in this continuation.
 
@@ -306,12 +314,12 @@ The standing authorization approves process and development work; it does not ap
 
 ### Wave 0: Preserve and reconcile active work
 
-**Owns:** current checkout, `feature/blueprint-completion`, this plan, task-to-diff reconciliation notes.
+**Owns:** current checkout, `dev`, this plan, task-to-diff reconciliation notes.
 
-- [ ] Record current branch, HEAD, remotes, staged/unstaged/untracked inventory, and confirm the target branch name is unused locally and remotely.
-- [ ] Create `feature/blueprint-completion` from the current checkout without cleaning or replacing the working tree.
+- [x] Create and push `dev`; current local `dev` and `github/dev` were confirmed at `90566594d49accd524cf0520cbc0b4ea7ff51095` on 2026-11-12. `main` remains at `5470a1ddabdfa7f816a6e1d375bc1f9bcc1df6c3`.
+- [ ] Keep recording coherent coding checkpoints on `dev` and pushing them promptly; preserve `tmp/` and all unrelated user work.
 - [ ] Map every existing changed path and existing local spec to the affected Notion Task IDs. Identify complete, partial, duplicate, unrelated, and gated work before coding.
-- [ ] Preserve unrelated edits and `tmp/`; commit only reviewed, task-related files after bulk verification.
+- [ ] Preserve unrelated edits and `tmp/`; commit only reviewed, task-related files in each checkpoint.
 - [ ] Keep `PL-00` Done. Do not mark implementation tasks Done before their full acceptance evidence and independent review pass.
 
 ### Wave 1: Shared platform and access
