@@ -7302,13 +7302,20 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $this->postJson('/api/v1/site/daily-reports', $this->dailyReportPayload($originalId), ['Idempotency-Key' => 'daily-report-original-01'])->assertCreated();
         $revisionId = '81000000-0000-0000-0000-000000000095';
 
-        $this->postJson('/api/v1/site/daily-reports/'.$originalId.'/commands:revise', [
+        $originalReport = $this->dailyReportPayload($originalId);
+        $correctionPayload = [
             ...$this->dailyReportPayload($revisionId),
             'correctionReason' => 'Corrected labour count after signed timesheet review.',
-        ], ['Idempotency-Key' => 'daily-report-revise-01'])
+        ];
+        $correctionHeaders = ['Idempotency-Key' => 'daily-report-revise-01'];
+        $correctionResponse = $this->postJson('/api/v1/site/daily-reports/'.$originalId.'/commands:revise', $correctionPayload, $correctionHeaders)
             ->assertCreated()
             ->assertJsonPath('data.record_ref.recordId', $revisionId)
             ->assertJsonPath('data.record_ref.businessVersion', 2);
+        $correctionReplay = $this->postJson('/api/v1/site/daily-reports/'.$originalId.'/commands:revise', $correctionPayload, $correctionHeaders)
+            ->assertOk()
+            ->assertJsonPath('data.outcome', 'historical-result');
+        self::assertSame($correctionResponse->json('data.record_ref'), $correctionReplay->json('data.record_ref'));
 
         $revision = DB::table('site_daily_reports')->where('id', $revisionId)->first();
         self::assertNotNull($revision);
@@ -7317,6 +7324,22 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame('issued', $revision->state);
         self::assertSame('Corrected labour count after signed timesheet review.', $revision->correction_reason);
         self::assertSame(2, (int) $revision->business_version);
+        ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000007')->update([
+            'permission_ids' => ['site.ir.submit', 'site.drawing.submit', 'site.daily-report.submit', 'site.daily-report.revise', 'site.daily-report.read'],
+        ]);
+        $this->getJson('/api/v1/site/daily-reports/'.$originalId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertOk()
+            ->assertJsonPath('data.ref.recordId', $originalId)
+            ->assertJsonPath('data.ref.businessVersion', 1)
+            ->assertJsonPath('data.correctsReportId', null)
+            ->assertJsonPath('data.content.completedActivities', $originalReport['completedActivities']);
+        $this->getJson('/api/v1/site/daily-reports/'.$revisionId.'?projectId='.self::PROJECT_ID.'&contractId='.self::CONTRACT_ID)
+            ->assertOk()
+            ->assertJsonPath('data.ref.recordId', $revisionId)
+            ->assertJsonPath('data.ref.businessVersion', 2)
+            ->assertJsonPath('data.correctsReportId', $originalId)
+            ->assertJsonPath('data.rootReportId', $originalId)
+            ->assertJsonPath('data.correctionReason', 'Corrected labour count after signed timesheet review.');
         $this->expectException(QueryException::class);
         DB::table('site_daily_reports')->where('id', $originalId)->update(['report_date' => '2026-10-28']);
     }

@@ -396,13 +396,16 @@ final class MeetingMinutesWorkflowTest extends TestCase
         self::assertSame(0, DB::table('site_meeting_action_completions')->where('action_id', $actionId)->count());
 
         Passport::actingAs($this->contractorUser);
-        $this->postJson('/api/v1/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/commands:complete', $payload, ['Idempotency-Key' => $commandId])
+        $completionResponse = $this->postJson('/api/v1/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/commands:complete', $payload, ['Idempotency-Key' => $commandId])
             ->assertCreated()
             ->assertJsonPath('data.state', 'completed')
             ->assertJsonPath('data.completionEvidenceFileVersionIds.0', $fileVersionId);
-        $this->postJson('/api/v1/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/commands:complete', $payload, ['Idempotency-Key' => $commandId])
+        $completionReplay = $this->postJson('/api/v1/site/meeting-minutes/'.$minutesId.'/actions/'.$actionId.'/commands:complete', $payload, ['Idempotency-Key' => $commandId])
             ->assertOk()
             ->assertJsonPath('data.outcome', 'historical-result');
+        self::assertSame($completionResponse->json('data.ref'), $completionReplay->json('data.ref'));
+        self::assertSame($completionResponse->json('data.completionEvidenceFileVersionIds'), $completionReplay->json('data.completionEvidenceFileVersionIds'));
+        self::assertSame($completionResponse->json('data.completedAt'), $completionReplay->json('data.completedAt'));
         $assignedInboxAfterCompletion = $notifications->list($this->contractorUser, self::CONTRACT);
         self::assertSame('ready', $assignedInboxAfterCompletion['status']);
         self::assertCount(0, array_filter($assignedInboxAfterCompletion['items'], static fn (array $item): bool => $item['category'] === 'assigned'));
