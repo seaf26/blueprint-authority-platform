@@ -3,6 +3,8 @@
 namespace App\Modules\Payments\Providers;
 
 use App\Modules\Payments\Services\PaymentIpcQuantityDecisionNoticeResolver;
+use App\Modules\Payments\Services\PaymentIpcRecertificationNoticeResolver;
+use App\Modules\Payments\Services\PaymentIpcReturnedToQsNoticeResolver;
 use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimDraftRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
@@ -25,6 +27,8 @@ final class PaymentsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag(PaymentIpcQuantityDecisionNoticeResolver::class, ProjectNotificationSourceResolver::class);
+        $this->app->tag(PaymentIpcRecertificationNoticeResolver::class, ProjectNotificationSourceResolver::class);
+        $this->app->tag(PaymentIpcReturnedToQsNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->bind(IpcClaimRepository::class, EloquentIpcClaimRepository::class);
         $this->app->bind(IpcClaimDraftRepository::class, EloquentIpcClaimDraftRepository::class);
         $this->app->bind(IpcInstallmentLedgerRepository::class, EloquentIpcInstallmentLedgerRepository::class);

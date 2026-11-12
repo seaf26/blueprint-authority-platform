@@ -318,13 +318,16 @@ provider delivery; the notice does not authorize team commencement.
 
 ### PL-16 Payment IPC quantity decision — 2026-11-12
 
-The QS certification transaction records an in-app project notification to the
-exact claim submitter using the immutable decision ID/version and the same
-workflow transition event ID. Its resolver rechecks the decision/claim/project/
-Contract binding, the currently awarded Contractor company, active recipient
-account, and current `contract.read` scope. The target is the exact Contractor
-payment claim-history card; the notice contains no quantity, amount, payment
-status, reduction reason, or file metadata. Revoked or stale sources disappear
-from the inbox. Email and payment effects remain disabled. See
+The QS decision and RE certification transactions record in-app project
+notifications to the exact claim submitter using immutable source IDs/versions
+and the same workflow transition event IDs. The RE return transaction notifies
+only the QS account that recorded the exact source decision, after rechecking
+its current execution appointment and `payments.ipc.qs-certify` scope. The
+Contractor resolvers recheck the decision/claim/project/Contract binding, the
+currently awarded Contractor company, active recipient account, and current
+`contract.read` scope. Targets are the exact payment claim-history card; notices
+contain no quantity, amount, payment status, return comments, reduction reason,
+or file metadata. Revoked or stale sources disappear from the inbox. Email and
+payment effects remain disabled. See
 [`spec 316`](../../specs/316-payment-quantity-decision-notifications/spec.md)
 for deferred verification.

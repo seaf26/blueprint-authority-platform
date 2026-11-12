@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-type Notice = { id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed"; targetPath: string; readAt: string | null; occurredAt: string };
+type Notice = { id: string; code: "design-transmittal-review-assigned" | "design-concept-approved" | "design-concept-returned-for-revision" | "design-comment-assigned" | "design-comment-ready-for-review" | "design-comment-returned" | "contract-programme-approved" | "contract-programme-returned" | "payment-ipc-quantity-reviewed" | "payment-ipc-re-certified" | "payment-ipc-returned-to-qs"; targetPath: string; readAt: string | null; occurredAt: string };
 type Copy = {
   notificationsTitle: string;
   notificationsDescription: string;
@@ -20,6 +20,8 @@ type Copy = {
   programmeApprovedNotice: string;
   programmeReturnedNotice: string;
   paymentQuantityReviewedNotice: string;
+  paymentRecertifiedNotice: string;
+  paymentReturnedToQsNotice: string;
   noNotifications: string;
   notificationsUnavailable: string;
   markNotificationRead: string;
@@ -48,7 +50,7 @@ function parseInboxEvent(raw: string, projectId: string): Notice[] | null {
             ? new RegExp(`^/dashboard/projects/${projectId}/design/comments/${UUID_BODY}$`, "i").test(item.targetPath ?? "")
             : item.code === "contract-programme-approved" || item.code === "contract-programme-returned"
               ? new RegExp(`^/dashboard/projects/${projectId}/contracts/${UUID_BODY}/programme#programme-revision-${UUID_BODY}$`, "i").test(item.targetPath ?? "")
-              : item.code === "payment-ipc-quantity-reviewed"
+              : ["payment-ipc-quantity-reviewed", "payment-ipc-re-certified", "payment-ipc-returned-to-qs"].includes(item.code)
                 ? new RegExp(`^/dashboard/projects/${projectId}/contracts/${UUID_BODY}/payments#ipc-claim-${UUID_BODY}$`, "i").test(item.targetPath ?? "")
               : false;
       if (!expectedTarget) return null;
@@ -167,7 +169,9 @@ export function ProjectNotificationsPanel({
                             : notice.code === "design-comment-ready-for-review" ? copy.commentReadyForReviewNotice
                               : notice.code === "design-comment-returned" ? copy.commentReturnedNotice
                                 : notice.code === "contract-programme-approved" ? copy.programmeApprovedNotice
-                                  : notice.code === "contract-programme-returned" ? copy.programmeReturnedNotice : copy.paymentQuantityReviewedNotice}
+                                  : notice.code === "contract-programme-returned" ? copy.programmeReturnedNotice
+                                    : notice.code === "payment-ipc-re-certified" ? copy.paymentRecertifiedNotice
+                                      : notice.code === "payment-ipc-returned-to-qs" ? copy.paymentReturnedToQsNotice : copy.paymentQuantityReviewedNotice}
                   </Link>
                   <time className="text-muted-foreground text-xs" dateTime={notice.occurredAt}>
                     {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(notice.occurredAt))}

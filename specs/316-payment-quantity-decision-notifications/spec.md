@@ -2,18 +2,26 @@
 
 ## Goal
 
-Let the Contractor who submitted an IPC claim know when the Quantity Surveyor
-records its immutable quantity decision. The notice uses the existing durable
-project notification store and live stream.
+Notify the correct participant when a payment decision moves to the next
+reviewer: the Contractor when the Quantity Surveyor records a decision or the
+Resident Engineer records its certification, and the exact Quantity Surveyor
+when the Resident Engineer returns the claim for further review. Notices use
+the existing durable project notification store and live stream.
 
 ## Behavior and limits
 
 - The QS decision transaction records a notification using the same committed
   workflow event ID, exact decision ID, and decision business version.
+- The RE certification and return transactions each record a notification
+  using their committed workflow event ID and exact immutable source ID/version.
 - The source resolver re-reads the exact decision, IPC claim, Contract, current
   submitter account, awarded Contractor company, and current `contract.read`
   permission. A changed source or revoked/inactive recipient suppresses the
   notice.
+- The RE return resolver targets only the exact QS account that recorded the
+  source decision and rechecks its current execution appointment and
+  `payments.ipc.qs-certify` grant. The RE certification resolver targets only
+  the original claim submitter with current Contract read access.
 - The target is the same-project Contract payments workspace anchored to the
   exact claim-history card. The UI uses fixed English/Arabic text and does not
   show a quantity, reduction reason, amount, payment status, or file metadata
@@ -27,6 +35,9 @@ project notification store and live stream.
 
 - [ ] Isolated-MySQL test: one exact notice is created for the claim submitter
   alongside the QS decision and its outbox event; retry creates no duplicate.
+- [ ] Isolated-MySQL tests: RE certification and RE return notices use their
+  exact event, source, recipient, and claim target; wrong or revoked recipients
+  are omitted, and notification copy exposes no comments or quantity data.
 - [ ] Current recipient with exact Contract read access sees the fixed code and
   exact payments/claim target; response contains no quantity or amount fields.
 - [ ] Wrong recipient, revoked access, inactive account, changed decision, and
