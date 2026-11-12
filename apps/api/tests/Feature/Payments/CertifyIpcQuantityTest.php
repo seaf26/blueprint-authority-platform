@@ -1308,6 +1308,38 @@ final class CertifyIpcQuantityTest extends TestCase
         $this->getJson($this->ownerQueuePath($context))->assertOk()->assertExactJson(['data' => []]);
     }
 
+    public function test_owner_queue_and_instruction_deny_an_owner_actor_who_made_the_qs_or_re_decision(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        $this->certifyThroughResidentEngineer($context);
+
+        foreach ([
+            ['role' => 'qs', 'commandId' => 'b9000000-0000-0000-0000-000000000101'],
+            ['role' => 're', 'commandId' => 'b9000000-0000-0000-0000-000000000102'],
+        ] as $case) {
+            if ($case['role'] === 'qs') {
+                DB::table('payment_ipc_claim_qs_decisions')->where('claim_id', $context['claimId'])
+                    ->update(['qs_customer_account_id' => $context['ownerAccountId']]);
+            } else {
+                DB::table('payment_ipc_claim_qs_decisions')->where('claim_id', $context['claimId'])
+                    ->update(['qs_customer_account_id' => $context['qsAccountId']]);
+                DB::table('payment_ipc_claim_re_certifications')->where('claim_id', $context['claimId'])
+                    ->update(['re_customer_account_id' => $context['ownerAccountId']]);
+            }
+
+            Passport::actingAs($context['ownerUser']);
+            $this->getJson($this->ownerQueuePath($context))
+                ->assertOk()
+                ->assertExactJson(['data' => []]);
+
+            $this->postJson(
+                $this->ownerCommandPath($context),
+                $this->ownerCommand($context, $case['commandId'], 'owner-overlap-'.$case['role']),
+            )->assertForbidden();
+            $this->assertNoOwnerWrites();
+        }
+    }
+
     public function test_owner_queue_marks_legacy_qs_decisions_without_line_breakdown(): void
     {
         $context = $this->seedSubmittedClaim();

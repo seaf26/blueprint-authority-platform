@@ -1,5 +1,16 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — Owner IPC review duty separation
+
+Added regression coverage for the existing Owner IPC duty-separation rule at
+both the read queue and command boundary. The scenario gives the Owner actor
+the same account identity recorded on the exact QS decision or RE
+re-certification: the pending Owner queue must omit the claim, and an attempted
+Owner instruction must be denied without creating an instruction, command,
+audit, or outbox event. Updated the F-03 checkpoint and Payments verification
+matrix. No runtime authority or payment behavior changed. The regression source
+is deferred to the coordinated MySQL/API bulk pass; F-03 remains open.
+
 ## Coding checkpoint — 2026-11-12 — Keep shared-scope clarification pending
 
 Tender OpenAPI already required shared-scope clarification responses to remain
