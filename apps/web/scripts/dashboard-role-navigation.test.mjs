@@ -40,13 +40,13 @@ test("sidebar and command search share company-type filtered navigation", async 
   assert.match(navMain, /aria-current=\{isSubItemActive\(subItem\.url\) \? "page" : undefined\}/);
   assert.match(navMain, /return isPathWithinHref\(path, url\)/);
   assert.equal((navMain.match(/isPathWithinHref\(path, sub\.url\)/g) ?? []).length, 2);
-  assert.match(navMain, /routePath=\{path\}/);
   const dropdownProps = navMain.match(/interface NavDropdownItemProps \{([^}]*)\}/)?.[1] ?? "";
   const collapsibleProps = navMain.match(/interface NavCollapsibleItemProps \{([^}]*)\}/)?.[1] ?? "";
   assert.doesNotMatch(dropdownProps, /routePath/);
-  assert.match(collapsibleProps, /readonly routePath: string;/);
+  assert.doesNotMatch(collapsibleProps, /routePath/);
+  assert.match(navMain, /defaultOpen=\{isSubmenuOpen\(item\)\}/);
   assert.match(navMain, /<Collapsible asChild open=\{open\} onOpenChange=\{setOpen\}/);
-  assert.match(navMain, /React\.useEffect\(\(\) => \{\s*setOpen\(defaultOpen\);\s*\}, \[defaultOpen, routePath\]\)/);
+  assert.match(navMain, /React\.useEffect\(\(\) => \{\s*setOpen\(defaultOpen\);\s*\}, \[defaultOpen\]\)/);
   const locales = await source("lib/i18n/dashboard-locale.ts");
   assert.match(locales, /deniedDescription: "This view is available to Owner or Consultant accounts with a current scoped technical review grant and, for Consultant reviewers, the design-project-director role\."/);
   assert.match(locales, /deniedDescription: "هذه الشاشة متاحة لحسابات المالك أو الاستشاري التي تملك منحة تقييم فني سارية ومحددة النطاق، ويشترط للاستشاري دور مدير المشروع التصميمي\."/);
