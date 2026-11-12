@@ -1400,6 +1400,7 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         $fileVersionCountBeforeUpload = DB::table('controlled_file_versions')->count();
         $uploadReceiptCountBeforeUpload = DB::table('controlled_file_upload_receipts')->count();
         $storedObjectsBeforeUpload = Storage::disk('local')->allFiles('controlled-evidence/originals');
+        sort($storedObjectsBeforeUpload);
         Carbon::setTestNow($extendedDeadline);
         try {
             foreach (['technical', 'financial', 'team_cv'] as $envelope) {
@@ -1421,7 +1422,9 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         $this->assertDatabaseCount('tender_bid_draft_team_members', 0);
         self::assertSame($fileVersionCountBeforeUpload, DB::table('controlled_file_versions')->count());
         self::assertSame($uploadReceiptCountBeforeUpload, DB::table('controlled_file_upload_receipts')->count());
-        self::assertSame($storedObjectsBeforeUpload, Storage::disk('local')->allFiles('controlled-evidence/originals'));
+        $storedObjectsAfterUpload = Storage::disk('local')->allFiles('controlled-evidence/originals');
+        sort($storedObjectsAfterUpload);
+        self::assertSame($storedObjectsBeforeUpload, $storedObjectsAfterUpload);
     }
 
     public function test_submission_replay_after_the_exact_deadline_returns_the_original_immutable_receipt(): void
