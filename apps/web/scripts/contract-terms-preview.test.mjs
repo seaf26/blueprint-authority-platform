@@ -29,3 +29,14 @@ test("Contract terms preview streams only the server-resolved pinned terms sourc
   assert.match(copySource, /termsDescription: .*does not change the Contract/);
   assert.match(copySource, /termsDescription: .*لا يغيّر عرض الملف العقد/);
 });
+
+test("closing Contract terms preview while a request is pending ignores a late response", async () => {
+  const previewSource = await readFile(preview, "utf8");
+  assert.match(previewSource, /const requestGeneration = useRef\(0\)/);
+  assert.match(previewSource, /const requestController = useRef<AbortController \| null>\(null\)/);
+  assert.match(previewSource, /function closePreview\(\) \{[\s\S]*?requestGeneration\.current \+= 1;[\s\S]*?requestController\.current\?\.abort\(\);[\s\S]*?setPreview\(null\);/);
+  assert.match(previewSource, /signal: controller\.signal/);
+  assert.match(previewSource, /const file = await readBoundedPrivateFilePreview\(response\);\s*if \(generation !== requestGeneration\.current\) return;/);
+  assert.match(previewSource, /if \(generation === requestGeneration\.current\) setPreview\(\{ status: "failed" \}\)/);
+  assert.match(previewSource, /if \(generation !== requestGeneration\.current\) \{ URL\.revokeObjectURL\(url\); return; \}/);
+});

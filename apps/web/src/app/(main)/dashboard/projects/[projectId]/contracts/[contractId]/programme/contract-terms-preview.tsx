@@ -14,35 +14,58 @@ export function ContractTermsPreview({ contractId, locale }: { contractId: strin
   const copy = programmeCopy[locale];
   const [preview, setPreview] = useState<Preview>(null);
   const objectUrl = useRef<string | null>(null);
+  const requestGeneration = useRef(0);
+  const requestController = useRef<AbortController | null>(null);
 
-  useEffect(() => () => { if (objectUrl.current) URL.revokeObjectURL(objectUrl.current); }, []);
+  function closePreview() {
+    requestGeneration.current += 1;
+    requestController.current?.abort();
+    requestController.current = null;
+    if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+    objectUrl.current = null;
+    setPreview(null);
+  }
+
+  useEffect(() => () => {
+    requestGeneration.current += 1;
+    requestController.current?.abort();
+    if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+    objectUrl.current = null;
+  }, []);
 
   async function togglePreview() {
     if (preview) {
-      if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
-      objectUrl.current = null;
-      setPreview(null);
+      closePreview();
       return;
     }
+    const generation = ++requestGeneration.current;
+    const controller = new AbortController();
+    requestController.current = controller;
     setPreview({ status: "loading" });
     try {
-      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/terms/content`, { cache: "no-store", credentials: "same-origin" });
+      const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/terms/content`, { cache: "no-store", credentials: "same-origin", signal: controller.signal });
+      if (generation !== requestGeneration.current) return;
       if ([401, 403].includes(response.status)) { setPreview({ status: "denied" }); return; }
       if ([404, 503].includes(response.status)) { setPreview({ status: "unavailable" }); return; }
       if (!response.ok || response.headers.get("content-type") !== "application/octet-stream" || response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff") throw new Error("Contract terms preview failed");
       const file = await readBoundedPrivateFilePreview(response);
+      if (generation !== requestGeneration.current) return;
       if (file.status !== "ready") { setPreview({ status: "unsupported" }); return; }
       if (file.format === "pdf") {
         const url = URL.createObjectURL(new Blob([file.bytes], { type: "application/pdf" }));
+        if (generation !== requestGeneration.current) { URL.revokeObjectURL(url); return; }
         objectUrl.current = url;
         setPreview({ status: "pdf", url });
       } else if (file.format === "image") {
         const url = URL.createObjectURL(new Blob([file.bytes], { type: file.mediaType }));
+        if (generation !== requestGeneration.current) { URL.revokeObjectURL(url); return; }
         objectUrl.current = url;
         setPreview({ status: "image", url });
       } else setPreview({ status: "text", text: file.text });
     } catch {
-      setPreview({ status: "failed" });
+      if (generation === requestGeneration.current) setPreview({ status: "failed" });
+    } finally {
+      if (requestController.current === controller) requestController.current = null;
     }
   }
 
