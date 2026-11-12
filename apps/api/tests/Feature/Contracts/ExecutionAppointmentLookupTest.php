@@ -6138,6 +6138,19 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'linked_inspection_request_id' => null, 'submitted_by_customer_account_id' => self::CONTRACTOR_ENTITLEMENT_ACCOUNT_ID,
             'submitted_by_company_id' => self::CONTRACTOR_COMPANY_ID, 'business_version' => 1, 'created_at' => now(),
         ]);
+        DB::table('site_manual_ncr_decisions')->insert([
+            'id' => '92000000-0000-0000-0000-000000000003', 'ncr_id' => $timelyNcrId,
+            'response_id' => '92000000-0000-0000-0000-000000000002', 'decision' => 'closed',
+            'reason' => 'Synthetic later review of the timely response.', 'further_instructions' => null,
+            'evidence_refs' => json_encode([], JSON_THROW_ON_ERROR),
+            'decided_by_customer_account_id' => self::CONSULTANT_ACCOUNT_ID,
+            'decided_by_company_id' => self::CONSULTANT_COMPANY_ID,
+            'decided_at' => '2026-10-28 11:00:00', 'business_version' => 1, 'created_at' => now(),
+        ]);
+        self::assertGreaterThan(
+            strtotime((string) DB::table('site_manual_ncr_responses')->where('id', '92000000-0000-0000-0000-000000000002')->value('submitted_at')),
+            strtotime((string) DB::table('site_manual_ncr_decisions')->where('id', '92000000-0000-0000-0000-000000000003')->value('decided_at')),
+        );
         $ncrCandidateResponse = $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/penalties/ncr-response-deadline-candidates')
             ->assertOk()
             ->assertJsonPath('data.items.0.ncr_ref.recordId', $overdueNcrId)
