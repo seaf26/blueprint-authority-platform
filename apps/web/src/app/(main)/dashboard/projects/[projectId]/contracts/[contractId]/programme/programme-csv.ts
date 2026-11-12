@@ -83,6 +83,9 @@ function validText(value: unknown, maximum: number): value is string {
 export function validateProgrammeActivities(activities: ProgrammeActivityCandidate[]): ProgrammeCsvIssue[] {
   const issues: ProgrammeCsvIssue[] = [];
   const add = (index: number, field: string, message: string) => issues.push({ row: index + 2, field, message });
+  if (activities.length > PROGRAMME_CSV_MAX_ACTIVITIES) {
+    issues.push({ row: 1, field: "activities", message: "A programme version can contain at most 5000 activities." });
+  }
   const ids = activities.map((activity) => activity.activity_id.trim());
   const idCounts = new Map<string, number>();
   for (const id of ids) idCounts.set(id, (idCounts.get(id) ?? 0) + 1);

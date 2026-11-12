@@ -71,6 +71,10 @@ The Contractor correction form now selects a prior report from persisted report 
 
 Programme activity durations and contractor-supplied cash-flow minor-unit values now use the active project locale for digit grouping. Period labels and correction reasons use automatic text direction; currency codes and amount values remain left-to-right. No monetary scale, conversion, calculation, or payment behavior is inferred. The correction-reason input also selects its natural direction while typing. Deferred source regression assertions were added to `apps/web/scripts/contract-programme-source-preview.test.mjs`; no checks or browser walkthrough were run. M-04/W-05 remain open for the coordinated bulk pass and authenticated bilingual review.
 
+## M-04 programme activity-count validation — 2026-11-12
+
+Programme revisions remain capped at 5,000 activities. Manual additions stop at the limit with localized English/Arabic guidance, while existing activities remain editable and removable. Draft save and submit both validate the count before sending; over-limit values show a specific localized message. Import parsing and the API limit are unchanged, and imported candidates remain available for correction. The existing deferred source regression now covers the 5,000/5,001 boundary and all save paths. No tests, lint, typecheck, build, database, or browser checks were run; include this source in the coordinated Contracts/Web bulk pass. M-04 remains open.
+
 ## Contractor programme activity extraction and correction — 2026-11-12
 
 - The Contractor can select a structured CSV as the programme source. The built-in parser accepts the exact ordered activity payload headers: `activity_id`, `discipline`, `planned_start`, `planned_end`, `duration_days`, `calendar_ref`, `predecessors`, `resources`, `milestone_ref`, `critical_path`, `cash_flow`. Predecessors and resources use `|` separators; `cash_flow` is a JSON array in its CSV field. CSV quoting follows the standard doubled-quote convention; fields containing commas or quotes must be quoted. There is no external parser, AI/OCR service, or new dependency.

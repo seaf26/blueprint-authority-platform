@@ -1,5 +1,18 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — M-04 programme activity-count validation
+
+Kept programme revisions at the existing 5,000-activity maximum. The shared
+browser validator rejects larger sets, both draft save and submit stop before
+the API, and manual addition is blocked at the maximum while existing
+activities remain editable. Added localized EN/AR messages and extended the
+deferred programme source regression for the 5,000/5,001 boundary and both save
+paths. CSV import and API behavior are unchanged; imported candidates remain
+available for correction. Only `git diff --check` and syntax parsing are
+authorized for this coding batch; no tests, lint, typecheck, build, database, or
+browser checks were run. M-04 remains open for the coordinated bulk pass and
+independent review.
+
 ## Coding checkpoint — 2026-11-12 — F-04 status-only settlement history
 
 The Contract payment-history endpoint no longer hardcodes every Owner

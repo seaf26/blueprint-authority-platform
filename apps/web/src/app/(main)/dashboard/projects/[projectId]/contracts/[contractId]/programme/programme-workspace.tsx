@@ -13,7 +13,7 @@ import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard
 
 import { programmeCopy } from "./programme-copy";
 import { ProgrammeSourcePreview } from "./programme-source-preview";
-import { parseProgrammeCsv, ProgrammeCsvFormatError, PROGRAMME_CSV_MAX_BYTES, validateProgrammeActivities, type ProgrammeCsvIssue } from "./programme-csv";
+import { parseProgrammeCsv, ProgrammeCsvFormatError, PROGRAMME_CSV_MAX_ACTIVITIES, PROGRAMME_CSV_MAX_BYTES, validateProgrammeActivities, type ProgrammeCsvIssue } from "./programme-csv";
 
 type Locale = "en" | "ar";
 type Activity = { activity_id: string; discipline: string; planned_start: string; planned_end: string; duration_days: number | null; calendar_ref: string | null; predecessors: string[]; resources: string[]; milestone_ref: string | null; critical_path: boolean; cash_flow: Array<{ period: string; amount_minor: number; currency: string }> };
@@ -250,6 +250,10 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
   }
 
   function validateActivities(): boolean {
+    if (activities.length > PROGRAMME_CSV_MAX_ACTIVITIES) {
+      setActivityValidationMessage(copy.activityLimitExceeded);
+      return false;
+    }
     const currentIssues = validateProgrammeActivities(activities);
     const issuesByField = new Map<string, ProgrammeCsvIssue>();
     for (const issue of [...activityImportIssues, ...currentIssues]) issuesByField.set(`${issue.row}:${issue.field}`, issue);
@@ -274,6 +278,17 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
     setCashFlowDrafts(reindex);
     setCashFlowErrors(reindex);
     setActivityImportIssues((issues) => issues.flatMap((issue) => issue.row === index + 2 ? [] : [{ ...issue, row: issue.row > index + 2 ? issue.row - 1 : issue.row }]));
+  }
+
+  function addActivity() {
+    if (activities.length >= PROGRAMME_CSV_MAX_ACTIVITIES) {
+      setActivityValidationMessage(copy.activityLimitReached);
+      return;
+    }
+    markDirty("programme:draft");
+    setDraftNeedsSave(true);
+    setActivityValidationMessage("");
+    setActivities((rows) => [...rows, emptyActivity()]);
   }
 
   function isCashFlow(value: unknown): value is Activity["cash_flow"] {
@@ -339,13 +354,13 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={activity.critical_path} onChange={(event) => updateActivity(index, "critical_path", event.target.checked)} />{copy.criticalPathActivity}</label>
           <div className="space-y-2 sm:col-span-2"><Label htmlFor={`activity-${index}-cash-flow`}>{copy.cashFlow}</Label><Textarea id={`activity-${index}-cash-flow`} dir="ltr" className="min-h-20 font-mono" value={cashFlowDrafts[index] ?? JSON.stringify(activity.cash_flow, null, 2)} aria-invalid={Boolean(cashFlowErrors[index])} aria-describedby={cashFlowErrors[index] ? `activity-${index}-cash-flow-error` : undefined} onChange={(event) => { markDirty("programme:draft"); setDraftNeedsSave(true); const value = event.target.value; setCashFlowDrafts((drafts) => ({ ...drafts, [index]: value })); try { const parsed: unknown = JSON.parse(value); if (isCashFlow(parsed)) { updateActivity(index, "cash_flow", parsed); setCashFlowErrors((errors) => { const next = { ...errors }; delete next[index]; return next; }); } else { setCashFlowErrors((errors) => ({ ...errors, [index]: copy.cashFlowInvalid })); } } catch { setCashFlowErrors((errors) => ({ ...errors, [index]: copy.cashFlowInvalid })); } }} />{cashFlowErrors[index] ? <p id={`activity-${index}-cash-flow-error`} className="text-sm text-destructive" role="alert">{cashFlowErrors[index]}</p> : null}</div>
           <Button type="button" variant="outline" onClick={() => removeActivity(index)} disabled={activities.length === 1}>{copy.removeActivity}</Button>
-        </fieldset>)}<Button type="button" variant="outline" onClick={() => { markDirty("programme:draft"); setDraftNeedsSave(true); setActivities((rows) => [...rows, emptyActivity()]); }}>{copy.addActivity}</Button></div>
+        </fieldset>)}<Button type="button" variant="outline" onClick={addActivity} disabled={activities.length >= PROGRAMME_CSV_MAX_ACTIVITIES}>{copy.addActivity}</Button>{activities.length >= PROGRAMME_CSV_MAX_ACTIVITIES ? <p className="text-sm text-muted-foreground" role="status">{copy.activityLimitReached}</p> : null}</div>
         <div className="rounded-lg border p-4"><Label htmlFor="programme-source">{copy.source}</Label><p className="my-2 text-sm text-muted-foreground">{copy.sourceUploadHint}</p><p className="mb-2 text-xs text-muted-foreground">{copy.csvFormat}</p><div className="flex flex-wrap gap-2"><Input key={sourceFileInputKey} id="programme-source" type="file" accept=".csv,text/csv" onChange={(event) => { markDirty("programme:draft"); setDraftNeedsSave(true); setSourceFile(event.target.files?.[0] ?? null); }} /><Button type="button" variant="outline" onClick={uploadSource} disabled={working || !sourceFile || !programmeId || !latest}>{copy.upload}</Button></div></div>
         {activityImportIssues.length ? <Alert role="alert"><AlertDescription>{copy.csvIssuesTitle}<ul className="mt-2 list-disc ps-5">{activityImportIssues.map((issue) => <li key={`${issue.row}:${issue.field}`}><bdi dir="ltr">{copy.csvRow} {issue.row} · {issue.field}</bdi>: {copy.csvFieldInvalid}</li>)}</ul></AlertDescription></Alert> : null}
-        {activityValidationMessage ? <Alert role="alert"><AlertDescription>{activityValidationMessage}</AlertDescription></Alert> : null}
+        {activities.length > PROGRAMME_CSV_MAX_ACTIVITIES ? <Alert role="alert"><AlertDescription>{copy.activityLimitExceeded}</AlertDescription></Alert> : activityValidationMessage ? <Alert role="alert"><AlertDescription>{activityValidationMessage}</AlertDescription></Alert> : null}
         {message === copy.csvStructureInvalid ? <Alert role="alert"><AlertDescription>{message}</AlertDescription></Alert> : null}
-        <Button type="submit" disabled={working || hasCashFlowErrors}>{working ? copy.working : copy.draft}</Button>
-        {latest?.status === "Draft" && sourceId ? <Button type="button" variant="secondary" className="ms-2" onClick={submitProgramme} disabled={working || hasCashFlowErrors || draftNeedsSave || Boolean(sourceFile) || activityImportIssues.length > 0}>{copy.submit}</Button> : null}
+        <Button type="submit" disabled={working || hasCashFlowErrors || activities.length > PROGRAMME_CSV_MAX_ACTIVITIES}>{working ? copy.working : copy.draft}</Button>
+        {latest?.status === "Draft" && sourceId ? <Button type="button" variant="secondary" className="ms-2" onClick={submitProgramme} disabled={working || hasCashFlowErrors || activities.length > PROGRAMME_CSV_MAX_ACTIVITIES || draftNeedsSave || Boolean(sourceFile) || activityImportIssues.length > 0}>{copy.submit}</Button> : null}
       </fieldset></form></CardContent></Card> : null}
 
       {canReview ? <Card><CardHeader><CardTitle>{copy.reviewTitle}</CardTitle></CardHeader><CardContent><form onSubmit={submitReview} className="space-y-4">
