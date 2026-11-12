@@ -180,20 +180,30 @@ test("marks only affected empty report sections incomplete in English and Arabic
   assert.match(locale, /detailUnavailable: "تعذر تحميل تفاصيل أحد التقارير اليومية\."/);
 });
 
-test("maps failed report and meeting details to their incomplete summary sections", () => {
+test("models unread report and meeting summaries as incomplete instead of empty", () => {
   const page = readFileSync(
     new URL("../src/app/(main)/dashboard/site/report/site-period-report.tsx", import.meta.url),
     "utf8",
   );
   const report = deriveSitePeriodReport(
     {
-      reports: ready([]),
+      reports: ready([{
+        ref: { recordId: "report-1", businessVersion: 3 },
+        reportDate: "2026-11-01",
+        submittedAt: "2026-11-01T09:00:00Z",
+        detail: null,
+      }]),
       inspections: ready([]),
       routingRfis: ready([]),
       responseRfis: ready([]),
       ncrs: ready([]),
       drawings: ready([]),
-      meetingDetails: ready([]),
+      meetingDetails: ready([{
+        ref: { recordId: "meeting-1", businessVersion: 2 },
+        meetingDate: "2026-11-01",
+        meetingType: "Site coordination",
+        actions: [],
+      }]),
     },
     "2026-11-01",
     "2026-11-01",
@@ -201,8 +211,11 @@ test("maps failed report and meeting details to their incomplete summary section
   );
 
   assert.deepEqual(report.incompleteSections, ["progressReports", "issues", "actions"]);
+  assert.deepEqual(report.progressReports.map(({ ref }) => ref.recordId), ["report-1"]);
+  assert.equal(report.progressReports[0].content, null);
   assert.deepEqual(report.issues, []);
   assert.deepEqual(report.ncrs, []);
+  assert.deepEqual(report.actions, []);
   assert.match(page, /failedReportDetail = true/);
   assert.match(page, /failedMeetingDetail = true/);
   assert.match(page, /report\.incompleteSections\.includes\("issues"\)/);
