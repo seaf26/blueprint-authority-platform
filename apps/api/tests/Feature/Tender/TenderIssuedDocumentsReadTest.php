@@ -226,6 +226,63 @@ final class TenderIssuedDocumentsReadTest extends TestCase
             ->assertJsonMissing(['answer_text' => 'This answer must not leak after grant revocation.']);
     }
 
+    public function test_contractor_requester_cannot_read_own_clarification_detail_after_exact_tender_grant_is_revoked(): void
+    {
+        ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)
+            ->where('role_id', 'contractor-estimator')
+            ->where('scope_kind', 'tender')
+            ->where('scope_project_id', self::PROJECT)
+            ->where('scope_tender_id', self::TENDER)
+            ->update(['permission_ids' => ['tender.documents.read', 'tender.clarification.submit']]);
+
+        $question = $this->postJson('/api/v1/tenders/'.self::TENDER.'/clarifications', [
+            'expected_concurrency_version' => 1,
+            'business_version' => 1,
+            'source_file_version_id' => 'a4000000-0000-4000-8000-000000000001',
+            'question_text' => 'Requester question must be hidden after grant revocation.',
+        ], ['Idempotency-Key' => 'clarification-revoked-detail-001'])->assertCreated();
+        $clarificationId = $question->json('data.ref.record_id');
+        DB::table('tender_clarifications')->where('id', $clarificationId)->update([
+            'status' => 'answered',
+            'business_version' => 2,
+            'record_version' => 2,
+        ]);
+        DB::table('tender_clarification_responses')->insert([
+            'id' => (string) Str::uuid(),
+            'clarification_id' => $clarificationId,
+            'response_version' => 1,
+            'author_customer_account_id' => self::OWNER_ACCOUNT,
+            'author_role_reference' => 'design-project-director',
+            'disposition' => 'answered',
+            'answer_text' => 'Requester answer must be hidden after grant revocation.',
+            'reason' => 'Requester reason must be hidden after grant revocation.',
+            'command_id' => 'clarification-revoked-detail-answer-001',
+            'command_fingerprint' => hash('sha256', 'clarification-revoked-detail-answer-001'),
+            'answered_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/clarifications/'.$clarificationId)->assertOk()
+            ->assertJsonPath('data.question_text', 'Requester question must be hidden after grant revocation.')
+            ->assertJsonPath('data.response.answer_text', 'Requester answer must be hidden after grant revocation.');
+
+        $revokedAt = now();
+        self::assertSame(1, ScopedAccessGrant::query()
+            ->where('customer_account_id', self::CONTRACTOR_ACCOUNT)
+            ->where('role_id', 'contractor-estimator')
+            ->where('scope_kind', 'tender')
+            ->where('scope_project_id', self::PROJECT)
+            ->where('scope_tender_id', self::TENDER)
+            ->update(['status' => 'revoked', 'revoked_at' => $revokedAt]));
+
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/clarifications/'.$clarificationId)->assertNotFound()
+            ->assertJsonMissingPath('data.question_text')
+            ->assertJsonMissingPath('data.response')
+            ->assertJsonMissing(['answer_text' => 'Requester answer must be hidden after grant revocation.'])
+            ->assertJsonMissing(['reason' => 'Requester reason must be hidden after grant revocation.']);
+    }
+
     public function test_current_registered_estimator_can_ask_about_an_exact_issued_file_version_idempotently(): void
     {
         ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)
