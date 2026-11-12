@@ -2153,3 +2153,9 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Finding:** run `43182684005` passed web foundation regression and lint, then TypeScript rejected the prior addenda loading route because `addendaLoading` was read from the legacy `workspace.documents` dictionary instead of the top-level `issuedDocuments` group that owns the key.
 - **Fix:** corrected the message-group lookup and extended the existing Tender source regression to assert the correct dictionary namespace. This is presentation-only; no API or workflow behavior changed.
 - **Verification:** fix is pushed as a new `dev` checkpoint; await its hosted TypeScript/build result. The original run's API and contract jobs were still in progress when inspected. T-03/T-04/W-05 remain open.
+
+## W-01–W-05 active dashboard module loading fallback — 2026-11-12
+
+- **Brief:** give active Projects, Site, and Tender route groups a shared loading card where child routes do not define a more specific one. Owned files: shared loading component, three route-group `loading.tsx` files, EN/AR nav copy, source regression, [spec 298](../../specs/298-dashboard-module-loading-fallback/spec.md), and this plan. Inherited legacy/demo routes are excluded.
+- **Implemented:** route groups reuse one account-locale fallback with `lang`, correct LTR/RTL direction, `role="status"`, and `aria-busy`. Existing nested loading components retain precedence. The fallback exposes no project or workflow values. The dashboard layout's auth/session wait remains outside this boundary.
+- **Verification:** deferred to the coordinated Web bulk pass and authenticated EN/AR module walkthrough. No tests or static checks were run; W-01–W-05 remain open.

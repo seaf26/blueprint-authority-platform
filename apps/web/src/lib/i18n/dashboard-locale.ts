@@ -18,6 +18,8 @@ export const dashboardMessages = {
   en: {
     nav: {
       workspace: "Workspace",
+      loadingWorkspaceTitle: "Loading workspace",
+      loadingWorkspaceDescription: "Preparing the current project records and authorized actions…",
       procurement: "Procurement",
       administration: "Administration",
       account: "Account",
@@ -3874,6 +3876,8 @@ export const dashboardMessages = {
   ar: {
     nav: {
       workspace: "مساحة العمل",
+      loadingWorkspaceTitle: "جارٍ تحميل مساحة العمل",
+      loadingWorkspaceDescription: "جارٍ تجهيز سجلات المشروع والإجراءات المصرح بها…",
       procurement: "المناقصات والمشتريات",
       administration: "الإدارة",
       account: "الحساب",
