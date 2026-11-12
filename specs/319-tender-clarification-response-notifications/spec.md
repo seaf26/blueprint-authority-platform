@@ -11,6 +11,7 @@ The fixed notice does not contain the question, response text, reason, file refe
 - The answer command already writes an immutable response, advances the clarification state, and records audit plus outbox event in one transaction. The notification uses that exact transition event and response ID/version.
 - `scope_change_pending` content is suppressed from requester detail and list projections unless a published addendum binds the exact clarification ID, response ID, and response version. The answer notice resolver accepts only `answered` and `out_of_scope`; addendum issuance has its own shared-recipient notice.
 - Only the original requester receives a notice, and only while that account remains the active registered Contractor representative for the same company and Tender.
+- Contractor requester detail reads recheck current login identity, active Contractor account/company, registered representative, published Tender/project relationship, and the exact current `tender.clarification.submit` scope before returning question or response content. The Project Director's existing scoped read path remains available.
 - The resolver rechecks the exact response and disposition, clarification, project/Tender relationship, current representative, active Contractor account, published Tender, and current `tender.clarification.submit` grant as `contractor-estimator` whenever the notice is written or read.
 - Revoked access, account or company changes, representative changes, source mismatch, or inaccessible Tender suppresses the notice from list/open/read. The notice does not grant access to the answer.
 - The safe target is `/dashboard/tenders/{tenderId}/documents#clarification-{clarificationId}`. The existing Contractor clarification projection applies its current source and access rules.
@@ -25,6 +26,7 @@ The fixed notice does not contain the question, response text, reason, file refe
 5. English and Arabic UI use the existing notification inbox, stream, and read controls; the card anchor is stable for the loaded clarification.
 6. No email, price, envelope, award, or payment information is exposed.
 7. Before Owner issuance, requester list/detail projections omit pending shared-scope response text and reason. After issuance, only the exact response bound by the numbered addendum becomes visible in the requester thread.
+8. A Contractor requester whose exact Tender grant is revoked cannot read clarification detail or its response, even when the same account originally submitted the question.
 
 ## Regression sources
 

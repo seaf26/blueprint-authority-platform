@@ -169,12 +169,22 @@ final class TenderIssuedDocumentsReadTest extends TestCase
     {
         ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)
             ->update(['permission_ids' => ['tender.documents.read', 'tender.clarification.submit']]);
-        $this->postJson('/api/v1/tenders/'.self::TENDER.'/clarifications', [
+        $question = $this->postJson('/api/v1/tenders/'.self::TENDER.'/clarifications', [
             'expected_concurrency_version' => 1,
             'business_version' => 1,
             'source_file_version_id' => 'a4000000-0000-4000-8000-000000000001',
             'question_text' => 'Please clarify the issued BOQ quantity.',
         ], ['Idempotency-Key' => 'clarification-list-own-001'])->assertCreated();
+        $ownQuestionId = $question->json('data.ref.record_id');
+        DB::table('tender_clarifications')->where('id', $ownQuestionId)->update(['status' => 'answered', 'business_version' => 2, 'record_version' => 2]);
+        DB::table('tender_clarification_responses')->insert([
+            'id' => (string) Str::uuid(), 'clarification_id' => $ownQuestionId, 'response_version' => 1,
+            'author_customer_account_id' => self::OWNER_ACCOUNT, 'author_role_reference' => 'design-project-director',
+            'disposition' => 'answered', 'answer_text' => 'This answer must not leak after grant revocation.', 'reason' => null,
+            'command_id' => 'clarification-list-own-answer-001',
+            'command_fingerprint' => hash('sha256', 'clarification-list-own-answer-001'),
+            'answered_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
         $otherQuestionId = (string) Str::uuid();
         DB::table('tender_clarifications')->insert([
             'id' => $otherQuestionId,
@@ -207,9 +217,13 @@ final class TenderIssuedDocumentsReadTest extends TestCase
             ->assertJsonPath('data.clarifications.0.question_text', 'Please clarify the issued BOQ quantity.')
             ->assertJsonMissingPath('data.clarifications.0.requester_company_id')
             ->assertJsonMissing(['answer_text' => 'This bidder-specific scope response is private.']);
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/clarifications/'.$ownQuestionId)->assertOk()
+            ->assertJsonPath('data.response.answer_text', 'This answer must not leak after grant revocation.');
 
         ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)->update(['permission_ids' => []]);
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/clarifications')->assertNotFound();
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/clarifications/'.$ownQuestionId)->assertNotFound()
+            ->assertJsonMissing(['answer_text' => 'This answer must not leak after grant revocation.']);
     }
 
     public function test_current_registered_estimator_can_ask_about_an_exact_issued_file_version_idempotently(): void

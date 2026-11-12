@@ -231,7 +231,31 @@ final readonly class TenderClarificationService
         if ($actor === null || $question === null) {
             return ['status' => 'inaccessible'];
         }
-        $isRequester = $question->requester_customer_account_id === $actor->id;
+        $package = DB::table('tender_packages')->where('id', $tenderId)->first(['id', 'project_id', 'state']);
+        $requesterScopeIsCurrent = $package !== null
+            && $package->state === 'published'
+            && $package->project_id === $question->project_id
+            && $question->requester_company_id === $actor->company_id
+            && $question->requester_customer_account_id === $actor->id
+            && in_array('Contractor', $actor->company->company_types, true)
+            && DB::table('tender_registrations')
+                ->where('tender_package_id', $tenderId)
+                ->where('project_id', $package->project_id)
+                ->where('company_id', $actor->company_id)
+                ->where('representative_customer_account_id', $actor->id)
+                ->where('state', 'registered')
+                ->exists()
+            && $this->access->allows(new ScopedAccessRequest(
+                $actor->id,
+                'tender.clarification.submit',
+                ScopedGrantScope::tender($package->project_id, $tenderId),
+                AppointmentRequirement::None,
+                now(),
+                ['contractor-estimator'],
+                phase: 'Tender',
+                recordState: 'published',
+            ));
+        $isRequester = $requesterScopeIsCurrent;
         $isProjectDirector = in_array('Consultant', $actor->company->company_types, true)
             && $this->access->authorizedRoleIds(new ScopedAccessRequest(
                 $actor->id,
