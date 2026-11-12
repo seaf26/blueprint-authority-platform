@@ -118,15 +118,16 @@ test("Contract field-document history resolves from the aggregate to the Contrac
   );
 });
 
-test("project creation and exact evidence streaming resolve from the approved Contracts phase", () => {
+test("permitted project listing, creation, and exact evidence streaming resolve from approved phase operations", () => {
   const errors = auditApiRouteOpenApiCoverage();
-  const coveredPaths = [
-    "/api/v1/projects",
-    "/api/v1/projects/{projectId}/evidence/{fileVersionId}/content",
+  const coveredOperations = [
+    { method: "GET", path: "/api/v1/projects" },
+    { method: "POST", path: "/api/v1/projects" },
+    { method: "GET", path: "/api/v1/projects/{projectId}/evidence/{fileVersionId}/content" },
   ];
 
-  for (const path of coveredPaths) {
-    assert.equal(errors.some((error) => error.path === path), false, `${path} must resolve through an approved phase source`);
+  for (const { method, path } of coveredOperations) {
+    assert.equal(errors.some((error) => error.method === method && error.path === path), false, `${method} ${path} must resolve through an approved phase source`);
   }
 });
 

@@ -578,7 +578,7 @@ final class SubmitIpcClaimTest extends TestCase
         return new SiteAcceptedQuantityForPayment(
             $id, 1, $projectId, $contractId, 1, $inspectionId, $inspectionVersion,
             $gradeDecisionId, $gradeDecisionVersion, $grade, $workItemId, $accepted, 'm3', $condition,
-            [['fileVersionId' => '99600000-0000-0000-0000-000000000001', 'fileId' => '99600000-0000-0000-0000-000000000002', 'objectVersionId' => 'private-v1', 'checksumSha256' => str_repeat('a', 64), 'scope' => ['projectId' => $projectId, 'contractId' => $contractId], 'owningBusinessVersion' => ['recordType' => 'inspection-evidence', 'recordId' => $inspectionId, 'businessVersion' => $inspectionVersion]],
+            [['fileVersionId' => '99600000-0000-0000-0000-000000000001', 'fileId' => '99600000-0000-0000-0000-000000000002', 'objectVersionId' => 'private-v1', 'checksumSha256' => str_repeat('a', 64), 'scope' => ['projectId' => $projectId, 'contractId' => $contractId], 'owningBusinessVersion' => ['recordType' => 'inspection-evidence', 'recordId' => $inspectionId, 'businessVersion' => $inspectionVersion]]],
         );
     }
 }

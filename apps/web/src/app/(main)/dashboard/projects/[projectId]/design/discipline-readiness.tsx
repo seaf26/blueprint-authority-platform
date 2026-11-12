@@ -8,6 +8,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -68,9 +78,25 @@ export function DisciplineReadiness({
     concurrencyVersion: number;
   } | null>(null);
   const [unfreezeReason, setUnfreezeReason] = useState("");
+  const [confirmDiscardUnfreeze, setConfirmDiscardUnfreeze] = useState(false);
   const [blockers, setBlockers] = useState<
     Array<{ type: string; drawingId: string; drawingNumber: string; commentId?: string; status: string }>
   >([]);
+
+  function closeUnfreeze() {
+    clearDirty(dirtyKey);
+    setUnfreezeTarget(null);
+    if (unfreezeCommand.current === null) setUnfreezeReason("");
+  }
+
+  function requestCloseUnfreeze() {
+    if (pending) return;
+    if (unfreezeReason) {
+      setConfirmDiscardUnfreeze(true);
+      return;
+    }
+    closeUnfreeze();
+  }
 
   function disciplineLabel(discipline: string): string {
     return copy.disciplines[discipline as keyof typeof copy.disciplines] ?? discipline;
@@ -460,13 +486,7 @@ export function DisciplineReadiness({
       </Dialog>
       <Dialog
         open={unfreezeTarget !== null}
-        onOpenChange={(open) => {
-          if (open || pending) return;
-          if (unfreezeReason && !window.confirm(copy.leaveUnsavedConfirm)) return;
-          if (unfreezeReason) clearDirty(dirtyKey);
-          setUnfreezeTarget(null);
-          if (unfreezeCommand.current === null) setUnfreezeReason("");
-        }}
+        onOpenChange={(open) => !open && requestCloseUnfreeze()}
       >
         <DialogContent lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} showCloseButton={false}>
           <form
@@ -517,12 +537,7 @@ export function DisciplineReadiness({
                 type="button"
                 variant="outline"
                 disabled={pending}
-                onClick={() => {
-                  if (unfreezeReason && !window.confirm(copy.leaveUnsavedConfirm)) return;
-                  if (unfreezeReason) clearDirty(dirtyKey);
-                  setUnfreezeTarget(null);
-                  if (unfreezeCommand.current === null) setUnfreezeReason("");
-                }}
+                onClick={requestCloseUnfreeze}
               >
                 {copy.cancel}
               </Button>
@@ -533,6 +548,18 @@ export function DisciplineReadiness({
           </form>
         </DialogContent>
       </Dialog>
+      <AlertDialog open={confirmDiscardUnfreeze} onOpenChange={setConfirmDiscardUnfreeze}>
+        <AlertDialogContent lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{copy.unsavedChanges}</AlertDialogTitle>
+            <AlertDialogDescription>{copy.leaveUnsavedConfirm}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{copy.cancel}</AlertDialogCancel>
+            <AlertDialogAction onClick={closeUnfreeze}>{copy.discardReason}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }

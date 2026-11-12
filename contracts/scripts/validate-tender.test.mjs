@@ -685,6 +685,7 @@ test("standalone OpenAPI examples and public projections validate; privileged fi
     const validateMyOpening = validator("MyTenderOpening");
     const myOpening = {
       tender_id: "40000000-0000-0000-0000-000000000001",
+      project_id: "20000000-0000-0000-0000-000000000001",
       package_number: "TND-2026-001",
       opening_at: "2026-10-30T06:00:00Z",
       viewer_role: "owner-procurement-manager",

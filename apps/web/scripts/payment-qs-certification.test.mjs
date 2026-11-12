@@ -76,8 +76,8 @@ test("QS dashboard retains the idempotency key across ambiguous outcomes and onl
   assert.match(source, /changeQuantity\(item\.claimId, line\.claimLineId/);
   assert.match(source, /copy\.unconfirmed/);
   assert.match(source, /useUnsavedDashboardNavigation\(copy\.unsavedChangesConfirm\)/);
-  assert.match(source, /markDirty\(`qs-ipc-review:\$\{claimId\}`\)/);
-  assert.match(source, /clearDirty\(`qs-ipc-review:\$\{claimId\}`\)/);
+  assert.match(source, /const key = `qs-ipc-review:\$\{claimId\}`/);
+  assert.match(source, /if \(dirty\) markDirty\(key\);\s*else clearDirty\(key\)/);
   assert.doesNotMatch(source, /addEventListener\("beforeunload"/);
   assert.match(source, /\{hasUnsavedChanges \? <Alert role="status">/);
   assert.match(source, /setReviewDirty\(item\.claimId, false\)/);

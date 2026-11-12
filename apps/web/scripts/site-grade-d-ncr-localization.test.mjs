@@ -49,6 +49,9 @@ const sharedMocks = {
     projectDateTimeIsoToInput: (value) => value.slice(0, 16),
   },
   "@/lib/i18n/project-time-zone-note": { ProjectTimeZoneNote: () => null },
+  "@/lib/hooks/use-unsaved-dashboard-navigation": {
+    useUnsavedDashboardNavigation: () => ({ hasUnsavedChanges: false, markDirty: () => {}, clearDirty: () => {} }),
+  },
 };
 
 const messages = loadTypescript(localePath).dashboardMessages;
@@ -76,7 +79,7 @@ test("Grade D Contractor response form renders Arabic copy and RTL labels", () =
   assert.match(html, /الإجراء المتخذ/);
   assert.match(html, /دليل التصحيح/);
   assert.match(html, /إرسال الرد/);
-  assert.match(html, /لم يتم إرسال رد التصحيح/);
+  assert.doesNotMatch(html, /لم يتم إرسال رد التصحيح/);
   assert.doesNotMatch(html, /Contractor response|Action taken|Correction photo|Submit response/);
 });
 
@@ -86,7 +89,8 @@ test("Grade D Contractor response draft stays protected until the response is co
   assert.match(source, /onChange=\{\(\) => markDirty\(draftKey\)\}/);
   assert.match(source, /clearDirty\(draftKey\)/);
   assert.match(source, /setMessage\(copy\.messages\.saved\);\s*clearDirty\(draftKey\);/);
-  assert.match(source, /role="status">\{copy\.unsavedStatus\}/);
+  assert.match(source, /hasUnsavedChanges \? <p className="text-muted-foreground text-sm" role="status">\{copy\.unsavedStatus\}/);
+  assert.match(source, /unsavedStatus: "لم يتم إرسال رد التصحيح أو دليله على حالة عدم المطابقة بدرجة د\."/);
   assert.match(source, /onChange=\{\(event\) => setFile\(event\.target\.files\?\.\[0\] \?\? null\)\}/);
 });
 

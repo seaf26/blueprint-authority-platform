@@ -178,7 +178,7 @@ test("dispute history exposes and localizes the exact current operative decision
   assert.match(serviceSource, /operativeDecisionRef/);
   assert.match(serviceSource, /\$item->action_type === 'decision'.*\(bool\) \$item->is_final.*\$item->outcome === 'overturned'/);
   assert.match(parserSource, /const operativeDecisionType = isRecord\(value\.operativeDecisionRef\) \? value\.operativeDecisionRef\.recordType : null/);
-  assert.match(parserSource, /operativeDecisionRef: \{ recordType: value\.operativeDecisionRef\.recordType, \.\.\.operativeDecisionRef \}/);
+  assert.match(parserSource, /operativeDecisionRef: \{ recordType: operativeDecisionType, \.\.\.operativeDecisionRef \}/);
   assert.match(parserSource, /operativeDecisionType !== expectedOperativeDecision\.recordType/);
   assert.match(parserSource, /operativeDecisionRef\.recordId !== expectedOperativeDecision\.recordId/);
   assert.match(pageSource, /copy\.dispute\.operativeDecisionReference/);

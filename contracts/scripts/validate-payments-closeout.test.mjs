@@ -480,6 +480,11 @@ if (!existsSync(validatorUrl)) {
         if (input.reductionReason !== undefined) command.reductionReason = input.reductionReason;
         if (input.transferId) command.verifiedTransferId = input.transferId;
         if (input.paymentEventId) command.verifiedPaymentEventId = input.paymentEventId;
+        if (action === "ipc.owner-approve") {
+          command.approvedPayableMinor = input.approvedPayableMinor;
+          command.approvedPayableCurrency = input.approvedPayableCurrency;
+          command.approvedPayableEvidenceFileVersionId = input.approvedPayableEvidenceFileVersionId;
+        }
         assert.equal(validate({ command }), true, `${action}: ${JSON.stringify(validate.errors)}`);
         assert.deepEqual(document.components.examples[example].value, { command }, `${action} example matches normalized fixture projection`);
         const otherAction = action === "ipc.submit" ? "ipc.qs-certify" : "ipc.submit";

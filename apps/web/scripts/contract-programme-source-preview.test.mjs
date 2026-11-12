@@ -91,6 +91,9 @@ test("programme source preview requests the exact contract, programme, version, 
   assert.match(workspaceSource, /clearDirty\("programme:review"\)/);
   assert.match(workspaceSource, /clearDirty\("programme:weekly"\)/);
   assert.match(workspaceSource, /if \(kind === "draft" && !sourceFile\) clearDirty/);
+  const commandSource = workspaceSource.slice(workspaceSource.indexOf("async function command("), workspaceSource.indexOf("async function saveDraft("));
+  assert.match(commandSource, /if \(!response\.ok\) \{[\s\S]*?return; \}\s*if \(kind === "draft" && !sourceFile\) clearDirty/);
+  assert.match(commandSource, /if \(kind === "weekly"\) \{\s*clearDirty\("programme:weekly"\);\s*setWeekEnding\(""\);\s*setCorrectionId\(""\);\s*setCorrectionReason\(""\);/);
   assert.match(workspaceSource, /setSourceFileInputKey\(\(key\) => key \+ 1\)/);
   assert.match(workspaceSource, /\{hasUnsavedChanges \? <Alert role="status">/);
   assert.match(copySource, /unsavedChanges: "You have unsaved programme work\./);

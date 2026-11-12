@@ -8,6 +8,35 @@ info:
 servers: [{ url: https://blueprint-authority.local }]
 paths:
   /api/v1/projects:
+    get:
+      operationId: listPermittedProjects
+      summary: List currently permitted projects.
+      description: >-
+        Filters and deduplicates permitted project references before deterministic
+        project-ID pagination. The opaque cursor marks the last scanned project ID
+        and binds the current actor, selectors, and page size; it is never an authority
+        token. Malformed, foreign, and context-mismatched cursors receive 400.
+        Current access is rechecked for every page. A revoked project may disappear
+        between pages without invalidating a previously issued cursor. A changed-access
+        page may differ from a previous page, and data_as_of does not promise a
+        multi-request snapshot.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '../v1.yaml#/components/parameters/Phase' }
+        - { $ref: '../v1.yaml#/components/parameters/Discipline' }
+        - { $ref: '../v1.yaml#/components/parameters/DesignDiscipline' }
+        - { $ref: '../v1.yaml#/components/parameters/Cursor' }
+        - { $ref: '../v1.yaml#/components/parameters/PageSize' }
+      responses:
+        '200':
+          description: A bounded permitted page. An authorized customer may receive an empty page.
+          content:
+            application/json:
+              schema: { $ref: '../v1.yaml#/components/schemas/PermittedProjectListEnvelope' }
+        '400': { $ref: '../v1.yaml#/components/responses/InvalidRequest' }
+        '401': { $ref: '../v1.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../v1.yaml#/components/responses/UnsupportedPrincipal' }
+        '503': { $ref: '../v1.yaml#/components/responses/SourceUnavailable' }
     post:
       operationId: createProject
       summary: Create a non-operational draft project for the current company.

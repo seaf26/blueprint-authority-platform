@@ -324,10 +324,23 @@ test("current-user company types and project regional fields stay source-derived
   assert.ok(errors.some((error) => error.includes("project detail: response differs from current permitted regional settings")), errors.join("\n"));
 });
 
-test("API fixture rejects a leaked internal project field", () => {
+test("API fixture rejects missing required project settings", () => {
   const fixture = readIdentityProjectApiFixture();
   fixture.cases.find((item) => item.id === "API-DETAIL-OWNER-P1").response.body.data.settings = {};
   const errors = apiValidator.validateApiContracts({ overrideFixture: fixture });
+  assert.ok(errors.some((error) => error.includes("must have required property 'settings_version'")), errors.join("\n"));
+});
+
+test("API fixture rejects invalid regional settings and leaked internal project fields", () => {
+  const fixture = readIdentityProjectApiFixture();
+  const project = fixture.cases.find((item) => item.id === "API-DETAIL-OWNER-P1").response.body.data;
+  project.settings.settings_version = 0;
+  let errors = apiValidator.validateApiContracts({ overrideFixture: fixture });
+  assert.ok(errors.some((error) => error.includes("must be >= 1")), errors.join("\n"));
+
+  const leakedFixture = readIdentityProjectApiFixture();
+  leakedFixture.cases.find((item) => item.id === "API-DETAIL-OWNER-P1").response.body.data.internal_project_id = "internal-42";
+  errors = apiValidator.validateApiContracts({ overrideFixture: leakedFixture });
   assert.ok(errors.some((error) => error.includes("must NOT have additional properties")), errors.join("\n"));
 });
 

@@ -31,10 +31,12 @@ test("Controlled Evidence publishes closed schemas and all connected synthetic o
 
 test("approved exact-file stream is one authenticated tuple with no bulk or storage locator output", () => {
   const openapi = readFileSync(new URL("openapi/v1.yaml", root), "utf8");
+  const identityAccess = readFileSync(new URL("openapi/phases/identity-access.yaml", root), "utf8");
   const routeInventory = json("fixtures/api-route-inventory.fixture.json");
-  assert.match(openapi, /\/api\/v1\/projects\/\{projectId\}\/evidence\/\{fileVersionId\}\/content:[\s\S]*?operationId: streamExactScopedEvidenceFileVersion/);
-  assert.match(openapi, /owningRecordType[\s\S]*?owningRecordId[\s\S]*?businessVersion/);
-  assert.match(openapi, /does not create a bulk archive,[\s\S]*?storage locator/);
+  assert.match(openapi, /\/api\/v1\/projects\/\{projectId\}\/evidence\/\{fileVersionId\}\/content:\s*\n\s+\$ref: '\.\/phases\/identity-access\.yaml#\/paths\/~1api~1v1~1projects~1\{projectId\}~1evidence~1\{fileVersionId\}~1content'/);
+  assert.match(identityAccess, /\/api\/v1\/projects\/\{projectId\}\/evidence\/\{fileVersionId\}\/content:[\s\S]*?operationId: streamExactScopedEvidenceFileVersion/);
+  assert.match(identityAccess, /owningRecordType[\s\S]*?owningRecordId[\s\S]*?businessVersion/);
+  assert.match(identityAccess, /does not create a bulk archive,[\s\S]*?storage locator/);
   assert.ok(routeInventory.routes.some((route) => route.method === "GET" && route.uri === "api/v1/projects/{projectId}/evidence/{fileVersionId}/content" && route.name === "controlled-evidence.exact-content"));
 });
 

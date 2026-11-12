@@ -62,6 +62,9 @@ const component = loadTypescript(componentPath, {
     CardTitle: nativeElement("h2"),
   },
   "@/lib/i18n/dashboard-locale": locale,
+  "@/lib/hooks/use-unsaved-dashboard-navigation": {
+    useUnsavedDashboardNavigation: () => ({ hasUnsavedChanges: false, markDirty: () => {}, clearDirty: () => {} }),
+  },
   "./private-file-preview": {
     TenderIssuedFilePreview: ({ copy, fileVersionId, tenderId }) =>
       React.createElement(
@@ -214,7 +217,7 @@ test("Owner addendum UI exposes explicit optional supersession and issued histor
   assert.match(actions, /onChange=\{\(\) => markDirty\(draftKey\)\}/);
   assert.match(actions, /clearDirty\(draftKey\)/);
   assert.match(actions, /commandId\.current\?\.fingerprint !== fingerprint/);
-  assert.match(actions, /"Idempotency-Key": commandId\.current\.id/);
+  assert.match(actions, /"Idempotency-Key": attempt\.id/);
   assert.match(actions, /<fieldset disabled=\{pending\} className="contents">/);
   assert.equal(englishWorkspace.addendaUnsavedStatus, "This addendum package has not been issued.");
   assert.equal(arabicWorkspace.addendaUnsavedStatus, "لم يتم إصدار حزمة الملحق بعد.");

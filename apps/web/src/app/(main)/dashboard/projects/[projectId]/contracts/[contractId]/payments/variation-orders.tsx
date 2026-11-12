@@ -161,7 +161,7 @@ export function VariationOrders({ contractId, contractBusinessVersion, locale, i
   const failed = history.status === "unavailable" || history.status === "inaccessible" || history.status === "unauthenticated";
 
   return (
-    <Card>
+    <Card lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
       <CardHeader>
         <CardTitle>{copy.title}</CardTitle>
         <CardDescription>{copy.description}</CardDescription>

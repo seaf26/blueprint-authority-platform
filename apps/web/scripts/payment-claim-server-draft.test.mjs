@@ -67,7 +67,9 @@ test("Contractor UI only submits the exact saved draft version and keeps unsaved
 
   assert.match(source, /draftBusinessVersion: activeSavedDraft!.businessVersion/);
   assert.match(source, /!draftMatchesCurrent()/);
-  assert.match(source, /beforeunload/);
+  assert.match(source, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
+  assert.match(source, /markDirty\(`contractor-ipc:\$\{selectedWorkItemRef\}`\)/);
+  assert.match(source, /clearDirty\(`contractor-ipc:\$\{selectedWorkItemRef\}`\)/);
   assert.match(api, /draftBusinessVersion/);
   assert.match(submit, /payments\.ipc\.draft\.submit/);
   assert.match(submit, /draftVersionLines/);

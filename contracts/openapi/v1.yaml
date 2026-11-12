@@ -260,35 +260,7 @@ paths:
     post:
       $ref: './phases/identity-access.yaml#/paths/~1api~1v1~1projects/post'
     get:
-      operationId: listPermittedProjects
-      summary: List currently permitted projects.
-      description: >-
-        Filters and deduplicates permitted project references before deterministic
-        project-ID pagination. The opaque cursor marks the last scanned project ID
-        and binds the current actor, selectors, and page size; it is never an authority
-        token. Malformed, foreign, and context-mismatched cursors receive 400.
-        Current access is rechecked for every page. A revoked project may disappear
-        between pages without invalidating a previously issued cursor. A changed-access
-        page may differ from a previous page, and data_as_of does not promise a
-        multi-request snapshot.
-      security:
-        - BearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/Phase'
-        - $ref: '#/components/parameters/Discipline'
-        - $ref: '#/components/parameters/DesignDiscipline'
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/PageSize'
-      responses:
-        '200':
-          description: A bounded permitted page. An authorized customer may receive an empty page.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PermittedProjectListEnvelope' }
-        '400': { $ref: '#/components/responses/InvalidRequest' }
-        '401': { $ref: '#/components/responses/Unauthenticated' }
-        '403': { $ref: '#/components/responses/UnsupportedPrincipal' }
-        '503': { $ref: '#/components/responses/SourceUnavailable' }
+      $ref: './phases/identity-access.yaml#/paths/~1api~1v1~1projects/get'
   /api/v1/projects/{projectId}:
     get:
       operationId: getPermittedProject
@@ -454,6 +426,8 @@ paths:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1transmittals~1{transmittalId}~1commands~1issue'
   /api/v1/projects/{projectId}/design/transmittals/{transmittalId}/commands/receive:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1transmittals~1{transmittalId}~1commands~1receive'
+  /api/v1/projects/{projectId}/design/transmittals/review-sla/commands/configure:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1transmittals~1review-sla~1commands~1configure'
   /api/v1/projects/{projectId}/design/transmittals/receipt-inbox:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1transmittals~1receipt-inbox'
   /api/v1/projects/{projectId}/design/reviewers:
@@ -598,6 +572,22 @@ paths:
     $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1final-account-versions~1{finalAccountVersionId}~1commands~1agree'
   /api/v1/projects/{projectId}/contracts:
     $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1projects~1{projectId}~1contracts'
+  /api/v1/contracts/{contractId}/completion-workspace:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1completion-workspace'
+  /api/v1/contracts/{contractId}/completion:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1completion'
+  /api/v1/contracts/{contractId}/completion-certificates:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1completion-certificates'
+  /api/v1/contracts/{contractId}/completion-certificates/{certificateId}/commands:countersign:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1completion-certificates~1{certificateId}~1commands:countersign'
+  /api/v1/contracts/{contractId}/defects:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1defects'
+  /api/v1/contracts/{contractId}/defects/{defectId}/commands:record-correction:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1defects~1{defectId}~1commands:record-correction'
+  /api/v1/contracts/{contractId}/defects/{defectId}/commands:decide-closure:
+    $ref: './phases/contracts-phase.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1defects~1{defectId}~1commands:decide-closure'
+  /api/v1/contracts/{contractId}/payment-position:
+    $ref: './phases/payments-closeout.yaml#/paths/~1api~1v1~1contracts~1{contractId}~1payment-position'
   /api/v1/projects/{projectId}/site/inspection-coordination:
     $ref: './phases/site.yaml#/paths/~1projects~1{projectId}~1site~1inspection-coordination'
   /api/v1/projects/{projectId}/site/quality-dashboard:

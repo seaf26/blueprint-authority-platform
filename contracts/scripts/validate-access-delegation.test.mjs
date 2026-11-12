@@ -138,7 +138,13 @@ test("invitation and nomination transport examples remain proposals, not active 
   assert.ok(data.proposedApiCases.some((item) => item.operationId === "createOrdinaryCompanyInvitation"));
   assert.ok(data.proposedApiCases.some((item) => item.operationId === "nominateExternalProjectParticipant"));
 
-  const incorrectlyActivated = [structuredClone(data.proposedApiCases[0])];
+  const proposal = data.proposedApiCases[0];
+  const incorrectlyActivated = [{
+    id: proposal.id,
+    operationId: proposal.operationId,
+    request: structuredClone(proposal.request),
+    response: structuredClone(proposal.response),
+  }];
   assert.match(
     validateAccessDelegation({ overrideFixture: { apiCases: incorrectlyActivated } }).join("\n"),
     /operation is not an active Access API route/,

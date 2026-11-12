@@ -16,6 +16,10 @@ const positionPanel = new URL(
   "../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/ipc-payment-position.tsx",
   import.meta.url,
 );
+const paymentCommand = new URL(
+  "../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/ipc-payment-command.ts",
+  import.meta.url,
+);
 const positionRoute = new URL(
   "../src/app/api/contracts/[contractId]/ipc-versions/[ipcVersionId]/payment-position/route.ts",
   import.meta.url,
@@ -98,11 +102,12 @@ test("payment-status history keeps an Owner instruction unpaid and unavailable w
 });
 
 test("payment-status history and exact IPC position are private, localized, and keep receipt confirmation separate", async () => {
-  const [bffSource, routeSource, panelSource, positionPanelSource, positionRouteSource, localeSource] = await Promise.all([
+  const [bffSource, routeSource, panelSource, positionPanelSource, paymentCommandSource, positionRouteSource, localeSource] = await Promise.all([
     readFile(bff, "utf8"),
     readFile(route, "utf8"),
     readFile(panel, "utf8"),
     readFile(positionPanel, "utf8"),
+    readFile(paymentCommand, "utf8"),
     readFile(positionRoute, "utf8"),
     readFile(locale, "utf8"),
   ]);
@@ -118,8 +123,12 @@ test("payment-status history and exact IPC position are private, localized, and 
   assert.match(positionPanelSource, /installment\.receiptReceivedAt/);
   assert.match(positionPanelSource, /installment\.eventId/);
   assert.match(positionPanelSource, /position\.recordVersion/);
-  assert.match(positionPanelSource, /receiptCommands\.current\[paymentEventId\]/);
-  assert.match(positionPanelSource, /const commandId = previous\?\.fingerprint === fingerprint \? previous\.commandId : crypto\.randomUUID\(\)/);
+  assert.match(positionPanelSource, /const commandId = await stablePaymentCommandId\(scope, fingerprint\)/);
+  assert.match(positionPanelSource, /await clearPaymentCommandId\(scope, fingerprint\)/);
+  assert.match(paymentCommandSource, /export async function stablePaymentCommandId\(scope: string, fingerprint: string\)/);
+  assert.match(paymentCommandSource, /paymentStorageKey\(scope, fingerprint, "command"\)/);
+  assert.match(paymentCommandSource, /window\.sessionStorage\.getItem\(storageKey\)/);
+  assert.match(paymentCommandSource, /window\.sessionStorage\.setItem\(storageKey, created\)/);
   assert.match(positionPanelSource, /body: JSON\.stringify\(\{ \.\.\.commandFacts, commandId \}\)/);
   assert.match(positionPanelSource, /copy\.confirmReceipt/);
   assert.match(positionPanelSource, /formatProjectDateTime\(installment\.verifiedAt, locale, timeZone\)/);

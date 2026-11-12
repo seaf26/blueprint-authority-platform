@@ -42,6 +42,9 @@ const sharedMocks = {
   },
   "@/components/ui/input": { Input: nativeElement("input") },
   "@/components/ui/textarea": { Textarea: nativeElement("textarea") },
+  "@/lib/hooks/use-unsaved-dashboard-navigation": {
+    useUnsavedDashboardNavigation: () => ({ hasUnsavedChanges: false, markDirty: () => {}, clearDirty: () => {} }),
+  },
 };
 
 const messages = loadTypescript(localePath).dashboardMessages;
@@ -87,8 +90,9 @@ test("Tender publication form renders Arabic labels, blockers, and both resubmis
   assert.match(html, /بعد الرسوب حتى الموعد المحدد/);
   assert.match(html, /نشر حزمة المناقصة/);
   assert.equal(messages.ar.tenderPublication.unsavedStatus, "لم يتم نشر إعدادات حزمة المناقصة بعد.");
-  assert.match(html, /list-disc[^\"]*ps-5/);
-  assert.doesNotMatch(html, /list-disc[^\"]*pl-5/);
+  const source = readFileSync(formPath, "utf8");
+  assert.match(source, /<ul className="list-disc space-y-2 ps-5 text-sm">/);
+  assert.doesNotMatch(source, /list-disc[^\"]*pl-5/);
   assert.match(html, /companyRegistration: type\/subtype/);
   assert.match(html, /financialStatements: type\/subtype/);
   assert.doesNotMatch(html, /Package scope|Publish Tender package|After Fail until the configured deadline/);

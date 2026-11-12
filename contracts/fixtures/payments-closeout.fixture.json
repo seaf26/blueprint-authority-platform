@@ -3175,7 +3175,10 @@
           "recordId": "23000000-0000-0000-0000-000000000001",
           "businessVersion": 2
         },
-        "evidenceRefs": []
+        "evidenceRefs": [],
+        "approvedPayableMinor": 10000,
+        "approvedPayableCurrency": "EGP",
+        "approvedPayableEvidenceFileVersionId": "24000000-0000-0000-0000-000000000007"
       },
       "facts": {
         "sources": {

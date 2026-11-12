@@ -656,6 +656,7 @@ export const dashboardMessages = {
         disciplineReadiness: {
           unsavedChanges: "The discipline reopening reason has unsaved changes.",
           leaveUnsavedConfirm: "Leave this page and discard the unsaved discipline reopening reason?",
+          discardReason: "Discard reason",
           title: "Design readiness",
           description: "All five discipline packages must be frozen before a tender can proceed.",
           inaccessible: "Readiness is shown only to users with access across all five Design disciplines.",
@@ -4455,6 +4456,7 @@ export const dashboardMessages = {
         disciplineReadiness: {
           unsavedChanges: "يوجد سبب غير محفوظ لإعادة فتح التخصص.",
           leaveUnsavedConfirm: "هل تريد مغادرة الصفحة وإهمال سبب إعادة فتح التخصص غير المحفوظ؟",
+          discardReason: "إهمال السبب",
           title: "جاهزية التصميم",
           description: "يجب تجميد حزم التخصصات الخمس قبل متابعة المناقصة.",
           inaccessible: "تظهر الجاهزية للمستخدمين الذين لديهم صلاحية عبر تخصصات التصميم الخمسة فقط.",

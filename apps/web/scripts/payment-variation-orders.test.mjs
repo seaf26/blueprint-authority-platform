@@ -45,6 +45,7 @@ test("Contract Payments screen renders version history and keeps the IPC eligibi
   assert.match(page, /<VariationOrders contractId=\{contractId\}/);
   assert.match(page, /variationOrderHistory\(handle, contractId\)/);
   assert.match(panel, /lang=\{locale\}/);
+  assert.match(panel, /<Card lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}>/);
   assert.match(panel, /approvalsRecorded/);
   assert.match(panel, /unavailable-work-start-source-not-configured/);
   assert.match(panel, /retry\?\.key === retryKey/);

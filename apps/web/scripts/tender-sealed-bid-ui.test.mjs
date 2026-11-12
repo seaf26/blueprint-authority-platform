@@ -40,6 +40,9 @@ const component = loadTypescript(componentPath, {
     CardTitle: () => null,
   },
   "@/lib/i18n/dashboard-locale": locale,
+  "@/lib/hooks/use-unsaved-dashboard-navigation": {
+    useUnsavedDashboardNavigation: () => ({ hasUnsavedChanges: false, markDirty: () => {}, clearDirty: () => {} }),
+  },
   "@/lib/i18n/project-date": { formatProjectDateTime: (value) => value },
   "./private-file-preview": { TenderPrivateFilePreview: () => null },
 });
@@ -99,6 +102,8 @@ test("revision UI offers an optional encrypted financial replacement and submits
   assert.match(source, /financial_envelope_id: revisionFinancialId \?\? financialId!?/);
   assert.ok(source.includes("revisionFinancialOptional"));
   assert.match(source, /initialBid\.revision && !revisionSubmitted/);
+  assert.match(source, /initialBid\.financialEnvelopeId \? copy\.revisionFinancialOptional : copy\.revisionFinancialRequired/);
+  assert.match(source, /revisionFileId && \(revisionFinancialId \|\| financialId\)/);
   assert.ok(source.includes("revisionFinancialRequired"));
   assert.match(source, /if \(!\(revisionFinancialId \|\| financialId\)\) return setMessage\(copy\.revisionChooseBothFiles\)/);
 });

@@ -393,7 +393,7 @@ test("Site page passes the active locale into both request forms", () => {
 test("inspection request protects drafts and preserves retry after uncertain outcomes", () => {
   assert.match(inspectionRequestSource, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
   assert.match(inspectionRequestSource, /onChange=\{\(\) => navigation\.markDirty\("site-inspection-request"\)\}/);
-  assert.match(inspectionRequestSource, /navigation\.clearDirty\("site-inspection-request"\)/);
+  assert.match(inspectionRequestSource, /if \(response\.ok\) \{\s*setSubmitted\(true\);\s*navigation\.clearDirty\("site-inspection-request"\);/);
   assert.match(inspectionRequestSource, /catch \{\s*setMessage\(copy\.messages\.interrupted\);\s*\} finally \{\s*setBusy\(false\);/);
   assert.match(
     inspectionRequestSource,
@@ -411,7 +411,7 @@ test("RFI composer guards drafts and clears only after explicit reset or a confi
   assert.match(rfiComposeSource, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
   assert.match(rfiComposeSource, /onChange=\{\(\) => navigation\.markDirty\("site-rfi-compose"\)\}/);
   assert.match(rfiComposeSource, /navigation\.clearDirty\("site-rfi-compose"\)/);
-  assert.match(rfiComposeSource, /if \(response\.ok\) \{[\s\S]*?navigation\.clearDirty\("site-rfi-compose"\)/);
+  assert.match(rfiComposeSource, /if \(response\.ok\) \{\s*setSubmitted\(true\);\s*setMessage\(copy\.messages\.submitted\);\s*navigation\.clearDirty\("site-rfi-compose"\)/);
   assert.match(rfiComposeSource, /navigation\.hasUnsavedChanges \? <p role="status"/);
   assert.ok(messages.en.siteInspection.rfiCompose.unsavedChanges);
   assert.ok(messages.ar.siteInspection.rfiCompose.unsavedChanges);

@@ -27,6 +27,10 @@ test("discipline freeze and reasoned unfreeze send the double-submit CSRF token 
   assert.match(source, /<Textarea[\s\S]{0,220}maxLength=\{2000\}/);
   assert.doesNotMatch(source, /window\.prompt/);
   assert.doesNotMatch(source, /window\.confirm/);
+  assert.match(source, /<AlertDialog open=\{confirmDiscardUnfreeze\}/);
+  assert.match(source, /function requestCloseUnfreeze\(\)/);
+  assert.match(source, /if \(unfreezeReason\) \{\s*setConfirmDiscardUnfreeze\(true\)/);
+  assert.match(source, /copy\.discardReason/);
   assert.match(source, /\/unfreeze/);
   assert.match(source, /reason: reason\.trim\(\)/);
   assert.match(source, /command_id: command\.commandId/);
@@ -59,6 +63,8 @@ test("the reasoned unfreeze dialog keeps its required copy localized and the rea
   for (const copy of ["Reason for reopening", "سبب إعادة الفتح", "Reopen discipline", "إعادة فتح التخصص"]) {
     assert.ok(localeSource.includes(copy), `Expected localized dialog copy: ${copy}`);
   }
+  assert.match(localeSource, /discardReason: "Discard reason"/);
+  assert.match(localeSource, /discardReason: "إهمال السبب"/);
 });
 
 test("a confirmed freeze refreshes the server-owned five-discipline readiness projection", async () => {
