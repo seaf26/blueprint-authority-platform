@@ -14,9 +14,9 @@ Provide safe recovery from unexpected render or data errors in active Projects, 
 
 ## Regression and verification
 
-- `apps/web/scripts/dashboard-module-error.test.mjs` covers route-group wiring, bilingual direction, retry affordance, and non-disclosure of error details.
+- `apps/web/scripts/dashboard-module-error.test.mjs` covers route-group wiring, bilingual direction, the Next error boundary's `reset` callback wired to the retry button, and non-disclosure of error details.
 - Run the source regression, web lint/typecheck/build, and authenticated EN/AR error-recovery walkthrough during the coordinated Web bulk pass.
 
 ## State
 
-Implementation source and deferred regression are added. W-01–W-05 remain open until the full module and error-state walkthrough passes.
+Implementation and deferred regression now use and assert the Next error boundary's `reset` callback for retry. No tests, lint, typecheck, build, or browser walkthrough have run. W-01–W-05 remain open until the full module and error-state walkthrough passes.

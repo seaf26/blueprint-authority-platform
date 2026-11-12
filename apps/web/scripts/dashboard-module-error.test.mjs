@@ -22,7 +22,9 @@ test("active project, site, and tender routes share a localized retry boundary",
   assert.match(component, /lang=\{locale\}/);
   assert.match(component, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(component, /role="alert"/);
-  assert.match(component, /onClick=\{retry\}/);
+  assert.match(component, /DashboardModuleError\(\{ reset \}: \{ error: unknown; reset: \(\) => void \}\)/);
+  assert.match(component, /onClick=\{reset\}/);
+  assert.doesNotMatch(component, /\bretry\b/);
   assert.match(component, /copy\.workspaceErrorTitle/);
   assert.match(component, /copy\.workspaceErrorDescription/);
   assert.match(component, /copy\.retryWorkspace/);

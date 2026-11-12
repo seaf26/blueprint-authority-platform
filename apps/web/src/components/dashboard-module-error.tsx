@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages } from "@/lib/i18n/dashboard-locale";
 
-export function DashboardModuleError({ retry }: { error: unknown; reset: () => void; retry: () => void }) {
+export function DashboardModuleError({ reset }: { error: unknown; reset: () => void }) {
   const [locale, setLocale] = useState<"en" | "ar">("en");
   useEffect(() => {
     if (document.cookie.split(";").some((item) => item.trim() === "ba_locale=ar")) setLocale("ar");
@@ -21,7 +21,7 @@ export function DashboardModuleError({ retry }: { error: unknown; reset: () => v
           <CardDescription>{copy.workspaceErrorDescription}</CardDescription>
         </CardHeader>
       </Card>
-      <Button variant="outline" onClick={retry}>{copy.retryWorkspace}</Button>
+      <Button variant="outline" onClick={reset}>{copy.retryWorkspace}</Button>
     </div>
   );
 }
