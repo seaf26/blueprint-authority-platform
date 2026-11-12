@@ -2285,3 +2285,9 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 
 - **Implemented:** added mark-all-read to the Contractor programme decision inbox using the existing project-scoped API command and same-origin CSRF route. It appears only when unread notices exist, blocks overlapping actions, exposes a localized pending state, and refreshes only after confirmed success. Added English/Arabic labels and a regression source assertion.
 - **Verification:** `git diff --check` passed. Tests, lint, typecheck, build, and browser walkthrough remain deferred to the coordinated bulk pass; PL-16/W-05 remain open.
+
+## W-05/F-01 Contract Payments loading state — 2026-11-12
+
+- **Brief:** add an immediate loading fallback to the authenticated Contract Payments workspace. Base revision: `9b6a65c` on `dev`. Owned files: Payments route loading component, EN/AR dictionary, existing localization regression source, spec 310, and this plan.
+- **Implemented:** added payment-specific loading copy using the account locale as a temporary fallback, with RTL metadata and accessible busy/status semantics. The state contains no Contract or financial records; loaded page locale and workflow behavior are unchanged.
+- **Verification:** regression source added. Tests, lint, typecheck, build, and browser walkthrough remain deferred to the coordinated Web bulk pass; W-05/F-01 remain open.

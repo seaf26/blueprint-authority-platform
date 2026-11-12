@@ -6,6 +6,10 @@ const page = new URL(
   "../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/page.tsx",
   import.meta.url,
 );
+const loading = new URL(
+  "../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/loading.tsx",
+  import.meta.url,
+);
 const contractorPanel = new URL(
   "../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/payments/contractor-ipc-claims.tsx",
   import.meta.url,
@@ -104,6 +108,17 @@ test("Contract payment page resolves project-localized metadata and passes local
   assert.match(source, /<div lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(source, /<Card lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(source, /<Card>\s*<CardHeader>\s*<CardTitle>\{copy\.closeoutGateTitle\}<\/CardTitle>\s*<CardDescription>\{copy\.closeoutGateDescription\}<\/CardDescription>/);
+});
+
+test("Contract payment workspace has an account-locale bilingual loading state without record data", async () => {
+  const [loadingSource, localeSource] = await Promise.all([readFile(loading, "utf8"), readFile(locale, "utf8")]);
+  assert.match(loadingSource, /resolveDashboardLocale\(\(await cookies\(\)\)\.get\("ba_locale"\)\?\.value\)/);
+  assert.match(loadingSource, /lang=\{locale\}[\s\S]*?dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+  assert.match(loadingSource, /role="status"[\s\S]*?aria-busy="true"/);
+  assert.match(loadingSource, /copy\.workspaceLoadingTitle/);
+  assert.match(localeSource, /workspaceLoadingTitle: "Loading Contract Payments"/);
+  assert.match(localeSource, /workspaceLoadingTitle: "جارٍ تحميل مدفوعات العقد"/);
+  assert.doesNotMatch(loadingSource, /claimId|payableAmount|paymentStatus|bankEvidence/i);
 });
 
 test("payment dispute and history sections expose their localized heading as an accessible name", async () => {
