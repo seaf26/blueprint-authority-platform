@@ -3884,6 +3884,22 @@ test("preserves coherent Design transmittal SLA status in the assigned review qu
   assert.deepEqual(await loadProjectDesignReviewQueue("opaque-session", dependencies, projectId), { status: "unavailable" });
 });
 
+test("hides the assigned Design review queue when current reviewer access is denied", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000001";
+  const queue = await loadProjectDesignReviewQueue(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestReviewQueue: async () => projectsResponse(403, { error: { code: "FORBIDDEN" } }),
+    },
+    projectId,
+  );
+
+  assert.deepEqual(queue, { status: "inaccessible" });
+});
+
 test("loads scoped Design comment inbox data without exposing private evidence locators", async () => {
   const projectId = "00000000-0000-0000-0000-000000000001";
   const commentId = "00000000-0000-0000-0000-000000000002";
