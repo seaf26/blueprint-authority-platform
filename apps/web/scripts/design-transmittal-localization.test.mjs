@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
+import { formatReviewDuration } from "../src/lib/i18n/review-duration.mjs";
 import { submitDesignTransmittalDraft } from "../src/server/auth/dashboard-data.mjs";
 
 const composerPath = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/transmittal-composer.tsx", import.meta.url);
@@ -26,18 +27,13 @@ test("Design transmittal review displays sent and received times in project loca
   assert.match(source, /independently from the configured review SLA/);
   assert.match(source, /item\.reviewSlaStatus === "overdue"/);
   assert.match(source, /copy\.reviewDue/);
-  assert.match(source, /const reviewDuration = item\.reviewDueAt \? formatReviewDuration\(item\.reviewDueAt, locale\) : null/);
+  assert.match(source, /formatReviewDuration\(item\.reviewDueAt, locale, Date\.now\(\)\)/);
   assert.match(source, /reviewDuration \? \(/);
   assert.match(source, /reviewDuration\.dueNow\s*\? copy\.reviewDueNow/);
   assert.match(source, /reviewDuration\.lessThanMinute[\s\S]*?copy\.reviewLessThanMinuteOverdue[\s\S]*?copy\.reviewLessThanMinuteRemaining/);
   assert.match(source, /reviewDuration\.overdue \? copy\.reviewOverdueDuration : copy\.reviewTimeRemaining/);
-  assert.match(source, /new Intl\.NumberFormat\(locale === "ar" \? "ar-EG" : "en-GB"/);
-  assert.match(source, /differenceMilliseconds === 0/);
-  assert.match(source, /Math\.floor\(Math\.abs\(differenceMilliseconds\) \/ 1000\)/);
-  assert.match(source, /wholeSeconds < 60/);
-  assert.match(source, /wholeSeconds >= 86_400 \? "day" : wholeSeconds >= 3600 \? "hour" : "minute"/);
-  assert.match(source, /Math\.floor\(wholeSeconds \/ divisor\)/);
-  assert.match(source, /const reviewDuration = item\.reviewDueAt \? formatReviewDuration\(item\.reviewDueAt, locale\) : null/);
+  assert.match(source, /import \{ formatReviewDuration \} from "@\/lib\/i18n\/review-duration\.mjs"/);
+  assert.match(source, /formatReviewDuration\(item\.reviewDueAt, locale, Date\.now\(\)\)/);
   assert.match(source, /reviewDuration \? \(/);
   assert.match(source, /<bdi dir="auto">/);
   assert.match(source, /<p className="text-muted-foreground mt-1 text-sm" dir="auto">\s*\{interpolate\(copy\.reviewDue/);
@@ -57,14 +53,23 @@ test("Design transmittal review displays sent and received times in project loca
   assert.match(locale, /reviewDueNow: "مستحقة الآن"/);
   assert.match(locale, /reviewLessThanMinuteRemaining: "متبقٍ أقل من دقيقة"/);
   assert.match(locale, /reviewLessThanMinuteOverdue: "متأخرة بأقل من دقيقة"/);
-  for (const [seconds, expectedUnit, expectedAmount] of [[3_601, "hour", 1], [86_401, "day", 1]]) {
-    const unit = seconds >= 86_400 ? "day" : seconds >= 3600 ? "hour" : "minute";
-    const divisor = unit === "day" ? 86_400 : unit === "hour" ? 3600 : 60;
-    assert.equal(unit, expectedUnit);
-    assert.equal(Math.floor(seconds / divisor), expectedAmount);
+  const now = Date.parse("2026-11-12T12:00:00.000Z");
+  assert.equal(formatReviewDuration("2026-11-12T13:00:01.000Z", "en", now)?.value, "1 hour");
+  assert.equal(formatReviewDuration("2026-11-13T12:00:01.000Z", "en", now)?.value, "1 day");
+  assert.deepEqual(formatReviewDuration("2026-11-12T12:00:00.000Z", "en", now), {
+    value: "", overdue: false, dueNow: true, lessThanMinute: false,
+  });
+  for (const seconds of [1, 59]) {
+    assert.deepEqual(formatReviewDuration(new Date(now + seconds * 1000).toISOString(), "en", now), {
+      value: "", overdue: false, dueNow: false, lessThanMinute: true,
+    });
   }
-  for (const seconds of [1, 59]) assert.ok(seconds < 60, `remaining ${seconds}s uses less-than-a-minute copy`);
-  for (const seconds of [-1, -59]) assert.ok(Math.abs(seconds) < 60, `overdue ${Math.abs(seconds)}s uses less-than-a-minute copy`);
+  for (const seconds of [1, 59]) {
+    assert.deepEqual(formatReviewDuration(new Date(now - seconds * 1000).toISOString(), "en", now), {
+      value: "", overdue: true, dueNow: false, lessThanMinute: true,
+    });
+  }
+  assert.equal(formatReviewDuration(null, "en", now), null);
   assert.match(source, /copy\.disciplines\[revision\.discipline as keyof typeof copy\.disciplines\] \?\? revision\.discipline/);
   assert.match(source, /ReceiptForm[^>]*timeZone=\{timeZone\}/);
   assert.match(receiptForm, /copy\.disciplines\[revision\.discipline as DesignDiscipline\] \?\? revision\.discipline/);
