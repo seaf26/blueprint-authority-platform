@@ -14,6 +14,8 @@ Implemented idempotent per-item and mark-all read commands. Each command recheck
 
 Implemented an event-bound notice for exact `approved`/`revise` decisions and rendered it on the Design overview and review workspaces with fixed localized labels and a Design history anchor. Updated Web parsing/BFF target allowlists and OpenAPI schema. Regression source changes cover event binding and authority loss. No checks were run; independent review and bulk verification remain pending.
 
+Pushed as `cb3108a` to GitHub `dev` for owner testing. The push workflow run `43194000730` did not start any job steps: GitHub reported failed recent account payments or a spending-limit restriction. This is an infrastructure blocker, not a code-check result. The independent review task launcher rejected the current saved-project context; no independent review is claimed. Local `tmp/` remains untracked and was excluded.
+
 ## Coding checkpoint — 2026-11-12 — hosted Google Fonts build retry
 
 GitHub run `43184250284` passed Web foundation tests, lint, and typecheck, then
