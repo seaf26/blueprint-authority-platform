@@ -3850,7 +3850,10 @@ test("preserves coherent Design transmittal SLA status in the assigned review qu
     },
   };
   const dependencies = {
-    ...base,
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    now: () => Date.parse("2026-10-25T07:00:00.000Z"),
     requestReviewQueue: async () => projectsResponse(200, responseBody),
   };
 

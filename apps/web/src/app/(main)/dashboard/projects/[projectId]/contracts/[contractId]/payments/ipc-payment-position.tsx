@@ -22,6 +22,7 @@ export function IpcPaymentPositionView({ contractId, ipcVersionId, locale, timeZ
   timeZone: string;
 }) {
   const copy = dashboardMessages[locale].workspace.payments.paymentHistory;
+  const payableEvidenceLabel = copy.payableEvidence;
   const previewCopy = dashboardMessages[locale].siteInspection;
   const [result, setResult] = useState<Result>({ status: "loading" });
   const [workingEvent, setWorkingEvent] = useState<string | null>(null);
@@ -145,7 +146,7 @@ export function IpcPaymentPositionView({ contractId, ipcVersionId, locale, timeZ
           downloadLabel={previewCopy.openOrDownloadFile}
           failedLabel={previewCopy.previewFailed}
           href={`/api/contracts/${encodeURIComponent(contractId)}/ipc-versions/${encodeURIComponent(ipcVersionId)}/evidence/approved-payable/${encodeURIComponent(position.approvedPayableEvidenceFileVersionId)}/content`}
-          label={copy.payableEvidence}
+          label={payableEvidenceLabel}
           loadingLabel={previewCopy.previewLoading}
           previewLabel={previewCopy.previewFile}
           unsupportedLabel={previewCopy.previewUnsupported}

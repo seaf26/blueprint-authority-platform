@@ -67,7 +67,9 @@ function emptyDraft(): Draft {
   return { workItemId: "", origin: "", reason: "", changedScope: "", estimatedValue: "", currency: "", timeImpact: "", evidenceIds: "" };
 }
 
-function stateCopy(state: ProposalVersion["state"], copy: (typeof dashboardMessages)["en"]["workspace"]["payments"]["variationOrders"]) {
+type VariationOrderCopy = (typeof dashboardMessages)[DashboardLocale]["workspace"]["payments"]["variationOrders"];
+
+function stateCopy(state: ProposalVersion["state"], copy: VariationOrderCopy) {
   return state === "rejected" ? copy.rejected
     : state === "re-scope-approved" ? copy.reScopeApproved
       : state === "owner-value-approved" ? copy.ownerValueApproved

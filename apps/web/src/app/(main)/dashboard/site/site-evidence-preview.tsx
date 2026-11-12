@@ -149,7 +149,9 @@ export function SiteEvidencePreview({
         setPreview({ status: "unsupported" });
         return;
       }
-      const url = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+      const blobBuffer = new ArrayBuffer(bytes.byteLength);
+      new Uint8Array(blobBuffer).set(bytes);
+      const url = URL.createObjectURL(new Blob([blobBuffer], { type: mimeType }));
       if (currentRequest !== requestId.current) {
         URL.revokeObjectURL(url);
         return;

@@ -161,7 +161,7 @@ export function OwnerIpcInstructionQueue({ contractId, locale, timeZone }: { con
       const body = await response.json().catch(() => null) as { status?: string; fileVersionId?: string } | null;
       if ([401, 403, 404].includes(response.status)) setMessage(copy.denied);
       else if (response.status === 409) { await clearPaymentCommandId(`payable-evidence:${item.claimId}`, fingerprint); setMessage(copy.conflict); await refresh(); }
-      else if (!response.ok || !UUID.test(body?.fileVersionId ?? "") || !["uploaded", "replayed"].includes(body?.status ?? "")) setMessage(copy.uploadFailed);
+      else if (!response.ok || !body || !UUID.test(body.fileVersionId ?? "") || !["uploaded", "replayed"].includes(body.status ?? "")) setMessage(copy.uploadFailed);
       else {
         setPayableEvidence((current) => ({ ...current, [item.claimId]: body.fileVersionId! }));
         await storePaymentEvidenceVersion(`payable-evidence:${item.claimId}`, fingerprint, body.fileVersionId!);

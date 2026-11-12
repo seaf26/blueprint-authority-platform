@@ -1344,7 +1344,9 @@ paths:
               type: object
               required: [commandId, expectedSettingsVersion, reviewDurationSeconds]
               properties:
-                commandId: *id001
+                commandId:
+                  type: string
+                  format: uuid
                 expectedSettingsVersion:
                   type: integer
                   minimum: 0

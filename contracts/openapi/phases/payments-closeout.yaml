@@ -777,7 +777,7 @@ paths:
               additionalProperties: false
       responses:
         '200': { description: Idempotent replay of this exact evidence upload., content: { application/json: { schema: { $ref: '#/components/schemas/UploadedPaymentEvidenceEnvelope' } } } }
-        '201': { description: Private immutable FileVersion created., content: { application/json: { schema: { $ref: '#/components/schemas/UploadedPaymentEvidenceEnvelope' } } }
+        '201': { description: Private immutable FileVersion created., content: { application/json: { schema: { $ref: '#/components/schemas/UploadedPaymentEvidenceEnvelope' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/SafeNotFound' }
         '409': { $ref: '#/components/responses/VersionConflict' }

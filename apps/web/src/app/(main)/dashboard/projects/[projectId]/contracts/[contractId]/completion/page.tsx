@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { contractCompletionWorkspace, SESSION_COOKIE } from "@/server/auth/bff";
+import { projectDashboardLocale } from "@/server/auth/project-locale";
 
 import { completionCopy } from "./completion-copy";
 import { CompletionActions } from "./completion-actions";
@@ -16,14 +17,22 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const [{ projectId }, jar] = await Promise.all([params, cookies()]);
-  const locale = resolveDashboardLocale(jar.get("ba_locale")?.value);
+  const locale = await projectDashboardLocale(
+    jar.get(SESSION_COOKIE)?.value,
+    projectId,
+    resolveDashboardLocale(jar.get("ba_locale")?.value),
+  );
   return { title: completionCopy[locale].metadataTitle, description: completionCopy[locale].metadataDescription };
 }
 
 export default async function Page({ params }: Props) {
   const { projectId, contractId } = await params;
   const jar = await cookies();
-  const locale = resolveDashboardLocale(jar.get("ba_locale")?.value);
+  const locale = await projectDashboardLocale(
+    jar.get(SESSION_COOKIE)?.value,
+    projectId,
+    resolveDashboardLocale(jar.get("ba_locale")?.value),
+  );
   const handle = jar.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
   if (!UUID.test(projectId) || !UUID.test(contractId)) return <Unavailable locale={locale} />;

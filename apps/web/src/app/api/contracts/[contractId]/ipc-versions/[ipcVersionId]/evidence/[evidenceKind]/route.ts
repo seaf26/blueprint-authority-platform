@@ -12,7 +12,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ con
   const { contractId, ipcVersionId, evidenceKind } = await params;
   const commandId = request.headers.get("Idempotency-Key");
   const kind = evidenceKind === "approved-payable" || evidenceKind === "payment-transfer" ? evidenceKind : null;
-  if (!UUID.test(contractId) || !UUID.test(ipcVersionId) || !UUID.test(commandId ?? "") || !kind) return NextResponse.json({ status: "inaccessible" }, { status: 404 });
+  if (!UUID.test(contractId) || !UUID.test(ipcVersionId) || typeof commandId !== "string" || !UUID.test(commandId) || !kind) return NextResponse.json({ status: "inaccessible" }, { status: 404 });
   if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("multipart/form-data")) return NextResponse.json({ status: "invalid" }, { status: 415 });
   let form: FormData;
   try { form = await request.formData(); } catch { return NextResponse.json({ status: "invalid" }, { status: 422 }); }

@@ -63,7 +63,7 @@ export function IpcPaymentInstallmentForm({ contractId, ipcVersionId, locale, po
         const body = await response.json().catch(() => null) as UploadResult | null;
         if ([401, 403, 404].includes(response.status)) { setError(copy.installmentDenied); return null; }
         if (response.status === 409) { setError(copy.installmentConflict); return null; }
-        if (!response.ok || !UUID.test(body?.fileVersionId ?? "") || !["uploaded", "replayed"].includes(body?.status ?? "")) { setError(copy.evidenceUploadFailed); return null; }
+        if (!response.ok || !body || !UUID.test(body.fileVersionId ?? "") || !["uploaded", "replayed"].includes(body.status ?? "")) { setError(copy.evidenceUploadFailed); return null; }
         next[key] = body.fileVersionId!;
         await storePaymentEvidenceVersion(`transfer-evidence:${ipcVersionId}`, fileIdempotencyFingerprint, body.fileVersionId!);
         await clearPaymentCommandId(`transfer-evidence:${ipcVersionId}`, fileIdempotencyFingerprint);
@@ -155,7 +155,7 @@ export function IpcPaymentInstallmentForm({ contractId, ipcVersionId, locale, po
             const evidenceFingerprint = JSON.stringify({ contractId, ipcVersionId, businessVersion: position.ipcVersionRef.businessVersion, expectedConcurrencyVersion: position.recordVersion, fileIndex: index, file: await fileContentFingerprint(file) });
             const id = await readPaymentEvidenceVersion(`transfer-evidence:${ipcVersionId}`, evidenceFingerprint);
             return id ? [await fileKey(file, index), id] as const : null;
-          })).then((restored) => setFileVersionIds(Object.fromEntries(restored.filter((entry): entry is readonly [string, string] => entry !== null))).catch(() => setError(copy.evidenceUploadFailed));
+          })).then((restored) => setFileVersionIds(Object.fromEntries(restored.filter((entry): entry is readonly [string, string] => entry !== null)))).catch(() => setError(copy.evidenceUploadFailed));
         }} /><p className="text-xs text-muted-foreground">{new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(Object.keys(fileVersionIds).length)} / {new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(files.length)}</p>
           {Object.values(fileVersionIds).map((fileVersionId, index) => <SiteEvidencePreview
             key={fileVersionId}

@@ -8800,7 +8800,7 @@ export async function loadIpcPaymentPosition(sessionHandle, dependencies, contra
         !Array.isArray(installment.evidenceFileVersionIds) || installment.evidenceFileVersionIds.length < 1 || installment.evidenceFileVersionIds.length > 10 ||
         !isUniqueUuidList(installment.evidenceFileVersionIds, 10) ||
         typeof installment.canConfirmReceipt !== "boolean" ||
-        !(installment.receiptReceivedAt === null || (typeof installment.receiptReceivedAt === "string" && Number.isFinite(Date.parse(installment.receiptReceivedAt)))) return { status: "unavailable" };
+        !(installment.receiptReceivedAt === null || (typeof installment.receiptReceivedAt === "string" && Number.isFinite(Date.parse(installment.receiptReceivedAt))))) return { status: "unavailable" };
       installmentIds.add(installmentRef.recordId);
       transferIds.add(installment.verifiedTransferId);
       eventIds.add(installment.eventId);
@@ -12399,8 +12399,8 @@ export async function loadVariationOrderHistory(sessionHandle, dependencies, con
 }
 
 /** @param {string|null|undefined} sessionHandle
- * @param {{getSessionCredentials:(handle:string)=>Promise<object|null>,refreshTokens:(token:string)=>Promise<object|null>,rotateSession:(handle:string,expected:string,tokens:object)=>Promise<boolean>,requestVariationOrderCommand:(accessToken:string,input:object)=>Promise<Response>,now?:()=>number}} dependencies
- * @param {{action:"raise"|"revise"|"re-scope"|"owner-value",contractId:string,variationOrderId?:string,commandId:string,command:object}} input
+ * @param {{getSessionCredentials:(handle:string)=>Promise<{access_token:string,refresh_token:string,access_token_id:string,access_token_expires_at:string,refresh_token_expires_at:string|null,expires_in:number}|null>,refreshTokens:(token:string)=>Promise<{access_token:string,refresh_token:string,expires_in:number}|null>,rotateSession:(handle:string,expected:string,tokens:{access_token:string,refresh_token:string,expires_in:number})=>Promise<boolean>,requestVariationOrderCommand:(accessToken:string,input:{action:"raise"|"revise"|"re-scope"|"owner-value",contractId:string,variationOrderId?:string,commandId:string,command:Record<string,unknown>})=>Promise<Response>,now?:()=>number}} dependencies
+ * @param {{action:"raise"|"revise"|"re-scope"|"owner-value",contractId:string,variationOrderId?:string,commandId:string,command:Record<string,unknown>}} input
  */
 export async function submitVariationOrderCommand(sessionHandle, dependencies, input) {
   if (!input || !["raise", "revise", "re-scope", "owner-value"].includes(input.action) ||

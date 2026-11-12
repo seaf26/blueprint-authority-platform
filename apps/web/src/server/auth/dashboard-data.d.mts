@@ -5721,9 +5721,9 @@ export type VariationOrderVersion = {
 export function loadVariationOrderHistory(
   sessionHandle: string | null | undefined,
   dependencies: {
-    getSessionCredentials: (handle: string) => Promise<object | null>;
-    refreshTokens: (token: string) => Promise<object | null>;
-    rotateSession: (handle: string, expected: string, tokens: object) => Promise<boolean>;
+    getSessionCredentials: (handle: string) => Promise<{ access_token: string; refresh_token: string; access_token_id: string; access_token_expires_at: string; refresh_token_expires_at: string | null; expires_in: number } | null>;
+    refreshTokens: (token: string) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (handle: string, expected: string, tokens: { access_token: string; refresh_token: string; expires_in: number }) => Promise<boolean>;
     requestVariationOrderHistory: (accessToken: string, contractId: string) => Promise<Response>;
     now?: () => number;
   },
@@ -5735,13 +5735,13 @@ export function loadVariationOrderHistory(
 export function submitVariationOrderCommand(
   sessionHandle: string | null | undefined,
   dependencies: {
-    getSessionCredentials: (handle: string) => Promise<object | null>;
-    refreshTokens: (token: string) => Promise<object | null>;
-    rotateSession: (handle: string, expected: string, tokens: object) => Promise<boolean>;
-    requestVariationOrderCommand: (accessToken: string, input: object) => Promise<Response>;
+    getSessionCredentials: (handle: string) => Promise<{ access_token: string; refresh_token: string; access_token_id: string; access_token_expires_at: string; refresh_token_expires_at: string | null; expires_in: number } | null>;
+    refreshTokens: (token: string) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (handle: string, expected: string, tokens: { access_token: string; refresh_token: string; expires_in: number }) => Promise<boolean>;
+    requestVariationOrderCommand: (accessToken: string, input: { action: "raise" | "revise" | "re-scope" | "owner-value"; contractId: string; variationOrderId?: string; commandId: string; command: Record<string, unknown> }) => Promise<Response>;
     now?: () => number;
   },
-  input: { action: "raise" | "revise" | "re-scope" | "owner-value"; contractId: string; variationOrderId?: string; commandId: string; command: object },
+  input: { action: "raise" | "revise" | "re-scope" | "owner-value"; contractId: string; variationOrderId?: string; commandId: string; command: Record<string, unknown> },
 ): Promise<
   | { status: "committed" | "replayed"; data: { outcome: "committed" | "historical-result"; state: string; reference: { recordType: "variation-order" | "variation-order-decision"; recordId: string; businessVersion: number }; eventId: string } }
   | { status: "invalid" | "unauthenticated" | "denied" | "inaccessible" | "conflict" | "unavailable" }
