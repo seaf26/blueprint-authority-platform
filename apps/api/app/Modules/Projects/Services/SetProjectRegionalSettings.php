@@ -16,7 +16,6 @@ final readonly class SetProjectRegionalSettings
 {
     private const OWNER_ROLES = ['owner-ceo', 'owner-project-manager'];
 
-
     public function __construct(private CurrentCustomerAuthority $authority) {}
 
     /** @return array{status:string,settingsVersion?:int,timezone?:string|null,currency?:string|null,country?:string|null} */
