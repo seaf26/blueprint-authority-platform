@@ -18,6 +18,8 @@ Use GitHub `dev` as the shared testing branch while implementation continues. Pu
 
 **E-01/W-05 outage form checkpoint — 2026-11-12:** interval and evidence edits now use the shared unsaved-navigation guard. A verified outage clears the form; partial uploaded evidence remains protected until verification or explicit confirmed restart. Restart now resets the native file input as well as the form state. Added EN/AR status/confirmation, deferred assertions, and [spec 294](../../specs/294-site-outage-draft-protection/spec.md). No tests, lint, typecheck, build, or browser walkthrough were run; include interrupted upload/verify, retry identity, restart, and bilingual Owner navigation in the bulk pass. E-01/W-05 stay open.
 
+**E-07/W-05 Contractor drawing checkpoint — 2026-11-12:** source/review selection, title/number edits, and PDF selection now use a distinct shared unsaved-navigation guard key. Successful submission clears only that key; retryable failures retain it. Added EN/AR status/confirmation, deferred assertions, and [spec 295](../../specs/295-site-contractor-drawing-draft-protection/spec.md). No tests, lint, typecheck, build, or browser walkthrough were run; include exact source/review reference, staged-PDF retry, and Contractor EN/AR navigation in the final pass. E-07/W-05 stay open.
+
 ## Coding checkpoint — 2026-11-12 — Payments Variation Order discard confirmation
 
 Replaced the Variation Order editor's native browser confirmation dialogs with

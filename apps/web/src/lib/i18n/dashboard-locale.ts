@@ -2732,6 +2732,8 @@ export const dashboardMessages = {
       accessChanged: "Your current access no longer permits this submission. Reload the page.",
       submissionNotConfirmed: "The submission was not confirmed. Retry with the same request to keep it safe.",
       connectionInterrupted: "The connection was interrupted. Retry with the same request to keep it safe.",
+      unsavedChanges: "This drawing submission has unsaved details or staged evidence.",
+      leaveUnsavedConfirm: "Leave this page and discard the drawing submission draft or staged evidence?",
       disciplines: {
         Architectural: "Architectural",
         Structural: "Structural",
@@ -6518,6 +6520,8 @@ export const dashboardMessages = {
       accessChanged: "لم تعد صلاحيتك الحالية تسمح بهذا التقديم. أعد تحميل الصفحة.",
       submissionNotConfirmed: "لم يتأكد إتمام التقديم. أعد المحاولة بالطلب نفسه لضمان سلامته.",
       connectionInterrupted: "انقطع الاتصال. أعد المحاولة بالطلب نفسه لضمان سلامته.",
+      unsavedChanges: "يحتوي تقديم الرسم على تفاصيل غير محفوظة أو دليل تم تجهيزه.",
+      leaveUnsavedConfirm: "هل تريد مغادرة الصفحة والتخلص من مسودة تقديم الرسم أو الدليل المجهز؟",
       disciplines: {
         Architectural: "معماري",
         Structural: "إنشائي",

@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { type DashboardLocale, dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
 
 type Discipline = "Architectural" | "Structural" | "Mechanical" | "Electrical" | "Plumbing";
@@ -62,6 +63,8 @@ export function SiteContractorDrawingForm({ locale }: { locale: DashboardLocale 
   const search = useSearchParams();
   const contractId = search.get("contractId");
   const copy = dashboardMessages[locale].siteContractorDrawings;
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
+  const draftKey = "site-contractor-drawing";
   const [state, setState] = useState<"loading" | "ready" | "inaccessible" | "unavailable">("loading");
   const [sources, setSources] = useState<Source[]>([]);
   const [resubmissionOptions, setResubmissionOptions] = useState<ResubmissionOption[]>([]);
@@ -127,6 +130,7 @@ export function SiteContractorDrawingForm({ locale }: { locale: DashboardLocale 
     setFileVersionId("");
     setSubmitted(false);
     setMessage("");
+    markDirty(draftKey);
   }
 
   function selectParentReview(nextId: string) {
@@ -138,6 +142,7 @@ export function SiteContractorDrawingForm({ locale }: { locale: DashboardLocale 
     }
     setSubmitCommandId("");
     setMessage("");
+    markDirty(draftKey);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -199,6 +204,7 @@ export function SiteContractorDrawingForm({ locale }: { locale: DashboardLocale 
       });
       if (response.ok) {
         setSubmitted(true);
+        clearDirty(draftKey);
         setMessage(copy.submittedForReview);
       } else if (response.status === 409) {
         setMessage(copy.sourceChanged);
@@ -256,7 +262,10 @@ export function SiteContractorDrawingForm({ locale }: { locale: DashboardLocale 
               disabled={busy || submitted || Boolean(selectedParent)}
               value={drawingNumber}
               maxLength={128}
-              onChange={(event) => setDrawingNumber(event.target.value)}
+              onChange={(event) => {
+                setDrawingNumber(event.target.value);
+                markDirty(draftKey);
+              }}
               required
             />
           </Label>
@@ -292,7 +301,10 @@ export function SiteContractorDrawingForm({ locale }: { locale: DashboardLocale 
               disabled={busy || submitted}
               value={title}
               maxLength={255}
-              onChange={(event) => setTitle(event.target.value)}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                markDirty(draftKey);
+              }}
               required
             />
           </Label>
@@ -303,10 +315,14 @@ export function SiteContractorDrawingForm({ locale }: { locale: DashboardLocale 
               type="file"
               accept="application/pdf"
               required={!fileVersionId}
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              onChange={(event) => {
+                setFile(event.target.files?.[0] ?? null);
+                markDirty(draftKey);
+              }}
             />
           </Label>
           {fileVersionId ? <p className="text-muted-foreground text-sm">{copy.stagedPdf}</p> : null}
+          {hasUnsavedChanges ? <p className="text-muted-foreground text-sm" role="status" aria-live="polite">{copy.unsavedChanges}</p> : null}
           <Button
             type="submit"
             disabled={busy || submitted || !selected || !file || !drawingNumber.trim() || !title.trim()}

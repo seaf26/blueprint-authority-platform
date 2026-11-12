@@ -515,6 +515,10 @@ test("Site Contractor dashboard exposes all review outcomes, exact-parent submis
   ]);
   assert.match(form, /uploadCommandId \|\| crypto\.randomUUID\(\)/);
   assert.match(form, /submitCommandId \|\| crypto\.randomUUID\(\)/);
+  assert.match(form, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
+  assert.match(form, /clearDirty\(draftKey\)/);
+  assert.match(form, /copy\.unsavedChanges/);
+  assert.match(form, /markDirty\(draftKey\)/);
   assert.match(form, /accept="application\/pdf"/);
   assert.match(form, /blueprint-csrf/);
   assert.match(form, /parentReviewRef/);
@@ -524,6 +528,8 @@ test("Site Contractor dashboard exposes all review outcomes, exact-parent submis
   assert.match(locale, /submissionType: "نوع التقديم"/);
   assert.match(locale, /resubmissionLinked: "This resubmission is linked to the exact/);
   assert.match(locale, /resubmissionLinked: "يرتبط هذا التقديم بالمراجعة المحددة/);
+  assert.match(locale, /leaveUnsavedConfirm: "Leave this page and discard the drawing submission/);
+  assert.match(locale, /leaveUnsavedConfirm: "هل تريد مغادرة الصفحة والتخلص من مسودة تقديم الرسم/);
   assert.match(form, /selectedParent \? \{ parentReviewRef: selectedParent\.parentReviewRef \} : \{\}/);
   assert.match(queue, /approved-for-field/);
   assert.match(queue, /rejected/);
