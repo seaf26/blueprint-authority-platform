@@ -21,6 +21,7 @@ Despite that boundary, the page and metadata title call the page “Tender openi
 5. The existing synthetic committee sign-in shortcut opens the Tender opening-readiness queue, so the committee preview lands in its scoped workflow instead of the technical-review queue.
 6. Committee and schedule edits are protected by the shared unsaved-navigation guard. A confirmed save clears the draft marker; controls lock while saving, and failed/conflicted requests retain the entered values.
 7. An appointed attendee who has not checked in sees a localized status explaining that check-in becomes available at the scheduled time; the status uses the existing readiness time fact and grants no additional action.
+8. The route loading state uses the account locale as an immediate fallback because Next.js loading components do not receive route parameters; after the scoped Tender resolves, the page applies its project locale. Both states use correct text direction, the loading state marks content busy for assistive technology, and it does not suggest that bid files or amounts are being opened.
 
 ## Dependencies, synthetic data, and preview roles
 
@@ -33,6 +34,7 @@ Owned files:
 
 - `specs/171-t05-opening-readiness-boundary/spec.md`
 - `apps/web/src/app/(main)/dashboard/tenders/[tenderId]/opening/page.tsx`
+- `apps/web/src/app/(main)/dashboard/tenders/[tenderId]/opening/loading.tsx`
 - `apps/web/src/lib/i18n/dashboard-locale.ts`
 - `apps/web/scripts/tender-opening-localization.test.mjs`
 - `apps/web/src/app/(main)/dashboard/tenders/[tenderId]/opening/tender-opening-configuration.tsx`

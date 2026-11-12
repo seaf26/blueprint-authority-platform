@@ -2129,3 +2129,9 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Gap:** the Owner status page rendered an em dash when no clarifications or addendum acknowledgements were outstanding, leaving the empty state unexplained.
 - **Implemented:** replaced the dash with localized English/Arabic copy and added a source regression assertion. Status projection, pending-item data, authority, and sealed-finance behavior are unchanged.
 - **Verification:** tests, lint, typecheck, build, and browser walkthrough remain deferred to the coordinated Tender/Web pass. T-07/W-05 remain open.
+
+## T-05/W-05 Tender opening loading state — 2026-11-12
+
+- **Gap:** the Tender opening-readiness route had no explicit localized loading view while its authenticated readiness records were loading.
+- **Implemented:** added an English/Arabic loading card with account-locale direction and `aria-busy`. Next.js loading components do not receive route parameters, so this is the immediate fallback; the loaded page applies the exact project locale after resolving the scoped Tender. It exposes no bid data and changes no API or opening behavior.
+- **Verification:** added a deferred source regression. Tests, lint, typecheck, build, and browser walkthrough remain queued for the coordinated Tender/Web pass; T-05/W-05 remain open.

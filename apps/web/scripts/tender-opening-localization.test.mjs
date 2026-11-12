@@ -8,6 +8,10 @@ const pageSource = readFileSync(
   new URL("app/(main)/dashboard/tenders/[tenderId]/opening/page.tsx", root),
   "utf8",
 );
+const loadingSource = readFileSync(
+  new URL("app/(main)/dashboard/tenders/[tenderId]/opening/loading.tsx", root),
+  "utf8",
+);
 const configurationSource = readFileSync(
   new URL("app/(main)/dashboard/tenders/[tenderId]/opening/tender-opening-configuration.tsx", root),
   "utf8",
@@ -23,6 +27,8 @@ test("Tender opening workspace has English and Arabic labels for readiness and a
   assert.match(localeSource, /title:\s*"جاهزية فتح المناقصة"/);
   assert.match(localeSource, /metadataTitle:\s*"Tender opening readiness \| Blueprint Authority"/);
   assert.match(localeSource, /metadataTitle:\s*"جاهزية فتح المناقصة \| Blueprint Authority"/);
+  assert.match(localeSource, /loading: "Loading Tender opening readiness…"/);
+  assert.match(localeSource, /loading: "جارٍ تحميل جاهزية فتح المناقصة…"/);
   assert.match(localeSource, /financial-envelope-protection-unvalidated["']?:\s*\n\s*"لم يتم التحقق من حماية الظرف المالي/);
   assert.match(localeSource, /actions:\s*\{[\s\S]*?checkIn:/);
   assert.match(localeSource, /checkInOpensAt: "Your check-in becomes available at the scheduled opening time\."/);
@@ -30,6 +36,13 @@ test("Tender opening workspace has English and Arabic labels for readiness and a
   for (const text of ["committee-configuration-missing", "attendance-threshold-not-met", "financial-envelope-protection-unvalidated"]) {
     assert.ok(localeSource.includes(text));
   }
+});
+
+test("opening workspace has an accessible localized loading state", () => {
+  assert.match(loadingSource, /resolveDashboardLocale\(\(await cookies\(\)\)\.get\("ba_locale"\)/);
+  assert.match(loadingSource, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+  assert.match(loadingSource, /aria-busy="true"/);
+  assert.match(loadingSource, /<CardDescription>\{copy\.loading\}<\/CardDescription>/);
 });
 
 test("opening page uses the localized readiness title and keeps official opening unavailable", () => {
