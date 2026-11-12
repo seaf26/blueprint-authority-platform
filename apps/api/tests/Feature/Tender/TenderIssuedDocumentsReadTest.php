@@ -233,6 +233,7 @@ final class TenderIssuedDocumentsReadTest extends TestCase
             ->where('scope_kind', 'tender')
             ->where('scope_project_id', self::PROJECT)
             ->where('scope_tender_id', self::TENDER)
+            ->where('status', 'active')
             ->update(['permission_ids' => ['tender.documents.read', 'tender.clarification.submit']]);
 
         $question = $this->postJson('/api/v1/tenders/'.self::TENDER.'/clarifications', [
@@ -267,14 +268,17 @@ final class TenderIssuedDocumentsReadTest extends TestCase
             ->assertJsonPath('data.question_text', 'Requester question must be hidden after grant revocation.')
             ->assertJsonPath('data.response.answer_text', 'Requester answer must be hidden after grant revocation.');
 
-        $revokedAt = now();
-        self::assertSame(1, ScopedAccessGrant::query()
+        $grantQuery = ScopedAccessGrant::query()
             ->where('customer_account_id', self::CONTRACTOR_ACCOUNT)
             ->where('role_id', 'contractor-estimator')
             ->where('scope_kind', 'tender')
             ->where('scope_project_id', self::PROJECT)
-            ->where('scope_tender_id', self::TENDER)
+            ->where('scope_tender_id', self::TENDER);
+        $permissionIdsBeforeRevocation = (clone $grantQuery)->value('permission_ids');
+        $revokedAt = now();
+        self::assertSame(1, (clone $grantQuery)->where('status', 'active')
             ->update(['status' => 'revoked', 'revoked_at' => $revokedAt]));
+        self::assertSame($permissionIdsBeforeRevocation, (clone $grantQuery)->value('permission_ids'));
 
         $this->getJson('/api/v1/tenders/'.self::TENDER.'/clarifications/'.$clarificationId)->assertNotFound()
             ->assertJsonMissingPath('data.question_text')
