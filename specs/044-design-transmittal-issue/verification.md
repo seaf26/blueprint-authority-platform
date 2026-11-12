@@ -1,5 +1,10 @@
 # Task 044 verification — Design transmittal draft and issue
 
+## D-05 issued transmittal immutability follow-up — 2026-11-12 (source update; not run)
+
+- The API previously committed an immutable exact revision snapshot through the issue service, but the issued `design_transmittals` row had no persistence guard against later direct updates or deletion. A new database trigger pair now rejects both operations once a row is `sent`; draft updates and receipt records in their separate tables remain unaffected.
+- `DesignTransmittalTest::test_document_controller_uploads_transmittal_owned_cover_letter_and_issues_immutable_numbered_package` now maps denied snapshot mutation and deletion after issue, preserving the existing exact-version issue and replay assertions. Tests, migration checks, Pint, and PHPStan are deferred to the coordinated bulk pass.
+
 **State:** Local implementation verified; user review pending. No commit, push, merge, or deployment.
 
 ## Implemented behavior

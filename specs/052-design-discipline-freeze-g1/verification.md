@@ -1,5 +1,10 @@
 # Verification
 
+## D-05 issued Design transmittal snapshot protection — 2026-11-12 (source update; not run)
+
+- Current Design issuance already bound a numbered transmittal to exact revision/FileVersion references, but the issued database row could still be updated or deleted outside the command path. A new persistence guard blocks both mutations after `sent`; Owner receipt and reviewer assignment continue in separate receipt/assignment rows. No freeze, appointment, approval, or review rule changed.
+- The focused Design API regression source now asserts that issue succeeds and subsequent direct snapshot update/delete are denied. API/MySQL tests, migration validation, formatting, and analysis were not run. D-05 remains review pending; Owner acceptance and the previously recorded independent/MySQL evidence gates remain open.
+
 ## Implemented in the local workcopy
 
 - Freeze an exact discipline package as the Owner CEO or appointed Consultant Project Director, with current scoped grant and role checks.

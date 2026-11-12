@@ -1571,6 +1571,21 @@ final class DesignTransmittalTest extends TestCase
             ->assertJsonPath('data.versions.businessVersion', 2)
             ->assertJsonPath('data.versions.concurrencyVersion', 3);
 
+        try {
+            DB::table('design_transmittals')->where('id', $transmittalId)->update([
+                'included_revision_snapshot' => json_encode([], JSON_THROW_ON_ERROR),
+            ]);
+            self::fail('Issued Design transmittal snapshots must not be mutable.');
+        } catch (QueryException $exception) {
+            self::assertStringContainsString('Issued Design transmittals are immutable', $exception->getMessage());
+        }
+        try {
+            DB::table('design_transmittals')->where('id', $transmittalId)->delete();
+            self::fail('Issued Design transmittals must not be deletable.');
+        } catch (QueryException $exception) {
+            self::assertStringContainsString('Issued Design transmittals are immutable', $exception->getMessage());
+        }
+
         $this->assertDatabaseHas('design_transmittals', [
             'id' => $transmittalId,
             'status' => 'sent',
