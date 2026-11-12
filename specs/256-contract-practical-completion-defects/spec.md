@@ -83,6 +83,11 @@ keys and expected versions where applicable.
    requires this boolean and the correction selector contains only true rows;
    when role-level authority exists but no defect is eligible, EN/AR copy
    explains that no current open defect is assigned to the actor's company.
+   The correction command re-evaluates that same predicate in its transaction
+   after locking the defect; stale or ineligible source certificate/version,
+   closed status, responsible-company mismatch, missing effective-certificate
+   approval/configuration, or missing current correction authority is denied
+   before correction, receipt, audit, or outbox writes.
 7. Writes, command receipts, scoped audit facts, and outbox events commit in one
    transaction. Certificate versions, approvals, corrections, closure
    decisions, command receipts, and audit rows have database-level UPDATE and
@@ -187,8 +192,13 @@ until issuance. Each defect has exactly the keys shown, with ordered append-only
 The per-defect correction capability is current-actor scoped and the UI filters
 its selector from that API boolean. API source coverage includes a responsible
 company match, another company, a closed defect, and a stale certificate
-version. Web source coverage asserts filtered options and the bilingual empty
-state. The source checks are deferred; M-05/W-04 remain open.
+version. The write path uses the same predicate after locking and re-reading
+the latest effective certificate; API source coverage also proves stale and
+unapproved certificate sources cannot create a correction, command receipt,
+audit, or outbox event. Owner and Contractor company-responsibility cases are
+mapped in [the task checklist](tasks.md). Web source coverage asserts filtered
+options and the bilingual empty state. Source checks remain deferred;
+M-05/W-04 remain open.
 
 Configure (or clear) values:
 

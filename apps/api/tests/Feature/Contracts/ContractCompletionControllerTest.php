@@ -62,9 +62,11 @@ final class ContractCompletionControllerTest extends TestCase
         Company::query()->create(['id' => self::OWNER, 'label' => 'Synthetic owner', 'company_types' => ['Client'], 'status' => 'active', 'record_version' => 1]);
         Company::query()->create(['id' => self::CONTRACTOR, 'label' => 'Synthetic contractor', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
         $user = User::factory()->create();
+        $ownerUser = User::factory()->create();
         CustomerAccount::query()->create(['id' => self::ACCOUNT, 'company_id' => self::CONTRACTOR, 'label' => 'Synthetic contractor account', 'status' => 'active', 'record_version' => 1]);
         CustomerAccount::query()->create(['id' => self::OWNER_ACCOUNT, 'company_id' => self::OWNER, 'label' => 'Synthetic Owner CEO account', 'status' => 'active', 'record_version' => 1]);
         CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::ACCOUNT, 'user_id' => $user->id]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => self::OWNER_ACCOUNT, 'user_id' => $ownerUser->id]);
         Project::query()->create([
             'id' => self::PROJECT, 'label' => 'Synthetic completion project', 'owner_company_id' => self::OWNER,
             'creator_customer_user_id' => $user->id, 'status' => 'active', 'record_version' => 1,
@@ -81,6 +83,15 @@ final class ContractCompletionControllerTest extends TestCase
         ScopedAccessGrant::query()->create([
             'id' => '95000000-0000-0000-0000-000000000011', 'customer_account_id' => self::ACCOUNT,
             'company_id' => self::CONTRACTOR, 'role_id' => 'contractor-site-manager', 'permission_ids' => ['contract.read', 'contract.defect.correct'], 'context' => [],
+            'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT, 'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::ACCOUNT, 'grant_version' => 1, 'record_version' => 1,
+            'status' => 'active', 'revoked_at' => null,
+        ]);
+        ScopedAccessGrant::query()->create([
+            'id' => '95000000-0000-0000-0000-000000000012', 'customer_account_id' => self::OWNER_ACCOUNT,
+            'company_id' => self::OWNER, 'role_id' => 'owner-ceo', 'permission_ids' => ['contract.read', 'contract.defect.correct'], 'context' => [],
             'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']],
             'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT, 'scope_tender_id' => null,
             'scope_contract_id' => self::CONTRACT, 'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(),
@@ -129,5 +140,47 @@ final class ContractCompletionControllerTest extends TestCase
             self::CLOSED_DEFECT => false,
             self::STALE_DEFECT => false,
         ], $capabilities);
+
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/defects/'.self::STALE_DEFECT.'/commands:record-correction', [
+            'correction' => 'Attempt to correct a defect from a superseded certificate.',
+            'evidence_file_version_ids' => [],
+        ], ['Idempotency-Key' => '76000000-0000-0000-0000-000000000031'])->assertForbidden();
+        self::assertSame(0, DB::table('contract_defect_corrections')->count());
+        self::assertSame(0, DB::table('contract_completion_commands')->where('action', 'correct')->count());
+        self::assertSame(0, DB::table('contract_completion_audits')->where('action', 'contracts.completion.correct')->count());
+        self::assertSame(0, DB::table('outbox_messages')->where('event_type', 'contracts.completion.correct')->count());
+
+        DB::table('contract_completion_configurations')->where('contract_id', self::CONTRACT)->update(['defects_liability_duration_days' => null]);
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/defects/'.self::ELIGIBLE_DEFECT.'/commands:record-correction', [
+            'correction' => 'Attempt to correct a defect without an effective source certificate.',
+            'evidence_file_version_ids' => [],
+        ], ['Idempotency-Key' => '76000000-0000-0000-0000-000000000034'])->assertForbidden();
+        self::assertSame(0, DB::table('contract_defect_corrections')->count());
+        self::assertSame(0, DB::table('contract_completion_commands')->where('action', 'correct')->count());
+        self::assertSame(0, DB::table('contract_completion_audits')->where('action', 'contracts.completion.correct')->count());
+        self::assertSame(0, DB::table('outbox_messages')->where('event_type', 'contracts.completion.correct')->count());
+        DB::table('contract_completion_configurations')->where('contract_id', self::CONTRACT)->update(['defects_liability_duration_days' => 365]);
+
+        Passport::actingAs($ownerUser);
+        $ownerDefects = $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/completion-workspace')
+            ->assertOk()->json('data.defects');
+        $ownerCapabilities = collect($ownerDefects)->mapWithKeys(fn (array $defect): array => [$defect['defect_id'] => $defect['can_record_correction']])->sortKeys()->all();
+        self::assertSame([
+            self::ELIGIBLE_DEFECT => false,
+            self::OTHER_COMPANY_DEFECT => true,
+            self::CLOSED_DEFECT => false,
+            self::STALE_DEFECT => false,
+        ], $ownerCapabilities);
+
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/defects/'.self::OTHER_COMPANY_DEFECT.'/commands:record-correction', [
+            'correction' => 'Owner-responsible defect corrected by its Owner.',
+            'evidence_file_version_ids' => [],
+        ], ['Idempotency-Key' => '76000000-0000-0000-0000-000000000032'])->assertCreated();
+        $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/defects/'.self::ELIGIBLE_DEFECT.'/commands:record-correction', [
+            'correction' => 'Owner must not correct the Contractor-responsible defect.',
+            'evidence_file_version_ids' => [],
+        ], ['Idempotency-Key' => '76000000-0000-0000-0000-000000000033'])->assertForbidden();
+        self::assertSame(1, DB::table('contract_defect_corrections')->count());
+        self::assertSame(self::OWNER_ACCOUNT, DB::table('contract_defect_corrections')->value('actor_customer_account_id'));
     }
 }

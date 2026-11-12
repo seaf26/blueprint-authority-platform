@@ -54,13 +54,11 @@ final readonly class ContractCompletionWorkflow
                 'decided_at' => Carbon::parse($decision['decided_at'])->toISOString(),
             ];
         }
+        $hasCorrectionAuthority = $this->roles($actor->id, $contract, 'contract.defect.correct', ['owner-ceo', 'owner-project-manager', 'contractor-site-manager', 'execution-resident-engineer']) !== [];
         $canRecordCorrection = $isEffective
-            && $this->roles($actor->id, $contract, 'contract.defect.correct', ['owner-ceo', 'owner-project-manager', 'contractor-site-manager', 'execution-resident-engineer']) !== [];
+            && $hasCorrectionAuthority;
         $defects = [];
         foreach ($history['defects'] as $defect) {
-            $isCurrentCertificate = $latest !== null
-                && $defect['certificate_id'] === $latest->id
-                && (int) $defect['certificate_version'] === (int) $latest->certificate_version;
             $defects[] = [
                 'defect_id' => $defect['id'],
                 'contract_id' => $defect['contract_id'],
@@ -72,8 +70,13 @@ final readonly class ContractCompletionWorkflow
                 'reported_by_customer_account_id' => $defect['reported_by_customer_account_id'],
                 'reported_at' => Carbon::parse($defect['reported_at'])->toISOString(),
                 'status' => $defect['status'],
-                'can_record_correction' => $canRecordCorrection && $isCurrentCertificate && $defect['status'] === 'open'
-                    && $actor->company_id === $defect['responsible_party_reference'],
+                'can_record_correction' => $this->canRecordCorrection(
+                    $actor,
+                    (object) $defect,
+                    $latest,
+                    $isEffective,
+                    $hasCorrectionAuthority,
+                ),
                 'corrections' => $correctionsByDefect[$defect['id']] ?? [],
                 'closure_decisions' => $decisionsByDefect[$defect['id']] ?? [],
             ];
@@ -162,7 +165,7 @@ final readonly class ContractCompletionWorkflow
                 'issue' => $this->issue($contract, $actor, $roles[0], $input, $id, $now),
                 'countersign' => $this->countersign($contract, $actor, $roles[0], $input, $now),
                 'report' => $this->report($contract, $actor, $input, $id, $now),
-                'correct' => $this->correct($contract, $actor, $input, $id, $now),
+                'correct' => $this->correct($contract, $actor, $roles !== [], $input, $id, $now),
                 'close' => $this->close($contract, $actor, $roles[0], $input, $id, $now),
             };
             if (isset($data['status'])) {
@@ -361,13 +364,16 @@ final readonly class ContractCompletionWorkflow
      * @param  array<string,mixed>  $input
      * @return array<string,mixed>
      */
-    private function correct(object $contract, object $actor, array $input, string $id, Carbon $now): array
+    private function correct(object $contract, object $actor, bool $hasCorrectionAuthority, array $input, string $id, Carbon $now): array
     {
         $defect = $this->record($this->repository->defectForUpdate($contract->id, $input['defect_id']));
         if ($defect === null) {
             return ['status' => 'inaccessible'];
         }
-        if ($actor->company_id !== $defect->responsible_party_reference || $defect->status !== 'open') {
+        $latest = $this->record($this->repository->latestCertificate($contract->id));
+        $isEffective = $latest !== null
+            && $this->repository->effectiveCertificateExists($contract->id, $latest->id, (int) $latest->certificate_version);
+        if (! $this->canRecordCorrection($actor, $defect, $latest, $isEffective, $hasCorrectionAuthority)) {
             return ['status' => 'denied'];
         }
         if (! $this->evidenceScoped($contract->id, $input['evidence_file_version_ids'])) {
@@ -376,6 +382,17 @@ final readonly class ContractCompletionWorkflow
         $this->repository->createCorrection(['id' => $id, 'defect_id' => $defect->id, 'contract_id' => $contract->id, 'evidence_file_version_ids' => json_encode($input['evidence_file_version_ids'], JSON_THROW_ON_ERROR), 'correction' => $input['correction'], 'actor_customer_account_id' => $actor->id, 'recorded_at' => $now]);
 
         return ['correction_id' => $id, 'defect_id' => $defect->id, 'recorded_at' => $now->toISOString()];
+    }
+
+    private function canRecordCorrection(object $actor, object $defect, ?object $latestCertificate, bool $isEffective, bool $hasCorrectionAuthority): bool
+    {
+        return $isEffective
+            && $hasCorrectionAuthority
+            && $latestCertificate !== null
+            && $defect->certificate_id === $latestCertificate->id
+            && (int) $defect->certificate_version === (int) $latestCertificate->certificate_version
+            && $defect->status === 'open'
+            && $actor->company_id === $defect->responsible_party_reference;
     }
 
     /**
