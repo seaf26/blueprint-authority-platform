@@ -18,10 +18,11 @@
   recipient, dedupe key, and read timestamp only.
 - Persisted reviewer notices inside the Design receipt transaction using the
   receipt's assigned reviewer accounts and transition event ID.
-- List/open resolve through the module-owned Design source resolver and current
-  `design.workspace.read` Owner Technical Reviewer grant. Opening remains a
-  side-effect-free GET; defer read mutation until a dedicated authorized
-  command is designed.
+- List/open/read commands resolve through the module-owned Design source
+  resolver and current `design.workspace.read` Owner Technical Reviewer grant.
+  Opening remains a side-effect-free GET. Explicit per-item and mark-all POST
+  commands revalidate source state and recipient authority before writing read
+  state; same-origin web requests require trusted Origin and CSRF proof.
 - Exposed the localized project inbox in the Design review workspace through
   the session BFF. Render only the static assignment code, date, and internal
   Design review route. No email or provider is invoked.

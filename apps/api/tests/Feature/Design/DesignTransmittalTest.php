@@ -1939,6 +1939,20 @@ final class DesignTransmittalTest extends TestCase
             ->assertJsonPath('data.item.targetPath', '/dashboard/projects/'.self::PROJECT_ID.'/design/review?transmittalId='.$transmittalId)
             ->assertJsonPath('data.item.readAt', null);
         self::assertNull(DB::table('project_notifications')->where('id', $noticeId)->value('read_at'));
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$noticeId.'/commands:read', ['unexpected' => true])
+            ->assertUnprocessable();
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$noticeId.'/commands:read', [])
+            ->assertOk()->assertJsonPath('data.status', 'read');
+        self::assertNotNull(DB::table('project_notifications')->where('id', $noticeId)->value('read_at'));
+        $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$noticeId)->assertOk()
+            ->assertJsonPath('data.item.readAt', fn ($readAt) => is_string($readAt) && $readAt !== '');
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$noticeId.'/commands:read', [])
+            ->assertOk()->assertJsonPath('data.status', 'read');
+
+        DB::table('project_notifications')->where('id', $noticeId)->update(['read_at' => null]);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/commands:read-all', [])
+            ->assertOk()->assertJsonPath('data.status', 'read')->assertJsonPath('data.changedCount', 1);
+        self::assertNotNull(DB::table('project_notifications')->where('id', $noticeId)->value('read_at'));
 
         $coverLetterDownload = $this->get('/api/v1/projects/'.self::PROJECT_ID.'/design/transmittals/'.$transmittalId.'/files/'.$coverLetterVersionId.'/content')
             ->assertOk()
@@ -1972,6 +1986,11 @@ final class DesignTransmittalTest extends TestCase
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000021')->update(['status' => 'revoked', 'revoked_at' => now()]);
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications')->assertOk()->assertJsonCount(0, 'data.items');
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$noticeId)->assertNotFound();
+        DB::table('project_notifications')->where('id', $noticeId)->update(['read_at' => null]);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/'.$noticeId.'/commands:read', [])->assertNotFound();
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/notifications/commands:read-all', [])
+            ->assertOk()->assertJsonPath('data.changedCount', 0);
+        self::assertNull(DB::table('project_notifications')->where('id', $noticeId)->value('read_at'));
     }
 
     public function test_configured_review_sla_starts_at_owner_receipt_and_flags_overdue_without_approval(): void

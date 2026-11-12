@@ -1,0 +1,131 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+type Notice = { id: string; targetPath: string; readAt: string | null; occurredAt: string };
+type Copy = {
+  notificationsTitle: string;
+  notificationsDescription: string;
+  reviewAssignedNotice: string;
+  noNotifications: string;
+  notificationsUnavailable: string;
+  markNotificationRead: string;
+  markAllNotificationsRead: string;
+  notificationsUpdating: string;
+  notificationReadFailed: string;
+};
+
+function csrfToken(): string | null {
+  const value = document.cookie.match(/(?:^|; )blueprint-csrf=([^;]+)/)?.[1];
+  if (!value) return null;
+  try { return decodeURIComponent(value); } catch { return null; }
+}
+
+export function ProjectNotificationsPanel({
+  projectId,
+  locale,
+  timeZone,
+  initialItems,
+  status,
+  copy,
+}: {
+  projectId: string;
+  locale: string;
+  timeZone: string;
+  initialItems: Notice[];
+  status: "ready" | "inaccessible" | "unavailable";
+  copy: Copy;
+}) {
+  const router = useRouter();
+  const [items, setItems] = useState(initialItems);
+  const [pending, setPending] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => setItems(initialItems), [initialItems]);
+
+  const markRead = async (notificationId: string | null) => {
+    const csrf = csrfToken();
+    if (pending !== null) return;
+    if (!csrf) {
+      setFailed(true);
+      return;
+    }
+    const key = notificationId ?? "all";
+    setPending(key);
+    setFailed(false);
+    try {
+      const path = notificationId === null
+        ? `/api/projects/${encodeURIComponent(projectId)}/notifications/commands:read-all`
+        : `/api/projects/${encodeURIComponent(projectId)}/notifications/${encodeURIComponent(notificationId)}/commands:read`;
+      const response = await fetch(path, {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+        body: "{}",
+      });
+      if (!response.ok || (await response.json().catch(() => null))?.status !== "ready") {
+        setFailed(true);
+        return;
+      }
+      router.refresh();
+    } catch {
+      setFailed(true);
+    } finally {
+      setPending(null);
+    }
+  };
+
+  const unreadCount = items.filter((item) => item.readAt === null).length;
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <CardTitle>{copy.notificationsTitle}</CardTitle>
+            <CardDescription>{copy.notificationsDescription}</CardDescription>
+          </div>
+          {status === "ready" && unreadCount > 0 ? (
+            <Button type="button" variant="outline" size="sm" disabled={pending !== null} onClick={() => void markRead(null)}>
+              {pending === "all" ? copy.notificationsUpdating : copy.markAllNotificationsRead}
+            </Button>
+          ) : null}
+        </div>
+      </CardHeader>
+      <CardContent aria-busy={pending !== null}>
+        {pending !== null ? <p className="sr-only" role="status">{copy.notificationsUpdating}</p> : null}
+        {failed ? <p className="mb-3 text-destructive text-sm" role="alert">{copy.notificationReadFailed}</p> : null}
+        {status === "ready" && items.length > 0 ? (
+          <ul className="space-y-3">
+            {items.map((notice) => (
+              <li key={notice.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                  <Link className="text-primary underline-offset-4 hover:underline" href={`/api/projects/${encodeURIComponent(projectId)}/notifications/${encodeURIComponent(notice.id)}/open`}>
+                    {copy.reviewAssignedNotice}
+                  </Link>
+                  <time className="text-muted-foreground text-xs" dateTime={notice.occurredAt}>
+                    {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(notice.occurredAt))}
+                  </time>
+                </div>
+                {notice.readAt === null ? (
+                  <Button type="button" variant="ghost" size="sm" disabled={pending !== null} onClick={() => void markRead(notice.id)}>
+                    {pending === notice.id ? copy.notificationsUpdating : copy.markNotificationRead}
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : status === "ready" ? (
+          <p className="text-muted-foreground text-sm" role="status">{copy.noNotifications}</p>
+        ) : (
+          <p className="text-muted-foreground text-sm" role="status">{copy.notificationsUnavailable}</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

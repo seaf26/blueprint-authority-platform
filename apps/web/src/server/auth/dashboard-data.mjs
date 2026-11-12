@@ -5654,6 +5654,40 @@ export async function loadProjectNotifications(sessionHandle, dependencies, proj
   return result.status === "response" ? decodeProjectNotifications(result.response, projectId) : result;
 }
 
+async function decodeProjectNotificationMutation(response, includeCount = false) {
+  if (response.status === 401) return { status: "unauthenticated" };
+  if (response.status === 403) return { status: "denied" };
+  if (response.status === 404) return { status: "inaccessible" };
+  if (!response.ok) return { status: "unavailable" };
+  try {
+    const data = (await response.json())?.data;
+    if (data?.status !== "read") return { status: "unavailable" };
+    if (!includeCount) return { status: "ready" };
+    return Number.isSafeInteger(data.changedCount) && data.changedCount >= 0
+      ? { status: "ready", changedCount: data.changedCount }
+      : { status: "unavailable" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+export async function markProjectNotificationRead(sessionHandle, dependencies, projectId, notificationId) {
+  if (![projectId, notificationId].every((value) => typeof value === "string" && UUID_PATTERN.test(value)))
+    return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestMarkNotificationRead(token, projectId, notificationId),
+  );
+  return result.status === "response" ? decodeProjectNotificationMutation(result.response) : result;
+}
+
+export async function markAllProjectNotificationsRead(sessionHandle, dependencies, projectId) {
+  if (typeof projectId !== "string" || !UUID_PATTERN.test(projectId)) return { status: "inaccessible" };
+  const result = await requestWithCurrentSession(sessionHandle, dependencies, (token) =>
+    dependencies.requestMarkAllNotificationsRead(token, projectId),
+  );
+  return result.status === "response" ? decodeProjectNotificationMutation(result.response, true) : result;
+}
+
 async function decodeDesignReceiptCommand(response, transmittalId) {
   if (response.status === 401) return { status: "unauthenticated" };
   if (response.status === 403 || response.status === 404) return { status: "inaccessible" };

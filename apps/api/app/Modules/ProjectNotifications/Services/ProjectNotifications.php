@@ -114,4 +114,104 @@ final readonly class ProjectNotifications
             ]];
         });
     }
+
+    /** @return array{status:'ready'}|array{status:'inaccessible'} */
+    public function markRead(User $user, string $projectId, string $notificationId): array
+    {
+        if (! Str::isUuid($notificationId)) {
+            return ['status' => 'inaccessible'];
+        }
+        $account = $this->authority->customerAccountFor($user);
+        if ($account === null) {
+            return ['status' => 'inaccessible'];
+        }
+
+        return DB::transaction(function () use ($user, $account, $projectId, $notificationId): array {
+            $current = $this->authority->customerAccountFor($user);
+            if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) {
+                return ['status' => 'inaccessible'];
+            }
+            $row = DB::table('project_notifications')
+                ->where('id', $notificationId)
+                ->where('project_id', $projectId)
+                ->where('recipient_customer_account_id', $current->id)
+                ->lockForUpdate()
+                ->first();
+            if ($row === null || $this->resolveCurrentNotice($row, $projectId, $current->id) === null) {
+                return ['status' => 'inaccessible'];
+            }
+            if ($row->read_at === null) {
+                $at = now();
+                DB::table('project_notifications')->where('id', $row->id)->whereNull('read_at')->update([
+                    'read_at' => $at,
+                    'updated_at' => $at,
+                ]);
+            }
+
+            return ['status' => 'ready'];
+        });
+    }
+
+    /** @return array{status:'ready',changedCount:int}|array{status:'inaccessible'} */
+    public function markAllRead(User $user, string $projectId): array
+    {
+        $account = $this->authority->customerAccountFor($user);
+        if ($account === null) {
+            return ['status' => 'inaccessible'];
+        }
+
+        return DB::transaction(function () use ($user, $account, $projectId): array {
+            $current = $this->authority->customerAccountFor($user);
+            if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) {
+                return ['status' => 'inaccessible'];
+            }
+
+            $changedCount = 0;
+            $afterId = null;
+            do {
+                $query = DB::table('project_notifications')
+                    ->where('project_id', $projectId)
+                    ->where('recipient_customer_account_id', $current->id)
+                    ->whereNull('read_at');
+                if ($afterId !== null) {
+                    $query->where('id', '>', $afterId);
+                }
+                $rows = $query->orderBy('id')->limit(100)->lockForUpdate()->get();
+                if ($rows->isEmpty()) {
+                    break;
+                }
+                $lastRow = $rows->last();
+                if ($lastRow === null) {
+                    break;
+                }
+                $afterId = (string) $lastRow->id;
+
+                foreach ($rows as $row) {
+                    if ($this->resolveCurrentNotice($row, $projectId, $current->id) === null) {
+                        continue;
+                    }
+                    $at = now();
+                    $changedCount += DB::table('project_notifications')
+                        ->where('id', $row->id)
+                        ->whereNull('read_at')
+                        ->update(['read_at' => $at, 'updated_at' => $at]);
+                }
+            } while ($rows->count() === 100);
+
+            return ['status' => 'ready', 'changedCount' => $changedCount];
+        });
+    }
+
+    /** @return array{code:string,targetPath:string}|null */
+    private function resolveCurrentNotice(object $row, string $projectId, string $recipientAccountId): ?array
+    {
+        $resolver = $this->resolvers->forSource($row->source_type);
+
+        return $resolver?->resolve(
+            $projectId,
+            $row->source_record_id,
+            (int) $row->source_business_version,
+            $recipientAccountId,
+        );
+    }
 }

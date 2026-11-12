@@ -161,9 +161,11 @@ Owner Technical Reviewer `design.workspace.read` project grant, received
 assignment, and transmittal business version. The Design review page renders
 the code with localized English/Arabic copy at
 `apps/web/src/app/(main)/dashboard/projects/[projectId]/design/review/page.tsx`.
-Opening is a side-effect-free GET; read-state mutation is deferred until an
-explicit authorized command is added. No authored content, file references,
-or provider delivery are included.
+Opening remains a side-effect-free GET. Explicit per-item and mark-all POST
+commands revalidate current recipient authority and source state before writing
+read state; the same-origin web boundary also requires a trusted Origin and
+CSRF token. No authored content, file references, or provider delivery are
+included.
 
 **Regression source:** `apps/api/tests/Feature/Design/DesignTransmittalTest.php`
 covers atomic notice binding, dedupe on command replay, safe code/target

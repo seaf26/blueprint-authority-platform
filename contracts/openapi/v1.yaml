@@ -438,6 +438,10 @@ paths:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1notifications'
   /api/v1/projects/{projectId}/notifications/{notificationId}:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1notifications~1{notificationId}'
+  /api/v1/projects/{projectId}/notifications/{notificationId}/commands:read:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1notifications~1{notificationId}~1commands:read'
+  /api/v1/projects/{projectId}/notifications/commands:read-all:
+    $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1notifications~1commands:read-all'
   /api/v1/projects/{projectId}/design/transmittals/{transmittalId}/files/{fileVersionId}/content:
     $ref: './phases/design.yaml#/paths/~1api~1v1~1projects~1{projectId}~1design~1transmittals~1{transmittalId}~1files~1{fileVersionId}~1content'
   /api/v1/projects/{projectId}/design/transmittals:

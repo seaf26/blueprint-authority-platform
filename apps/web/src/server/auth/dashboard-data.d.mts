@@ -2843,6 +2843,34 @@ export function loadProjectNotifications(
   projectId: string,
 ): Promise<ProjectNotificationsResult>;
 
+export function markProjectNotificationRead(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (handle: string, expectedRefreshToken: string, tokens: PassportTokens) => Promise<boolean>;
+    requestMarkNotificationRead: (accessToken: string, projectId: string, notificationId: string) => Promise<Response>;
+    now?: () => number;
+  },
+  projectId: string,
+  notificationId: string,
+): Promise<{ status: "ready" } | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }>;
+
+export function markAllProjectNotificationsRead(
+  sessionHandle: string | null | undefined,
+  dependencies: {
+    getSessionCredentials: (handle: string) => Promise<object | null>;
+    refreshTokens: (token: string) => Promise<{ access_token: string; refresh_token: string; expires_in: number } | null>;
+    rotateSession: (handle: string, expectedRefreshToken: string, tokens: PassportTokens) => Promise<boolean>;
+    requestMarkAllNotificationsRead: (accessToken: string, projectId: string) => Promise<Response>;
+    now?: () => number;
+  },
+  projectId: string,
+): Promise<
+  | { status: "ready"; changedCount: number }
+  | { status: "unauthenticated" | "denied" | "inaccessible" | "unavailable" }
+>;
+
 export function submitDesignTransmittalReceipt(
   sessionHandle: string | null | undefined,
   dependencies: {

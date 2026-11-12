@@ -1510,6 +1510,68 @@ paths:
               schema: { $ref: '#/components/schemas/ProjectNotificationDetailEnvelope' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+  /api/v1/projects/{projectId}/notifications/{notificationId}/commands:read:
+    post:
+      operationId: markProjectNotificationRead
+      summary: Mark one current-authority project notification as read.
+      description: Rechecks the current recipient account, exact project source, source version, and assignment in the write transaction. Repeated commands are safe and do not change workflow state.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - name: notificationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, maxProperties: 0 }
+      responses:
+        '200':
+          description: Current notification marked read.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [status]
+                    properties: { status: { type: string, const: read } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
+  /api/v1/projects/{projectId}/notifications/commands:read-all:
+    post:
+      operationId: markAllProjectNotificationsRead
+      summary: Mark all currently visible project notifications as read.
+      description: Revalidates every unread source and current recipient scope. Stale or unauthorized notifications remain inaccessible and are not changed.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, maxProperties: 0 }
+      responses:
+        '200':
+          description: Current visible notifications acknowledged.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [status, changedCount]
+                    properties:
+                      status: { type: string, const: read }
+                      changedCount: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFoundOrInaccessible' }
   /api/v1/projects/{projectId}/design/transmittals/{transmittalId}/files/{fileVersionId}/content:
     get:
       operationId: downloadAssignedDesignTransmittalFile

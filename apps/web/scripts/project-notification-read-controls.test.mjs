@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const singleRoute = new URL("../src/app/api/projects/[projectId]/notifications/[notificationId]/commands:read/route.ts", import.meta.url);
+const allRoute = new URL("../src/app/api/projects/[projectId]/notifications/commands:read-all/route.ts", import.meta.url);
+const panel = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/review/project-notifications-panel.tsx", import.meta.url);
+const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
+
+test("project notification commands enforce same-origin CSRF and use exact project-scoped paths", async () => {
+  const [single, all] = await Promise.all([readFile(singleRoute, "utf8"), readFile(allRoute, "utf8")]);
+  for (const route of [single, all]) {
+    assert.match(route, /requestHasTrustedOrigin\(request\)\s*\|\|\s*!requestHasValidCsrf\(request\)/);
+    assert.match(route, /Object\.keys\(body\)\.length !== 0/);
+    assert.match(route, /Cache-Control.*private, no-store/);
+  }
+  assert.match(single, /markProjectNotificationRead\(handle, projectId, notificationId\)/);
+  assert.match(all, /markAllProjectNotificationsRead\(handle, projectId\)/);
+});
+
+test("Design notification read actions wait for confirmed results and include English and Arabic labels", async () => {
+  const [panelSource, localeSource] = await Promise.all([readFile(panel, "utf8"), readFile(locale, "utf8")]);
+  assert.match(panelSource, /X-CSRF-Token/);
+  assert.match(panelSource, /if \(!response\.ok[^]*setFailed\(true\)/);
+  assert.match(panelSource, /router\.refresh\(\)/);
+  assert.match(localeSource, /markAllNotificationsRead: "Mark all read"/);
+  assert.match(localeSource, /markAllNotificationsRead: "تعليم الكل كمقروء"/);
+  assert.match(localeSource, /notificationReadFailed:/);
+});

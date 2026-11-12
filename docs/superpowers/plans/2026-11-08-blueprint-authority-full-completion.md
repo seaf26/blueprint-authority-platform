@@ -1,5 +1,11 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — PL-16 project notification read controls
+
+**Task brief:** PL-16 continuation; base `a246ae9` on `dev`. Owned ProjectNotifications API/service/controllers/routes, Design OpenAPI and route inventory, session BFF/data adapter, same-origin API routes, Design review UI/localization, regression sources, and notification specs. Follow the Site notification command/CSRF patterns while keeping Design authorization project-scoped. Regression sources are added during implementation; tests, lint, PHP analysis, OpenAPI/route validation, build, and browser review remain deferred to the coordinated bulk pass per owner/repository instructions.
+
+Implemented idempotent per-item and mark-all read commands. Each command rechecks the current account and source resolver in its transaction; the source resolver binds current Owner Technical Reviewer grant, exact transmittal version, and assignment. Mark-all pages through unread rows in bounded 100-row batches and skips stale/inaccessible sources. Same-origin routes require trusted Origin and CSRF proof. The Design review inbox gains localized read controls; GET open remains side-effect-free. Added API and Web regression sources and updated OpenAPI, route inventory, and PL-16 spec. No checks were run. A separate whole-diff review and bulk verification are still required before acceptance evidence or Notion status changes.
+
 ## Coding checkpoint — 2026-11-12 — hosted Google Fonts build retry
 
 GitHub run `43184250284` passed Web foundation tests, lint, and typecheck, then

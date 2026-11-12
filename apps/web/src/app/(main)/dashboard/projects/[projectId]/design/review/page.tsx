@@ -19,6 +19,7 @@ import {
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 
 import { ReceiptForm } from "./receipt-form";
+import { ProjectNotificationsPanel } from "./project-notifications-panel";
 import { TransmittalFilePreview } from "./transmittal-file-preview";
 
 export async function generateMetadata({ params }: { params: Promise<{ projectId: string }> }): Promise<Metadata> {
@@ -65,32 +66,14 @@ export default async function Page({ params }: PageProps) {
         </Button>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{copy.notificationsTitle}</CardTitle>
-          <CardDescription>{copy.notificationsDescription}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {notifications.status === "ready" && notifications.items.length > 0 ? (
-            <ul className="space-y-3">
-              {notifications.items.map((notice) => (
-                <li key={notice.id}>
-                  <Link className="text-primary underline-offset-4 hover:underline" href={`/api/projects/${encodeURIComponent(projectId)}/notifications/${encodeURIComponent(notice.id)}/open`}>
-                    {copy.reviewAssignedNotice}
-                  </Link>
-                  <time className="ms-2 text-muted-foreground text-xs" dateTime={notice.occurredAt}>
-                    {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(notice.occurredAt))}
-                  </time>
-                </li>
-              ))}
-            </ul>
-          ) : notifications.status === "ready" ? (
-            <p className="text-muted-foreground text-sm" role="status">{copy.noNotifications}</p>
-          ) : (
-            <p className="text-muted-foreground text-sm" role="status">{copy.notificationsUnavailable}</p>
-          )}
-        </CardContent>
-      </Card>
+      <ProjectNotificationsPanel
+        projectId={projectId}
+        locale={locale}
+        timeZone={timeZone}
+        status={notifications.status === "ready" ? "ready" : notifications.status === "inaccessible" ? "inaccessible" : "unavailable"}
+        initialItems={notifications.status === "ready" ? notifications.items : []}
+        copy={copy}
+      />
 
       <Card>
         <CardHeader>

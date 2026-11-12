@@ -48,6 +48,8 @@ import {
   loadProjectDesignReceiptInbox,
   loadProjectDesignReviewQueue,
   loadProjectNotifications,
+  markAllProjectNotificationsRead,
+  markProjectNotificationRead,
   loadProjectDesignTenderReadiness,
   loadProjectDetails,
   loadProjectDocuments,
@@ -3842,6 +3844,30 @@ test("project notification projection accepts only fixed Design codes and safe s
       data: { projectId, items: [{ id: notificationId, code: "design-transmittal-review-assigned", targetPath: "/dashboard/site", readAt: null, occurredAt: "2026-11-12T10:00:00Z" }] },
     }),
   }, projectId), { status: "unavailable" });
+});
+
+test("project notification read commands validate identifiers and response envelopes", async () => {
+  const projectId = "00000000-0000-0000-0000-000000000001";
+  const notificationId = "00000000-0000-0000-0000-000000000002";
+  const base = {
+    getSessionCredentials: async () => session(),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestMarkNotificationRead: async () => projectsResponse(200, { data: { status: "read" } }),
+    requestMarkAllNotificationsRead: async () => projectsResponse(200, { data: { status: "read", changedCount: 2 } }),
+  };
+  assert.deepEqual(await markProjectNotificationRead("opaque-session", base, projectId, notificationId), { status: "ready" });
+  assert.deepEqual(await markAllProjectNotificationsRead("opaque-session", base, projectId), { status: "ready", changedCount: 2 });
+  assert.deepEqual(await markAllProjectNotificationsRead("opaque-session", {
+    ...base,
+    requestMarkAllNotificationsRead: async () => projectsResponse(200, { data: { status: "read", changedCount: -1 } }),
+  }, projectId), { status: "unavailable" });
+  let requested = false;
+  assert.deepEqual(await markProjectNotificationRead("opaque-session", {
+    ...base,
+    requestMarkNotificationRead: async () => { requested = true; return projectsResponse(200, { data: { status: "read" } }); },
+  }, projectId, "not-a-uuid"), { status: "inaccessible" });
+  assert.equal(requested, false);
 });
 
 test("preserves coherent Design transmittal SLA status in the assigned review queue", async () => {

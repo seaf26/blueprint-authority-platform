@@ -129,6 +129,8 @@ use App\Modules\Projects\Http\Controllers\CreateProjectController;
 use App\Modules\Projects\Http\Controllers\DownloadProjectDocumentVersionController;
 use App\Modules\Projects\Http\Controllers\ProjectDocumentRegisterController;
 use App\Modules\ProjectNotifications\Http\Controllers\ListProjectNotificationsController;
+use App\Modules\ProjectNotifications\Http\Controllers\MarkAllProjectNotificationsReadController;
+use App\Modules\ProjectNotifications\Http\Controllers\MarkProjectNotificationReadController;
 use App\Modules\ProjectNotifications\Http\Controllers\OpenProjectNotificationController;
 use App\Modules\Projects\Http\Controllers\SetProjectRegionalSettingsController;
 use App\Modules\Projects\Http\Controllers\SetProjectUiLocaleController;
@@ -952,6 +954,10 @@ Route::prefix('v1')->group(function (): void {
             ->whereUuid('projectId')->name('projects.notifications.index');
         Route::get('projects/{projectId}/notifications/{notificationId}', OpenProjectNotificationController::class)
             ->whereUuid('projectId')->whereUuid('notificationId')->name('projects.notifications.show');
+        Route::post('projects/{projectId}/notifications/{notificationId}/commands:read', MarkProjectNotificationReadController::class)
+            ->whereUuid('projectId')->whereUuid('notificationId')->name('projects.notifications.read');
+        Route::post('projects/{projectId}/notifications/commands:read-all', MarkAllProjectNotificationsReadController::class)
+            ->whereUuid('projectId')->name('projects.notifications.read-all');
         Route::get('projects/{projectId}/design/transmittals/{transmittalId}/files/{fileVersionId}/content', DownloadAssignedDesignTransmittalFileController::class)
             ->whereUuid('projectId')
             ->whereUuid('transmittalId')

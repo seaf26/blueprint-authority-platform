@@ -822,6 +822,16 @@
       "name": "projects.notifications.show"
     },
     {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/notifications/{notificationId}/commands:read",
+      "name": "projects.notifications.read"
+    },
+    {
+      "method": "POST",
+      "uri": "api/v1/projects/{projectId}/notifications/commands:read-all",
+      "name": "projects.notifications.read-all"
+    },
+    {
       "method": "GET",
       "uri": "api/v1/projects/{projectId}/design/reviewers",
       "name": "design.reviewers.index"

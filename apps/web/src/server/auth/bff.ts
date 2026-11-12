@@ -163,6 +163,8 @@ import {
   loadTenderEvaluationConfigurationWorkspace,
   markAllSiteNotificationsRead as markAllSiteNotificationsReadResult,
   markSiteNotificationRead as markSiteNotificationReadResult,
+  markAllProjectNotificationsRead as markAllProjectNotificationsReadResult,
+  markProjectNotificationRead as markProjectNotificationReadResult,
   openSiteNotificationStream,
   publishTenderAddendum as publishTenderAddendumCommand,
   publishTenderPackage as publishTenderPackageCommand,
@@ -2816,6 +2818,51 @@ export function projectNotifications(handle: string, projectId: string) {
       { method: "GET", cache: "no-store", redirect: "error", headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` } },
     ),
   }, projectId);
+}
+
+export async function markProjectNotificationRead(handle: string, projectId: string, notificationId: string) {
+  return markProjectNotificationReadResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestMarkNotificationRead: (accessToken, id, notification) => fetch(
+        new URL(`/api/v1/projects/${encodeURIComponent(id)}/notifications/${encodeURIComponent(notification)}/commands:read`, required("IDENTITY_API_BASE_URL")),
+        {
+          method: "POST",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+          body: "{}",
+        },
+      ),
+    },
+    projectId,
+    notificationId,
+  );
+}
+
+export async function markAllProjectNotificationsRead(handle: string, projectId: string) {
+  return markAllProjectNotificationsReadResult(
+    handle,
+    {
+      getSessionCredentials,
+      refreshTokens,
+      rotateSession,
+      requestMarkAllNotificationsRead: (accessToken, id) => fetch(
+        new URL(`/api/v1/projects/${encodeURIComponent(id)}/notifications/commands:read-all`, required("IDENTITY_API_BASE_URL")),
+        {
+          method: "POST",
+          cache: "no-store",
+          redirect: "error",
+          headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+          body: "{}",
+        },
+      ),
+    },
+    projectId,
+  );
 }
 
 export async function openProjectNotification(handle: string, projectId: string, notificationId: string) {
