@@ -26,10 +26,12 @@ export function AppSidebar({
   user,
   locale,
   companyTypes,
+  permissionIds,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   locale: DashboardLocale;
   companyTypes: readonly string[];
+  permissionIds: readonly string[];
   user: { name: string; detail: string };
 }) {
   const { sidebarVariant, sidebarCollapsible, isSynced } = usePreferencesStore(
@@ -42,7 +44,7 @@ export function AppSidebar({
 
   const variant = isSynced ? sidebarVariant : props.variant;
   const collapsible = isSynced ? sidebarCollapsible : props.collapsible;
-  const items = sidebarItemsFor(locale, companyTypes);
+  const items = sidebarItemsFor(locale, companyTypes, permissionIds);
 
   return (
     <Sidebar {...props} side={locale === "ar" ? "right" : "left"} variant={variant} collapsible={collapsible}>

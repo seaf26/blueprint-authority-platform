@@ -9,7 +9,7 @@ import {
 const root = new URL("../src/", import.meta.url);
 const source = (path) => readFile(new URL(path, root), "utf8");
 
-test("sidebar and command search share company-type filtered navigation", async () => {
+test("sidebar and command search share company-type and current-permission filtered navigation", async () => {
   const [items, sidebar, search, layout, parser, sharedSidebar, navMain] = await Promise.all([
     source("navigation/sidebar/sidebar-items.ts"),
     source("app/(main)/dashboard/_components/sidebar/app-sidebar.tsx"),
@@ -20,15 +20,26 @@ test("sidebar and command search share company-type filtered navigation", async 
     source("app/(main)/dashboard/_components/sidebar/nav-main.tsx"),
   ]);
 
-  assert.match(items, /sidebarItemsFor\(locale: DashboardLocale, companyTypes: readonly string\[\] = \[\]\)/);
+  assert.match(items, /permissionIds: readonly string\[\] = \[\]/);
   assert.match(items, /visibleForCompanyTypes\.some\(\(type\) => companyTypes\.includes\(type\)\)/);
+  assert.match(items, /visibleForPermissions\?\.some\(\(permission\) => permissionIds\.includes\(permission\)\)/);
   assert.match(items, /"tenders"[\s\S]*?visibleForCompanyTypes: \["Contractor"\]/);
+  assert.match(items, /"tenders"[\s\S]*?visibleForPermissions: \["tender\.register"\]/);
+  assert.match(items, /"browse-tenders"[\s\S]*?visibleForPermissions: \["tender\.register"\]/);
   assert.match(items, /"tender-reviews"[\s\S]*?visibleForCompanyTypes: \["Owner", "Client"\]/);
   assert.match(items, /"tender-technical-reviews"[\s\S]*?visibleForCompanyTypes: \["Owner", "Client", "Consultant"\]/);
   assert.match(items, /"tender-setup"[\s\S]*?visibleForCompanyTypes: \["Platform"\]/);
-  assert.match(sidebar, /sidebarItemsFor\(locale, companyTypes\)/);
-  assert.match(search, /sidebarItemsFor\(locale, companyTypes\)/);
+  assert.match(items, /"tender-setup"[\s\S]*?visibleForPermissions: \["tender\.setup\.manage"\]/);
+  assert.match(items, /"tender-reviews"[\s\S]*?visibleForPermissions: \["tender\.prequalification\.evaluate"\]/);
+  assert.match(items, /"tender-technical-reviews"[\s\S]*?visibleForPermissions: \["tender\.evaluation\.score"\]/);
+  assert.match(items, /"tender-openings"[\s\S]*?visibleForPermissions: \["tender\.opening\.configure", "tender\.opening\.attend"\]/);
+  assert.match(sidebar, /sidebarItemsFor\(locale, companyTypes, permissionIds\)/);
+  assert.match(search, /sidebarItemsFor\(locale, companyTypes, permissionIds\)/);
   assert.match(layout, /companyTypes=\{account\.customer\.companyTypes\}/);
+  assert.match(layout, /currentAccessGrants\(sessionHandle\)/);
+  assert.match(layout, /permissionIds=\{permissionIds\}/);
+  assert.match(layout, /access\.status === "ready"[\s\S]*?access\.grants\.flatMap\(\(grant\) => grant\.permissionIds\)[\s\S]*?: \[\]/);
+  assert.match(parser, /permissionIds: \[\.\.\.item\.permissionIds\]/);
   assert.match(parser, /companyTypes: \[\.\.\.new Set\(item\.company_types\)\]/);
   assert.match(sidebar, /side=\{locale === "ar" \? "right" : "left"\}/);
   assert.match(layout, /className="-ms-1"/);

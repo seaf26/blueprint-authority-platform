@@ -9,7 +9,7 @@ import { AppSidebar } from "@/app/(main)/dashboard/_components/sidebar/app-sideb
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
-import { currentCustomer, hasSession, SESSION_COOKIE } from "@/server/auth/bff";
+import { currentAccessGrants, currentCustomer, hasSession, SESSION_COOKIE } from "@/server/auth/bff";
 import { hasActiveDashboardSession } from "@/server/auth/dashboard-access.mjs";
 import { getPreference } from "@/server/server-actions";
 
@@ -30,6 +30,11 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
   if (account.status === "unauthenticated") redirect("/auth/v2/login");
   if (account.status === "unsupported") redirect("/unauthorized");
   if (account.status === "unavailable") return <CurrentAccountUnavailable locale={locale} />;
+
+  const access = await currentAccessGrants(sessionHandle);
+  const permissionIds = access.status === "ready"
+    ? [...new Set(access.grants.flatMap((grant) => grant.permissionIds))]
+    : [];
 
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
   const direction = locale === "ar" ? "rtl" : "ltr";
@@ -53,6 +58,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         collapsible={collapsible}
         locale={locale}
         companyTypes={account.customer.companyTypes}
+        permissionIds={permissionIds}
         user={{ name: account.customer.label, detail: dashboardMessages[locale].nav.currentAccount }}
       />
       <SidebarInset
@@ -79,7 +85,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                 orientation="vertical"
                 className="mx-2 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
               />
-              <SearchDialog locale={locale} companyTypes={account.customer.companyTypes} />
+              <SearchDialog locale={locale} companyTypes={account.customer.companyTypes} permissionIds={permissionIds} />
             </div>
             <div className="flex items-center gap-2">
               <LocaleSwitcher locale={locale} />

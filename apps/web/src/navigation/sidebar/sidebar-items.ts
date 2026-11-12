@@ -22,6 +22,7 @@ interface NavItemBase {
   disabled?: boolean;
   newTab?: boolean;
   visibleForCompanyTypes?: readonly string[];
+  visibleForPermissions?: readonly string[];
 }
 
 export interface NavMainLinkItem extends NavItemBase {
@@ -71,6 +72,7 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/tenders",
         icon: ClipboardList,
         visibleForCompanyTypes: ["Contractor"],
+        visibleForPermissions: ["tender.register"],
       },
       {
         id: "browse-tenders",
@@ -78,6 +80,7 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/tenders/browse",
         icon: ClipboardList,
         visibleForCompanyTypes: ["Contractor"],
+        visibleForPermissions: ["tender.register"],
       },
       {
         id: "tender-setup",
@@ -85,6 +88,7 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/tenders/setup",
         icon: ClipboardList,
         visibleForCompanyTypes: ["Platform"],
+        visibleForPermissions: ["tender.setup.manage"],
       },
       {
         id: "tender-reviews",
@@ -92,6 +96,7 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/tenders/review",
         icon: ClipboardList,
         visibleForCompanyTypes: ["Owner", "Client"],
+        visibleForPermissions: ["tender.prequalification.evaluate"],
       },
       {
         id: "tender-technical-reviews",
@@ -99,6 +104,7 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/tenders/technical-review",
         icon: ClipboardCheck,
         visibleForCompanyTypes: ["Owner", "Client", "Consultant"],
+        visibleForPermissions: ["tender.evaluation.score"],
       },
       {
         id: "tender-openings",
@@ -106,6 +112,7 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/tenders/openings",
         icon: ClipboardList,
         visibleForCompanyTypes: ["Owner", "Client"],
+        visibleForPermissions: ["tender.opening.configure", "tender.opening.attend"],
       },
     ],
   },
@@ -142,7 +149,11 @@ export const sidebarItems: NavGroup[] = [
   },
 ];
 
-export function sidebarItemsFor(locale: DashboardLocale, companyTypes: readonly string[] = []): NavGroup[] {
+export function sidebarItemsFor(
+  locale: DashboardLocale,
+  companyTypes: readonly string[] = [],
+  permissionIds: readonly string[] = [],
+): NavGroup[] {
   const messages = dashboardMessages[locale].nav;
   const groupLabels: Record<string, string> = {
     Workspace: messages.workspace,
@@ -169,6 +180,7 @@ export function sidebarItemsFor(locale: DashboardLocale, companyTypes: readonly 
       label: group.label ? groupLabels[group.label] : undefined,
       items: group.items
         .filter((item) => !item.visibleForCompanyTypes || item.visibleForCompanyTypes.some((type) => companyTypes.includes(type)))
+        .filter((item) => !item.visibleForPermissions || item.visibleForPermissions.some((permission) => permissionIds.includes(permission)))
         .map((item) => ({ ...item, title: titles[item.id] ?? item.title })),
     }))
     .filter((group) => group.items.length > 0);
