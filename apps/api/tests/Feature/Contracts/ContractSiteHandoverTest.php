@@ -1088,7 +1088,24 @@ final class ContractSiteHandoverTest extends TestCase
         self::assertNotNull($createdEvent);
         $createdEventPayload = json_decode($createdEvent->payload, true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('2026-10-26', $createdEventPayload['handoverFacts']['effectiveDate']);
-        self::assertSame(1, $createdEventPayload['handoverFacts']['recordRef']['businessVersion']);
+        self::assertSame([
+            'recordType' => 'site-handover',
+            'recordId' => $handoverId,
+            'businessVersion' => 1,
+        ], $createdEventPayload['handoverFacts']['recordRef']);
+        $createdAudit = DB::table('contract_site_handover_audits')
+            ->where('record_id', $handoverId)
+            ->where('action', 'contracts.site-handover.create')
+            ->first(['metadata']);
+        self::assertNotNull($createdAudit);
+        $createdAuditMetadata = json_decode($createdAudit->metadata, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('2026-10-26', $createdAuditMetadata['effectiveDate']);
+        self::assertSame('2026-10-25', $createdAuditMetadata['inspectionDate']);
+        self::assertSame([
+            'recordType' => 'site-handover',
+            'recordId' => $handoverId,
+            'businessVersion' => 1,
+        ], $createdAuditMetadata['recordRef']);
 
         foreach ([self::OWNER_PM, self::CONTRACTOR_SM, self::RESIDENT_ENGINEER] as $index => $accountId) {
             Passport::actingAs($this->users[$accountId]);

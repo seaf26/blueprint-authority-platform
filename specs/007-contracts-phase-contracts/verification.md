@@ -96,5 +96,5 @@ No task listener was started. At the final review check, the separately owned pr
 ## BA-M12.3 effective-date event source follow-up — 2026-11-12
 
 - Handover creation already persisted the effective date in audit metadata; revised handovers persisted the new date but omitted it from the revision audit and committed event source. Creation and revision now include `handoverFacts.recordRef` and `handoverFacts.effectiveDate` in their outbox payload; the revision audit metadata records the same exact date.
-- The focused API regression asserts the v1 and v2 event date, exact v2 handover reference, and persisted v2 date. This is source-only evidence; no API test was run. No clock calculation, signature policy, Site activation, commercial terms, migration, or provider behavior changed.
-- Verification is deferred per the coding batch: targeted Pint completed for both changed PHP files (one repository file reformatted); `git diff --check` passed. No test command was run.
+- The focused API regression asserts the v1 and v2 event dates and complete handover references, creation and revision audit metadata, and persisted v2 date. This is source-only evidence; no API test was run. No clock calculation, signature policy, Site activation, commercial terms, migration, or provider behavior changed.
+- Verification is deferred per the coding batch: targeted Pint completed for the repository change and passed on the strengthened test file; `git diff --check` passed. No test command was run.
