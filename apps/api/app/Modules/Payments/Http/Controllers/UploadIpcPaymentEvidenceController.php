@@ -33,9 +33,12 @@ final class UploadIpcPaymentEvidenceController extends Controller
                 'businessVersion' => ['required', 'integer', 'min:1'],
                 'expectedConcurrencyVersion' => ['required', 'integer', 'min:1'],
                 'file' => ['required', 'file', 'max:20480', 'mimes:pdf,jpg,jpeg,png'],
-            ])->fails()) return $this->error('INVALID_REQUEST', 'An exact IPC business version, one PDF or image evidence file, and UUID Idempotency-Key are required.', 422);
+            ])->fails()) {
+            return $this->error('INVALID_REQUEST', 'An exact IPC business version, one PDF or image evidence file, and UUID Idempotency-Key are required.', 422);
+        }
 
         $result = $execute($user, (int) $input['businessVersion'], (int) $input['expectedConcurrencyVersion'], $commandId, $request->file('file'));
+
         return match ($result['status']) {
             'uploaded' => response()->json(['data' => ['fileVersionId' => $result['result']['file_version_id']]], 201)->header('Cache-Control', 'private, no-store'),
             'replayed' => response()->json(['data' => ['fileVersionId' => $result['result']['file_version_id']]], 200)->header('Cache-Control', 'private, no-store'),

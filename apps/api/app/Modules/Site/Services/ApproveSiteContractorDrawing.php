@@ -256,7 +256,7 @@ final readonly class ApproveSiteContractorDrawing
     }
 
     /** @param array{recordType:string,recordId:string,businessVersion:int} $reviewRef
-     *  @param array{recordType:string,recordId:string,businessVersion:int} $drawingRef
+     * @param  array{recordType:string,recordId:string,businessVersion:int}  $drawingRef
      */
     private function appendPenaltyCandidateSourceEvent(
         string $projectId,
@@ -404,8 +404,7 @@ final readonly class ApproveSiteContractorDrawing
         SiteContractorDrawingSnapshot $drawing,
         SiteContractSnapshot $contract,
         array $input,
-    ): array
-    {
+    ): array {
         if ($prior->actor_customer_account_id !== $accountId || $prior->command_type !== 'site.drawing.review'
             || $prior->drawing_id !== $drawing->id || $prior->project_id !== $contract->projectId
             || ! hash_equals($prior->command_fingerprint, $fingerprint)) {

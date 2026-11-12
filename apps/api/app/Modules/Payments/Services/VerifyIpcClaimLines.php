@@ -16,7 +16,7 @@ final readonly class VerifyIpcClaimLines
     ) {}
 
     /**
-     * @param list<array{accepted_quantity_id:string,accepted_quantity_business_version:int,claimed_quantity:string}> $lines
+     * @param  list<array{accepted_quantity_id:string,accepted_quantity_business_version:int,claimed_quantity:string}>  $lines
      * @return array{status:string,sources?:list<array{0:object,1:string}>}
      */
     public function verify(SiteContractSnapshot $contract, array $lines): array

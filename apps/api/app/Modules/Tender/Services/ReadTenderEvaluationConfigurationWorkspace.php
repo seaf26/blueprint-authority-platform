@@ -89,7 +89,7 @@ final readonly class ReadTenderEvaluationConfigurationWorkspace
     }
 
     /**
-     * @param list<string> $roles
+     * @param  list<string>  $roles
      * @return list<array{account_id:string,label:string,role_reference:string}>
      */
     private function candidates(string $companyId, string $projectId, string $tenderId, ScopedGrantScope $scope, string $permission, array $roles, bool $includeOtherCompanies = false): array

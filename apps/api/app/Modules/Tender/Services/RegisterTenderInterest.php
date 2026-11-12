@@ -143,8 +143,8 @@ final readonly class RegisterTenderInterest
     }
 
     /**
-     * @param array<string,mixed> $prior
-     * @param array<string,mixed> $tender
+     * @param  array<string,mixed>  $prior
+     * @param  array<string,mixed>  $tender
      * @return array{status:string,result?:array<string,mixed>} /
      */
     private function replayResult(

@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
+use Illuminate\Support\Carbon;
 
 final readonly class ListActorIpcQuantityDisputes
 {
@@ -21,10 +22,14 @@ final readonly class ListActorIpcQuantityDisputes
     {
         $actor = $this->authority->customerAccountFor($user);
         $contract = $this->contracts->contractForSite($contractId);
-        if (! in_array($audience, ['contractor', 're'], true) || $actor === null || ! $this->available($contract)) return ['status' => 'denied'];
+        if (! in_array($audience, ['contractor', 're'], true) || $actor === null || ! $this->available($contract)) {
+            return ['status' => 'denied'];
+        }
         $fileVersionIds = static function (string $json): array {
             $references = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
-            if (! is_array($references) || ! array_is_list($references)) return [];
+            if (! is_array($references) || ! array_is_list($references)) {
+                return [];
+            }
 
             return array_values(array_filter(array_map(
                 static fn (mixed $reference): mixed => is_array($reference) ? ($reference['fileVersionId'] ?? null) : null,
@@ -33,7 +38,9 @@ final readonly class ListActorIpcQuantityDisputes
         };
         if ($audience === 'contractor') {
             if ($actor->company_id !== $contract->awardedCompanyId || $contract->paymentQuantityDisputeContractorAction !== 'payments.ipc.quantity-dispute.submit'
-                || ! $this->allows($actor->id, $contract, 'payments.ipc.quantity-dispute.submit', ['contractor-site-manager'], AppointmentRequirement::None, 'submitted')) return ['status' => 'denied'];
+                || ! $this->allows($actor->id, $contract, 'payments.ipc.quantity-dispute.submit', ['contractor-site-manager'], AppointmentRequirement::None, 'submitted')) {
+                return ['status' => 'denied'];
+            }
             $options = array_map(static fn (object $row): array => [
                 'claimId' => $row->claim_id, 'claimLineId' => $row->claim_line_id, 'ipcBusinessVersion' => (int) $row->ipc_business_version,
                 'originalClaimedQuantity' => (string) $row->original_claimed_quantity, 'qsQuantity' => (string) $row->qs_quantity,
@@ -44,10 +51,12 @@ final readonly class ListActorIpcQuantityDisputes
             $disputes = $this->claims->quantityDisputesForActor($contract->id, $contract->projectId, $contract->businessVersion, $actor->id, 'contractor');
         } else {
             if ($contract->paymentQuantityReviewWindowSeconds === null || $contract->paymentQuantityReviewWindowSeconds < 1 || $contract->paymentQuantityDisputeReReviewAction !== 'payments.ipc.quantity-dispute.re-review'
-                || ! $this->allows($actor->id, $contract, 'payments.ipc.quantity-dispute.re-review', ['execution-resident-engineer'], AppointmentRequirement::Execution, 'disputed')) return ['status' => 'denied'];
+                || ! $this->allows($actor->id, $contract, 'payments.ipc.quantity-dispute.re-review', ['execution-resident-engineer'], AppointmentRequirement::Execution, 'disputed')) {
+                return ['status' => 'denied'];
+            }
             $options = [];
             $disputes = $this->claims->quantityDisputesForActor($contract->id, $contract->projectId, $contract->businessVersion, $actor->id, 're');
-            $disputes = array_values(array_filter($disputes, fn (object $row): bool => \Illuminate\Support\Carbon::parse($row->submitted_at)->addSeconds($contract->paymentQuantityReviewWindowSeconds)->greaterThan(now())));
+            $disputes = array_values(array_filter($disputes, fn (object $row): bool => Carbon::parse($row->submitted_at)->addSeconds($contract->paymentQuantityReviewWindowSeconds)->greaterThan(now())));
         }
         $items = array_map(static fn (object $row): array => [
             'disputeId' => $row->dispute_id, 'claimId' => $row->claim_id, 'claimLineId' => $row->claim_line_id,
@@ -58,6 +67,7 @@ final readonly class ListActorIpcQuantityDisputes
             'reDecision' => $row->re_recorded_at === null ? null : ['supportedQuantity' => (string) $row->re_supported_quantity, 'rationale' => $row->re_rationale, 'actorId' => $row->re_actor_id, 'recordedAt' => $row->re_recorded_at, 'evidenceFileVersionIds' => $fileVersionIds((string) $row->re_evidence_refs)],
             'escalated' => $row->escalation_id !== null,
         ], $disputes);
+
         return ['status' => 'ok', 'options' => $options, 'items' => $items];
     }
 

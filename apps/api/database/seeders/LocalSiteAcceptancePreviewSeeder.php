@@ -258,8 +258,7 @@ final class LocalSiteAcceptancePreviewSeeder extends Seeder
         array $permissions,
         array $phases = ['Execution'],
         array $recordStates = ['ALL_RECORD_STATES'],
-    ): void
-    {
+    ): void {
         $restrictions = ['phases' => $phases, 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => $recordStates];
         $existing = DB::table('scoped_access_grants')->where('id', $id)->first();
         if ($existing !== null) {
@@ -311,6 +310,7 @@ final class LocalSiteAcceptancePreviewSeeder extends Seeder
                 || Carbon::parse($existing->effective_from)->isFuture() || ! Carbon::parse($existing->effective_until)->isFuture()) {
                 throw new RuntimeException('A deterministic synthetic programme preview grant ID conflicts with another record.');
             }
+
             return;
         }
         $now = now();

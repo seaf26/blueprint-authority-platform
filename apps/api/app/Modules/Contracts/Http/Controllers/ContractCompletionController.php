@@ -15,16 +15,20 @@ use App\Modules\Contracts\Services\ContractCompletionWorkflow;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 final class ContractCompletionController extends Controller
 {
     public function read(Request $request, string $contractId, ContractCompletionWorkflow $workflow): JsonResponse
     {
         $user = $request->user();
-        if (! $user instanceof User) return response()->json(['error' => ['code' => 'UNAUTHENTICATED']], 401);
+        if (! $user instanceof User) {
+            return response()->json(['error' => ['code' => 'UNAUTHENTICATED']], 401);
+        }
         $result = $workflow->read($user, $contractId);
+
         return match ($result['status']) {
-            'ok' => response()->json(['data' => $result['data'], 'meta' => ['correlation_id' => (string) \Illuminate\Support\Str::uuid(), 'data_as_of' => now()->toISOString()]]),
+            'ok' => response()->json(['data' => $result['data'], 'meta' => ['correlation_id' => (string) Str::uuid(), 'data_as_of' => now()->toISOString()]]),
             'inaccessible' => response()->json(['error' => ['code' => 'CONTRACT_NOT_FOUND']], 404),
             default => response()->json(['error' => ['code' => 'FORBIDDEN']], 403),
         };
@@ -68,20 +72,35 @@ final class ContractCompletionController extends Controller
     private function command(Request $request, string $contractId, string $action, ?string $resourceId, array $rules, ContractCompletionWorkflow $workflow): JsonResponse
     {
         $input = $request->all();
-        $keys = array_keys($input); sort($keys);
-        $expected = array_keys($rules); sort($expected);
+        $keys = array_keys($input);
+        sort($keys);
+        $expected = array_keys($rules);
+        sort($expected);
         $key = $request->header('Idempotency-Key');
-        if ($keys !== $expected || ! is_string($key) || ! \Illuminate\Support\Str::isUuid($key)) return response()->json(['error' => ['code' => 'INVALID_REQUEST']], 422);
+        if ($keys !== $expected || ! is_string($key) || ! Str::isUuid($key)) {
+            return response()->json(['error' => ['code' => 'INVALID_REQUEST']], 422);
+        }
         $validator = Validator::make($input, $rules);
-        if ($validator->fails()) return response()->json(['error' => ['code' => 'INVALID_REQUEST']], 422);
+        if ($validator->fails()) {
+            return response()->json(['error' => ['code' => 'INVALID_REQUEST']], 422);
+        }
         $user = $request->user();
-        if (! $user instanceof User) return response()->json(['error' => ['code' => 'UNAUTHENTICATED']], 401);
+        if (! $user instanceof User) {
+            return response()->json(['error' => ['code' => 'UNAUTHENTICATED']], 401);
+        }
         $validated = $validator->validated();
-        if ($action === 'countersign') $validated['certificate_id'] = $resourceId;
-        if (in_array($action, ['correct', 'close'], true)) $validated['defect_id'] = $resourceId;
+        if ($action === 'countersign') {
+            $validated['certificate_id'] = $resourceId;
+        }
+        if (in_array($action, ['correct', 'close'], true)) {
+            $validated['defect_id'] = $resourceId;
+        }
         $result = $workflow->execute($user, $contractId, $key, $this->commandInput($action, $resourceId, $validated));
         $status = $result['status'];
-        $http = match ($status) { 'committed' => 201, 'replayed' => 200, 'inaccessible' => 404, 'denied' => 403, 'version-conflict', 'retry-conflict', 'already-approved', 'already-closed', 'dlp-closed' => 409, default => 422 };
+        $http = match ($status) {
+            'committed' => 201, 'replayed' => 200, 'inaccessible' => 404, 'denied' => 403, 'version-conflict', 'retry-conflict', 'already-approved', 'already-closed', 'dlp-closed' => 409, default => 422
+        };
+
         return response()->json(isset($result['data']) ? ['data' => $result['data']] : ['error' => ['code' => strtoupper(str_replace('-', '_', $status))]], $http);
     }
 

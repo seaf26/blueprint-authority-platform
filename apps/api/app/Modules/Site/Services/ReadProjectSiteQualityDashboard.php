@@ -7,9 +7,9 @@ use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
+use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
-use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -62,7 +62,9 @@ final readonly class ReadProjectSiteQualityDashboard
             } catch (\JsonException) {
                 return ['status' => 'source-unavailable'];
             }
-            if ($rule->critical_severity_labels !== null && $ruleLabels === null) return ['status' => 'source-unavailable'];
+            if ($rule->critical_severity_labels !== null && $ruleLabels === null) {
+                return ['status' => 'source-unavailable'];
+            }
             $ruleThreshold = $rule->alert_above_count === null ? null : (int) $rule->alert_above_count;
             if ((int) $rule->business_version < 1 || (int) $rule->business_version > 4_294_967_295
                 || (($ruleLabels === null) !== ($ruleThreshold === null))
@@ -88,15 +90,15 @@ final readonly class ReadProjectSiteQualityDashboard
             }
             $handover = $this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion);
             if ($handover === null || ! $this->access->allows(new ScopedAccessRequest(
-                    $actor->id,
-                    'contract.read',
-                    ScopedGrantScope::contract($projectId, $contract->id),
-                    AppointmentRequirement::None,
-                    now(),
-                    self::OWNER_ROLES,
-                    phase: 'Contracts',
-                    recordState: $contract->state,
-                ))) {
+                $actor->id,
+                'contract.read',
+                ScopedGrantScope::contract($projectId, $contract->id),
+                AppointmentRequirement::None,
+                now(),
+                self::OWNER_ROLES,
+                phase: 'Contracts',
+                recordState: $contract->state,
+            ))) {
                 continue;
             }
             $activeContracts[$contract->id] = $contract;
@@ -140,7 +142,9 @@ final readonly class ReadProjectSiteQualityDashboard
             $grade = $gradeAb->has($inspection->id) ? $gradeAb->get($inspection->id)->grade
                 : ($gradeC->has($inspection->id) ? 'C' : ($gradeD->has($inspection->id) ? 'D' : null));
             $isOpen = in_array($inspection->state, ['submitted', 'claimed'], true) && $decision === null;
-            if ($isOpen) $counts['open']++;
+            if ($isOpen) {
+                $counts['open']++;
+            }
             if ($grade !== null) {
                 $counts['graded']++;
                 $counts['grade'.strtoupper($grade)]++;
@@ -205,7 +209,9 @@ final readonly class ReadProjectSiteQualityDashboard
         $ncrItems = [];
         foreach ($ncrRows as $ncr) {
             $contract = $activeContracts[$ncr->contract_id] ?? null;
-            if ($contract === null) continue;
+            if ($contract === null) {
+                continue;
+            }
             $ncrsBySeverity[$ncr->severity] = ($ncrsBySeverity[$ncr->severity] ?? 0) + 1;
             $ncrItems[] = [
                 'ref' => ['recordType' => 'manual-site-ncr', 'recordId' => $ncr->id, 'businessVersion' => (int) $ncr->business_version],
@@ -237,7 +243,9 @@ final readonly class ReadProjectSiteQualityDashboard
                     ->where(function ($current) use ($activeContracts, $activeHandovers): void {
                         foreach ($activeContracts as $contract) {
                             $handover = $activeHandovers[$contract->id] ?? null;
-                            if ($handover === null) continue;
+                            if ($handover === null) {
+                                continue;
+                            }
                             $current->orWhere(function ($tuple) use ($contract, $handover): void {
                                 $tuple->where('source_ir.contract_id', $contract->id)
                                     ->where('source_ir.contract_business_version', $contract->businessVersion)
@@ -259,7 +267,9 @@ final readonly class ReadProjectSiteQualityDashboard
             ->get(['id', 'contract_id', 'inspection_request_id', 'issued_at', 'business_version']);
         foreach ($gradeDNcrs as $ncr) {
             $contract = $activeContracts[$ncr->contract_id] ?? null;
-            if ($contract === null) continue;
+            if ($contract === null) {
+                continue;
+            }
             $ncrsBySeverity['unassigned'] = ($ncrsBySeverity['unassigned'] ?? 0) + 1;
             $ncrItems[] = [
                 'ref' => ['recordType' => 'grade-d-site-ncr', 'recordId' => $ncr->id, 'businessVersion' => (int) $ncr->business_version],
@@ -300,14 +310,21 @@ final readonly class ReadProjectSiteQualityDashboard
 
     private static function isValidSeverityLabels(mixed $labels): bool
     {
-        if (! is_array($labels) || ! array_is_list($labels) || $labels === [] || count($labels) > 20) return false;
+        if (! is_array($labels) || ! array_is_list($labels) || $labels === [] || count($labels) > 20) {
+            return false;
+        }
         $seen = [];
         foreach ($labels as $label) {
-            if (! is_string($label) || $label !== trim($label) || $label === '' || mb_strlen($label) > 32) return false;
+            if (! is_string($label) || $label !== trim($label) || $label === '' || mb_strlen($label) > 32) {
+                return false;
+            }
             $normalized = mb_strtolower(trim($label));
-            if (isset($seen[$normalized])) return false;
+            if (isset($seen[$normalized])) {
+                return false;
+            }
             $seen[$normalized] = true;
         }
+
         return true;
     }
 
@@ -316,11 +333,15 @@ final readonly class ReadProjectSiteQualityDashboard
     {
         try {
             $auditQuery = DB::table('site_audits')->where('action', 'site.quality.alert-rule.configure')->where('record_id', $version->id);
-            if ($auditQuery->count() !== 1) return false;
+            if ($auditQuery->count() !== 1) {
+                return false;
+            }
             $audit = $auditQuery->first();
             if ($audit === null || $audit->actor_customer_account_id !== $version->configured_by_customer_account_id
                 || $audit->company_id !== $ownerCompanyId || $audit->project_id !== $projectId
-                || ! Carbon::parse($audit->occurred_at)->equalTo(Carbon::parse($version->configured_at))) return false;
+                || ! Carbon::parse($audit->occurred_at)->equalTo(Carbon::parse($version->configured_at))) {
+                return false;
+            }
 
             $metadata = json_decode($audit->metadata, true, flags: JSON_THROW_ON_ERROR);
             $commandId = is_array($metadata) ? ($metadata['commandId'] ?? null) : null;
@@ -328,11 +349,15 @@ final readonly class ReadProjectSiteQualityDashboard
             if (! is_string($commandId) || ! in_array($role, self::OWNER_ROLES, true)
                 || ($metadata['settingsVersion'] ?? null) !== (int) $version->business_version
                 || ($metadata['severityLabels'] ?? null) !== $labels
-                || ($metadata['alertAboveCount'] ?? null) !== $threshold) return false;
+                || ($metadata['alertAboveCount'] ?? null) !== $threshold) {
+                return false;
+            }
 
             $command = DB::table('site_quality_alert_rule_commands')->where('command_id', $commandId)->first();
             if ($command === null || $command->project_id !== $projectId || $command->actor_customer_account_id !== $version->configured_by_customer_account_id
-                || ! Carbon::parse($command->created_at)->equalTo(Carbon::parse($version->configured_at))) return false;
+                || ! Carbon::parse($command->created_at)->equalTo(Carbon::parse($version->configured_at))) {
+                return false;
+            }
             $expectedSettings = [
                 'businessVersion' => (int) $version->business_version,
                 'criticalSeverityLabels' => $labels,
@@ -341,17 +366,24 @@ final readonly class ReadProjectSiteQualityDashboard
             $settings = json_decode($command->result, true, flags: JSON_THROW_ON_ERROR);
             $fingerprint = hash('sha256', json_encode([$projectId, (int) $version->business_version - 1, $labels, $threshold], JSON_THROW_ON_ERROR));
             if (self::canonicalizeJson($settings) !== self::canonicalizeJson($expectedSettings)
-                || ! hash_equals($command->command_fingerprint, $fingerprint)) return false;
+                || ! hash_equals($command->command_fingerprint, $fingerprint)) {
+                return false;
+            }
 
             $eventQuery = DB::table('outbox_messages')->where('event_id', $audit->id);
             if ($eventQuery->count() !== 1
-                || DB::table('outbox_messages')->where('aggregate_type', 'project-site-quality-alert-rule')->where('aggregate_id', $version->id)->count() !== 1) return false;
+                || DB::table('outbox_messages')->where('aggregate_type', 'project-site-quality-alert-rule')->where('aggregate_id', $version->id)->count() !== 1) {
+                return false;
+            }
             $event = $eventQuery->first();
             if ($event === null || (int) $event->schema_version !== 1 || $event->event_type !== 'site.quality.alert-rule.configured'
                 || $event->aggregate_type !== 'project-site-quality-alert-rule' || $event->aggregate_id !== $version->id
                 || $event->scope_company_id !== $ownerCompanyId || $event->scope_project_id !== $projectId
-                || ! Carbon::parse($event->occurred_at)->equalTo(Carbon::parse($version->configured_at))) return false;
+                || ! Carbon::parse($event->occurred_at)->equalTo(Carbon::parse($version->configured_at))) {
+                return false;
+            }
             $payload = json_decode($event->payload, true, flags: JSON_THROW_ON_ERROR);
+
             return is_array($payload) && ($payload['projectId'] ?? null) === $projectId
                 && ($payload['actorCustomerAccountId'] ?? null) === $version->configured_by_customer_account_id
                 && self::canonicalizeJson($payload['settings'] ?? null) === self::canonicalizeJson($expectedSettings);
@@ -362,9 +394,15 @@ final readonly class ReadProjectSiteQualityDashboard
 
     private static function canonicalizeJson(mixed $value): mixed
     {
-        if (! is_array($value)) return $value;
-        if (! array_is_list($value)) ksort($value);
-        foreach ($value as $key => $child) $value[$key] = self::canonicalizeJson($child);
+        if (! is_array($value)) {
+            return $value;
+        }
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+        foreach ($value as $key => $child) {
+            $value[$key] = self::canonicalizeJson($child);
+        }
 
         return $value;
     }

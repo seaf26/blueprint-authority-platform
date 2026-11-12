@@ -22,6 +22,7 @@ final class IpcPaymentSettlementProjection
         }
         $balance = $approvedPayableMinor - $verifiedPaidMinor;
         $paymentStatus = $balance === 0 ? 'Paid' : ($verifiedPaidMinor > 0 ? 'PartiallyPaid' : 'Unpaid');
+
         return [
             'status' => $paymentStatus === 'Unpaid' ? 'OwnerApproved' : $paymentStatus,
             'paymentStatus' => $paymentStatus,

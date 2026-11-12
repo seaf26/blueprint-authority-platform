@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\Payments\Services\DownloadReQsDecisionEvidence;
+use App\Modules\Payments\Services\ReQsEvidenceDelivery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -16,31 +17,44 @@ final class DownloadReQsDecisionEvidenceController extends Controller
     public function __invoke(Request $request, string $contractId, string $claimId, string $lineId, string $fileVersionId, DownloadReQsDecisionEvidence $download): JsonResponse|StreamedResponse
     {
         $user = $request->user();
-        if (! $user instanceof User) return $this->error('UNAUTHENTICATED', 401);
+        if (! $user instanceof User) {
+            return $this->error('UNAUTHENTICATED', 401);
+        }
 
         $result = $download->execute($user, $contractId, $claimId, $lineId, $fileVersionId);
+
         return $this->response($result, $download, $request);
     }
 
     public function owner(Request $request, string $contractId, string $claimId, string $lineId, string $fileVersionId, DownloadReQsDecisionEvidence $download): JsonResponse|StreamedResponse
     {
         $user = $request->user();
-        if (! $user instanceof User) return $this->error('UNAUTHENTICATED', 401);
+        if (! $user instanceof User) {
+            return $this->error('UNAUTHENTICATED', 401);
+        }
 
         $result = $download->executeForOwner($user, $contractId, $claimId, $lineId, $fileVersionId);
+
         return $this->response($result, $download, $request);
     }
 
-    /** @param array{status:string,delivery?:\App\Modules\Payments\Services\ReQsEvidenceDelivery} $result */
+    /** @param array{status:string,delivery?:ReQsEvidenceDelivery} $result */
     private function response(array $result, DownloadReQsDecisionEvidence $download, Request $request): JsonResponse|StreamedResponse
     {
-        if ($result['status'] === 'unavailable') return $this->error('EVIDENCE_UNAVAILABLE', 503);
-        if ($result['status'] !== 'ready') return $this->error('IPC_QS_EVIDENCE_NOT_FOUND', 404);
+        if ($result['status'] === 'unavailable') {
+            return $this->error('EVIDENCE_UNAVAILABLE', 503);
+        }
+        if ($result['status'] !== 'ready') {
+            return $this->error('IPC_QS_EVIDENCE_NOT_FOUND', 404);
+        }
 
         $delivery = $result['delivery'];
         $expectedBytes = PrivateEvidenceStreamCompletion::expectedBytes($delivery->stream);
         if ($expectedBytes === null) {
-            if (is_resource($delivery->stream)) fclose($delivery->stream);
+            if (is_resource($delivery->stream)) {
+                fclose($delivery->stream);
+            }
+
             return $this->error('EVIDENCE_UNAVAILABLE', 503);
         }
         $basename = basename(str_replace('\\', '/', $delivery->filename));
@@ -48,10 +62,16 @@ final class DownloadReQsDecisionEvidenceController extends Controller
         $filename = $filename === '' ? 'payment-evidence' : mb_substr($filename, 0, 180);
 
         $headRequest = $request->isMethod('HEAD');
-        if ($headRequest && is_resource($delivery->stream)) fclose($delivery->stream);
+        if ($headRequest && is_resource($delivery->stream)) {
+            fclose($delivery->stream);
+        }
+
         return response()->streamDownload(function () use ($delivery, $download, $headRequest): void {
             if ($headRequest) {
-                if (is_resource($delivery->stream)) fclose($delivery->stream);
+                if (is_resource($delivery->stream)) {
+                    fclose($delivery->stream);
+                }
+
                 return;
             }
             try {
@@ -60,7 +80,9 @@ final class DownloadReQsDecisionEvidenceController extends Controller
                     $download->recordCompleted($delivery, $bytesSent);
                 }
             } finally {
-                if (is_resource($delivery->stream)) fclose($delivery->stream);
+                if (is_resource($delivery->stream)) {
+                    fclose($delivery->stream);
+                }
             }
         }, $filename, [
             'Content-Type' => 'application/octet-stream',

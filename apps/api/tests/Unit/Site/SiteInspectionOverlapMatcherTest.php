@@ -9,7 +9,7 @@ final class SiteInspectionOverlapMatcherTest extends TestCase
 {
     public function test_it_treats_shared_endpoints_as_overlapping_and_orders_the_pair_stably(): void
     {
-        $matcher = new SiteInspectionOverlapMatcher();
+        $matcher = new SiteInspectionOverlapMatcher;
 
         $result = $matcher->find([
             $this->item('00000000-0000-4000-8000-000000000002', 'company-a', 'A1', '2026-11-10', '2026-11-12'),
@@ -26,7 +26,7 @@ final class SiteInspectionOverlapMatcherTest extends TestCase
 
     public function test_it_excludes_same_company_different_location_and_nonintersecting_windows(): void
     {
-        $matcher = new SiteInspectionOverlapMatcher();
+        $matcher = new SiteInspectionOverlapMatcher;
 
         $result = $matcher->find([
             $this->item('00000000-0000-4000-8000-000000000011', 'company-a', 'A1', '2026-11-10', '2026-11-15'),

@@ -5,6 +5,7 @@ namespace App\Modules\IdentityAccess\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\IdentityAccess\DTOs\RevokeScopedAccessGrant;
+use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\IdentityAccess\Services\ScopedAccessGrantService;
 use DomainException;
@@ -68,7 +69,7 @@ final class RevokeScopedAccessGrantController extends Controller
     }
 
     /** @return array<string,string> */
-    private function scope(\App\Modules\IdentityAccess\Models\ScopedAccessGrant $grant): array
+    private function scope(ScopedAccessGrant $grant): array
     {
         return match ($grant->scope_kind) {
             'company' => ['kind' => 'company', 'company_id' => (string) $grant->scope_company_id],

@@ -14,6 +14,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -183,12 +184,12 @@ final readonly class RecordGradeDNcr
     }
 
     /**
-     * @param array{recordType:string,recordId:string,businessVersion:int} $decisionRef
-     * @param array{recordType:string,recordId:string,businessVersion:int} $ncrRef
-     * @param array{account_id:string,role:string,requires_execution_appointment:bool} $recipient
+     * @param  array{recordType:string,recordId:string,businessVersion:int}  $decisionRef
+     * @param  array{recordType:string,recordId:string,businessVersion:int}  $ncrRef
+     * @param  array{account_id:string,role:string,requires_execution_appointment:bool}  $recipient
      * @return array<string,mixed>
      */
-    private function inAppNotificationOutbox(string $sourceEventKey, SiteContractSnapshot $contract, string $companyId, array $decisionRef, array $ncrRef, string $inspectionId, string $discipline, array $recipient, \Illuminate\Support\Carbon $at): array
+    private function inAppNotificationOutbox(string $sourceEventKey, SiteContractSnapshot $contract, string $companyId, array $decisionRef, array $ncrRef, string $inspectionId, string $discipline, array $recipient, Carbon $at): array
     {
         return [
             'id' => (string) Str::uuid(), 'event_id' => (string) Str::uuid(), 'event_type' => 'communications.in-app.requested',

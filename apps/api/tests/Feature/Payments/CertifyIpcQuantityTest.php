@@ -3,22 +3,23 @@
 namespace Tests\Feature\Payments;
 
 use App\Models\User;
+use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
-use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
 use App\Modules\Site\DTOs\SiteAcceptedQuantityForPayment;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Http\UploadedFile;
 use Laravel\Passport\Passport;
-use Tests\TestCase;
 use Tests\Support\SeedsCompanyOperationalSubscription;
+use Tests\TestCase;
 
 final class CertifyIpcQuantityTest extends TestCase
 {
@@ -515,7 +516,7 @@ final class CertifyIpcQuantityTest extends TestCase
             $mock->shouldReceive('contractForSiteForUpdate')->once()->andReturnUsing(
                 static function () use (&$identityAvailable): never {
                     $identityAvailable = false;
-                    throw new \Illuminate\Database\QueryException('mysql', 'select 1', [], new \PDOException('Synthetic concurrent write.'));
+                    throw new QueryException('mysql', 'select 1', [], new \PDOException('Synthetic concurrent write.'));
                 },
             );
         });

@@ -396,6 +396,7 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         $answerEvent = DB::table('outbox_messages')->where('aggregate_type', 'tender.clarification')->where('aggregate_id', $questionId)
             ->get()->first(static function (object $event): bool {
                 $payload = json_decode((string) $event->payload, true, flags: JSON_THROW_ON_ERROR);
+
                 return ($payload['payload']['transition'] ?? null) === 'tender.clarification.answer';
             });
         self::assertNotNull($answerEvent);
@@ -538,7 +539,7 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         $this->assertDatabaseCount('tender_sealed_bids', 1);
         $this->assertDatabaseCount('outbox_messages', 3);
         $financialEnvelopeRead = null;
-        DB::listen(function (\Illuminate\Database\Events\QueryExecuted $query) use (&$financialEnvelopeRead): void {
+        DB::listen(function (QueryExecuted $query) use (&$financialEnvelopeRead): void {
             if (str_contains($query->sql, 'tender_bid_draft_financial_envelopes')) {
                 $financialEnvelopeRead = $query->sql;
             }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\IdentityAccess\DTOs\IssueScopedAccessGrant;
 use App\Modules\IdentityAccess\Exceptions\ScopedGrantCommandConflict;
+use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\IdentityAccess\Services\ScopedAccessGrantService;
@@ -104,7 +105,7 @@ final class IssueScopedAccessGrantController extends Controller
     }
 
     /** @return array<string,mixed> */
-    private function projection(\App\Modules\IdentityAccess\Models\ScopedAccessGrant $grant): array
+    private function projection(ScopedAccessGrant $grant): array
     {
         return [
             'id' => $grant->id,

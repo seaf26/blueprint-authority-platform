@@ -5,9 +5,9 @@ namespace App\Modules\Penalties\Providers;
 use App\Modules\Penalties\Repositories\Contracts\PenaltyRulesVersionProvenanceSource;
 use App\Modules\Penalties\Repositories\Eloquent\EloquentPenaltyRulesVersionProvenanceSource;
 use App\Modules\Penalties\Services\RecordConsultantSlaPenaltyCandidateSource;
-use App\Modules\Penalties\Services\RecordShopDrawingPenaltyCandidateSource;
-use App\Modules\Penalties\Services\RecordNcrDeadlinePenaltyCandidateSource;
 use App\Modules\Penalties\Services\RecordMilestoneDateVarianceCandidateSource;
+use App\Modules\Penalties\Services\RecordNcrDeadlinePenaltyCandidateSource;
+use App\Modules\Penalties\Services\RecordShopDrawingPenaltyCandidateSource;
 use Illuminate\Support\ServiceProvider;
 
 final class PenaltiesServiceProvider extends ServiceProvider

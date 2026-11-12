@@ -7,8 +7,8 @@ use App\Models\User;
 use App\Modules\Design\Services\SubmitDesignDrawingRevision;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 final class SubmitDesignDrawingController extends Controller
 {

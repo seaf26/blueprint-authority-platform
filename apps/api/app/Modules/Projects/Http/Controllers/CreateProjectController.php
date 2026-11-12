@@ -8,8 +8,8 @@ use App\Modules\Projects\Services\CreateProject;
 use App\Modules\Projects\Services\SetProjectRegionalSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 final class CreateProjectController extends Controller
 {
@@ -36,12 +36,18 @@ final class CreateProjectController extends Controller
             return $this->error($countryUnsupported ? 'INVALID_COUNTRY' : 'INVALID_REQUEST', 'The optional country must be a supported two-letter ISO 3166-1 code.', 422);
         }
         $user = $request->user();
-        if (! $user instanceof User) return $this->error('FORBIDDEN', 'A supported Owner account is required.', 403);
+        if (! $user instanceof User) {
+            return $this->error('FORBIDDEN', 'A supported Owner account is required.', 403);
+        }
 
         $settings = ['uiLocale' => $uiLocale, 'timezone' => $timezone, 'currency' => $currency, 'country' => $country];
         $result = $service->execute($user, $label, $settings, $commandId, $request->ip());
-        if ($result['status'] === 'denied') return $this->error('FORBIDDEN', 'Current company-scoped project creation authority is required.', 403);
-        if ($result['status'] === 'retry-conflict') return $this->error('IDEMPOTENCY_CONFLICT', 'The Idempotency-Key was already used with different input.', 409);
+        if ($result['status'] === 'denied') {
+            return $this->error('FORBIDDEN', 'Current company-scoped project creation authority is required.', 403);
+        }
+        if ($result['status'] === 'retry-conflict') {
+            return $this->error('IDEMPOTENCY_CONFLICT', 'The Idempotency-Key was already used with different input.', 409);
+        }
         $data = [
             'id' => $result['projectId'],
             'label' => $result['label'],

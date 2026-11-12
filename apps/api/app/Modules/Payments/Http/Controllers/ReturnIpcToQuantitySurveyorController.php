@@ -14,7 +14,9 @@ final class ReturnIpcToQuantitySurveyorController extends Controller
     public function __invoke(Request $request, string $contractId, string $claimId, ReturnIpcToQuantitySurveyor $return): JsonResponse
     {
         $user = $request->user();
-        if (! $user instanceof User) return $this->error('FORBIDDEN', 'Current RE payment authority is required.', 403);
+        if (! $user instanceof User) {
+            return $this->error('FORBIDDEN', 'Current RE payment authority is required.', 403);
+        }
 
         $input = $request->all();
         $provided = array_keys($input);

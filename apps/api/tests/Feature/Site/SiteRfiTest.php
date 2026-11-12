@@ -4,13 +4,16 @@ namespace Tests\Feature\Site;
 
 use App\Models\User;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
+use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
-use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
+use App\Modules\Site\Services\ListSiteNotifications;
+use App\Modules\Site\Services\MaterializeInAppNotification;
 use App\Modules\Site\Services\RecordSiteNotification;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -504,9 +507,9 @@ final class SiteRfiTest extends TestCase
         self::assertNotNull($responseNotification);
         self::assertSame('site.manual-ncr-response', $responseNotification->source_record_type);
         self::assertSame(1, (int) $responseNotification->source_business_version);
-        self::assertContains($responseNotification->id, array_column(app(\App\Modules\Site\Services\ListSiteNotifications::class)->list($residentUser, self::CONTRACT_ID)['items'], 'id'));
+        self::assertContains($responseNotification->id, array_column(app(ListSiteNotifications::class)->list($residentUser, self::CONTRACT_ID)['items'], 'id'));
         DB::table('site_notifications')->where('id', $responseNotification->id)->update(['source_business_version' => 2]);
-        self::assertNotContains($responseNotification->id, array_column(app(\App\Modules\Site\Services\ListSiteNotifications::class)->list($residentUser, self::CONTRACT_ID)['items'], 'id'));
+        self::assertNotContains($responseNotification->id, array_column(app(ListSiteNotifications::class)->list($residentUser, self::CONTRACT_ID)['items'], 'id'));
         DB::table('site_notifications')->where('id', $responseNotification->id)->update(['source_business_version' => 1]);
         $responseRecord = DB::table('site_manual_ncr_responses')->where('id', $responseId)->first();
         $responseEvidenceRef = json_decode((string) $responseRecord->evidence_refs, true, 512, JSON_THROW_ON_ERROR)[0];
@@ -525,15 +528,15 @@ final class SiteRfiTest extends TestCase
         Passport::actingAs($consultantEngineerUser);
         $this->postJson('/api/v1/site/ncrs/81000000-0000-0000-0000-000000000010/commands:review', ['target' => ['recordType' => 'ncr', 'recordId' => '81000000-0000-0000-0000-000000000010', 'businessVersion' => 2], 'contractId' => self::CONTRACT_ID, 'decisionRef' => ['recordType' => 'ncr-decision', 'recordId' => $firstDecisionId, 'businessVersion' => 1], 'responseRef' => ['recordType' => 'ncr-response', 'recordId' => $responseId, 'businessVersion' => 1], 'decision' => 'further-instructions', 'reason' => 'Repair evidence needs more detail.', 'furtherInstructions' => 'Add a close-up photo and the material batch record.', 'evidenceFileVersionIds' => []], ['Idempotency-Key' => 'manual-ncr-instructions-001', 'If-Match' => '"2"'])
             ->assertCreated()->assertJsonPath('data.state', 'open')->assertJsonPath('data.acceptedQuantityRef', null);
-        self::assertNotContains($responseNotification->id, array_column(app(\App\Modules\Site\Services\ListSiteNotifications::class)->list($residentUser, self::CONTRACT_ID)['items'], 'id'));
+        self::assertNotContains($responseNotification->id, array_column(app(ListSiteNotifications::class)->list($residentUser, self::CONTRACT_ID)['items'], 'id'));
         $manualDecisionNotice = DB::table('site_notifications')->where('source_record_type', 'site.manual-ncr-decision')->where('source_record_id', $firstDecisionId)->first();
         self::assertNotNull($manualDecisionNotice);
         self::assertSame($contractorManagerId, $manualDecisionNotice->recipient_customer_account_id);
         self::assertSame('returned', $manualDecisionNotice->category);
         self::assertSame('manual-ncr-response-reviewed', $manualDecisionNotice->system_notice_code);
-        self::assertContains($manualDecisionNotice->id, array_column(app(\App\Modules\Site\Services\ListSiteNotifications::class)->list($contractorManagerUser, self::CONTRACT_ID)['items'], 'id'));
+        self::assertContains($manualDecisionNotice->id, array_column(app(ListSiteNotifications::class)->list($contractorManagerUser, self::CONTRACT_ID)['items'], 'id'));
         DB::table('site_notifications')->where('id', $manualDecisionNotice->id)->update(['source_business_version' => 2]);
-        self::assertNotContains($manualDecisionNotice->id, array_column(app(\App\Modules\Site\Services\ListSiteNotifications::class)->list($contractorManagerUser, self::CONTRACT_ID)['items'], 'id'));
+        self::assertNotContains($manualDecisionNotice->id, array_column(app(ListSiteNotifications::class)->list($contractorManagerUser, self::CONTRACT_ID)['items'], 'id'));
         DB::table('site_notifications')->where('id', $manualDecisionNotice->id)->update(['source_business_version' => 1]);
 
         $secondResponseId = '81000000-0000-0000-0000-000000000017';
@@ -547,7 +550,7 @@ final class SiteRfiTest extends TestCase
             Carbon::setTestNow();
         }
         $lateResponse->assertCreated()->assertJsonPath('data.state', 'open')->assertJsonPath('data.late', true);
-        self::assertNotContains($manualDecisionNotice->id, array_column(app(\App\Modules\Site\Services\ListSiteNotifications::class)->list($contractorManagerUser, self::CONTRACT_ID)['items'], 'id'));
+        self::assertNotContains($manualDecisionNotice->id, array_column(app(ListSiteNotifications::class)->list($contractorManagerUser, self::CONTRACT_ID)['items'], 'id'));
 
         $finalDecisionId = '81000000-0000-0000-0000-000000000019';
         $finalDecisionFileId = '81000000-0000-0000-0000-000000000020';
@@ -564,7 +567,7 @@ final class SiteRfiTest extends TestCase
         $closureNotice = DB::table('site_notifications')->where('source_record_type', 'site.manual-ncr-decision')->where('source_record_id', $finalDecisionId)->first();
         self::assertNotNull($closureNotice);
         self::assertSame('approved', $closureNotice->category);
-        self::assertContains($closureNotice->id, array_column(app(\App\Modules\Site\Services\ListSiteNotifications::class)->list($contractorManagerUser, self::CONTRACT_ID)['items'], 'id'));
+        self::assertContains($closureNotice->id, array_column(app(ListSiteNotifications::class)->list($contractorManagerUser, self::CONTRACT_ID)['items'], 'id'));
         self::assertSame(
             [],
             app(SiteAcceptedQuantityForPaymentReader::class)->listAcceptedQuantities(self::CONTRACT_ID, 1),
@@ -1076,7 +1079,7 @@ final class SiteRfiTest extends TestCase
         self::assertNotNull($intentOutbox);
         $intentPayload = json_decode((string) $intentOutbox->payload, true, 512, JSON_THROW_ON_ERROR);
         $intentPayload['in_app_notification']['recipient_account_id'] = $rivalAccountId;
-        app(\App\Modules\Site\Services\MaterializeInAppNotification::class)->consume(new \App\Modules\Foundation\Events\WorkflowOutboxMessagePublished(
+        app(MaterializeInAppNotification::class)->consume(new WorkflowOutboxMessagePublished(
             (string) $intentOutbox->event_id,
             (string) $intentOutbox->event_type,
             (int) $intentOutbox->schema_version,

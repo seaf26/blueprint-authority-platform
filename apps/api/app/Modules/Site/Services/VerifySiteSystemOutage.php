@@ -33,7 +33,7 @@ final readonly class VerifySiteSystemOutage
     ) {}
 
     /**
-     * @param array{command_id:string,target_id:string,target_business_version:int,contract_id:string,started_at:string,ended_at:string,evidence_file_version_id:string} $input
+     * @param  array{command_id:string,target_id:string,target_business_version:int,contract_id:string,started_at:string,ended_at:string,evidence_file_version_id:string}  $input
      * @return array{status:string,result?:array<string,mixed>}
      */
     public function execute(User $user, array $input): array

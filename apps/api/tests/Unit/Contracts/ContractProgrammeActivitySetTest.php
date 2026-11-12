@@ -68,8 +68,8 @@ final class ContractProgrammeActivitySetTest extends TestCase
     }
 
     /** @param list<string> $predecessors
-     *  @param list<array{period:string,amount_minor:int,currency:string}> $cashFlow
-     *  @return array<string,mixed>
+     * @param  list<array{period:string,amount_minor:int,currency:string}>  $cashFlow
+     * @return array<string,mixed>
      */
     private function activity(string $id, array $predecessors, string $discipline, string $start, string $end, array $cashFlow = []): array
     {

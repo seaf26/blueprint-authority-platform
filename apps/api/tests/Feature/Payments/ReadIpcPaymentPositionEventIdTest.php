@@ -50,7 +50,7 @@ final class ReadIpcPaymentPositionEventIdTest extends TestCase
         $access->method('allows')->willReturn(true);
         $read = new ReadIpcPaymentPosition($authority, $access, $contracts, $ledger);
 
-        $result = $read->execute(new User(), 'contract-1', 'claim-1');
+        $result = $read->execute(new User, 'contract-1', 'claim-1');
 
         self::assertSame('ready', $result['status']);
         self::assertSame(4, $result['data']['recordVersion']);

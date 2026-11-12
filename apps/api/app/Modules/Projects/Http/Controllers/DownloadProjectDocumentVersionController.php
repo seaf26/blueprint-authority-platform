@@ -32,10 +32,15 @@ final class DownloadProjectDocumentVersionController extends Controller
         /** @var ProjectDocumentContentDelivery $delivery */
         $delivery = $result['delivery'];
         $headRequest = $request->isMethod('HEAD');
-        if ($headRequest && is_resource($delivery->stream)) fclose($delivery->stream);
+        if ($headRequest && is_resource($delivery->stream)) {
+            fclose($delivery->stream);
+        }
         $response = response()->streamDownload(function () use ($delivery, $complete, $headRequest): void {
             if ($headRequest) {
-                if (is_resource($delivery->stream)) fclose($delivery->stream);
+                if (is_resource($delivery->stream)) {
+                    fclose($delivery->stream);
+                }
+
                 return;
             }
             try {

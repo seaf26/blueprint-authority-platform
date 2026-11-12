@@ -2,7 +2,6 @@
 
 namespace App\Modules\Design\Services;
 
-use Closure;
 use App\Models\User;
 use App\Modules\Design\Repositories\Contracts\DesignDisciplineFreezeRepository;
 use App\Modules\Foundation\Authorization\ActionAuthorizationRequest;
@@ -12,6 +11,7 @@ use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Projects\ProjectReadReferenceReader;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use Closure;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -326,8 +326,7 @@ final readonly class DesignDisciplineFreezeService
         string $actorId,
         string $fingerprint,
         Closure $currentPolicyAllows,
-    ): array
-    {
+    ): array {
         if (! in_array((string) $exception->getCode(), ['23000', '23505'], true)) {
             throw $exception;
         }

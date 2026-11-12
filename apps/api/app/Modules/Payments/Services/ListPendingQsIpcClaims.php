@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
+use Illuminate\Support\Str;
 
 final readonly class ListPendingQsIpcClaims
 {
@@ -101,14 +102,25 @@ final readonly class ListPendingQsIpcClaims
     /** @return list<string> */
     private function fileVersionIds(mixed $raw): array
     {
-        if (! is_string($raw)) return [];
-        try { $refs = json_decode($raw, true, 512, JSON_THROW_ON_ERROR); } catch (\JsonException) { return []; }
-        if (! is_array($refs) || ! array_is_list($refs)) return [];
+        if (! is_string($raw)) {
+            return [];
+        }
+        try {
+            $refs = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return [];
+        }
+        if (! is_array($refs) || ! array_is_list($refs)) {
+            return [];
+        }
         $ids = [];
         foreach ($refs as $ref) {
             $id = is_array($ref) ? ($ref['fileVersionId'] ?? null) : null;
-            if (is_string($id) && \Illuminate\Support\Str::isUuid($id)) $ids[] = $id;
+            if (is_string($id) && Str::isUuid($id)) {
+                $ids[] = $id;
+            }
         }
+
         return array_values(array_unique($ids));
     }
 

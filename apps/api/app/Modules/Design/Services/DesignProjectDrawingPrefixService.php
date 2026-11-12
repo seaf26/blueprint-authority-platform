@@ -32,7 +32,7 @@ final readonly class DesignProjectDrawingPrefixService
     }
 
     /**
-     * @param array{prefix:string|null,expected_settings_version:int,command_id:string} $input
+     * @param  array{prefix:string|null,expected_settings_version:int,command_id:string}  $input
      * @return array<string, mixed>
      */
     public function configure(User $user, string $projectId, array $input): array
@@ -122,8 +122,8 @@ final readonly class DesignProjectDrawingPrefixService
     }
 
     /**
+     * @param  array<string, mixed>  $record
      * @return array<string, mixed>
-     * @param array<string, mixed> $record
      */
     private function toResult(string $projectId, ?array $record): array
     {
@@ -139,7 +139,7 @@ final readonly class DesignProjectDrawingPrefixService
     }
 
     /**
-     * @param array<string, mixed> $receipt
+     * @param  array<string, mixed>  $receipt
      * @return array<string, mixed>
      */
     private function receiptResult(array $receipt): array

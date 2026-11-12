@@ -102,7 +102,7 @@ final readonly class ScopedAccessPolicy
      * The snapshot is useful for read projections that must fingerprint and recheck
      * exactly the grants used to build their response.
      *
-     * @param Collection<int,ScopedAccessGrant> $grants
+     * @param  Collection<int,ScopedAccessGrant>  $grants
      */
     public function allowsWithCurrentGrants(ScopedAccessRequest $request, Collection $grants, CustomerAccount $account): bool
     {
@@ -115,7 +115,7 @@ final readonly class ScopedAccessPolicy
     }
 
     /**
-     * @param Collection<int,ScopedAccessGrant> $grants
+     * @param  Collection<int,ScopedAccessGrant>  $grants
      * @return list<string>
      */
     private function authorizedRoleIdsWithCurrentGrants(ScopedAccessRequest $request, string $companyId, Collection $grants): array

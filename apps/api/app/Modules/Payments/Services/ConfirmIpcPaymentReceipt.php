@@ -29,34 +29,47 @@ final readonly class ConfirmIpcPaymentReceipt
     ) {}
 
     /** @param array{command_id:string,claim_id:string,expected_business_version:int,expected_concurrency_version:int,installment_event_id:string} $input
-     *  @return array{status:string,result?:array<string,mixed>}
+     * @return array{status:string,result?:array<string,mixed>}
      */
     public function execute(User $user, array $input): array
     {
         $account = $this->authority->customerAccountFor($user);
-        if ($account === null) return ['status' => 'denied'];
+        if ($account === null) {
+            return ['status' => 'denied'];
+        }
 
         return DB::transaction(function () use ($user, $account, $input): array {
             $current = $this->authority->customerAccountFor($user);
-            if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) return ['status' => 'denied'];
+            if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) {
+                return ['status' => 'denied'];
+            }
             $claim = $this->claims->claimForUpdate($input['claim_id']);
             $contract = $claim === null ? null : $this->contracts->contractForSiteForUpdate($claim->contract_id);
             if (! $this->contractIsAvailable($contract) || $claim === null || $claim->contract_id !== $contract->id
                 || $claim->project_id !== $contract->projectId
                 || (int) $claim->contract_business_version !== $contract->businessVersion
                 || $claim->state !== 'submitted'
-                || (int) $claim->business_version !== $input['expected_business_version']) return ['status' => 'source-changed'];
+                || (int) $claim->business_version !== $input['expected_business_version']) {
+                return ['status' => 'source-changed'];
+            }
             $instruction = $this->claims->ownerInstructionForClaimForUpdate($claim->id);
             if ($instruction === null || $instruction->contract_id !== $contract->id
                 || (int) $instruction->target_business_version !== (int) $claim->business_version
-                || (int) $instruction->target_concurrency_version !== $input['expected_concurrency_version']) return ['status' => 'source-changed'];
+                || (int) $instruction->target_concurrency_version !== $input['expected_concurrency_version']) {
+                return ['status' => 'source-changed'];
+            }
             if ($account->company_id !== $contract->awardedCompanyId
-                || (! $this->authorized($account->id, $contract, 'PartiallyPaid') && ! $this->authorized($account->id, $contract, 'Paid'))) return ['status' => 'denied'];
+                || (! $this->authorized($account->id, $contract, 'PartiallyPaid') && ! $this->authorized($account->id, $contract, 'Paid'))) {
+                return ['status' => 'denied'];
+            }
 
             $prior = $this->ledger->receiptForCommandForUpdate($input['command_id']);
             if ($prior !== null) {
                 if ($prior->receipt_customer_account_id !== $account->id || $prior->claim_id !== $claim->id
-                    || $prior->installment_id !== $this->ledger->installmentForEventForUpdate($input['installment_event_id'])?->id) return ['status' => 'retry-conflict'];
+                    || $prior->installment_id !== $this->ledger->installmentForEventForUpdate($input['installment_event_id'])?->id) {
+                    return ['status' => 'retry-conflict'];
+                }
+
                 return ['status' => 'replayed', 'result' => [
                     'reference' => ['recordType' => 'ipc-payment-receipt', 'recordId' => $prior->id, 'businessVersion' => 1],
                     'paymentEventId' => $input['installment_event_id'], 'outcome' => 'historical-result',
@@ -66,9 +79,15 @@ final readonly class ConfirmIpcPaymentReceipt
 
             $installment = $this->ledger->installmentForEventForUpdate($input['installment_event_id']);
             if ($installment === null || $installment->claim_id !== $claim->id
-                || (int) $installment->claim_business_version !== (int) $claim->business_version) return ['status' => 'payment-not-found'];
-            if ((string) $installment->verifying_customer_account_id === $account->id) return ['status' => 'duty-separation'];
-            if ($this->ledger->receiptForInstallmentForUpdate($installment->id) !== null) return ['status' => 'already-received'];
+                || (int) $installment->claim_business_version !== (int) $claim->business_version) {
+                return ['status' => 'payment-not-found'];
+            }
+            if ((string) $installment->verifying_customer_account_id === $account->id) {
+                return ['status' => 'duty-separation'];
+            }
+            if ($this->ledger->receiptForInstallmentForUpdate($installment->id) !== null) {
+                return ['status' => 'already-received'];
+            }
 
             $at = now();
             $receiptId = (string) Str::uuid();
@@ -117,6 +136,7 @@ final readonly class ConfirmIpcPaymentReceipt
                 'scope_project_id' => $contract->projectId, 'payload' => json_encode($event, JSON_THROW_ON_ERROR),
                 'occurred_at' => $at, 'created_at' => $at, 'updated_at' => $at,
             ]);
+
             return ['status' => 'confirmed', 'result' => $result];
         }, 3);
     }

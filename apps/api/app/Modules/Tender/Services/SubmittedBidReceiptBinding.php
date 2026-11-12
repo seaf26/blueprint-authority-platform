@@ -6,8 +6,8 @@ namespace App\Modules\Tender\Services;
 final class SubmittedBidReceiptBinding
 {
     /** @param array<string,mixed> $bid
-     *  @param array<string,mixed> $package
-     *  @param array<string,mixed> $input
+     * @param  array<string,mixed>  $package
+     * @param  array<string,mixed>  $input
      */
     public static function matches(array $bid, array $package, string $tenderId, string $actorId, string $companyId, array $input): bool
     {

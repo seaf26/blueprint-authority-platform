@@ -14,13 +14,20 @@ final class ReviseVariationOrderController extends Controller
     public function __invoke(Request $request, string $contractId, string $variationOrderId, VariationOrderLifecycle $lifecycle): JsonResponse
     {
         $user = $request->user();
-        if (! $user instanceof User) return $this->error('FORBIDDEN', 'Current Contract authority is required.', 403);
+        if (! $user instanceof User) {
+            return $this->error('FORBIDDEN', 'Current Contract authority is required.', 403);
+        }
         $body = $request->all();
-        if (array_keys($body) !== ['command'] || ! is_array($body['command'] ?? null)) return $this->error('VALIDATION_FAILED', 'The request must contain one command.', 400);
+        if (array_keys($body) !== ['command'] || ! is_array($body['command'] ?? null)) {
+            return $this->error('VALIDATION_FAILED', 'The request must contain one command.', 400);
+        }
         $command = $body['command'];
-        $keys = array_keys($command); sort($keys);
+        $keys = array_keys($command);
+        sort($keys);
         $expected = ['changedScope', 'commandId', 'commandType', 'contractBusinessVersion', 'currency', 'estimatedValue', 'evidenceFileVersionIds', 'origin', 'reason', 'target', 'timeImpact'];
-        if ($keys !== $expected) return $this->error('VALIDATION_FAILED', 'The command contains unsupported or missing fields.', 400);
+        if ($keys !== $expected) {
+            return $this->error('VALIDATION_FAILED', 'The command contains unsupported or missing fields.', 400);
+        }
         $validator = Validator::make($command, [
             'commandId' => ['required', 'uuid'], 'commandType' => ['required', 'in:payments.variation-order.revise'],
             'target' => ['required', 'array:recordType,recordId,businessVersion'], 'target.recordType' => ['required', 'in:variation-order'],
@@ -31,7 +38,9 @@ final class ReviseVariationOrderController extends Controller
             'currency' => ['required', 'string', 'not_regex:/^\s*$/', 'min:1', 'max:32'], 'timeImpact' => ['required', 'string', 'not_regex:/^\s*$/', 'max:2000'],
             'evidenceFileVersionIds' => ['required', 'array', 'min:1', 'max:20'], 'evidenceFileVersionIds.*' => ['required', 'uuid', 'distinct'],
         ]);
-        if ($validator->fails() || $command['target']['recordId'] !== $variationOrderId) return $this->error('VALIDATION_FAILED', 'The exact variation version or proposal facts are invalid.', 400);
+        if ($validator->fails() || $command['target']['recordId'] !== $variationOrderId) {
+            return $this->error('VALIDATION_FAILED', 'The exact variation version or proposal facts are invalid.', 400);
+        }
         $result = $lifecycle->revise($user, [
             'command_id' => $command['commandId'], 'contract_id' => $contractId, 'variation_order_id' => $variationOrderId,
             'expected_business_version' => (int) $command['target']['businessVersion'], 'contract_business_version' => (int) $command['contractBusinessVersion'],
@@ -39,6 +48,7 @@ final class ReviseVariationOrderController extends Controller
             'estimated_value' => $command['estimatedValue'], 'currency' => trim($command['currency']), 'time_impact' => trim($command['timeImpact']),
             'evidence_file_version_ids' => $command['evidenceFileVersionIds'],
         ]);
+
         return match ($result['status']) {
             'revised', 'replayed' => response()->json(['data' => $result['result']], $result['status'] === 'revised' ? 201 : 200),
             'denied' => $this->error('FORBIDDEN', 'Only the current authorized proposer may revise this proposal.', 403),

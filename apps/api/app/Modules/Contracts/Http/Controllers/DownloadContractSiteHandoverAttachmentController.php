@@ -35,10 +35,16 @@ final class DownloadContractSiteHandoverAttachmentController extends Controller
         /** @var ContractHandoverAttachmentDelivery $delivery */
         $delivery = $result['delivery'];
         $headRequest = $request->isMethod('HEAD');
-        if ($headRequest && is_resource($delivery->stream)) fclose($delivery->stream);
+        if ($headRequest && is_resource($delivery->stream)) {
+            fclose($delivery->stream);
+        }
+
         return response()->streamDownload(function () use ($delivery, $download, $headRequest): void {
             if ($headRequest) {
-                if (is_resource($delivery->stream)) fclose($delivery->stream);
+                if (is_resource($delivery->stream)) {
+                    fclose($delivery->stream);
+                }
+
                 return;
             }
             try {
@@ -62,6 +68,7 @@ final class DownloadContractSiteHandoverAttachmentController extends Controller
     {
         $basename = basename(str_replace('\\', '/', $filename));
         $safe = trim(preg_replace('/[\x00-\x1F\x7F";]/u', '_', $basename) ?? 'handover-evidence');
+
         return $safe === '' ? 'handover-evidence' : mb_substr($safe, 0, 180);
     }
 

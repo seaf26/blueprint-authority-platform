@@ -23,7 +23,9 @@ final readonly class StreamScopedEvidenceFileVersion
     public function execute(User $user, ScopedEvidenceExportRequest $request): array
     {
         $account = $this->customers->customerAccountFor($user);
-        if ($account === null) return ['status' => 'denied'];
+        if ($account === null) {
+            return ['status' => 'denied'];
+        }
 
         $metadata = $this->authorization->resolve($request);
         $currentAccount = $this->customers->customerAccountFor($user);
@@ -50,10 +52,13 @@ final readonly class StreamScopedEvidenceFileVersion
             return ['status' => 'unavailable'];
         }
         $stream = $this->objects->open($objectVersionId, $checksum);
-        if (! is_resource($stream)) return ['status' => 'unavailable'];
+        if (! is_resource($stream)) {
+            return ['status' => 'unavailable'];
+        }
         $expectedBytes = PrivateEvidenceStreamCompletion::expectedBytes($stream);
         if ($expectedBytes === null) {
             fclose($stream);
+
             return ['status' => 'unavailable'];
         }
 
@@ -83,7 +88,9 @@ final readonly class StreamScopedEvidenceFileVersion
     public function recordCompleted(ScopedEvidenceContentDelivery $delivery, int|false $bytesSent, bool $connectionAborted): void
     {
         if (! is_int($bytesSent) || $bytesSent !== $delivery->expectedBytes
-            || ! PrivateEvidenceStreamCompletion::isComplete($delivery->stream, $bytesSent, $connectionAborted)) return;
+            || ! PrivateEvidenceStreamCompletion::isComplete($delivery->stream, $bytesSent, $connectionAborted)) {
+            return;
+        }
         $this->deliveries->recordCompleted($delivery->deliveryId, $delivery->fileVersionId, $delivery->auditContext, $bytesSent);
     }
 }

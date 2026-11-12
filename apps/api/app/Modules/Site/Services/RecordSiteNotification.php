@@ -29,7 +29,7 @@ final readonly class RecordSiteNotification
     ];
 
     /**
-     * @param array<string, mixed> $source
+     * @param  array<string, mixed>  $source
      */
     public function record(
         string $sourceEventKey,
@@ -81,7 +81,7 @@ final readonly class RecordSiteNotification
     }
 
     /**
-     * @param array<string, mixed> $source
+     * @param  array<string, mixed>  $source
      */
     private function isValidSource(?array $source): bool
     {

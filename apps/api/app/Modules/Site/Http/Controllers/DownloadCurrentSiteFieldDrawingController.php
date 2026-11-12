@@ -30,7 +30,10 @@ final class DownloadCurrentSiteFieldDrawingController extends Controller
         $delivery = $result['delivery'];
         $expectedBytes = PrivateEvidenceStreamCompletion::expectedBytes($delivery->stream);
         if ($expectedBytes === null) {
-            if (is_resource($delivery->stream)) fclose($delivery->stream);
+            if (is_resource($delivery->stream)) {
+                fclose($delivery->stream);
+            }
+
             return $this->error('EVIDENCE_UNAVAILABLE', 503);
         }
         $basename = basename(str_replace('\\', '/', $delivery->filename));
@@ -53,7 +56,9 @@ final class DownloadCurrentSiteFieldDrawingController extends Controller
                     $download->recordCompleted($delivery, $bytesSent);
                 }
             } finally {
-                if (is_resource($delivery->stream)) fclose($delivery->stream);
+                if (is_resource($delivery->stream)) {
+                    fclose($delivery->stream);
+                }
             }
         }, $filename, [
             'Content-Type' => 'application/octet-stream',

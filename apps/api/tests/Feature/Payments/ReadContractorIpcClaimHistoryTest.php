@@ -21,13 +21,12 @@ final class ReadContractorIpcClaimHistoryTest extends TestCase
         $projectId = '94000000-0000-0000-0000-000000000001';
         $companyId = '93000000-0000-0000-0000-000000000001';
         $account = $this->account('96000000-0000-0000-0000-000000000001', $companyId);
-        $user = new User();
+        $user = new User;
         $contract = new SiteContractSnapshot($contractId, $projectId, '93000000-0000-0000-0000-000000000002', $companyId, '98000000-0000-0000-0000-000000000001', 'Active', 'Available', 'PendingApproval', 2);
 
         $this->mock(CurrentCustomerAuthority::class)->shouldReceive('customerAccountFor')->once()->with($user)->andReturn($account);
         $this->mock(SiteContractSourceReader::class)->shouldReceive('contractForSite')->once()->with($contractId)->andReturn($contract);
-        $this->mock(ScopedAccessPolicy::class)->shouldReceive('allows')->once()->withArgs(fn (ScopedAccessRequest $request): bool =>
-            $request->permissionId === 'contract.read'
+        $this->mock(ScopedAccessPolicy::class)->shouldReceive('allows')->once()->withArgs(fn (ScopedAccessRequest $request): bool => $request->permissionId === 'contract.read'
         )->andReturnTrue();
         $repository = $this->mock(IpcClaimRepository::class);
         $repository->shouldReceive('submittedClaimsForContractor')->once()
@@ -88,7 +87,7 @@ final class ReadContractorIpcClaimHistoryTest extends TestCase
     {
         $contractId = '95000000-0000-0000-0000-000000000002';
         $account = $this->account('96000000-0000-0000-0000-000000000002', '93000000-0000-0000-0000-000000000003');
-        $user = new User();
+        $user = new User;
         $contract = new SiteContractSnapshot($contractId, '94000000-0000-0000-0000-000000000002', '93000000-0000-0000-0000-000000000002', '93000000-0000-0000-0000-000000000001', '98000000-0000-0000-0000-000000000002', 'Active', 'Available', 'PendingApproval', 1);
 
         $this->mock(CurrentCustomerAuthority::class)->shouldReceive('customerAccountFor')->once()->with($user)->andReturn($account);
@@ -103,7 +102,7 @@ final class ReadContractorIpcClaimHistoryTest extends TestCase
 
     private function account(string $id, string $companyId): CustomerAccount
     {
-        $account = new CustomerAccount();
+        $account = new CustomerAccount;
         $account->setRawAttributes(['id' => $id, 'company_id' => $companyId], true);
 
         return $account;

@@ -8,8 +8,8 @@ use App\Modules\ControlledEvidence\DTOs\ScopedEvidenceExportRequest;
 use App\Modules\ControlledEvidence\Services\StreamScopedEvidenceFileVersion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class StreamScopedEvidenceFileVersionController extends Controller
@@ -17,7 +17,9 @@ final class StreamScopedEvidenceFileVersionController extends Controller
     public function __invoke(Request $request, string $projectId, string $fileVersionId, StreamScopedEvidenceFileVersion $stream): JsonResponse|StreamedResponse
     {
         $user = $request->user();
-        if (! $user instanceof User) return $this->error('UNAUTHENTICATED', 401, false);
+        if (! $user instanceof User) {
+            return $this->error('UNAUTHENTICATED', 401, false);
+        }
 
         $input = $request->query();
         $keys = array_keys($input);
@@ -32,7 +34,9 @@ final class StreamScopedEvidenceFileVersionController extends Controller
             'businessVersion' => ['required', 'integer', 'min:1', 'max:2147483647'],
             'contractId' => ['sometimes', 'uuid'],
         ]);
-        if ($validator->fails()) return $this->error('EVIDENCE_NOT_FOUND', 404, false);
+        if ($validator->fails()) {
+            return $this->error('EVIDENCE_NOT_FOUND', 404, false);
+        }
 
         $result = $stream->execute($user, new ScopedEvidenceExportRequest(
             projectId: $projectId,
@@ -42,22 +46,34 @@ final class StreamScopedEvidenceFileVersionController extends Controller
             businessVersion: (int) $input['businessVersion'],
             contractId: $input['contractId'] ?? null,
         ));
-        if ($result['status'] === 'unavailable') return $this->error('SOURCE_UNAVAILABLE', 503, true);
-        if ($result['status'] !== 'ready') return $this->error('EVIDENCE_NOT_FOUND', 404, false);
+        if ($result['status'] === 'unavailable') {
+            return $this->error('SOURCE_UNAVAILABLE', 503, true);
+        }
+        if ($result['status'] !== 'ready') {
+            return $this->error('EVIDENCE_NOT_FOUND', 404, false);
+        }
 
         $delivery = $result['delivery'];
         $headRequest = $request->isMethod('HEAD');
-        if ($headRequest && is_resource($delivery->stream)) fclose($delivery->stream);
+        if ($headRequest && is_resource($delivery->stream)) {
+            fclose($delivery->stream);
+        }
+
         return response()->streamDownload(function () use ($delivery, $stream, $headRequest): void {
             if ($headRequest) {
-                if (is_resource($delivery->stream)) fclose($delivery->stream);
+                if (is_resource($delivery->stream)) {
+                    fclose($delivery->stream);
+                }
+
                 return;
             }
             try {
                 $bytesSent = fpassthru($delivery->stream);
                 $stream->recordCompleted($delivery, $bytesSent, connection_aborted() !== 0);
             } finally {
-                if (is_resource($delivery->stream)) fclose($delivery->stream);
+                if (is_resource($delivery->stream)) {
+                    fclose($delivery->stream);
+                }
             }
         }, $this->safeFilename($delivery->filename), [
             'Content-Type' => 'application/octet-stream',
@@ -73,6 +89,7 @@ final class StreamScopedEvidenceFileVersionController extends Controller
         $basename = basename(str_replace('\\', '/', $filename));
         $safe = preg_replace('/[\x00-\x1F\x7F";]/u', '_', $basename) ?? 'evidence';
         $safe = trim($safe);
+
         return $safe === '' ? 'evidence' : mb_substr($safe, 0, 180);
     }
 

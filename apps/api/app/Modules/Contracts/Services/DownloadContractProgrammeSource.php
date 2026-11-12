@@ -6,8 +6,8 @@ use App\Models\User;
 use App\Modules\Contracts\DTOs\ContractProgrammeSourceDelivery;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Repositories\Contracts\PrivateEvidenceDeliveryRepository;
-use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
@@ -32,7 +32,9 @@ final readonly class DownloadContractProgrammeSource
     {
         $actor = $this->authority->customerAccountFor($user);
         $contract = DB::table('contracts')->where('id', $contractId)->first();
-        if ($actor === null || $contract === null) return ['status' => 'inaccessible'];
+        if ($actor === null || $contract === null) {
+            return ['status' => 'inaccessible'];
+        }
 
         $roles = [];
         if ($actor->company_id === $contract->awarded_company_id) {
@@ -44,7 +46,9 @@ final readonly class DownloadContractProgrammeSource
         if (! in_array($actor->company_id, [$contract->owner_company_id, $contract->awarded_company_id], true)) {
             $roles = [...$roles, ...$this->authorizedRoles($actor->id, $contract, $contractId, AppointmentRequirement::Execution, ['execution-resident-engineer', 'execution-scheduler'])];
         }
-        if ($roles === []) return ['status' => 'inaccessible'];
+        if ($roles === []) {
+            return ['status' => 'inaccessible'];
+        }
 
         $revision = DB::table('contract_programme_revisions')
             ->where('contract_id', $contractId)
@@ -52,7 +56,9 @@ final readonly class DownloadContractProgrammeSource
             ->where('business_version', $businessVersion)
             ->where('source_file_version_id', $fileVersionId)
             ->first(['id']);
-        if ($revision === null) return ['status' => 'inaccessible'];
+        if ($revision === null) {
+            return ['status' => 'inaccessible'];
+        }
 
         $file = DB::table('controlled_file_versions')
             ->where('file_version_id', $fileVersionId)
@@ -66,7 +72,9 @@ final readonly class DownloadContractProgrammeSource
             ->where('lifecycle', 'original')
             ->whereNull('replaces_file_version_id')
             ->first(['uploader_company_id']);
-        if ($file === null) return ['status' => 'inaccessible'];
+        if ($file === null) {
+            return ['status' => 'inaccessible'];
+        }
         $metadata = $this->versions->findOriginalVersionForOwner(
             $fileVersionId,
             $contract->project_id,
@@ -80,13 +88,18 @@ final readonly class DownloadContractProgrammeSource
             return ['status' => 'inaccessible'];
         }
         $private = $this->privateFiles->findOriginal($fileVersionId, $contract->project_id);
-        if ($private === null) return ['status' => 'unavailable'];
+        if ($private === null) {
+            return ['status' => 'unavailable'];
+        }
         $stream = $this->objects->open($private['object_version_id'], $private['checksum_sha256']);
-        if (! is_resource($stream)) return ['status' => 'unavailable'];
+        if (! is_resource($stream)) {
+            return ['status' => 'unavailable'];
+        }
         $stat = fstat($stream);
         $expectedBytes = is_array($stat) ? $stat['size'] : null;
         if (! is_int($expectedBytes) || $expectedBytes < 0) {
             fclose($stream);
+
             return ['status' => 'unavailable'];
         }
 
@@ -101,12 +114,15 @@ final readonly class DownloadContractProgrammeSource
             fclose($stream);
             throw $exception;
         }
+
         return ['status' => 'ready', 'delivery' => $delivery];
     }
 
     public function recordCompleted(ContractProgrammeSourceDelivery $delivery, int|false $bytesSent, bool $connectionAborted): void
     {
-        if (! PrivateEvidenceStreamCompletion::isComplete($delivery->stream, $bytesSent, $connectionAborted)) return;
+        if (! PrivateEvidenceStreamCompletion::isComplete($delivery->stream, $bytesSent, $connectionAborted)) {
+            return;
+        }
         $this->recordDelivery($delivery, 'completed', $bytesSent);
     }
 
@@ -134,7 +150,7 @@ final readonly class DownloadContractProgrammeSource
     }
 
     /**
-     * @param list<string> $allowedRoles
+     * @param  list<string>  $allowedRoles
      * @return list<string>
      */
     private function authorizedRoles(string $actorId, object $contract, string $contractId, AppointmentRequirement $appointment, array $allowedRoles): array

@@ -3,13 +3,13 @@
 namespace Tests\Feature\Design;
 
 use App\Models\User;
+use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\Design\Models\DesignAppointment;
 use App\Modules\Design\Models\DesignTransmittal;
 use App\Modules\Design\Repositories\Contracts\DesignCommentRepository;
-use App\Modules\Design\Repositories\Contracts\DesignDisciplineFreezeRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDecisionRepository;
+use App\Modules\Design\Repositories\Contracts\DesignDisciplineFreezeRepository;
 use App\Modules\Design\Repositories\Contracts\DesignTransmittalRepository;
-use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
@@ -777,7 +777,7 @@ final class DesignTransmittalTest extends TestCase
                         DB::table($table)->where('revision_id', self::REVISION_ID)->delete();
                     }
                     self::fail("{$table} must reject {$operation} operations.");
-                } catch (\Illuminate\Database\QueryException $exception) {
+                } catch (QueryException $exception) {
                     // The database trigger is the integrity boundary for decision history.
                     self::assertStringContainsString('Design decision history is immutable', $exception->getMessage());
                 }

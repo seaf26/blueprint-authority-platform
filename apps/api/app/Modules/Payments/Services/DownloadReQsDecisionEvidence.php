@@ -5,8 +5,8 @@ namespace App\Modules\Payments\Services;
 use App\Models\User;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
-use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use Illuminate\Support\Str;
@@ -53,14 +53,16 @@ final readonly class DownloadReQsDecisionEvidence
     }
 
     /** @param list<array<string,mixed>> $items
-     *  @return array{status:string,delivery?:ReQsEvidenceDelivery}
+     * @return array{status:string,delivery?:ReQsEvidenceDelivery}
      */
     private function deliver(User $user, string $actorId, string $companyId, string $contractId, string $claimId, string $lineId, string $fileVersionId, array $items): array
     {
         $claim = null;
         $line = null;
         foreach ($items as $candidate) {
-            if ($candidate['claimId'] !== $claimId) continue;
+            if ($candidate['claimId'] !== $claimId) {
+                continue;
+            }
             $claim = $candidate;
             foreach ($candidate['lines'] as $candidateLine) {
                 if ($candidateLine['claimLineId'] === $lineId) {

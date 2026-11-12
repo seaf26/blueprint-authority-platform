@@ -14,8 +14,8 @@ use App\Modules\Payments\Repositories\Contracts\IpcClaimDraftRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
 use Illuminate\Support\Facades\DB;
-use JsonException;
 use Illuminate\Support\Str;
+use JsonException;
 
 final readonly class SaveIpcClaimDraft
 {
@@ -32,20 +32,26 @@ final readonly class SaveIpcClaimDraft
     ) {}
 
     /**
-     * @param array{contract_id:string,work_item_id:string,expected_version:int,command_id:string,lines:list<array{accepted_quantity_id:string,accepted_quantity_business_version:int,claimed_quantity:string}>} $input
+     * @param  array{contract_id:string,work_item_id:string,expected_version:int,command_id:string,lines:list<array{accepted_quantity_id:string,accepted_quantity_business_version:int,claimed_quantity:string}>}  $input
      * @return array<string, mixed>
      */
     public function execute(User $user, array $input): array
     {
         $account = $this->authority->customerAccountFor($user);
-        if ($account === null) return ['status' => 'denied'];
+        if ($account === null) {
+            return ['status' => 'denied'];
+        }
 
         return DB::transaction(function () use ($user, $account, $input): array {
             $current = $this->authority->customerAccountFor($user);
-            if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) return ['status' => 'denied'];
+            if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) {
+                return ['status' => 'denied'];
+            }
 
             $contract = $this->contracts->contractForSiteForUpdate($input['contract_id']);
-            if (! $this->available($contract) || $contract->awardedCompanyId !== $current->company_id) return ['status' => 'inaccessible'];
+            if (! $this->available($contract) || $contract->awardedCompanyId !== $current->company_id) {
+                return ['status' => 'inaccessible'];
+            }
             if (! $this->access->allows(new ScopedAccessRequest(
                 $current->id,
                 'payments.ipc.submit',
@@ -55,13 +61,19 @@ final readonly class SaveIpcClaimDraft
                 self::ROLES,
                 phase: 'Execution',
                 recordState: 'submitted',
-            ))) return ['status' => 'denied'];
-            if ($this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) === null) return ['status' => 'source-changed'];
+            ))) {
+                return ['status' => 'denied'];
+            }
+            if ($this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) === null) {
+                return ['status' => 'source-changed'];
+            }
 
             $workItem = $this->contracts->workItemForSiteForUpdate($contract->id, $input['work_item_id'], $contract->businessVersion);
             if ($workItem === null || $workItem->projectId !== $contract->projectId
                 || $workItem->contractBusinessVersion !== $contract->businessVersion
-                || $workItem->sourceFileVersionId !== $contract->termsFileVersionId) return ['status' => 'source-changed'];
+                || $workItem->sourceFileVersionId !== $contract->termsFileVersionId) {
+                return ['status' => 'source-changed'];
+            }
 
             $normalizedLines = array_map(static fn (array $line): array => [
                 'acceptedQuantityId' => $line['accepted_quantity_id'],
@@ -78,7 +90,9 @@ final readonly class SaveIpcClaimDraft
             ], JSON_THROW_ON_ERROR));
             $prior = $this->drafts->commandForUpdate($input['command_id']);
             if ($prior !== null) {
-                if ($prior->actor_customer_account_id !== $current->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) return ['status' => 'retry-conflict'];
+                if ($prior->actor_customer_account_id !== $current->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                    return ['status' => 'retry-conflict'];
+                }
                 try {
                     $result = json_decode($prior->result, true, 512, JSON_THROW_ON_ERROR);
                     $version = is_array($result) && is_int($result['businessVersion'] ?? null)
@@ -99,7 +113,9 @@ final readonly class SaveIpcClaimDraft
                     || (int) $version->business_version !== $input['expected_version'] + 1
                     || $version->version_state !== 'active' || $version->recorded_by_customer_account_id !== $current->id
                     || ! is_array($versionLines) || $versionLines !== ($result['lines'] ?? null)
-                    || $versionLines !== $normalizedLines) return ['status' => 'retry-conflict'];
+                    || $versionLines !== $normalizedLines) {
+                    return ['status' => 'retry-conflict'];
+                }
 
                 return ['status' => 'replayed', 'result' => $result];
             }
@@ -108,26 +124,40 @@ final readonly class SaveIpcClaimDraft
             foreach ($input['lines'] as $line) {
                 $source = $this->siteQuantities->findAcceptedQuantity($contract->id, $line['accepted_quantity_id'], $line['accepted_quantity_business_version'], forUpdate: true);
                 if ($source === null || $source->contractId !== $contract->id || $source->projectId !== $contract->projectId
-                    || $source->contractBusinessVersion !== $contract->businessVersion) return ['status' => 'source-changed'];
-                if (! in_array($source->grade, ['A', 'B'], true)) return ['status' => 'grade-not-claimable'];
-                if ($source->contractWorkItemId !== $workItem->id || $source->unit !== $workItem->unit) return ['status' => 'work-item-mismatch'];
+                    || $source->contractBusinessVersion !== $contract->businessVersion) {
+                    return ['status' => 'source-changed'];
+                }
+                if (! in_array($source->grade, ['A', 'B'], true)) {
+                    return ['status' => 'grade-not-claimable'];
+                }
+                if ($source->contractWorkItemId !== $workItem->id || $source->unit !== $workItem->unit) {
+                    return ['status' => 'work-item-mismatch'];
+                }
                 $sourceKey = $source->id.':'.$source->businessVersion;
-                if (isset($acceptedSources[$sourceKey])) return ['status' => 'quantity-exceeded'];
+                if (isset($acceptedSources[$sourceKey])) {
+                    return ['status' => 'quantity-exceeded'];
+                }
                 $acceptedSources[$sourceKey] = true;
                 if (($source->grade === 'A' && $source->condition !== null)
                     || ($source->grade === 'B' && ($source->condition === null
                         || ($source->condition['responsibleCompanyId'] ?? null) !== $contract->awardedCompanyId
                         || ($source->condition['status'] ?? null) !== 'open'))
                     || $source->evidenceRefs === []
-                    || count(array_filter($source->evidenceRefs, static fn (array $ref): bool => isset($ref['fileVersionId']))) !== count($source->evidenceRefs)) return ['status' => 'source-changed'];
+                    || count(array_filter($source->evidenceRefs, static fn (array $ref): bool => isset($ref['fileVersionId']))) !== count($source->evidenceRefs)) {
+                    return ['status' => 'source-changed'];
+                }
 
                 $alreadySubmitted = $this->claims->submittedQuantityForSource($source->id, $source->businessVersion);
-                if (! $this->claims->quantityFits($source->acceptedQuantity, $alreadySubmitted, $line['claimed_quantity'])) return ['status' => 'quantity-exceeded'];
+                if (! $this->claims->quantityFits($source->acceptedQuantity, $alreadySubmitted, $line['claimed_quantity'])) {
+                    return ['status' => 'quantity-exceeded'];
+                }
             }
 
             $draft = $this->drafts->draftForWorkItemForUpdate($current->id, $contract->id, $workItem->id);
             if (($draft === null && $input['expected_version'] !== 0)
-                || ($draft !== null && (int) $draft->business_version !== $input['expected_version'])) return ['status' => 'version-conflict'];
+                || ($draft !== null && (int) $draft->business_version !== $input['expected_version'])) {
+                return ['status' => 'version-conflict'];
+            }
 
             $at = now();
             $draftId = $draft->id ?? (string) Str::uuid();
@@ -143,7 +173,9 @@ final readonly class SaveIpcClaimDraft
                 ]);
             } else {
                 if ($draft->contractor_company_id !== $current->company_id || $draft->project_id !== $contract->projectId
-                    || (int) $draft->contract_business_version !== $contract->businessVersion) return ['status' => 'source-changed'];
+                    || (int) $draft->contract_business_version !== $contract->businessVersion) {
+                    return ['status' => 'source-changed'];
+                }
                 $this->drafts->updateDraft($draftId, ['business_version' => $version, 'state' => $state, 'submitted_claim_id' => null, 'updated_at' => $at]);
             }
             $this->drafts->createVersion([

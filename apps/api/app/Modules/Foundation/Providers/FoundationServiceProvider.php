@@ -9,6 +9,7 @@ use App\Modules\Foundation\Repositories\Eloquent\DatabaseFoundationStatusReposit
 use App\Modules\Foundation\Repositories\Eloquent\EloquentSharedAuditEventRepository;
 use App\Modules\Foundation\Services\LaravelWorkflowOutboxEventBus;
 use App\Modules\Foundation\Services\WorkflowOutboxEventBus;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
 
@@ -19,7 +20,7 @@ final class FoundationServiceProvider extends ServiceProvider
         $this->app->bind(FoundationStatusRepository::class, DatabaseFoundationStatusRepository::class);
         $this->app->bind(SharedAuditEventRepository::class, EloquentSharedAuditEventRepository::class);
         $this->app->bind(WorkflowOutboxEventBus::class, fn (Application $app): LaravelWorkflowOutboxEventBus => new LaravelWorkflowOutboxEventBus(
-            $app->make(\Illuminate\Contracts\Events\Dispatcher::class),
+            $app->make(Dispatcher::class),
             $app->tagged('workflow.outbox.consumer'),
         ));
     }

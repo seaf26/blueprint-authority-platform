@@ -24,7 +24,9 @@ final readonly class ListOwnerIpcQuantityDisputes
     {
         $actor = $this->authority->customerAccountFor($user);
         $contract = $this->contracts->contractForSite($contractId);
-        if ($actor === null || $contract === null || $actor->company_id !== $contract->ownerCompanyId || ! $this->authorized($actor->id, $contract)) return ['status' => 'denied'];
+        if ($actor === null || $contract === null || $actor->company_id !== $contract->ownerCompanyId || ! $this->authorized($actor->id, $contract)) {
+            return ['status' => 'denied'];
+        }
         $canResolve = $contract->paymentQuantityDisputeOwnerResolutionAction === 'payments.ipc.quantity-dispute.owner-resolve'
             && $this->access->authorizedRoleIds(new ScopedAccessRequest(
                 $actor->id,
@@ -38,7 +40,9 @@ final readonly class ListOwnerIpcQuantityDisputes
             )) !== [];
         $fileVersionIds = static function (string $json): array {
             $references = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
-            if (! is_array($references) || ! array_is_list($references)) return [];
+            if (! is_array($references) || ! array_is_list($references)) {
+                return [];
+            }
 
             return array_values(array_filter(array_map(
                 static fn (mixed $reference): mixed => is_array($reference) ? ($reference['fileVersionId'] ?? null) : null,
@@ -47,6 +51,7 @@ final readonly class ListOwnerIpcQuantityDisputes
         };
         $items = array_map(static function (object $row) use ($canResolve, $fileVersionIds): array {
             $ownerResolved = $row->owner_actor_id !== null;
+
             return [
                 'disputeId' => $row->dispute_id,
                 'claimRef' => ['recordType' => 'ipc-version', 'recordId' => $row->claim_id, 'businessVersion' => (int) $row->ipc_business_version],
@@ -74,6 +79,7 @@ final readonly class ListOwnerIpcQuantityDisputes
                 'ownerDecision' => $ownerResolved ? ['supportedQuantity' => (string) $row->owner_supported_quantity, 'rationale' => $row->owner_rationale, 'actorId' => $row->owner_actor_id, 'recordedAt' => $row->owner_recorded_at] : null,
             ];
         }, $this->claims->ownerEscalatedQuantityDisputes($contract->id, $contract->projectId, $contract->businessVersion));
+
         return ['status' => 'ok', 'items' => $items];
     }
 

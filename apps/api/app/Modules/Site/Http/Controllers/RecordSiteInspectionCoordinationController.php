@@ -8,6 +8,7 @@ use App\Modules\Site\Services\SiteInspectionCoordination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 final class RecordSiteInspectionCoordinationController extends Controller
 {
@@ -45,7 +46,7 @@ final class RecordSiteInspectionCoordinationController extends Controller
         }
         $instructions = $input['contractorInstructions'];
         foreach ($instructions as $companyId => $instruction) {
-            if (! is_string($companyId) || ! \Illuminate\Support\Str::isUuid($companyId)
+            if (! is_string($companyId) || ! Str::isUuid($companyId)
                 || ! is_string($instruction) || trim($instruction) === '' || mb_strlen($instruction) > 2000) {
                 return $this->error('VALIDATION_FAILED', 'Each affected Contractor needs one bounded instruction.', 400);
             }

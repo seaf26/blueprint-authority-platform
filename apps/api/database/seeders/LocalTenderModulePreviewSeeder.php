@@ -4,40 +4,63 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Env;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Filesystem\FilesystemAdapter;
 use RuntimeException;
 
 /** Synthetic Owner, Contractor and committee data for the local Tender preview only. */
 final class LocalTenderModulePreviewSeeder extends Seeder
 {
     private const OWNER_COMPANY = '6df56d0f-d322-4fd6-88cb-2cad446ad643';
+
     private const CONTRACTOR_COMPANY = '8e6bc48a-909d-4a04-b682-34b4e27979e5';
+
     private const QUALIFIED_CONTRACTOR_COMPANY = 'e3000000-0000-4000-8000-000000000700';
+
     private const CONSULTANT_EVALUATOR_COMPANY = 'e3000000-0000-4000-8000-000000000711';
+
     private const OWNER_ACCOUNT = 'd3ff46d0-ec08-4728-973a-b863b3424d25';
+
     private const CONTRACTOR_ACCOUNT = 'c3000000-0000-4000-8000-000000000003';
+
     private const QUALIFIED_CONTRACTOR_ACCOUNT = 'e3000000-0000-4000-8000-000000000701';
+
     private const CONSULTANT_EVALUATOR_ACCOUNT = 'e3000000-0000-4000-8000-000000000712';
+
     private const COMMITTEE_ACCOUNT = 'e3000000-0000-4000-8000-000000000010';
+
     private const PROJECT = 'fb2d6a10-59f9-4ed7-9e02-471d263e8877';
+
     private const TENDER = 'd98ee275-8ab8-454a-bdc2-91be8b7453f6';
+
     private const REGISTRATION = '917b24c8-5f1c-4914-bc07-ff32b487ba85';
+
     private const QUALIFIED_REGISTRATION = 'e3000000-0000-4000-8000-000000000702';
+
     private const WORK_FIELD = 'e3000000-0000-4000-8000-000000000020';
+
     private const EVALUATION_CONFIG = 'e3000000-0000-4000-8000-000000000030';
+
     private const QUALIFICATION_STANDARD = 'e3000000-0000-4000-8000-000000000050';
+
     private const QUALIFICATION_ATTEMPT = 'e3000000-0000-4000-8000-000000000051';
+
     private const BID_DRAFT = 'e3000000-0000-4000-8000-000000000052';
+
     private const QUALIFIED_ATTEMPT = 'e3000000-0000-4000-8000-000000000703';
+
     private const QUALIFIED_DECISION = 'e3000000-0000-4000-8000-000000000704';
+
     private const QUALIFIED_BID_DRAFT = 'e3000000-0000-4000-8000-000000000705';
+
     private const QUALIFIED_TECHNICAL_FILE = 'e3000000-0000-4000-8000-000000000706';
+
     private const QUALIFIED_CV_FILE = 'e3000000-0000-4000-8000-000000000707';
+
     private const QUALIFIED_TEAM_MEMBER = 'e3000000-0000-4000-8000-000000000710';
 
     public function run(): void
@@ -198,8 +221,12 @@ final class LocalTenderModulePreviewSeeder extends Seeder
             'grantor_customer_account_id' => self::OWNER_ACCOUNT, 'grant_version' => 1, 'record_version' => 1,
             'status' => 'active', 'revoked_at' => null, 'created_at' => $now, 'updated_at' => $now,
         ];
-        if (Schema::hasColumn('scoped_access_grants', 'context')) $row['context'] = json_encode($context, JSON_THROW_ON_ERROR);
-        if (Schema::hasColumn('scoped_access_grants', 'restrictions')) $row['restrictions'] = json_encode($scope, JSON_THROW_ON_ERROR);
+        if (Schema::hasColumn('scoped_access_grants', 'context')) {
+            $row['context'] = json_encode($context, JSON_THROW_ON_ERROR);
+        }
+        if (Schema::hasColumn('scoped_access_grants', 'restrictions')) {
+            $row['restrictions'] = json_encode($scope, JSON_THROW_ON_ERROR);
+        }
         $existing = DB::table('scoped_access_grants')->where('id', $id)->first();
         if ($existing !== null) {
             if ($existing->customer_account_id !== $accountId || $existing->company_id !== $companyId || $existing->role_id !== $role
@@ -216,8 +243,11 @@ final class LocalTenderModulePreviewSeeder extends Seeder
     private function ensureTender(): void
     {
         $field = DB::table('tender_work_fields')->where('id', self::WORK_FIELD)->first();
-        if ($field === null) DB::table('tender_work_fields')->insert(['id' => self::WORK_FIELD, 'code' => 'local-preview-construction', 'label' => 'Local preview construction', 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
-        elseif ($field->code !== 'local-preview-construction') throw new RuntimeException('The deterministic Tender preview work-field ID conflicts with another record.');
+        if ($field === null) {
+            DB::table('tender_work_fields')->insert(['id' => self::WORK_FIELD, 'code' => 'local-preview-construction', 'label' => 'Local preview construction', 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        } elseif ($field->code !== 'local-preview-construction') {
+            throw new RuntimeException('The deterministic Tender preview work-field ID conflicts with another record.');
+        }
 
         $existing = DB::table('tender_packages')->where('id', self::TENDER)->first();
         if ($existing === null) {
@@ -901,7 +931,9 @@ final class LocalTenderModulePreviewSeeder extends Seeder
         $checksum = hash('sha256', $bytes);
         $disk = Storage::disk('local');
         if ($file === null) {
-            if (! $disk->exists($path)) $disk->put($path, $bytes);
+            if (! $disk->exists($path)) {
+                $disk->put($path, $bytes);
+            }
             $this->ensurePrivateBytes($disk, $path, $bytes, $checksum);
             DB::table('controlled_file_versions')->insert([
                 'id' => 'file:'.$id, 'file_version_id' => $id, 'file_id' => 'e3000000-0000-4000-8000-'.substr(hash('sha256', $id), 0, 12),
@@ -984,7 +1016,9 @@ final class LocalTenderModulePreviewSeeder extends Seeder
         }
         $xref = strlen($pdf);
         $pdf .= "xref\n0 ".(count($objects) + 1)."\n0000000000 65535 f \n";
-        foreach (array_slice($offsets, 1) as $offset) $pdf .= sprintf('%010d 00000 n ', $offset)."\n";
+        foreach (array_slice($offsets, 1) as $offset) {
+            $pdf .= sprintf('%010d 00000 n ', $offset)."\n";
+        }
         $pdf .= "trailer\n<< /Size ".(count($objects) + 1)." /Root 1 0 R >>\nstartxref\n{$xref}\n%%EOF\n";
 
         return $pdf;

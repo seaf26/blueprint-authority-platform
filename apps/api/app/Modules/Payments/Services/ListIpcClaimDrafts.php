@@ -30,12 +30,18 @@ final readonly class ListIpcClaimDrafts
     public function execute(User $user, string $contractId): array
     {
         $account = $this->authority->customerAccountFor($user);
-        if ($account === null) return ['status' => 'denied'];
+        if ($account === null) {
+            return ['status' => 'denied'];
+        }
         $current = $this->authority->customerAccountFor($user);
-        if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) return ['status' => 'denied'];
+        if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) {
+            return ['status' => 'denied'];
+        }
 
         $contract = $this->contracts->contractForSite($contractId);
-        if (! $this->available($contract) || $contract->awardedCompanyId !== $current->company_id) return ['status' => 'inaccessible'];
+        if (! $this->available($contract) || $contract->awardedCompanyId !== $current->company_id) {
+            return ['status' => 'inaccessible'];
+        }
         if (! $this->access->allows(new ScopedAccessRequest(
             $current->id,
             'payments.ipc.submit',
@@ -45,13 +51,19 @@ final readonly class ListIpcClaimDrafts
             self::ROLES,
             phase: 'Execution',
             recordState: 'submitted',
-        ))) return ['status' => 'denied'];
-        if ($this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) === null) return ['status' => 'source-changed'];
+        ))) {
+            return ['status' => 'denied'];
+        }
+        if ($this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) === null) {
+            return ['status' => 'source-changed'];
+        }
 
         $items = [];
         foreach ($this->drafts->draftsForAccountAndContract($current->id, $contract->id) as $draft) {
             if ($draft->project_id !== $contract->projectId || $draft->contractor_company_id !== $current->company_id
-                || (int) $draft->contract_business_version !== $contract->businessVersion) continue;
+                || (int) $draft->contract_business_version !== $contract->businessVersion) {
+                continue;
+            }
             $items[] = [
                 'draftId' => $draft->draft_id,
                 'workItemId' => $draft->contract_work_item_id,

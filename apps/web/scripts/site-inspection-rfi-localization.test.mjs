@@ -412,7 +412,7 @@ test("RFI composer guards drafts and clears only after explicit reset or a confi
   assert.match(rfiComposeSource, /onChange=\{\(\) => navigation\.markDirty\("site-rfi-compose"\)\}/);
   assert.match(rfiComposeSource, /navigation\.clearDirty\("site-rfi-compose"\)/);
   assert.match(rfiComposeSource, /if \(response\.ok\) \{\s*setSubmitted\(true\);\s*setMessage\(copy\.messages\.submitted\);\s*navigation\.clearDirty\("site-rfi-compose"\)/);
-  assert.match(rfiComposeSource, /navigation\.hasUnsavedChanges \? <p role="status"/);
+  assert.match(rfiComposeSource, /navigation\.hasUnsavedChanges \? \([\s\S]*?<p role="status"/);
   assert.ok(messages.en.siteInspection.rfiCompose.unsavedChanges);
   assert.ok(messages.ar.siteInspection.rfiCompose.unsavedChanges);
   assert.ok(messages.en.siteInspection.rfiCompose.leaveUnsavedConfirm);

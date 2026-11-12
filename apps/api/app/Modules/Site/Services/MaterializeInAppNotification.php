@@ -11,9 +11,9 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
-use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
-use App\Modules\Site\Repositories\Contracts\SiteMeetingMinutesRepository;
 use App\Modules\Site\Repositories\Contracts\SiteGradeDNcrRepository;
+use App\Modules\Site\Repositories\Contracts\SiteMeetingMinutesRepository;
+use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -54,6 +54,7 @@ final readonly class MaterializeInAppNotification implements WorkflowOutboxConsu
             $parsed = $this->parse($intent, $event);
             if ($parsed === null) {
                 $this->attempt($event, null, null, 'failed', 'invalid-intent');
+
                 return;
             }
             $contract = $this->contracts->contractForSite($parsed['contract_id']);
@@ -73,6 +74,7 @@ final readonly class MaterializeInAppNotification implements WorkflowOutboxConsu
                 && $this->access->allows(new ScopedAccessRequest($account->id, $parsed['required_permission_id'], ScopedGrantScope::contract($contract->projectId, $contract->id), $appointment, now(), $roles === [] ? null : $roles, phase: 'Execution', discipline: $parsed['discipline'], recordState: $parsed['record_state']));
             if (! $authorized) {
                 $this->attempt($event, $parsed['recipient_account_id'], $parsed['contract_id'], 'suppressed', 'current-authority-unavailable');
+
                 return;
             }
             $this->notifications->record($parsed['source_event_key'], $parsed['recipient_account_id'], $parsed['project_id'], $parsed['contract_id'], $parsed['category'], $parsed['title'], $parsed['target_path'], $parsed['required_permission_id'], $parsed['requires_execution_appointment'], $parsed['discipline'], $event->occurredAt, $parsed['source'], $parsed['system_notice_code'] ?? null);
@@ -83,7 +85,9 @@ final readonly class MaterializeInAppNotification implements WorkflowOutboxConsu
     /** @return array<string,mixed>|null */
     private function parse(mixed $intent, WorkflowOutboxMessagePublished $event): ?array
     {
-        if (! is_array($intent)) return null;
+        if (! is_array($intent)) {
+            return null;
+        }
         if (! $this->hasExpectedKeys($intent)
             || ! Str::isUuid($intent['source_event_key'] ?? null) || ! Str::isUuid($intent['recipient_account_id'] ?? null) || ! Str::isUuid($intent['project_id'] ?? null) || ! Str::isUuid($intent['contract_id'] ?? null)
             || ! is_int($intent['contract_business_version'] ?? null) || $intent['contract_business_version'] < 1 || ! is_array($intent['source'] ?? null)
@@ -92,19 +96,25 @@ final readonly class MaterializeInAppNotification implements WorkflowOutboxConsu
             || ! in_array($intent['category'] ?? null, ['assigned', 'returned', 'approved', 'overdue'], true) || ! is_string($intent['title'] ?? null) || ! is_string($intent['target_path'] ?? null)
             || (! is_null($intent['system_notice_code'] ?? null) && (! is_string($intent['system_notice_code']) || (self::SYSTEM_NOTICE_TITLES[$intent['system_notice_code']] ?? null) !== $intent['title']))
             || ! is_string($intent['required_permission_id'] ?? null) || ! is_bool($intent['requires_execution_appointment'] ?? null) || (! is_null($intent['discipline'] ?? null) && ! is_string($intent['discipline'])) || ! is_string($intent['record_state'] ?? null)
-            || ! in_array($intent['source']['record_type'], ['site.rfi', 'site-meeting-action', 'site.ncr-response', 'site.inspection-grade'], true) || $event->scopeProjectId !== $intent['project_id'] || $event->aggregateType !== ($intent['source']['record_type'] === 'site-meeting-action' ? 'site.meeting-action' : $intent['source']['record_type']) || $event->aggregateId !== $intent['source']['record_id']) return null;
+            || ! in_array($intent['source']['record_type'], ['site.rfi', 'site-meeting-action', 'site.ncr-response', 'site.inspection-grade'], true) || $event->scopeProjectId !== $intent['project_id'] || $event->aggregateType !== ($intent['source']['record_type'] === 'site-meeting-action' ? 'site.meeting-action' : $intent['source']['record_type']) || $event->aggregateId !== $intent['source']['record_id']) {
+            return null;
+        }
         if ($intent['source']['record_type'] === 'site-meeting-action'
             && ($intent['required_permission_id'] !== 'site.meeting.read' || $intent['requires_execution_appointment'] !== false
                 || $intent['discipline'] !== null || $intent['record_state'] !== 'completed' || $intent['category'] !== 'approved'
                 || ! is_array($intent['meeting_minutes'] ?? null) || ! $this->hasExactKeys($intent['meeting_minutes'], ['record_id', 'business_version'])
                 || ! Str::isUuid($intent['meeting_minutes']['record_id'] ?? null) || ! is_int($intent['meeting_minutes']['business_version'] ?? null)
-                || $intent['meeting_minutes']['business_version'] < 1)) return null;
+                || $intent['meeting_minutes']['business_version'] < 1)) {
+            return null;
+        }
         if ($intent['source']['record_type'] === 'site.ncr-response'
             && ($intent['required_permission_id'] !== 'site.ir.grade-d' || $intent['requires_execution_appointment'] !== true
                 || ! is_string($intent['discipline']) || $intent['discipline'] === '' || $intent['record_state'] !== 'rejected' || $intent['category'] !== 'approved'
                 || ! is_array($intent['ncr'] ?? null) || ! $this->hasExactKeys($intent['ncr'], ['record_id', 'business_version'])
                 || ! Str::isUuid($intent['ncr']['record_id'] ?? null) || ! is_int($intent['ncr']['business_version'] ?? null)
-                || $intent['ncr']['business_version'] < 1)) return null;
+                || $intent['ncr']['business_version'] < 1)) {
+            return null;
+        }
         if ($intent['source']['record_type'] === 'site.rfi') {
             $validAssignedIntent = $intent['category'] === 'assigned'
                 && $intent['required_permission_id'] === 'site.rfi.receive'
@@ -115,7 +125,9 @@ final readonly class MaterializeInAppNotification implements WorkflowOutboxConsu
                 && $intent['requires_execution_appointment'] === false
                 && is_string($intent['discipline']) && $intent['discipline'] !== ''
                 && $intent['record_state'] === 'answered';
-            if (! $validAssignedIntent && ! $validAnsweredIntent) return null;
+            if (! $validAssignedIntent && ! $validAnsweredIntent) {
+                return null;
+            }
         }
         if ($intent['source']['record_type'] === 'site.inspection-grade'
             && ($intent['required_permission_id'] !== 'site.ncr.read' || ! is_string($intent['discipline']) || $intent['discipline'] === ''
@@ -123,7 +135,10 @@ final readonly class MaterializeInAppNotification implements WorkflowOutboxConsu
                 || ! is_string($intent['recipient_role'] ?? null) || ! in_array($intent['recipient_role'], ['execution-resident-engineer', 'contractor-site-manager', 'owner-project-manager'], true)
                 || ! is_array($intent['ncr'] ?? null) || ! $this->hasExactKeys($intent['ncr'], ['record_id', 'business_version'])
                 || ! Str::isUuid($intent['ncr']['record_id'] ?? null) || ! is_int($intent['ncr']['business_version'] ?? null) || $intent['ncr']['business_version'] < 1
-                || ($intent['recipient_role'] === 'execution-resident-engineer') !== $intent['requires_execution_appointment'])) return null;
+                || ($intent['recipient_role'] === 'execution-resident-engineer') !== $intent['requires_execution_appointment'])) {
+            return null;
+        }
+
         return $intent;
     }
 
@@ -152,7 +167,7 @@ final readonly class MaterializeInAppNotification implements WorkflowOutboxConsu
     }
 
     /** @param array<string,mixed> $value
-     *  @param list<string> $expected
+     * @param  list<string>  $expected
      */
     private function hasExactKeys(array $value, array $expected): bool
     {

@@ -9,7 +9,7 @@ final class SiteInspectionCoordinationInstructionProjectionTest extends TestCase
 {
     public function test_it_returns_only_the_exact_request_contract_and_company_instruction(): void
     {
-        $projection = new SiteInspectionCoordinationInstructionProjection();
+        $projection = new SiteInspectionCoordinationInstructionProjection;
         $decision = $this->decision(
             'sequence',
             [
@@ -35,7 +35,7 @@ final class SiteInspectionCoordinationInstructionProjectionTest extends TestCase
 
     public function test_it_omits_other_company_text_when_any_source_scope_does_not_match(): void
     {
-        $projection = new SiteInspectionCoordinationInstructionProjection();
+        $projection = new SiteInspectionCoordinationInstructionProjection;
         $decision = $this->decision(
             'joint-inspection',
             [$this->ref('inspection-a', 'contract-a', 'company-a'), $this->ref('inspection-b', 'contract-b', 'company-b')],
@@ -49,7 +49,7 @@ final class SiteInspectionCoordinationInstructionProjectionTest extends TestCase
 
     public function test_it_ignores_malformed_or_unrecognized_decisions(): void
     {
-        $projection = new SiteInspectionCoordinationInstructionProjection();
+        $projection = new SiteInspectionCoordinationInstructionProjection;
         $malformed = (object) [
             'decision_type' => 'sequence',
             'inspection_refs' => '{bad json',

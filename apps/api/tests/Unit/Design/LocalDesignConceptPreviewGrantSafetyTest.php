@@ -32,7 +32,7 @@ final class LocalDesignConceptPreviewGrantSafetyTest extends TestCase
         self::assertStringContainsString("['design.workspace.read', 'design.signoff.record', 'design.comment.raise', 'design.comment.close', 'design.comment.dispute']", $seeder);
         self::assertStringContainsString("'grant_version' => 2", $seeder);
         self::assertStringContainsString("'record_version' => 2", $seeder);
-        self::assertStringContainsString("[[1, 1], [2, 2]]", $seeder);
+        self::assertStringContainsString('[[1, 1], [2, 2]]', $seeder);
         self::assertStringContainsString('The deterministic Design preview action grant conflicts with another or stale grant.', $seeder);
         self::assertStringContainsString('The deterministic Design Owner Reviewer preview grant conflicts with another or stale grant.', $seeder);
     }

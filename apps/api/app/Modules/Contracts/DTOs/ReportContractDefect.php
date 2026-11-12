@@ -7,7 +7,10 @@ final readonly class ReportContractDefect implements ContractCompletionCommand
     /** @param list<string> $evidenceFileVersionIds */
     public function __construct(public string $certificateId, public int $certificateVersion, public string $description, public string $responsiblePartyReference, public array $evidenceFileVersionIds) {}
 
-    public function action(): string { return 'report'; }
+    public function action(): string
+    {
+        return 'report';
+    }
 
     public function facts(): array
     {

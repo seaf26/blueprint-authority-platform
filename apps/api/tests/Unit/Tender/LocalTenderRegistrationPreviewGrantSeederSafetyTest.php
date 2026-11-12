@@ -50,7 +50,7 @@ final class LocalTenderRegistrationPreviewGrantSeederSafetyTest extends TestCase
         self::assertStringContainsString("self::PREQUALIFICATION_GRANT_ID, 'contractor-contracts-manager', ['tender.prequalification.submit']", $tenderSeeder);
         self::assertStringContainsString("self::DOCUMENTS_GRANT_ID, 'contractor-estimator', ['tender.documents.read']", $tenderSeeder);
         self::assertStringContainsString("self::STATUS_GRANT_ID, 'contractor-estimator', ['tender.status.read']", $tenderSeeder);
-        self::assertStringContainsString("self::OWNER_STATUS_GRANT_ID", $tenderSeeder);
+        self::assertStringContainsString('self::OWNER_STATUS_GRANT_ID', $tenderSeeder);
         self::assertStringContainsString("'role_id' => 'owner-procurement-manager'", $tenderSeeder);
         self::assertStringContainsString("json_encode(['tender.status.read']", $tenderSeeder);
         self::assertStringContainsString("'scope_kind' => 'tender'", $tenderSeeder);

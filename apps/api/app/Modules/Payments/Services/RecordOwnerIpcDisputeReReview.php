@@ -29,32 +29,44 @@ final readonly class RecordOwnerIpcDisputeReReview
     ) {}
 
     /**
-     * @param array{command_id:string,contract_id:string,dispute_id:string,expected_business_version:int,expected_concurrency_version:int,response_reason:string} $input
+     * @param  array{command_id:string,contract_id:string,dispute_id:string,expected_business_version:int,expected_concurrency_version:int,response_reason:string}  $input
      * @return array<string, mixed>
      */
     public function execute(User $user, array $input): array
     {
         $account = $this->authority->customerAccountFor($user);
-        if ($account === null) return ['status' => 'denied'];
+        if ($account === null) {
+            return ['status' => 'denied'];
+        }
 
         return DB::transaction(/** @return array<string, mixed> */ function () use ($user, $account, $input): array {
             $current = $this->authority->customerAccountFor($user);
-            if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) return ['status' => 'denied'];
+            if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) {
+                return ['status' => 'denied'];
+            }
 
             $dispute = $this->claims->ownerDispute($input['dispute_id']);
-            if ($dispute === null || $dispute->contract_id !== $input['contract_id']) return ['status' => 'not-found'];
+            if ($dispute === null || $dispute->contract_id !== $input['contract_id']) {
+                return ['status' => 'not-found'];
+            }
             $claim = $this->claims->claimForUpdate($dispute->claim_id);
             $contract = $claim === null ? null : $this->contracts->contractForSiteForUpdate($claim->contract_id);
             $dispute = $this->claims->ownerDisputeForUpdate($input['dispute_id']);
-            if ($claim === null || $contract === null || $dispute === null || $dispute->claim_id !== $claim->id) return ['status' => 'source-changed'];
+            if ($claim === null || $contract === null || $dispute === null || $dispute->claim_id !== $claim->id) {
+                return ['status' => 'source-changed'];
+            }
             if (! $this->contractIsAvailable($contract) || $contract->id !== $input['contract_id']
                 || $claim->state !== 'submitted' || $claim->project_id !== $contract->projectId
                 || (int) $claim->contract_business_version !== $contract->businessVersion
                 || (int) $claim->business_version !== $input['expected_business_version']
                 || (int) ($claim->record_version ?? $claim->business_version) !== $input['expected_concurrency_version']
                 || (int) $dispute->target_business_version !== $input['expected_business_version']
-                || (int) $dispute->target_concurrency_version !== $input['expected_concurrency_version']) return ['status' => 'source-changed'];
-            if (! $this->authorized($account->id, $contract)) return ['status' => 'denied'];
+                || (int) $dispute->target_concurrency_version !== $input['expected_concurrency_version']) {
+                return ['status' => 'source-changed'];
+            }
+            if (! $this->authorized($account->id, $contract)) {
+                return ['status' => 'denied'];
+            }
 
             $qs = $this->claims->qsDecisionForClaimForUpdate($claim->id);
             $re = $this->claims->reCertificationForClaimForUpdate($claim->id);
@@ -62,16 +74,26 @@ final readonly class RecordOwnerIpcDisputeReReview
                 || $re->qs_decision_id !== $qs->id || (int) $qs->target_business_version !== $input['expected_business_version']
                 || (int) $qs->target_concurrency_version !== $input['expected_concurrency_version']
                 || (int) $re->target_business_version !== $input['expected_business_version']
-                || (int) $re->target_concurrency_version !== $input['expected_concurrency_version']) return ['status' => 'source-changed'];
-            if (! is_string($claim->id) || ! is_string($qs->id) || ! is_string($re->id)) return ['status' => 'source-changed'];
-            if ((string) $re->re_customer_account_id !== $account->id) return ['status' => 'duty-separation'];
-            if (in_array($account->id, [(string) $claim->submitted_by_customer_account_id, (string) $qs->qs_customer_account_id, (string) $dispute->owner_customer_account_id], true)) return ['status' => 'duty-separation'];
+                || (int) $re->target_concurrency_version !== $input['expected_concurrency_version']) {
+                return ['status' => 'source-changed'];
+            }
+            if (! is_string($claim->id) || ! is_string($qs->id) || ! is_string($re->id)) {
+                return ['status' => 'source-changed'];
+            }
+            if ((string) $re->re_customer_account_id !== $account->id) {
+                return ['status' => 'duty-separation'];
+            }
+            if (in_array($account->id, [(string) $claim->submitted_by_customer_account_id, (string) $qs->qs_customer_account_id, (string) $dispute->owner_customer_account_id], true)) {
+                return ['status' => 'duty-separation'];
+            }
 
             $fingerprint = $this->fingerprint($account->id, $input);
             $prior = $this->claims->ownerDisputeCommandForUpdate($input['command_id']);
             if ($prior !== null) {
                 if ($prior->action !== 're-review' || $prior->dispute_id !== $dispute->id
-                    || $prior->actor_customer_account_id !== $account->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) return ['status' => 'retry-conflict'];
+                    || $prior->actor_customer_account_id !== $account->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                    return ['status' => 'retry-conflict'];
+                }
                 try {
                     $result = json_decode($prior->result, true, 512, JSON_THROW_ON_ERROR);
                     $responseId = is_array($result) && is_string($result['responseId'] ?? null) ? $result['responseId'] : null;
@@ -122,7 +144,9 @@ final readonly class RecordOwnerIpcDisputeReReview
                 return ['status' => 'replayed', 'result' => $replayedResult];
             }
             $latest = $this->claims->latestOwnerDisputeForClaimForUpdate($claim->id);
-            if ($latest === null || $latest->id !== $dispute->id || $latest->response_id !== null) return ['status' => 'already-reviewed'];
+            if ($latest === null || $latest->id !== $dispute->id || $latest->response_id !== null) {
+                return ['status' => 'already-reviewed'];
+            }
 
             $at = now();
             $responseId = (string) Str::uuid();
@@ -172,6 +196,7 @@ final readonly class RecordOwnerIpcDisputeReReview
                 'scope_project_id' => $contract->projectId, 'payload' => json_encode($event, JSON_THROW_ON_ERROR),
                 'occurred_at' => $at, 'created_at' => $at, 'updated_at' => $at,
             ]);
+
             return ['status' => 'reviewed', 'result' => $result];
         }, 3);
     }
@@ -191,7 +216,7 @@ final readonly class RecordOwnerIpcDisputeReReview
     }
 
     /**
-     * @param array<string, mixed> $input
+     * @param  array<string, mixed>  $input
      */
     private function fingerprint(string $actorId, array $input): string
     {

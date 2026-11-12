@@ -42,16 +42,16 @@ final readonly class ReadSiteGradeDisputeContext
 
         $scope = ScopedGrantScope::contract($projectId, $contractId);
         $canSubmit = $account->company_id === $contract->awardedCompanyId && $this->access->allows(new ScopedAccessRequest(
-                $account->id,
-                'site.ir.dispute',
-                $scope,
-                AppointmentRequirement::None,
-                now(),
-                self::ROLES,
-                phase: 'Execution',
-                discipline: $inspection->discipline,
-                recordState: $inspection->state,
-            ));
+            $account->id,
+            'site.ir.dispute',
+            $scope,
+            AppointmentRequirement::None,
+            now(),
+            self::ROLES,
+            phase: 'Execution',
+            discipline: $inspection->discipline,
+            recordState: $inspection->state,
+        ));
         $canReview = $this->contracts->activeExecutionAppointmentId($account->company_id, $projectId, $contractId, now()) !== null
             && $this->access->allows(new ScopedAccessRequest($account->id, 'site.ir.dispute.review', $scope, AppointmentRequirement::Execution, now(), ['execution-resident-engineer'], phase: 'Execution', discipline: $inspection->discipline, recordState: $inspection->state));
         $canEscalate = $account->company_id === $contract->awardedCompanyId

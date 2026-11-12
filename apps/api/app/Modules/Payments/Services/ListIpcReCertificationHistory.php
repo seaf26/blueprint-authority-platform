@@ -15,7 +15,9 @@ use App\Modules\Payments\Repositories\Contracts\IpcReCertificationHistoryReader;
 final readonly class ListIpcReCertificationHistory
 {
     public const PAGE_SIZE = 100;
+
     public const MAX_PAGE = 1_000_000;
+
     private const TERMS_UNAVAILABLE = 'Current contract payment-period and due-date terms are unavailable.';
 
     public function __construct(

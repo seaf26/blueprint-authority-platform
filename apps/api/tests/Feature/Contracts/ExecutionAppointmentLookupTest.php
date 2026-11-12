@@ -4,14 +4,17 @@ namespace Tests\Feature\Contracts;
 
 use App\Models\User;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
+use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
-use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
+use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Projects\Models\Project;
@@ -29,8 +32,9 @@ use App\Modules\Site\Services\DownloadSiteInspectionEvidence;
 use App\Modules\Site\Services\DownloadSiteRfiAttachment;
 use App\Modules\Site\Services\GradeDSiteNcrEvidenceDelivery;
 use App\Modules\Site\Services\ListSiteNotifications;
-use App\Modules\Site\Services\RecordSiteNotification;
+use App\Modules\Site\Services\MaterializeInAppNotification;
 use App\Modules\Site\Services\ReassignSiteInspection;
+use App\Modules\Site\Services\RecordSiteNotification;
 use App\Modules\Site\Services\ScanSiteNotificationDeadlines;
 use App\Modules\Site\Services\SiteInspectionDeadline;
 use App\Modules\Site\Services\SiteInspectionEvidenceDelivery;
@@ -44,9 +48,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Passport;
 use Tests\Support\SeedsCompanyOperationalSubscription;
 use Tests\TestCase;
@@ -693,7 +699,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         Passport::actingAs($this->residentEngineerUser());
 
         $command = 20;
-        $request = function (string $accountId) use (&$command, $inspectionId): \Illuminate\Testing\TestResponse {
+        $request = function (string $accountId) use (&$command, $inspectionId): TestResponse {
             $id = sprintf('82000000-0000-0000-0000-%012d', $command++);
 
             return $this->postJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/'.$inspectionId.'/commands:reassign',
@@ -1217,15 +1223,31 @@ final class ExecutionAppointmentLookupTest extends TestCase
             ->assertJsonPath('data.sourceFileVersionId', '88000000-0000-0000-0000-000000000006');
 
         $sourceBytes = '%PDF-1.4 synthetic submitted shop drawing';
-        $this->app->instance(\App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore::class, new class($sourceBytes) implements \App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore {
+        $this->app->instance(PrivateEvidenceObjectStore::class, new class($sourceBytes) implements PrivateEvidenceObjectStore
+        {
             public function __construct(private string $bytes) {}
-            public function store(UploadedFile $file, string $objectVersionId): \App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion { throw new \RuntimeException('Unexpected evidence upload.'); }
+
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \RuntimeException('Unexpected evidence upload.');
+            }
+
             public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
             {
-                if ($objectVersionId !== 'site-drawing-v1' || ! hash_equals(str_repeat('6', 64), $expectedChecksumSha256)) return false;
-                $stream = fopen('php://temp', 'w+b'); fwrite($stream, $this->bytes); rewind($stream); return $stream;
+                if ($objectVersionId !== 'site-drawing-v1' || ! hash_equals(str_repeat('6', 64), $expectedChecksumSha256)) {
+                    return false;
+                }
+                $stream = fopen('php://temp', 'w+b');
+                fwrite($stream, $this->bytes);
+                rewind($stream);
+
+                return $stream;
             }
-            public function discardUncommitted(string $objectVersionId): void { throw new \RuntimeException('Unexpected object cleanup.'); }
+
+            public function discardUncommitted(string $objectVersionId): void
+            {
+                throw new \RuntimeException('Unexpected object cleanup.');
+            }
         });
         $sourcePath = '/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawings/'.$drawingId.'/source/88000000-0000-0000-0000-000000000006/content';
         $this->get($sourcePath)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')
@@ -2391,7 +2413,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $ownerIntentEventId = (string) $ownerIntent->event_id;
         ScopedAccessGrant::query()->whereKey('95000000-0000-0000-0000-000000000041')->update(['status' => 'revoked', 'revoked_at' => now()]);
 
-        \Illuminate\Support\Facades\Artisan::call('outbox:relay');
+        Artisan::call('outbox:relay');
 
         self::assertSame(2, DB::table('site_notifications')->where('source_record_id', $decisionId)->whereIn('recipient_customer_account_id', [
             '65000000-0000-0000-0000-000000000008', '65000000-0000-0000-0000-000000000005',
@@ -2465,7 +2487,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'decided_by_company_id' => self::CONSULTANT_COMPANY_ID, 'business_version' => 1, 'decided_at' => now(), 'created_at' => now(),
         ]);
 
-        \Illuminate\Support\Facades\Artisan::call('outbox:relay');
+        Artisan::call('outbox:relay');
 
         self::assertDatabaseHas('in_app_notification_delivery_attempts', [
             'event_id' => $residentIntent->event_id, 'outcome' => 'suppressed', 'failure_code' => 'current-authority-unavailable',
@@ -2628,7 +2650,7 @@ final class ExecutionAppointmentLookupTest extends TestCase
 
         $misdirectedIntent = $intentPayload;
         $misdirectedIntent['in_app_notification']['recipient_account_id'] = $alternateEngineerId;
-        app(\App\Modules\Site\Services\MaterializeInAppNotification::class)->consume(new \App\Modules\Foundation\Events\WorkflowOutboxMessagePublished(
+        app(MaterializeInAppNotification::class)->consume(new WorkflowOutboxMessagePublished(
             (string) $notificationIntent->event_id, (string) $notificationIntent->event_type, (int) $notificationIntent->schema_version,
             (string) $notificationIntent->aggregate_type, (string) $notificationIntent->aggregate_id, $notificationIntent->scope_company_id,
             $notificationIntent->scope_project_id, $misdirectedIntent, now()->toISOString(), 0,
@@ -5383,18 +5405,31 @@ final class ExecutionAppointmentLookupTest extends TestCase
 
         Passport::actingAs($this->contractorUser);
         $drawingPreviewBytes = '%PDF-1.4 synthetic shop drawing';
-        $this->app->instance(\App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore::class, new class($drawingPreviewBytes) implements \App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore {
+        $this->app->instance(PrivateEvidenceObjectStore::class, new class($drawingPreviewBytes) implements PrivateEvidenceObjectStore
+        {
             public function __construct(private string $bytes) {}
-            public function store(\Illuminate\Http\UploadedFile $file, string $objectVersionId): \App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion { throw new \RuntimeException('Unexpected evidence upload.'); }
+
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \RuntimeException('Unexpected evidence upload.');
+            }
+
             public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
             {
-                if ($objectVersionId !== 'site-drawing-v1' || ! hash_equals(str_repeat('6', 64), $expectedChecksumSha256)) return false;
+                if ($objectVersionId !== 'site-drawing-v1' || ! hash_equals(str_repeat('6', 64), $expectedChecksumSha256)) {
+                    return false;
+                }
                 $stream = fopen('php://temp', 'w+b');
                 fwrite($stream, $this->bytes);
                 rewind($stream);
+
                 return $stream;
             }
-            public function discardUncommitted(string $objectVersionId): void { throw new \RuntimeException('Unexpected object cleanup.'); }
+
+            public function discardUncommitted(string $objectVersionId): void
+            {
+                throw new \RuntimeException('Unexpected object cleanup.');
+            }
         });
         $this->get('/api/v1/contracts/'.self::CONTRACT_ID.'/site/contractor-drawing-reviews/'.$thirdReviewId.'/evidence/88000000-0000-0000-0000-000000000223/content')
             ->assertOk()
@@ -5806,15 +5841,15 @@ final class ExecutionAppointmentLookupTest extends TestCase
         self::assertSame('site.inspection-request', $notification->source_record_type);
         self::assertSame('81000000-0000-0000-0000-000000000001', $notification->source_record_id);
         self::assertSame(1, (int) $notification->source_business_version);
-        $inbox = app(\App\Modules\Site\Services\ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
+        $inbox = app(ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
         self::assertSame('ready', $inbox['status']);
         self::assertTrue(collect($inbox['items'])->contains('id', $notification->id));
         DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000001')->update(['role_id' => 'execution-resident-engineer']);
-        $wrongRoleInbox = app(\App\Modules\Site\Services\ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
+        $wrongRoleInbox = app(ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
         self::assertFalse(collect($wrongRoleInbox['items'])->contains('id', $notification->id));
         DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000001')->update(['role_id' => 'execution-site-engineer']);
         DB::table('site_notifications')->where('id', $notification->id)->update(['source_business_version' => 2]);
-        $staleInbox = app(\App\Modules\Site\Services\ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
+        $staleInbox = app(ListSiteNotifications::class)->list($this->consultantUser, self::CONTRACT_ID);
         self::assertFalse(collect($staleInbox['items'])->contains('id', $notification->id));
         DB::table('site_notifications')->where('id', $notification->id)->update(['source_business_version' => 1]);
         self::assertSame(0, DB::table('site_notifications')->where('recipient_customer_account_id', $wrongDisciplineAccountId)->count());
@@ -6615,7 +6650,10 @@ final class ExecutionAppointmentLookupTest extends TestCase
             'sourceRef' => ['recordType' => $sourceType, 'recordId' => $sourceId, 'businessVersion' => 1],
             'reason' => 'Recorded reason for the '.$action.' action.', 'evidenceFileVersionIds' => ['88000000-0000-0000-0000-000000000002'],
         ];
-        if ($outcome !== null) $payload['outcome'] = $outcome;
+        if ($outcome !== null) {
+            $payload['outcome'] = $outcome;
+        }
+
         return $payload;
     }
 

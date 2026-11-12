@@ -55,7 +55,9 @@ final class PrivateEvidenceStreamHeadSafetyTest extends TestCase
             $headGuard = strpos($source, 'if ($headRequest) {');
             $stream = strpos($source, 'fpassthru(');
             $responseCreate = strpos($source, 'response()->streamDownload(');
-            if ($responseCreate === false) $responseCreate = strpos($source, 'response()->stream(');
+            if ($responseCreate === false) {
+                $responseCreate = strpos($source, 'response()->stream(');
+            }
             self::assertNotFalse($immediateClose, $controller);
             self::assertNotFalse($headGuard, $controller);
             self::assertNotFalse($stream, $controller);

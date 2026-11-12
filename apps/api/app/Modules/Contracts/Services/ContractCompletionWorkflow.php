@@ -4,12 +4,12 @@ namespace App\Modules\Contracts\Services;
 
 use App\Models\User;
 use App\Modules\Contracts\DTOs\ContractCompletionCommand;
+use App\Modules\Contracts\Repositories\Contracts\ContractCompletionRepository;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
-use App\Modules\Contracts\Repositories\Contracts\ContractCompletionRepository;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -91,7 +91,9 @@ final readonly class ContractCompletionWorkflow
     public function execute(User $user, string $contractId, string $commandId, ContractCompletionCommand $command): array
     {
         $actor = $this->authority->customerAccountFor($user);
-        if ($actor === null) return ['status' => 'denied'];
+        if ($actor === null) {
+            return ['status' => 'denied'];
+        }
 
         $action = $command->action();
         $input = $command->facts();
@@ -99,9 +101,15 @@ final readonly class ContractCompletionWorkflow
         return DB::transaction(function () use ($user, $actor, $contractId, $action, $commandId, $input): array {
             $current = $this->authority->customerAccountFor($user);
             $contract = $this->record($this->repository->contractForUpdate($contractId));
-            if ($current === null || $current->id !== $actor->id || $current->company_id !== $actor->company_id) return ['status' => 'denied'];
-            if ($contract === null) return ['status' => 'inaccessible'];
-            if ($contract->state !== 'Active') return ['status' => 'contract-inactive'];
+            if ($current === null || $current->id !== $actor->id || $current->company_id !== $actor->company_id) {
+                return ['status' => 'denied'];
+            }
+            if ($contract === null) {
+                return ['status' => 'inaccessible'];
+            }
+            if ($contract->state !== 'Active') {
+                return ['status' => 'contract-inactive'];
+            }
 
             $roles = match ($action) {
                 'configure' => $this->roles($actor->id, $contract, 'contract.completion.configure', ['owner-ceo']),
@@ -114,14 +122,17 @@ final readonly class ContractCompletionWorkflow
             };
             if ($roles === []) {
                 $configuration = $this->repository->configuration($contractId);
+
                 return $action === 'close' && ($configuration === null || $configuration['defect_closure_authority_role_id'] === null)
                     ? ['status' => 'configuration-required'] : ['status' => 'denied'];
             }
 
             $prior = $this->record($this->repository->commandForUpdate($commandId));
             $fingerprint = hash('sha256', json_encode([$contractId, $action, $input], JSON_THROW_ON_ERROR));
-            if ($prior !== null) return $prior->actor_customer_account_id === $actor->id && $prior->action === $action && hash_equals($prior->command_fingerprint, $fingerprint)
-                ? ['status' => 'replayed', 'data' => json_decode($prior->result, true, 512, JSON_THROW_ON_ERROR)] : ['status' => 'retry-conflict'];
+            if ($prior !== null) {
+                return $prior->actor_customer_account_id === $actor->id && $prior->action === $action && hash_equals($prior->command_fingerprint, $fingerprint)
+                    ? ['status' => 'replayed', 'data' => json_decode($prior->result, true, 512, JSON_THROW_ON_ERROR)] : ['status' => 'retry-conflict'];
+            }
 
             $now = now();
             $id = (string) Str::uuid();
@@ -133,7 +144,9 @@ final readonly class ContractCompletionWorkflow
                 'correct' => $this->correct($contract, $actor, $input, $id, $now),
                 'close' => $this->close($contract, $actor, $roles[0], $input, $id, $now),
             };
-            if (isset($data['status'])) return $data;
+            if (isset($data['status'])) {
+                return $data;
+            }
 
             $this->repository->createCommandReceipt([
                 'command_id' => $commandId, 'contract_id' => $contractId, 'actor_customer_account_id' => $actor->id,
@@ -179,6 +192,7 @@ final readonly class ContractCompletionWorkflow
     private function auditSourceFacts(string $action, array $input, array $result, string $commandId): array
     {
         $facts = ['commandId' => $commandId];
+
         return $facts + match ($action) {
             'configure' => [
                 'recordVersion' => $result['record_version'],
@@ -225,7 +239,9 @@ final readonly class ContractCompletionWorkflow
     {
         $current = $this->record($this->repository->configurationForUpdate($contract->id));
         $currentVersion = $current === null ? 0 : (int) $current->record_version;
-        if ($currentVersion !== $input['expected_configuration_record_version']) return ['status' => 'version-conflict'];
+        if ($currentVersion !== $input['expected_configuration_record_version']) {
+            return ['status' => 'version-conflict'];
+        }
 
         return $this->repository->saveConfiguration($contract->id, [
             'defects_liability_duration_days' => $input['defects_liability_duration_days'],
@@ -237,8 +253,12 @@ final readonly class ContractCompletionWorkflow
     /** @param array<string,mixed> $input @return array<string,mixed> */
     private function issue(object $contract, object $actor, string $role, array $input, string $id, Carbon $now): array
     {
-        if ((int) $contract->record_version !== $input['expected_contract_record_version']) return ['status' => 'version-conflict'];
-        if (! $this->evidenceScoped($contract->id, $input['evidence_file_version_ids'])) return ['status' => 'invalid-evidence'];
+        if ((int) $contract->record_version !== $input['expected_contract_record_version']) {
+            return ['status' => 'version-conflict'];
+        }
+        if (! $this->evidenceScoped($contract->id, $input['evidence_file_version_ids'])) {
+            return ['status' => 'invalid-evidence'];
+        }
         $previous = $this->repository->latestCertificate($contract->id);
         $version = ($previous === null ? 0 : (int) $previous['certificate_version']) + 1;
         $this->repository->createCertificate([
@@ -247,6 +267,7 @@ final readonly class ContractCompletionWorkflow
             'outstanding_items' => json_encode($input['outstanding_items'], JSON_THROW_ON_ERROR), 'evidence_file_version_ids' => json_encode($input['evidence_file_version_ids'], JSON_THROW_ON_ERROR),
             'issuer_customer_account_id' => $actor->id, 'issuer_role_reference' => $role, 'issued_at' => $now,
         ]);
+
         return ['certificate_id' => $id, 'certificate_version' => $version, 'effective' => false];
     }
 
@@ -255,12 +276,19 @@ final readonly class ContractCompletionWorkflow
     {
         $certificate = $this->record($this->repository->certificateForUpdate($contract->id, $input['certificate_id']));
         $latest = $this->record($this->repository->latestCertificate($contract->id));
-        if ($certificate === null) return ['status' => 'inaccessible'];
-        if ((int) $certificate->certificate_version !== $input['certificate_version'] || (int) ($latest->certificate_version ?? 0) !== $input['certificate_version']) return ['status' => 'version-conflict'];
-        if ($this->repository->certificateApproval($contract->id, $certificate->id, (int) $input['certificate_version']) !== null) return ['status' => 'already-approved'];
+        if ($certificate === null) {
+            return ['status' => 'inaccessible'];
+        }
+        if ((int) $certificate->certificate_version !== $input['certificate_version'] || (int) ($latest->certificate_version ?? 0) !== $input['certificate_version']) {
+            return ['status' => 'version-conflict'];
+        }
+        if ($this->repository->certificateApproval($contract->id, $certificate->id, (int) $input['certificate_version']) !== null) {
+            return ['status' => 'already-approved'];
+        }
         $id = (string) Str::uuid();
         $this->repository->createCertificateApproval(['id' => $id, 'certificate_id' => $certificate->id, 'contract_id' => $contract->id, 'certificate_version' => $input['certificate_version'], 'actor_customer_account_id' => $actor->id, 'role_reference' => $role, 'approved_at' => $now]);
         $configuration = $this->repository->configuration($contract->id);
+
         return ['certificate_id' => $certificate->id, 'certificate_version' => $input['certificate_version'], 'approval_id' => $id, 'effective' => $configuration !== null && $configuration['defects_liability_duration_days'] !== null];
     }
 
@@ -268,19 +296,26 @@ final readonly class ContractCompletionWorkflow
     private function report(object $contract, object $actor, array $input, string $id, Carbon $now): array
     {
         $certificate = $this->effectiveCertificate($contract->id, $input['certificate_id'], $input['certificate_version']);
-        if ($certificate === null) return ['status' => 'configuration-required'];
+        if ($certificate === null) {
+            return ['status' => 'configuration-required'];
+        }
         $configuration = $this->record($this->repository->configuration($contract->id));
         $end = Carbon::parse($certificate->effective_date)->addDays((int) $configuration->defects_liability_duration_days);
-        if (! $this->withinDlp($certificate->effective_date, $end->toDateString(), $now)) return ['status' => 'dlp-closed'];
+        if (! $this->withinDlp($certificate->effective_date, $end->toDateString(), $now)) {
+            return ['status' => 'dlp-closed'];
+        }
         $party = $input['responsible_party_reference'];
         $validParty = $this->repository->responsiblePartyIsScoped($contract->id, $party, $contract->owner_company_id, $contract->awarded_company_id);
-        if (! $validParty || ! $this->evidenceScoped($contract->id, $input['evidence_file_version_ids'])) return ['status' => 'invalid-reference'];
+        if (! $validParty || ! $this->evidenceScoped($contract->id, $input['evidence_file_version_ids'])) {
+            return ['status' => 'invalid-reference'];
+        }
         $this->repository->createDefect([
             'id' => $id, 'contract_id' => $contract->id, 'project_id' => $contract->project_id, 'certificate_id' => $certificate->id,
             'certificate_version' => $input['certificate_version'], 'description' => $input['description'], 'responsible_party_reference' => $party,
             'evidence_file_version_ids' => json_encode($input['evidence_file_version_ids'], JSON_THROW_ON_ERROR),
             'reported_by_customer_account_id' => $actor->id, 'reported_at' => $now, 'status' => 'open',
         ]);
+
         return ['defect_id' => $id, 'certificate_id' => $certificate->id, 'certificate_version' => $input['certificate_version'], 'status' => 'open'];
     }
 
@@ -288,10 +323,17 @@ final readonly class ContractCompletionWorkflow
     private function correct(object $contract, object $actor, array $input, string $id, Carbon $now): array
     {
         $defect = $this->record($this->repository->defectForUpdate($contract->id, $input['defect_id']));
-        if ($defect === null) return ['status' => 'inaccessible'];
-        if ($actor->company_id !== $defect->responsible_party_reference || $defect->status !== 'open') return ['status' => 'denied'];
-        if (! $this->evidenceScoped($contract->id, $input['evidence_file_version_ids'])) return ['status' => 'invalid-evidence'];
+        if ($defect === null) {
+            return ['status' => 'inaccessible'];
+        }
+        if ($actor->company_id !== $defect->responsible_party_reference || $defect->status !== 'open') {
+            return ['status' => 'denied'];
+        }
+        if (! $this->evidenceScoped($contract->id, $input['evidence_file_version_ids'])) {
+            return ['status' => 'invalid-evidence'];
+        }
         $this->repository->createCorrection(['id' => $id, 'defect_id' => $defect->id, 'contract_id' => $contract->id, 'evidence_file_version_ids' => json_encode($input['evidence_file_version_ids'], JSON_THROW_ON_ERROR), 'correction' => $input['correction'], 'actor_customer_account_id' => $actor->id, 'recorded_at' => $now]);
+
         return ['correction_id' => $id, 'defect_id' => $defect->id, 'recorded_at' => $now->toISOString()];
     }
 
@@ -299,25 +341,39 @@ final readonly class ContractCompletionWorkflow
     private function close(object $contract, object $actor, string $role, array $input, string $id, Carbon $now): array
     {
         $defect = $this->record($this->repository->defectForUpdate($contract->id, $input['defect_id']));
-        if ($defect === null) return ['status' => 'inaccessible'];
-        if ($defect->status !== 'open') return ['status' => 'already-closed'];
-        if ($input['decision'] === 'accept' && ! $this->repository->hasCorrection($contract->id, $defect->id)) return ['status' => 'correction-required'];
+        if ($defect === null) {
+            return ['status' => 'inaccessible'];
+        }
+        if ($defect->status !== 'open') {
+            return ['status' => 'already-closed'];
+        }
+        if ($input['decision'] === 'accept' && ! $this->repository->hasCorrection($contract->id, $defect->id)) {
+            return ['status' => 'correction-required'];
+        }
         $this->repository->createClosureDecision(['id' => $id, 'defect_id' => $defect->id, 'contract_id' => $contract->id, 'decision' => $input['decision'], 'reason' => $input['reason'], 'actor_customer_account_id' => $actor->id, 'role_reference' => $role, 'decided_at' => $now]);
-        if ($input['decision'] === 'accept') $this->repository->markDefectClosed($contract->id, $defect->id);
+        if ($input['decision'] === 'accept') {
+            $this->repository->markDefectClosed($contract->id, $defect->id);
+        }
+
         return ['decision_id' => $id, 'defect_id' => $defect->id, 'decision' => $input['decision'], 'status' => $input['decision'] === 'accept' ? 'closed' : 'open'];
     }
 
     private function effectiveCertificate(string $contractId, string $certificateId, int $version): ?object
     {
-        if (! $this->repository->effectiveCertificateExists($contractId, $certificateId, $version)) return null;
+        if (! $this->repository->effectiveCertificateExists($contractId, $certificateId, $version)) {
+            return null;
+        }
 
         return $this->record($this->repository->certificate($contractId, $certificateId, $version));
     }
 
     private function withinDlp(string $start, ?string $end, ?Carbon $at = null): bool
     {
-        if ($end === null) return false;
+        if ($end === null) {
+            return false;
+        }
         $date = ($at ?? now())->toDateString();
+
         return $date >= $start && $date <= $end;
     }
 
@@ -331,8 +387,11 @@ final readonly class ContractCompletionWorkflow
     private function roles(string $actorId, object $contract, string $permission, array $allowed, bool $requiresExecution = false): array
     {
         $actor = $this->authority->activeCustomerAccountForId($actorId);
-        if ($actor === null) return [];
+        if ($actor === null) {
+            return [];
+        }
         $appointment = $requiresExecution && in_array('execution-resident-engineer', $allowed, true) ? AppointmentRequirement::Execution : AppointmentRequirement::None;
+
         return $this->access->authorizedRoleIds(new ScopedAccessRequest($actorId, $permission, ScopedGrantScope::contract($contract->project_id, $contract->id), $appointment, now(), $allowed, phase: 'Contracts', recordState: $contract->state));
     }
 
@@ -341,6 +400,7 @@ final readonly class ContractCompletionWorkflow
     {
         $configuration = $this->repository->configuration($contract->id);
         $role = $configuration['defect_closure_authority_role_id'] ?? null;
+
         return is_string($role) && $role !== '' ? $this->roles($actorId, $contract, 'contract.defect.close', [$role]) : [];
     }
 

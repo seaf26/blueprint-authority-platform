@@ -267,14 +267,16 @@ final readonly class TenderClarificationService
     }
 
     /** @param array<string,mixed> $input
-     *  @param list<string> $roles
+     * @param  list<string>  $roles
      */
     private function questionSubmissionReplayIsIntact(object $prior, string $tenderId, string $projectId, string $companyId, string $actorId, array $input, array $roles): bool
     {
         if ($prior->tender_package_id !== $tenderId || $prior->project_id !== $projectId
             || $prior->requester_company_id !== $companyId || $prior->requester_customer_account_id !== $actorId
             || $prior->source_file_version_id !== $input['source_file_version_id']
-            || $prior->question_text !== $input['question_text'] || $prior->command_id !== $input['command_id']) return false;
+            || $prior->question_text !== $input['question_text'] || $prior->command_id !== $input['command_id']) {
+            return false;
+        }
 
         $ref = ['record_type' => 'tender.clarification', 'record_id' => $prior->id, 'business_version' => 1];
         try {
@@ -284,22 +286,28 @@ final readonly class TenderClarificationService
                 ->where('company_id', $companyId)->where('actor_customer_account_id', $actorId)->get();
             $matchingAudits = $audits->filter(function (object $audit) use ($ref, $prior, $tenderId, $projectId, $companyId, $actorId): bool {
                 $metadata = json_decode((string) $audit->metadata, true, flags: JSON_THROW_ON_ERROR);
+
                 return is_array($metadata) && ($metadata['clarification_ref'] ?? null) === $ref
                     && ($metadata['status'] ?? null) === 'submitted'
                     && $audit->tender_package_id === $tenderId && $audit->project_id === $projectId
                     && $audit->company_id === $companyId && $audit->actor_customer_account_id === $actorId
                     && $this->sameTimestampAtDatabasePrecision($audit->occurred_at, $prior->asked_at);
             });
-            if ($matchingAudits->count() !== 1) return false;
+            if ($matchingAudits->count() !== 1) {
+                return false;
+            }
 
             $events = DB::table('outbox_messages')->where('aggregate_type', 'tender.clarification')
                 ->where('aggregate_id', $prior->id)->get();
-            $matchingEvents = $events->filter(function (object $row) use ($ref, $receipt, $prior, $tenderId, $projectId, $companyId, $actorId, $roles): bool {
+            $matchingEvents = $events->filter(function (object $row) use ($ref, $receipt, $prior, $projectId, $companyId, $actorId, $roles): bool {
                 $event = json_decode((string) $row->payload, true, flags: JSON_THROW_ON_ERROR);
                 if (! is_array($event) || ! is_array($event['payload'] ?? null)
                     || ! is_array($event['scope'] ?? null) || ! is_array($event['attribution'] ?? null)
-                    || ! is_array($event['producer'] ?? null)) return false;
+                    || ! is_array($event['producer'] ?? null)) {
+                    return false;
+                }
                 $payload = $event['payload'];
+
                 return $row->event_type === 'workflow.transition.committed' && (int) $row->schema_version === 2
                     && $row->scope_company_id === $companyId && $row->scope_project_id === $projectId
                     && ($event['eventId'] ?? null) === $row->event_id
@@ -330,7 +338,7 @@ final readonly class TenderClarificationService
     }
 
     /** @param array<string,mixed> $input
-     *  @param list<string> $roles
+     * @param  list<string>  $roles
      */
     private function clarificationAnswerReplayIsIntact(object $prior, object $question, string $tenderId, string $companyId, string $actorId, array $input, array $roles): bool
     {
@@ -341,7 +349,9 @@ final readonly class TenderClarificationService
         };
         if ($prior->clarification_id !== $question->id || $prior->author_customer_account_id !== $actorId
             || $prior->command_id !== $input['command_id'] || $prior->disposition !== $disposition
-            || $prior->answer_text !== $input['answer_text'] || $prior->reason !== ($input['reason'] ?? null)) return false;
+            || $prior->answer_text !== $input['answer_text'] || $prior->reason !== ($input['reason'] ?? null)) {
+            return false;
+        }
 
         try {
             $record = [
@@ -356,22 +366,28 @@ final readonly class TenderClarificationService
                 ->where('company_id', $companyId)->where('actor_customer_account_id', $actorId)->get();
             $matchingAudits = $audits->filter(function (object $audit) use ($ref, $disposition, $prior, $tenderId, $question, $companyId, $actorId): bool {
                 $metadata = json_decode((string) $audit->metadata, true, flags: JSON_THROW_ON_ERROR);
+
                 return is_array($metadata) && ($metadata['clarification_ref'] ?? null) === $ref
                     && ($metadata['status'] ?? null) === $disposition
                     && $audit->tender_package_id === $tenderId && $audit->project_id === $question->project_id
                     && $audit->company_id === $companyId && $audit->actor_customer_account_id === $actorId
                     && $this->sameTimestampAtDatabasePrecision($audit->occurred_at, $prior->answered_at);
             });
-            if ($matchingAudits->count() !== 1) return false;
+            if ($matchingAudits->count() !== 1) {
+                return false;
+            }
 
             $events = DB::table('outbox_messages')->where('aggregate_type', 'tender.clarification')
                 ->where('aggregate_id', $question->id)->get();
-            $matchingEvents = $events->filter(function (object $row) use ($ref, $record, $prior, $tenderId, $question, $companyId, $actorId, $roles, $disposition): bool {
+            $matchingEvents = $events->filter(function (object $row) use ($ref, $record, $prior, $question, $companyId, $actorId, $roles, $disposition): bool {
                 $event = json_decode((string) $row->payload, true, flags: JSON_THROW_ON_ERROR);
                 if (! is_array($event) || ! is_array($event['payload'] ?? null)
                     || ! is_array($event['scope'] ?? null) || ! is_array($event['attribution'] ?? null)
-                    || ! is_array($event['producer'] ?? null)) return false;
+                    || ! is_array($event['producer'] ?? null)) {
+                    return false;
+                }
                 $payload = $event['payload'];
+
                 return $row->event_type === 'workflow.transition.committed' && (int) $row->schema_version === 2
                     && $row->scope_company_id === $companyId && $row->scope_project_id === $question->project_id
                     && ($event['eventId'] ?? null) === $row->event_id

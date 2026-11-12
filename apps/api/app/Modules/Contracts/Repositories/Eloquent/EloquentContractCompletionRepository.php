@@ -94,7 +94,9 @@ final readonly class EloquentContractCompletionRepository implements ContractCom
 
     public function evidenceIsScoped(string $contractId, array $fileVersionIds): bool
     {
-        if ($fileVersionIds === []) return true;
+        if ($fileVersionIds === []) {
+            return true;
+        }
 
         return DB::table('controlled_file_versions')->where('scope_contract_id', $contractId)
             ->whereIn('file_version_id', $fileVersionIds)->count() === count(array_unique($fileVersionIds));
@@ -134,7 +136,9 @@ final readonly class EloquentContractCompletionRepository implements ContractCom
     public function effectiveCertificateExists(string $contractId, string $certificateId, int $version): bool
     {
         $latestVersion = DB::table('contract_completion_certificates')->where('contract_id', $contractId)->max('certificate_version');
-        if ((int) $latestVersion !== $version) return false;
+        if ((int) $latestVersion !== $version) {
+            return false;
+        }
 
         return DB::table('contract_completion_certificates')
             ->where('contract_id', $contractId)->where('id', $certificateId)->where('certificate_version', $version)->exists()

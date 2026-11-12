@@ -131,11 +131,21 @@ final class RecordConsultantSlaPenaltyCandidateSourceTest extends TestCase
     public function test_it_rejects_envelope_drift_and_unbound_evaluation_or_causation(): void
     {
         foreach ([
-            static function (array &$payload): void { $payload['producer']['version'] = '9.9.9'; },
-            static function (array &$payload): void { $payload['evaluation']['evaluatedAt'] = '2026-11-11T10:01:00+00:00'; },
-            static function (array &$payload): void { $payload['causation']['sourceRef']['recordId'] = '123e4567-e89b-42d3-a456-426614174299'; },
-            static function (array &$payload): void { $payload['scope']['unexpected'] = true; },
-            static function (array &$payload): void { $payload['payload']['amount'] = 100; },
+            static function (array &$payload): void {
+                $payload['producer']['version'] = '9.9.9';
+            },
+            static function (array &$payload): void {
+                $payload['evaluation']['evaluatedAt'] = '2026-11-11T10:01:00+00:00';
+            },
+            static function (array &$payload): void {
+                $payload['causation']['sourceRef']['recordId'] = '123e4567-e89b-42d3-a456-426614174299';
+            },
+            static function (array &$payload): void {
+                $payload['scope']['unexpected'] = true;
+            },
+            static function (array &$payload): void {
+                $payload['payload']['amount'] = 100;
+            },
         ] as $mutate) {
             $event = $this->event();
             $payload = $event->payload;

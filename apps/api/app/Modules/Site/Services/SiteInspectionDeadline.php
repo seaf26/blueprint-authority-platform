@@ -52,12 +52,14 @@ final readonly class SiteInspectionDeadline
             if ($mergedStart === null) {
                 $mergedStart = $window['start'];
                 $mergedEnd = $window['end'];
+
                 continue;
             }
             if ($window['start']->lessThanOrEqualTo($mergedEnd)) {
                 if ($window['end']->greaterThan($mergedEnd)) {
                     $mergedEnd = $window['end'];
                 }
+
                 continue;
             }
             $seconds += $mergedStart->diffInSeconds($mergedEnd);

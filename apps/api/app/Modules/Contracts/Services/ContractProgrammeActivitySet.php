@@ -10,7 +10,7 @@ final class ContractProgrammeActivitySet
     private const MAX_ACTIVITIES = 5000;
 
     /** @param list<array<string,mixed>> $activities
-     *  @return list<array{activity_id:string,discipline:string,planned_start:string,planned_end:string,duration_days:int|null,calendar_ref:string|null,predecessors:list<string>,resources:list<string>,milestone_ref:string|null,critical_path:bool,cash_flow:list<array{period:string,amount_minor:int,currency:string}>}>
+     * @return list<array{activity_id:string,discipline:string,planned_start:string,planned_end:string,duration_days:int|null,calendar_ref:string|null,predecessors:list<string>,resources:list<string>,milestone_ref:string|null,critical_path:bool,cash_flow:list<array{period:string,amount_minor:int,currency:string}>}>
      */
     public static function normalize(array $activities): array
     {
@@ -152,7 +152,7 @@ final class ContractProgrammeActivitySet
     }
 
     /** @param list<array{activity_id:string,predecessors:list<string>}> $activities
-     *  @param array<string,true> $ids
+     * @param  array<string,true>  $ids
      */
     private static function validatePredecessors(array $activities, array $ids): void
     {
@@ -169,13 +169,19 @@ final class ContractProgrammeActivitySet
             }
         }
         $ready = [];
-        foreach ($pending as $id => $count) if ($count === 0) $ready[] = $id;
+        foreach ($pending as $id => $count) {
+            if ($count === 0) {
+                $ready[] = $id;
+            }
+        }
         $visited = 0;
         for ($index = 0; isset($ready[$index]); $index++) {
             $visited++;
             foreach ($dependents[$ready[$index]] ?? [] as $dependent) {
                 $pending[$dependent]--;
-                if ($pending[$dependent] === 0) $ready[] = $dependent;
+                if ($pending[$dependent] === 0) {
+                    $ready[] = $dependent;
+                }
             }
         }
         if ($visited !== count($pending)) {

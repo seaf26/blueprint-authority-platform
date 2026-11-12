@@ -175,6 +175,7 @@ final readonly class DesignConceptApprovalService
                     if ($metadata === null) {
                         return ['status' => 'denied'];
                     }
+
                     return ['status' => 'replayed', 'record' => $this->decisionProjection($source, $prior)];
                 }
 

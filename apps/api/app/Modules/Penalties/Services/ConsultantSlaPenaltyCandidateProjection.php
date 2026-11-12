@@ -2,8 +2,8 @@
 
 namespace App\Modules\Penalties\Services;
 
-use Carbon\CarbonImmutable;
 use App\Modules\Penalties\DTOs\PenaltyRulesProvenanceResolution;
+use Carbon\CarbonImmutable;
 
 /** Read-only Penalties projection; it deliberately has no financial or decision state. */
 final class ConsultantSlaPenaltyCandidateProjection

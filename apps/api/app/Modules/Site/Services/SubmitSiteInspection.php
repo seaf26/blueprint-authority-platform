@@ -19,6 +19,7 @@ use App\Modules\Site\Events\SiteCommittedEventEnvelope;
 use App\Modules\Site\Repositories\Contracts\SiteGradeDNcrRepository;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
 use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -241,7 +242,7 @@ final readonly class SubmitSiteInspection
     }
 
     /** @param array{target_id:string,activity:string,discipline:string} $input */
-    private function notifyEligibleInspectors(SiteContractSnapshot $contract, array $input, string $eventId, \Illuminate\Support\Carbon $at): void
+    private function notifyEligibleInspectors(SiteContractSnapshot $contract, array $input, string $eventId, Carbon $at): void
     {
         $scope = ScopedGrantScope::contract($contract->projectId, $contract->id);
         $targetPath = '/dashboard/site/inspections/'.$input['target_id'].'?projectId='.$contract->projectId.'&contractId='.$contract->id;
@@ -297,8 +298,8 @@ final readonly class SubmitSiteInspection
     }
 
     /**
-     * @param array<string,mixed> $input
-     * @param list<FileVersionMetadata> $evidence
+     * @param  array<string,mixed>  $input
+     * @param  list<FileVersionMetadata>  $evidence
      */
     private function submittedInspectionMatches(?object $inspection, SiteContractSnapshot $contract, string $accountId, object $workItem, array $evidence, array $input): bool
     {

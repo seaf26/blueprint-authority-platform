@@ -11,8 +11,8 @@ use RuntimeException;
 final readonly class RecordNcrDeadlinePendingEvent
 {
     /**
-     * @param array<string,mixed> $candidate Immutable Site-owned deadline candidate facts.
-     * @param array<string,mixed>|null $signedRule Exact operative Contract rule resolution; null while unavailable.
+     * @param  array<string,mixed>  $candidate  Immutable Site-owned deadline candidate facts.
+     * @param  array<string,mixed>|null  $signedRule  Exact operative Contract rule resolution; null while unavailable.
      * @return array{status:string,event_id:?string}
      */
     public function execute(array $candidate, ?array $signedRule): array

@@ -44,8 +44,8 @@ final class PaymentInstallmentAuthorizationTest extends TestCase
         }))->willReturn(false);
         DB::shouldReceive('transaction')->once()->andReturnUsing(static fn (callable $callback): mixed => $callback());
 
-        $service = new RecordIpcPaymentInstallment($authority, $access, $contracts, $claims, $ledger, $this->createMock(\App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository::class));
-        $result = $service->execute(new User(), [
+        $service = new RecordIpcPaymentInstallment($authority, $access, $contracts, $claims, $ledger, $this->createMock(FileVersionRepository::class));
+        $result = $service->execute(new User, [
             'command_id' => 'command-1', 'claim_id' => 'claim-1', 'contract_id' => 'contract-1', 'expected_business_version' => 2,
             'expected_concurrency_version' => 4, 'retry_key' => 'transfer.001', 'verified_transfer_id' => '40000000-0000-4000-8000-000000000001', 'transfer_reference' => 'transfer.001',
             'amount_minor' => 4000, 'currency' => 'EGP', 'transferred_at' => '2026-11-11T12:00:00+02:00', 'evidence_file_version_ids' => ['file-version-1'],
@@ -135,12 +135,11 @@ final class PaymentInstallmentAuthorizationTest extends TestCase
         DB::shouldReceive('transaction')->once()->andReturnUsing(static fn (callable $callback): mixed => $callback());
 
         $service = new RecordIpcPaymentInstallment($authority, $access, $contracts, $claims, $ledger, $fileVersions);
-        $result = $service->execute(new User(), $input);
+        $result = $service->execute(new User, $input);
 
         self::assertSame('replayed', $result['status']);
         self::assertSame('PartiallyPaid', $result['result']['paymentStatus']);
         self::assertSame(4000, $result['result']['verifiedPaidMinor']);
         self::assertSame(6000, $result['result']['balanceDueMinor']);
     }
-
 }

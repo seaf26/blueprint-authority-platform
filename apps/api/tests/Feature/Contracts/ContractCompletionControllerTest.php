@@ -23,5 +23,4 @@ final class ContractCompletionControllerTest extends TestCase
             'Idempotency-Key' => '76000000-0000-0000-0000-000000000014',
         ])->assertUnauthorized();
     }
-
 }

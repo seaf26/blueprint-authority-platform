@@ -312,7 +312,7 @@ test("technical-only local preview receipt remains visible without a financial e
 
   const componentSource = readFileSync(componentPath, "utf8");
   assert.match(componentSource, /\{receipt \? \(/);
-  assert.match(componentSource, /initialBid\.revision && initialBid\.financialEnvelopeId/);
+  assert.match(componentSource, /\{receipt \? \([\s\S]*?initialBid\.revision && !revisionSubmitted/);
   for (const copy of [locale.dashboardMessages.en.sealedBid, locale.dashboardMessages.ar.sealedBid]) {
     assert.equal(typeof copy.receipt, "string");
     assert.ok(copy.receipt.trim());

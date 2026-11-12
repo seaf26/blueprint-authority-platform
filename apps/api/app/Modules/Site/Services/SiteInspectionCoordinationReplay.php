@@ -6,8 +6,8 @@ namespace App\Modules\Site\Services;
 final class SiteInspectionCoordinationReplay
 {
     /** @param list<array{recordId:string,businessVersion:int}> $refs
-     *  @param list<array<string,mixed>> $overlaps
-     *  @return list<array<string,mixed>>|null
+     * @param  list<array<string,mixed>>  $overlaps
+     * @return list<array<string,mixed>>|null
      */
     public static function matchingPair(array $refs, array $overlaps): ?array
     {
@@ -27,8 +27,8 @@ final class SiteInspectionCoordinationReplay
     }
 
     /** @param list<array{recordId:string,businessVersion:int}> $refs
-     *  @param list<array<string,mixed>> $pair
-     *  @return list<array<string,mixed>>
+     * @param  list<array<string,mixed>>  $pair
+     * @return list<array<string,mixed>>
      */
     public static function orderedPair(array $refs, array $pair): array
     {
@@ -48,7 +48,7 @@ final class SiteInspectionCoordinationReplay
     }
 
     /** @param array{decision_type:string,reason:string,contractor_instructions:array<string,string>} $input
-     *  @param list<array<string,mixed>> $expectedRefs
+     * @param  list<array<string,mixed>>  $expectedRefs
      */
     public static function matchesDecision(
         object $row,
@@ -88,7 +88,7 @@ final class SiteInspectionCoordinationReplay
     }
 
     /** @param list<array{recordId:string,businessVersion:int}> $refs
-     *  @param list<array<string,mixed>> $pair
+     * @param  list<array<string,mixed>>  $pair
      */
     private static function sameInspectionSet(array $refs, array $pair): bool
     {

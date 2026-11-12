@@ -2,8 +2,8 @@
 
 namespace App\Modules\Tender\Providers;
 
-use App\Modules\Tender\Contracts\TenderClarificationEmailGateway;
 use App\Modules\Tender\Contracts\IssuedTenderDocumentsReader;
+use App\Modules\Tender\Contracts\TenderClarificationEmailGateway;
 use App\Modules\Tender\Repositories\Contracts\IssuedTenderDocumentsRepository;
 use App\Modules\Tender\Repositories\Contracts\TenderAddendumRepository;
 use App\Modules\Tender\Repositories\Contracts\TenderBidderClarificationRepository;

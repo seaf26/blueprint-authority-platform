@@ -3,18 +3,19 @@
 namespace Tests\Feature\Contracts;
 
 use App\Models\User;
-use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
-use App\Modules\Contracts\Services\DownloadContractProgrammeSource;
 use App\Modules\Contracts\Services\ContractProgrammeWorkflow;
-use App\Modules\Penalties\Services\ListMilestoneDateVarianceSources;
-use App\Modules\Penalties\Services\RecordMilestoneDateVarianceCandidateSource;
+use App\Modules\Contracts\Services\DownloadContractProgrammeSource;
+use App\Modules\Contracts\Services\UploadContractProgrammeSource;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
+use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
-use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
+use App\Modules\Penalties\Services\ListMilestoneDateVarianceSources;
+use App\Modules\Penalties\Services\RecordMilestoneDateVarianceCandidateSource;
 use App\Modules\Projects\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -28,15 +29,25 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
     use RefreshDatabase;
 
     private const OWNER = '55000000-0000-0000-0000-000000000091';
+
     private const CONTRACTOR = '55000000-0000-0000-0000-000000000092';
+
     private const PROJECT = '75000000-0000-0000-0000-000000000091';
+
     private const CONTRACT = '76000000-0000-0000-0000-000000000091';
+
     private const ACCOUNT = '65000000-0000-0000-0000-000000000091';
+
     private const OWNER_ACCOUNT = '65000000-0000-0000-0000-000000000094';
+
     private const CONSULTANT = '55000000-0000-0000-0000-000000000093';
+
     private const REVIEWER_ACCOUNT = '65000000-0000-0000-0000-000000000093';
+
     private const PROGRAMME = '76000000-0000-0000-0000-000000000092';
+
     private const REVISION = '76000000-0000-0000-0000-000000000093';
+
     private const FILE_VERSION = '79000000-0000-0000-0000-000000000091';
 
     private User $contractorUser;
@@ -95,16 +106,25 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
             'owning_business_version' => 1, 'lifecycle' => 'original', 'replaces_file_version_id' => null,
             'source_design_evidence_ref' => null, 'correction' => null, 'created_at' => now(),
         ]);
-        $this->app->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore {
-            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion { throw new \LogicException('Not used by source download.'); }
+        $this->app->instance(PrivateEvidenceObjectStore::class, new class implements PrivateEvidenceObjectStore
+        {
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('Not used by source download.');
+            }
+
             public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
             {
-                if ($objectVersionId !== 'private-object-v1' || ! hash_equals(hash('sha256', 'synthetic programme bytes'), $expectedChecksumSha256)) return false;
+                if ($objectVersionId !== 'private-object-v1' || ! hash_equals(hash('sha256', 'synthetic programme bytes'), $expectedChecksumSha256)) {
+                    return false;
+                }
                 $stream = fopen('php://temp', 'r+');
                 fwrite($stream, 'synthetic programme bytes');
                 rewind($stream);
+
                 return $stream;
             }
+
             public function discardUncommitted(string $objectVersionId): void {}
         });
     }
@@ -203,7 +223,7 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
             ->with((int) $this->contractorUser->getAuthIdentifier())
             ->andReturn(self::ACCOUNT, null);
 
-        $result = app(\App\Modules\Contracts\Services\UploadContractProgrammeSource::class)->execute(
+        $result = app(UploadContractProgrammeSource::class)->execute(
             $this->contractorUser,
             self::CONTRACT,
             self::PROGRAMME,
@@ -228,7 +248,7 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
         foreach ($invalidReferences as $index => $reference) {
             DB::table('contracts')->where('id', self::CONTRACT)->update(['accepted_loa_ref' => $reference]);
             $commandId = 'programme-invalid-accepted-loa-'.($index + 1);
-            $result = app(\App\Modules\Contracts\Services\UploadContractProgrammeSource::class)->execute(
+            $result = app(UploadContractProgrammeSource::class)->execute(
                 $this->contractorUser,
                 self::CONTRACT,
                 self::PROGRAMME,
@@ -259,7 +279,7 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
             ->with((int) $this->contractorUser->getAuthIdentifier())
             ->andReturn(self::ACCOUNT, self::ACCOUNT, self::ACCOUNT, null);
 
-        $result = app(\App\Modules\Contracts\Services\UploadContractProgrammeSource::class)->execute(
+        $result = app(UploadContractProgrammeSource::class)->execute(
             $this->contractorUser,
             self::CONTRACT,
             self::PROGRAMME,

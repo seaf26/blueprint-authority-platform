@@ -31,7 +31,7 @@ final readonly class SubmitSiteContractorDrawingDispute
     ) {}
 
     /**
-     * @param array{command_id:string,contract_id:string,review_id:string,review_business_version:int,reason:string,evidence_file_version_ids:list<string>} $input
+     * @param  array{command_id:string,contract_id:string,review_id:string,review_business_version:int,reason:string,evidence_file_version_ids:list<string>}  $input
      * @return array{status:string,result?:array<string,mixed>}
      */
     public function execute(User $user, array $input): array

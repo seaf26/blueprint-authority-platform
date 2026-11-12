@@ -97,7 +97,7 @@ test("Design comment preview grant upgrades lock and accept only their known leg
   assert.match(consultantGrant, /in_array\(\$this->decodeJson\(\$existing->permission_ids\), \[/);
   assert.match(consultantGrant, /\['design\.drawing\.register', 'design\.revision\.upload'\]/);
   assert.match(consultantGrant, /\['design\.drawing\.register', 'design\.revision\.upload', 'design\.comment\.respond', 'design\.comment\.resolve'\]/);
-  assert.match(consultantGrant, /where\('id', self::ACTION_GRANT_ID\)->where\('customer_account_id', self::CONSULTANT_ACCOUNT_ID\)\s*->update\(/);
+  assert.match(consultantGrant, /where\('id', self::ACTION_GRANT_ID\)\s*->where\('customer_account_id', self::CONSULTANT_ACCOUNT_ID\)\s*->update\(/);
   assert.match(reviewerGrant, /where\('id', self::OWNER_REVIEWER_GRANT_ID\)->lockForUpdate\(\)->first\(\)/);
   assert.match(reviewerGrant, /\['design\.workspace\.read'\]/);
   assert.match(reviewerGrant, /\['design\.workspace\.read', 'design\.signoff\.record'\]/);

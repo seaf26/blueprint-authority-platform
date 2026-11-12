@@ -183,10 +183,14 @@ final readonly class SiteContractorDrawingReviewQueue
     {
         $normalize = function (array $item) use (&$normalize): array {
             foreach ($item as &$child) {
-                if (is_array($child)) $child = $normalize($child);
+                if (is_array($child)) {
+                    $child = $normalize($child);
+                }
             }
             unset($child);
-            if (! array_is_list($item)) ksort($item);
+            if (! array_is_list($item)) {
+                ksort($item);
+            }
 
             return $item;
         };
@@ -198,6 +202,7 @@ final readonly class SiteContractorDrawingReviewQueue
     {
         $ref = is_string($drawing->evidence_ref ?? null) ? json_decode($drawing->evidence_ref, true) : ($drawing->evidence_ref ?? null);
         $owner = is_array($ref) ? ($ref['owningBusinessVersion'] ?? null) : null;
+
         return is_array($owner)
             && ($ref['fileVersionId'] ?? null) === (string) $drawing->file_version_id
             && ($owner['recordType'] ?? null) === 'shop-drawing'

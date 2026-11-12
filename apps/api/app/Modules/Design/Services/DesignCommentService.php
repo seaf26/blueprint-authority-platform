@@ -848,7 +848,7 @@ final readonly class DesignCommentService
     }
 
     /**
-     * @param array<string, mixed> $comment
+     * @param  array<string, mixed>  $comment
      */
     private function currentCommentActorCanAct(
         User $user,
@@ -881,7 +881,7 @@ final readonly class DesignCommentService
     }
 
     /**
-     * @param array<string, mixed> $comment
+     * @param  array<string, mixed>  $comment
      */
     private function commentRevisionMatches(string $projectId, array $comment): bool
     {
@@ -893,8 +893,8 @@ final readonly class DesignCommentService
     }
 
     /**
-     * @param array{fingerprint:string,result:array<string,mixed>} $receipt
-     * @param array<string, mixed> $comment
+     * @param  array{fingerprint:string,result:array<string,mixed>}  $receipt
+     * @param  array<string, mixed>  $comment
      */
     private function commentReceiptStillCurrent(array $comment, array $receipt): bool
     {
@@ -909,8 +909,8 @@ final readonly class DesignCommentService
     }
 
     /**
+     * @param  array<string, mixed>  $revision
      * @return array{status:string,comment:array<string,mixed>|null}|null
-     * @param array<string, mixed> $revision
      */
     private function currentRaiseCommandReceipt(
         User $user,

@@ -30,7 +30,10 @@ final class DownloadGradeDSiteNcrResponseEvidenceController extends Controller
         $delivery = $result['delivery'];
         $expectedBytes = PrivateEvidenceStreamCompletion::expectedBytes($delivery->stream);
         if ($expectedBytes === null) {
-            if (is_resource($delivery->stream)) fclose($delivery->stream);
+            if (is_resource($delivery->stream)) {
+                fclose($delivery->stream);
+            }
+
             return $this->error('EVIDENCE_UNAVAILABLE', 503);
         }
         $basename = basename(str_replace('\\', '/', $delivery->filename));

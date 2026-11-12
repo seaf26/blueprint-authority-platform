@@ -14,12 +14,16 @@ final class SaveIpcClaimDraftController extends Controller
     public function __invoke(Request $request, string $contractId, string $workItemId, SaveIpcClaimDraft $save): JsonResponse
     {
         $user = $request->user();
-        if (! $user instanceof User) return $this->error('FORBIDDEN', 'Current Contractor payment authority is required.', 403);
+        if (! $user instanceof User) {
+            return $this->error('FORBIDDEN', 'Current Contractor payment authority is required.', 403);
+        }
 
         $input = $request->all();
         $provided = array_keys($input);
         sort($provided);
-        if ($provided !== ['expectedVersion', 'lines']) return $this->error('VALIDATION_FAILED', 'The request contains unsupported or missing fields.', 400);
+        if ($provided !== ['expectedVersion', 'lines']) {
+            return $this->error('VALIDATION_FAILED', 'The request contains unsupported or missing fields.', 400);
+        }
         $validator = Validator::make($input, [
             'expectedVersion' => ['required', 'integer', 'min:0'],
             'lines' => ['required', 'array', 'min:1', 'max:100'],

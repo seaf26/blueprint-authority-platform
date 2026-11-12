@@ -9,6 +9,7 @@ use App\Modules\Foundation\Authorization\ActionScope;
 use App\Modules\Foundation\Authorization\CurrentActionExecutionGuard;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -142,7 +143,7 @@ final readonly class ConfigureDesignProjectTransmittalReviewSla
             'state' => $duration === null ? 'unset' : 'configured',
             'settingsVersion' => (int) $setting['settings_version'],
             'configuredByCustomerAccountId' => $setting['configured_by_customer_account_id'],
-            'configuredAt' => $setting['configured_at'] === null ? null : \Illuminate\Support\Carbon::parse($setting['configured_at'])->toISOString(),
+            'configuredAt' => $setting['configured_at'] === null ? null : Carbon::parse($setting['configured_at'])->toISOString(),
             'commandId' => $commandId,
             'replayed' => $replayed,
         ];
@@ -159,7 +160,7 @@ final readonly class ConfigureDesignProjectTransmittalReviewSla
     }
 
     /** @param array<string,mixed>|null $before
-     * @param array<string,mixed> $after
+     * @param  array<string,mixed>  $after
      */
     private function recordChange(string $projectId, string $actorId, string $companyId, string $commandId, ?array $before, array $after, mixed $occurredAt): void
     {
@@ -177,8 +178,8 @@ final readonly class ConfigureDesignProjectTransmittalReviewSla
             'producer' => ['name' => 'design', 'version' => '0.1.0'],
             'source' => ['recordType' => 'design.transmittal.review-sla', 'recordId' => $projectId, 'businessVersion' => $version],
             'scope' => ['projectId' => $projectId, 'companyId' => $companyId],
-            'occurredAt' => \Illuminate\Support\Carbon::parse($occurredAt)->toISOString(),
-            'recordedAt' => \Illuminate\Support\Carbon::parse($occurredAt)->toISOString(),
+            'occurredAt' => Carbon::parse($occurredAt)->toISOString(),
+            'recordedAt' => Carbon::parse($occurredAt)->toISOString(),
             'attribution' => ['actorId' => $actorId, 'organisationId' => $companyId, 'roleReference' => 'scoped-action-grant'],
             'correlationId' => (string) Str::uuid(),
             'causationId' => $commandId,

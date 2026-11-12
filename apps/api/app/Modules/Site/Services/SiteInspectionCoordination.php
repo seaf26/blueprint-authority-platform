@@ -3,7 +3,6 @@
 namespace App\Modules\Site\Services;
 
 use App\Models\User;
-use App\Modules\Contracts\DTOs\SiteContractSnapshot;
 use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
@@ -55,8 +54,7 @@ final readonly class SiteInspectionCoordination
                 static fn (mixed $item): mixed => is_array($item) ? ($item['contractId'] ?? null) : null,
                 $refs,
             ), 'is_string')));
-            if (count($contractIds) !== 2 || collect($contractIds)->contains(fn (string $contractId): bool =>
-                $this->contracts->activeExecutionAppointmentId($actor->company_id, $projectId, $contractId, now()) === null)) {
+            if (count($contractIds) !== 2 || collect($contractIds)->contains(fn (string $contractId): bool => $this->contracts->activeExecutionAppointmentId($actor->company_id, $projectId, $contractId, now()) === null)) {
                 continue;
             }
             $decisions[] = [
@@ -74,7 +72,7 @@ final readonly class SiteInspectionCoordination
     }
 
     /**
-     * @param array{command_id:string,decision_type:string,reason:string,inspection_refs:list<array{recordId:string,businessVersion:int}>,contractor_instructions:array<string,string>} $input
+     * @param  array{command_id:string,decision_type:string,reason:string,inspection_refs:list<array{recordId:string,businessVersion:int}>,contractor_instructions:array<string,string>}  $input
      * @return array{status:string,result?:array<string,mixed>}
      */
     public function record(User $user, string $projectId, array $input): array

@@ -169,7 +169,7 @@ final readonly class EloquentTenderStatusRepository implements TenderStatusRepos
     }
 
     /**
-     * @param list<string> $requiredKinds
+     * @param  list<string>  $requiredKinds
      * @return list<array{company_id:string,decision:string,current:bool}>|null
      */
     private function latestQualifications(string $tenderId, string $packageVersion, string $requirementsVersionId, array $requiredKinds): ?array
@@ -225,8 +225,8 @@ final readonly class EloquentTenderStatusRepository implements TenderStatusRepos
     }
 
     /**
-     * @param array<string,mixed> $attempt
-     * @param list<string> $requiredKinds
+     * @param  array<string,mixed>  $attempt
+     * @param  list<string>  $requiredKinds
      */
     private function qualificationEvidenceCurrent(array $attempt, array $requiredKinds, string $tenderId, string $projectId, string $companyId, string $registrationId, int $registrationVersion): ?bool
     {
@@ -315,7 +315,7 @@ final readonly class EloquentTenderStatusRepository implements TenderStatusRepos
     }
 
     /**
-     * @param list<string> $qualifiedCompanyIds
+     * @param  list<string>  $qualifiedCompanyIds
      * @return list<array{kind:string,recordId:string,accountableParty:string,ageMinutes:int}>|null
      */
     private function pendingItems(string $tenderId, string $projectId, array $qualifiedCompanyIds): ?array

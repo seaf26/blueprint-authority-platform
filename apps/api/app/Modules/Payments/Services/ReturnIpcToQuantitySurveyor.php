@@ -29,38 +29,60 @@ final readonly class ReturnIpcToQuantitySurveyor
     ) {}
 
     /**
-     * @param array{command_id:string,contract_id:string,claim_id:string,expected_business_version:int,expected_concurrency_version:int,comments:string} $input
+     * @param  array{command_id:string,contract_id:string,claim_id:string,expected_business_version:int,expected_concurrency_version:int,comments:string}  $input
      * @return array<string, mixed>
      */
     public function execute(User $user, array $input): array
     {
         $input['comments'] = trim($input['comments']);
-        if (mb_strlen($input['comments']) < 5 || mb_strlen($input['comments']) > 4000) return ['status' => 'invalid-comments'];
+        if (mb_strlen($input['comments']) < 5 || mb_strlen($input['comments']) > 4000) {
+            return ['status' => 'invalid-comments'];
+        }
         $account = $this->authority->customerAccountFor($user);
-        if ($account === null) return ['status' => 'denied'];
+        if ($account === null) {
+            return ['status' => 'denied'];
+        }
 
         return DB::transaction(/** @return array<string, mixed> */ function () use ($user, $account, $input): array {
             $current = $this->authority->customerAccountFor($user);
-            if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) return ['status' => 'denied'];
+            if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) {
+                return ['status' => 'denied'];
+            }
 
             $claim = $this->claims->claimForUpdate($input['claim_id']);
-            if ($claim === null || $claim->contract_id !== $input['contract_id']) return ['status' => 'not-found'];
+            if ($claim === null || $claim->contract_id !== $input['contract_id']) {
+                return ['status' => 'not-found'];
+            }
             $contract = $this->contracts->contractForSiteForUpdate($claim->contract_id);
-            if (! $this->contractIsAvailable($contract) || ! $this->isExactSubmittedClaim($claim, $contract, $input)) return ['status' => 'source-changed'];
-            if ((string) $claim->submitted_by_customer_account_id === $account->id) return ['status' => 'duty-separation'];
-            if (! $this->authorized($account->id, $contract)) return ['status' => 'denied'];
+            if (! $this->contractIsAvailable($contract) || ! $this->isExactSubmittedClaim($claim, $contract, $input)) {
+                return ['status' => 'source-changed'];
+            }
+            if ((string) $claim->submitted_by_customer_account_id === $account->id) {
+                return ['status' => 'duty-separation'];
+            }
+            if (! $this->authorized($account->id, $contract)) {
+                return ['status' => 'denied'];
+            }
 
             $qs = $this->claims->qsDecisionForClaimForUpdate($claim->id);
             if ($qs === null || $qs->contract_id !== $contract->id
                 || (int) $qs->target_business_version !== $input['expected_business_version']
-                || (int) $qs->target_concurrency_version !== $input['expected_concurrency_version']) return ['status' => 'qs-decision-required'];
-            if (! is_string($claim->id) || ! is_string($qs->id)) return ['status' => 'source-changed'];
-            if ((string) $qs->qs_customer_account_id === $account->id) return ['status' => 'duty-separation'];
+                || (int) $qs->target_concurrency_version !== $input['expected_concurrency_version']) {
+                return ['status' => 'qs-decision-required'];
+            }
+            if (! is_string($claim->id) || ! is_string($qs->id)) {
+                return ['status' => 'source-changed'];
+            }
+            if ((string) $qs->qs_customer_account_id === $account->id) {
+                return ['status' => 'duty-separation'];
+            }
 
             $fingerprint = $this->fingerprint($account->id, $input);
             $prior = $this->claims->reReturnCommandForUpdate($input['command_id']);
             if ($prior !== null) {
-                if ($prior->actor_customer_account_id !== $account->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) return ['status' => 'retry-conflict'];
+                if ($prior->actor_customer_account_id !== $account->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                    return ['status' => 'retry-conflict'];
+                }
                 try {
                     $result = json_decode($prior->result, true, 512, JSON_THROW_ON_ERROR);
                     $returnId = is_array($result) && is_array($result['reference'] ?? null) && is_string($result['reference']['recordId'] ?? null)

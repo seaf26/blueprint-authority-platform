@@ -28,17 +28,26 @@ final class DownloadTenderBidTeamCvController extends Controller
         $delivery = $result['delivery'];
         $expectedBytes = PrivateEvidenceStreamCompletion::expectedBytes($delivery['stream']);
         if ($expectedBytes === null) {
-            if (is_resource($delivery['stream'])) fclose($delivery['stream']);
+            if (is_resource($delivery['stream'])) {
+                fclose($delivery['stream']);
+            }
+
             return response()->json(['error' => ['code' => 'EVIDENCE_UNAVAILABLE']], 503);
         }
         $basename = basename(str_replace('\\', '/', $delivery['filename']));
         $filename = trim(preg_replace('/[\x00-\x1F\x7F";]/u', '_', $basename) ?? 'team-cv');
 
         $headRequest = $request->isMethod('HEAD');
-        if ($headRequest && is_resource($delivery['stream'])) fclose($delivery['stream']);
+        if ($headRequest && is_resource($delivery['stream'])) {
+            fclose($delivery['stream']);
+        }
+
         return response()->streamDownload(function () use ($delivery, $download, $expectedBytes, $headRequest): void {
             if ($headRequest) {
-                if (is_resource($delivery['stream'])) fclose($delivery['stream']);
+                if (is_resource($delivery['stream'])) {
+                    fclose($delivery['stream']);
+                }
+
                 return;
             }
             try {

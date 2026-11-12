@@ -61,8 +61,12 @@ final class RecordShopDrawingPenaltyCandidateSourceTest extends TestCase
     public function test_it_rejects_invalid_company_scope_and_unbound_occurrence_time(): void
     {
         foreach ([
-            static function (array &$payload): void { $payload['scope']['companyId'] = null; },
-            static function (array &$payload): void { $payload['occurredAt'] = '2026-11-11T10:01:00+00:00'; },
+            static function (array &$payload): void {
+                $payload['scope']['companyId'] = null;
+            },
+            static function (array &$payload): void {
+                $payload['occurredAt'] = '2026-11-11T10:01:00+00:00';
+            },
         ] as $mutate) {
             $event = $this->event();
             $payload = $event->payload;

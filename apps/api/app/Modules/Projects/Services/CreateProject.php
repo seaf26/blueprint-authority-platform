@@ -14,7 +14,7 @@ final readonly class CreateProject
     private const OWNER_ROLES = ['owner-ceo', 'owner-project-manager'];
 
     /** @param array{uiLocale:'en'|'ar'|null,timezone:string|null,currency:string|null,country:string|null} $settings
-     *  @return array{status:string,projectId?:string,label?:string,ownerCompanyId?:string,creatorCustomerUserId?:int,settings?:array{uiLocale:'en'|'ar'|null,timezone:string|null,currency:string|null,country:string|null}}
+     * @return array{status:string,projectId?:string,label?:string,ownerCompanyId?:string,creatorCustomerUserId?:int,settings?:array{uiLocale:'en'|'ar'|null,timezone:string|null,currency:string|null,country:string|null}}
      */
     public function execute(User $user, string $label, array $settings, string $commandId, ?string $ipAddress): array
     {
@@ -33,7 +33,9 @@ final readonly class CreateProject
             }
             $account = $currentAccount;
             $role = $this->authority->roleForCompanyAction($user, 'project.create', AppointmentRequirement::None, self::OWNER_ROLES);
-            if ($role === null) return ['status' => 'denied'];
+            if ($role === null) {
+                return ['status' => 'denied'];
+            }
 
             $fingerprint = hash('sha256', json_encode([
                 'actorCustomerAccountId' => $account->id,
@@ -48,7 +50,10 @@ final readonly class CreateProject
                 ->lockForUpdate()
                 ->first();
             if ($prior !== null) {
-                if (! hash_equals((string) $prior->command_fingerprint, $fingerprint)) return ['status' => 'retry-conflict'];
+                if (! hash_equals((string) $prior->command_fingerprint, $fingerprint)) {
+                    return ['status' => 'retry-conflict'];
+                }
+
                 return ['status' => 'replayed', ...json_decode((string) $prior->result, true, 512, JSON_THROW_ON_ERROR)];
             }
 

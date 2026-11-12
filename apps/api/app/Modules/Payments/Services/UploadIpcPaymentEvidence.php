@@ -35,7 +35,9 @@ final readonly class UploadIpcPaymentEvidence
     {
         $resolve = fn () => $this->ownerSource($user, $contractId, $claimId, $businessVersion, $recordVersion);
         $source = $resolve();
-        if ($source === null) return ['status' => 'inaccessible'];
+        if ($source === null) {
+            return ['status' => 'inaccessible'];
+        }
 
         return $this->outcome($this->uploads->handle(new ScopedFileUpload(
             file: $file, commandId: $commandId, uploaderActorId: $source['actorId'], uploaderCompanyId: $source['companyId'],
@@ -51,7 +53,9 @@ final readonly class UploadIpcPaymentEvidence
     {
         $resolve = fn () => $this->financeSource($user, $contractId, $claimId, $businessVersion, $recordVersion);
         $source = $resolve();
-        if ($source === null) return ['status' => 'inaccessible'];
+        if ($source === null) {
+            return ['status' => 'inaccessible'];
+        }
 
         return $this->outcome($this->uploads->handle(new ScopedFileUpload(
             file: $file, commandId: $commandId, uploaderActorId: $source['actorId'], uploaderCompanyId: $source['companyId'],
@@ -78,13 +82,17 @@ final readonly class UploadIpcPaymentEvidence
             || (int) $qs->target_business_version !== $businessVersion || (int) $re->target_business_version !== $businessVersion
             || (int) $qs->target_concurrency_version !== $recordVersion || (int) $re->target_concurrency_version !== $recordVersion
             || $this->claims->ownerInstructionForClaimForUpdate($claimId) !== null
-            || in_array($account->id, [(string) $claim->submitted_by_customer_account_id, (string) $qs->qs_customer_account_id, (string) $re->re_customer_account_id], true)) return null;
+            || in_array($account->id, [(string) $claim->submitted_by_customer_account_id, (string) $qs->qs_customer_account_id, (string) $re->re_customer_account_id], true)) {
+            return null;
+        }
 
         $roles = $this->access->authorizedRoleIds(new ScopedAccessRequest(
             $account->id, 'ipc.owner-approve', ScopedGrantScope::contract($contract->projectId, $contract->id),
             AppointmentRequirement::None, now(), self::OWNER_ROLES, phase: 'Payment', recordState: 're-certified',
         ));
-        if (! array_intersect($roles, self::OWNER_ROLES)) return null;
+        if (! array_intersect($roles, self::OWNER_ROLES)) {
+            return null;
+        }
 
         return ['actorId' => $account->id, 'companyId' => $account->company_id, 'projectId' => $contract->projectId];
     }
@@ -97,7 +105,9 @@ final readonly class UploadIpcPaymentEvidence
         $claim = $this->claims->claimForUpdate($claimId);
         if ($account === null || ! $this->available($contract) || $claim === null || $account->company_id !== $contract->ownerCompanyId
             || $claim->contract_id !== $contractId || $claim->project_id !== $contract->projectId || $claim->state !== 'submitted'
-            || (int) $claim->business_version !== $businessVersion || (int) ($claim->record_version ?? $claim->business_version) !== $recordVersion || (int) $claim->contract_business_version !== $contract->businessVersion) return null;
+            || (int) $claim->business_version !== $businessVersion || (int) ($claim->record_version ?? $claim->business_version) !== $recordVersion || (int) $claim->contract_business_version !== $contract->businessVersion) {
+            return null;
+        }
         $instruction = $this->claims->ownerInstructionForClaimForUpdate($claimId);
         $payable = $this->ledger->approvedPayableForClaimForUpdate($claimId);
         $qs = $this->claims->qsDecisionForClaimForUpdate($claimId);
@@ -115,7 +125,9 @@ final readonly class UploadIpcPaymentEvidence
             || ! $this->access->allows(new ScopedAccessRequest(
                 $account->id, 'payment.installment.verify', ScopedGrantScope::contract($contract->projectId, $contract->id),
                 AppointmentRequirement::None, now(), ['owner-finance'], phase: 'Payment', recordState: 'OwnerApproved',
-            ))) return null;
+            ))) {
+            return null;
+        }
 
         return ['actorId' => $account->id, 'companyId' => $account->company_id, 'projectId' => $contract->projectId];
     }

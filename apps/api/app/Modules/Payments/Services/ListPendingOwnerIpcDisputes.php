@@ -31,11 +31,15 @@ final readonly class ListPendingOwnerIpcDisputes
     {
         $account = $this->authority->customerAccountFor($user);
         $contract = $this->contracts->contractForSite($contractId);
-        if ($account === null || $contract === null || ! $this->contractIsAvailable($contract)) return ['status' => 'not-found'];
+        if ($account === null || $contract === null || ! $this->contractIsAvailable($contract)) {
+            return ['status' => 'not-found'];
+        }
         if (! $this->access->allows(new ScopedAccessRequest(
             $account->id, 'payments.ipc.re-certify', ScopedGrantScope::contract($contract->projectId, $contract->id),
             AppointmentRequirement::Execution, now(), self::ROLES, phase: 'Execution', recordState: 'qs-certified',
-        ))) return ['status' => 'denied'];
+        ))) {
+            return ['status' => 'denied'];
+        }
 
         $items = array_map(static fn (object $row): array => [
             'disputeId' => $row->dispute_id,

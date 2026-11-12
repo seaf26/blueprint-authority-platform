@@ -10,12 +10,12 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
-use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimDraftRepository;
+use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
 use Illuminate\Support\Facades\DB;
-use JsonException;
 use Illuminate\Support\Str;
+use JsonException;
 
 final readonly class SubmitIpcClaim
 {
@@ -165,7 +165,9 @@ final readonly class SubmitIpcClaim
                     return ['status' => 'source-changed'];
                 }
                 $acceptedSourceKey = $source->id.':'.$source->businessVersion;
-                if (isset($acceptedSourceKeys[$acceptedSourceKey])) return ['status' => 'quantity-exceeded'];
+                if (isset($acceptedSourceKeys[$acceptedSourceKey])) {
+                    return ['status' => 'quantity-exceeded'];
+                }
                 $acceptedSourceKeys[$acceptedSourceKey] = true;
                 if (! in_array($source->grade, ['A', 'B'], true)) {
                     return ['status' => 'grade-not-claimable'];
@@ -198,7 +200,9 @@ final readonly class SubmitIpcClaim
                 $sources[] = [$source, $line['claimed_quantity']];
             }
 
-            if ($claimWorkItemId === null) return ['status' => 'source-changed'];
+            if ($claimWorkItemId === null) {
+                return ['status' => 'source-changed'];
+            }
             $linkedDraft = $this->drafts->draftForWorkItemForUpdate($currentAccount->id, $contract->id, $claimWorkItemId);
             $expectedDraftLines = array_map(static fn (array $line): array => [
                 'acceptedQuantityId' => $line['accepted_quantity_id'],
@@ -211,7 +215,9 @@ final readonly class SubmitIpcClaim
             if ($linkedDraft === null || $linkedDraft->id !== $input['draft_id'] || $linkedDraft->state !== 'active'
                 || (int) $linkedDraft->business_version !== $input['draft_business_version']
                 || (int) $linkedDraft->contract_business_version !== $contract->businessVersion
-                || $storedDraftLines !== $expectedDraftLines) return ['status' => 'source-changed'];
+                || $storedDraftLines !== $expectedDraftLines) {
+                return ['status' => 'source-changed'];
+            }
 
             $at = now();
             $claimId = (string) Str::uuid();
@@ -389,7 +395,7 @@ final readonly class SubmitIpcClaim
     }
 
     /** @param list<object> $rows
-     * @param array<mixed> $receiptLines
+     * @param  array<mixed>  $receiptLines
      */
     private function claimLinesMatchReceipt(array $rows, array $receiptLines): bool
     {

@@ -67,7 +67,9 @@ final readonly class CertifyIpcQuantity
                     return ['status' => 'retry-conflict'];
                 }
                 $decision = $this->claims->qsDecisionForClaimForUpdate($claim->id);
-                if ($decision === null || $prior->decision_id !== $decision->id) return ['status' => 'retry-conflict'];
+                if ($decision === null || $prior->decision_id !== $decision->id) {
+                    return ['status' => 'retry-conflict'];
+                }
                 try {
                     $result = json_decode($prior->result, true, 512, JSON_THROW_ON_ERROR);
                     $event = is_array($result) && is_string($result['eventId'] ?? null)
@@ -155,10 +157,14 @@ final readonly class CertifyIpcQuantity
             }
             $byId = [];
             foreach ($providedLines as $lineDecision) {
-                if (isset($byId[$lineDecision['claim_line_id']])) return ['status' => 'line-allocation-invalid'];
+                if (isset($byId[$lineDecision['claim_line_id']])) {
+                    return ['status' => 'line-allocation-invalid'];
+                }
                 $byId[$lineDecision['claim_line_id']] = $lineDecision;
             }
-            if (count($byId) !== count($claimLines)) return ['status' => 'line-allocation-invalid'];
+            if (count($byId) !== count($claimLines)) {
+                return ['status' => 'line-allocation-invalid'];
+            }
             $lineTotal = '0.000000000';
             $normalizedLineDecisions = [];
             $certifiedByAcceptedSource = [];
@@ -171,14 +177,20 @@ final readonly class CertifyIpcQuantity
                 $reduced = $this->claims->quantityIsLessThan($position['certified_quantity'], (string) $line->claimed_quantity);
                 $reason = $position['reduction_reason'] ?? null;
                 $evidenceRefs = $this->qsEvidenceRefs($position['evidence_file_version_ids'] ?? [], $account->id, $account->company_id, $contract->projectId, $contract->id, (string) $line->id, $input['expected_business_version']);
-                if ($evidenceRefs === null) return ['status' => 'line-evidence-invalid'];
+                if ($evidenceRefs === null) {
+                    return ['status' => 'line-evidence-invalid'];
+                }
                 if ($reduced && (! is_string($reason) || trim($reason) === '')) {
                     return ['status' => 'reduction-reason-required'];
                 }
-                if (! $reduced && $reason !== null) return ['status' => 'line-allocation-invalid'];
+                if (! $reduced && $reason !== null) {
+                    return ['status' => 'line-allocation-invalid'];
+                }
                 $sourceKey = $line->site_accepted_quantity_id.':'.$line->site_quantity_business_version;
                 $maximumSupported = $maximumByAcceptedSource[$sourceKey] ?? $this->claims->maximumSupportedQuantityForClaimLine($claim->id, (string) $line->id);
-                if ($maximumSupported === null) return ['status' => 'source-changed'];
+                if ($maximumSupported === null) {
+                    return ['status' => 'source-changed'];
+                }
                 $maximumByAcceptedSource[$sourceKey] = $maximumSupported;
                 $certifiedByAcceptedSource[$sourceKey] = $this->claims->sumQuantities([
                     $certifiedByAcceptedSource[$sourceKey] ?? '0.000000000',
@@ -200,7 +212,9 @@ final readonly class CertifyIpcQuantity
                 ];
                 $lineTotal = $this->claims->sumQuantities([$lineTotal, $position['certified_quantity']]);
             }
-            if ($lineTotal !== $input['qs_quantity']) return ['status' => 'line-allocation-total-mismatch'];
+            if ($lineTotal !== $input['qs_quantity']) {
+                return ['status' => 'line-allocation-total-mismatch'];
+            }
 
             $at = now();
             $decisionId = (string) Str::uuid();
@@ -318,7 +332,6 @@ final readonly class CertifyIpcQuantity
     }
 
     /** @param list<object> $rows
-     * @param mixed $receiptLines
      */
     private function qsLinesMatchReceipt(array $rows, mixed $receiptLines, object $decision, string $actorId): bool
     {
@@ -334,16 +347,22 @@ final readonly class CertifyIpcQuantity
         }
         foreach ($rows as $row) {
             $line = $byLine[$row->claim_line_id] ?? null;
-            if (! is_array($line)) return false;
+            if (! is_array($line)) {
+                return false;
+            }
             try {
                 $evidenceRefs = json_decode($row->evidence_refs, true, 512, JSON_THROW_ON_ERROR);
             } catch (JsonException) {
                 return false;
             }
-            if (! is_array($evidenceRefs) || ! array_is_list($evidenceRefs)) return false;
+            if (! is_array($evidenceRefs) || ! array_is_list($evidenceRefs)) {
+                return false;
+            }
             $evidenceIds = [];
             foreach ($evidenceRefs as $ref) {
-                if (! is_array($ref) || ! is_string($ref['fileVersionId'] ?? null)) return false;
+                if (! is_array($ref) || ! is_string($ref['fileVersionId'] ?? null)) {
+                    return false;
+                }
                 $evidenceIds[] = $ref['fileVersionId'];
             }
             if ($row->decision_id !== $decision->id || $row->claim_id !== $decision->claim_id
@@ -353,28 +372,35 @@ final readonly class CertifyIpcQuantity
                 || ($line['certifiedQuantity'] ?? null) !== (string) $row->certified_quantity
                 || ($line['measuredQuantity'] ?? null) !== ($row->measured_quantity === null ? null : (string) $row->measured_quantity)
                 || ($line['reductionReason'] ?? null) !== $row->reduction_reason
-                || ($line['evidenceFileVersionIds'] ?? null) !== $evidenceIds) return false;
+                || ($line['evidenceFileVersionIds'] ?? null) !== $evidenceIds) {
+                return false;
+            }
         }
 
         return true;
     }
 
     /**
-     * @param list<string> $ids
+     * @param  list<string>  $ids
      * @return list<array<string,mixed>>|null
      */
     private function qsEvidenceRefs(array $ids, string $actorId, string $companyId, string $projectId, string $contractId, string $lineId, int $businessVersion): ?array
     {
-        if (count($ids) > 20 || count(array_unique($ids)) !== count($ids)) return null;
+        if (count($ids) > 20 || count(array_unique($ids)) !== count($ids)) {
+            return null;
+        }
         $refs = [];
         foreach ($ids as $id) {
             $metadata = $this->fileVersions->findByFileVersionId($id, new ScopedFileVersionLookup(
                 projectId: $projectId, uploaderActorId: $actorId, uploaderCompanyId: $companyId, scopeCompanyId: $companyId,
                 owningRecordType: 'ipc-claim-line', owningRecordId: $lineId, businessVersion: $businessVersion, scopeContractId: $contractId,
             ));
-            if ($metadata === null || $metadata->evidenceKind !== 'ipc-qs-decision') return null;
+            if ($metadata === null || $metadata->evidenceKind !== 'ipc-qs-decision') {
+                return null;
+            }
             $refs[] = $metadata->evidenceRef;
         }
+
         return $refs;
     }
 

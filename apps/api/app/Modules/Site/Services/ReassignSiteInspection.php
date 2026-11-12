@@ -22,6 +22,7 @@ use RuntimeException;
 final readonly class ReassignSiteInspection
 {
     private const ACTOR_ROLES = ['execution-resident-engineer'];
+
     private const TARGET_ROLES = ['execution-site-engineer'];
 
     public function __construct(
@@ -248,7 +249,7 @@ final readonly class ReassignSiteInspection
     }
 
     /**
-     * @param array<string, mixed> $right
+     * @param  array<string, mixed>  $right
      */
     private function sameEvidence(mixed $left, array $right): bool
     {
@@ -266,7 +267,7 @@ final readonly class ReassignSiteInspection
     }
 
     /**
-     * @param array<string, mixed> $value /
+     * @param  array<string, mixed>  $value  /
      * @return array<string, mixed>
      */
     private function sortKeys(array $value): array

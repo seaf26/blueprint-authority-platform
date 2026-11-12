@@ -9,9 +9,9 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Projects\Repositories\Contracts\ProjectDocumentRepository;
+use App\Modules\Tender\Contracts\IssuedTenderDocumentsReader;
 use App\Modules\Tender\Repositories\Contracts\IssuedTenderDocumentsRepository;
 use App\Modules\Tender\Repositories\Contracts\TenderAddendumRepository;
-use App\Modules\Tender\Contracts\IssuedTenderDocumentsReader;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -219,9 +219,9 @@ final readonly class TenderAddendumService
     }
 
     /** @param array<string,mixed> $prior
-     *  @param array<string,mixed> $package
-     *  @param array<string,mixed> $input
-     *  @param list<string> $roles
+     * @param  array<string,mixed>  $package
+     * @param  array<string,mixed>  $input
+     * @param  list<string>  $roles
      */
     private function publicationReplayIsIntact(array $prior, array $package, string $companyId, string $actorId, string $tenderId, array $input, array $roles): bool
     {
@@ -241,33 +241,47 @@ final readonly class TenderAddendumService
                 ->where('clarification_id', $prior['source_clarification_id'])
                 ->where('response_version', $prior['source_response_version'])
                 ->first();
-            if ($sourceResponse === null) return false;
+            if ($sourceResponse === null) {
+                return false;
+            }
 
             if ($supersedesNumber === null) {
-                if ($prior['supersedes_addendum_id'] !== null) return false;
+                if ($prior['supersedes_addendum_id'] !== null) {
+                    return false;
+                }
             } else {
                 $superseded = $this->addenda->addendumForNumberForUpdate($tenderId, $supersedesNumber);
-                if ($superseded === null || $prior['supersedes_addendum_id'] !== $superseded['id']) return false;
+                if ($superseded === null || $prior['supersedes_addendum_id'] !== $superseded['id']) {
+                    return false;
+                }
             }
 
             $filePins = $this->addenda->addendumFileVersions($prior['id']);
             $fileIds = array_column($filePins, 'file_version_id');
             $requestedFileIds = $input['affected_file_version_ids'];
             if (count(array_filter($fileIds, 'is_string')) !== count($fileIds)
-                || count(array_filter($requestedFileIds, 'is_string')) !== count($requestedFileIds)) return false;
+                || count(array_filter($requestedFileIds, 'is_string')) !== count($requestedFileIds)) {
+                return false;
+            }
             sort($fileIds, SORT_STRING);
             sort($requestedFileIds, SORT_STRING);
-            if ($fileIds === [] || count($fileIds) !== count(array_unique($fileIds)) || $fileIds !== $requestedFileIds) return false;
+            if ($fileIds === [] || count($fileIds) !== count(array_unique($fileIds)) || $fileIds !== $requestedFileIds) {
+                return false;
+            }
 
             $recipientRows = DB::table('tender_addendum_recipients')->where('addendum_id', $prior['id'])
                 ->orderBy('company_id')->get();
             foreach ($recipientRows as $recipient) {
                 if ($recipient->tender_package_id !== $tenderId || $recipient->project_id !== $package['project_id']
                     || ! is_string($recipient->company_id) || ! is_numeric($recipient->package_business_version)
-                    || (int) $recipient->package_business_version !== $input['business_version']) return false;
+                    || (int) $recipient->package_business_version !== $input['business_version']) {
+                    return false;
+                }
             }
             $audienceCompanyIds = $recipientRows->pluck('company_id')->all();
-            if (count($audienceCompanyIds) !== count(array_unique($audienceCompanyIds))) return false;
+            if (count($audienceCompanyIds) !== count(array_unique($audienceCompanyIds))) {
+                return false;
+            }
 
             $recordRef = ['record_type' => 'tender.addendum', 'record_id' => $prior['id'], 'business_version' => 1];
             $sourceResponseRef = ['recordType' => 'tender.clarification-response', 'recordId' => $prior['source_response_id'], 'businessVersion' => (int) $prior['source_response_version']];
@@ -277,13 +291,17 @@ final readonly class TenderAddendumService
                 ->where('actor_customer_account_id', $actorId)->get();
             $matchingAudits = $audits->filter(function (object $audit) use ($prior, $recordRef, $sourceResponseRef, $supersedesNumber, $fileIds, $audienceCompanyIds): bool {
                 $metadata = json_decode((string) $audit->metadata, true, flags: JSON_THROW_ON_ERROR);
-                if (! is_array($metadata)) return false;
+                if (! is_array($metadata)) {
+                    return false;
+                }
                 $metadataFileIds = $metadata['changed_file_version_ids'] ?? null;
                 $metadataAudience = $metadata['audience_company_ids'] ?? null;
                 if (! is_array($metadataFileIds) || ! array_is_list($metadataFileIds)
                     || ! is_array($metadataAudience) || ! array_is_list($metadataAudience)
                     || count(array_filter($metadataFileIds, 'is_string')) !== count($metadataFileIds)
-                    || count(array_filter($metadataAudience, 'is_string')) !== count($metadataAudience)) return false;
+                    || count(array_filter($metadataAudience, 'is_string')) !== count($metadataAudience)) {
+                    return false;
+                }
                 sort($metadataFileIds, SORT_STRING);
                 sort($metadataAudience, SORT_STRING);
 
@@ -297,21 +315,29 @@ final readonly class TenderAddendumService
                     && $audit->company_id === $companyId && $audit->actor_customer_account_id === $actorId
                     && $this->sameTimestampAtDatabasePrecision($audit->occurred_at, $prior['issued_at']);
             });
-            if ($matchingAudits->count() !== 1) return false;
+            if ($matchingAudits->count() !== 1) {
+                return false;
+            }
 
             $events = DB::table('outbox_messages')
                 ->where('aggregate_type', 'tender.addendum')->where('aggregate_id', $prior['id'])->get();
-            if ($events->count() !== 1) return false;
+            if ($events->count() !== 1) {
+                return false;
+            }
             $eventRow = $events->first();
             $event = json_decode((string) $eventRow->payload, true, flags: JSON_THROW_ON_ERROR);
             if (! is_array($event) || ! is_array($event['payload'] ?? null)
-                || ! is_array($event['payload']['result'] ?? null)) return false;
+                || ! is_array($event['payload']['result'] ?? null)) {
+                return false;
+            }
             $eventPayload = $event['payload'];
             $eventResult = $eventPayload['result'];
 
             $evidenceRefs = [];
             foreach ($filePins as $pin) {
-                if (! is_string($pin['file_version_id'] ?? null) || ! is_string($pin['source_ref'] ?? null)) return false;
+                if (! is_string($pin['file_version_id'] ?? null) || ! is_string($pin['source_ref'] ?? null)) {
+                    return false;
+                }
                 $sourceRef = json_decode((string) $pin['source_ref'], true, flags: JSON_THROW_ON_ERROR);
                 if (! is_array($sourceRef) || ! is_string($sourceRef['recordType'] ?? null)
                     || ! is_string($sourceRef['recordId'] ?? null) || ! is_int($sourceRef['businessVersion'] ?? null)) {
@@ -325,7 +351,9 @@ final readonly class TenderAddendumService
             }
             usort($evidenceRefs, static fn (array $left, array $right): int => strcmp($left['fileVersionId'], $right['fileVersionId']));
             $eventEvidenceRefs = $eventPayload['evidenceRefs'] ?? null;
-            if (! is_array($eventEvidenceRefs) || ! array_is_list($eventEvidenceRefs)) return false;
+            if (! is_array($eventEvidenceRefs) || ! array_is_list($eventEvidenceRefs)) {
+                return false;
+            }
             foreach ($eventEvidenceRefs as $evidenceRef) {
                 if (! is_array($evidenceRef) || ! is_string($evidenceRef['fileVersionId'] ?? null)
                     || ! is_array($evidenceRef['sourceRef'] ?? null)
@@ -334,14 +362,19 @@ final readonly class TenderAddendumService
                     || ! is_int($evidenceRef['sourceRef']['businessVersion'] ?? null)
                     || ! is_array($evidenceRef['scope'] ?? null)
                     || ! is_string($evidenceRef['scope']['projectId'] ?? null)
-                    || ! is_string($evidenceRef['scope']['tenderId'] ?? null)) return false;
+                    || ! is_string($evidenceRef['scope']['tenderId'] ?? null)) {
+                    return false;
+                }
             }
             usort($eventEvidenceRefs, static fn (array $left, array $right): int => strcmp((string) ($left['fileVersionId'] ?? ''), (string) ($right['fileVersionId'] ?? '')));
 
             $changedFileIds = $eventResult['changed_file_version_ids'] ?? null;
             if (! is_array($changedFileIds) || ! array_is_list($changedFileIds)
-                || count(array_filter($changedFileIds, 'is_string')) !== count($changedFileIds)) return false;
+                || count(array_filter($changedFileIds, 'is_string')) !== count($changedFileIds)) {
+                return false;
+            }
             sort($changedFileIds, SORT_STRING);
+
             return $eventRow->event_type === 'workflow.transition.committed'
                 && $eventRow->scope_company_id === $companyId
                 && $eventRow->scope_project_id === $package['project_id']
@@ -381,10 +414,10 @@ final readonly class TenderAddendumService
     }
 
     /** @param array<string,mixed> $prior
-     *  @param array<string,mixed> $package
-     *  @param array<string,mixed> $addendum
-     *  @param array<string,mixed> $input
-     *  @param list<string> $roles
+     * @param  array<string,mixed>  $package
+     * @param  array<string,mixed>  $addendum
+     * @param  array<string,mixed>  $input
+     * @param  list<string>  $roles
      */
     private function acknowledgementReplayIsIntact(array $prior, array $package, array $addendum, string $companyId, string $actorId, string $tenderId, int $number, array $input, array $roles): bool
     {
@@ -407,6 +440,7 @@ final readonly class TenderAddendumService
                 ->get();
             $matchingAudits = $audits->filter(function (object $audit) use ($prior, $tenderId, $package, $companyId, $actorId, $number, $input): bool {
                 $metadata = json_decode((string) $audit->metadata, true, flags: JSON_THROW_ON_ERROR);
+
                 return is_array($metadata)
                     && $this->canonicalizeJson($metadata['acknowledgement_ref'] ?? null) === $this->canonicalizeJson([
                         'record_type' => 'tender.addendum-ack', 'record_id' => $prior['id'], 'business_version' => 1,
@@ -419,7 +453,9 @@ final readonly class TenderAddendumService
                     && $audit->company_id === $companyId && $audit->actor_customer_account_id === $actorId
                     && $this->sameTimestampAtDatabasePrecision($audit->occurred_at, $prior['acknowledged_at']);
             });
-            if ($matchingAudits->count() !== 1) return false;
+            if ($matchingAudits->count() !== 1) {
+                return false;
+            }
 
             $events = DB::table('outbox_messages')
                 ->where('event_type', 'workflow.transition.committed')
@@ -428,11 +464,14 @@ final readonly class TenderAddendumService
                 ->where('scope_company_id', $companyId)
                 ->where('scope_project_id', $package['project_id'])
                 ->get();
-            if ($events->count() !== 1) return false;
+            if ($events->count() !== 1) {
+                return false;
+            }
 
             $eventRow = $events->first();
             $event = json_decode((string) $eventRow->payload, true, flags: JSON_THROW_ON_ERROR);
             $expectedRecord = ['record_type' => 'tender.addendum-ack', 'record_id' => $prior['id'], 'business_version' => 1];
+
             return is_array($event)
                 && is_array($event['attribution'] ?? null)
                 && is_array($event['producer'] ?? null)

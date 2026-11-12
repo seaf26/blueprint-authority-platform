@@ -19,7 +19,9 @@ use JsonException;
 final readonly class VariationOrderLifecycle
 {
     private const PROPOSER_ROLES = ['contractor-site-manager', 'execution-resident-engineer'];
+
     private const RE_ROLES = ['execution-resident-engineer'];
+
     private const OWNER_ROLES = ['owner-ceo'];
 
     public function __construct(
@@ -33,21 +35,33 @@ final readonly class VariationOrderLifecycle
     public function raise(User $user, array $input): array
     {
         $account = $this->authority->customerAccountFor($user);
-        if ($account === null) return ['status' => 'denied'];
+        if ($account === null) {
+            return ['status' => 'denied'];
+        }
 
         return DB::transaction(function () use ($user, $account, $input): array {
             $current = $this->currentAccount($user, $account->id, $account->company_id);
-            if ($current === null) return ['status' => 'denied'];
+            if ($current === null) {
+                return ['status' => 'denied'];
+            }
             $contract = $this->currentContract($input['contract_id']);
-            if ($contract === null) return ['status' => 'source-changed'];
+            if ($contract === null) {
+                return ['status' => 'source-changed'];
+            }
             $role = $this->proposerRole($current->id, $current->company_id, $contract);
-            if ($role === null) return ['status' => 'denied'];
+            if ($role === null) {
+                return ['status' => 'denied'];
+            }
 
             $fingerprint = $this->fingerprint($current->id, 'raise', $input);
             $replay = $this->replay($input['command_id'], $current->id, $fingerprint);
-            if ($replay !== null) return $replay;
+            if ($replay !== null) {
+                return $replay;
+            }
 
-            if ($contract->businessVersion !== $input['contract_business_version']) return ['status' => 'source-changed'];
+            if ($contract->businessVersion !== $input['contract_business_version']) {
+                return ['status' => 'source-changed'];
+            }
             $workItem = $this->contracts->workItemForSiteForUpdate($contract->id, $input['work_item_id'], $contract->businessVersion);
             if ($workItem === null || $workItem->contractId !== $contract->id || $workItem->projectId !== $contract->projectId
                 || $workItem->contractBusinessVersion !== $contract->businessVersion || $workItem->sourceFileVersionId !== $contract->termsFileVersionId) {
@@ -75,35 +89,55 @@ final readonly class VariationOrderLifecycle
     public function revise(User $user, array $input): array
     {
         $account = $this->authority->customerAccountFor($user);
-        if ($account === null) return ['status' => 'denied'];
+        if ($account === null) {
+            return ['status' => 'denied'];
+        }
 
         return DB::transaction(function () use ($user, $account, $input): array {
             $current = $this->currentAccount($user, $account->id, $account->company_id);
-            if ($current === null) return ['status' => 'denied'];
+            if ($current === null) {
+                return ['status' => 'denied'];
+            }
             $variation = $this->variations->variationOrderForUpdate($input['variation_order_id']);
-            if ($variation === null || $variation->contract_id !== $input['contract_id']) return ['status' => 'not-found'];
+            if ($variation === null || $variation->contract_id !== $input['contract_id']) {
+                return ['status' => 'not-found'];
+            }
             $contract = $this->currentContract($variation->contract_id);
-            if ($contract === null) return ['status' => 'source-changed'];
+            if ($contract === null) {
+                return ['status' => 'source-changed'];
+            }
             $role = $this->proposerRole($current->id, $current->company_id, $contract);
             if ($role === null || $current->id !== $variation->created_by_customer_account_id
-                || $current->company_id !== $variation->created_by_company_id) return ['status' => 'denied'];
+                || $current->company_id !== $variation->created_by_company_id) {
+                return ['status' => 'denied'];
+            }
 
             // A committed retry must replay before first-execution version checks. Keep
             // current identity, grant, contract scope, and proposer checks above so a
             // revoked actor cannot use an old command receipt to recover its result.
             $fingerprint = $this->fingerprint($current->id, 'revise', $input);
             $replay = $this->replay($input['command_id'], $current->id, $fingerprint);
-            if ($replay !== null) return $replay;
+            if ($replay !== null) {
+                return $replay;
+            }
 
             if (! $this->variationMatchesContract($variation, $contract)
                 || $input['contract_business_version'] !== $contract->businessVersion
-                || (int) $variation->current_business_version !== $input['expected_business_version']) return ['status' => 'source-changed'];
+                || (int) $variation->current_business_version !== $input['expected_business_version']) {
+                return ['status' => 'source-changed'];
+            }
             $oldVersion = $this->variations->versionForUpdate($variation->id, (int) $variation->current_business_version);
-            if ($oldVersion === null) return ['status' => 'source-changed'];
+            if ($oldVersion === null) {
+                return ['status' => 'source-changed'];
+            }
             $workItem = $this->contracts->workItemForSiteForUpdate($contract->id, $oldVersion->contract_work_item_id, $contract->businessVersion);
-            if ($workItem === null || $workItem->sourceFileVersionId !== $contract->termsFileVersionId) return ['status' => 'source-changed'];
+            if ($workItem === null || $workItem->sourceFileVersionId !== $contract->termsFileVersionId) {
+                return ['status' => 'source-changed'];
+            }
             $decisions = $this->variations->decisionsForVersion($variation->id, (int) $variation->current_business_version);
-            if ($this->combinedApprovalRecorded($decisions)) return ['status' => 'work-start-check-unavailable'];
+            if ($this->combinedApprovalRecorded($decisions)) {
+                return ['status' => 'work-start-check-unavailable'];
+            }
 
             $nextVersion = (int) $variation->current_business_version + 1;
             $at = now();
@@ -121,29 +155,45 @@ final readonly class VariationOrderLifecycle
     public function decide(User $user, array $input, string $decisionRole): array
     {
         $account = $this->authority->customerAccountFor($user);
-        if ($account === null) return ['status' => 'denied'];
+        if ($account === null) {
+            return ['status' => 'denied'];
+        }
 
         return DB::transaction(function () use ($user, $account, $input, $decisionRole): array {
             $current = $this->currentAccount($user, $account->id, $account->company_id);
-            if ($current === null) return ['status' => 'denied'];
+            if ($current === null) {
+                return ['status' => 'denied'];
+            }
             $variation = $this->variations->variationOrderForUpdate($input['variation_order_id']);
-            if ($variation === null || $variation->contract_id !== $input['contract_id']) return ['status' => 'not-found'];
+            if ($variation === null || $variation->contract_id !== $input['contract_id']) {
+                return ['status' => 'not-found'];
+            }
             $contract = $this->currentContract($variation->contract_id);
-            if ($contract === null) return ['status' => 'source-changed'];
+            if ($contract === null) {
+                return ['status' => 'source-changed'];
+            }
             $role = $this->decisionActorRole($current->id, $current->company_id, $contract, $decisionRole);
-            if ($role === null) return ['status' => 'denied'];
+            if ($role === null) {
+                return ['status' => 'denied'];
+            }
 
             $action = $decisionRole === 're-scope' ? 'decide-re-scope' : 'decide-owner-value';
             $fingerprint = $this->fingerprint($current->id, $action, $input);
             $replay = $this->replay($input['command_id'], $current->id, $fingerprint);
-            if ($replay !== null) return $replay;
+            if ($replay !== null) {
+                return $replay;
+            }
 
             if (! $this->variationMatchesContract($variation, $contract)
                 || $input['contract_business_version'] !== $contract->businessVersion
-                || (int) $variation->current_business_version !== $input['expected_business_version']) return ['status' => 'source-changed'];
+                || (int) $variation->current_business_version !== $input['expected_business_version']) {
+                return ['status' => 'source-changed'];
+            }
             $version = $this->variations->versionForUpdate($variation->id, (int) $variation->current_business_version);
             if ($version === null || (int) $version->contract_business_version !== $contract->businessVersion
-                || $this->contracts->workItemForSiteForUpdate($contract->id, $version->contract_work_item_id, $contract->businessVersion) === null) return ['status' => 'source-changed'];
+                || $this->contracts->workItemForSiteForUpdate($contract->id, $version->contract_work_item_id, $contract->businessVersion) === null) {
+                return ['status' => 'source-changed'];
+            }
             if ($this->variations->decisionForVersionAndRoleForUpdate($variation->id, (int) $variation->current_business_version, $decisionRole) !== null) {
                 return ['status' => 'decision-already-recorded'];
             }
@@ -178,11 +228,16 @@ final readonly class VariationOrderLifecycle
     public function list(User $user, string $contractId): array
     {
         $account = $this->authority->customerAccountFor($user);
-        if ($account === null) return ['status' => 'denied'];
+        if ($account === null) {
+            return ['status' => 'denied'];
+        }
+
         return DB::transaction(function () use ($user, $account, $contractId): array {
             $current = $this->currentAccount($user, $account->id, $account->company_id);
             $contract = $this->contracts->contractForSiteForUpdate($contractId);
-            if ($current === null || $contract === null || ! $this->canRead($current->id, $current->company_id, $contract)) return ['status' => 'not-found'];
+            if ($current === null || $contract === null || ! $this->canRead($current->id, $current->company_id, $contract)) {
+                return ['status' => 'not-found'];
+            }
             if ($current->company_id !== $contract->ownerCompanyId && $current->company_id !== $contract->awardedCompanyId
                 && ! in_array($current->company_id, $this->contracts->activeExecutionAppointmentCompanyIdsForSite($contract->projectId, $contract->id, now()), true)) {
                 return ['status' => 'not-found'];
@@ -209,12 +264,14 @@ final readonly class VariationOrderLifecycle
     private function currentAccount(User $user, string $accountId, string $companyId): ?object
     {
         $current = $this->authority->customerAccountFor($user);
+
         return $current !== null && $current->id === $accountId && $current->company_id === $companyId ? $current : null;
     }
 
     private function currentContract(string $contractId): ?SiteContractSnapshot
     {
         $contract = $this->contracts->contractForSiteForUpdate($contractId);
+
         return $contract !== null && $contract->state === 'Active' && $contract->siteActivation === 'Available' ? $contract : null;
     }
 
@@ -227,10 +284,15 @@ final readonly class VariationOrderLifecycle
     private function proposerRole(string $accountId, string $companyId, SiteContractSnapshot $contract): ?string
     {
         if ($companyId === $contract->awardedCompanyId && $this->allows($accountId, 'payments.variation-order.propose', $contract,
-            AppointmentRequirement::None, ['contractor-site-manager'])) return 'contractor-site-manager';
+            AppointmentRequirement::None, ['contractor-site-manager'])) {
+            return 'contractor-site-manager';
+        }
         if (in_array($companyId, $this->contracts->activeExecutionAppointmentCompanyIdsForSite($contract->projectId, $contract->id, now()), true)
             && $this->allows($accountId, 'payments.variation-order.propose', $contract,
-                AppointmentRequirement::Execution, self::RE_ROLES)) return 'execution-resident-engineer';
+                AppointmentRequirement::Execution, self::RE_ROLES)) {
+            return 'execution-resident-engineer';
+        }
+
         return null;
     }
 
@@ -241,6 +303,7 @@ final readonly class VariationOrderLifecycle
                 && $this->allows($accountId, 'payments.variation-order.re-scope-approve', $contract,
                     AppointmentRequirement::Execution, self::RE_ROLES) ? 'execution-resident-engineer' : null;
         }
+
         return $companyId === $contract->ownerCompanyId && $this->allows($accountId, 'payments.variation-order.owner-value-approve', $contract,
             AppointmentRequirement::None, self::OWNER_ROLES) ? 'owner-ceo' : null;
     }
@@ -250,10 +313,15 @@ final readonly class VariationOrderLifecycle
         $scope = ScopedGrantScope::contract($contract->projectId, $contract->id);
         if ($companyId === $contract->ownerCompanyId && $this->access->allows(new ScopedAccessRequest(
             $accountId, 'contract.read', $scope, AppointmentRequirement::None, now(), ['owner-ceo', 'owner-project-manager', 'owner-finance', 'owner-auditor'], phase: 'Payment'
-        ))) return true;
+        ))) {
+            return true;
+        }
         if ($companyId === $contract->awardedCompanyId && $this->access->allows(new ScopedAccessRequest(
             $accountId, 'contract.read', $scope, AppointmentRequirement::None, now(), ['contractor-site-manager', 'contractor-site-engineer', 'contractor-director'], phase: 'Payment'
-        ))) return true;
+        ))) {
+            return true;
+        }
+
         return in_array($companyId, $this->contracts->activeExecutionAppointmentCompanyIdsForSite($contract->projectId, $contract->id, now()), true)
             && $this->access->allows(new ScopedAccessRequest(
                 $accountId, 'contract.read', $scope, AppointmentRequirement::Execution, ['execution-resident-engineer', 'execution-site-engineer', 'execution-quantity-surveyor']
@@ -312,13 +380,18 @@ final readonly class VariationOrderLifecycle
     private function replay(string $commandId, string $actorId, string $fingerprint): ?array
     {
         $prior = $this->variations->commandForUpdate($commandId);
-        if ($prior === null) return null;
-        if ($prior->actor_customer_account_id !== $actorId || ! hash_equals($prior->command_fingerprint, $fingerprint)) return ['status' => 'retry-conflict'];
+        if ($prior === null) {
+            return null;
+        }
+        if ($prior->actor_customer_account_id !== $actorId || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+            return ['status' => 'retry-conflict'];
+        }
         try {
             $result = json_decode($prior->result, true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             return ['status' => 'retry-conflict'];
         }
+
         return is_array($result) && ($result['outcome'] ?? null) === 'committed'
             ? ['status' => 'replayed', 'result' => array_merge($result, ['outcome' => 'historical-result'])]
             : ['status' => 'retry-conflict'];
@@ -329,6 +402,7 @@ final readonly class VariationOrderLifecycle
     {
         unset($input['command_id']);
         ksort($input);
+
         return hash('sha256', json_encode(['actorId' => $actorId, 'action' => $action, 'input' => $input], JSON_THROW_ON_ERROR));
     }
 
@@ -336,12 +410,19 @@ final readonly class VariationOrderLifecycle
     private function decisionState(array $decisions): string
     {
         $outcomes = array_column(array_map(static fn (object $decision): array => ['role' => $decision->decision_role, 'decision' => $decision->decision], $decisions), 'decision', 'role');
-        if (in_array('rejected', $outcomes, true)) return 'rejected';
+        if (in_array('rejected', $outcomes, true)) {
+            return 'rejected';
+        }
         if (($outcomes['re-scope'] ?? null) === 'approved' && ($outcomes['owner-value'] ?? null) === 'approved') {
             return 'approvals-recorded-work-start-unverified';
         }
-        if (($outcomes['re-scope'] ?? null) === 'approved') return 're-scope-approved';
-        if (($outcomes['owner-value'] ?? null) === 'approved') return 'owner-value-approved';
+        if (($outcomes['re-scope'] ?? null) === 'approved') {
+            return 're-scope-approved';
+        }
+        if (($outcomes['owner-value'] ?? null) === 'approved') {
+            return 'owner-value-approved';
+        }
+
         return 'proposed';
     }
 

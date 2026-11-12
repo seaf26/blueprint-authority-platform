@@ -36,10 +36,16 @@ final class DownloadIssuedPenaltyRulesSourceController extends Controller
         $delivery = $result['delivery'];
         $filename = $this->safeFilename($delivery->filename);
         $headRequest = $request->isMethod('HEAD');
-        if ($headRequest && is_resource($delivery->stream)) fclose($delivery->stream);
+        if ($headRequest && is_resource($delivery->stream)) {
+            fclose($delivery->stream);
+        }
+
         return response()->streamDownload(function () use ($delivery, $deliveryService, $headRequest): void {
             if ($headRequest) {
-                if (is_resource($delivery->stream)) fclose($delivery->stream);
+                if (is_resource($delivery->stream)) {
+                    fclose($delivery->stream);
+                }
+
                 return;
             }
             try {
@@ -63,6 +69,7 @@ final class DownloadIssuedPenaltyRulesSourceController extends Controller
     {
         $basename = basename(str_replace('\\', '/', $filename));
         $safe = trim(preg_replace('/[\x00-\x1F\x7F";]/u', '_', $basename) ?? 'penalty-rules');
+
         return $safe === '' ? 'penalty-rules' : mb_substr($safe, 0, 180);
     }
 

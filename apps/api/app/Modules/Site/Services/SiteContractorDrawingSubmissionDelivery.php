@@ -6,7 +6,7 @@ namespace App\Modules\Site\Services;
 final readonly class SiteContractorDrawingSubmissionDelivery
 {
     /** @param resource $stream
-     * @param array<string,mixed> $auditContext
+     * @param  array<string,mixed>  $auditContext
      */
     public function __construct(
         public string $deliveryId,

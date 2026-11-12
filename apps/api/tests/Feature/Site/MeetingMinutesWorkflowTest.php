@@ -5,13 +5,16 @@ namespace Tests\Feature\Site;
 use App\Models\User;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
 use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
+use App\Modules\Foundation\Events\WorkflowOutboxMessagePublished;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
-use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Site\Services\CompleteSiteMeetingAction;
+use App\Modules\Site\Services\ListSiteNotifications;
+use App\Modules\Site\Services\MaterializeInAppNotification;
 use App\Modules\Site\Services\RecordSiteNotification;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -21,6 +24,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Passport;
 use Symfony\Component\HttpFoundation\Response;
@@ -214,7 +218,7 @@ final class MeetingMinutesWorkflowTest extends TestCase
             ->with((int) $this->engineer->getAuthIdentifier())
             ->andReturn(self::RE_ACCOUNT, null, self::RE_ACCOUNT, null, self::RE_ACCOUNT, null);
 
-        $notifications = app(\App\Modules\Site\Services\ListSiteNotifications::class);
+        $notifications = app(ListSiteNotifications::class);
         $preferenceResult = $notifications->updatePreferences($this->engineer, self::CONTRACT, ['approved']);
         $readOneResult = $notifications->markRead($this->engineer, self::CONTRACT, '81000000-0000-0000-0000-000000000099');
         $readAllResult = $notifications->markAllRead($this->engineer, self::CONTRACT);
@@ -344,7 +348,7 @@ final class MeetingMinutesWorkflowTest extends TestCase
     public function test_assigned_action_owner_completes_once_with_owned_exact_evidence_and_server_time(): void
     {
         [$minutesId, $actionId] = $this->issueMinutes();
-        $notifications = app(\App\Modules\Site\Services\ListSiteNotifications::class);
+        $notifications = app(ListSiteNotifications::class);
         $assignedInbox = $notifications->list($this->contractorUser, self::CONTRACT);
         self::assertSame('ready', $assignedInbox['status']);
         self::assertCount(1, array_filter($assignedInbox['items'], static fn (array $item): bool => $item['category'] === 'assigned'));
@@ -464,8 +468,8 @@ final class MeetingMinutesWorkflowTest extends TestCase
 
         $misdirectedIntent = $intentPayload;
         $misdirectedIntent['in_app_notification']['recipient_account_id'] = self::CONTRACTOR_ACCOUNT;
-        $misdirectedEventId = (string) \Illuminate\Support\Str::uuid();
-        app(\App\Modules\Site\Services\MaterializeInAppNotification::class)->consume(new \App\Modules\Foundation\Events\WorkflowOutboxMessagePublished(
+        $misdirectedEventId = (string) Str::uuid();
+        app(MaterializeInAppNotification::class)->consume(new WorkflowOutboxMessagePublished(
             $misdirectedEventId,
             (string) $notificationIntent->event_type,
             (int) $notificationIntent->schema_version,
@@ -486,7 +490,7 @@ final class MeetingMinutesWorkflowTest extends TestCase
         self::assertSame(0, DB::table('site_notifications')->where('recipient_customer_account_id', self::CONTRACTOR_ACCOUNT)
             ->where('source_record_id', $actionId)->where('system_notice_code', 'meeting-action-completed')->count());
 
-        app(\App\Modules\Site\Services\MaterializeInAppNotification::class)->consume(new \App\Modules\Foundation\Events\WorkflowOutboxMessagePublished(
+        app(MaterializeInAppNotification::class)->consume(new WorkflowOutboxMessagePublished(
             (string) $notificationIntent->event_id,
             (string) $notificationIntent->event_type,
             (int) $notificationIntent->schema_version,
@@ -495,7 +499,7 @@ final class MeetingMinutesWorkflowTest extends TestCase
             $notificationIntent->scope_company_id,
             $notificationIntent->scope_project_id,
             $intentPayload,
-            \Illuminate\Support\Carbon::parse($notificationIntent->occurred_at)->toISOString(),
+            Carbon::parse($notificationIntent->occurred_at)->toISOString(),
             0,
         ));
         self::assertDatabaseHas('in_app_notification_delivery_attempts', [

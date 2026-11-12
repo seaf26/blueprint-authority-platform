@@ -6,7 +6,13 @@ final readonly class CountersignContractCompletionCertificate implements Contrac
 {
     public function __construct(public string $certificateId, public int $certificateVersion) {}
 
-    public function action(): string { return 'countersign'; }
+    public function action(): string
+    {
+        return 'countersign';
+    }
 
-    public function facts(): array { return ['certificate_id' => $this->certificateId, 'certificate_version' => $this->certificateVersion]; }
+    public function facts(): array
+    {
+        return ['certificate_id' => $this->certificateId, 'certificate_version' => $this->certificateVersion];
+    }
 }

@@ -80,7 +80,9 @@ final readonly class DownloadSiteContractorDrawingEvidence
 
         $metadata = $this->privateFiles->findOriginal($fileVersionId, $contract->projectId);
         $stream = $metadata === null ? false : $this->objects->open($metadata['object_version_id'], $metadata['checksum_sha256']);
-        if (! is_resource($stream)) return ['status' => 'unavailable'];
+        if (! is_resource($stream)) {
+            return ['status' => 'unavailable'];
+        }
 
         $deliveryId = (string) Str::uuid();
         $context = [

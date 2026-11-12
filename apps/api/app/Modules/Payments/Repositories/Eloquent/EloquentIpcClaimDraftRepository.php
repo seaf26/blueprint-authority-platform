@@ -38,6 +38,7 @@ final readonly class EloquentIpcClaimDraftRepository implements IpcClaimDraftRep
     public function draftVersionLines(string $draftId, int $businessVersion): ?string
     {
         $lines = DB::table('payment_ipc_claim_draft_versions')->where('draft_id', $draftId)->where('business_version', $businessVersion)->value('lines');
+
         return is_string($lines) ? $lines : null;
     }
 

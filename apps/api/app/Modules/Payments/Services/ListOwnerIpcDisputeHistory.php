@@ -26,11 +26,15 @@ final readonly class ListOwnerIpcDisputeHistory
     {
         $account = $this->authority->customerAccountFor($user);
         $contract = $this->contracts->contractForSite($contractId);
-        if ($account === null || $contract === null || $account->company_id !== $contract->ownerCompanyId || ! $this->contractIsAvailable($contract)) return ['status' => 'not-found'];
+        if ($account === null || $contract === null || $account->company_id !== $contract->ownerCompanyId || ! $this->contractIsAvailable($contract)) {
+            return ['status' => 'not-found'];
+        }
         if (! $this->access->allows(new ScopedAccessRequest(
             $account->id, 'ipc.owner-approve', ScopedGrantScope::contract($contract->projectId, $contract->id),
             AppointmentRequirement::None, now(), self::ROLES, phase: 'Payment', recordState: 're-certified',
-        ))) return ['status' => 'denied'];
+        ))) {
+            return ['status' => 'denied'];
+        }
 
         $items = array_map(static fn (object $row): array => [
             'disputeId' => $row->dispute_id,
@@ -46,6 +50,7 @@ final readonly class ListOwnerIpcDisputeHistory
                 'respondedAt' => $row->responded_at,
             ],
         ], $this->claims->ownerDisputesForContract($contract->id, $contract->projectId, $contract->businessVersion, $contract->ownerCompanyId));
+
         return ['status' => 'ok', 'items' => $items];
     }
 

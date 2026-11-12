@@ -156,7 +156,6 @@ final readonly class RecordConsultantSlaPenaltyCandidateSource implements Workfl
         ];
     }
 
-    /** @param mixed $reference */
     private function hasExactReference(mixed $reference, string $type): bool
     {
         if (! is_array($reference)) {

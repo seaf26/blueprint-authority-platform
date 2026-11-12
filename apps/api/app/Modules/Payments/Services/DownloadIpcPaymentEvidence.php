@@ -8,6 +8,7 @@ use App\Modules\Contracts\Repositories\Contracts\SiteContractSourceReader;
 use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\ControlledEvidence\Services\FileVersionMetadata;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
+use App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
@@ -33,7 +34,9 @@ final readonly class DownloadIpcPaymentEvidence
     /** @return array{status:string,delivery?:IpcPaymentEvidenceDelivery} */
     public function execute(User $user, string $contractId, string $claimId, string $kind, string $fileVersionId): array
     {
-        if (! in_array($kind, ['approved-payable', 'payment-transfer'], true)) return ['status' => 'inaccessible'];
+        if (! in_array($kind, ['approved-payable', 'payment-transfer'], true)) {
+            return ['status' => 'inaccessible'];
+        }
         $actor = $this->authority->customerAccountFor($user);
         $contract = $this->contracts->contractForSite($contractId);
         $claim = $this->claims->claimForUpdate($claimId);
@@ -41,10 +44,14 @@ final readonly class DownloadIpcPaymentEvidence
             || ($claim->id ?? null) !== $claimId
             || $claim->contract_id !== $contractId || $claim->project_id !== $contract->projectId
             || (int) $claim->contract_business_version !== $contract->businessVersion || $claim->state !== 'submitted'
-            ) return ['status' => 'inaccessible'];
+        ) {
+            return ['status' => 'inaccessible'];
+        }
 
         $businessVersion = (int) $claim->business_version;
-        if ($businessVersion < 1) return ['status' => 'inaccessible'];
+        if ($businessVersion < 1) {
+            return ['status' => 'inaccessible'];
+        }
         $metadata = $this->versions->findOriginalVersionForOwnerScope(
             $fileVersionId, $contract->projectId, $contractId, 'ipc-version', $claimId, $businessVersion,
         );
@@ -60,14 +67,24 @@ final readonly class DownloadIpcPaymentEvidence
             || $metadata->uploaderCompanyId !== $contract->ownerCompanyId
             || ($metadata->evidenceRef['owningBusinessVersion']['recordType'] ?? null) !== 'ipc-version'
             || ($metadata->evidenceRef['owningBusinessVersion']['recordId'] ?? null) !== $claimId
-            || ($metadata->evidenceRef['owningBusinessVersion']['businessVersion'] ?? null) !== $businessVersion) return ['status' => 'inaccessible'];
+            || ($metadata->evidenceRef['owningBusinessVersion']['businessVersion'] ?? null) !== $businessVersion) {
+            return ['status' => 'inaccessible'];
+        }
         $isPinned = $this->isPinned($kind, $claimId, $businessVersion, $fileVersionId);
-        if (! $this->canRead($actor->id, $actor->company_id, $contract, $kind, $isPinned)) return ['status' => 'inaccessible'];
+        if (! $this->canRead($actor->id, $actor->company_id, $contract, $kind, $isPinned)) {
+            return ['status' => 'inaccessible'];
+        }
 
         $stream = $this->objects->open($metadata->evidenceRef['objectVersionId'], $metadata->evidenceRef['checksumSha256']);
-        if (! is_resource($stream)) return ['status' => 'unavailable'];
-        $expectedBytes = \App\Modules\ControlledEvidence\Services\PrivateEvidenceStreamCompletion::expectedBytes($stream);
-        if ($expectedBytes === null) { fclose($stream); return ['status' => 'unavailable']; }
+        if (! is_resource($stream)) {
+            return ['status' => 'unavailable'];
+        }
+        $expectedBytes = PrivateEvidenceStreamCompletion::expectedBytes($stream);
+        if ($expectedBytes === null) {
+            fclose($stream);
+
+            return ['status' => 'unavailable'];
+        }
 
         $delivery = new IpcPaymentEvidenceDelivery(
             (string) Str::uuid(), $fileVersionId, $metadata->filename, $metadata->mediaType, $stream, $expectedBytes,
@@ -75,6 +92,7 @@ final readonly class DownloadIpcPaymentEvidence
             $actor->id, $actor->company_id, $user->id,
         );
         $this->audit($delivery, 'payments.ipc-payment-evidence.download.started');
+
         return ['status' => 'ready', 'delivery' => $delivery];
     }
 
@@ -87,13 +105,17 @@ final readonly class DownloadIpcPaymentEvidence
     {
         if ($kind === 'approved-payable') {
             $payable = $this->ledger->approvedPayableForClaimForUpdate($claimId);
+
             return $payable !== null && (int) $payable->claim_business_version === $businessVersion
                 && $payable->evidence_file_version_id === $fileVersionId;
         }
         foreach ($this->ledger->installmentsForClaim($claimId, $businessVersion) as $installment) {
             $ids = json_decode((string) $installment->evidence_file_version_ids, true);
-            if (is_array($ids) && in_array($fileVersionId, $ids, true)) return true;
+            if (is_array($ids) && in_array($fileVersionId, $ids, true)) {
+                return true;
+            }
         }
+
         return false;
     }
 
@@ -101,8 +123,12 @@ final readonly class DownloadIpcPaymentEvidence
     {
         $isOwner = $companyId === $contract->ownerCompanyId;
         $isAwardedContractor = $companyId === $contract->awardedCompanyId;
-        if (! $isOwner && ! $isAwardedContractor) return false;
-        if ($kind === 'approved-payable' && ! $isOwner) return false;
+        if (! $isOwner && ! $isAwardedContractor) {
+            return false;
+        }
+        if ($kind === 'approved-payable' && ! $isOwner) {
+            return false;
+        }
         $scope = ScopedGrantScope::contract($contract->projectId, $contract->id);
         $canReadContract = $this->access->allows(new ScopedAccessRequest(
             $accountId, 'contract.read', $scope, AppointmentRequirement::None, now(),
@@ -120,7 +146,9 @@ final readonly class DownloadIpcPaymentEvidence
         if ($isOwner && $this->access->allows(new ScopedAccessRequest(
             $accountId, 'payment.installment.verify', $scope, AppointmentRequirement::None, now(),
             ['owner-finance'], phase: 'Payment', recordState: 'OwnerApproved',
-        ))) return true;
+        ))) {
+            return true;
+        }
 
         return $isPinned && $canReadContract && ($isOwner || $isAwardedContractor);
     }
@@ -139,7 +167,9 @@ final readonly class DownloadIpcPaymentEvidence
             'ipcVersionId' => $delivery->claimId, 'businessVersion' => $delivery->businessVersion,
             'evidenceKind' => $delivery->evidenceKind, 'userId' => $delivery->userId,
         ];
-        if ($bytesSent !== null) $metadata['bytesSent'] = $bytesSent;
+        if ($bytesSent !== null) {
+            $metadata['bytesSent'] = $bytesSent;
+        }
         $at = now();
         $this->ledger->appendAudit([
             'id' => (string) Str::uuid(), 'action' => $action,

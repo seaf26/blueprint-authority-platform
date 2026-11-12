@@ -20,6 +20,7 @@ final class RecordIpcQuantityDisputeController extends Controller
             || Validator::make($input, ['claimId' => ['required', 'uuid'], 'claimLineId' => ['required', 'uuid'], 'expectedBusinessVersion' => ['required', 'integer', 'min:1'], 'evidenceFileVersionIds' => ['required', 'array', 'min:1', 'max:20'], 'evidenceFileVersionIds.*' => ['required', 'uuid', 'distinct']])->fails()) {
             return $this->error('VALIDATION_FAILED', 'The request body is invalid.', 400);
         }
+
         return $this->execute($request, $record, [
             'action' => 'submit', 'command_id' => $commandId, 'contract_id' => $contractId, 'claim_id' => $input['claimId'], 'claim_line_id' => $input['claimLineId'],
             'expected_business_version' => (int) $input['expectedBusinessVersion'], 'evidence_file_version_ids' => $input['evidenceFileVersionIds'],
@@ -34,6 +35,7 @@ final class RecordIpcQuantityDisputeController extends Controller
             || Validator::make($input, ['expectedBusinessVersion' => ['required', 'integer', 'min:1'], 'supportedQuantity' => ['required', 'string', 'regex:/^(?:0|[1-9][0-9]{0,20})\.[0-9]{9}$/'], 'rationale' => ['required', 'string', 'min:1', 'max:4000'], 'evidenceFileVersionIds' => ['required', 'array', 'min:1', 'max:20'], 'evidenceFileVersionIds.*' => ['required', 'uuid', 'distinct']])->fails()) {
             return $this->error('VALIDATION_FAILED', 'The request body is invalid.', 400);
         }
+
         return $this->execute($request, $record, ['action' => 're-review', 'command_id' => $commandId, 'contract_id' => $contractId, 'dispute_id' => $disputeId, 'expected_business_version' => (int) $input['expectedBusinessVersion'], 'supported_quantity' => $input['supportedQuantity'], 'rationale' => trim($input['rationale']), 'evidence_file_version_ids' => $input['evidenceFileVersionIds']]);
     }
 
@@ -44,6 +46,7 @@ final class RecordIpcQuantityDisputeController extends Controller
         if (! $this->keys($input, ['expectedBusinessVersion']) || ! is_string($commandId) || ! preg_match('/^[0-9a-f-]{36}$/i', $commandId) || Validator::make($input, ['expectedBusinessVersion' => ['required', 'integer', 'min:1']])->fails()) {
             return $this->error('VALIDATION_FAILED', 'The request body is invalid.', 400);
         }
+
         return $this->execute($request, $record, ['action' => 'escalate', 'command_id' => $commandId, 'contract_id' => $contractId, 'dispute_id' => $disputeId, 'expected_business_version' => (int) $input['expectedBusinessVersion']]);
     }
 
@@ -56,6 +59,7 @@ final class RecordIpcQuantityDisputeController extends Controller
             || Validator::make($input, ['expectedBusinessVersion' => ['required', 'integer', 'min:1'], 'supportedQuantity' => ['required', 'string', 'regex:/^(?:0|[1-9][0-9]{0,20})\\.[0-9]{9}$/'], 'rationale' => ['required', 'string', 'min:1', 'max:4000']])->fails()) {
             return $this->error('VALIDATION_FAILED', 'The request body is invalid.', 400);
         }
+
         return $this->execute($request, $record, ['action' => 'owner-resolve', 'command_id' => $commandId, 'contract_id' => $contractId, 'dispute_id' => $disputeId, 'expected_business_version' => (int) $input['expectedBusinessVersion'], 'supported_quantity' => $input['supportedQuantity'], 'rationale' => trim($input['rationale'])]);
     }
 
@@ -63,8 +67,11 @@ final class RecordIpcQuantityDisputeController extends Controller
     private function execute(Request $request, RecordIpcQuantityDispute $record, array $input): JsonResponse
     {
         $user = $request->user();
-        if (! $user instanceof User) return $this->error('FORBIDDEN', 'Current Contract-scoped payment dispute authority is required.', 403);
+        if (! $user instanceof User) {
+            return $this->error('FORBIDDEN', 'Current Contract-scoped payment dispute authority is required.', 403);
+        }
         $result = $record->execute($user, $input);
+
         return match ($result['status']) {
             'submitted', 'decided', 'escalated' => response()->json(['data' => $result['data']], 201)->header('Cache-Control', 'private, no-store'),
             'replayed' => response()->json(['data' => $result['data']], 200)->header('Cache-Control', 'private, no-store'),
@@ -79,14 +86,15 @@ final class RecordIpcQuantityDisputeController extends Controller
     }
 
     /**
-     * @param array<string,mixed> $input
-     * @param list<string> $expected
+     * @param  array<string,mixed>  $input
+     * @param  list<string>  $expected
      */
     private function keys(array $input, array $expected): bool
     {
         $keys = array_keys($input);
         sort($keys);
         sort($expected);
+
         return $keys === $expected;
     }
 

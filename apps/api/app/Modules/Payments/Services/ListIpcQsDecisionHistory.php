@@ -15,6 +15,7 @@ use App\Modules\Payments\Repositories\Contracts\IpcQsDecisionHistoryReader;
 final readonly class ListIpcQsDecisionHistory
 {
     public const PAGE_SIZE = 100;
+
     public const MAX_PAGE = 1_000_000;
 
     public function __construct(

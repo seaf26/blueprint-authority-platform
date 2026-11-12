@@ -2,19 +2,19 @@
 
 namespace App\Modules\Payments\Providers;
 
-use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimDraftRepository;
+use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcInstallmentLedgerRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcPaymentStatusHistoryReader;
-use App\Modules\Payments\Repositories\Contracts\IpcReCertificationHistoryReader;
 use App\Modules\Payments\Repositories\Contracts\IpcQsDecisionHistoryReader;
+use App\Modules\Payments\Repositories\Contracts\IpcReCertificationHistoryReader;
 use App\Modules\Payments\Repositories\Contracts\VariationOrderRepository;
-use App\Modules\Payments\Repositories\Eloquent\EloquentIpcClaimRepository;
 use App\Modules\Payments\Repositories\Eloquent\EloquentIpcClaimDraftRepository;
+use App\Modules\Payments\Repositories\Eloquent\EloquentIpcClaimRepository;
 use App\Modules\Payments\Repositories\Eloquent\EloquentIpcInstallmentLedgerRepository;
 use App\Modules\Payments\Repositories\Eloquent\EloquentIpcPaymentStatusHistoryReader;
-use App\Modules\Payments\Repositories\Eloquent\EloquentIpcReCertificationHistoryReader;
 use App\Modules\Payments\Repositories\Eloquent\EloquentIpcQsDecisionHistoryReader;
+use App\Modules\Payments\Repositories\Eloquent\EloquentIpcReCertificationHistoryReader;
 use App\Modules\Payments\Repositories\Eloquent\EloquentVariationOrderRepository;
 use Illuminate\Support\ServiceProvider;
 

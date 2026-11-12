@@ -21,6 +21,7 @@ final readonly class SiteInspectionQueue
 {
     /** @var list<string> */
     private const CLAIM_ROLES = ['execution-site-engineer'];
+
     /** @var list<string> */
     private const REASSIGNMENT_ROLES = ['execution-resident-engineer'];
 

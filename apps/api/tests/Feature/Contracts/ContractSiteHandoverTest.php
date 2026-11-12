@@ -8,9 +8,10 @@ use App\Modules\ControlledEvidence\Services\UploadScopedEvidenceFileVersion;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
-use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\Projects\Models\Project;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -1068,6 +1069,7 @@ final class ContractSiteHandoverTest extends TestCase
 
         self::assertSame('created', $outcome->status);
         self::assertNotNull($outcome->record);
+
         return $outcome->record['file_version_id'];
     }
 
@@ -1200,7 +1202,7 @@ final class ContractSiteHandoverTest extends TestCase
         try {
             $mutation();
             self::fail('Append-only completion record accepted an UPDATE or DELETE.');
-        } catch (\Illuminate\Database\QueryException) {
+        } catch (QueryException) {
             self::assertTrue(true);
         }
     }

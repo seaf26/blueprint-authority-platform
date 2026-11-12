@@ -21,7 +21,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
 {
     public function test_awarded_contractor_can_preview_only_a_file_pinned_to_a_verified_installment(): void
     {
-        $user = new User();
+        $user = new User;
         $user->id = 7;
         $account = new CustomerAccount(['id' => 'account-contractor', 'company_id' => 'company-contractor']);
         $authority = $this->createMock(CurrentCustomerAuthority::class);
@@ -41,6 +41,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
         ]]);
         $ledger->expects(self::exactly(2))->method('appendAudit')->with(self::callback(static function (array $audit): bool {
             $metadata = json_decode($audit['metadata'] ?? '', true);
+
             return in_array($audit['action'], ['payments.ipc-payment-evidence.download.started', 'payments.ipc-payment-evidence.download.completed'], true)
                 && ($audit['action'] !== 'payments.ipc-payment-evidence.download.completed' || ($metadata['bytesSent'] ?? null) === strlen('synthetic transfer evidence'));
         }));
@@ -72,7 +73,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
 
     public function test_unrelated_company_is_denied_before_file_metadata_or_audit_reads(): void
     {
-        $user = new User();
+        $user = new User;
         $account = new CustomerAccount(['id' => 'account-outsider', 'company_id' => 'company-outsider']);
         $authority = $this->createMock(CurrentCustomerAuthority::class);
         $authority->method('customerAccountFor')->willReturn($account);
@@ -98,7 +99,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
 
     public function test_awarded_contractor_cannot_preview_an_uploaded_transfer_until_an_installment_pins_it(): void
     {
-        $user = new User();
+        $user = new User;
         $account = new CustomerAccount(['id' => 'account-contractor', 'company_id' => 'company-contractor']);
         $authority = $this->createMock(CurrentCustomerAuthority::class);
         $authority->method('customerAccountFor')->willReturn($account);
@@ -136,7 +137,7 @@ final class DownloadIpcPaymentEvidenceTest extends TestCase
 
     public function test_owner_cannot_preview_payable_evidence_until_the_exact_file_is_recorded_as_approved_payable(): void
     {
-        $user = new User();
+        $user = new User;
         $user->id = 9;
         $account = new CustomerAccount(['id' => 'account-owner', 'company_id' => 'company-owner']);
         $authority = $this->createMock(CurrentCustomerAuthority::class);

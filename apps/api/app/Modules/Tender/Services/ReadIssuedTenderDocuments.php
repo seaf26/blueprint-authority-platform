@@ -3,13 +3,13 @@
 namespace App\Modules\Tender\Services;
 
 use App\Models\User;
-use App\Modules\Tender\Contracts\IssuedTenderDocumentsReader;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\Tender\Contracts\IssuedTenderDocumentsReader;
 use App\Modules\Tender\Repositories\Contracts\IssuedTenderDocumentsRepository;
 use App\Modules\Tender\Repositories\Contracts\TenderAddendumRepository;
 use JsonException;

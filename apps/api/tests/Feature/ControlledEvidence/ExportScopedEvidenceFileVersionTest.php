@@ -7,13 +7,14 @@ use App\Modules\ControlledEvidence\DTOs\ScopedEvidenceContentDelivery;
 use App\Modules\ControlledEvidence\DTOs\ScopedEvidenceExportRequest;
 use App\Modules\ControlledEvidence\Services\ExportScopedEvidenceFileVersion;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
-use App\Modules\ControlledEvidence\Services\StreamScopedEvidenceFileVersion;
 use App\Modules\ControlledEvidence\Services\StoredEvidenceObjectVersion;
+use App\Modules\ControlledEvidence\Services\StreamScopedEvidenceFileVersion;
 use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -85,17 +86,27 @@ final class ExportScopedEvidenceFileVersionTest extends TestCase
         $versionId = '19000000-0000-4000-8000-000000000010';
         $this->createFileVersion($versionId, self::PROJECT_A, self::COMPANY_A, self::RECORD_A, 1);
         $bytes = 'synthetic exact evidence bytes';
-        $this->app->instance(PrivateEvidenceObjectStore::class, new class($bytes) implements PrivateEvidenceObjectStore {
+        $this->app->instance(PrivateEvidenceObjectStore::class, new class($bytes) implements PrivateEvidenceObjectStore
+        {
             public function __construct(private readonly string $bytes) {}
-            public function store(\Illuminate\Http\UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion { throw new \LogicException('Not used'); }
+
+            public function store(UploadedFile $file, string $objectVersionId): StoredEvidenceObjectVersion
+            {
+                throw new \LogicException('Not used');
+            }
+
             public function open(string $objectVersionId, string $expectedChecksumSha256): mixed
             {
-                if ($objectVersionId !== 'object.19000000-0000-4000-8000-000000000010' || $expectedChecksumSha256 !== str_repeat('a', 64)) return false;
+                if ($objectVersionId !== 'object.19000000-0000-4000-8000-000000000010' || $expectedChecksumSha256 !== str_repeat('a', 64)) {
+                    return false;
+                }
                 $stream = fopen('php://temp', 'w+b');
                 fwrite($stream, $this->bytes);
                 rewind($stream);
+
                 return $stream;
             }
+
             public function discardUncommitted(string $objectVersionId): void {}
         });
 
@@ -314,6 +325,7 @@ final class ExportScopedEvidenceFileVersionTest extends TestCase
         ]);
 
         Passport::actingAs($user, ['token.scope.not.used.for.authorisation']);
+
         return $user;
     }
 

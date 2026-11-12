@@ -30,6 +30,7 @@ final class UploadIpcQuantityDecisionEvidenceController extends Controller
             return $this->error('INVALID_REQUEST', 'One evidence file and UUID Idempotency-Key are required.', 422);
         }
         $result = $execute($user, $commandId, $request->file('file'));
+
         return match ($result['status']) {
             'committed' => response()->json(['data' => ['fileVersionId' => $result['result']['file_version_id']]], 201)->header('Cache-Control', 'private, no-store'),
             'replayed' => response()->json(['data' => ['fileVersionId' => $result['result']['file_version_id']]], 200)->header('Cache-Control', 'private, no-store'),

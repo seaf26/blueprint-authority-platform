@@ -6,7 +6,7 @@ namespace App\Modules\Site\Services;
 final class SiteInspectionCoordinationInstructionProjection
 {
     /**
-     * @param list<object> $decisions
+     * @param  list<object>  $decisions
      * @return list<array{decisionType:string,instruction:string,sequencePosition:?int,recordedAt:string}>
      */
     public function forRequest(array $decisions, string $inspectionId, string $contractId, string $companyId): array

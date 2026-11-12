@@ -98,7 +98,9 @@ final readonly class ApproveIpcOwnerInstruction
                     $claim->id,
                     (int) $claim->business_version,
                 );
-                if ($payableEvidence === null || $payableEvidence->evidenceKind !== 'ipc-approved-payable') return ['status' => 'payable-source-invalid'];
+                if ($payableEvidence === null || $payableEvidence->evidenceKind !== 'ipc-approved-payable') {
+                    return ['status' => 'payable-source-invalid'];
+                }
             } elseif ($input['approved_payable_evidence_file_version_id'] !== null || $input['approved_payable_currency'] !== null) {
                 return ['status' => 'payable-source-invalid'];
             }
@@ -116,7 +118,9 @@ final readonly class ApproveIpcOwnerInstruction
                     return ['status' => 'retry-conflict'];
                 }
                 $instruction = $this->claims->ownerInstructionForClaimForUpdate($claim->id);
-                if ($instruction === null || $prior->instruction_id !== $instruction->id) return ['status' => 'retry-conflict'];
+                if ($instruction === null || $prior->instruction_id !== $instruction->id) {
+                    return ['status' => 'retry-conflict'];
+                }
                 $storedPayable = $this->ledger->approvedPayableForClaimForUpdate($claim->id);
                 if (($input['approved_payable_minor'] === null) !== ($storedPayable === null)
                     || ($storedPayable !== null && ((int) $storedPayable->amount_minor !== $input['approved_payable_minor']

@@ -3,12 +3,12 @@
 namespace App\Modules\Tender\Services;
 
 use App\Models\User;
+use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
-use App\Modules\ControlledEvidence\Repositories\Contracts\FileVersionRepository;
 use App\Modules\Tender\Repositories\Contracts\TenderAddendumRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

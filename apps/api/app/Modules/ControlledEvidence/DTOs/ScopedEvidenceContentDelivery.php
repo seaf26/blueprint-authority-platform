@@ -6,7 +6,7 @@ namespace App\Modules\ControlledEvidence\DTOs;
 final readonly class ScopedEvidenceContentDelivery
 {
     /** @param resource $stream
-     * @param array{project_id:string,contract_id:?string,owning_record_type:string,owning_record_id:string,business_version:int,actor_user_id:int,actor_customer_account_id:string,company_id:string} $auditContext
+     * @param  array{project_id:string,contract_id:?string,owning_record_type:string,owning_record_id:string,business_version:int,actor_user_id:int,actor_customer_account_id:string,company_id:string}  $auditContext
      */
     public function __construct(
         public string $deliveryId,

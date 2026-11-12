@@ -488,6 +488,7 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
                 || $existing->status !== 'active' || (int) $existing->record_version !== 1) {
                 throw new RuntimeException('The deterministic Design Document Controller preview account conflicts with another account.');
             }
+
             return;
         }
         DB::table('customer_accounts')->insert([
@@ -510,9 +511,12 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
                 throw new RuntimeException('The deterministic Design Document Controller login is linked to a different identity.');
             }
             $user->forceFill(['password' => Hash::make($password)])->save();
+
             return;
         }
-        if ($user !== null) throw new RuntimeException('The Design Document Controller preview email exists without its expected account link.');
+        if ($user !== null) {
+            throw new RuntimeException('The Design Document Controller preview email exists without its expected account link.');
+        }
         $user = User::query()->create([
             'name' => 'Synthetic Local Design Document Controller',
             'email' => self::DOCUMENT_CONTROLLER_EMAIL,
@@ -595,6 +599,7 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
                 || $existing->status !== 'active' || (int) $existing->record_version !== 1) {
                 throw new RuntimeException('The deterministic Design Owner Reviewer preview account conflicts with another account.');
             }
+
             return;
         }
         DB::table('customer_accounts')->insert([
@@ -617,6 +622,7 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
                 throw new RuntimeException('The deterministic Design Owner Reviewer login is linked to a different identity.');
             }
             $user->forceFill(['password' => Hash::make($password)])->save();
+
             return;
         }
         if ($user !== null) {
@@ -828,6 +834,7 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
                 || $existing->status !== 'active' || (int) $existing->record_version !== 1) {
                 throw new RuntimeException('The deterministic Design Owner Document Controller preview account conflicts with another account.');
             }
+
             return;
         }
         DB::table('customer_accounts')->insert([
@@ -850,6 +857,7 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
                 throw new RuntimeException('The deterministic Design Owner Document Controller login is linked to a different identity.');
             }
             $user->forceFill(['password' => Hash::make($password)])->save();
+
             return;
         }
         if ($user !== null) {
@@ -886,6 +894,7 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
                 || Carbon::parse($existing->effective_from)->isFuture() || ! Carbon::parse($existing->effective_until)->isFuture()) {
                 throw new RuntimeException('The deterministic Design Owner Document Controller preview grant conflicts with another or stale grant.');
             }
+
             return;
         }
         $now = now();
@@ -1120,7 +1129,7 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
     }
 
     /** @param array<mixed> $actual
-     *  @param array<mixed> $expected
+     * @param  array<mixed>  $expected
      */
     private function jsonMatches(array $actual, array $expected): bool
     {
@@ -1128,7 +1137,7 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
     }
 
     /** @param array<mixed> $value
-     *  @return array<mixed>
+     * @return array<mixed>
      */
     private function canonicalizeJson(array $value): array
     {
@@ -1147,7 +1156,7 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
 
     private function syntheticPdfBytes(): string
     {
-        $stream = "BT /F1 18 Tf 72 720 Td (SYNTHETIC LOCAL DESIGN PREVIEW) Tj 0 -30 Td /F1 12 Tf (Structural drawing SYN-DESIGN-PREVIEW-01 / revision SYN-01) Tj ET";
+        $stream = 'BT /F1 18 Tf 72 720 Td (SYNTHETIC LOCAL DESIGN PREVIEW) Tj 0 -30 Td /F1 12 Tf (Structural drawing SYN-DESIGN-PREVIEW-01 / revision SYN-01) Tj ET';
         $objects = [
             '<< /Type /Catalog /Pages 2 0 R >>',
             '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -1166,7 +1175,7 @@ final class LocalDesignRevisionPreviewSeeder extends Seeder
         foreach (array_slice($offsets, 1) as $offset) {
             $pdf .= sprintf("%010d 00000 n \n", $offset);
         }
-        $pdf .= 'trailer' . "\n<< /Size ".(count($objects) + 1)." /Root 1 0 R >>\nstartxref\n".$xrefOffset."\n%%EOF\n";
+        $pdf .= 'trailer'."\n<< /Size ".(count($objects) + 1)." /Root 1 0 R >>\nstartxref\n".$xrefOffset."\n%%EOF\n";
 
         return $pdf;
     }

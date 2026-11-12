@@ -16,16 +16,25 @@ final class DownloadSiteContractorDrawingDisputeEvidenceController extends Contr
     public function __invoke(Request $request, string $contractId, string $disputeId, string $fileVersionId, DownloadSiteContractorDrawingDisputeEvidence $download): JsonResponse|StreamedResponse
     {
         $user = $request->user();
-        if (! $user instanceof User) return $this->error('UNAUTHENTICATED', 401);
+        if (! $user instanceof User) {
+            return $this->error('UNAUTHENTICATED', 401);
+        }
 
         $result = $download->execute($user, $contractId, $disputeId, $fileVersionId);
-        if ($result['status'] === 'unavailable') return $this->error('EVIDENCE_UNAVAILABLE', 503);
-        if ($result['status'] !== 'ready') return $this->error('DRAWING_DISPUTE_EVIDENCE_NOT_FOUND', 404);
+        if ($result['status'] === 'unavailable') {
+            return $this->error('EVIDENCE_UNAVAILABLE', 503);
+        }
+        if ($result['status'] !== 'ready') {
+            return $this->error('DRAWING_DISPUTE_EVIDENCE_NOT_FOUND', 404);
+        }
 
         $delivery = $result['delivery'];
         $expectedBytes = PrivateEvidenceStreamCompletion::expectedBytes($delivery->stream);
         if ($expectedBytes === null) {
-            if (is_resource($delivery->stream)) fclose($delivery->stream);
+            if (is_resource($delivery->stream)) {
+                fclose($delivery->stream);
+            }
+
             return $this->error('EVIDENCE_UNAVAILABLE', 503);
         }
         $basename = basename(str_replace('\\', '/', $delivery->filename));
@@ -48,7 +57,9 @@ final class DownloadSiteContractorDrawingDisputeEvidenceController extends Contr
                     $download->recordCompleted($delivery, $bytesSent);
                 }
             } finally {
-                if (is_resource($delivery->stream)) fclose($delivery->stream);
+                if (is_resource($delivery->stream)) {
+                    fclose($delivery->stream);
+                }
             }
         }, $filename, [
             'Content-Type' => 'application/octet-stream',

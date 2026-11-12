@@ -10,7 +10,10 @@ final readonly class ConfigureContractCompletion implements ContractCompletionCo
         public ?string $defectClosureAuthorityRoleId,
     ) {}
 
-    public function action(): string { return 'configure'; }
+    public function action(): string
+    {
+        return 'configure';
+    }
 
     public function facts(): array
     {

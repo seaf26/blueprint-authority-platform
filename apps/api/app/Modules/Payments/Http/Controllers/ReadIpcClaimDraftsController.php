@@ -13,7 +13,9 @@ final class ReadIpcClaimDraftsController extends Controller
     public function __invoke(Request $request, string $contractId, ListIpcClaimDrafts $read): JsonResponse
     {
         $user = $request->user();
-        if (! $user instanceof User) return $this->error('FORBIDDEN', 'Current Contractor payment authority is required.', 403);
+        if (! $user instanceof User) {
+            return $this->error('FORBIDDEN', 'Current Contractor payment authority is required.', 403);
+        }
         $result = $read->execute($user, $contractId);
 
         return match ($result['status']) {

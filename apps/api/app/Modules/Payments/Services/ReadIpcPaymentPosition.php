@@ -26,17 +26,25 @@ final readonly class ReadIpcPaymentPosition
     {
         $account = $this->authority->customerAccountFor($user);
         $contract = $this->contracts->contractForSite($contractId);
-        if ($account === null || $contract === null || $contract->id !== $contractId) return ['status' => 'inaccessible'];
+        if ($account === null || $contract === null || $contract->id !== $contractId) {
+            return ['status' => 'inaccessible'];
+        }
         $position = $this->ledger->paymentPositionForClaim($claimId);
         if ($position === null || $position->contract_id !== $contract->id || $position->project_id !== $contract->projectId
             || (int) $position->contract_business_version !== $contract->businessVersion || $position->state !== 'submitted'
-            || $position->instruction_id === null || ! $this->contractIsAvailable($contract)) return ['status' => 'inaccessible'];
-        if (! $this->canRead($account->id, $account->company_id, $contract)) return ['status' => 'inaccessible'];
+            || $position->instruction_id === null || ! $this->contractIsAvailable($contract)) {
+            return ['status' => 'inaccessible'];
+        }
+        if (! $this->canRead($account->id, $account->company_id, $contract)) {
+            return ['status' => 'inaccessible'];
+        }
 
         $items = $this->ledger->installmentsForClaim($claimId, (int) $position->business_version);
         $receipts = $this->ledger->receiptsForClaim($claimId, (int) $position->business_version);
         $receiptsByInstallment = [];
-        foreach ($receipts as $receipt) $receiptsByInstallment[$receipt->installment_id] = $receipt->received_at;
+        foreach ($receipts as $receipt) {
+            $receiptsByInstallment[$receipt->installment_id] = $receipt->received_at;
+        }
         $verifiedPaidMinor = array_sum(array_map(static fn (object $item): int => (int) $item->amount_minor, $items));
         $payableKnown = $position->payable_id !== null && $position->payable_currency !== null && $position->payable_business_version !== null
             && (int) $position->payable_business_version === (int) $position->business_version;
@@ -130,7 +138,9 @@ final readonly class ReadIpcPaymentPosition
 
     private function canRead(string $accountId, string $companyId, SiteContractSnapshot $contract): bool
     {
-        if (! in_array($companyId, [$contract->ownerCompanyId, $contract->awardedCompanyId], true)) return false;
+        if (! in_array($companyId, [$contract->ownerCompanyId, $contract->awardedCompanyId], true)) {
+            return false;
+        }
         $contractRead = $this->access->allows(new ScopedAccessRequest(
             $accountId,
             'contract.read',
@@ -140,7 +150,10 @@ final readonly class ReadIpcPaymentPosition
             phase: 'Contracts',
             recordState: $contract->state,
         ));
-        if ($contractRead) return true;
+        if ($contractRead) {
+            return true;
+        }
+
         return $companyId === $contract->ownerCompanyId && $this->access->allows(new ScopedAccessRequest(
             $accountId,
             'payment.installment.verify',

@@ -14,6 +14,7 @@ use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 
 final readonly class UploadIpcQuantityDecisionEvidence
 {
@@ -30,7 +31,10 @@ final readonly class UploadIpcQuantityDecisionEvidence
     {
         $scope = fn () => $this->qsScope($user, $contractId, $claimId, $lineId);
         $source = $scope();
-        if ($source === null) return ['status' => 'inaccessible'];
+        if ($source === null) {
+            return ['status' => 'inaccessible'];
+        }
+
         return $this->outcome($this->uploads->handle(new ScopedFileUpload(
             file: $file, commandId: $commandId, uploaderActorId: $source['actorId'], uploaderCompanyId: $source['companyId'],
             projectId: $source['projectId'], owningRecordType: 'ipc-claim-line', owningRecordId: $lineId,
@@ -45,7 +49,10 @@ final readonly class UploadIpcQuantityDecisionEvidence
     {
         $scope = fn () => $this->reScope($user, $contractId, $disputeId);
         $source = $scope();
-        if ($source === null) return ['status' => 'inaccessible'];
+        if ($source === null) {
+            return ['status' => 'inaccessible'];
+        }
+
         return $this->outcome($this->uploads->handle(new ScopedFileUpload(
             file: $file, commandId: $commandId, uploaderActorId: $source['actorId'], uploaderCompanyId: $source['companyId'],
             projectId: $source['projectId'], owningRecordType: 'ipc-quantity-dispute', owningRecordId: $disputeId,
@@ -67,7 +74,10 @@ final readonly class UploadIpcQuantityDecisionEvidence
             || (int) $claim->contract_business_version !== $contract->businessVersion
             || $claim->submitted_by_customer_account_id === $actor->id
             || $this->claims->qsDecisionForClaimForUpdate($claimId) !== null
-            || ! $this->allows($actor->id, $contract, 'payments.ipc.qs-certify', ['execution-quantity-surveyor'], AppointmentRequirement::Execution, 'submitted')) return null;
+            || ! $this->allows($actor->id, $contract, 'payments.ipc.qs-certify', ['execution-quantity-surveyor'], AppointmentRequirement::Execution, 'submitted')) {
+            return null;
+        }
+
         return ['actorId' => $actor->id, 'companyId' => $actor->company_id, 'projectId' => $contract->projectId, 'businessVersion' => (int) $claim->business_version];
     }
 
@@ -81,8 +91,11 @@ final readonly class UploadIpcQuantityDecisionEvidence
             || $dispute->project_id !== $contract->projectId || $contract->paymentQuantityReviewWindowSeconds === null
             || $contract->paymentQuantityReviewWindowSeconds < 1 || $contract->paymentQuantityDisputeReReviewAction !== 'payments.ipc.quantity-dispute.re-review'
             || $this->claims->quantityDisputeActionForUpdate($disputeId, 're-review') !== null
-            || \Illuminate\Support\Carbon::parse($dispute->submitted_at)->addSeconds($contract->paymentQuantityReviewWindowSeconds)->isPast()
-            || ! $this->allows($actor->id, $contract, 'payments.ipc.quantity-dispute.re-review', ['execution-resident-engineer'], AppointmentRequirement::Execution, 'disputed')) return null;
+            || Carbon::parse($dispute->submitted_at)->addSeconds($contract->paymentQuantityReviewWindowSeconds)->isPast()
+            || ! $this->allows($actor->id, $contract, 'payments.ipc.quantity-dispute.re-review', ['execution-resident-engineer'], AppointmentRequirement::Execution, 'disputed')) {
+            return null;
+        }
+
         return ['actorId' => $actor->id, 'companyId' => $actor->company_id, 'projectId' => $contract->projectId, 'businessVersion' => (int) $dispute->ipc_business_version];
     }
 
@@ -93,7 +106,7 @@ final readonly class UploadIpcQuantityDecisionEvidence
     }
 
     /** @param array{actorId:string,companyId:string,projectId:string,businessVersion:int} $expected
-     *  @param array{actorId:string,companyId:string,projectId:string,businessVersion:int}|null $current
+     * @param  array{actorId:string,companyId:string,projectId:string,businessVersion:int}|null  $current
      */
     private function sameCurrentIdentity(array $expected, ?array $current): bool
     {
@@ -109,7 +122,6 @@ final readonly class UploadIpcQuantityDecisionEvidence
     }
 
     /**
-     * @param object $outcome
      * @return array{status:string,result?:array<string,mixed>}
      */
     private function outcome(object $outcome): array

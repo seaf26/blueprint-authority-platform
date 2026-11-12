@@ -16,10 +16,16 @@ final class DownloadContractProgrammeSourceController extends Controller
     public function __invoke(Request $request, string $contractId, string $programmeId, int $version, string $fileVersionId, DownloadContractProgrammeSource $download): JsonResponse|StreamedResponse
     {
         $user = $request->user();
-        if (! $user instanceof User) return $this->error('UNAUTHENTICATED', 401, false);
+        if (! $user instanceof User) {
+            return $this->error('UNAUTHENTICATED', 401, false);
+        }
         $result = $download->execute($user, $contractId, $programmeId, $version, $fileVersionId);
-        if ($result['status'] === 'unavailable') return $this->error('SOURCE_UNAVAILABLE', 503, true);
-        if ($result['status'] !== 'ready') return $this->error('PROGRAMME_SOURCE_NOT_FOUND', 404, false);
+        if ($result['status'] === 'unavailable') {
+            return $this->error('SOURCE_UNAVAILABLE', 503, true);
+        }
+        if ($result['status'] !== 'ready') {
+            return $this->error('PROGRAMME_SOURCE_NOT_FOUND', 404, false);
+        }
 
         /** @var ContractProgrammeSourceDelivery $delivery */
         $delivery = $result['delivery'];
@@ -28,17 +34,25 @@ final class DownloadContractProgrammeSourceController extends Controller
         $filename = $filename === '' ? 'programme-source' : mb_substr($filename, 0, 180);
 
         $headRequest = $request->isMethod('HEAD');
-        if ($headRequest && is_resource($delivery->stream)) fclose($delivery->stream);
+        if ($headRequest && is_resource($delivery->stream)) {
+            fclose($delivery->stream);
+        }
+
         return response()->streamDownload(function () use ($delivery, $download, $headRequest): void {
             if ($headRequest) {
-                if (is_resource($delivery->stream)) fclose($delivery->stream);
+                if (is_resource($delivery->stream)) {
+                    fclose($delivery->stream);
+                }
+
                 return;
             }
             try {
                 $bytesSent = fpassthru($delivery->stream);
                 $download->recordCompleted($delivery, $bytesSent, connection_aborted() !== 0);
             } finally {
-                if (is_resource($delivery->stream)) fclose($delivery->stream);
+                if (is_resource($delivery->stream)) {
+                    fclose($delivery->stream);
+                }
             }
         }, $filename, [
             'Content-Type' => 'application/octet-stream',

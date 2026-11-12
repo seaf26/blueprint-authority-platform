@@ -35,18 +35,25 @@ final class DownloadDesignConceptFileController extends Controller
             ? $result['media_type']
             : 'application/octet-stream';
         $headRequest = $request->isMethod('HEAD');
-        if ($headRequest && is_resource($stream)) fclose($stream);
+        if ($headRequest && is_resource($stream)) {
+            fclose($stream);
+        }
 
         return response()->stream(function () use ($stream, $auditContext, $download, $headRequest): void {
             if ($headRequest) {
-                if (is_resource($stream)) fclose($stream);
+                if (is_resource($stream)) {
+                    fclose($stream);
+                }
+
                 return;
             }
             try {
                 $bytesSent = fpassthru($stream);
                 $download->recordCompleted($auditContext, $stream, $bytesSent, connection_aborted() !== 0);
             } finally {
-                if (is_resource($stream)) fclose($stream);
+                if (is_resource($stream)) {
+                    fclose($stream);
+                }
             }
         }, 200, [
             'Content-Type' => $mediaType,

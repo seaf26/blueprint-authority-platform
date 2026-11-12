@@ -96,7 +96,9 @@ final readonly class DownloadSiteContractorDrawingDisputeEvidence
                 break;
             }
         }
-        if (! is_array($requestedRef)) return ['status' => 'inaccessible'];
+        if (! is_array($requestedRef)) {
+            return ['status' => 'inaccessible'];
+        }
 
         $owner = $requestedRef['owningBusinessVersion'] ?? null;
         if (! is_array($owner) || ($owner['recordType'] ?? null) !== 'shop-drawing'
@@ -132,7 +134,9 @@ final readonly class DownloadSiteContractorDrawingDisputeEvidence
 
         $metadata = $this->privateFiles->findOriginal($fileVersionId, $contract->projectId);
         $stream = $metadata === null ? false : $this->objects->open($metadata['object_version_id'], $metadata['checksum_sha256']);
-        if (! is_resource($stream)) return ['status' => 'unavailable'];
+        if (! is_resource($stream)) {
+            return ['status' => 'unavailable'];
+        }
 
         $context = [
             'projectId' => $contract->projectId,
@@ -182,9 +186,16 @@ final readonly class DownloadSiteContractorDrawingDisputeEvidence
     private function canonicalJson(array $value): string
     {
         $normalize = function (array $item) use (&$normalize): array {
-            foreach ($item as &$child) if (is_array($child)) $child = $normalize($child);
+            foreach ($item as &$child) {
+                if (is_array($child)) {
+                    $child = $normalize($child);
+                }
+            }
             unset($child);
-            if (! array_is_list($item)) ksort($item);
+            if (! array_is_list($item)) {
+                ksort($item);
+            }
+
             return $item;
         };
 

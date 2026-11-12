@@ -15,7 +15,9 @@ final class SetProjectRegionalSettingsController extends Controller
     {
         $user = $request->user();
         $input = $request->all();
-        if (! $user instanceof User) return response()->json(['error' => ['code' => 'UNSUPPORTED_PRINCIPAL']], 403);
+        if (! $user instanceof User) {
+            return response()->json(['error' => ['code' => 'UNSUPPORTED_PRINCIPAL']], 403);
+        }
         if (
             array_diff(array_keys($input), ['expected_settings_version', 'timezone', 'currency', 'country']) !== []
             || ! is_int($input['expected_settings_version'] ?? null)
@@ -29,11 +31,20 @@ final class SetProjectRegionalSettingsController extends Controller
             || ! SetProjectRegionalSettings::validTimezone($input['timezone'])
             || ! SetProjectRegionalSettings::validCurrency($input['currency'])
             || ! SetProjectRegionalSettings::validCountry($input['country'])
-        ) return response()->json(['error' => ['code' => 'INVALID_REQUEST']], 422);
+        ) {
+            return response()->json(['error' => ['code' => 'INVALID_REQUEST']], 422);
+        }
         $result = $service->handle($user, $projectId, $input['expected_settings_version'], $input['timezone'], $input['currency'], $input['country'], $request->ip());
-        if ($result['status'] === 'inaccessible') return response()->json(['error' => ['code' => 'PROJECT_NOT_FOUND']], 404);
-        if ($result['status'] === 'denied') return response()->json(['error' => ['code' => 'FORBIDDEN']], 403);
-        if ($result['status'] === 'conflict') return response()->json(['error' => ['code' => 'SETTINGS_VERSION_CONFLICT']], 409);
+        if ($result['status'] === 'inaccessible') {
+            return response()->json(['error' => ['code' => 'PROJECT_NOT_FOUND']], 404);
+        }
+        if ($result['status'] === 'denied') {
+            return response()->json(['error' => ['code' => 'FORBIDDEN']], 403);
+        }
+        if ($result['status'] === 'conflict') {
+            return response()->json(['error' => ['code' => 'SETTINGS_VERSION_CONFLICT']], 409);
+        }
+
         return response()->json(['data' => ['project_id' => $projectId, 'settings_version' => $result['settingsVersion'], 'timezone' => $result['timezone'], 'currency' => $result['currency'], 'country' => $result['country']], 'meta' => ['correlation_id' => (string) Str::uuid()]]);
     }
 }

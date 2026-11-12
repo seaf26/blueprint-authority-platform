@@ -14,15 +14,21 @@ final class RecordIpcPaymentInstallmentController extends Controller
     public function __invoke(Request $request, string $contractId, string $ipcVersionId, RecordIpcPaymentInstallment $record): JsonResponse
     {
         $user = $request->user();
-        if (! $user instanceof User) return $this->error('FORBIDDEN', 'A separately authorized Finance verifier is required.', 403);
+        if (! $user instanceof User) {
+            return $this->error('FORBIDDEN', 'A separately authorized Finance verifier is required.', 403);
+        }
 
         $body = $request->all();
-        if (array_keys($body) !== ['command'] || ! is_array($body['command'] ?? null)) return $this->error('VALIDATION_FAILED', 'The request must contain one command.', 400);
+        if (array_keys($body) !== ['command'] || ! is_array($body['command'] ?? null)) {
+            return $this->error('VALIDATION_FAILED', 'The request must contain one command.', 400);
+        }
         $command = $body['command'];
         $keys = array_keys($command);
         sort($keys);
         $expected = ['amountMinor', 'businessVersion', 'commandId', 'commandType', 'currency', 'evidenceFileVersionIds', 'expectedConcurrencyVersion', 'retryKey', 'target', 'transferReference', 'transferredAt', 'verifiedTransferId'];
-        if ($keys !== $expected) return $this->error('VALIDATION_FAILED', 'The command contains unsupported or missing fields.', 400);
+        if ($keys !== $expected) {
+            return $this->error('VALIDATION_FAILED', 'The command contains unsupported or missing fields.', 400);
+        }
 
         $validator = Validator::make($command, [
             'commandId' => ['required', 'uuid'],

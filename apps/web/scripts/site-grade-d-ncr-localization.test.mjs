@@ -85,12 +85,13 @@ test("Grade D Contractor response form renders Arabic copy and RTL labels", () =
 
 test("Grade D Contractor response draft stays protected until the response is confirmed", () => {
   const source = readFileSync(responsePath, "utf8");
+  const locale = readFileSync(localePath, "utf8");
   assert.match(source, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
   assert.match(source, /onChange=\{\(\) => markDirty\(draftKey\)\}/);
   assert.match(source, /clearDirty\(draftKey\)/);
   assert.match(source, /setMessage\(copy\.messages\.saved\);\s*clearDirty\(draftKey\);/);
   assert.match(source, /hasUnsavedChanges \? <p className="text-muted-foreground text-sm" role="status">\{copy\.unsavedStatus\}/);
-  assert.match(source, /unsavedStatus: "لم يتم إرسال رد التصحيح أو دليله على حالة عدم المطابقة بدرجة د\."/);
+  assert.match(locale, /unsavedStatus: "لم يتم إرسال رد التصحيح أو دليله على حالة عدم المطابقة بدرجة د\."/);
   assert.match(source, /onChange=\{\(event\) => setFile\(event\.target\.files\?\.\[0\] \?\? null\)\}/);
 });
 

@@ -14,6 +14,7 @@ use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\Payments\Services\SubmitIpcClaim;
 use App\Modules\Site\Contracts\SiteAcceptedQuantityForPaymentReader;
 use App\Modules\Site\DTOs\SiteAcceptedQuantityForPayment;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -406,7 +407,7 @@ final class SubmitIpcClaimTest extends TestCase
         try {
             DB::table('payment_ipc_claim_draft_versions')->where('draft_id', $draftId)->where('business_version', 2)->update(['lines' => json_encode([], JSON_THROW_ON_ERROR)]);
             self::fail('A submitted draft revision must be immutable at the database boundary.');
-        } catch (\Illuminate\Database\QueryException $exception) {
+        } catch (QueryException $exception) {
             self::assertStringContainsString('Payment IPC draft history is immutable', $exception->getMessage());
         }
 

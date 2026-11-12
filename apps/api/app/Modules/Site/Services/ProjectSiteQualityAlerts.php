@@ -6,7 +6,7 @@ namespace App\Modules\Site\Services;
 final class ProjectSiteQualityAlerts
 {
     /** @param list<array{ref:array{recordType:string,recordId:string,businessVersion:int},grade:?string,slaOutcome:string}> $inspections
-     *  @return list<array<string,mixed>>
+     * @return list<array<string,mixed>>
      */
     public static function fromInspections(array $inspections): array
     {

@@ -22,9 +22,13 @@ final readonly class UploadContractProgrammeSource
     public function execute(User $user, string $contractId, string $programmeId, int $version, string $commandId, UploadedFile $file): array
     {
         $actor = $this->authority->customerAccountFor($user);
-        if ($actor === null) return ['status' => 'denied'];
+        if ($actor === null) {
+            return ['status' => 'denied'];
+        }
         $context = $this->context($user, $actor->id, $actor->company_id, $contractId, $programmeId, $version);
-        if ($context === null) return ['status' => 'denied'];
+        if ($context === null) {
+            return ['status' => 'denied'];
+        }
         $stillAuthorized = fn (bool $replay): bool => $this->context($user, $actor->id, $actor->company_id, $contractId, $programmeId, $version) !== null;
         $result = $this->uploads->handle(new ScopedFileUpload(
             file: $file, commandId: $commandId, uploaderActorId: $actor->id, uploaderCompanyId: $actor->company_id,
@@ -32,6 +36,7 @@ final readonly class UploadContractProgrammeSource
             businessVersion: $version, stillAuthorized: $stillAuthorized, scopeContractId: $contractId,
             commandContext: ['contractId' => $contractId, 'programmeId' => $programmeId, 'businessVersion' => $version],
         ));
+
         return match ($result->status) {
             'created' => ['status' => 'created', 'data' => $result->record],
             'replayed' => ['status' => 'replayed', 'data' => $result->record],
@@ -45,13 +50,20 @@ final readonly class UploadContractProgrammeSource
     {
         return DB::transaction(function () use ($user, $actorId, $companyId, $contractId, $programmeId, $version): ?array {
             $account = $this->authority->customerAccountFor($user);
-            if ($account === null || $account->id !== $actorId || $account->company_id !== $companyId) return null;
+            if ($account === null || $account->id !== $actorId || $account->company_id !== $companyId) {
+                return null;
+            }
             $contract = DB::table('contracts')->where('id', $contractId)->lockForUpdate()->first();
             $acceptedLoa = AcceptedLetterOfAwardReference::from($contract->accepted_loa_ref ?? null);
-            if ($contract === null || $contract->awarded_company_id !== $companyId || ! in_array($contract->state, ['Draft', 'Active'], true) || $acceptedLoa === null) return null;
+            if ($contract === null || $contract->awarded_company_id !== $companyId || ! in_array($contract->state, ['Draft', 'Active'], true) || $acceptedLoa === null) {
+                return null;
+            }
             $revision = DB::table('contract_programme_revisions')->where('contract_id', $contractId)->where('programme_id', $programmeId)->where('business_version', $version)->first();
-            if ($revision === null || $revision->status !== 'Draft') return null;
+            if ($revision === null || $revision->status !== 'Draft') {
+                return null;
+            }
             $allowed = $this->access->allows(new ScopedAccessRequest($actorId, 'contract.programme.submit', ScopedGrantScope::contract($contract->project_id, $contractId), AppointmentRequirement::None, now(), ['contractor-site-manager'], phase: 'Contracts', recordState: $contract->state));
+
             return $allowed ? ['project_id' => $contract->project_id] : null;
         });
     }

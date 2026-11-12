@@ -4,9 +4,9 @@ namespace App\Modules\Design\Services;
 
 use App\Models\User;
 use App\Modules\Design\Repositories\Contracts\DesignCommentRepository;
+use App\Modules\Design\Repositories\Contracts\DesignDisciplineAssignmentRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRepository;
 use App\Modules\Design\Repositories\Contracts\DesignDrawingRevisionRepository;
-use App\Modules\Design\Repositories\Contracts\DesignDisciplineAssignmentRepository;
 use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use Carbon\CarbonImmutable;

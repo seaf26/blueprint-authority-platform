@@ -163,8 +163,8 @@ final readonly class SubmitSealedTenderBid
     }
 
     /** @param array<string,mixed> $bid
-     *  @param array<string,mixed> $package
-     *  @param array<string,mixed> $input
+     * @param  array<string,mixed>  $package
+     * @param  array<string,mixed>  $input
      */
     private function receiptBindingMatches(array $bid, array $package, string $tenderId, string $actorId, string $companyId, array $input): bool
     {

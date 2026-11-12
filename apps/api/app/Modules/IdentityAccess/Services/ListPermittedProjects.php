@@ -130,9 +130,9 @@ final readonly class ListPermittedProjects
     }
 
     /**
-     * @param Collection<int,ScopedAccessGrant>  $grants
-     * @param list<array{id:string,label:string,record_version:int}>  $items
-     * @param array{phase?:string,discipline?:string,design_discipline?:string}  $selectors
+     * @param  Collection<int,ScopedAccessGrant>  $grants
+     * @param  list<array{id:string,label:string,record_version:int}>  $items
+     * @param  array{phase?:string,discipline?:string,design_discipline?:string}  $selectors
      * @return list<array{id:string,label:string,record_version:int}>|null
      */
     private function currentAuthorizedCachedItems(CustomerAccount $account, Collection $grants, array $items, array $selectors): ?array

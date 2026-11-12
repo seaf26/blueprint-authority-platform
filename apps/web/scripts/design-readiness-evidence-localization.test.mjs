@@ -44,7 +44,7 @@ test("Design readiness and evidence upload use locale copy without changing comm
   assert.match(readiness, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
   assert.match(readiness, /markDirty\(dirtyKey\)/);
   assert.match(readiness, /clearDirty\(dirtyKey\)/);
-  assert.match(readiness, /window\.confirm\(copy\.leaveUnsavedConfirm\)/);
+  assert.doesNotMatch(readiness, /window\.confirm\(/);
   assert.match(readiness, /copy\.unsavedChanges/);
   assert.match(locale, /unsavedChanges: "The discipline reopening reason has unsaved changes\."/);
   assert.match(locale, /unsavedChanges: "يوجد سبب غير محفوظ لإعادة فتح التخصص\."/);

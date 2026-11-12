@@ -4,6 +4,8 @@ namespace App\Modules\Design\Services;
 
 use App\Models\User;
 use App\Modules\Design\Repositories\Contracts\DesignProjectConceptGateRepository;
+use App\Modules\IdentityAccess\Appointments\AppointmentRequirement;
+use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -14,7 +16,7 @@ final readonly class DesignProjectConceptGateService
     private const ROLE = 'consultant-project-director';
 
     public function __construct(
-        private \App\Modules\IdentityAccess\Services\CurrentCustomerAuthority $authority,
+        private CurrentCustomerAuthority $authority,
         private DesignWorkspaceAccess $workspaceAccess,
         private DesignProjectConceptGateRepository $gates,
     ) {}
@@ -142,8 +144,8 @@ final readonly class DesignProjectConceptGateService
     }
 
     /**
+     * @param  array<string, mixed>  $record
      * @return array<string, mixed>
-     * @param array<string, mixed> $record
      */
     private function toResult(string $projectId, ?array $record): array
     {
@@ -182,7 +184,7 @@ final readonly class DesignProjectConceptGateService
                 $accountId,
                 self::PERMISSION,
                 $projectId,
-                \App\Modules\IdentityAccess\Appointments\AppointmentRequirement::Design,
+                AppointmentRequirement::Design,
                 [self::ROLE],
                 phase: 'Design',
                 designDisciplines: ['architectural'],

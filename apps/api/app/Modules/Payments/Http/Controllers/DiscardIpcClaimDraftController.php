@@ -14,12 +14,18 @@ final class DiscardIpcClaimDraftController extends Controller
     public function __invoke(Request $request, string $contractId, string $workItemId, DiscardIpcClaimDraft $discard): JsonResponse
     {
         $user = $request->user();
-        if (! $user instanceof User) return $this->error('FORBIDDEN', 'Current Contractor payment authority is required.', 403);
+        if (! $user instanceof User) {
+            return $this->error('FORBIDDEN', 'Current Contractor payment authority is required.', 403);
+        }
         $body = $request->all();
-        $keys = array_keys($body); sort($keys);
+        $keys = array_keys($body);
+        sort($keys);
         $commandId = $request->header('Idempotency-Key');
-        if ($keys !== ['expectedVersion'] || Validator::make($body, ['expectedVersion' => ['required', 'integer', 'min:1']])->fails() || ! is_string($commandId) || mb_strlen($commandId) < 3 || mb_strlen($commandId) > 128) return $this->error('VALIDATION_FAILED', 'The request body or Idempotency-Key is invalid.', 400);
+        if ($keys !== ['expectedVersion'] || Validator::make($body, ['expectedVersion' => ['required', 'integer', 'min:1']])->fails() || ! is_string($commandId) || mb_strlen($commandId) < 3 || mb_strlen($commandId) > 128) {
+            return $this->error('VALIDATION_FAILED', 'The request body or Idempotency-Key is invalid.', 400);
+        }
         $result = $discard->execute($user, ['contract_id' => $contractId, 'work_item_id' => $workItemId, 'expected_version' => (int) $body['expectedVersion'], 'command_id' => $commandId]);
+
         return match ($result['status']) {
             'discarded' => response()->json(['data' => $result['result']], 200),
             'replayed' => response()->json(['data' => $result['result']], 200),

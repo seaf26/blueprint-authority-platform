@@ -29,10 +29,14 @@ final readonly class DownloadSiteContractorDrawingSubmission
     public function execute(User $user, string $contractId, string $drawingId, string $fileVersionId): array
     {
         $account = $this->authority->customerAccountFor($user);
-        if ($account === null) return ['status' => 'inaccessible'];
+        if ($account === null) {
+            return ['status' => 'inaccessible'];
+        }
 
         $queue = $this->reviewQueue->list($user, $contractId);
-        if ($queue['status'] !== 'ready') return ['status' => 'inaccessible'];
+        if ($queue['status'] !== 'ready') {
+            return ['status' => 'inaccessible'];
+        }
         $currentAccount = $this->authority->customerAccountFor($user);
         if ($currentAccount === null || $currentAccount->id !== $account->id || $currentAccount->company_id !== $account->company_id) {
             return ['status' => 'inaccessible'];
@@ -44,7 +48,9 @@ final readonly class DownloadSiteContractorDrawingSubmission
                 break;
             }
         }
-        if ($item === null) return ['status' => 'inaccessible'];
+        if ($item === null) {
+            return ['status' => 'inaccessible'];
+        }
 
         $contract = $this->contracts->contractForSite($contractId);
         if ($contract === null || $contract->state !== 'Active' || $contract->siteActivation !== 'Available'
@@ -54,7 +60,10 @@ final readonly class DownloadSiteContractorDrawingSubmission
 
         $source = null;
         foreach ($this->drawings->submittedForReviewForContract($contract->id, $contract->businessVersion) as $candidate) {
-            if ((string) $candidate->id === $drawingId) { $source = $candidate; break; }
+            if ((string) $candidate->id === $drawingId) {
+                $source = $candidate;
+                break;
+            }
         }
         $evidenceRef = is_string($source?->evidence_ref ?? null)
             ? json_decode($source->evidence_ref, true)
@@ -74,7 +83,9 @@ final readonly class DownloadSiteContractorDrawingSubmission
 
         $metadata = $this->privateFiles->findOriginal($fileVersionId, $contract->projectId);
         $stream = $metadata === null ? false : $this->objects->open($metadata['object_version_id'], $metadata['checksum_sha256']);
-        if (! is_resource($stream)) return ['status' => 'unavailable'];
+        if (! is_resource($stream)) {
+            return ['status' => 'unavailable'];
+        }
 
         $context = [
             'projectId' => $contract->projectId,

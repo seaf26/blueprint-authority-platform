@@ -42,10 +42,18 @@ final class RecordMilestoneDateVarianceCandidateSourceTest extends TestCase
     public function test_it_rejects_non_variance_and_unbound_or_future_reported_dates(): void
     {
         foreach ([
-            static function (array &$envelope): void { $envelope['payload']['reportedActualEnd'] = '2026-11-02'; },
-            static function (array &$envelope): void { $envelope['payload']['reportedActualEnd'] = '2026-11-16'; },
-            static function (array &$envelope): void { $envelope['source']['recordId'] = '123e4567-e89b-42d3-a456-426614174299'; },
-            static function (array &$envelope): void { $envelope['payload']['amount'] = 100; },
+            static function (array &$envelope): void {
+                $envelope['payload']['reportedActualEnd'] = '2026-11-02';
+            },
+            static function (array &$envelope): void {
+                $envelope['payload']['reportedActualEnd'] = '2026-11-16';
+            },
+            static function (array &$envelope): void {
+                $envelope['source']['recordId'] = '123e4567-e89b-42d3-a456-426614174299';
+            },
+            static function (array &$envelope): void {
+                $envelope['payload']['amount'] = 100;
+            },
         ] as $mutate) {
             $event = $this->event();
             $payload = $event->payload;

@@ -30,10 +30,15 @@ final class DownloadIssuedTenderDocumentController extends Controller
         $delivery = $result['delivery'];
         $filename = $this->safeFilename($delivery->filename);
         $headRequest = $request->isMethod('HEAD');
-        if ($headRequest && is_resource($delivery->stream)) fclose($delivery->stream);
+        if ($headRequest && is_resource($delivery->stream)) {
+            fclose($delivery->stream);
+        }
         $response = response()->streamDownload(function () use ($delivery, $deliveryService, $headRequest): void {
             if ($headRequest) {
-                if (is_resource($delivery->stream)) fclose($delivery->stream);
+                if (is_resource($delivery->stream)) {
+                    fclose($delivery->stream);
+                }
+
                 return;
             }
             try {

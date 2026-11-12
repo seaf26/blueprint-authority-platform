@@ -74,7 +74,9 @@ final readonly class CertifyIpcByResidentEngineer
                     return ['status' => 'retry-conflict'];
                 }
                 $certification = $this->claims->reCertificationForClaimForUpdate($claim->id);
-                if ($certification === null || $prior->certification_id !== $certification->id) return ['status' => 'retry-conflict'];
+                if ($certification === null || $prior->certification_id !== $certification->id) {
+                    return ['status' => 'retry-conflict'];
+                }
                 try {
                     $result = json_decode($prior->result, true, 512, JSON_THROW_ON_ERROR);
                     $event = is_array($result) && is_string($result['eventId'] ?? null)
@@ -192,7 +194,7 @@ final readonly class CertifyIpcByResidentEngineer
             ]);
 
             return ['status' => 'certified', 'result' => $result];
-            }, 3,
+        }, 3,
         );
     }
 

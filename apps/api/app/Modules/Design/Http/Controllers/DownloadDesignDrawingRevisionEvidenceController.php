@@ -40,10 +40,16 @@ final class DownloadDesignDrawingRevisionEvidenceController extends Controller
         $auditContext = $result['audit_context'];
 
         $headRequest = $request->isMethod('HEAD');
-        if ($headRequest && is_resource($stream)) fclose($stream);
+        if ($headRequest && is_resource($stream)) {
+            fclose($stream);
+        }
+
         return response()->streamDownload(function () use ($stream, $auditContext, $download, $headRequest): void {
             if ($headRequest) {
-                if (is_resource($stream)) fclose($stream);
+                if (is_resource($stream)) {
+                    fclose($stream);
+                }
+
                 return;
             }
             try {

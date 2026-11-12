@@ -16,8 +16,8 @@ test("meeting minutes isolate exact identifiers and preserve authored text direc
   assert.match(source, /<bdi dir="ltr">\{action\.ownerAccountId\}<\/bdi>/);
   assert.match(source, /<Input\s+dir="auto"\s+value=\{meetingType\}/);
   assert.match(source, /<Textarea\s+dir="ltr"\s+value=\{attendees\}/);
-  assert.match(source, /<Textarea dir="ltr" value=\{issuedFiles\}/);
-  assert.match(source, /<Textarea dir="ltr" value=\{requiredSignatures\}/);
+  assert.match(source, /<Textarea\s+dir="ltr"\s+value=\{issuedFiles\}/);
+  assert.match(source, /<Textarea\s+dir="ltr"\s+value=\{requiredSignatures\}/);
   assert.match(source, /<Textarea dir="auto" value=\{agenda\}/);
   assert.match(source, /<Textarea dir="auto" value=\{decisions\}/);
   assert.match(source, /<Textarea dir="auto" value=\{actions\}/);

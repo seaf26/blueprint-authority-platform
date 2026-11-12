@@ -138,7 +138,6 @@ final readonly class RecordNcrDeadlinePenaltyCandidateSource implements Workflow
         ];
     }
 
-    /** @param mixed $reference */
     private function hasReference(mixed $reference, string $recordType): bool
     {
         if (! is_array($reference) || ! $this->hasKeys($reference, ['recordType', 'recordId', 'businessVersion'])) {

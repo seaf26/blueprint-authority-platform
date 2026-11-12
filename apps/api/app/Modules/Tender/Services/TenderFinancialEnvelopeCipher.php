@@ -20,8 +20,7 @@ final readonly class TenderFinancialEnvelopeCipher
         string $companyId,
         string $draftId,
         string $registrationId,
-    ): EncryptedTenderFinancialEnvelope
-    {
+    ): EncryptedTenderFinancialEnvelope {
         $key = $this->key();
         $nonce = random_bytes(self::NONCE_LENGTH);
         $tag = '';
@@ -49,8 +48,7 @@ final readonly class TenderFinancialEnvelopeCipher
         string $companyId,
         string $draftId,
         string $registrationId,
-    ): string
-    {
+    ): string {
         return json_encode([
             'purpose' => 'blueprint-authority:tender-financial-envelope:v2',
             'tenderPackageId' => $tenderId,

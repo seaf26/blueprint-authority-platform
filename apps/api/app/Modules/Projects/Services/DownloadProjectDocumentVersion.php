@@ -89,7 +89,7 @@ final readonly class DownloadProjectDocumentVersion
     }
 
     /**
-     * @param array<string, mixed> $evidenceRef
+     * @param  array<string, mixed>  $evidenceRef
      */
     private function hasExactScope(array $evidenceRef, string $projectId, string $companyId, string $documentId, int $businessVersion): bool
     {

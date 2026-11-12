@@ -6,7 +6,7 @@ namespace App\Modules\Site\Services;
 final class SiteInspectionOverlapMatcher
 {
     /**
-     * @param list<array<string, mixed>> $items
+     * @param  list<array<string, mixed>>  $items
      * @return list<array{locationGrid:string, inspections:list<array<string,mixed>>}>
      */
     public function find(array $items): array

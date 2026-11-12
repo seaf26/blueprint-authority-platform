@@ -23,27 +23,44 @@ final readonly class DiscardIpcClaimDraft
     public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private SiteContractSourceReader $contracts, private IpcClaimDraftRepository $drafts) {}
 
     /**
-     * @param array{contract_id:string,work_item_id:string,expected_version:int,command_id:string} $input
+     * @param  array{contract_id:string,work_item_id:string,expected_version:int,command_id:string}  $input
      * @return array<string, mixed>
      */
     public function execute(User $user, array $input): array
     {
         $account = $this->authority->customerAccountFor($user);
-        if ($account === null) return ['status' => 'denied'];
+        if ($account === null) {
+            return ['status' => 'denied'];
+        }
+
         return DB::transaction(/** @return array<string, mixed> */ function () use ($user, $account, $input): array {
             $current = $this->authority->customerAccountFor($user);
-            if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) return ['status' => 'denied'];
+            if ($current === null || $current->id !== $account->id || $current->company_id !== $account->company_id) {
+                return ['status' => 'denied'];
+            }
             $contract = $this->contracts->contractForSiteForUpdate($input['contract_id']);
-            if (! $this->available($contract) || $contract->awardedCompanyId !== $current->company_id) return ['status' => 'inaccessible'];
-            if (! $this->access->allows(new ScopedAccessRequest($current->id, 'payments.ipc.submit', ScopedGrantScope::contract($contract->projectId, $contract->id), AppointmentRequirement::None, now(), self::ROLES, phase: 'Execution', recordState: 'submitted'))) return ['status' => 'denied'];
-            if ($this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) === null) return ['status' => 'source-changed'];
+            if (! $this->available($contract) || $contract->awardedCompanyId !== $current->company_id) {
+                return ['status' => 'inaccessible'];
+            }
+            if (! $this->access->allows(new ScopedAccessRequest($current->id, 'payments.ipc.submit', ScopedGrantScope::contract($contract->projectId, $contract->id), AppointmentRequirement::None, now(), self::ROLES, phase: 'Execution', recordState: 'submitted'))) {
+                return ['status' => 'denied'];
+            }
+            if ($this->contracts->completedCurrentHandoverForSite($contract->id, $contract->businessVersion) === null) {
+                return ['status' => 'source-changed'];
+            }
             $draft = $this->drafts->draftForWorkItemForUpdate($current->id, $contract->id, $input['work_item_id']);
-            if ($draft === null || $draft->project_id !== $contract->projectId || (int) $draft->contract_business_version !== $contract->businessVersion) return ['status' => 'source-changed'];
-            if (! is_string($draft->id)) return ['status' => 'source-changed'];
+            if ($draft === null || $draft->project_id !== $contract->projectId || (int) $draft->contract_business_version !== $contract->businessVersion) {
+                return ['status' => 'source-changed'];
+            }
+            if (! is_string($draft->id)) {
+                return ['status' => 'source-changed'];
+            }
             $fingerprint = hash('sha256', json_encode(['actorId' => $current->id, 'contractId' => $contract->id, 'workItemId' => $input['work_item_id'], 'expectedVersion' => $input['expected_version'], 'action' => 'discard'], JSON_THROW_ON_ERROR));
             $prior = $this->drafts->commandForUpdate($input['command_id']);
             if ($prior !== null) {
-                if ($prior->actor_customer_account_id !== $current->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) return ['status' => 'retry-conflict'];
+                if ($prior->actor_customer_account_id !== $current->id || ! hash_equals($prior->command_fingerprint, $fingerprint)) {
+                    return ['status' => 'retry-conflict'];
+                }
                 try {
                     $result = json_decode($prior->result, true, 512, JSON_THROW_ON_ERROR);
                     $version = is_array($result) && is_int($result['businessVersion'] ?? null)
@@ -63,7 +80,9 @@ final readonly class DiscardIpcClaimDraft
                     || (int) $version->version_contract_business_version !== $contract->businessVersion
                     || (int) $version->business_version !== $input['expected_version'] + 1
                     || $version->version_state !== 'discarded' || $version->recorded_by_customer_account_id !== $current->id
-                    || $versionLines !== [] || ($result['lines'] ?? null) !== []) return ['status' => 'retry-conflict'];
+                    || $versionLines !== [] || ($result['lines'] ?? null) !== []) {
+                    return ['status' => 'retry-conflict'];
+                }
 
                 $replayedResult = [];
                 foreach ($result as $key => $value) {
@@ -75,7 +94,9 @@ final readonly class DiscardIpcClaimDraft
 
                 return ['status' => 'replayed', 'result' => $replayedResult];
             }
-            if ((int) $draft->business_version !== $input['expected_version'] || $draft->state !== 'active') return ['status' => 'version-conflict'];
+            if ((int) $draft->business_version !== $input['expected_version'] || $draft->state !== 'active') {
+                return ['status' => 'version-conflict'];
+            }
             $at = now();
             $version = (int) $draft->business_version + 1;
             $this->drafts->updateDraft($draft->id, ['business_version' => $version, 'state' => 'discarded', 'updated_at' => $at]);
@@ -83,6 +104,7 @@ final readonly class DiscardIpcClaimDraft
             $result = ['draftId' => $draft->id, 'workItemId' => $input['work_item_id'], 'businessVersion' => $version, 'state' => 'discarded', 'lines' => [], 'recordedAt' => $at->toISOString()];
             $this->drafts->createCommand(['command_id' => $input['command_id'], 'draft_id' => $draft->id, 'actor_customer_account_id' => $current->id, 'command_fingerprint' => $fingerprint, 'result' => json_encode($result, JSON_THROW_ON_ERROR), 'created_at' => $at]);
             $this->drafts->appendAudit(['id' => (string) Str::uuid(), 'action' => 'payments.ipc.draft.discard', 'draft_id' => $draft->id, 'actor_customer_account_id' => $current->id, 'company_id' => $current->company_id, 'project_id' => $contract->projectId, 'contract_id' => $contract->id, 'business_version' => $version, 'metadata' => json_encode(['state' => 'discarded'], JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at]);
+
             return ['status' => 'discarded', 'result' => $result];
         }, 3);
     }

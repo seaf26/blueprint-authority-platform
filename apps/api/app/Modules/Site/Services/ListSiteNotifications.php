@@ -11,12 +11,12 @@ use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
-use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
-use App\Modules\Site\Repositories\Contracts\SiteMeetingMinutesRepository;
+use App\Modules\Site\Repositories\Contracts\SiteContractorDrawingRepository;
 use App\Modules\Site\Repositories\Contracts\SiteGradeDNcrRepository;
 use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
 use App\Modules\Site\Repositories\Contracts\SiteManualNcrRepository;
-use App\Modules\Site\Repositories\Contracts\SiteContractorDrawingRepository;
+use App\Modules\Site\Repositories\Contracts\SiteMeetingMinutesRepository;
+use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -200,6 +200,7 @@ final readonly class ListSiteNotifications
             || (! $this->hasAnySiteAuthority($account, $contract) && ! $this->hasReadableSiteNotification($account, $contract))) {
             return ['status' => 'inaccessible'];
         }
+
         return DB::transaction(function () use ($user, $account, $contractId, $mutedCategories): array {
             $currentAccount = $this->authority->customerAccountFor($user);
             $contract = $this->contracts->contractForSite($contractId);
@@ -680,6 +681,7 @@ final readonly class ListSiteNotifications
                 && $inspection->project_id === $contract->projectId && $inspection->contract_id === $contract->id
                 && (int) $inspection->contract_business_version === $contract->businessVersion;
         }
+
         return $this->gradeDisputeActionNoticeIsCurrent($row, $contract);
     }
 

@@ -101,6 +101,7 @@ final readonly class DownloadAssignedDesignTransmittalFile
         $stat = fstat($stream);
         if (! is_array($stat) || $stat['size'] < 0) {
             fclose($stream);
+
             return ['status' => 'unavailable'];
         }
 

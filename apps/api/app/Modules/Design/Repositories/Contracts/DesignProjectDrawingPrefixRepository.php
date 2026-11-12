@@ -16,13 +16,13 @@ interface DesignProjectDrawingPrefixRepository
     public function findCommand(string $commandId): ?array;
 
     /**
-     * @param array<string, mixed> $attributes
+     * @param  array<string, mixed>  $attributes
      * @return array<string, mixed>
      */
     public function create(array $attributes): array;
 
     /**
-     * @param array<string, mixed> $attributes
+     * @param  array<string, mixed>  $attributes
      * @return array<string, mixed>
      */
     public function update(string $id, array $attributes): array;

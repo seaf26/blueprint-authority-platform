@@ -138,11 +138,14 @@ final readonly class EloquentIpcClaimRepository implements IpcClaimRepository
             ->orderByDesc('id')
             ->lockForUpdate()
             ->first();
-        if ($dispute === null) return null;
+        if ($dispute === null) {
+            return null;
+        }
         $response = DB::table('payment_ipc_owner_dispute_responses')->where('dispute_id', $dispute->id)->first();
         $dispute->response_id = $response?->id;
         $dispute->response_reason = $response?->response_reason;
         $dispute->responded_at = $response?->responded_at;
+
         return $dispute;
     }
 
@@ -797,14 +800,24 @@ final readonly class EloquentIpcClaimRepository implements IpcClaimRepository
     public function ownerEscalatedQuantityDisputes(string $contractId, string $projectId, int $contractBusinessVersion): array
     {
         return DB::table('payment_ipc_quantity_disputes as dispute')
-            ->join('payment_ipc_quantity_dispute_actions as escalation', function ($join): void { $join->on('escalation.dispute_id', '=', 'dispute.id')->where('escalation.action', '=', 'owner-escalation'); })
+            ->join('payment_ipc_quantity_dispute_actions as escalation', function ($join): void {
+                $join->on('escalation.dispute_id', '=', 'dispute.id')->where('escalation.action', '=', 'owner-escalation');
+            })
             ->join('payment_ipc_claim_qs_decisions as qs', 'qs.claim_id', '=', 'dispute.claim_id')
-            ->join('payment_ipc_claim_qs_line_decisions as qs_line', function ($join): void { $join->on('qs_line.claim_id', '=', 'dispute.claim_id')->on('qs_line.claim_line_id', '=', 'dispute.claim_line_id'); })
-            ->leftJoin('payment_ipc_quantity_dispute_actions as re', function ($join): void { $join->on('re.dispute_id', '=', 'dispute.id')->where('re.action', '=', 're-review'); })
-            ->leftJoin('payment_ipc_quantity_dispute_actions as owner', function ($join): void { $join->on('owner.dispute_id', '=', 'dispute.id')->where('owner.action', '=', 'owner-resolution'); })
+            ->join('payment_ipc_claim_qs_line_decisions as qs_line', function ($join): void {
+                $join->on('qs_line.claim_id', '=', 'dispute.claim_id')->on('qs_line.claim_line_id', '=', 'dispute.claim_line_id');
+            })
+            ->leftJoin('payment_ipc_quantity_dispute_actions as re', function ($join): void {
+                $join->on('re.dispute_id', '=', 'dispute.id')->where('re.action', '=', 're-review');
+            })
+            ->leftJoin('payment_ipc_quantity_dispute_actions as owner', function ($join): void {
+                $join->on('owner.dispute_id', '=', 'dispute.id')->where('owner.action', '=', 'owner-resolution');
+            })
             ->where('dispute.contract_id', $contractId)
             ->where('dispute.project_id', $projectId)
-            ->join('payment_ipc_claims as claim', function ($join): void { $join->on('claim.id', '=', 'dispute.claim_id')->on('claim.business_version', '=', 'dispute.ipc_business_version'); })
+            ->join('payment_ipc_claims as claim', function ($join): void {
+                $join->on('claim.id', '=', 'dispute.claim_id')->on('claim.business_version', '=', 'dispute.ipc_business_version');
+            })
             ->where('claim.contract_business_version', $contractBusinessVersion)
             ->orderBy('dispute.submitted_at')
             ->orderBy('dispute.id')
@@ -826,14 +839,26 @@ final readonly class EloquentIpcClaimRepository implements IpcClaimRepository
     public function quantityDisputesForActor(string $contractId, string $projectId, int $contractBusinessVersion, string $actorId, string $audience): array
     {
         $query = DB::table('payment_ipc_quantity_disputes as dispute')
-            ->join('payment_ipc_claim_qs_line_decisions as qs_line', function ($join): void { $join->on('qs_line.claim_id', '=', 'dispute.claim_id')->on('qs_line.claim_line_id', '=', 'dispute.claim_line_id'); })
-            ->join('payment_ipc_claims as claim', function ($join): void { $join->on('claim.id', '=', 'dispute.claim_id')->on('claim.business_version', '=', 'dispute.ipc_business_version'); })
-            ->leftJoin('payment_ipc_quantity_dispute_actions as re', function ($join): void { $join->on('re.dispute_id', '=', 'dispute.id')->where('re.action', '=', 're-review'); })
-            ->leftJoin('payment_ipc_quantity_dispute_actions as escalation', function ($join): void { $join->on('escalation.dispute_id', '=', 'dispute.id')->where('escalation.action', '=', 'owner-escalation'); })
+            ->join('payment_ipc_claim_qs_line_decisions as qs_line', function ($join): void {
+                $join->on('qs_line.claim_id', '=', 'dispute.claim_id')->on('qs_line.claim_line_id', '=', 'dispute.claim_line_id');
+            })
+            ->join('payment_ipc_claims as claim', function ($join): void {
+                $join->on('claim.id', '=', 'dispute.claim_id')->on('claim.business_version', '=', 'dispute.ipc_business_version');
+            })
+            ->leftJoin('payment_ipc_quantity_dispute_actions as re', function ($join): void {
+                $join->on('re.dispute_id', '=', 'dispute.id')->where('re.action', '=', 're-review');
+            })
+            ->leftJoin('payment_ipc_quantity_dispute_actions as escalation', function ($join): void {
+                $join->on('escalation.dispute_id', '=', 'dispute.id')->where('escalation.action', '=', 'owner-escalation');
+            })
             ->where('dispute.contract_id', $contractId)->where('dispute.project_id', $projectId)
             ->where('claim.contract_business_version', $contractBusinessVersion);
-        if ($audience === 'contractor') $query->where('dispute.contractor_customer_account_id', $actorId);
-        else $query->whereNull('re.id')->where('qs_line.qs_customer_account_id', '<>', $actorId)->where('claim.submitted_by_customer_account_id', '<>', $actorId);
+        if ($audience === 'contractor') {
+            $query->where('dispute.contractor_customer_account_id', $actorId);
+        } else {
+            $query->whereNull('re.id')->where('qs_line.qs_customer_account_id', '<>', $actorId)->where('claim.submitted_by_customer_account_id', '<>', $actorId);
+        }
+
         return $query->orderBy('dispute.submitted_at')->orderBy('dispute.id')->limit(100)->get([
             'dispute.id as dispute_id', 'dispute.claim_id', 'dispute.claim_line_id', 'dispute.ipc_business_version', 'dispute.original_claimed_quantity', 'dispute.qs_quantity', 'dispute.qs_reduction_reason', 'dispute.contractor_evidence_refs', 'dispute.contractor_customer_account_id', 'dispute.submitted_at',
             'qs_line.qs_customer_account_id as qs_actor_id', 'qs_line.decided_at as qs_decided_at', 'qs_line.evidence_refs as qs_evidence_refs',
@@ -846,11 +871,15 @@ final readonly class EloquentIpcClaimRepository implements IpcClaimRepository
     {
         return DB::table('payment_ipc_claim_lines as line')
             ->join('payment_ipc_claims as claim', 'claim.id', '=', 'line.claim_id')
-            ->join('payment_ipc_claim_qs_line_decisions as qs', function ($join): void { $join->on('qs.claim_id', '=', 'line.claim_id')->on('qs.claim_line_id', '=', 'line.id'); })
+            ->join('payment_ipc_claim_qs_line_decisions as qs', function ($join): void {
+                $join->on('qs.claim_id', '=', 'line.claim_id')->on('qs.claim_line_id', '=', 'line.id');
+            })
             ->where('claim.contract_id', $contractId)->where('claim.project_id', $projectId)->where('claim.contract_business_version', $contractBusinessVersion)
             ->where('claim.submitted_by_customer_account_id', $actorId)->where('claim.state', 'submitted')
             ->whereRaw('CAST(qs.certified_quantity AS DECIMAL(30,9)) < CAST(line.claimed_quantity AS DECIMAL(30,9))')
-            ->whereNotExists(function ($query): void { $query->selectRaw('1')->from('payment_ipc_quantity_disputes as dispute')->whereColumn('dispute.claim_id', 'line.claim_id')->whereColumn('dispute.claim_line_id', 'line.id'); })
+            ->whereNotExists(function ($query): void {
+                $query->selectRaw('1')->from('payment_ipc_quantity_disputes as dispute')->whereColumn('dispute.claim_id', 'line.claim_id')->whereColumn('dispute.claim_line_id', 'line.id');
+            })
             ->orderBy('claim.submitted_at')->orderBy('line.id')->limit(100)->get([
                 'claim.id as claim_id', 'claim.business_version as ipc_business_version', 'line.id as claim_line_id', 'line.claimed_quantity as original_claimed_quantity',
                 'line.evidence_refs as contractor_evidence_refs', 'qs.certified_quantity as qs_quantity', 'qs.reduction_reason as qs_reduction_reason', 'qs.evidence_refs as qs_evidence_refs',
@@ -873,9 +902,12 @@ final readonly class EloquentIpcClaimRepository implements IpcClaimRepository
 
     public function sumQuantities(array $quantities): string
     {
-        if ($quantities === []) return '0.000000000';
+        if ($quantities === []) {
+            return '0.000000000';
+        }
         $expression = implode(' + ', array_fill(0, count($quantities), 'CAST(? AS DECIMAL(30,9))'));
         $row = DB::selectOne("SELECT CAST({$expression} AS CHAR) AS total", $quantities);
+
         return (string) ($row->total ?? '0.000000000');
     }
 

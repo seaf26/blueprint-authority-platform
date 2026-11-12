@@ -14,14 +14,20 @@ final class ConfirmIpcPaymentReceiptController extends Controller
     public function __invoke(Request $request, string $ipcVersionId, ConfirmIpcPaymentReceipt $confirm): JsonResponse
     {
         $user = $request->user();
-        if (! $user instanceof User) return $this->error('FORBIDDEN', 'A current Contractor receipt authority is required.', 403);
+        if (! $user instanceof User) {
+            return $this->error('FORBIDDEN', 'A current Contractor receipt authority is required.', 403);
+        }
         $body = $request->all();
-        if (array_keys($body) !== ['command'] || ! is_array($body['command'] ?? null)) return $this->error('VALIDATION_FAILED', 'The request must contain one command.', 400);
+        if (array_keys($body) !== ['command'] || ! is_array($body['command'] ?? null)) {
+            return $this->error('VALIDATION_FAILED', 'The request must contain one command.', 400);
+        }
         $command = $body['command'];
         $keys = array_keys($command);
         sort($keys);
         $expected = ['businessVersion', 'commandId', 'commandType', 'evidenceFileVersionIds', 'expectedConcurrencyVersion', 'retryKey', 'target', 'verifiedPaymentEventId'];
-        if ($keys !== $expected) return $this->error('VALIDATION_FAILED', 'The command contains unsupported or missing fields.', 400);
+        if ($keys !== $expected) {
+            return $this->error('VALIDATION_FAILED', 'The command contains unsupported or missing fields.', 400);
+        }
         $validator = Validator::make($command, [
             'commandId' => ['required', 'uuid'], 'commandType' => ['required', 'in:ipc.receipt-confirm'],
             'target' => ['required', 'array:recordType,recordId,businessVersion'], 'target.recordType' => ['required', 'in:ipc-version'],
@@ -47,6 +53,7 @@ final class ConfirmIpcPaymentReceiptController extends Controller
             'expected_concurrency_version' => (int) $command['expectedConcurrencyVersion'],
             'installment_event_id' => $command['verifiedPaymentEventId'],
         ]);
+
         return match ($result['status']) {
             'confirmed', 'replayed' => response()->json(['data' => $result['result']], 202),
             'denied', 'duty-separation' => $this->error('FORBIDDEN', 'A distinct Contractor Director with current payment.receipt.confirm authority is required.', 403),

@@ -8,8 +8,8 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Repositories\Contracts\ScopedAccessGrantRepository;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
-use Illuminate\Support\Carbon;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Ramsey\Uuid\Uuid;
@@ -304,8 +304,7 @@ final readonly class ScanSiteNotificationDeadlines
         Carbon $escalationDueAt,
         ?string $responsibleAccountId,
         Carbon $evaluatedAt,
-    ): void
-    {
+    ): void {
         DB::transaction(function () use ($inspection, $scopeCompanyId, $escalationDueAt, $responsibleAccountId, $evaluatedAt): void {
             $current = DB::table('site_inspection_requests')->where('id', $inspection->id)->lockForUpdate()->first();
             if ($current === null || ! in_array($current->state, ['submitted', 'claimed'], true)

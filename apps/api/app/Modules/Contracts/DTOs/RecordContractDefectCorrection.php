@@ -7,7 +7,10 @@ final readonly class RecordContractDefectCorrection implements ContractCompletio
     /** @param list<string> $evidenceFileVersionIds */
     public function __construct(public string $defectId, public string $correction, public array $evidenceFileVersionIds) {}
 
-    public function action(): string { return 'correct'; }
+    public function action(): string
+    {
+        return 'correct';
+    }
 
     public function facts(): array
     {
