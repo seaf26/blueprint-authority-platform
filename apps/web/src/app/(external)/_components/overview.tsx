@@ -34,7 +34,7 @@ export function Overview() {
       <div className="grid grid-cols-1 gap-12 md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] md:gap-16">
         <div className="flex flex-col gap-10 md:gap-12">
           <div className="flex flex-col gap-4">
-            <p className="font-medium text-muted-foreground text-xs">About</p>
+            <p className="text-muted-foreground text-xs font-medium">About</p>
             <h2 className="text-pretty text-xl leading-7 tracking-tight" id="overview-title">
               An open source shadcn/ui admin dashboard with 25+ screens, ready to make your own.
             </h2>

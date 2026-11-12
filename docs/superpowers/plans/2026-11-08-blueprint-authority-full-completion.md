@@ -2069,3 +2069,4 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 ## CI lint unblock — 2026-11-12
 
 - Run `43139794946` passed the web foundation regressions but web lint stopped on one class-order diagnostic in the inherited external dashboard intro. Reordered that existing Tailwind class list only; no layout or dashboard workflow changed. The API job also remains blocked at PHPStan with 118 existing diagnostics across modules; do not claim API verification until those are resolved or formally scoped. The contract job was still running at this checkpoint.
+- Run `43140167003` still used the earlier commit and exposed the next class-order diagnostic in the external overview's “About” label; corrected that class ordering only. Its API format/analyse and contract jobs remain in progress at the time of this edit.
