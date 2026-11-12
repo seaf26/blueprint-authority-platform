@@ -13,6 +13,10 @@ No test, lint, typecheck, OpenAPI validation, build, or browser walkthrough was
 run; include this in the coordinated PL-16/W-05 bulk pass. Email/provider paths
 remain paused; `tmp/` remains untouched.
 
+## Coding checkpoint — 2026-11-12 — T-07 Contractor package context
+
+The Contractor Tender status card now shows the current issued package business version already present in the role-scoped status response. Added English/Arabic labels, locale-aware number display, regression-source assertions, and the implementation note in [spec 162](../../specs/162-tender-status-read-workspace/spec.md). The Owner card and API/contract shapes are unchanged; no bid, financial, addendum, or authority behavior changed. No tests, lint, typecheck, build, contract check, or browser walkthrough ran; include this source in the coordinated Tender/Web bulk pass. T-07/W-05 remain open pending full acceptance and review.
+
 ## Coding checkpoint — 2026-11-12 — Current Owner type across Tender workflows
 
 Reconciled the `Owner`/legacy `Client` company-type handling across Tender status, prequalification evaluation, addendum publication/read, bid-deadline extension, and committee clarification requests. The shared Owner predicate preserves exact company binding and all existing scoped role/permission checks. Added synthetic regression sources and [spec 313](../../specs/313-tender-owner-company-type-compatibility/spec.md). Existing opening/evaluation list projections already accepted both types. Tests remain deferred to the coordinated bulk MySQL/contract/Web pass; the Tender task statuses remain open.

@@ -132,6 +132,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
             <CardHeader><CardTitle>{copy.contractor}</CardTitle></CardHeader>
             <CardContent className="grid gap-5 sm:grid-cols-2">
               <div><p className="text-muted-foreground text-sm">{copy.registration}</p><p className="font-medium">{workspace.registration === "registered" ? copy.registeredValue : copy.noRegistration}</p></div>
+              <div><p className="text-muted-foreground text-sm">{copy.currentPackageVersion}</p><p className="font-medium tabular-nums">{formatNumber(workspace.packageBusinessVersion, locale)}</p></div>
               <div><p className="text-muted-foreground text-sm">{copy.qualification}</p><p className="font-medium">{({ none: copy.none, Pass: copy.pass, Fail: copy.fail, "not-current": copy.notCurrent })[workspace.qualification]}</p></div>
               <div><p className="text-muted-foreground text-sm">{copy.bidDeadline}</p><p className="font-medium tabular-nums">{formatProjectDateTime(workspace.bidDeadline, locale, timeZone)}</p></div>
               <div><p className="text-muted-foreground text-sm">{copy.bidStatus}</p><p className="font-medium">{workspace.bidStatus === "submitted" ? copy.submitted : workspace.bidStatus === "no-bid" ? copy.noBid : copy.notSubmitted}</p></div>

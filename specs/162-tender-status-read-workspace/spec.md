@@ -52,6 +52,10 @@ The Contractor projection uses three states for its own package version: `submit
 - Regression sources cover pre-deadline, post-deadline, exact-deadline contract projection, deadline extension, API projection, strict BFF parsing, and localized display. No tests or validators have been run; include them in the coordinated bulk pass. T-07 remains open pending full verification and review.
 - The Owner's empty pending-items section now has an explicit EN/AR message when no clarification response or addendum acknowledgement is outstanding; a deferred source assertion protects the rendering.
 
+## Contractor package context — 2026-11-12
+
+The Contractor status card now explicitly displays the current issued package business version already returned by the scoped status projection. This lets the bidder identify which package its qualification, addendum acknowledgements, and bid status relate to. The label and number formatting follow the active project locale; the Owner view and API/OpenAPI/fixture shapes are unchanged. The existing status regression source now covers the EN/AR labels and rendering. Checks and browser walkthrough remain deferred to the coordinated bulk pass; T-07 stays open.
+
 ## Dependencies and data
 
 - Existing Tender OpenAPI operation/schema and route-inventory validation.

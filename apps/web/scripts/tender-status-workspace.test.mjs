@@ -16,12 +16,15 @@ test("Tender status workspace is localized, role-shaped, and supports RTL locale
   assert.match(locale, /title:\s*"حالة المناقصة"/);
   assert.match(locale, /tenderId:\s*"Tender ID"/);
   assert.match(locale, /tenderId:\s*"معرّف المناقصة"/);
+  assert.match(locale, /currentPackageVersion:\s*"Current issued package version"/);
+  assert.match(locale, /currentPackageVersion:\s*"إصدار حزمة المناقصة الصادرة حاليًا"/);
   assert.match(page, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(page, /import \{ formatProjectDateTime \} from "@\/lib\/i18n\/project-date"/);
   assert.match(page, /formatProjectDateTime\(workspace\.bidDeadline, locale, timeZone\)/);
   assert.match(page, /new Intl\.NumberFormat\(locale === "ar" \? "ar-EG" : "en-GB"\)/);
   assert.match(page, /workspace\.audience === "owner"/);
   assert.match(page, /workspace\.registration === "registered" \? copy\.registeredValue : copy\.noRegistration/);
+  assert.match(page, /copy\.currentPackageVersion[\s\S]*?formatNumber\(workspace\.packageBusinessVersion, locale\)/);
   assert.match(page, /formatProjectDateTime\(workspace\.bidDeadline, locale, timeZone\)/);
   assert.match(page, /workspace\.bidStatus === "no-bid" \? copy\.noBid : copy\.notSubmitted/);
   assert.match(locale, /notSubmitted: "Not submitted yet"/);
