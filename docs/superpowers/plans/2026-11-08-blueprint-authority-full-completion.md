@@ -2,7 +2,7 @@
 
 ## Coding checkpoint — 2026-11-12 — Site notification count localization
 
-Localized the Site inbox unread count with the active dashboard locale for both the badge and its descriptive label. Added deferred regression assertions. No API or notification behavior changed; checks and bilingual browser review remain in the coordinated bulk pass, and PL-07/W-05 remain open.
+Localized the Site inbox unread count with the active dashboard locale for both the badge and its descriptive label. Added deferred regression assertions. No API or notification behavior changed; local checks and bilingual browser review remain in the coordinated bulk pass, and PL-07/W-05 remain open. GitHub run [43202604437](https://github.com/seaf26/blueprint-authority-platform/actions/runs/43202604437) failed before any job step started (api/contracts/web all have no steps or logs), so it provides no code-check result.
 
 ## Coding checkpoint — 2026-11-12 — Serialize Site notification preference writes
 
