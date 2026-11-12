@@ -5943,6 +5943,33 @@ final class ExecutionAppointmentLookupTest extends TestCase
         }
     }
 
+    public function test_initial_assignment_after_the_adjusted_due_time_starts_its_own_four_hour_window(): void
+    {
+        $this->seedClaimableSiteInspection();
+        $inspectionId = '81000000-0000-0000-0000-000000000001';
+        Carbon::setTestNow('2026-10-27 13:00:00');
+        $this->claimSeededInspection($inspectionId);
+
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT_ID.'/site/inspections/queue')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.due_at', '2026-10-27T10:30:00.000000Z')
+            ->assertJsonPath('data.items.0.current_assignee.id', self::CONSULTANT_ACCOUNT_ID)
+            ->assertJsonPath('data.items.0.response_window_started_at', '2026-10-27T13:00:00.000000Z')
+            ->assertJsonPath('data.items.0.response_window_ends_at', '2026-10-27T17:00:00.000000Z');
+
+        $scanner = app(ScanSiteNotificationDeadlines::class);
+        Carbon::setTestNow('2026-10-27 17:00:00');
+        $scanner->scanContract(self::CONTRACT_ID);
+        self::assertSame(0, DB::table('site_consultant_sla_breaches')->where('inspection_request_id', $inspectionId)->count());
+
+        Carbon::setTestNow('2026-10-27 17:00:01');
+        $scanner->scanContract(self::CONTRACT_ID);
+        $breach = DB::table('site_consultant_sla_breaches')->where('inspection_request_id', $inspectionId)->first();
+        self::assertNotNull($breach);
+        self::assertSame(self::CONSULTANT_ACCOUNT_ID, $breach->responsible_customer_account_id);
+        self::assertSame('2026-10-27 17:00:00', Carbon::parse($breach->escalation_due_at)->format('Y-m-d H:i:s'));
+    }
+
     public function test_site_notification_rejects_partial_or_invalid_immutable_source_tuples(): void
     {
         foreach ([
