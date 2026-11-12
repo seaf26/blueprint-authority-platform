@@ -13,6 +13,7 @@ import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard
 
 import { programmeCopy } from "./programme-copy";
 import { ProgrammeSourcePreview } from "./programme-source-preview";
+import { parseProgrammeCsv, ProgrammeCsvFormatError, type ProgrammeCsvIssue } from "./programme-csv";
 
 type Locale = "en" | "ar";
 type Activity = { activity_id: string; discipline: string; planned_start: string; planned_end: string; duration_days: number | null; calendar_ref: string | null; predecessors: string[]; resources: string[]; milestone_ref: string | null; critical_path: boolean; cash_flow: Array<{ period: string; amount_minor: number; currency: string }> };
@@ -67,6 +68,9 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
   const [programmeId, setProgrammeId] = useState(initial.revisions.at(-1)?.programme_id ?? "");
   const [sourceId, setSourceId] = useState(initial.revisions.at(-1)?.source_file_version_id ?? "");
   const [sourceFile, setSourceFile] = useState<File | null>(null);
+  const [draftNeedsSave, setDraftNeedsSave] = useState(false);
+  const [activityImportIssues, setActivityImportIssues] = useState<ProgrammeCsvIssue[]>([]);
+  const [activityValidationMessage, setActivityValidationMessage] = useState("");
   const [sourceFileInputKey, setSourceFileInputKey] = useState(0);
   const [reviewDecision, setReviewDecision] = useState<"approve" | "reject">("approve");
   const [reason, setReason] = useState("");
@@ -92,7 +96,6 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
   const correctionCandidates = workspace.weekly_reports.filter((report) => !supersededReportIds.has(report.report_id) && baselineRevision !== undefined && report.week_ending === weekEnding
     && report.baseline.programme_id === baselineRevision?.programme_id
     && report.baseline.business_version === baselineRevision.business_version);
-  const canSubmit = latest?.status === "Draft" && Boolean(sourceId);
   const canReview = workspace.capabilities.can_review && latest?.status === "Submitted";
 
   async function refresh() {
@@ -118,6 +121,7 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
       const result = await response.json();
       if (!response.ok) { setMessage(response.status === 409 ? copy.conflict : response.status === 403 ? copy.unavailableAction : copy.failed); return; }
       if (kind === "draft" && !sourceFile) clearDirty("programme:draft");
+      if (kind === "draft" && !sourceFile) { setDraftNeedsSave(false); setActivityValidationMessage(""); }
       if (kind === "review") {
         clearDirty("programme:review");
         setReason("");
@@ -139,6 +143,7 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
 
   async function saveDraft(event: FormEvent) {
     event.preventDefault();
+    if (!validateActivities()) return;
     if (!validateCashFlowDrafts()) return;
     await command("draft", {
       ...(programmeId ? { programme_id: programmeId } : {}),
@@ -153,18 +158,36 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
   async function uploadSource(event: FormEvent) {
     event.preventDefault();
     if (!programmeId || !latest || !sourceFile) { setMessage(copy.fileRequired); return; }
-    const csrf = csrfToken();
-    if (!csrf) { setMessage(copy.failed); return; }
-    const form = new FormData(); form.set("programmeId", programmeId); form.set("version", String(latest.business_version)); form.set("commandId", crypto.randomUUID()); form.set("file", sourceFile);
     setWorking(true);
+    let imported: ReturnType<typeof parseProgrammeCsv>;
+    try { imported = parseProgrammeCsv(await sourceFile.text()); }
+    catch (error) {
+      setMessage(error instanceof ProgrammeCsvFormatError
+        ? error.code === "headers" ? copy.csvHeadersInvalid
+          : error.code === "empty" ? copy.csvEmpty
+            : error.code === "limit" ? copy.csvActivityLimit
+              : copy.csvRowMalformed.replace("{row}", String(error.row ?? ""))
+        : copy.csvStructureInvalid);
+      setWorking(false);
+      return;
+    }
+    const csrf = csrfToken();
+    if (!csrf) { setMessage(copy.failed); setWorking(false); return; }
+    const form = new FormData(); form.set("programmeId", programmeId); form.set("version", String(latest.business_version)); form.set("commandId", crypto.randomUUID()); form.set("file", sourceFile);
     try {
       const response = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/programme/source`, { method: "POST", headers: { "X-CSRF-Token": csrf }, body: form });
       const result = await response.json();
       if (!response.ok || !result.data?.file_version_id) { setMessage(response.status === 403 ? copy.unavailableAction : copy.failed); return; }
       setSourceId(result.data.file_version_id);
+      setActivities(imported.activities);
+      setCashFlowDrafts({});
+      setCashFlowErrors({});
+      setActivityImportIssues(imported.issues);
+      setActivityValidationMessage("");
+      setDraftNeedsSave(true);
       setSourceFile(null);
       setSourceFileInputKey((key) => key + 1);
-      setMessage(copy.sourceUploaded);
+      setMessage(imported.issues.length ? copy.csvReviewIssues : copy.sourceUploaded);
     } catch { setMessage(copy.failed); }
     finally { setWorking(false); }
   }
@@ -185,6 +208,8 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
   async function submitProgramme(event: FormEvent) {
     event.preventDefault();
     if (!latest) return;
+    if (draftNeedsSave || sourceFile || !sourceId || activityImportIssues.length > 0) { setActivityValidationMessage(copy.saveCorrectedDraftFirst); return; }
+    if (!validateActivities()) return;
     if (!validateCashFlowDrafts()) return;
     await command("submit", {
       expected_contract_business_version: workspace.contract_business_version,
@@ -217,11 +242,31 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
 
   function updateActivity<K extends keyof Activity>(index: number, key: K, value: Activity[K]) {
     markDirty("programme:draft");
+    setDraftNeedsSave(true);
+    setActivityValidationMessage("");
+    setActivityImportIssues((issues) => issues.filter((issue) => issue.row !== index + 2 || issue.field !== key));
     setActivities((list) => list.map((activity, row) => row === index ? { ...activity, [key]: value } : activity));
+  }
+
+  function validateActivities(): boolean {
+    const ids = activities.map((activity) => activity.activity_id.trim());
+    const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+    const invalid = activities.length === 0 || activities.some((activity) => !activity.activity_id.trim() || !activity.discipline.trim()
+      || !validDate(activity.planned_start) || !validDate(activity.planned_end) || activity.planned_end < activity.planned_start
+      || activity.activity_id.trim().length > 120 || activity.discipline.trim().length > 120
+      || (activity.duration_days !== null && (!Number.isInteger(activity.duration_days) || activity.duration_days < 1 || activity.duration_days > 36500))
+      || new Set(ids).size !== ids.length
+      || activity.predecessors.length > 5000 || new Set(activity.predecessors).size !== activity.predecessors.length
+      || activity.predecessors.some((predecessor) => !ids.includes(predecessor) || predecessor === activity.activity_id.trim())
+      || activity.resources.length > 100 || new Set(activity.resources).size !== activity.resources.length);
+    if (invalid || activityImportIssues.length > 0) { setActivityValidationMessage(copy.activityFieldsInvalid); return false; }
+    setActivityValidationMessage("");
+    return true;
   }
 
   function removeActivity(index: number) {
     markDirty("programme:draft");
+    setDraftNeedsSave(true);
     const reindex = <T,>(current: Record<number, T>): Record<number, T> => Object.fromEntries(
       Object.entries(current).flatMap(([key, value]) => {
         const row = Number(key);
@@ -232,12 +277,17 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
     setActivities((rows) => rows.filter((_, row) => row !== index));
     setCashFlowDrafts(reindex);
     setCashFlowErrors(reindex);
+    setActivityImportIssues((issues) => issues.flatMap((issue) => issue.row === index + 2 ? [] : [{ ...issue, row: issue.row > index + 2 ? issue.row - 1 : issue.row }]));
   }
 
   function isCashFlow(value: unknown): value is Activity["cash_flow"] {
     return Array.isArray(value) && value.every((entry) => entry && typeof entry === "object"
       && typeof entry.period === "string" && typeof entry.amount_minor === "number" && Number.isSafeInteger(entry.amount_minor) && entry.amount_minor >= 0
-      && typeof entry.currency === "string" && /^[A-Z]{3}$/.test(entry.currency));
+      && entry.amount_minor <= 9_000_000_000_000_000
+      && /^\d{4}-\d{2}-\d{2}$/.test(entry.period) && !Number.isNaN(Date.parse(`${entry.period}T00:00:00Z`))
+      && new Date(`${entry.period}T00:00:00Z`).toISOString().slice(0, 10) === entry.period
+      && typeof entry.currency === "string" && /^[A-Z]{3}$/.test(entry.currency))
+      && new Set(value.map((entry) => entry.period)).size === value.length;
   }
 
   function validateCashFlowDrafts(): boolean {
@@ -277,9 +327,9 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
         </article>)}
       </CardContent></Card>
 
-      {workspace.capabilities.can_submit && (latest?.status === "Draft" || !latest || latest.status === "Rejected") ? <Card><CardHeader><CardTitle>{copy.draft}</CardTitle><CardDescription>{copy.activityJsonHint}</CardDescription></CardHeader><CardContent><form onSubmit={saveDraft} className="space-y-4">
-        <div className="space-y-2"><Label htmlFor="planned-completion">{copy.plannedCompletion}</Label><Input id="planned-completion" type="date" required value={plannedDate} onChange={(event) => { markDirty("programme:draft"); setPlannedDate(event.target.value); }} /></div>
-        <div className="space-y-3">{activities.map((activity, index) => <fieldset key={`${index}-${activity.activity_id}`} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2">
+      {workspace.capabilities.can_submit && (latest?.status === "Draft" || !latest || latest.status === "Rejected") ? <Card><CardHeader><CardTitle>{copy.draft}</CardTitle><CardDescription>{copy.activityJsonHint}</CardDescription></CardHeader><CardContent><form onSubmit={saveDraft}><fieldset disabled={working} className="space-y-4">
+        <div className="space-y-2"><Label htmlFor="planned-completion">{copy.plannedCompletion}</Label><Input id="planned-completion" type="date" required value={plannedDate} onChange={(event) => { markDirty("programme:draft"); setDraftNeedsSave(true); setPlannedDate(event.target.value); }} /></div>
+        <h3 className="font-medium">{copy.activityReviewHeading}</h3><div className="space-y-3">{activities.map((activity, index) => <fieldset key={`${index}-${activity.activity_id}`} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2">
           <legend className="px-1 text-sm font-medium">{copy.activities} {index + 1}</legend>
           <Field id={`activity-${index}-id`} label={copy.activityId} required value={activity.activity_id} onChange={(value) => updateActivity(index, "activity_id", value)} />
           <Field id={`activity-${index}-discipline`} label={copy.discipline} required value={activity.discipline} onChange={(value) => updateActivity(index, "discipline", value)} />
@@ -291,13 +341,16 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
           <Field id={`activity-${index}-resources`} label={copy.resources} value={activity.resources.join(", ")} onChange={(value) => updateActivity(index, "resources", value.split(",").map((part) => part.trim()).filter(Boolean))} />
           <Field id={`activity-${index}-milestone`} label={copy.milestoneReference} value={activity.milestone_ref ?? ""} onChange={(value) => updateActivity(index, "milestone_ref", value || null)} />
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={activity.critical_path} onChange={(event) => updateActivity(index, "critical_path", event.target.checked)} />{copy.criticalPathActivity}</label>
-          <div className="space-y-2 sm:col-span-2"><Label htmlFor={`activity-${index}-cash-flow`}>{copy.cashFlow}</Label><Textarea id={`activity-${index}-cash-flow`} dir="ltr" className="min-h-20 font-mono" value={cashFlowDrafts[index] ?? JSON.stringify(activity.cash_flow, null, 2)} aria-invalid={Boolean(cashFlowErrors[index])} aria-describedby={cashFlowErrors[index] ? `activity-${index}-cash-flow-error` : undefined} onChange={(event) => { markDirty("programme:draft"); const value = event.target.value; setCashFlowDrafts((drafts) => ({ ...drafts, [index]: value })); try { const parsed: unknown = JSON.parse(value); if (isCashFlow(parsed)) { updateActivity(index, "cash_flow", parsed); setCashFlowErrors((errors) => { const next = { ...errors }; delete next[index]; return next; }); } else { setCashFlowErrors((errors) => ({ ...errors, [index]: copy.cashFlowInvalid })); } } catch { setCashFlowErrors((errors) => ({ ...errors, [index]: copy.cashFlowInvalid })); } }} />{cashFlowErrors[index] ? <p id={`activity-${index}-cash-flow-error`} className="text-sm text-destructive" role="alert">{cashFlowErrors[index]}</p> : null}</div>
+          <div className="space-y-2 sm:col-span-2"><Label htmlFor={`activity-${index}-cash-flow`}>{copy.cashFlow}</Label><Textarea id={`activity-${index}-cash-flow`} dir="ltr" className="min-h-20 font-mono" value={cashFlowDrafts[index] ?? JSON.stringify(activity.cash_flow, null, 2)} aria-invalid={Boolean(cashFlowErrors[index])} aria-describedby={cashFlowErrors[index] ? `activity-${index}-cash-flow-error` : undefined} onChange={(event) => { markDirty("programme:draft"); setDraftNeedsSave(true); const value = event.target.value; setCashFlowDrafts((drafts) => ({ ...drafts, [index]: value })); try { const parsed: unknown = JSON.parse(value); if (isCashFlow(parsed)) { updateActivity(index, "cash_flow", parsed); setCashFlowErrors((errors) => { const next = { ...errors }; delete next[index]; return next; }); } else { setCashFlowErrors((errors) => ({ ...errors, [index]: copy.cashFlowInvalid })); } } catch { setCashFlowErrors((errors) => ({ ...errors, [index]: copy.cashFlowInvalid })); } }} />{cashFlowErrors[index] ? <p id={`activity-${index}-cash-flow-error`} className="text-sm text-destructive" role="alert">{cashFlowErrors[index]}</p> : null}</div>
           <Button type="button" variant="outline" onClick={() => removeActivity(index)} disabled={activities.length === 1}>{copy.removeActivity}</Button>
-        </fieldset>)}<Button type="button" variant="outline" onClick={() => { markDirty("programme:draft"); setActivities((rows) => [...rows, emptyActivity()]); }}>{copy.addActivity}</Button></div>
-        <div className="rounded-lg border p-4"><Label htmlFor="programme-source">{copy.source}</Label><p className="my-2 text-sm text-muted-foreground">{copy.sourceUploadHint}</p><div className="flex flex-wrap gap-2"><Input key={sourceFileInputKey} id="programme-source" type="file" onChange={(event) => { markDirty("programme:draft"); setSourceFile(event.target.files?.[0] ?? null); }} /><Button type="button" variant="outline" onClick={uploadSource} disabled={working || !sourceFile || !programmeId || !latest}>{copy.upload}</Button></div></div>
+        </fieldset>)}<Button type="button" variant="outline" onClick={() => { markDirty("programme:draft"); setDraftNeedsSave(true); setActivities((rows) => [...rows, emptyActivity()]); }}>{copy.addActivity}</Button></div>
+        <div className="rounded-lg border p-4"><Label htmlFor="programme-source">{copy.source}</Label><p className="my-2 text-sm text-muted-foreground">{copy.sourceUploadHint}</p><p className="mb-2 text-xs text-muted-foreground">{copy.csvFormat}</p><div className="flex flex-wrap gap-2"><Input key={sourceFileInputKey} id="programme-source" type="file" accept=".csv,text/csv" onChange={(event) => { markDirty("programme:draft"); setDraftNeedsSave(true); setSourceFile(event.target.files?.[0] ?? null); }} /><Button type="button" variant="outline" onClick={uploadSource} disabled={working || !sourceFile || !programmeId || !latest}>{copy.upload}</Button></div></div>
+        {activityImportIssues.length ? <Alert role="alert"><AlertDescription>{copy.csvIssuesTitle}<ul className="mt-2 list-disc ps-5">{activityImportIssues.map((issue) => <li key={`${issue.row}:${issue.field}`}><bdi dir="ltr">{copy.csvRow} {issue.row} · {issue.field}</bdi>: {copy.csvFieldInvalid}</li>)}</ul></AlertDescription></Alert> : null}
+        {activityValidationMessage ? <Alert role="alert"><AlertDescription>{activityValidationMessage}</AlertDescription></Alert> : null}
+        {message === copy.csvStructureInvalid ? <Alert role="alert"><AlertDescription>{message}</AlertDescription></Alert> : null}
         <Button type="submit" disabled={working || hasCashFlowErrors}>{working ? copy.working : copy.draft}</Button>
-        {canSubmit ? <Button type="button" variant="secondary" className="ms-2" onClick={submitProgramme} disabled={working || hasCashFlowErrors}>{copy.submit}</Button> : null}
-      </form></CardContent></Card> : null}
+        {latest?.status === "Draft" && sourceId ? <Button type="button" variant="secondary" className="ms-2" onClick={submitProgramme} disabled={working || hasCashFlowErrors || draftNeedsSave || Boolean(sourceFile) || activityImportIssues.length > 0}>{copy.submit}</Button> : null}
+      </fieldset></form></CardContent></Card> : null}
 
       {canReview ? <Card><CardHeader><CardTitle>{copy.reviewTitle}</CardTitle></CardHeader><CardContent><form onSubmit={submitReview} className="space-y-4">
         <div className="flex flex-wrap gap-2"><Button type="button" variant={reviewDecision === "approve" ? "default" : "outline"} disabled={!workspace.completion_date || !workspace.completion_date_source_ref} onClick={() => { markDirty("programme:review"); setReviewDecision("approve"); }}>{copy.approve}</Button><Button type="button" variant={reviewDecision === "reject" ? "default" : "outline"} onClick={() => { markDirty("programme:review"); setReviewDecision("reject"); }}>{copy.reject}</Button></div>

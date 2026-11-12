@@ -7,14 +7,16 @@ const workspace = new URL("../src/app/(main)/dashboard/projects/[projectId]/cont
 const proxy = new URL("../src/app/api/contracts/[contractId]/programme/[programmeId]/versions/[version]/source-file/[fileVersionId]/route.ts", import.meta.url);
 const page = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/programme/page.tsx", import.meta.url);
 const copy = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/programme/programme-copy.ts", import.meta.url);
+const csv = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/programme/programme-csv.ts", import.meta.url);
 
 test("programme source preview requests the exact contract, programme, version, and FileVersion through the authenticated BFF", async () => {
-  const [previewSource, workspaceSource, proxySource, pageSource, copySource] = await Promise.all([
+  const [previewSource, workspaceSource, proxySource, pageSource, copySource, csvSource] = await Promise.all([
     readFile(preview, "utf8"),
     readFile(workspace, "utf8"),
     readFile(proxy, "utf8"),
     readFile(page, "utf8"),
     readFile(copy, "utf8"),
+    readFile(csv, "utf8"),
   ]);
   assert.match(workspaceSource, /<ProgrammeSourcePreview contractId=\{contractId\} programmeId=\{revision\.programme_id\} version=\{revision\.business_version\} fileVersionId=\{revision\.source_file_version_id\}/);
   assert.match(previewSource, /readBoundedPrivateFilePreview\(response\)/);
@@ -98,4 +100,20 @@ test("programme source preview requests the exact contract, programme, version, 
   assert.match(workspaceSource, /\{hasUnsavedChanges \? <Alert role="status">/);
   assert.match(copySource, /unsavedChanges: "You have unsaved programme work\./);
   assert.match(copySource, /unsavedChanges: "لديك بيانات برنامج غير محفوظة/);
+  assert.match(csvSource, /PROGRAMME_CSV_HEADERS = \[/);
+  assert.match(csvSource, /"activity_id", "discipline", "planned_start", "planned_end", "duration_days", "calendar_ref"/);
+  assert.match(csvSource, /"predecessors", "resources", "milestone_ref", "critical_path", "cash_flow"/);
+  assert.match(csvSource, /new ProgrammeCsvFormatError\("columns", rowNumber\)/);
+  assert.match(csvSource, /critical_path must be true or false/);
+  assert.match(workspaceSource, /parseProgrammeCsv\(await sourceFile\.text\(\)\)/);
+  assert.match(workspaceSource, /setSourceId\(result\.data\.file_version_id\)/);
+  assert.match(workspaceSource, /setActivities\(imported\.activities\)/);
+  assert.match(workspaceSource, /source_file_version_id: sourceId \|\| null/);
+  assert.match(workspaceSource, /draftNeedsSave \|\| sourceFile \|\| !sourceId \|\| activityImportIssues\.length > 0/);
+  assert.match(workspaceSource, /disabled=\{working \|\| hasCashFlowErrors \|\| draftNeedsSave \|\| Boolean\(sourceFile\) \|\| activityImportIssues\.length > 0\}/);
+  assert.match(workspaceSource, /setDraftNeedsSave\(false\)/);
+  assert.match(copySource, /csvFormat: "Structured CSV only\./);
+  assert.match(copySource, /csvFormat: "ملفات CSV منظمة فقط/);
+  assert.match(copySource, /activityReviewHeading: "Review and correct extracted activity candidates"/);
+  assert.match(copySource, /activityReviewHeading: "راجع وصحح مرشحي الأنشطة المستخرجة"/);
 });
