@@ -539,13 +539,17 @@ final class TenderAddendumBidRevisionTest extends TestCase
             'recorded_at' => now(), 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $published = app(TenderAddendumService::class)->publish($this->owner, self::TENDER, [
+        $publicationInput = [
             'command_id' => 'publish-criteria-snapshot-001', 'expected_concurrency_version' => 1, 'business_version' => 1,
             'source_clarification_id' => $clarificationId, 'source_response_version' => 1,
             'affected_file_version_ids' => [$fileVersionId],
-        ]);
+        ];
+        $published = app(TenderAddendumService::class)->publish($this->owner, self::TENDER, $publicationInput);
 
         self::assertSame('published', $published['status']);
+        $replayed = app(TenderAddendumService::class)->publish($this->owner, self::TENDER, $publicationInput);
+        self::assertSame('replayed', $replayed['status']);
+        self::assertSame($published['record']['record_id'], $replayed['record']['record_id']);
         $recipientCompanyIds = DB::table('tender_addendum_recipients')->where('addendum_id', $published['record']['record_id'])
             ->orderBy('company_id')->pluck('company_id')->all();
         self::assertSame([self::CONTRACTOR, self::OTHER_CONTRACTOR], $recipientCompanyIds);

@@ -23,4 +23,5 @@ An exact Owner retry of an issued addendum returns its original reference only w
 ## Verification status
 
 - API regression source: `TenderIssuedDocumentsReadTest::test_owner_publishes_next_addendum_from_pending_scope_change_with_exact_current_project_file`.
+- The scenario now asserts that an exact second publication command replays the original addendum ID. Capturing the current Owner company/account in the audit-validation closure fixes the runtime mismatch identified by API static analysis.
 - Source implementation and regression are present, including a mismatched nested evidence source reference case; MySQL execution, route/OpenAPI validation, independent review, and Owner browser acceptance remain pending the coordinated bulk pass. T-03 remains open.

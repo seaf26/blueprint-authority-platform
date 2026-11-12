@@ -289,7 +289,7 @@ final readonly class TenderAddendumService
                 ->where('action', 'tender.addendum.publish')->where('tender_package_id', $tenderId)
                 ->where('project_id', $package['project_id'])->where('company_id', $companyId)
                 ->where('actor_customer_account_id', $actorId)->get();
-            $matchingAudits = $audits->filter(function (object $audit) use ($prior, $recordRef, $sourceResponseRef, $supersedesNumber, $fileIds, $audienceCompanyIds): bool {
+            $matchingAudits = $audits->filter(function (object $audit) use ($prior, $recordRef, $sourceResponseRef, $supersedesNumber, $fileIds, $audienceCompanyIds, $companyId, $actorId): bool {
                 $metadata = json_decode((string) $audit->metadata, true, flags: JSON_THROW_ON_ERROR);
                 if (! is_array($metadata)) {
                     return false;
