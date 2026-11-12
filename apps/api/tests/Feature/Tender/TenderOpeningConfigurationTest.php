@@ -312,8 +312,10 @@ final class TenderOpeningConfigurationTest extends TestCase
             ->assertJsonPath('data.attendance.present_count', 0)
             ->assertJsonPath('data.readiness.quorum_met', false)
             ->assertJsonPath('data.readiness.can_open', false)
+            ->assertJsonFragment(['attendance-threshold-not-met'])
             ->assertJsonMissingPath('data.financial_file_versions')
-            ->assertJsonMissingPath('data.disclosed_amounts');
+            ->assertJsonMissingPath('data.disclosed_amounts')
+            ->assertJsonMissingPath('data.ciphertext');
 
         $this->assertDatabaseCount('tender_opening_attendance', 1);
     }
