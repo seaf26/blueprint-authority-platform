@@ -3641,6 +3641,7 @@ export const dashboardMessages = {
     issuedDocuments: {
       pageTitle: "Issued Tender documents | Blueprint Authority",
       pageDescription: "Preview and download exact file versions issued for your Tender package.",
+      loading: "Loading issued Tender documents…",
       committeeInboxTitle: "Committee clarification requests",
       committeeInboxDescription:
         "Requests for your company and their recorded response history. Submitting here records a portal response; email delivery is not enabled.",
@@ -3726,6 +3727,7 @@ export const dashboardMessages = {
       responseStatusScopeChangePending: "Scope change pending",
       scopeChange: "A response marked as a scope change stays pending until an Owner publishes a numbered addendum.",
       addendaTitle: "Issued addenda",
+      addendaLoading: "Loading issued Tender addenda…",
       addendaDescription:
         "Review each exact replacement file. Your company must acknowledge every addendum before submitting a bid.",
       addendumVersion: "Addendum {number} · version {version}",
@@ -7425,6 +7427,7 @@ export const dashboardMessages = {
     issuedDocuments: {
       pageTitle: "مستندات المناقصة الصادرة | Blueprint Authority",
       pageDescription: "معاينة وتنزيل إصدارات الملفات المحددة الصادرة لحزمة المناقصة.",
+      loading: "جارٍ تحميل مستندات المناقصة الصادرة…",
       committeeInboxTitle: "طلبات استيضاح اللجنة",
       committeeInboxDescription:
         "طلبات شركتك وسجل الردود المسجل عليها. يسجل الإرسال هنا ردًا عبر البوابة؛ البريد الإلكتروني غير مفعّل.",
@@ -7508,6 +7511,7 @@ export const dashboardMessages = {
       responseStatusScopeChangePending: "تغيير النطاق قيد الانتظار",
       scopeChange: "يبقى الرد المصنف كتغيير في النطاق معلقًا إلى أن يصدر المالك ملحقًا مرقمًا.",
       addendaTitle: "الملاحق الصادرة",
+      addendaLoading: "جارٍ تحميل ملاحق المناقصة الصادرة…",
       addendaDescription: "راجع كل ملف بديل محدد. يجب على شركتك الإقرار بكل ملحق قبل تقديم العرض.",
       addendumVersion: "الملحق {number} · الإصدار {version}",
       supersedesAddendum: "يحل محل الملحق رقم {number}",

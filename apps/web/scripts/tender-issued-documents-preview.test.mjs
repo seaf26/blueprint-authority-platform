@@ -4,6 +4,8 @@ import test from "node:test";
 
 const localeFile = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
 const pageFile = new URL("../src/app/(main)/dashboard/tenders/[tenderId]/documents/page.tsx", import.meta.url);
+const documentsLoadingFile = new URL("../src/app/(main)/dashboard/tenders/[tenderId]/documents/loading.tsx", import.meta.url);
+const addendaLoadingFile = new URL("../src/app/(main)/dashboard/tenders/[tenderId]/addenda/loading.tsx", import.meta.url);
 const actionsFile = new URL(
   "../src/app/(main)/dashboard/tenders/[tenderId]/documents/tender-document-actions.tsx",
   import.meta.url,
@@ -57,6 +59,37 @@ test("preview lifecycle, fallback download, and localization remain available", 
   assert.doesNotMatch(preview, /target="_blank"/);
   assert.match(actions, /function acknowledge\(/);
   assert.match(actions, /<TenderIssuedFilePreview[\s\S]*?fileVersionId=\{fileVersionId\}/);
+});
+
+test("issued documents and addenda have localized RTL-aware loading states", async () => {
+  const [locale, documentsLoading, addendaLoading] = await Promise.all([
+    readFile(localeFile, "utf8"),
+    readFile(documentsLoadingFile, "utf8"),
+    readFile(addendaLoadingFile, "utf8"),
+  ]);
+
+  assert.match(locale, /loading: "Loading issued Tender documents…"/);
+  assert.match(locale, /loading: "جارٍ تحميل مستندات المناقصة الصادرة…"/);
+  assert.match(locale, /addendaLoading: "Loading issued Tender addenda…"/);
+  assert.match(locale, /addendaLoading: "جارٍ تحميل ملاحق المناقصة الصادرة…"/);
+  assert.match(locale, /title: "Issued Tender documents"/);
+  assert.match(locale, /title: "مستندات المناقصة الصادرة"/);
+  assert.match(locale, /addendaTitle: "Issued addenda"/);
+  assert.match(locale, /addendaTitle: "الملاحق الصادرة"/);
+
+  for (const source of [documentsLoading, addendaLoading]) {
+    assert.match(source, /resolveDashboardLocale\(\(await cookies\(\)\)\.get\("ba_locale"\)/);
+    assert.match(source, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
+    assert.match(source, /aria-busy="true"/);
+    assert.doesNotMatch(
+      source,
+      /fileVersion|filename|fileName|documentName|\bname\b|company|bidder|registration|bid|envelope|price|amount|currency|rate|financial|sealedBid|ciphertext|storageKey|storage/i,
+    );
+  }
+  assert.match(documentsLoading, /<CardTitle>\{copy\.title\}<\/CardTitle>/);
+  assert.match(documentsLoading, /<CardDescription>\{copy\.loading\}<\/CardDescription>/);
+  assert.match(addendaLoading, /<CardTitle>\{copy\.addendaTitle\}<\/CardTitle>/);
+  assert.match(addendaLoading, /<CardDescription>\{copy\.addendaLoading\}<\/CardDescription>/);
 });
 
 test("prequalification dossier previews the exact submitted evidence through its existing private route", async () => {

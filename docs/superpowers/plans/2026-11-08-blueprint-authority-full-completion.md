@@ -2135,3 +2135,9 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Gap:** the Tender opening-readiness route had no explicit localized loading view while its authenticated readiness records were loading.
 - **Implemented:** added an English/Arabic loading card with account-locale direction and `aria-busy`. Next.js loading components do not receive route parameters, so this is the immediate fallback; the loaded page applies the exact project locale after resolving the scoped Tender. It exposes no bid data and changes no API or opening behavior.
 - **Verification:** added a deferred source regression. Tests, lint, typecheck, build, and browser walkthrough remain queued for the coordinated Tender/Web pass; T-05/W-05 remain open.
+
+## T-03/T-04/W-05 issued documents and addenda loading states — 2026-11-12
+
+- **Brief:** provide immediate bilingual loading UI for the authenticated issued-documents and addenda workspaces. Details and acceptance are in [spec 297](../../specs/297-tender-document-loading-states/spec.md).
+- **Implemented:** added EN/AR loading cards with RTL direction and `aria-busy`. The account locale is the temporary fallback because Next.js loading components receive no route parameters; each loaded page retains its scoped project-locale override. No private content or workflow behavior is changed.
+- **Verification:** added deferred source coverage. Tests, lint, typecheck, build, and authenticated Contractor EN/AR walkthrough remain in the bulk pass; T-03/T-04/W-05 remain open.
