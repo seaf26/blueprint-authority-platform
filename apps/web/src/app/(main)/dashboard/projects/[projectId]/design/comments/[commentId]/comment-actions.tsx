@@ -24,6 +24,66 @@ type Props = {
   resolveFileVersionId: string | null;
 };
 
+type StoredCommandReceipt = {
+  key: string;
+  commandId: string;
+  expectedRecordVersion: number;
+  expectedBusinessVersion: number;
+};
+
+function commandReceiptPrefix(projectId: string, commentId: string, action: Action) {
+  return `design-comment-command:${projectId}:${commentId}:${action}`;
+}
+
+function findCommandReceipt(prefix: string, fingerprint: string): StoredCommandReceipt | null {
+  try {
+    for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
+      const key = sessionStorage.key(index);
+      if (key === null || !key.startsWith(`${prefix}:`) || !key.endsWith(`:${fingerprint}`)) continue;
+      const versions = key.slice(prefix.length + 1, -fingerprint.length - 1).split(":");
+      const expectedRecordVersion = Number(versions[0]);
+      const expectedBusinessVersion = Number(versions[1]);
+      const commandId = sessionStorage.getItem(key);
+      if (versions.length !== 2 || !Number.isSafeInteger(expectedRecordVersion) || expectedRecordVersion < 1
+        || !Number.isSafeInteger(expectedBusinessVersion) || expectedBusinessVersion < 1
+        || commandId === null) return null;
+      return { key, commandId, expectedRecordVersion, expectedBusinessVersion };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function commandReceiptKey(prefix: string, recordVersion: number, businessVersion: number, fingerprint: string) {
+  return `${prefix}:${recordVersion}:${businessVersion}:${fingerprint}`;
+}
+
+function writeCommandReceipt(key: string, commandId: string) {
+  try {
+    sessionStorage.setItem(key, commandId);
+  } catch {
+    // Keep the in-memory idempotency fallback when browser storage is unavailable.
+  }
+}
+
+function clearCommandReceipt(key: string) {
+  try {
+    sessionStorage.removeItem(key);
+  } catch {
+    // A failed cleanup cannot change the server command result.
+  }
+}
+
+async function persistedActionFingerprint(value: string): Promise<string | null> {
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return null;
+  }
+}
+
 function csrfToken(): string | null {
   const cookie = document.cookie
     .split(";")
@@ -67,13 +127,31 @@ export function CommentActions(props: Props) {
       return;
     }
 
-    const fingerprint = JSON.stringify({ action, text, explanation, correctingRevisionId });
-    const commandId = commandIds.current[fingerprint] ?? crypto.randomUUID();
+    const fingerprint = JSON.stringify({
+      action,
+      text: action === "respond" ? text : null,
+      correctingRevisionId: action === "respond" ? correctingRevisionId || null : null,
+      fileVersionId: action === "resolve" ? props.resolveFileVersionId : null,
+      explanation: action === "dispute" ? explanation : null,
+    });
+    const retryPrefix = commandReceiptPrefix(props.projectId, props.commentId, action);
+    const persistentFingerprint = await persistedActionFingerprint(fingerprint);
+    const priorReceipt = persistentFingerprint === null ? null : findCommandReceipt(retryPrefix, persistentFingerprint);
+    const retryKey = persistentFingerprint === null
+      ? null
+      : priorReceipt?.key ?? commandReceiptKey(retryPrefix, props.recordVersion, props.businessVersion, persistentFingerprint);
+    const reusableReceipt = priorReceipt;
+    const commandId = reusableReceipt?.commandId ?? commandIds.current[fingerprint] ?? crypto.randomUUID();
+    const expectedRecordVersion = reusableReceipt?.expectedRecordVersion ?? props.recordVersion;
+    const expectedBusinessVersion = reusableReceipt?.expectedBusinessVersion ?? props.businessVersion;
     commandIds.current[fingerprint] = commandId;
+    if (retryKey !== null) {
+      writeCommandReceipt(retryKey, commandId);
+    }
     const body: Record<string, unknown> = {
       command_id: commandId,
-      expected_record_version: props.recordVersion,
-      expected_business_version: props.businessVersion,
+      expected_record_version: expectedRecordVersion,
+      expected_business_version: expectedBusinessVersion,
     };
     if (action === "respond") {
       body.text = text;
@@ -103,6 +181,7 @@ export function CommentActions(props: Props) {
       const result = await response.json();
       if (result?.status === "submitted") {
         delete commandIds.current[fingerprint];
+        if (retryKey !== null) clearCommandReceipt(retryKey);
         clearDirty(`design-comment-${props.commentId}-${action}`);
         setMessage(props.copy.updated);
         router.refresh();

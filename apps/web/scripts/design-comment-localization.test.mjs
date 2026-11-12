@@ -77,3 +77,17 @@ test("action localization leaves the scoped request contract and permission gate
   assert.match(actionSource, /revision\.revisionCode\} \u00b7 v\{new Intl\.NumberFormat\(props\.locale === "ar" \? "ar-EG" : "en-GB"\)\.format\(revision\.businessVersion\)\}/);
   assert.doesNotMatch(actionSource, /\{revision\.revisionCode\} · \{revision\.revisionId\}/);
 });
+
+test("uncertain comment actions preserve only hashed retry identity and exact versions for the tab", () => {
+  assert.match(actionSource, /crypto\.subtle\.digest\("SHA-256"/);
+  assert.match(actionSource, /sessionStorage\.setItem\(key, commandId\)/);
+  assert.match(actionSource, /sessionStorage\.getItem\(key\)/);
+  assert.match(actionSource, /return `\$\{prefix\}:\$\{recordVersion\}:\$\{businessVersion\}:\$\{fingerprint\}`/);
+  assert.match(actionSource, /priorReceipt\?\.expectedRecordVersion/);
+  assert.match(actionSource, /priorReceipt\?\.expectedBusinessVersion/);
+  assert.match(actionSource, /expected_record_version:\s*expectedRecordVersion/);
+  assert.match(actionSource, /expected_business_version:\s*expectedBusinessVersion/);
+  assert.match(actionSource, /clearCommandReceipt\(retryKey\)/);
+  assert.match(actionSource, /if \(result\?\.status === "submitted"\) \{[\s\S]*?clearCommandReceipt\(retryKey\)/);
+  assert.doesNotMatch(actionSource, /sessionStorage\.setItem\([^\n]*(text|explanation|correctingRevisionId|JSON\.stringify)/);
+});

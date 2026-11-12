@@ -2537,6 +2537,22 @@ final class DesignTransmittalTest extends TestCase
             ->assertJsonPath('data.comment.responses.0.cycleNumber', 1)
             ->assertJsonPath('data.comment.responses.0.correctingRevisionId', $correctingRevisionId);
         $commentId = $raised->json('data.comment.id');
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/respond', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000052',
+            'commandType' => 'design.comment.respond',
+            'expectedConcurrencyVersion' => 1,
+            'text' => 'The opening dimension was corrected in revision B.',
+            'correctingRevisionId' => $correctingRevisionId,
+        ])->assertOk()
+            ->assertJsonPath('data.comment.responses.0.cycleNumber', 1);
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/respond', [
+            'commandId' => 'a5000000-0000-0000-0000-000000000052',
+            'commandType' => 'design.comment.respond',
+            'expectedConcurrencyVersion' => 1,
+            'text' => 'Changed response content cannot reuse the committed command.',
+            'correctingRevisionId' => $correctingRevisionId,
+        ])->assertConflict()->assertJsonPath('error.code', 'COMMAND_ID_REUSED');
+        $this->assertDatabaseCount('design_comment_responses', 1);
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments')
             ->assertOk()
             ->assertJsonPath('data.comments.0.id', $commentId)
