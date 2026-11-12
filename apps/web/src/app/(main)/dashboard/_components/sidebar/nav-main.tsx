@@ -46,7 +46,6 @@ interface NavItemProps {
   readonly isItemActive: (item: NavMainItem) => boolean;
   readonly isSubItemActive: (url: string) => boolean;
   readonly isSubmenuOpen: (item: NavMainParentItem) => boolean;
-  readonly routePath: string;
 }
 
 interface NavLinkItemProps {
@@ -71,7 +70,6 @@ interface NavCollapsibleItemProps {
   readonly isActive: boolean;
   readonly defaultOpen: boolean;
   readonly isSubItemActive: (url: string) => boolean;
-  readonly routePath: string;
 }
 
 function CollapsedIconFallback({ title }: { title: string }) {
@@ -123,7 +121,6 @@ export function NavMain({ items }: NavMainProps) {
                   isItemActive={isItemActive}
                   isSubItemActive={isSubItemActive}
                   isSubmenuOpen={isSubmenuOpen}
-                  routePath={path}
                 />
               ))}
             </SidebarMenu>
@@ -134,7 +131,7 @@ export function NavMain({ items }: NavMainProps) {
   );
 }
 
-function NavItem({ item, isItemActive, isSubItemActive, isSubmenuOpen, routePath }: NavItemProps) {
+function NavItem({ item, isItemActive, isSubItemActive, isSubmenuOpen }: NavItemProps) {
   const { state, isMobile } = useSidebar();
   const isCollapsedDesktop = state === "collapsed" && !isMobile;
 
@@ -152,7 +149,6 @@ function NavItem({ item, isItemActive, isSubItemActive, isSubmenuOpen, routePath
       isActive={isItemActive(item)}
       defaultOpen={isSubmenuOpen(item)}
       isSubItemActive={isSubItemActive}
-      routePath={routePath}
     />
   );
 }
@@ -232,13 +228,13 @@ function NavDropdownItem({ item, isActive, isSubItemActive }: NavDropdownItemPro
   );
 }
 
-function NavCollapsibleItem({ item, isActive, defaultOpen, isSubItemActive, routePath }: NavCollapsibleItemProps) {
+function NavCollapsibleItem({ item, isActive, defaultOpen, isSubItemActive }: NavCollapsibleItemProps) {
   const Icon = item.icon;
   const [open, setOpen] = React.useState(defaultOpen);
 
   React.useEffect(() => {
     setOpen(defaultOpen);
-  }, [defaultOpen, routePath]);
+  }, [defaultOpen]);
 
   return (
     <Collapsible asChild open={open} onOpenChange={setOpen} className="group/collapsible">
