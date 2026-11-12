@@ -76,8 +76,10 @@ test("localized components retain attendance and configuration request guards", 
   assert.match(configurationSource, /openingAt: openingAtIso/);
   assert.match(configurationSource, /projectDateTimeInputToIso\(openingAt, timeZone\)/);
   assert.match(configurationSource, /useUnsavedDashboardNavigation\(copy\.leaveUnsavedConfirm\)/);
-  assert.match(configurationSource, /markDirty\(dirtyKey\)/);
-  assert.match(configurationSource, /clearDirty\(dirtyKey\)/);
+  assert.match(configurationSource, /tenderOpeningConfigurationFingerprint/);
+  assert.match(configurationSource, /if \(tenderOpeningConfigurationFingerprint\(draft\) === initialFingerprint\) \{\s*clearDirty\(dirtyKey\);\s*\} else \{\s*markDirty\(dirtyKey\);\s*\}/);
+  assert.match(configurationSource, /updateDirtyState\(\{\s*memberAccountIds: next,/);
+  assert.match(configurationSource, /updateDirtyState\(\{ memberAccountIds: memberIds, chairAccountId: nextChairId,/);
   assert.match(configurationSource, /copy\.unsavedChanges/);
   assert.match(configurationSource, /disabled=\{pending\}/);
   assert.match(localeSource, /unsavedChanges: "Your committee and opening schedule have unsaved changes\."/);

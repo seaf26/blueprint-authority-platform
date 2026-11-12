@@ -7,6 +7,10 @@ import { dashboardMessages, type DashboardLocale } from "@/lib/i18n/dashboard-lo
 import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 import { projectDateTimeInputToIso, projectDateTimeIsoToInput } from "@/lib/i18n/project-date-time.mjs";
 import { ProjectTimeZoneNote } from "@/lib/i18n/project-time-zone-note";
+import {
+  tenderOpeningConfigurationFingerprint,
+  type TenderOpeningConfigurationDraft,
+} from "@/lib/tender-opening-configuration-state.mjs";
 
 type Candidate = {
   accountId: string;
@@ -63,6 +67,13 @@ export function TenderOpeningConfiguration({
   const dirtyKey = `tender-opening-configuration-${tenderId}`;
   const command = useRef<{ fingerprint: string; id: string } | null>(null);
 
+  const initialFingerprint = tenderOpeningConfigurationFingerprint({
+    memberAccountIds: initialMemberIds.filter((id) => candidates.some((candidate) => candidate.accountId === id)),
+    chairAccountId: initialChairId,
+    openingAt: initialOpeningAt ? projectDateTimeIsoToInput(initialOpeningAt, timeZone) : "",
+    requiredAttendance: initialRequiredAttendance,
+  });
+
   const chairCandidates = candidates.filter((candidate) => candidate.roleReference === "owner-tender-committee-chair");
   let saveLabel: string = copy.saveVersion;
   if (expectedVersion === 0) saveLabel = copy.saveInitial;
@@ -72,10 +83,25 @@ export function TenderOpeningConfiguration({
     setOpeningAt(initialOpeningAt ? projectDateTimeIsoToInput(initialOpeningAt, timeZone) : "");
   }, [initialOpeningAt, timeZone]);
 
+  function updateDirtyState(draft: TenderOpeningConfigurationDraft) {
+    if (tenderOpeningConfigurationFingerprint(draft) === initialFingerprint) {
+      clearDirty(dirtyKey);
+    } else {
+      markDirty(dirtyKey);
+    }
+  }
+
   function toggleMember(accountId: string) {
     const next = memberIds.includes(accountId) ? memberIds.filter((id) => id !== accountId) : [...memberIds, accountId];
+    const nextChairId = next.includes(chairId) ? chairId : "";
     setMemberIds(next);
-    if (!next.includes(chairId)) setChairId("");
+    if (nextChairId !== chairId) setChairId(nextChairId);
+    updateDirtyState({
+      memberAccountIds: next,
+      chairAccountId: nextChairId,
+      openingAt,
+      requiredAttendance,
+    });
   }
 
   async function save() {
@@ -158,7 +184,7 @@ export function TenderOpeningConfiguration({
                   type="checkbox"
                   checked={memberIds.includes(candidate.accountId)}
                   disabled={pending}
-                  onChange={() => { markDirty(dirtyKey); toggleMember(candidate.accountId); }}
+                  onChange={() => toggleMember(candidate.accountId)}
                   className="mt-1"
                 />
                 <span>
@@ -172,7 +198,21 @@ export function TenderOpeningConfiguration({
           </fieldset>
           <label className="grid gap-2 text-sm">
             <span className="font-medium">{copy.chair}</span>
-            <select className="bg-background h-10 rounded-md border px-3" disabled={pending} value={chairId} onChange={(event) => { markDirty(dirtyKey); setChairId(event.target.value); }}>
+            <select
+              className="bg-background h-10 rounded-md border px-3"
+              disabled={pending}
+              value={chairId}
+              onChange={(event) => {
+                const nextChairId = event.target.value;
+                setChairId(nextChairId);
+                updateDirtyState({
+                  memberAccountIds: memberIds,
+                  chairAccountId: nextChairId,
+                  openingAt,
+                  requiredAttendance,
+                });
+              }}
+            >
               <option value="">{copy.chooseChair}</option>
               {chairCandidates
                 .filter((candidate) => memberIds.includes(candidate.accountId))
@@ -193,7 +233,16 @@ export function TenderOpeningConfiguration({
               min={1}
               max={memberIds.length}
               value={requiredAttendance}
-              onChange={(event) => { markDirty(dirtyKey); setRequiredAttendance(event.target.value); }}
+              onChange={(event) => {
+                const nextRequiredAttendance = event.target.value;
+                setRequiredAttendance(nextRequiredAttendance);
+                updateDirtyState({
+                  memberAccountIds: memberIds,
+                  chairAccountId: chairId,
+                  openingAt,
+                  requiredAttendance: nextRequiredAttendance,
+                });
+              }}
             />
           </label>
           <label className="grid max-w-sm gap-2 text-sm">
@@ -204,7 +253,16 @@ export function TenderOpeningConfiguration({
               dir="ltr"
               disabled={pending}
               value={openingAt}
-              onChange={(event) => { markDirty(dirtyKey); setOpeningAt(event.target.value); }}
+              onChange={(event) => {
+                const nextOpeningAt = event.target.value;
+                setOpeningAt(nextOpeningAt);
+                updateDirtyState({
+                  memberAccountIds: memberIds,
+                  chairAccountId: chairId,
+                  openingAt: nextOpeningAt,
+                  requiredAttendance,
+                });
+              }}
             />
           </label>
           <Button type="button" disabled={pending || candidates.length === 0} onClick={save}>

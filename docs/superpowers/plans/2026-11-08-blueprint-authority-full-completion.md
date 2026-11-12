@@ -2298,3 +2298,10 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Implemented:** the migration now drops the FK before replacing the unique index and recreates it afterward; retry logic restores the FK if a previous partial DDL run left it absent. Added `TenderFinancialEnvelopeRevisionSchemaTest` and [spec 311](../../specs/311-tender-financial-envelope-revision-migration/spec.md). Financial-envelope encryption and sealed-price boundaries are unchanged.
 - **Verification:** no local migration or tests were run; the test source is deferred to the coordinated MySQL/Tender pass. T-04 remains open.
 - **Retry regression follow-up:** extended the deferred schema source to remove the draft FK after the migration has installed the history index, rerun the migration, and assert the exact FK is restored. This covers the partial-DDL retry branch described in spec 311. No test or migration was run locally; T-04 remains open.
+
+## T-05/W-05 Tender opening configuration draft reset — 2026-11-12
+
+- **Brief:** make the unsaved-navigation warning for committee and opening setup reflect whether the draft differs from persisted configuration. Preserve the current schedule/committee authority and keep official opening unavailable.
+- **Implemented:** member IDs are fingerprinted as a sorted set; chair, schedule, and minimum attendance remain exact draft facts. Each edit compares the next draft to the initial saved snapshot, so restoring all values clears the dirty marker without saving.
+- **Regression sources:** added behavior coverage for normalized member ordering and restored values, plus integration assertions in the existing EN/AR opening test. Added [spec 312](../../specs/312-tender-opening-configuration-draft-reset/spec.md).
+- **Verification:** no tests, lint, typecheck, build, or browser walkthrough were run. Include T-05/W-05 EN/AR navigation and save/restore paths in the deferred Web bulk pass; both tasks remain open.
