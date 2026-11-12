@@ -1808,9 +1808,14 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $response = $this->postJson($gradePath, $payload, $headers)->assertCreated()
             ->assertJsonPath('data.grade', 'A')
             ->assertJsonPath('data.accepted_quantity_ref.recordType', 'accepted-quantity');
-        $this->postJson($gradePath, $payload, $headers)
+        $replay = $this->postJson($gradePath, $payload, $headers)
             ->assertOk()
             ->assertJsonPath('data.outcome', 'historical-result');
+        $replay
+            ->assertJsonPath('data.operative_decision_ref.recordId', $response->json('data.operative_decision_ref.recordId'))
+            ->assertJsonPath('data.operative_decision_ref.businessVersion', $response->json('data.operative_decision_ref.businessVersion'))
+            ->assertJsonPath('data.accepted_quantity_ref.recordId', $response->json('data.accepted_quantity_ref.recordId'))
+            ->assertJsonPath('data.accepted_quantity_ref.businessVersion', $response->json('data.accepted_quantity_ref.businessVersion'));
         $this->postJson($gradePath, [...$payload, 'verifiedQuantity' => '60.250000002'], $headers)
             ->assertConflict();
         self::assertSame(1, DB::table('site_inspection_grade_ab_commands')->where('command_id', $headers['Idempotency-Key'])->count());
@@ -2130,15 +2135,21 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $payload['verifiedQuantity'] = '25.5';
         $payload['reason'] = 'Minor edge repair remains open';
 
-        $this->postJson(
-            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
-            $payload,
-            ['Idempotency-Key' => 'grade-b-accepted-quantity-01', 'If-Match' => '"2"'],
-        )->assertCreated()
+        $headers = ['Idempotency-Key' => 'grade-b-accepted-quantity-01', 'If-Match' => '"2"'];
+        $gradePath = '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades';
+        $this->postJson($gradePath, $payload, $headers)->assertCreated()
             ->assertJsonPath('data.grade', 'B')
             ->assertJsonPath('data.outcome_state', 'accepted-with-conditions')
             ->assertJsonPath('data.warnings.0', 'condition remains visible')
             ->assertJsonPath('data.accepted_quantity_ref.recordType', 'accepted-quantity');
+        $this->postJson($gradePath, $payload, $headers)
+            ->assertOk()
+            ->assertJsonPath('data.outcome', 'historical-result');
+        $this->postJson($gradePath, [...$payload, 'reason' => 'Changed condition is a different command.'], $headers)
+            ->assertConflict();
+        self::assertSame(1, DB::table('site_inspection_grade_ab_commands')->where('command_id', $headers['Idempotency-Key'])->count());
+        self::assertSame(1, DB::table('site_inspection_grade_ab_decisions')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->count());
+        self::assertSame(1, DB::table('site_accepted_quantities')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->count());
 
         self::assertSame('accepted', DB::table('site_inspection_requests')->where('id', '81000000-0000-0000-0000-000000000001')->value('state'));
         $decision = DB::table('site_inspection_grade_ab_decisions')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->first();
