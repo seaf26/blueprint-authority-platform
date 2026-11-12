@@ -3952,6 +3952,23 @@ test("project notification projection accepts only fixed Design codes and safe s
     status: "ready",
     items: [{ id: notificationId, code: "contract-programme-returned", targetPath: `/dashboard/projects/${projectId}/contracts/${contractId}/programme#programme-revision-${revisionId}`, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
   });
+  const claimId = "00000000-0000-0000-0000-000000000009";
+  const paymentTarget = `/dashboard/projects/${projectId}/contracts/${contractId}/payments#ipc-claim-${claimId}`;
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: { projectId, items: [{ id: notificationId, code: "payment-ipc-quantity-reviewed", targetPath: paymentTarget, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }] },
+    }),
+  }, projectId), {
+    status: "ready",
+    items: [{ id: notificationId, code: "payment-ipc-quantity-reviewed", targetPath: paymentTarget, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+  });
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: { projectId, items: [{ id: notificationId, code: "payment-ipc-quantity-reviewed", targetPath: `/dashboard/projects/${contractId}/contracts/${contractId}/payments#ipc-claim-${claimId}`, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }] },
+    }),
+  }, projectId), { status: "unavailable" });
   assert.deepEqual(await loadProjectNotifications("opaque-session", {
     ...base,
     requestNotifications: async () => projectsResponse(200, {

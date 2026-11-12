@@ -4,7 +4,7 @@ import test from "node:test";
 
 const singleRoute = new URL("../src/app/api/projects/[projectId]/notifications/[notificationId]/commands:read/route.ts", import.meta.url);
 const allRoute = new URL("../src/app/api/projects/[projectId]/notifications/commands:read-all/route.ts", import.meta.url);
-const panel = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/review/project-notifications-panel.tsx", import.meta.url);
+const panel = new URL("../src/app/(main)/dashboard/projects/[projectId]/project-notifications-panel.tsx", import.meta.url);
 const programmePanel = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/programme/programme-notifications.tsx", import.meta.url);
 const bff = new URL("../src/server/auth/bff.ts", import.meta.url);
 const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
@@ -66,6 +66,8 @@ test("project notification live stream is bounded, private, current-session, and
   assert.match(panelSource, /expectedTarget/);
   assert.match(panelSource, /programmeApprovedNotice/);
   assert.match(panelSource, /programmeReturnedNotice/);
+  assert.match(panelSource, /paymentQuantityReviewedNotice/);
+  assert.match(panelSource, /payments#ipc-claim-/);
   assert.match(programmePanelSource, /new EventSource\(`/);
   assert.match(programmePanelSource, /parseInboxEvent\(event\.data, projectId, contractId\)/);
   assert.match(programmePanelSource, /targetPattern/);

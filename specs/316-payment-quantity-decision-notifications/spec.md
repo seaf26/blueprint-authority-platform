@@ -1,0 +1,42 @@
+# Payment IPC quantity review notifications
+
+## Goal
+
+Let the Contractor who submitted an IPC claim know when the Quantity Surveyor
+records its immutable quantity decision. The notice uses the existing durable
+project notification store and live stream.
+
+## Behavior and limits
+
+- The QS decision transaction records a notification using the same committed
+  workflow event ID, exact decision ID, and decision business version.
+- The source resolver re-reads the exact decision, IPC claim, Contract, current
+  submitter account, awarded Contractor company, and current `contract.read`
+  permission. A changed source or revoked/inactive recipient suppresses the
+  notice.
+- The target is the same-project Contract payments workspace anchored to the
+  exact claim-history card. The UI uses fixed English/Arabic text and does not
+  show a quantity, reduction reason, amount, payment status, or file metadata
+  in the notification.
+- The immutable Contractor claim history remains the authoritative source for
+  the decision details. Existing access checks and sealed financial data
+  behavior are unchanged. No transfer, payment eligibility, or email behavior
+  is added.
+
+## Acceptance evidence to collect
+
+- [ ] Isolated-MySQL test: one exact notice is created for the claim submitter
+  alongside the QS decision and its outbox event; retry creates no duplicate.
+- [ ] Current recipient with exact Contract read access sees the fixed code and
+  exact payments/claim target; response contains no quantity or amount fields.
+- [ ] Wrong recipient, revoked access, inactive account, changed decision, and
+  wrong-project source receive no notice.
+- [ ] OpenAPI and API route inventory validate the notification code and target
+  pattern; Web adapters reject a mismatched project or unsafe target.
+- [ ] English/Arabic authenticated Contractor walkthrough confirms live
+  delivery, navigation to the exact history card, read controls, RTL layout,
+  and empty/denied behavior.
+- [ ] Independent source review and owner review of the exact verified result.
+
+No checks have been run for this implementation checkpoint. PL-16, F-02, and
+W-05 remain open until the coordinated verification and review pass.

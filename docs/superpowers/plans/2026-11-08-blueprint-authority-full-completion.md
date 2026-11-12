@@ -1,5 +1,19 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — Payment IPC quantity decision notices
+
+The QS certification transaction now records an in-app project notification to
+the exact IPC submitter, using the immutable decision ID/version and the same
+workflow event ID. The source resolver rechecks the claim, awarded Contractor,
+active submitter account, current Contract read grant, and project/Contract
+scope. The notice links to the exact claim history card and contains no
+quantity, amount, payment status, or reason. Added the fixed EN/AR copy, live
+project-inbox rendering on the payments workspace, OpenAPI/BFF target allowlists,
+API/Web regression sources, and [spec 316](../../specs/316-payment-quantity-decision-notifications/spec.md).
+No tests, validators, lint, typecheck, build, or browser walkthrough were run;
+include this source in the coordinated Payments/PL-16/Web bulk pass. The tasks
+remain open pending verification and owner review.
+
 ## Delivery target — shared `dev` testing branch
 
 Use the GitHub `dev` branch as the continuously updated integration and owner-testing branch. The active checkout should track `github/dev`; land each coherent, reviewed implementation change there and push it so Seaf can test accumulated changes without waiting for the project-wide bulk verification. When work is developed on another feature branch, merge that work into `dev` after its focused source review, then push `dev`. Keep `main` as the protected baseline: do not merge `dev` into `main`, or push changes to `main`, as part of this development/testing loop. Keep `tmp/` and unrelated pre-existing worktree changes out of commits. Do not claim a workflow is accepted merely because it has been pushed; retain task status and verification gates until the agreed bulk pass and owner review.

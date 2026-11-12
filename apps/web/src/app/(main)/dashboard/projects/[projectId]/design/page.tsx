@@ -25,13 +25,13 @@ import {
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 
 import { WorkspaceHeader } from "../../../_components/workspace-header";
+import { ProjectNotificationsPanel } from "../project-notifications-panel";
 import { DrawingRegistrationForm } from "./drawing-registration-form";
 import { ConceptGateSettings } from "./concept-gate-settings";
 import { ConceptApprovalWorkspace } from "./concept-approval-workspace";
 import { DrawingPrefixSettings } from "./drawing-prefix-settings";
 import { DisciplineReadiness } from "./discipline-readiness";
 import { TransmittalComposer } from "./transmittal-composer";
-import { ProjectNotificationsPanel } from "./review/project-notifications-panel";
 
 export async function generateMetadata({ params }: { params: Promise<{ projectId: string }> }): Promise<Metadata> {
   const [{ projectId }, cookieStore] = await Promise.all([params, cookies()]);

@@ -5644,9 +5644,15 @@ function parseProjectNotificationsResponse(body, projectId) {
     const programmeTarget = ["contract-programme-approved", "contract-programme-returned"].includes(item?.code)
       && programmeTargetParts?.[1] === projectId
       && programmeTargetParts[0] === item.targetPath;
+    const paymentTargetParts = typeof item?.targetPath === "string"
+      ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/payments#ipc-claim-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
+      : null;
+    const paymentTarget = item?.code === "payment-ipc-quantity-reviewed"
+      && paymentTargetParts?.[1] === projectId
+      && paymentTargetParts[0] === item.targetPath;
     if (
       !item || typeof item !== "object" || typeof item.id !== "string" || !UUID_PATTERN.test(item.id) ||
-      (!reviewTarget && !conceptTarget && !commentTarget && !programmeTarget) || typeof item.targetPath !== "string" ||
+      (!reviewTarget && !conceptTarget && !commentTarget && !programmeTarget && !paymentTarget) || typeof item.targetPath !== "string" ||
       (item.readAt !== null && (typeof item.readAt !== "string" || !Number.isFinite(Date.parse(item.readAt)))) ||
       typeof item.occurredAt !== "string" || !Number.isFinite(Date.parse(item.occurredAt))
     ) return null;

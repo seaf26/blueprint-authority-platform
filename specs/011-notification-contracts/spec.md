@@ -315,3 +315,16 @@ company, submitter, request, current review, team/CV versions, and decision.
 Misdirected or stale intents are suppressed. The inbox repeats current source
 and Contractor Site Manager grant checks. The workflow does not expose email or
 provider delivery; the notice does not authorize team commencement.
+
+### PL-16 Payment IPC quantity decision — 2026-11-12
+
+The QS certification transaction records an in-app project notification to the
+exact claim submitter using the immutable decision ID/version and the same
+workflow transition event ID. Its resolver rechecks the decision/claim/project/
+Contract binding, the currently awarded Contractor company, active recipient
+account, and current `contract.read` scope. The target is the exact Contractor
+payment claim-history card; the notice contains no quantity, amount, payment
+status, reduction reason, or file metadata. Revoked or stale sources disappear
+from the inbox. Email and payment effects remain disabled. See
+[`spec 316`](../../specs/316-payment-quantity-decision-notifications/spec.md)
+for deferred verification.

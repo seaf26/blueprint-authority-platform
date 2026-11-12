@@ -90,7 +90,7 @@ export function ContractorIpcClaimHistory({ contractId, locale, timeZone }: { co
       </div>
       <p className="text-muted-foreground text-xs">{copy.latest} · {copy.page.replace("{page}", new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB").format(page))}</p>
       {items.map((item) => (
-        <Card key={item.claimRef.recordId}>
+        <Card id={`ipc-claim-${item.claimRef.recordId}`} key={item.claimRef.recordId}>
           <CardHeader>
             <CardTitle className="flex flex-wrap items-center justify-between gap-3 text-base">
               <span>{copy.claim} <bdi dir="ltr">{item.claimRef.recordId.slice(0, 8)}</bdi></span>

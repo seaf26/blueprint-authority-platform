@@ -19,7 +19,7 @@ import {
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 
 import { ReceiptForm } from "./receipt-form";
-import { ProjectNotificationsPanel } from "./project-notifications-panel";
+import { ProjectNotificationsPanel } from "../../project-notifications-panel";
 import { TransmittalFilePreview } from "./transmittal-file-preview";
 
 export async function generateMetadata({ params }: { params: Promise<{ projectId: string }> }): Promise<Metadata> {

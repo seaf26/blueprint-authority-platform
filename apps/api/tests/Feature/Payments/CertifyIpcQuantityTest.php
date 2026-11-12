@@ -302,6 +302,20 @@ final class CertifyIpcQuantityTest extends TestCase
     public function test_appointed_contract_scoped_qs_reduces_a_submitted_ipc_and_an_identical_retry_replays_it(): void
     {
         $context = $this->seedSubmittedClaim();
+        ScopedAccessGrant::query()->create([
+            'id' => 'a9000000-0000-0000-0000-000000000007',
+            'customer_account_id' => $context['contractorAccountId'],
+            'company_id' => $context['contractorCompanyId'],
+            'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['contract.read'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['Active']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => $context['projectId'],
+            'scope_tender_id' => null, 'scope_contract_id' => $context['contractId'],
+            'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => 'a5000000-0000-0000-0000-000000000003',
+            'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
         Passport::actingAs($context['qsUser']);
 
         $body = [
@@ -338,6 +352,21 @@ final class CertifyIpcQuantityTest extends TestCase
         self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.qs-certify')->count());
         self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-claim-qs-decision')->count());
         $event = json_decode((string) DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-claim-qs-decision')->value('payload'), true, 512, JSON_THROW_ON_ERROR);
+        $notice = DB::table('project_notifications')->where('source_type', 'payments.ipc.qs-decision')->first();
+        self::assertNotNull($notice);
+        self::assertSame($context['projectId'], $notice->project_id);
+        self::assertSame($context['contractorAccountId'], $notice->recipient_customer_account_id);
+        self::assertSame($context['claimId'], $notice->source_record_id === null ? null : DB::table('payment_ipc_claim_qs_decisions')->where('id', $notice->source_record_id)->value('claim_id'));
+        self::assertSame(1, DB::table('project_notifications')->where('source_event_id', $event['eventId'])->count());
+        Passport::actingAs($context['contractorUser']);
+        $this->getJson('/api/v1/projects/'.$context['projectId'].'/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.code', 'payment-ipc-quantity-reviewed')
+            ->assertJsonPath('data.items.0.targetPath', '/dashboard/projects/'.$context['projectId'].'/contracts/'.$context['contractId'].'/payments#ipc-claim-'.$context['claimId'])
+            ->assertJsonMissingPath('data.items.0.amount')
+            ->assertJsonMissingPath('data.items.0.certifiedQuantity');
+        Passport::actingAs($context['qsUser']);
+        self::assertSame([], $this->getJson('/api/v1/projects/'.$context['projectId'].'/notifications')->assertOk()->json('data.items'));
         self::assertSame('workflow.transition.committed', $event['eventType']);
         self::assertSame(2, $event['schemaVersion']);
         self::assertEquals(['name' => 'payments-closeout', 'version' => '1.0.0'], $event['producer']);
@@ -364,6 +393,10 @@ final class CertifyIpcQuantityTest extends TestCase
         self::assertSame(1, DB::table('payment_ipc_claim_qs_commands')->count());
         self::assertSame(1, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.qs-certify')->count());
         self::assertSame(1, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-claim-qs-decision')->count());
+        self::assertSame(1, DB::table('project_notifications')->where('source_event_id', $event['eventId'])->count());
+        DB::table('scoped_access_grants')->where('customer_account_id', $context['contractorAccountId'])->update(['status' => 'revoked', 'revoked_at' => now(), 'record_version' => 2]);
+        Passport::actingAs($context['contractorUser']);
+        self::assertSame([], $this->getJson('/api/v1/projects/'.$context['projectId'].'/notifications')->assertOk()->json('data.items'));
     }
 
     public function test_multi_line_reduction_requires_exact_line_positions_and_persists_each_reason(): void
@@ -1742,7 +1775,7 @@ final class CertifyIpcQuantityTest extends TestCase
 
     /**
      * @param  null|array{description:string,responsibleCompanyId:string,status:'open'}  $conditionSnapshot
-     * @return array{contractId:string,claimId:string,ownerCompanyId:string,consultantCompanyId:string,contractorCompanyId:string,contractorAccountId:string,contractorUser:User,qsUser:User,reUser:User,ownerUser:User,financeUser:User,grantId:string,ownerGrantId:string,financeGrantId:string}
+     * @return array{projectId:string,contractId:string,claimId:string,ownerCompanyId:string,consultantCompanyId:string,contractorCompanyId:string,contractorAccountId:string,contractorUser:User,qsUser:User,reUser:User,ownerUser:User,financeUser:User,grantId:string,ownerGrantId:string,financeGrantId:string}
      */
     private function seedSubmittedClaim(?array $conditionSnapshot = null): array
     {
@@ -1804,7 +1837,7 @@ final class CertifyIpcQuantityTest extends TestCase
         DB::table('payment_ipc_claims')->insert(['id' => $claimId, 'project_id' => $projectId, 'contract_id' => $contractId, 'contract_business_version' => 1, 'contractor_company_id' => $contractorCompanyId, 'submitted_by_customer_account_id' => $contractorAccountId, 'state' => 'submitted', 'business_version' => 1, 'submitted_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         DB::table('payment_ipc_claim_lines')->insert(['id' => 'aa000000-0000-0000-0000-000000000001', 'claim_id' => $claimId, 'site_accepted_quantity_id' => 'ab000000-0000-0000-0000-000000000001', 'site_quantity_business_version' => 1, 'site_grade_decision_id' => 'ac000000-0000-0000-0000-000000000001', 'site_grade' => $conditionSnapshot === null ? 'A' : 'B', 'site_inspection_request_id' => 'ad000000-0000-0000-0000-000000000001', 'contract_work_item_id' => 'ae000000-0000-0000-0000-000000000001', 'contract_business_version' => 1, 'accepted_quantity' => '9.000000000', 'claimed_quantity' => '9.000000000', 'unit' => 'm3', 'condition_snapshot' => $conditionSnapshot === null ? null : json_encode($conditionSnapshot, JSON_THROW_ON_ERROR), 'evidence_refs' => json_encode([], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
 
-        return compact('contractId', 'claimId', 'ownerCompanyId', 'consultantCompanyId', 'contractorCompanyId', 'contractorAccountId', 'contractorUser', 'qsUser', 'reUser', 'ownerUser', 'financeUser', 'grantId', 'ownerGrantId', 'financeGrantId');
+        return compact('projectId', 'contractId', 'claimId', 'ownerCompanyId', 'consultantCompanyId', 'contractorCompanyId', 'contractorAccountId', 'contractorUser', 'qsUser', 'reUser', 'ownerUser', 'financeUser', 'grantId', 'ownerGrantId', 'financeGrantId');
     }
 
     /** @param array{contractId:string,claimId:string} $context */
