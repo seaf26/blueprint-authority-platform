@@ -75,7 +75,12 @@ if (!existsSync(validatorUrl)) {
         item.input.transferId = "32000000-0000-0000-0000-000000000003";
         item.input.transferReference = "transfer.new";
       }],
-      ["PC-PAYMENT-EXCESS-DENIED", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-EXCESS-DENIED").facts.sources.transfer.amount = 40; }],
+      ["PC-PAYMENT-EXCESS-DENIED", (data) => {
+        const item = data.scenarios.find((scenario) => scenario.id === "PC-PAYMENT-EXCESS-DENIED");
+        item.facts.sources.transfer.amount = 40;
+        item.facts.sources.transfer.amountMinor = 4000;
+        item.input.amountMinor = 4000;
+      }],
     ]) {
       const data = fixture();
       change(data);
