@@ -5074,6 +5074,9 @@ test("fails closed when immutable Design decision history breaks version continu
     (history) => { history.technical_signoff.result_business_version = 1; },
     (history) => { history.technical_signoff = null; history.ceo_decision = null; },
     (history, item) => { history.technical_signoff = null; history.ceo_decision = null; item.status = "pending-ceo-approval"; },
+    (history, item) => { history.technical_signoff = null; history.ceo_decision = null; item.status = "approved"; },
+    (history, item) => { history.technical_signoff = null; history.ceo_decision = null; item.status = "frozen"; },
+    (history) => { history.ceo_decision.decision = "approved"; history.ceo_decision.reason = null; },
     (history, item) => { item.status = "frozen"; },
     (history, item) => { history.ceo_decision = null; item.status = "draft"; },
   ]) {
