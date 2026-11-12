@@ -25,6 +25,8 @@ test("Tender opening workspace has English and Arabic labels for readiness and a
   assert.match(localeSource, /metadataTitle:\s*"جاهزية فتح المناقصة \| Blueprint Authority"/);
   assert.match(localeSource, /financial-envelope-protection-unvalidated["']?:\s*\n\s*"لم يتم التحقق من حماية الظرف المالي/);
   assert.match(localeSource, /actions:\s*\{[\s\S]*?checkIn:/);
+  assert.match(localeSource, /checkInOpensAt: "Your check-in becomes available at the scheduled opening time\."/);
+  assert.match(localeSource, /checkInOpensAt: "يتاح لك تسجيل الحضور عند حلول موعد الفتح المحدد\."/);
   for (const text of ["committee-configuration-missing", "attendance-threshold-not-met", "financial-envelope-protection-unvalidated"]) {
     assert.ok(localeSource.includes(text));
   }
@@ -71,6 +73,8 @@ test("localized components retain attendance and configuration request guards", 
   assert.match(actionsSource, /"Idempotency-Key": commandId\.current/);
   assert.match(actionsSource, /JSON\.stringify\(\{ commandId: commandId\.current \}\)/);
   assert.match(pageSource, /copy\.blocker\[blocker as keyof typeof copy\.blocker\]/);
+  assert.match(pageSource, /const checkInNotOpen = Boolean\(ownAppointment && !ownAppointment\.checkedIn && !workspace\.readiness\.timeReached\)/);
+  assert.match(pageSource, /\{checkInNotOpen \? <p className="text-muted-foreground text-sm" role="status">\{copy\.checkInOpensAt\}<\/p> : null\}/);
 });
 
 test("opening page keeps financial evidence unavailable", () => {

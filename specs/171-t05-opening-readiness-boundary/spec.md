@@ -20,6 +20,7 @@ Despite that boundary, the page and metadata title call the page “Tender openi
 4. Existing source regression continues to assert explicit locale/RTL formatting, secure configuration/check-in requests, and the absence of financial material; it additionally protects the readiness-only title in both locales.
 5. The existing synthetic committee sign-in shortcut opens the Tender opening-readiness queue, so the committee preview lands in its scoped workflow instead of the technical-review queue.
 6. Committee and schedule edits are protected by the shared unsaved-navigation guard. A confirmed save clears the draft marker; controls lock while saving, and failed/conflicted requests retain the entered values.
+7. An appointed attendee who has not checked in sees a localized status explaining that check-in becomes available at the scheduled time; the status uses the existing readiness time fact and grants no additional action.
 
 ## Dependencies, synthetic data, and preview roles
 
@@ -31,6 +32,7 @@ Despite that boundary, the page and metadata title call the page “Tender openi
 Owned files:
 
 - `specs/171-t05-opening-readiness-boundary/spec.md`
+- `apps/web/src/app/(main)/dashboard/tenders/[tenderId]/opening/page.tsx`
 - `apps/web/src/lib/i18n/dashboard-locale.ts`
 - `apps/web/scripts/tender-opening-localization.test.mjs`
 - `apps/web/src/app/(main)/dashboard/tenders/[tenderId]/opening/tender-opening-configuration.tsx`

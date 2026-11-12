@@ -66,6 +66,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
     (member) => member.accountId === workspace.viewer.accountId,
   );
   const canCheckIn = Boolean(ownAppointment && !ownAppointment.checkedIn && workspace.readiness.timeReached);
+  const checkInNotOpen = Boolean(ownAppointment && !ownAppointment.checkedIn && !workspace.readiness.timeReached);
   const canConfigure = workspace.viewer.roleReference === "owner-procurement-manager";
   const roleLabels: Record<string, string> = {
     "owner-tender-committee-chair": copy.role.chair,
@@ -114,6 +115,7 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
             ))}
           </div>
           {canCheckIn ? <TenderOpeningActions tenderId={tenderId} locale={projectLocale} copy={copy.actions} /> : null}
+          {checkInNotOpen ? <p className="text-muted-foreground text-sm" role="status">{copy.checkInOpensAt}</p> : null}
         </CardContent>
       </Card>
       {canConfigure ? (

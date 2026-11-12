@@ -3198,6 +3198,7 @@ export const dashboardMessages = {
       scheduledFor: "Scheduled for {date}",
       noConfiguration: "No committee configuration has been saved for this Tender.",
       attendance: "Attendance: {present} of {required} required",
+      checkInOpensAt: "Your check-in becomes available at the scheduled opening time.",
       chair: "Chair: {name}",
       notFound: "Not found",
       blocker: {
@@ -6996,6 +6997,7 @@ export const dashboardMessages = {
       scheduledFor: "الموعد المحدد: {date}",
       noConfiguration: "لم يُحفظ إعداد اللجنة لهذه المناقصة.",
       attendance: "الحضور: {present} من {required} مطلوب",
+      checkInOpensAt: "يتاح لك تسجيل الحضور عند حلول موعد الفتح المحدد.",
       chair: "رئيس اللجنة: {name}",
       notFound: "غير موجود",
       blocker: {
