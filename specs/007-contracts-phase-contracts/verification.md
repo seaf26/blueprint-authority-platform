@@ -61,7 +61,7 @@ The authoritative `requiredHandoverRef` is supplied per Active contract; a Draft
 | BA-M11.4 | authoritative revised handover selection with old signed/new unsigned fixture corruption; M-05/G3 | The explicitly required revised ID/version must collect all three signatures. A prior signed revision cannot unlock it; no arbitrary highest-version selection occurs. |
 | BA-M12.1 | Active/signed contract and handover guards; M-05/G3 | Site activation denied if unmet; IR command/diagnostics outside this slice. |
 | BA-M12.2 | exact command/contract handover selector and event source; M-05/G3/DEC-20 | Pending programme does not block intended contract; wrong ID/version and cross-contract selectors deny. |
-| BA-M12.3 | handover effective date fact plus exact event source; M-05 | Clock calculation not modeled. |
+| BA-M12.3 | `ContractSiteHandoverTest::test_handover_revision_remains_versioned_without_legal_signatures_or_site_activation` asserts the exact effective date in the versioned handover event source; M-05 | Clock calculation remains unmodeled. This source assertion was added on 2026-11-12 and awaits deferred API verification. |
 | BA-M12.4 | `CP-OTHER-CONTRACT-HANDOVER` and counterfactual completed-handover test; M-05/G3 | Other Active contract has its own Owner PM grant and Execution appointment yet remains locked until its own handover. |
 | BA-M13.1 | derived `fieldRegister` and matching pending-programme public example; M-02 | One exact approved revision/discipline is exposed; durable current-version selection across revisions remains runtime work. |
 | BA-M13.2 | ineligible/open-Major field-register corruption; M-02 | Blocked revision cannot enter eligible register. The Contract handover workspace now has a separate bilingual history panel for exact `not-for-site-use` records with reason and technical references; deferred regression sources `apps/web/scripts/contract-field-document-history.test.mjs` and `apps/web/scripts/contract-field-document-history-ui.test.mjs` are unexecuted. |
@@ -92,3 +92,9 @@ Installed binary: `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node`, `v22.23.2`.
 - `git diff --check`: pass. Only assigned Contracts-phase files changed; all accepted shared and foreign phase files remain byte-unchanged.
 
 No task listener was started. At the final review check, the separately owned preview at `127.0.0.1:18081/dashboard/default` was unavailable: PID 40895 and its port listener were absent. This verifier did not touch that process or the shared browser. The integrator should check the owner preview separately.
+
+## BA-M12.3 effective-date event source follow-up — 2026-11-12
+
+- Handover creation already persisted the effective date in audit metadata; revised handovers persisted the new date but omitted it from the revision audit and committed event source. Creation and revision now include `handoverFacts.recordRef` and `handoverFacts.effectiveDate` in their outbox payload; the revision audit metadata records the same exact date.
+- The focused API regression asserts the v1 and v2 event date, exact v2 handover reference, and persisted v2 date. This is source-only evidence; no API test was run. No clock calculation, signature policy, Site activation, commercial terms, migration, or provider behavior changed.
+- Verification is deferred per the coding batch: targeted Pint completed for both changed PHP files (one repository file reformatted); `git diff --check` passed. No test command was run.

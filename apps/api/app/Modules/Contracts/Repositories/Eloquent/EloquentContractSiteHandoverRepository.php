@@ -210,6 +210,9 @@ final readonly class EloquentContractSiteHandoverRepository implements ContractS
             'effectiveDate' => $facts['effective_date'],
             'inspectionDate' => $facts['inspection_date'],
             'missingRoles' => $missing,
+        ], [
+            'recordRef' => $recordRef,
+            'effectiveDate' => $facts['effective_date'],
         ]);
         $this->storeCommand($facts, 'create', $result, $at);
 
@@ -256,8 +259,12 @@ final readonly class EloquentContractSiteHandoverRepository implements ContractS
         $this->auditAndOutbox($facts, $facts['handover_id'], $eventId, 'contracts.site-handover.revised', $result, [
             'previousRef' => ['recordType' => 'site-handover', 'recordId' => $facts['handover_id'], 'businessVersion' => (int) $facts['current_handover']['business_version']],
             'recordRef' => $recordRef,
+            'effectiveDate' => $facts['effective_date'],
             'missingRoles' => $missing,
             'siteActivation' => 'Locked',
+        ], [
+            'recordRef' => $recordRef,
+            'effectiveDate' => $facts['effective_date'],
         ]);
         $this->storeCommand($facts, 'revise', $result, $at);
 
@@ -364,8 +371,15 @@ final readonly class EloquentContractSiteHandoverRepository implements ContractS
      * @param  array<string,mixed>  $result
      * @param  array<string,mixed>  $metadata
      */
-    private function auditAndOutbox(array $facts, string $handoverId, string $eventId, string $eventType, array $result, array $metadata): void
-    {
+    private function auditAndOutbox(
+        array $facts,
+        string $handoverId,
+        string $eventId,
+        string $eventType,
+        array $result,
+        array $metadata,
+        array $handoverFacts = [],
+    ): void {
         $at = now();
         DB::table('contract_site_handover_audits')->insert([
             'id' => (string) Str::uuid(),
@@ -379,6 +393,17 @@ final readonly class EloquentContractSiteHandoverRepository implements ContractS
             'created_at' => $at,
         ]);
 
+        $payload = [
+            'kind' => 'workflow-transition',
+            'transition' => $facts['command_type'],
+            'result' => $result,
+            'evidenceRefs' => $facts['evidence_refs'] ?? [],
+            'attribution' => ['actorId' => $facts['actor_id'], 'roleReference' => $facts['role_id']],
+        ];
+        if ($handoverFacts !== []) {
+            $payload['handoverFacts'] = $handoverFacts;
+        }
+
         DB::table('outbox_messages')->insert([
             'id' => (string) Str::uuid(),
             'event_id' => $eventId,
@@ -388,13 +413,7 @@ final readonly class EloquentContractSiteHandoverRepository implements ContractS
             'aggregate_id' => $handoverId,
             'scope_company_id' => $facts['company_id'],
             'scope_project_id' => $facts['project_id'],
-            'payload' => json_encode([
-                'kind' => 'workflow-transition',
-                'transition' => $facts['command_type'],
-                'result' => $result,
-                'evidenceRefs' => $facts['evidence_refs'] ?? [],
-                'attribution' => ['actorId' => $facts['actor_id'], 'roleReference' => $facts['role_id']],
-            ], JSON_THROW_ON_ERROR),
+            'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
             'occurred_at' => $at,
             'created_at' => $at,
             'updated_at' => $at,

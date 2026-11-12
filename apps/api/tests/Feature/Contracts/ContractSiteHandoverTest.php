@@ -1081,6 +1081,14 @@ final class ContractSiteHandoverTest extends TestCase
             ->postJson('/api/v1/contracts/'.self::CONTRACT.'/site-handovers', $this->handoverRequest())
             ->assertCreated();
         $handoverId = $created->json('data.ref.record_id');
+        $createdEvent = DB::table('outbox_messages')
+            ->where('aggregate_id', $handoverId)
+            ->where('event_type', 'contracts.site-handover.created')
+            ->first(['payload']);
+        self::assertNotNull($createdEvent);
+        $createdEventPayload = json_decode($createdEvent->payload, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('2026-10-26', $createdEventPayload['handoverFacts']['effectiveDate']);
+        self::assertSame(1, $createdEventPayload['handoverFacts']['recordRef']['businessVersion']);
 
         foreach ([self::OWNER_PM, self::CONTRACTOR_SM, self::RESIDENT_ENGINEER] as $index => $accountId) {
             Passport::actingAs($this->users[$accountId]);
@@ -1110,10 +1118,41 @@ final class ContractSiteHandoverTest extends TestCase
             ->assertJsonPath('data.site_activation', 'Locked')
             ->assertJsonPath('data.missing_roles', ['owner-project-manager', 'contractor-site-manager', 'execution-resident-engineer']);
 
+        $revisionEvent = DB::table('outbox_messages')
+            ->where('aggregate_id', $handoverId)
+            ->where('event_type', 'contracts.site-handover.revised')
+            ->first(['payload']);
+        self::assertNotNull($revisionEvent);
+        $revisionEventPayload = json_decode($revisionEvent->payload, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('2026-10-29', $revisionEventPayload['handoverFacts']['effectiveDate']);
+        self::assertSame([
+            'recordType' => 'site-handover',
+            'recordId' => $handoverId,
+            'businessVersion' => 2,
+        ], $revisionEventPayload['handoverFacts']['recordRef']);
+
+        $revisionAudit = DB::table('contract_site_handover_audits')
+            ->where('record_id', $handoverId)
+            ->where('action', 'contracts.site-handover.revise')
+            ->first(['metadata']);
+        self::assertNotNull($revisionAudit);
+        $revisionAuditMetadata = json_decode($revisionAudit->metadata, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('2026-10-29', $revisionAuditMetadata['effectiveDate']);
+        self::assertSame([
+            'recordType' => 'site-handover',
+            'recordId' => $handoverId,
+            'businessVersion' => 2,
+        ], $revisionAuditMetadata['recordRef']);
+
         $this->assertDatabaseHas('contract_site_handover_revisions', [
             'handover_id' => $handoverId,
             'business_version' => 1,
             'observations' => 'Temporary fencing is in place.',
+        ]);
+        $this->assertDatabaseHas('contract_site_handover_revisions', [
+            'handover_id' => $handoverId,
+            'business_version' => 2,
+            'effective_date' => '2026-10-29',
         ]);
         $this->assertDatabaseCount('contract_site_handover_signatures', 0);
         $this->assertDatabaseMissing('contract_site_handover_signatures', [
