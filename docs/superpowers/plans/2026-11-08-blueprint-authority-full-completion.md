@@ -2291,3 +2291,9 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Brief:** add an immediate loading fallback to the authenticated Contract Payments workspace. Base revision: `9b6a65c` on `dev`. Owned files: Payments route loading component, EN/AR dictionary, existing localization regression source, spec 310, and this plan.
 - **Implemented:** added payment-specific loading copy using the account locale as a temporary fallback, with RTL metadata and accessible busy/status semantics. The state contains no Contract or financial records; loaded page locale and workflow behavior are unchanged.
 - **Verification:** regression source added. Tests, lint, typecheck, build, and browser walkthrough remain deferred to the coordinated Web bulk pass; W-05/F-01 remain open.
+
+## T-04 financial-envelope revision migration repair — 2026-11-12
+
+- **Finding:** executed API workflow `43184250284` failed during the Tender financial-envelope revision migration because MySQL refused to drop the draft-only unique index while the named draft foreign key depended on it.
+- **Implemented:** the migration now drops the FK before replacing the unique index and recreates it afterward; retry logic restores the FK if a previous partial DDL run left it absent. Added `TenderFinancialEnvelopeRevisionSchemaTest` and [spec 311](../../specs/311-tender-financial-envelope-revision-migration/spec.md). Financial-envelope encryption and sealed-price boundaries are unchanged.
+- **Verification:** no local migration or tests were run; the test source is deferred to the coordinated MySQL/Tender pass. T-04 remains open.

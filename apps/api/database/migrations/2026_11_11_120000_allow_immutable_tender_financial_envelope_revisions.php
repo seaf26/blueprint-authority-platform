@@ -28,9 +28,21 @@ return new class extends Migration
         }
 
         if ($this->hasIndex('tender_bid_draft_financial_envelopes_draft_id_unique')) {
-            // Keep the FK's draft_id lookup index in place before dropping its unique form.
+            if ($this->hasForeignKey('tender_financial_envelope_draft_fk')) {
+                Schema::table('tender_bid_draft_financial_envelopes', function (Blueprint $table): void {
+                    $table->dropForeign('tender_financial_envelope_draft_fk');
+                });
+            }
+
             Schema::table('tender_bid_draft_financial_envelopes', function (Blueprint $table): void {
                 $table->dropUnique('tender_bid_draft_financial_envelopes_draft_id_unique');
+            });
+        }
+
+        if (! $this->hasForeignKey('tender_financial_envelope_draft_fk')) {
+            Schema::table('tender_bid_draft_financial_envelopes', function (Blueprint $table): void {
+                $table->foreign('draft_id', 'tender_financial_envelope_draft_fk')
+                    ->references('id')->on('tender_bid_drafts')->restrictOnDelete();
             });
         }
     }
@@ -39,6 +51,17 @@ return new class extends Migration
     {
         foreach (Schema::getIndexes('tender_bid_draft_financial_envelopes') as $index) {
             if (($index['name'] ?? null) === $name) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function hasForeignKey(string $name): bool
+    {
+        foreach (Schema::getForeignKeys('tender_bid_draft_financial_envelopes') as $foreignKey) {
+            if (($foreignKey['name'] ?? null) === $name) {
                 return true;
             }
         }
