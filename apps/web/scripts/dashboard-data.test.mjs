@@ -5043,13 +5043,36 @@ test("fails closed when immutable Design decision history breaks version continu
       decided_at: "2026-10-25T08:45:00Z",
     },
   };
+  const revision = {
+    revision_id: "00000000-0000-4000-8000-000000000003",
+    drawing_id: "00000000-0000-0000-0000-000000000002",
+    revision_code: "A",
+    supersedes_revision_id: null,
+    superseded_by: null,
+    status: "rejected",
+    file_version_id: "00000000-0000-0000-0000-000000000004",
+    evidence_uploader_actor_id: "00000000-0000-0000-0000-000000000006",
+    evidence_uploaded_at: "2026-10-25T06:20:30Z",
+    submission_id: null,
+    submitted_at: null,
+    can_raise_comment: false,
+    record_version: 3,
+    business_version: 2,
+    created_at: "2026-10-25T09:00:00Z",
+  };
   for (const mutate of [
     (history) => { history.ceo_decision.source_business_version = 3; },
     (history) => { history.ceo_decision.result_record_version = 2; },
     (history) => { history.ceo_decision.result_record_version = 4; },
+    (history, item) => { item.business_version = 1; },
+    (history, item) => { item.record_version = 4; },
+    (history, item) => { item.status = "approved"; },
+    (history) => { history.technical_signoff.result_business_version = 1; },
+    (history, item) => { history.ceo_decision = null; item.status = "draft"; },
   ]) {
     const history = structuredClone(baseHistory);
-    mutate(history);
+    const item = { ...revision };
+    mutate(history, item);
     const result = await loadProjectDesignDrawingRevisions(
       "opaque-session",
       {
@@ -5061,24 +5084,7 @@ test("fails closed when immutable Design decision history breaks version continu
             project_id: "00000000-0000-0000-0000-000000000001",
             drawing_id: "00000000-0000-0000-0000-000000000002",
             can_submit: false,
-            revisions: [{
-              revision_id: "00000000-0000-4000-8000-000000000003",
-              drawing_id: "00000000-0000-0000-0000-000000000002",
-              revision_code: "A",
-              supersedes_revision_id: null,
-              superseded_by: null,
-              status: "rejected",
-              file_version_id: "00000000-0000-0000-0000-000000000004",
-              evidence_uploader_actor_id: "00000000-0000-0000-0000-000000000006",
-              evidence_uploaded_at: "2026-10-25T06:20:30Z",
-              submission_id: null,
-              submitted_at: null,
-              can_raise_comment: false,
-              record_version: 3,
-              business_version: 2,
-              decision_history: history,
-              created_at: "2026-10-25T09:00:00Z",
-            }],
+            revisions: [{ ...item, decision_history: history }],
           },
         }),
       },
