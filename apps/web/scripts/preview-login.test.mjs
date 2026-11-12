@@ -113,6 +113,7 @@ test("only configured local preview roles expose the Design comment actors along
     "design-owner-ceo",
     "design-owner-document-controller",
     "owner-finance",
+    "owner-technical-evaluator",
     "platform-tender-operations",
     "contractor",
     "qualified-contractor",
@@ -207,6 +208,7 @@ test("Owner preview login appears only for a configured synthetic .test email", 
     "design-owner-ceo",
     "design-owner-document-controller",
     "owner-finance",
+    "owner-technical-evaluator",
     "platform-tender-operations",
     "contractor",
     "qualified-contractor",
@@ -234,6 +236,7 @@ test("the synthetic Tender committee login opens the opening-readiness queue", (
     "utf8",
   );
   assert.match(buttonsSource, /committee: "\/dashboard\/tenders\/openings"/);
+  assert.match(buttonsSource, /"owner-technical-evaluator": "\/dashboard\/tenders\/technical-review"/);
   assert.match(buttonsSource, /"platform-tender-operations": "\/dashboard\/tenders\/setup"/);
 });
 
@@ -250,6 +253,7 @@ test("every configured preview role has English and Arabic button copy and one s
     "design-owner-ceo",
     "design-owner-document-controller",
     "owner-finance",
+    "owner-technical-evaluator",
     "platform-tender-operations",
     "contractor",
     "qualified-contractor",
@@ -301,6 +305,7 @@ test("every exposed preview role resolves to an identity provisioned by its exis
     "design-owner-ceo": designSeeder,
     "design-owner-document-controller": designSeeder,
     "owner-finance": siteSeeder,
+    "owner-technical-evaluator": tenderSeeder,
     "platform-tender-operations": tenderSeeder,
     contractor: tenderSeeder,
     "qualified-contractor": tenderSeeder,
@@ -312,7 +317,7 @@ test("every exposed preview role resolves to an identity provisioned by its exis
   };
 
   const roles = previewLoginRoles(environment, "localhost");
-  assert.equal(roles.length, 15);
+  assert.equal(roles.length, 16);
   for (const role of roles) {
     const credentials = previewLoginCredentials(role, environment, "localhost");
     assert.ok(credentials, `Missing local credentials for ${role}`);
@@ -325,6 +330,8 @@ test("every exposed preview role resolves to an identity provisioned by its exis
   assert.match(tenderSeeder, /CONSULTANT_EVALUATOR_COMPANY[\s\S]{0,150}\['Consultant'\]/);
   assert.match(tenderSeeder, /PLATFORM_COMPANY[\s\S]{0,130}\['Platform'\]/);
   assert.match(tenderSeeder, /preview\.platform-tender-operations@example\.test/);
+  assert.match(tenderSeeder, /preview\.owner-technical-evaluator@example\.test/);
+  assert.match(tenderSeeder, /OWNER_EVALUATOR_ACCOUNT[\s\S]{0,260}owner-technical-evaluator[\s\S]{0,150}tender\.prequalification\.evaluate[\s\S]{0,100}tender\.evaluation\.score/s);
   assert.match(tenderSeeder, /PLATFORM_ACCOUNT[\s\S]{0,260}platform-tender-operations[\s\S]{0,100}tender\.setup\.manage/s);
   assert.match(tenderSeeder, /ensurePlatformGrantorAccount[\s\S]{0,220}PLATFORM_GRANTOR_ACCOUNT/s);
   assert.match(tenderSeeder, /grantor_customer_account_id' => self::PLATFORM_GRANTOR_ACCOUNT/);

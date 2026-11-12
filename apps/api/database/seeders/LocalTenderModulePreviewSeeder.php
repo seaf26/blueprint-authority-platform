@@ -31,6 +31,8 @@ final class LocalTenderModulePreviewSeeder extends Seeder
 
     private const PLATFORM_GRANTOR_ACCOUNT = 'e3000000-0000-4000-8000-000000000723';
 
+    private const OWNER_EVALUATOR_ACCOUNT = 'e3000000-0000-4000-8000-000000000724';
+
     private const CONTRACTOR_ACCOUNT = 'c3000000-0000-4000-8000-000000000003';
 
     private const QUALIFIED_CONTRACTOR_ACCOUNT = 'e3000000-0000-4000-8000-000000000701';
@@ -93,6 +95,7 @@ final class LocalTenderModulePreviewSeeder extends Seeder
             $this->ensureProjectAndAccounts($password, $ownerEmail);
             $this->ensurePlatformGrantorAccount();
             $this->ensureAccount(self::PLATFORM_ACCOUNT, self::PLATFORM_COMPANY, 'Synthetic Platform Tender Operations', 'preview.platform-tender-operations@example.test', $password);
+            $this->ensureAccount(self::OWNER_EVALUATOR_ACCOUNT, self::OWNER_COMPANY, 'Synthetic Owner Technical Evaluator', 'preview.owner-technical-evaluator@example.test', $password);
             $this->ensureAccount(self::CONTRACTOR_ACCOUNT, self::CONTRACTOR_COMPANY, 'Synthetic Site Manager (Synthetic Local Preview)', 'preview.contractor@example.test', $password);
             $this->ensureAccount(self::QUALIFIED_CONTRACTOR_ACCOUNT, self::QUALIFIED_CONTRACTOR_COMPANY, 'Synthetic Qualified Tender Bidder', 'preview.qualified-contractor@example.test', $password);
             $this->ensureAccount(self::CONSULTANT_EVALUATOR_ACCOUNT, self::CONSULTANT_EVALUATOR_COMPANY, 'Synthetic Tender Consultant Evaluator', 'preview.tender-consultant@example.test', $password);
@@ -108,6 +111,7 @@ final class LocalTenderModulePreviewSeeder extends Seeder
             $this->ensureGrant('e3000000-0000-4000-8000-000000000107', self::QUALIFIED_CONTRACTOR_ACCOUNT, self::QUALIFIED_CONTRACTOR_COMPANY, 'contractor-contracts-manager', ['tender.register', 'tender.prequalification.submit', 'tender.bid.draft.write'], []);
             $this->ensureGrant('e3000000-0000-4000-8000-000000000108', self::QUALIFIED_CONTRACTOR_ACCOUNT, self::QUALIFIED_CONTRACTOR_COMPANY, 'contractor-estimator', ['tender.documents.read', 'tender.status.read', 'tender.addendum.acknowledge', 'tender.bid.submit'], []);
             $this->ensureGrant('e3000000-0000-4000-8000-000000000110', self::CONSULTANT_EVALUATOR_ACCOUNT, self::CONSULTANT_EVALUATOR_COMPANY, 'design-project-director', ['tender.evaluation.score'], []);
+            $this->ensureGrant('e3000000-0000-4000-8000-000000000725', self::OWNER_EVALUATOR_ACCOUNT, self::OWNER_COMPANY, 'owner-technical-evaluator', ['tender.prequalification.evaluate', 'tender.evaluation.score'], []);
             $this->ensurePlatformTenderOperationsGrant();
             $this->ensureTender();
             $this->ensureEvaluationConfiguration();

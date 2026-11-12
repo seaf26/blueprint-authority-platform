@@ -1,5 +1,9 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — Separate Owner Tender evaluator preview
+
+Added a distinct synthetic Owner technical-evaluator account with only Tender-scoped prequalification-evaluate and technical-score permissions. Its EN/AR login shortcut opens the technical review workspace; the Owner Procurement preview account remains separate and unchanged. Regression sources now cover the role, seeded identity/grant, and destination. Detailed scope and boundaries are in [spec 306](../../specs/306-local-owner-tender-evaluator-preview/spec.md). Tests and seeders remain deferred to the bulk pass; no task status changed.
+
 ## Coding checkpoint — 2026-11-12 — Local Platform Tender Operations preview
 
 Added a deterministic local-only Platform company/account and distinct grantor account with the exact `platform-tender-operations` grant (`tender.setup.manage`) to the guarded Tender preview seeder. Added an EN/AR login shortcut that signs in through the existing local auth flow and opens `/dashboard/tenders/setup`, plus deferred regression coverage for role enumeration, destination, locale labels, and seeded authority. Detailed scope and safety boundaries are in [spec 305](../../specs/305-local-platform-tender-operator-preview/spec.md). No tests or seeders were run; keep this local-preview workflow unverified until the bulk pass and authenticated role walkthrough. `main` remains unchanged; push this coherent checkpoint to `dev` after source review.
