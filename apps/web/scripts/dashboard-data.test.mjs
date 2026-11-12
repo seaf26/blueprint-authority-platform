@@ -3284,6 +3284,7 @@ test("loads only current-grant Tender openings through the server session and re
             package_number: "TND-2026-001",
             opening_at: "2029-02-01T08:00:00Z",
             viewer_role: "owner-procurement-manager",
+            can_read_status: false,
             sealed_bid_prices: ["must not be projected"],
           },
         ],
@@ -3300,6 +3301,7 @@ test("loads only current-grant Tender openings through the server session and re
         packageNumber: "TND-2026-001",
         openingAt: "2029-02-01T08:00:00Z",
         viewerRole: "owner-procurement-manager",
+        canReadStatus: false,
       },
     ],
   });
