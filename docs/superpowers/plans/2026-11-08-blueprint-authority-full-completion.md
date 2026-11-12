@@ -1460,6 +1460,12 @@ Seaf reaffirmed that routine foundation/task-start/process approvals are granted
 - **Implemented:** replay now validates the immutable addendum/source/version tuple, confirms the stored clarification response and superseded addendum ID resolve to the exact source records, validates exact FileVersion IDs and pinned source refs, every recipient row's scope and snapshot, exactly one matching audit, and exactly one outbox row for the aggregate with the same scope, role, command, evidence, audience, result, and issue time. Timestamp matching uses the persisted database precision, so timestamp-column precision does not make a valid retry fail. Malformed nested event/evidence structures fail closed. The Owner retry conflict message reflects that either command input or stored source history may conflict. Extended the synthetic Owner publication regression to corrupt outbox scope and a nested evidence source reference and verify conflict, then restore the source event before the missing-event case. Added [spec 241](../../specs/241-tender-addendum-publication-replay/spec.md).
 - **Verification deferred:** no API tests, MySQL migrations, contract validation, lint, typecheck, build, or browser walkthrough were run. T-03 remains open pending bulk verification and review.
 
+## T-03 addendum publication audit command binding — 2026-11-12
+
+- **Gap:** Publication replay required the outbox event to carry the retried command ID, but its matching audit metadata did not store or validate that command ID.
+- **Implemented:** publication audit metadata now records `command_id`; replay requires the audit value to equal the retried command. Extended the focused Owner replay regression to tamper with that audit command ID and expect a retry conflict, then restore the audit before the existing outbox integrity cases. Updated [spec 241](../../specs/241-tender-addendum-publication-replay/spec.md).
+- **Verification deferred:** no tests, static analysis, route/OpenAPI validation, or browser walkthrough were run. T-03 remains open for the coordinated bulk pass and independent review.
+
 ## Coding checkpoint — T-03 clarification retry integrity — 2026-11-11
 
 - **Gap:** Contractor question and Consultant answer retries trusted the stored command fingerprint and returned a record without reconciling the original audit and outbox sources.

@@ -205,7 +205,7 @@ final readonly class EloquentTenderAddendumRepository implements TenderAddendumR
         DB::table('tender_package_audits')->insert([
             'id' => (string) Str::uuid(), 'action' => 'tender.addendum.publish', 'actor_customer_account_id' => $facts['actor_id'],
             'company_id' => $facts['company_id'], 'project_id' => $facts['project_id'], 'tender_package_id' => $facts['tender_id'],
-            'metadata' => json_encode(['addendum_ref' => $record, 'number' => $facts['number'], 'supersedes_number' => $facts['supersedes_number'], 'source_clarification_id' => $facts['clarification_id'], 'source_response_ref' => ['recordType' => 'tender.clarification-response', 'recordId' => $facts['response_id'], 'businessVersion' => $facts['response_version']], 'changed_file_version_ids' => $result['changed_file_version_ids'], 'audience_company_ids' => $facts['audience_company_ids'] ?? []], JSON_THROW_ON_ERROR),
+            'metadata' => json_encode(['command_id' => $facts['command_id'], 'addendum_ref' => $record, 'number' => $facts['number'], 'supersedes_number' => $facts['supersedes_number'], 'source_clarification_id' => $facts['clarification_id'], 'source_response_ref' => ['recordType' => 'tender.clarification-response', 'recordId' => $facts['response_id'], 'businessVersion' => $facts['response_version']], 'changed_file_version_ids' => $result['changed_file_version_ids'], 'audience_company_ids' => $facts['audience_company_ids'] ?? []], JSON_THROW_ON_ERROR),
             'occurred_at' => $at, 'created_at' => $at,
         ]);
         $event = $this->event($eventId, $facts, 'tender.addendum.publish', $record, $result, $fileVersions, $at);

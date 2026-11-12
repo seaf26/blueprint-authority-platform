@@ -1943,6 +1943,18 @@ final class TenderIssuedDocumentsReadTest extends TestCase
         $addendumId = (string) $published->json('data.record_id');
         $this->postJson('/api/v1/tenders/'.self::TENDER.'/addenda/commands:publish', $publishInput, $publishHeaders)
             ->assertOk()->assertJsonPath('data.record_id', $addendumId);
+        $audit = DB::table('tender_package_audits')->where('action', 'tender.addendum.publish')
+            ->where('tender_package_id', self::TENDER)->first();
+        self::assertNotNull($audit);
+        $originalAuditMetadata = (string) $audit->metadata;
+        $tamperedAuditMetadata = json_decode($originalAuditMetadata, true, flags: JSON_THROW_ON_ERROR);
+        $tamperedAuditMetadata['command_id'] = 'different-publication-command';
+        DB::table('tender_package_audits')->where('id', $audit->id)->update([
+            'metadata' => json_encode($tamperedAuditMetadata, JSON_THROW_ON_ERROR),
+        ]);
+        $this->postJson('/api/v1/tenders/'.self::TENDER.'/addenda/commands:publish', $publishInput, $publishHeaders)
+            ->assertStatus(409)->assertJsonPath('error.code', 'COMMAND_ID_REUSED');
+        DB::table('tender_package_audits')->where('id', $audit->id)->update(['metadata' => $originalAuditMetadata]);
         $outbox = DB::table('outbox_messages')->where('aggregate_type', 'tender.addendum')->where('aggregate_id', $addendumId)->first();
         self::assertNotNull($outbox);
         $originalPayload = (string) $outbox->payload;
