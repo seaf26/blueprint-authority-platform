@@ -200,8 +200,6 @@ final readonly class ReadProjectSiteQualityDashboard
                 }
             })
             ->where('state', 'open')
-            ->where('issued_at', '>=', $fromUtc)
-            ->where('issued_at', '<', $untilUtc)
             ->orderBy('issued_at')
             ->orderBy('id')
             ->get(['id', 'contract_id', 'severity', 'issued_at', 'business_version']);
@@ -256,8 +254,6 @@ final readonly class ReadProjectSiteQualityDashboard
                         }
                     });
             })
-            ->where('issued_at', '>=', $fromUtc)
-            ->where('issued_at', '<', $untilUtc)
             ->whereNotExists(fn ($query) => $query->selectRaw('1')
                 ->from('site_grade_d_ncr_decisions')
                 ->whereColumn('site_grade_d_ncr_decisions.ncr_id', 'site_ncrs.id')

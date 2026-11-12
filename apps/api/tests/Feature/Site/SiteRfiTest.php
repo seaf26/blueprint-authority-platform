@@ -213,9 +213,9 @@ final class SiteRfiTest extends TestCase
             'id' => $historicalNcrId, 'grade_d_decision_id' => $historicalDecisionId, 'inspection_request_id' => $historicalInspectionId,
             'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID, 'contract_business_version' => 1, 'contract_work_item_id' => $workItemId,
             'site_contractor_drawing_id' => '77000000-0000-0000-0000-000000000001', 'drawing_business_version' => 1, 'discipline' => 'Structural',
-            'location_grid' => 'A3', 'reason' => 'NCR issued this period from earlier current-handover inspection', 'inspection_photo_evidence_refs' => '[]',
+            'location_grid' => 'A3', 'reason' => 'Older still-open NCR from earlier current-handover inspection', 'inspection_photo_evidence_refs' => '[]',
             'issued_by_customer_account_id' => self::DOCUMENT_CONTROLLER_ACCOUNT_ID, 'consultant_company_id' => self::CONSULTANT_COMPANY_ID,
-            'issued_at' => now(), 'business_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'issued_at' => now()->subDays(10), 'business_version' => 1, 'created_at' => now()->subDays(10), 'updated_at' => now()->subDays(10),
         ]);
         DB::table('site_ncrs')->insert([
             'id' => $gradeNcrId, 'grade_d_decision_id' => $gradeDecisionId, 'inspection_request_id' => $inspectionId,
@@ -223,14 +223,22 @@ final class SiteRfiTest extends TestCase
             'site_contractor_drawing_id' => '77000000-0000-0000-0000-000000000001', 'drawing_business_version' => 1, 'discipline' => 'Structural',
             'location_grid' => 'A1', 'reason' => 'Synthetic failed inspection', 'inspection_photo_evidence_refs' => '[]',
             'issued_by_customer_account_id' => self::DOCUMENT_CONTROLLER_ACCOUNT_ID, 'consultant_company_id' => self::CONSULTANT_COMPANY_ID,
-            'issued_at' => now(), 'business_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'issued_at' => now()->subDays(10), 'business_version' => 1, 'created_at' => now()->subDays(10), 'updated_at' => now()->subDays(10),
         ]);
         DB::table('site_manual_ncrs')->insert([
             'id' => '81000000-0000-0000-0000-000000000104', 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID,
             'contract_business_version' => 1, 'discipline' => 'Structural', 'location' => 'A1', 'description' => 'Synthetic manual NCR', 'severity' => 'major',
             'required_corrective_action' => 'Repair and submit evidence.', 'deadline_at' => now()->addDay(), 'evidence_refs' => '[]', 'origin' => 'manual',
             'state' => 'open', 'issued_by_customer_account_id' => self::DOCUMENT_CONTROLLER_ACCOUNT_ID, 'issuer_company_id' => self::CONSULTANT_COMPANY_ID,
-            'issued_at' => now(), 'business_version' => 1, 'created_at' => now(), 'updated_at' => now(),
+            'issued_at' => now()->subDays(10), 'business_version' => 1, 'created_at' => now()->subDays(10), 'updated_at' => now()->subDays(10),
+        ]);
+        $closedManualNcrId = '81000000-0000-0000-0000-000000000116';
+        DB::table('site_manual_ncrs')->insert([
+            'id' => $closedManualNcrId, 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID,
+            'contract_business_version' => 1, 'discipline' => 'Structural', 'location' => 'A4', 'description' => 'Older closed manual NCR is excluded from the current snapshot.', 'severity' => 'critical',
+            'required_corrective_action' => 'Already resolved.', 'deadline_at' => now()->subDays(8), 'evidence_refs' => '[]', 'origin' => 'manual',
+            'state' => 'closed', 'issued_by_customer_account_id' => self::DOCUMENT_CONTROLLER_ACCOUNT_ID, 'issuer_company_id' => self::CONSULTANT_COMPANY_ID,
+            'issued_at' => now()->subDays(10), 'business_version' => 1, 'created_at' => now()->subDays(10), 'updated_at' => now()->subDays(8),
         ]);
         DB::table('site_manual_ncrs')->insert([
             'id' => '81000000-0000-0000-0000-000000000107', 'project_id' => self::PROJECT_ID, 'contract_id' => self::CONTRACT_ID,
@@ -253,6 +261,7 @@ final class SiteRfiTest extends TestCase
             ->assertJsonMissingPath('data.openNcrsBySeverity.critical')
             ->assertJsonMissing(['recordId' => '81000000-0000-0000-0000-000000000107'])
             ->assertJsonMissing(['recordId' => $staleHandoverNcrId])
+            ->assertJsonMissing(['recordId' => $closedManualNcrId])
             ->assertJsonPath('data.alertRule.businessVersion', 0)
             ->assertJsonPath('data.alertRule.criticalSeverityLabels', null)
             ->assertJsonPath('data.alertRule.alertAboveCount', null)
@@ -269,7 +278,10 @@ final class SiteRfiTest extends TestCase
             && ($item['source'] ?? null) === 'grade-d' && ($item['severity'] ?? null) === null
             && ($item['linkedInspectionId'] ?? null) === $inspectionId));
         self::assertTrue($initialNcrs->contains(static fn (array $item): bool => ($item['source'] ?? null) === 'manual'
-            && ($item['severity'] ?? null) === 'major'));
+            && ($item['severity'] ?? null) === 'major'
+            && ($item['ref']['recordId'] ?? null) === '81000000-0000-0000-0000-000000000104'));
+        self::assertSame(1, $report->json('data.openNcrsBySeverity.major'), 'An older still-open manual NCR remains in the current snapshot.');
+        self::assertSame(2, $report->json('data.openNcrsBySeverity.unassigned'), 'Older Grade D NCRs remain in the current snapshot while open.');
         self::assertFalse(collect($report->json('data.inspections'))->contains(
             static fn (array $item): bool => ($item['ref']['recordId'] ?? null) === $historicalInspectionId,
         ));
@@ -369,7 +381,8 @@ final class SiteRfiTest extends TestCase
         $closedGradeReport = $this->getJson('/api/v1/projects/'.self::PROJECT_ID.'/site/quality-dashboard?from='.$date.'&to='.$date)
             ->assertOk()
             ->assertJsonPath('data.openNcrsBySeverity.unassigned', 1)
-            ->assertJsonCount(2, 'data.openNcrs');
+            ->assertJsonCount(2, 'data.openNcrs')
+            ->assertJsonMissing(['recordId' => $gradeNcrId]);
         $closedGradeReportItems = collect($closedGradeReport->json('data.openNcrs'));
         self::assertTrue($closedGradeReportItems->contains(static fn (array $item): bool => ($item['source'] ?? null) === 'manual'));
         self::assertTrue($closedGradeReportItems->contains(static fn (array $item): bool => ($item['ref']['recordId'] ?? null) === $historicalNcrId));
