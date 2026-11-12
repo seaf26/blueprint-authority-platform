@@ -181,10 +181,10 @@ final readonly class EloquentScopedGrantMutationAuthorizer implements ScopedGran
 
         $permissionIds = [];
         $delegatedPermissions = $delegation->permission_ids;
-        if (is_array($delegatedPermissions) && array_is_list($delegatedPermissions)) {
+        if (is_array($delegatedPermissions) && array_is_list($delegatedPermissions)) { // @phpstan-ignore function.alreadyNarrowedType
             $validAllowlist = true;
             foreach ($delegatedPermissions as $permissionId) {
-                if (! is_string($permissionId) || trim($permissionId) === '') {
+                if (! is_string($permissionId) || trim($permissionId) === '') { // @phpstan-ignore function.alreadyNarrowedType
                     $validAllowlist = false;
                     break;
                 }

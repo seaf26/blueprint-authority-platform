@@ -189,7 +189,7 @@ final readonly class ScanSiteNotificationDeadlines
             Uuid::NAMESPACE_URL,
             'blueprint-authority:site.ncr.response-deadline-candidate:'.$ncr->id.':'.$deadlineRecordType.':'.$deadlineRecordId.':'.$deadlineBusinessVersion,
         )->toString();
-        if (DB::table('outbox_messages')->where('event_id', $eventId)->exists()) {
+        if ($this->outboxEventExists($eventId)) {
             return;
         }
 
@@ -239,12 +239,18 @@ final readonly class ScanSiteNotificationDeadlines
                 'updated_at' => $occurredAt,
             ]);
         } catch (QueryException $exception) {
-            if (DB::table('outbox_messages')->where('event_id', $eventId)->exists()) {
+            if ($this->outboxEventExists($eventId)) {
                 return;
             }
 
             throw $exception;
         }
+    }
+
+    /** @phpstan-impure */
+    private function outboxEventExists(string $eventId): bool
+    {
+        return DB::table('outbox_messages')->where('event_id', $eventId)->exists();
     }
 
     private function notifyConsultantInspectionOwners(object $inspection, string $projectId, string $contractId, string $eventKey, string $targetPath, Carbon $at): void

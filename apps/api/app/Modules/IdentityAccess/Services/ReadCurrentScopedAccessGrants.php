@@ -27,7 +27,7 @@ final readonly class ReadCurrentScopedAccessGrants
             ->map(static fn ($grant): array => [
                 'grantId' => (string) $grant->id,
                 'roleId' => (string) $grant->role_id,
-                'permissionIds' => array_values($grant->permission_ids ?? []),
+                'permissionIds' => $grant->permission_ids ?? [],
                 'scope' => [
                     'kind' => (string) $grant->scope_kind,
                     'companyId' => $grant->scope_company_id,
@@ -37,8 +37,8 @@ final readonly class ReadCurrentScopedAccessGrants
                 ],
                 'context' => (object) ($grant->context ?? []),
                 'restrictions' => (object) ($grant->restrictions ?? []),
-                'effectiveFrom' => $grant->effective_from?->utc()->toIso8601String(),
-                'effectiveUntil' => $grant->effective_until?->utc()->toIso8601String(),
+                'effectiveFrom' => $grant->effective_from->utc()->toIso8601String(),
+                'effectiveUntil' => $grant->effective_until->utc()->toIso8601String(),
                 'recordVersion' => (int) $grant->record_version,
             ])
             ->values()

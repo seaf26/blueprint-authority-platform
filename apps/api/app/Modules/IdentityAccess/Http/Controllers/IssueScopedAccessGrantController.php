@@ -56,6 +56,7 @@ final class IssueScopedAccessGrantController extends Controller
             'project' => ['kind', 'project_id'],
             'tender' => ['kind', 'project_id', 'tender_id'],
             'contract' => ['kind', 'project_id', 'contract_id'],
+            default => throw ValidationException::withMessages(['scope.kind' => ['The scope kind is unsupported.']]),
         };
         if (array_diff(array_keys($scopeInput), $scopeKeys) !== [] || array_diff($scopeKeys, array_keys($scopeInput)) !== []) {
             throw ValidationException::withMessages(['scope' => ['Scope fields must match the selected scope kind exactly.']]);
