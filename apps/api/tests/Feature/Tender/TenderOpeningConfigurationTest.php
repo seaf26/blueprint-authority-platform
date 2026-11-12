@@ -483,6 +483,31 @@ final class TenderOpeningConfigurationTest extends TestCase
         $this->assertDatabaseHas('tender_package_audits', ['action' => 'tender.opening.attend', 'tender_package_id' => self::TENDER_ID]);
     }
 
+    public function test_current_committee_role_does_not_allow_an_unappointed_account_to_check_in(): void
+    {
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [
+            'commandId' => 'opening-config-nonmember', 'expectedVersion' => 0,
+            'chairAccountId' => self::CHAIR_ACCOUNT_ID,
+            'memberAccountIds' => [self::CHAIR_ACCOUNT_ID, self::MEMBER_ACCOUNT_ID],
+            'requiredAttendance' => 2, 'openingAt' => '2026-10-30T09:00:00+03:00',
+        ])->assertCreated();
+
+        $nonMember = $this->account('ac000000-0000-4000-8000-000000000011', 'Current Role, Not Appointed');
+        $this->grant('ac000000-0000-4000-8000-000000000011', 'owner-tender-committee-member', ['tender.opening.attend']);
+        Carbon::setTestNow('2026-10-30 06:00:00 UTC');
+        Passport::actingAs($nonMember);
+        $auditCount = DB::table('tender_package_audits')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+
+        $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/attendance', [
+            'commandId' => 'unappointed-member-check-in',
+        ])->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+
+        $this->assertDatabaseCount('tender_opening_attendance', 0);
+        $this->assertDatabaseCount('tender_package_audits', $auditCount);
+        $this->assertDatabaseCount('outbox_messages', $outboxCount);
+    }
+
     public function test_opening_check_in_denies_if_committee_login_identity_disappears_inside_transaction(): void
     {
         $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [

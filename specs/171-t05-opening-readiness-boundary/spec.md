@@ -8,6 +8,8 @@
 
 The current API supports only append-only per-Tender committee configuration, authenticated self check-in after the scheduled time, and a read-only readiness projection. It validates current Tender scope/role authority on each action and always returns `can_open: false` with the `financial-envelope-protection-unvalidated` blocker. The dashboard exposes committee configuration, attendee check-in, and the blocker; it has no route or control for decryption, financial-file viewing, official opening, minutes issuance, attendee signature, recommendation, award, or LOA.
 
+The attendance regression source now also gives a non-appointed account the active Tender-scoped committee-member attendance grant and verifies that missing membership in the current configuration still denies check-in without an attendance, audit, or outbox write. This source remains deferred to the coordinated verification pass.
+
 Despite that boundary, the page and metadata title call the page “Tender opening.” This can imply an official opening is available before a user reads the detail card, conflicting with the protected state and the explicit T-05 no-go. Renaming this presentation surface to “Tender opening readiness” accurately identifies the available workflow without changing any operation or authority.
 
 ## Acceptance for this implementation checkpoint
