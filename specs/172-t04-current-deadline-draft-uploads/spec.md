@@ -19,6 +19,11 @@
 - **Next dependency:** restore the synthetic local MySQL test service, rerun the focused Tender lifecycle coverage, then complete the broader deferred Tender/API and authenticated EN/AR walkthrough gates. T-04 remains open.
 - **Follow-up contract alignment:** `SealedBidCommand` already required `package_version`, but the BFF/API submit path omitted and rejected it. The route, typed BFF, Contractor command, controller, and service now require it; the service includes it in the idempotency fingerprint and rejects a value that is not the locked current package business version. A focused BFF regression was observed red at `422` before the change and green afterward. The MySQL-backed API regression for a stale declared package version remains blocked by the same local database refusal.
 
+## T-04 / BA-T10 sealed own-receipt disclosure regression — 2026-11-12
+
+- The existing company-scoped own-bid GET returns the submitted receipt and opaque financial-envelope ID without reading the envelope contents. Its API regression now rejects financial amounts/prices, ciphertext/key identifiers, and storage locators in the response.
+- No API shape, financial storage, decryption, opening, email, or bid-submission behavior changed. The strengthened API regression is deferred to the coordinated test batch; T-04 remains open.
+
 ## Owner deadline-extension UI checkpoint — 2026-11-08 (historical state)
 
 - Added a localized Owner Procurement Manager form to the role-scoped Tender status page. It submits the current package business version and bid-deadline version with a later date, reason, CSRF/origin checks, and an idempotency key through the existing same-origin route.

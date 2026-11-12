@@ -550,7 +550,17 @@ final class TenderIssuedDocumentsReadTest extends TestCase
             ->assertJsonPath('data.financial_envelope_id', $financial)
             ->assertJsonPath('data.receipt.record_type', 'tender.bid')
             ->assertJsonMissingPath('data.financial_amount')
-            ->assertJsonMissingPath('data.receipt.storage_key');
+            ->assertJsonMissingPath('data.amount')
+            ->assertJsonMissingPath('data.price')
+            ->assertJsonMissingPath('data.ciphertext')
+            ->assertJsonMissingPath('data.encryption_key_id')
+            ->assertJsonMissingPath('data.storage_key')
+            ->assertJsonMissingPath('data.object_version_id')
+            ->assertJsonMissingPath('data.checksum_sha256')
+            ->assertJsonMissingPath('data.download_url')
+            ->assertJsonMissingPath('data.receipt.storage_key')
+            ->assertJsonMissingPath('data.receipt.object_version_id')
+            ->assertJsonMissingPath('data.receipt.checksum_sha256');
         self::assertIsString($financialEnvelopeRead);
         self::assertMatchesRegularExpression('/^select\s+`?id`?\s+from\s+`?tender_bid_draft_financial_envelopes`?/i', trim($financialEnvelopeRead));
     }
