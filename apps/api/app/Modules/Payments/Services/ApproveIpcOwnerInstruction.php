@@ -14,6 +14,7 @@ use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Payments\Events\PaymentsCommittedEventEnvelope;
 use App\Modules\Payments\Repositories\Contracts\IpcClaimRepository;
 use App\Modules\Payments\Repositories\Contracts\IpcInstallmentLedgerRepository;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use JsonException;
@@ -32,6 +33,7 @@ final readonly class ApproveIpcOwnerInstruction
         private IpcClaimRepository $claims,
         private IpcInstallmentLedgerRepository $ledger,
         private FileVersionRepository $fileVersions,
+        private ProjectNotifications $projectNotifications,
     ) {}
 
     /**
@@ -252,6 +254,14 @@ final readonly class ApproveIpcOwnerInstruction
                 'scope_project_id' => $contract->projectId, 'payload' => json_encode($event, JSON_THROW_ON_ERROR),
                 'occurred_at' => $at, 'created_at' => $at, 'updated_at' => $at,
             ]);
+            $this->projectNotifications->recordIfCurrent(
+                $eventId,
+                $contract->projectId,
+                (string) $claim->submitted_by_customer_account_id,
+                PaymentIpcOwnerInstructionNoticeResolver::SOURCE_TYPE,
+                $instructionId,
+                1,
+            );
 
             return ['status' => 'instruction-issued', 'result' => $result];
         }, 3);

@@ -2367,3 +2367,10 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Implemented:** the response transaction records an in-app notice to the dispute's Owner actor using the same transition event. Its resolver rechecks the response/dispute/QS decision/RE certification/claim/Contract joins, pinned business and concurrency versions, active Owner company, and current `ipc.owner-approve` authority. The notice has fixed EN/AR copy and targets the precise dispute-history card without including the response reason.
 - **Regression sources:** extended the Payment dispute lifecycle test and Web notification decoder source; added an exact dispute anchor and allowed only that anchor shape for this notification code. Updated [spec 316](../../specs/316-payment-quantity-decision-notifications/spec.md).
 - **Verification:** no test suites or browser walkthrough were run; continue deferring them to the agreed bulk pass. PL-16/F-02/W-05 remain open.
+
+## PL-16/F-02/W-05 Owner payment instruction notification — 2026-11-12
+
+- **Gap:** the Owner's immutable claim instruction had no in-app notification for the Contractor who submitted the claim.
+- **Implemented:** the Owner instruction transaction now records a same-event project alert for the exact submitted bidder. Its resolver checks the exact owner instruction, QS decision, RE certification, claim and Contract version chain; verifies the current awarded Contractor and current `contract.read`; and returns a fixed claim-history target. The alert deliberately omits payable amount, currency, evidence and payment availability details.
+- **Regression sources:** extended the Owner instruction lifecycle case and Web decoder sources; updated [spec 316](../../specs/316-payment-quantity-decision-notifications/spec.md).
+- **Verification:** test suites, lint, typecheck, build and bilingual browser review remain deferred to bulk verification. PL-16/F-02/W-05 remain open.

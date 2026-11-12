@@ -743,6 +743,20 @@ final class CertifyIpcQuantityTest extends TestCase
     {
         $context = $this->seedSubmittedClaim();
         $this->certifyThroughResidentEngineer($context);
+        ScopedAccessGrant::query()->create([
+            'id' => 'a9000000-0000-0000-0000-000000000008',
+            'customer_account_id' => $context['contractorAccountId'],
+            'company_id' => $context['contractorCompanyId'],
+            'role_id' => 'contractor-site-manager',
+            'permission_ids' => ['contract.read'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['Active']],
+            'scope_kind' => 'contract', 'scope_company_id' => null, 'scope_project_id' => $context['projectId'],
+            'scope_tender_id' => null, 'scope_contract_id' => $context['contractId'],
+            'effective_from' => now()->subMinute(), 'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => 'a5000000-0000-0000-0000-000000000003',
+            'grant_version' => 1, 'record_version' => 1, 'status' => 'active', 'revoked_at' => null,
+        ]);
 
         Passport::actingAs($context['ownerUser']);
         $body = $this->ownerCommand($context, 'b9000000-0000-0000-0000-000000000001', 'owner.instruction.001');
@@ -769,6 +783,17 @@ final class CertifyIpcQuantityTest extends TestCase
         self::assertEquals(['kind' => 'workflow-transition', 'transition' => 'ipc.owner-approve', 'result' => $event['source'], 'evidenceRefs' => []], $event['payload']);
         self::assertSame('owner-ceo', $event['attribution']['roleReference']);
         $instructionId = (string) DB::table('payment_ipc_claim_owner_instructions')->value('id');
+        $notice = DB::table('project_notifications')->where('source_type', 'payments.ipc.owner-instruction')->where('source_record_id', $instructionId)->first();
+        self::assertNotNull($notice);
+        self::assertSame($context['contractorAccountId'], $notice->recipient_customer_account_id);
+        self::assertSame($eventId, $notice->source_event_id);
+        Passport::actingAs($context['contractorUser']);
+        $this->getJson('/api/v1/projects/'.$context['projectId'].'/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.code', 'payment-ipc-owner-instruction-recorded')
+            ->assertJsonPath('data.items.0.targetPath', '/dashboard/projects/'.$context['projectId'].'/contracts/'.$context['contractId'].'/payments#ipc-claim-'.$context['claimId'])
+            ->assertJsonMissingPath('data.items.0.approvedPayableMinor');
+        Passport::actingAs($context['ownerUser']);
 
         $this->postJson($this->ownerCommandPath($context), $body)
             ->assertStatus(202)

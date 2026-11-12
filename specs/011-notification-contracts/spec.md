@@ -325,8 +325,12 @@ only the QS account that recorded the exact source decision, after rechecking
 its current execution appointment and `payments.ipc.qs-certify` scope. The
 Contractor resolvers recheck the decision/claim/project/Contract binding, the
 currently awarded Contractor company, active recipient account, and current
-`contract.read` scope. Targets are the exact payment claim-history card; notices
-contain no quantity, amount, payment status, return comments, reduction reason,
+`contract.read` scope. The Owner dispute-response notice targets only the exact
+Owner account that initiated the dispute and rechecks its current Owner payment
+authority; the Owner instruction notice targets only the awarded Contractor
+claim submitter after rechecking the exact Owner/QS/RE/claim/Contract sources.
+Targets are the exact payment history card; notices contain no quantity,
+amount, payment status, return comments, reduction reason, payable evidence,
 or file metadata. Revoked or stale sources disappear from the inbox. Email and
 payment effects remain disabled. See
 [`spec 316`](../../specs/316-payment-quantity-decision-notifications/spec.md)
