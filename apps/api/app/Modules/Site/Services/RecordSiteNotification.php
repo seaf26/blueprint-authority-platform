@@ -26,6 +26,8 @@ final readonly class RecordSiteNotification
         'shop-drawing-first-rejection-warning' => 'First shop-drawing rejection warning',
         'shop-drawing-second-rejection-warning' => 'Second shop-drawing rejection warning',
         'shop-drawing-third-rejection-escalation' => 'Third shop-drawing rejection requires review',
+        'site-team-change-approved' => 'The Consultant approved your proposed team member.',
+        'site-team-change-rejected' => 'The Consultant returned your proposed team member request.',
     ];
 
     /**
@@ -110,6 +112,10 @@ final readonly class RecordSiteNotification
     {
         if (str_starts_with($targetPath, '/dashboard/site?')) {
             return true;
+        }
+
+        if (preg_match('/\A\/dashboard\/projects\/([0-9a-f-]{36})\/contracts\/([0-9a-f-]{36})\/team#site-team-change-([0-9a-f-]{36})\z/i', $targetPath, $matches)) {
+            return Str::isUuid($matches[1]) && Str::isUuid($matches[2]) && Str::isUuid($matches[3]);
         }
 
         if (! preg_match('/\A\/dashboard\/site\/inspections\/([0-9a-f-]{36})\?projectId=([0-9a-f-]{36})&contractId=([0-9a-f-]{36})\z/i', $targetPath, $matches)) {

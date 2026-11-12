@@ -156,6 +156,8 @@ export function SiteCommandCenter({ locale, timeZone }: { locale: DashboardLocal
     "manual-ncr-response-reviewed": copy.manualNcrResponseReviewedNoticeTitle,
     "rfi-response-issued": copy.rfiResponseNoticeTitle,
     "meeting-action-completed": copy.meetingActionCompletedNoticeTitle,
+    "site-team-change-approved": copy.siteTeamChangeApprovedNoticeTitle,
+    "site-team-change-rejected": copy.siteTeamChangeRejectedNoticeTitle,
     "shop-drawing-first-rejection-warning": copy.shopDrawingFirstRejectionWarningTitle,
     "shop-drawing-second-rejection-warning": copy.shopDrawingSecondRejectionWarningTitle,
     "shop-drawing-third-rejection-escalation": copy.shopDrawingThirdRejectionEscalationTitle,

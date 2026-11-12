@@ -17,6 +17,7 @@ use App\Modules\Site\Repositories\Contracts\SiteInspectionRepository;
 use App\Modules\Site\Repositories\Contracts\SiteManualNcrRepository;
 use App\Modules\Site\Repositories\Contracts\SiteMeetingMinutesRepository;
 use App\Modules\Site\Repositories\Contracts\SiteRfiRepository;
+use App\Modules\Site\Repositories\Contracts\SiteTeamApprovalRepository;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -43,6 +44,7 @@ final readonly class ListSiteNotifications
         'site.ncr.read' => 'open',
         'site.meeting.issue' => 'issued',
         'site.meeting.read' => 'completed',
+        'site.team.change.request' => 'Active',
     ];
 
     public function __construct(
@@ -55,6 +57,7 @@ final readonly class ListSiteNotifications
         private SiteInspectionRepository $inspections,
         private SiteManualNcrRepository $manualNcrs,
         private SiteContractorDrawingRepository $drawings,
+        private SiteTeamApprovalRepository $teams,
         private SiteInspectionDeadline $deadlines,
     ) {}
 
@@ -328,6 +331,9 @@ final readonly class ListSiteNotifications
         if ($row->source_record_type === 'site.ncr-decision') {
             return ['contractor-site-manager'];
         }
+        if ($row->source_record_type === 'site.team-change') {
+            return $account->company_id === $contract->awardedCompanyId ? ['contractor-site-manager'] : null;
+        }
         if ($row->source_record_type === 'site.grade-dispute-action') {
             return ['contractor-site-manager'];
         }
@@ -406,8 +412,29 @@ final readonly class ListSiteNotifications
         if ($row->source_record_type === null && $row->source_record_id === null && $row->source_business_version === null) {
             return true;
         }
-        if (! in_array($row->source_record_type, ['site.rfi', 'site-meeting-action', 'site.ncr-response', 'site.manual-ncr-response', 'site.manual-ncr-decision', 'site.manual-ncr-deadline', 'site.inspection-grade', 'site.inspection-grade-ab', 'site.inspection-grade-c', 'site.ncr-decision', 'site.grade-dispute-action', 'site.inspection-request', 'site.inspection-reassignment', 'site.consultant-sla-breach', 'site.contractor-drawing-review'], true) || ! is_string($row->source_record_id) || ! is_numeric($row->source_business_version)) {
+        if (! in_array($row->source_record_type, ['site.rfi', 'site-meeting-action', 'site.ncr-response', 'site.manual-ncr-response', 'site.manual-ncr-decision', 'site.manual-ncr-deadline', 'site.inspection-grade', 'site.inspection-grade-ab', 'site.inspection-grade-c', 'site.ncr-decision', 'site.grade-dispute-action', 'site.inspection-request', 'site.inspection-reassignment', 'site.consultant-sla-breach', 'site.contractor-drawing-review', 'site.team-change'], true) || ! is_string($row->source_record_id) || ! is_numeric($row->source_business_version)) {
             return false;
+        }
+        if ($row->source_record_type === 'site.team-change') {
+            $change = $this->teams->teamChange($row->source_record_id);
+            $review = $change === null ? null : $this->teams->currentReview($change->id);
+            $approved = $change?->state === 'approved';
+            $expectedCode = $approved ? 'site-team-change-approved' : 'site-team-change-rejected';
+            $expectedCategory = $approved ? 'approved' : 'returned';
+
+            return $change !== null && $review !== null
+                && $change->project_id === $contract->projectId && $change->contract_id === $contract->id
+                && $change->company_id === $contract->awardedCompanyId
+                && $change->submitted_by_customer_account_id === $row->recipient_customer_account_id
+                && (int) $change->team_version === (int) $row->source_business_version
+                && (int) $review->team_version === (int) $change->team_version
+                && (int) $review->cv_version === (int) $change->cv_version
+                && $review->decision === $change->state
+                && in_array($change->state, ['approved', 'rejected'], true)
+                && $row->category === $expectedCategory && $row->system_notice_code === $expectedCode
+                && $row->required_permission_id === 'site.team.change.request'
+                && ! (bool) $row->requires_execution_appointment && $row->discipline === null
+                && $row->target_path === '/dashboard/projects/'.$contract->projectId.'/contracts/'.$contract->id.'/team#site-team-change-'.$change->id;
         }
         if ($row->source_record_type === 'site.rfi') {
             $source = $this->rfis->rfi($row->source_record_id);

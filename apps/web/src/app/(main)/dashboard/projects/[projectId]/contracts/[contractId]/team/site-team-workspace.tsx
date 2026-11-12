@@ -564,7 +564,7 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
           </Card>
         ) : (
           items.map((item) => (
-            <Card key={item.id}>
+            <Card key={item.id} id={`site-team-change-${item.id}`}>
               <CardHeader className="gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div className="space-y-1">
                   <CardTitle className="text-base">{item.name}</CardTitle>

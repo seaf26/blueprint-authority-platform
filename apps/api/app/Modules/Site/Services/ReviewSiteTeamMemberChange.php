@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 
 final readonly class ReviewSiteTeamMemberChange
 {
-    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private SiteContractSourceReader $contracts, private SiteTeamApprovalRepository $teams) {}
+    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access, private SiteContractSourceReader $contracts, private SiteTeamApprovalRepository $teams, private RecordSiteNotification $notifications) {}
 
     /** @param array<string, mixed> $input
      * @return array<string, mixed>
@@ -79,6 +79,21 @@ final readonly class ReviewSiteTeamMemberChange
             $eventId = (string) Str::uuid();
             $event = ['eventId' => $eventId, 'eventType' => 'workflow.transition.committed', 'schemaVersion' => 2, 'producer' => ['name' => 'site', 'version' => '1.0.0'], 'source' => ['recordType' => 'site.team-change', 'recordId' => $changeId, 'businessVersion' => (int) $change->team_version], 'scope' => ['projectId' => $contract->projectId, 'contractId' => $contract->id, 'companyId' => $change->company_id], 'occurredAt' => $at->toISOString(), 'recordedAt' => $at->toISOString(), 'attribution' => ['actorId' => $account->id, 'organisationId' => $account->company_id, 'roleReference' => $role], 'correlationId' => (string) Str::uuid(), 'causationId' => $commandId, 'payload' => ['kind' => 'workflow-transition', 'transition' => 'site.team.change.review', 'result' => ['recordType' => 'site.team-approval', 'recordId' => $id, 'businessVersion' => $version], 'evidenceRefs' => [$cvRef]]];
             $this->teams->appendOutbox(['id' => (string) Str::uuid(), 'event_id' => $eventId, 'event_type' => 'workflow.transition.committed', 'schema_version' => 2, 'aggregate_type' => 'site.team-change', 'aggregate_id' => $changeId, 'scope_company_id' => $change->company_id, 'scope_project_id' => $contract->projectId, 'payload' => json_encode($event, JSON_THROW_ON_ERROR), 'occurred_at' => $at, 'created_at' => $at, 'updated_at' => $at]);
+            $approved = $input['decision'] === 'approved';
+            $noticeCode = $approved ? 'site-team-change-approved' : 'site-team-change-rejected';
+            $this->notifications->record(
+                'site-team-change-review:'.$id,
+                $change->submitted_by_customer_account_id,
+                $contract->projectId,
+                $contract->id,
+                $approved ? 'approved' : 'returned',
+                $approved ? 'The Consultant approved your proposed team member.' : 'The Consultant returned your proposed team member request.',
+                '/dashboard/projects/'.$contract->projectId.'/contracts/'.$contract->id.'/team#site-team-change-'.$changeId,
+                'site.team.change.request',
+                occurredAt: $at,
+                source: ['record_type' => 'site.team-change', 'record_id' => $changeId, 'business_version' => (int) $change->team_version],
+                systemNoticeCode: $noticeCode,
+            );
 
             return ['status' => 'recorded', 'result' => $this->reviewResult((object) $review)];
         }, 3);

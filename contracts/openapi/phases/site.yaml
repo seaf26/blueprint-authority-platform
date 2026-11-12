@@ -56,7 +56,7 @@ paths:
                             title: { type: string, maxLength: 255 }
                             systemNoticeCode:
                               type: [string, 'null']
-                              enum: [grade-dispute-decision-recorded, grade-d-ncr-recorded, grade-d-ncr-response-submitted, grade-d-ncr-closed, grade-d-ncr-instructions-ready, manual-ncr-response-submitted, manual-ncr-response-reviewed, rfi-response-issued, meeting-action-completed, shop-drawing-first-rejection-warning, shop-drawing-second-rejection-warning, shop-drawing-third-rejection-escalation, site-inspection-sla-breach-recorded, null]
+                              enum: [grade-dispute-decision-recorded, grade-d-ncr-recorded, grade-d-ncr-response-submitted, grade-d-ncr-closed, grade-d-ncr-instructions-ready, manual-ncr-response-submitted, manual-ncr-response-reviewed, rfi-response-issued, meeting-action-completed, shop-drawing-first-rejection-warning, shop-drawing-second-rejection-warning, shop-drawing-third-rejection-escalation, site-inspection-sla-breach-recorded, site-team-change-approved, site-team-change-rejected, null]
                             targetPath: { type: string, minLength: 1, maxLength: 2048 }
                             readAt: { type: [string, 'null'], format: date-time }
                             occurredAt: { type: string, format: date-time }

@@ -42,6 +42,23 @@ test("Site notification snapshots validate fields and project only approved data
   );
 });
 
+test("team change decisions accept only the exact internal team-card destination", async () => {
+  const projectId = "a0000000-0000-4000-8000-000000000003";
+  const contractId = "a0000000-0000-4000-8000-000000000004";
+  const changeId = "a0000000-0000-4000-8000-000000000005";
+  const workspace = await readFile(new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/team/site-team-workspace.tsx", import.meta.url), "utf8");
+  const valid = {
+    items: [{ ...notification, category: "approved", systemNoticeCode: "site-team-change-approved", targetPath: `/dashboard/projects/${projectId}/contracts/${contractId}/team#site-team-change-${changeId}` }],
+    unreadCount: 1,
+    mutedCategories: [],
+  };
+
+  assert.deepEqual(parseSiteNotificationInbox(valid)?.items[0]?.targetPath, valid.items[0].targetPath);
+  assert.equal(parseSiteNotificationInbox({ ...valid, items: [{ ...valid.items[0], targetPath: `/dashboard/projects/${projectId}/contracts/${contractId}/team#other` }] }), null);
+  assert.equal(parseSiteNotificationInbox({ ...valid, items: [{ ...valid.items[0], targetPath: `/dashboard/projects/${projectId}/contracts/${contractId}/team#site-team-change-${changeId}?next=https://example.test` }] }), null);
+  assert.match(workspace, /id=\{`site-team-change-\$\{item\.id\}`\}/);
+});
+
 test("the ordinary inbox BFF and SSE client share the strict notification parser", async () => {
   const [client, bff, openapi] = await Promise.all([
     readFile(new URL("../src/app/(main)/dashboard/site/site-command-center.tsx", import.meta.url), "utf8"),
@@ -53,4 +70,6 @@ test("the ordinary inbox BFF and SSE client share the strict notification parser
   assert.match(bff, /parseSiteNotificationInbox\(\(await result\.response\.json\(\)\)\?\.data\)/);
   assert.match(openapi, /site-inspection-sla-breach-recorded/);
   assert.match(openapi, /shop-drawing-third-rejection-escalation/);
+  assert.match(openapi, /site-team-change-approved/);
+  assert.match(openapi, /site-team-change-rejected/);
 });

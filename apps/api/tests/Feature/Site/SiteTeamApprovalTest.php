@@ -9,6 +9,7 @@ use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
 use App\Modules\IdentityAccess\Repositories\Contracts\CustomerAccountLoginIdentityRepository;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Site\Services\ListSiteNotifications;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -315,7 +316,22 @@ final class SiteTeamApprovalTest extends TestCase
         $this->assertSame(self::MEMBER, $reviewAudit['memberId']);
         $this->assertSame($this->cv, $reviewAudit['cvFileVersionId']);
         $this->assertSame(1, $reviewAudit['cvVersion']);
+        $this->assertDatabaseHas('site_notifications', [
+            'recipient_customer_account_id' => self::CONTRACTOR_ACCOUNT,
+            'project_id' => self::PROJECT,
+            'contract_id' => self::CONTRACT,
+            'category' => 'approved',
+            'required_permission_id' => 'site.team.change.request',
+            'source_record_type' => 'site.team-change',
+            'source_record_id' => $changeId,
+            'source_business_version' => 1,
+            'system_notice_code' => 'site-team-change-approved',
+            'target_path' => '/dashboard/projects/'.self::PROJECT.'/contracts/'.self::CONTRACT.'/team#site-team-change-'.$changeId,
+        ]);
         Passport::actingAs($this->contractor);
+        $inbox = app(ListSiteNotifications::class)->list($this->contractor, self::CONTRACT);
+        self::assertSame('ready', $inbox['status']);
+        self::assertContains('site-team-change-approved', array_column($inbox['items'], 'systemNoticeCode'));
         $stale = array_replace($commence, ['team_version' => 2, 'approval_id' => $approvalId]);
         $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-members/'.self::MEMBER.'/commands:commence', $stale, ['Idempotency-Key' => 'team-start-stale-version-001'])->assertUnprocessable();
         $this->assertDatabaseCount('site_team_member_commencements', 0);
@@ -334,6 +350,10 @@ final class SiteTeamApprovalTest extends TestCase
         $this->assertDatabaseCount('site_team_member_commencements', 1);
         self::assertSame($auditCount, DB::table('site_audits')->where('action', 'site.team.member.commence')->where('record_id', self::MEMBER)->count());
         self::assertSame($outboxCount, DB::table('outbox_messages')->where('aggregate_type', 'site.team-member-commencement')->where('scope_project_id', self::PROJECT)->count());
+        self::assertSame(1, DB::table('site_notifications')->where('source_record_type', 'site.team-change')->where('source_record_id', $changeId)->count());
+        ScopedAccessGrant::query()->where('customer_account_id', self::CONTRACTOR_ACCOUNT)->update(['status' => 'revoked', 'revoked_at' => now()]);
+        $revokedInbox = app(ListSiteNotifications::class)->list($this->contractor, self::CONTRACT);
+        self::assertNotContains('site-team-change-approved', array_column($revokedInbox['items'], 'systemNoticeCode'));
     }
 
     public function test_replacement_request_must_target_a_current_contract_team_member(): void
@@ -458,6 +478,14 @@ final class SiteTeamApprovalTest extends TestCase
         $changeId = $this->requestAddition();
         Passport::actingAs($this->consultant);
         $this->postJson('/api/v1/site/team-changes/'.$changeId.'/commands:review', ['team_version' => 1, 'cv_version' => 1, 'decision' => 'rejected', 'reason' => 'Synthetic CV does not meet the proposed role.'], ['Idempotency-Key' => 'team-review-rejected-001'])->assertOk()->assertJsonPath('data.decision', 'rejected');
+        $this->assertDatabaseHas('site_notifications', [
+            'recipient_customer_account_id' => self::CONTRACTOR_ACCOUNT,
+            'category' => 'returned',
+            'source_record_type' => 'site.team-change',
+            'source_record_id' => $changeId,
+            'system_notice_code' => 'site-team-change-rejected',
+            'target_path' => '/dashboard/projects/'.self::PROJECT.'/contracts/'.self::CONTRACT.'/team#site-team-change-'.$changeId,
+        ]);
         Passport::actingAs($this->contractor);
         $this->postJson('/api/v1/contracts/'.self::CONTRACT.'/site/team-members/'.self::MEMBER.'/commands:commence', ['member_id' => self::MEMBER, 'team_version' => 1, 'approval_id' => (string) Str::uuid(), 'approval_version' => 1], ['Idempotency-Key' => 'team-start-rejected-001'])->assertUnprocessable();
         $this->assertDatabaseCount('site_team_member_commencements', 0);

@@ -13,6 +13,8 @@ const SYSTEM_NOTICE_CODES = new Set([
   "shop-drawing-second-rejection-warning",
   "shop-drawing-third-rejection-escalation",
   "site-inspection-sla-breach-recorded",
+  "site-team-change-approved",
+  "site-team-change-rejected",
 ]);
 
 function isRecord(value) {
@@ -22,7 +24,9 @@ function isRecord(value) {
 function isAllowedTargetPath(targetPath) {
   if (targetPath.startsWith("/dashboard/site?")) return true;
   const target = /^\/dashboard\/site\/inspections\/([0-9a-f-]{36})\?projectId=([0-9a-f-]{36})&contractId=([0-9a-f-]{36})$/i.exec(targetPath);
-  return Boolean(target && target.slice(1).every((id) => UUID.test(id)));
+  if (target && target.slice(1).every((id) => UUID.test(id))) return true;
+  const teamChange = /^\/dashboard\/projects\/([0-9a-f-]{36})\/contracts\/([0-9a-f-]{36})\/team#site-team-change-([0-9a-f-]{36})$/i.exec(targetPath);
+  return Boolean(teamChange && teamChange.slice(1).every((id) => UUID.test(id)));
 }
 
 /** Validate and project an authorized Site notification snapshot for UI use. */
