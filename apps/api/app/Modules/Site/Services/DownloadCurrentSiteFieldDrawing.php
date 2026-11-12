@@ -41,7 +41,9 @@ final readonly class DownloadCurrentSiteFieldDrawing
         }
 
         $party = in_array($actor->company_id, [$contract->ownerCompanyId, $contract->awardedCompanyId], true);
-        if (! $this->access->allows(new ScopedAccessRequest(
+        $companyTypes = $actor->company?->company_types;
+        if ((! $party && (! is_array($companyTypes) || ! in_array('Consultant', $companyTypes, true)))
+            || ! $this->access->allows(new ScopedAccessRequest(
             $actor->id,
             'contract.read',
             ScopedGrantScope::contract($contract->projectId, $contract->id),

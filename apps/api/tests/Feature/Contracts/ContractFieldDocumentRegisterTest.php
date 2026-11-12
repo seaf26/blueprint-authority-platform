@@ -24,6 +24,8 @@ final class ContractFieldDocumentRegisterTest extends TestCase
 
     private const CONSULTANT_COMPANY = '51000000-0000-0000-0000-000000000003';
 
+    private const OTHER_APPOINTED_COMPANY = '51000000-0000-0000-0000-000000000004';
+
     private const PROJECT = '52000000-0000-0000-0000-000000000001';
 
     private const CONTRACT = '53000000-0000-0000-0000-000000000001';
@@ -33,6 +35,8 @@ final class ContractFieldDocumentRegisterTest extends TestCase
     private const CONSULTANT_READER = '54000000-0000-0000-0000-000000000002';
 
     private const CONTRACTOR_READER = '54000000-0000-0000-0000-000000000003';
+
+    private const OTHER_APPOINTED_READER = '54000000-0000-0000-0000-000000000004';
 
     /** @var array<string,User> */
     private array $users = [];
@@ -191,13 +195,118 @@ final class ContractFieldDocumentRegisterTest extends TestCase
         $ownerDownload = $this->get($path)->assertOk();
         self::assertSame($bytes, $ownerDownload->streamedContent());
         self::assertSame(2, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
+
+        Passport::actingAs($this->users[self::CONSULTANT_READER]);
+        $consultantDownload = $this->get($path)->assertOk();
+        self::assertSame($bytes, $consultantDownload->streamedContent());
+        self::assertSame(3, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
+
+        Company::query()->create([
+            'id' => self::OTHER_APPOINTED_COMPANY,
+            'label' => 'Secondary Contractor',
+            'company_types' => ['Contractor'],
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        $this->createReader(self::OTHER_APPOINTED_READER, self::OTHER_APPOINTED_COMPANY);
+        DB::table('execution_appointments')->insert([
+            'id' => '63000000-0000-0000-0000-000000000004',
+            'project_id' => self::PROJECT,
+            'contract_id' => self::CONTRACT,
+            'company_id' => self::OTHER_APPOINTED_COMPANY,
+            'effective_from' => now()->subHour(),
+            'effective_until' => now()->addHour(),
+            'status' => 'active',
+            'record_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        Passport::actingAs($this->users[self::OTHER_APPOINTED_READER]);
+        $this->getJson($path)->assertNotFound();
+        self::assertSame(3, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
+
+        DB::table('execution_appointments')->where('id', '63000000-0000-0000-0000-000000000001')->update([
+            'effective_until' => now()->subSecond(),
+        ]);
+        Passport::actingAs($this->users[self::CONSULTANT_READER]);
+        $this->getJson($path)->assertNotFound();
+        self::assertSame(3, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
+
+        $otherProjectId = '52000000-0000-0000-0000-000000000002';
+        $otherContractId = '53000000-0000-0000-0000-000000000002';
+        Project::query()->create([
+            'id' => $otherProjectId,
+            'label' => 'M-02 other project',
+            'owner_company_id' => self::OWNER_COMPANY,
+            'creator_customer_user_id' => $this->users[self::OWNER_READER]->id,
+            'status' => 'active',
+            'record_version' => 1,
+            'business_revision' => 1,
+            'settings_version' => 1,
+            'timezone' => 'Africa/Cairo',
+            'currency' => 'EGP',
+            'settings_source_refs' => ['fixture:m02-field-register:other-project:v1'],
+        ]);
+        DB::table('contracts')->insert([
+            'id' => $otherContractId,
+            'project_id' => $otherProjectId,
+            'owner_company_id' => self::OWNER_COMPANY,
+            'awarded_company_id' => self::CONTRACTOR_COMPANY,
+            'tender_package_id' => '60000000-0000-0000-0000-000000000002',
+            'tender_business_version' => 1,
+            'accepted_loa_ref' => json_encode(['recordType' => 'tender.loa', 'recordId' => '61000000-0000-0000-0000-000000000002', 'businessVersion' => 1], JSON_THROW_ON_ERROR),
+            'terms_file_version_id' => '62000000-0000-0000-0000-000000000002',
+            'state' => 'Active',
+            'programme_status' => 'PendingApproval',
+            'site_activation' => 'Available',
+            'business_version' => 2,
+            'record_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('scoped_access_grants')->insert([
+            'id' => (string) str()->uuid(),
+            'customer_account_id' => self::CONSULTANT_READER,
+            'company_id' => self::CONSULTANT_COMPANY,
+            'role_id' => 'field-register-reader',
+            'permission_ids' => json_encode(['contract.read'], JSON_THROW_ON_ERROR),
+            'context' => json_encode([], JSON_THROW_ON_ERROR),
+            'restrictions' => json_encode(['phases' => ['Contracts'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['Active']], JSON_THROW_ON_ERROR),
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => $otherProjectId,
+            'scope_tender_id' => null,
+            'scope_contract_id' => $otherContractId,
+            'effective_from' => now()->subHour(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::CONSULTANT_READER,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        DB::table('execution_appointments')->insert([
+            'id' => '63000000-0000-0000-0000-000000000005',
+            'project_id' => $otherProjectId,
+            'contract_id' => $otherContractId,
+            'company_id' => self::CONSULTANT_COMPANY,
+            'effective_from' => now()->subHour(),
+            'effective_until' => now()->addHour(),
+            'status' => 'active',
+            'record_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->getJson('/api/v1/contracts/'.$otherContractId.'/field-documents/'.$drawingId.'/content')->assertNotFound();
+        self::assertSame(3, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
+
         DB::table('controlled_file_versions')->where('file_version_id', $shopFileVersionId)->update(['owning_business_version' => 1]);
         $this->getJson($path)->assertNotFound();
-        self::assertSame(2, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
+        self::assertSame(3, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
         DB::table('controlled_file_versions')->where('file_version_id', $shopFileVersionId)->update(['owning_business_version' => 2]);
         DB::table('design_drawing_revisions')->where('id', $revisionId)->update(['status' => 'rejected']);
         $this->getJson($path)->assertNotFound();
-        self::assertSame(2, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
+        self::assertSame(3, DB::table('site_audits')->where('action', 'site.field-drawing.download.started')->where('record_id', $drawingId)->count());
     }
 
     public function test_open_major_comment_moves_an_exact_current_design_source_out_of_the_field_register_without_selecting_another_revision(): void
