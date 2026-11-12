@@ -22,7 +22,9 @@ final readonly class ListMyTenderOpenings
     public function execute(User $user): array
     {
         $actor = $this->authority->customerAccountFor($user);
-        if ($actor === null || ! in_array('Client', $actor->company->company_types, true)) {
+        if ($actor === null
+            || (! in_array('Owner', $actor->company->company_types, true)
+                && ! in_array('Client', $actor->company->company_types, true))) {
             return ['status' => 'denied'];
         }
 

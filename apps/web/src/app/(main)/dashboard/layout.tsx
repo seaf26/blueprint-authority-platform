@@ -32,8 +32,8 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
   if (account.status === "unavailable") return <CurrentAccountUnavailable locale={locale} />;
 
   const access = await currentAccessGrants(sessionHandle);
-  const permissionIds = access.status === "ready"
-    ? [...new Set(access.grants.flatMap((grant) => grant.permissionIds))]
+  const accessGrants = access.status === "ready"
+    ? access.grants.map(({ roleId, permissionIds }) => ({ roleId, permissionIds }))
     : [];
 
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
@@ -58,7 +58,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         collapsible={collapsible}
         locale={locale}
         companyTypes={account.customer.companyTypes}
-        permissionIds={permissionIds}
+        accessGrants={accessGrants}
         user={{ name: account.customer.label, detail: dashboardMessages[locale].nav.currentAccount }}
       />
       <SidebarInset
@@ -85,7 +85,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
                 orientation="vertical"
                 className="mx-2 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
               />
-              <SearchDialog locale={locale} companyTypes={account.customer.companyTypes} permissionIds={permissionIds} />
+              <SearchDialog locale={locale} companyTypes={account.customer.companyTypes} accessGrants={accessGrants} />
             </div>
             <div className="flex items-center gap-2">
               <LocaleSwitcher locale={locale} />

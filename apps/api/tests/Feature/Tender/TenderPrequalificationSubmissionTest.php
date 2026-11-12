@@ -363,6 +363,7 @@ final class TenderPrequalificationSubmissionTest extends TestCase
             'updated_at' => now(),
         ]);
 
+        Company::query()->whereKey(self::OWNER_COMPANY_ID)->update(['company_types' => ['Owner']]);
         Passport::actingAs($owner);
         $response = $this->getJson('/api/v1/tenders/'.self::TENDER_ID.'/prequalification/evaluation')
             ->assertOk()

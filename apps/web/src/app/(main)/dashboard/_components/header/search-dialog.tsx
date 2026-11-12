@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/command";
 import type { DashboardLocale } from "@/lib/i18n/dashboard-locale";
 import { dashboardMessages } from "@/lib/i18n/dashboard-locale";
-import type { NavMainItem } from "@/navigation/sidebar/sidebar-items";
+import type { NavAccessGrant, NavMainItem } from "@/navigation/sidebar/sidebar-items";
 import { sidebarItemsFor } from "@/navigation/sidebar/sidebar-items";
 
 type SearchItem = {
@@ -32,8 +32,12 @@ type SearchItem = {
   newTab?: boolean;
 };
 
-function getSearchItems(locale: DashboardLocale, companyTypes: readonly string[], permissionIds: readonly string[]): SearchItem[] {
-  const items = sidebarItemsFor(locale, companyTypes, permissionIds);
+function getSearchItems(
+  locale: DashboardLocale,
+  companyTypes: readonly string[],
+  accessGrants: readonly NavAccessGrant[],
+): SearchItem[] {
+  const items = sidebarItemsFor(locale, companyTypes, accessGrants);
   const groupLabels = new Set(items.flatMap((group) => (group.label ? [group.label] : [])));
   return items.flatMap((group) =>
     group.items.flatMap((item) => {
@@ -75,16 +79,19 @@ function groupBy(items: SearchItem[]) {
   }));
 }
 
-export function SearchDialog({ locale, companyTypes, permissionIds }: {
+export function SearchDialog({ locale, companyTypes, accessGrants }: {
   locale: DashboardLocale;
   companyTypes: readonly string[];
-  permissionIds: readonly string[];
+  accessGrants: readonly NavAccessGrant[];
 }) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const router = useRouter();
   const copy = dashboardMessages[locale].search;
-  const searchItems = React.useMemo(() => getSearchItems(locale, companyTypes, permissionIds), [locale, companyTypes, permissionIds]);
+  const searchItems = React.useMemo(
+    () => getSearchItems(locale, companyTypes, accessGrants),
+    [locale, companyTypes, accessGrants],
+  );
   const recommendations = React.useMemo(() => getAvailableItems(searchItems), [searchItems]);
 
   React.useEffect(() => {

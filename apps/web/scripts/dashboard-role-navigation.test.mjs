@@ -9,7 +9,7 @@ import {
 const root = new URL("../src/", import.meta.url);
 const source = (path) => readFile(new URL(path, root), "utf8");
 
-test("sidebar and command search share company-type and current-permission filtered navigation", async () => {
+test("sidebar and command search share company-type and current role-permission filtered navigation", async () => {
   const [items, sidebar, search, layout, parser, sharedSidebar, navMain] = await Promise.all([
     source("navigation/sidebar/sidebar-items.ts"),
     source("app/(main)/dashboard/_components/sidebar/app-sidebar.tsx"),
@@ -20,26 +20,29 @@ test("sidebar and command search share company-type and current-permission filte
     source("app/(main)/dashboard/_components/sidebar/nav-main.tsx"),
   ]);
 
-  assert.match(items, /permissionIds: readonly string\[\] = \[\]/);
+  assert.match(items, /accessGrants: readonly NavAccessGrant\[\] = \[\]/);
   assert.match(items, /visibleForCompanyTypes\.some\(\(type\) => companyTypes\.includes\(type\)\)/);
-  assert.match(items, /visibleForPermissions\?\.some\(\(permission\) => permissionIds\.includes\(permission\)\)/);
+  assert.match(items, /visibleForGrants\?\.some\(\(requirement\)/);
+  assert.match(items, /grant\.roleId === requirement\.roleId/);
+  assert.match(items, /grant\.permissionIds\.includes\(requirement\.permissionId\)/);
   assert.match(items, /"tenders"[\s\S]*?visibleForCompanyTypes: \["Contractor"\]/);
-  assert.match(items, /"tenders"[\s\S]*?visibleForPermissions: \["tender\.register"\]/);
-  assert.match(items, /"browse-tenders"[\s\S]*?visibleForPermissions: \["tender\.register"\]/);
+  assert.match(items, /"tenders"[\s\S]*?roleId: "contractor-contracts-manager", permissionId: "tender\.register"/);
+  assert.match(items, /"browse-tenders"[\s\S]*?roleId: "contractor-contracts-manager", permissionId: "tender\.register"/);
   assert.match(items, /"tender-reviews"[\s\S]*?visibleForCompanyTypes: \["Owner", "Client"\]/);
   assert.match(items, /"tender-technical-reviews"[\s\S]*?visibleForCompanyTypes: \["Owner", "Client", "Consultant"\]/);
   assert.match(items, /"tender-setup"[\s\S]*?visibleForCompanyTypes: \["Platform"\]/);
-  assert.match(items, /"tender-setup"[\s\S]*?visibleForPermissions: \["tender\.setup\.manage"\]/);
-  assert.match(items, /"tender-reviews"[\s\S]*?visibleForPermissions: \["tender\.prequalification\.evaluate"\]/);
-  assert.match(items, /"tender-technical-reviews"[\s\S]*?visibleForPermissions: \["tender\.evaluation\.score"\]/);
-  assert.match(items, /"tender-openings"[\s\S]*?visibleForPermissions: \["tender\.opening\.configure", "tender\.opening\.attend"\]/);
-  assert.match(sidebar, /sidebarItemsFor\(locale, companyTypes, permissionIds\)/);
-  assert.match(search, /sidebarItemsFor\(locale, companyTypes, permissionIds\)/);
+  assert.match(items, /"tender-setup"[\s\S]*?roleId: "platform-tender-operations", permissionId: "tender\.setup\.manage"/);
+  assert.match(items, /"tender-reviews"[\s\S]*?roleId: "owner-technical-evaluator", permissionId: "tender\.prequalification\.evaluate"/);
+  assert.match(items, /"tender-technical-reviews"[\s\S]*?roleId: "design-project-director", permissionId: "tender\.evaluation\.score"/);
+  assert.match(items, /"tender-openings"[\s\S]*?roleId: "owner-tender-committee-chair", permissionId: "tender\.opening\.attend"/);
+  assert.match(sidebar, /sidebarItemsFor\(locale, companyTypes, accessGrants\)/);
+  assert.match(search, /sidebarItemsFor\(locale, companyTypes, accessGrants\)/);
   assert.match(layout, /companyTypes=\{account\.customer\.companyTypes\}/);
   assert.match(layout, /currentAccessGrants\(sessionHandle\)/);
-  assert.match(layout, /permissionIds=\{permissionIds\}/);
-  assert.match(layout, /access\.status === "ready"[\s\S]*?access\.grants\.flatMap\(\(grant\) => grant\.permissionIds\)[\s\S]*?: \[\]/);
+  assert.match(layout, /accessGrants=\{accessGrants\}/);
+  assert.match(layout, /access\.status === "ready"[\s\S]*?grant\.roleId[\s\S]*?grant\.permissionIds[\s\S]*?: \[\]/);
   assert.match(parser, /permissionIds: \[\.\.\.item\.permissionIds\]/);
+  assert.match(parser, /roleId: item\.roleId/);
   assert.match(parser, /companyTypes: \[\.\.\.new Set\(item\.company_types\)\]/);
   assert.match(sidebar, /side=\{locale === "ar" \? "right" : "left"\}/);
   assert.match(layout, /className="-ms-1"/);

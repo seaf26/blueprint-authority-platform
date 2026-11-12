@@ -492,6 +492,18 @@ final class TenderOpeningConfigurationTest extends TestCase
             ->assertJsonCount(0, 'data');
     }
 
+    public function test_owner_company_type_can_read_openings_with_current_tender_authority(): void
+    {
+        Company::query()->whereKey(self::OWNER_COMPANY_ID)->update(['company_types' => ['Owner']]);
+
+        $this->getJson('/api/v1/tenders/my-openings')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.tender_id', self::TENDER_ID)
+            ->assertJsonPath('data.0.viewer_role', 'owner-procurement-manager')
+            ->assertJsonMissingPath('data.0.financial_file_versions');
+    }
+
     public function test_only_an_appointed_authenticated_member_can_check_in_at_the_scheduled_opening_time(): void
     {
         $this->postJson('/api/v1/tenders/'.self::TENDER_ID.'/opening/configurations', [

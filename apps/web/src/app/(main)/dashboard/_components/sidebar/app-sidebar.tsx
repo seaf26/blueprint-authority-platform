@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/sidebar";
 import { APP_CONFIG } from "@/config/app-config";
 import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-locale";
-import { sidebarItemsFor } from "@/navigation/sidebar/sidebar-items";
+import { type NavAccessGrant, sidebarItemsFor } from "@/navigation/sidebar/sidebar-items";
 import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
 import { NavMain } from "./nav-main";
@@ -26,12 +26,12 @@ export function AppSidebar({
   user,
   locale,
   companyTypes,
-  permissionIds,
+  accessGrants,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   locale: DashboardLocale;
   companyTypes: readonly string[];
-  permissionIds: readonly string[];
+  accessGrants: readonly NavAccessGrant[];
   user: { name: string; detail: string };
 }) {
   const { sidebarVariant, sidebarCollapsible, isSynced } = usePreferencesStore(
@@ -44,7 +44,7 @@ export function AppSidebar({
 
   const variant = isSynced ? sidebarVariant : props.variant;
   const collapsible = isSynced ? sidebarCollapsible : props.collapsible;
-  const items = sidebarItemsFor(locale, companyTypes, permissionIds);
+  const items = sidebarItemsFor(locale, companyTypes, accessGrants);
 
   return (
     <Sidebar {...props} side={locale === "ar" ? "right" : "left"} variant={variant} collapsible={collapsible}>

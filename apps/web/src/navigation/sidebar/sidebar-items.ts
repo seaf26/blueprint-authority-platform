@@ -4,6 +4,16 @@ import { type DashboardLocale, dashboardMessages } from "@/lib/i18n/dashboard-lo
 
 export type NavBadge = "new" | "soon";
 
+export interface NavAccessGrant {
+  roleId: string;
+  permissionIds: readonly string[];
+}
+
+interface NavAccessRequirement {
+  roleId: string;
+  permissionId: string;
+}
+
 export interface NavSubItem {
   id: string;
   title: string;
@@ -22,7 +32,7 @@ interface NavItemBase {
   disabled?: boolean;
   newTab?: boolean;
   visibleForCompanyTypes?: readonly string[];
-  visibleForPermissions?: readonly string[];
+  visibleForGrants?: readonly NavAccessRequirement[];
 }
 
 export interface NavMainLinkItem extends NavItemBase {
@@ -72,7 +82,7 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/tenders",
         icon: ClipboardList,
         visibleForCompanyTypes: ["Contractor"],
-        visibleForPermissions: ["tender.register"],
+        visibleForGrants: [{ roleId: "contractor-contracts-manager", permissionId: "tender.register" }],
       },
       {
         id: "browse-tenders",
@@ -80,7 +90,7 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/tenders/browse",
         icon: ClipboardList,
         visibleForCompanyTypes: ["Contractor"],
-        visibleForPermissions: ["tender.register"],
+        visibleForGrants: [{ roleId: "contractor-contracts-manager", permissionId: "tender.register" }],
       },
       {
         id: "tender-setup",
@@ -88,7 +98,7 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/tenders/setup",
         icon: ClipboardList,
         visibleForCompanyTypes: ["Platform"],
-        visibleForPermissions: ["tender.setup.manage"],
+        visibleForGrants: [{ roleId: "platform-tender-operations", permissionId: "tender.setup.manage" }],
       },
       {
         id: "tender-reviews",
@@ -96,7 +106,7 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/tenders/review",
         icon: ClipboardList,
         visibleForCompanyTypes: ["Owner", "Client"],
-        visibleForPermissions: ["tender.prequalification.evaluate"],
+        visibleForGrants: [{ roleId: "owner-technical-evaluator", permissionId: "tender.prequalification.evaluate" }],
       },
       {
         id: "tender-technical-reviews",
@@ -104,7 +114,12 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/tenders/technical-review",
         icon: ClipboardCheck,
         visibleForCompanyTypes: ["Owner", "Client", "Consultant"],
-        visibleForPermissions: ["tender.evaluation.score"],
+        visibleForGrants: [
+          { roleId: "owner-technical-evaluator", permissionId: "tender.evaluation.score" },
+          { roleId: "owner-tender-committee-chair", permissionId: "tender.evaluation.score" },
+          { roleId: "owner-tender-committee-member", permissionId: "tender.evaluation.score" },
+          { roleId: "design-project-director", permissionId: "tender.evaluation.score" },
+        ],
       },
       {
         id: "tender-openings",
@@ -112,7 +127,11 @@ export const sidebarItems: NavGroup[] = [
         url: "/dashboard/tenders/openings",
         icon: ClipboardList,
         visibleForCompanyTypes: ["Owner", "Client"],
-        visibleForPermissions: ["tender.opening.configure", "tender.opening.attend"],
+        visibleForGrants: [
+          { roleId: "owner-procurement-manager", permissionId: "tender.opening.configure" },
+          { roleId: "owner-tender-committee-chair", permissionId: "tender.opening.attend" },
+          { roleId: "owner-tender-committee-member", permissionId: "tender.opening.attend" },
+        ],
       },
     ],
   },
@@ -152,7 +171,7 @@ export const sidebarItems: NavGroup[] = [
 export function sidebarItemsFor(
   locale: DashboardLocale,
   companyTypes: readonly string[] = [],
-  permissionIds: readonly string[] = [],
+  accessGrants: readonly NavAccessGrant[] = [],
 ): NavGroup[] {
   const messages = dashboardMessages[locale].nav;
   const groupLabels: Record<string, string> = {
@@ -180,7 +199,14 @@ export function sidebarItemsFor(
       label: group.label ? groupLabels[group.label] : undefined,
       items: group.items
         .filter((item) => !item.visibleForCompanyTypes || item.visibleForCompanyTypes.some((type) => companyTypes.includes(type)))
-        .filter((item) => !item.visibleForPermissions || item.visibleForPermissions.some((permission) => permissionIds.includes(permission)))
+        .filter((item) =>
+          !item.visibleForGrants ||
+          item.visibleForGrants.some((requirement) =>
+            accessGrants.some(
+              (grant) => grant.roleId === requirement.roleId && grant.permissionIds.includes(requirement.permissionId),
+            ),
+          ),
+        )
         .map((item) => ({ ...item, title: titles[item.id] ?? item.title })),
     }))
     .filter((group) => group.items.length > 0);
