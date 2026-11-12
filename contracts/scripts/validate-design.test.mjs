@@ -8,6 +8,20 @@ function fixture() { return JSON.parse(readFileSync(new URL("../fixtures/design.
 function caseById(f, id) { return f.transitions.find((item) => item.id === id); }
 
 test("new Design comment responses require exact correction while response identity and historic compatibility stay explicit", () => {
+  const schema = JSON.parse(readFileSync(new URL("../schemas/design-contracts.schema.json", import.meta.url), "utf8"));
+  const responseSchema = schema.$defs.DesignComment.properties.responses.items;
+  assert.ok(responseSchema.required.includes("correctingRevisionId"));
+  assert.deepEqual(responseSchema.properties.correctingRevisionId.anyOf.map((option) => option.type ?? option.$ref), [
+    "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid",
+    "null",
+  ]);
+  const responses = fixture().facts.comments.flatMap((comment) => comment.responses.map((response) => ({ comment, response })));
+  assert.ok(responses.length > 0);
+  for (const { comment, response } of responses) {
+    assert.equal(response.correctingRevisionId, "12000000-0000-4000-8000-000000000201");
+    assert.equal(response.correctingRevisionId, comment.correctingRevisionId);
+  }
+
   const openapi = readFileSync(new URL("../openapi/phases/design.yaml", import.meta.url), "utf8");
   const operationStart = openapi.indexOf("  /api/v1/projects/{projectId}/design/comments/{commentId}/commands/respond:");
   assert.notEqual(operationStart, -1);
@@ -15,9 +29,9 @@ test("new Design comment responses require exact correction while response ident
   const operation = openapi.slice(operationStart, operationEnd === -1 ? undefined : operationEnd);
   assert.match(operation, /required: \[commandId, commandType, expectedConcurrencyVersion, text, correctingRevisionId\]/);
   assert.match(operation, /correctingRevisionId: \{ type: string, format: uuid \}/);
-  const responseSchema = openapi.slice(openapi.indexOf("    DesignCommentEnvelope:"));
-  assert.match(responseSchema, /required: \[cycleNumber, authorCustomerAccountId, text, correctingRevisionId, recordedAt\]/);
-  assert.match(responseSchema, /correctingRevisionId: \{ type: \[string, 'null'\], format: uuid, description: Null is retained only for historical responses recorded before correction linkage was required\. \}/);
+  const openApiResponseSchema = openapi.slice(openapi.indexOf("    DesignCommentEnvelope:"));
+  assert.match(openApiResponseSchema, /required: \[cycleNumber, authorCustomerAccountId, text, correctingRevisionId, recordedAt\]/);
+  assert.match(openApiResponseSchema, /correctingRevisionId: \{ type: \[string, 'null'\], format: uuid, description: Null is retained only for historical responses recorded before correction linkage was required\. \}/);
 });
 
 test("accepted Design contract fixture validates", () => assert.deepEqual(validateDesign(), []));

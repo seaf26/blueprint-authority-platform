@@ -553,6 +553,7 @@
             "required": [
               "actorId",
               "text",
+              "correctingRevisionId",
               "recordedAt"
             ],
             "properties": {
@@ -562,6 +563,17 @@
               "text": {
                 "type": "string",
                 "minLength": 1
+              },
+              "correctingRevisionId": {
+                "anyOf": [
+                  {
+                    "$ref": "https://blueprint-authority.local/contracts/workflow-common/v1#/$defs/Uuid"
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null is retained only for historical responses recorded before correction linkage was required."
+                  }
+                ]
               },
               "recordedAt": {
                 "type": "string",

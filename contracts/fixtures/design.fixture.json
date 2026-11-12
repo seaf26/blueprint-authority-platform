@@ -1028,6 +1028,7 @@
           {
             "actorId": "50000000-0000-4000-8000-000000000009",
             "text": "Corrected the marked detail",
+            "correctingRevisionId": "12000000-0000-4000-8000-000000000201",
             "recordedAt": "2026-10-23T08:02:00Z"
           }
         ],
@@ -1063,6 +1064,7 @@
           {
             "actorId": "50000000-0000-4000-8000-000000000009",
             "text": "Corrected the marked detail",
+            "correctingRevisionId": "12000000-0000-4000-8000-000000000201",
             "recordedAt": "2026-10-23T08:02:00Z"
           }
         ],

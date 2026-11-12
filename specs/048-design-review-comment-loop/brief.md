@@ -40,3 +40,11 @@ API focused and full tests, PHPStan, Pint, contract validation/fixtures, and `gi
 - **Owned files:** Design response controller/service/repository, `DesignTransmittalTest.php`, Design phase OpenAPI, the Design contract regression source, this brief, and the D-04 verification checkpoint. Keep the response column nullable for historical rows; do not backfill or rewrite existing responses. Do not alter Resolve authority or other review policy.
 - **Requirement:** every newly recorded Consultant response must link to the exact eligible correcting revision for the reviewed project, drawing, and discipline. The server response continues to identify its author and recorded time. Missing or explicit null correction input must be rejected before any response, comment version/state, audit, or outbox write.
 - **Checks:** `git diff --check`, PHP/JavaScript syntax parsing, and parser-only contract syntax checks only. Defer tests, validators, lint, typecheck, build, database, and browser checks to the coordinated bulk pass.
+
+## Follow-up coding checkpoint — D-04 response item contract alignment
+
+- **Base revision:** `a6b2cbb` on `dev`.
+- **Owned files:** `contracts/schemas/design-contracts.schema.json`, `contracts/fixtures/design.fixture.json`, `contracts/scripts/validate-design.test.mjs`, `apps/api/tests/Feature/Design/DesignTransmittalTest.php`, and this checkpoint.
+- **Finding:** response-item contract examples omitted their own `correctingRevisionId` and relied on a comment-level value; missing/null API assertions did not pin audit/outbox counts.
+- **Change:** require the response-item correction field in the shared schema, nullable only for historical records; add each fixture response's exact correction ID; regress item-level linkage; assert unchanged write counts/state/version for missing/null requests and nonempty `recordedAt` for a recorded response. Runtime behavior remains unchanged.
+- **Checks:** `git diff --check`, PHP/JavaScript syntax parsing, and JSON parsing only. Tests, validators, lint, typecheck, build, database, and browser checks remain deferred to the coordinated bulk pass. Preserve `tmp/`; D-04 remains open.

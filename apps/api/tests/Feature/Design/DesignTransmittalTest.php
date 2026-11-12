@@ -2808,15 +2808,26 @@ final class DesignTransmittalTest extends TestCase
             'expectedConcurrencyVersion' => 1,
             'text' => 'A response without a correction link must not be recorded.',
         ];
+        $auditCountBeforeMissingCorrection = DB::table('design_audits')->count();
+        $outboxCountBeforeMissingCorrection = DB::table('outbox_messages')->count();
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/respond', $missingCorrection)
             ->assertUnprocessable();
+        self::assertSame(0, DB::table('design_comment_responses')->where('comment_id', $commentId)->count());
+        $this->assertDatabaseHas('design_comments', ['id' => $commentId, 'state' => 'open', 'record_version' => 1]);
+        self::assertSame($auditCountBeforeMissingCorrection, DB::table('design_audits')->count());
+        self::assertSame($outboxCountBeforeMissingCorrection, DB::table('outbox_messages')->count());
+
         $nullCorrection = $missingCorrection;
         $nullCorrection['commandId'] = 'a5000000-0000-0000-0000-000000000068';
         $nullCorrection['correctingRevisionId'] = null;
+        $auditCountBeforeNullCorrection = DB::table('design_audits')->count();
+        $outboxCountBeforeNullCorrection = DB::table('outbox_messages')->count();
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/respond', $nullCorrection)
             ->assertUnprocessable();
-        $this->assertDatabaseCount('design_comment_responses', 0);
+        self::assertSame(0, DB::table('design_comment_responses')->where('comment_id', $commentId)->count());
         $this->assertDatabaseHas('design_comments', ['id' => $commentId, 'state' => 'open', 'record_version' => 1]);
+        self::assertSame($auditCountBeforeNullCorrection, DB::table('design_audits')->count());
+        self::assertSame($outboxCountBeforeNullCorrection, DB::table('outbox_messages')->count());
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/respond', [
             'commandId' => 'a5000000-0000-0000-0000-000000000066',
             'commandType' => 'design.comment.respond',
@@ -2857,7 +2868,7 @@ final class DesignTransmittalTest extends TestCase
             'text' => 'The original revision cannot be used as a correcting revision.',
             'correctingRevisionId' => self::REVISION_ID,
         ])->assertUnprocessable()->assertJsonPath('error.code', 'CORRECTION_REVISION_NOT_AVAILABLE');
-        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$raised->json('data.comment.id').'/commands/respond', [
+        $recordedResponse = $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$raised->json('data.comment.id').'/commands/respond', [
             'commandId' => 'a5000000-0000-0000-0000-000000000052',
             'commandType' => 'design.comment.respond',
             'expectedConcurrencyVersion' => 1,
@@ -2868,6 +2879,7 @@ final class DesignTransmittalTest extends TestCase
             ->assertJsonPath('data.comment.responses.0.authorCustomerAccountId', $engineerAccountId)
             ->assertJsonPath('data.comment.responses.0.cycleNumber', 1)
             ->assertJsonPath('data.comment.responses.0.correctingRevisionId', $correctingRevisionId);
+        self::assertNotEmpty($recordedResponse->json('data.comment.responses.0.recordedAt'));
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/respond', [
             'commandId' => 'a5000000-0000-0000-0000-000000000052',
             'commandType' => 'design.comment.respond',
