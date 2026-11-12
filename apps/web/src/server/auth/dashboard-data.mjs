@@ -768,6 +768,7 @@ function parseMyTenderOpeningsResponse(body) {
       item.package_number.trim().length === 0 ||
       typeof item.opening_at !== "string" ||
       !Number.isFinite(Date.parse(item.opening_at)) ||
+      typeof item.can_read_status !== "boolean" ||
       !["owner-procurement-manager", "owner-tender-committee-chair", "owner-tender-committee-member"].includes(
         item.viewer_role,
       )
@@ -780,6 +781,7 @@ function parseMyTenderOpeningsResponse(body) {
       packageNumber: item.package_number.trim(),
       openingAt: item.opening_at,
       viewerRole: item.viewer_role,
+      canReadStatus: item.can_read_status,
     });
   }
   return openings;

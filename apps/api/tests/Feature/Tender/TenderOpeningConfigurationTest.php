@@ -477,13 +477,25 @@ final class TenderOpeningConfigurationTest extends TestCase
             ->assertJsonPath('data.0.tender_id', self::TENDER_ID)
             ->assertJsonPath('data.0.project_id', self::PROJECT_ID)
             ->assertJsonPath('data.0.viewer_role', 'owner-procurement-manager')
+            ->assertJsonPath('data.0.can_read_status', false)
             ->assertJsonMissingPath('data.0.financial_file_versions');
+
+        $procurementGrant = ScopedAccessGrant::query()
+            ->where('customer_account_id', self::PROCUREMENT_ACCOUNT_ID)
+            ->firstOrFail();
+        $procurementGrant->permission_ids = ['tender.opening.configure', 'tender.status.read'];
+        $procurementGrant->save();
+        $this->getJson('/api/v1/tenders/my-openings')
+            ->assertOk()
+            ->assertJsonPath('data.0.viewer_role', 'owner-procurement-manager')
+            ->assertJsonPath('data.0.can_read_status', true);
 
         Passport::actingAs($this->chair);
         $this->getJson('/api/v1/tenders/my-openings')
             ->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.viewer_role', 'owner-tender-committee-chair');
+            ->assertJsonPath('data.0.viewer_role', 'owner-tender-committee-chair')
+            ->assertJsonPath('data.0.can_read_status', false);
 
         $unappointed = $this->account('ac000000-0000-4000-8000-000000000010', 'Unappointed Account');
         Passport::actingAs($unappointed);
@@ -501,6 +513,7 @@ final class TenderOpeningConfigurationTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.tender_id', self::TENDER_ID)
             ->assertJsonPath('data.0.viewer_role', 'owner-procurement-manager')
+            ->assertJsonPath('data.0.can_read_status', false)
             ->assertJsonMissingPath('data.0.financial_file_versions');
     }
 

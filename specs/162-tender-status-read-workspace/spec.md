@@ -58,7 +58,7 @@ The Contractor status card now explicitly displays the current issued package bu
 
 ## Owner status navigation — 2026-11-12
 
-The Owner tender openings list links to the localized Tender status page only for rows granted to `owner-procurement-manager`, the role authorized by the status read. Committee chair and member rows retain their opening workspace link and do not receive the status link. The deferred openings localization regression asserts the role guard, status route, and locale-derived label. No status API, projection, redaction, or opening behavior changed; include the regression in the coordinated Web bulk pass.
+The Owner `my-openings` response exposes `can_read_status`, computed by the API through the existing `ScopedAccessPolicy` for `tender.status.read`, the exact Tender/project scope, the current actor, and the published record state. It returns only a boolean capability; it does not return status fields or counts. The UI renders the localized status link only when this value is true. Opening-only Procurement Manager grants and committee grants receive false, while a Procurement Manager grant containing both opening and status-read permissions receives true. The status endpoint's authorization and projection are unchanged, and neither the list page nor BFF probes it. Deferred API, contract, and web regression sources cover the capability; include them in the coordinated bulk pass.
 
 ## Dependencies and data
 

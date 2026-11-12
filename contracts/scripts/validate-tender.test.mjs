@@ -689,8 +689,11 @@ test("standalone OpenAPI examples and public projections validate; privileged fi
       package_number: "TND-2026-001",
       opening_at: "2026-10-30T06:00:00Z",
       viewer_role: "owner-procurement-manager",
+      can_read_status: false,
     };
     assert.equal(validateMyOpening(myOpening), true, JSON.stringify(validateMyOpening.errors));
+    assert.equal(validateMyOpening({ ...myOpening, can_read_status: true }), true, "exact status-read capability is a boolean");
+    assert.equal(validateMyOpening({ ...myOpening, can_read_status: "true" }), false, "status-read capability is not coerced");
     assert.equal(validateMyOpening({ ...myOpening, sealed_bid_prices: ["private"] }), false);
     const validateBid = validator("SealedBidCommand");
     const bid = { expected_concurrency_version: 1, business_version: 2, technical_file_version_id: fixture().facts.bidFiles.technical.fileVersionId, financial_envelope_id: fixture().facts.financialEnvelopes[0].id, package_version: 2 };

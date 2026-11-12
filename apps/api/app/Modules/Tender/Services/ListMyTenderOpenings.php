@@ -48,6 +48,8 @@ final readonly class ListMyTenderOpenings
                 'package_number' => $tender['package_number'],
                 'opening_at' => $tender['opening_at'],
                 'viewer_role' => $role,
+                'can_read_status' => $role === 'owner-procurement-manager'
+                    && $this->authorized($actor->id, 'tender.status.read', $scope, ['owner-procurement-manager']),
             ];
         }
 

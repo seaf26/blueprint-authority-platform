@@ -1204,6 +1204,7 @@ export type MyTenderOpening = {
   packageNumber: string;
   openingAt: string;
   viewerRole: "owner-procurement-manager" | "owner-tender-committee-chair" | "owner-tender-committee-member";
+  canReadStatus: boolean;
 };
 
 export function loadMyTenderOpenings(
