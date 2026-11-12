@@ -78,9 +78,9 @@ Node binary: `/opt/homebrew/Cellar/node@22/22.23.2_1/bin/node` (v22.23.2).
 | BA-D11 AC4 | `APPROVE`: missing signoff, CEO assignment, current grant or distinct signer denies approval/rejection | D-05 | Modeled |
 | BA-D12 AC1–4 | Coordination blocker lifecycle remains outside this slice | D-06 | Uncovered |
 | BA-D13 AC1 | `FREEZE`: complete authoritative register, Approved current drawings, Closed Majors, exact included refs, actor event | D-05/G1 | Modeled |
-| BA-D13 AC2 | `FREEZE`: unapproved drawing or nonClosed Major denies; blocker listing response absent | D-05/G1 | Partial |
-| BA-D13 AC3 | Frozen membership reference is immutable in fixture; runtime add/replace rejection absent | D-05/G1 | Partial |
-| BA-D13 AC4 | Formal prepublication unfreeze with Owner CEO reason/history absent | D-05/G1 | Uncovered |
+| BA-D13 AC2 | `FREEZE`: unapproved drawing or non-Closed Major denies; source returns exact drawing/Major-comment blocker references without mutation. Existing API regression covers the denial and blocker list; no fresh execution was performed in this batch. | D-05/G1 | Source implemented; unverified |
+| BA-D13 AC3 | Frozen discipline blocks new drawing registration, revision reservation, and evidence attach/upload; current package reads bind exact included revision refs to the freeze version. Existing API regression coverage remains unverified in this batch. | D-05/G1 | Source implemented; unverified |
+| BA-D13 AC4 | Formal prepublication unfreeze is implemented with current `owner-ceo` project scope, required reason, versioned receipt, audit, outbox, and retained freeze history. Fresh MySQL verification of the current regression and authenticated browser workflow remain open. | D-05/G1 | Source implemented; unverified |
 | BA-D14 AC1 | `FREEZE`: all five distinct frozen/approved packages produce ready with exact refs; Tender action absent | D-05/G1 | Partial |
 | BA-D14 AC2 | `FREEZE`: any unfrozen package blocks regardless of tender scope; section publication test belongs to Tender | D-05/G1 | Partial |
 | BA-D14 AC3 | Missing discipline IDs returned and no ready refs; drawing-condition response/Tender commit absent | D-05/G1 | Partial |
