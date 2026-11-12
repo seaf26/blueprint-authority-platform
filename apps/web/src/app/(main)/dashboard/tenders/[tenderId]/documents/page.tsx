@@ -14,6 +14,7 @@ import {
   mySealedTenderBid,
   myTenderRegistrations,
   permittedProjectDetails,
+  projectNotifications,
   SESSION_COOKIE,
   tenderClarifications,
   tenderCommitteeClarifications,
@@ -25,6 +26,9 @@ import { TenderClarificationResponse } from "./tender-clarification-response";
 import { TenderCommitteeClarificationInbox } from "./tender-committee-clarification-inbox";
 import { TenderDocumentActions } from "./tender-document-actions";
 import { TenderIssuedFilePreview } from "./private-file-preview";
+import { ProjectNotificationsPanel } from "../../../projects/[projectId]/project-notifications-panel";
+
+const TENDER_ADDENDUM_NOTICE_CODES = ["tender-addendum-issued"] as const;
 
 export async function generateMetadata({ params }: { params: Promise<{ tenderId: string }> }): Promise<Metadata> {
   const [{ tenderId }, cookieStore] = await Promise.all([params, cookies()]);
@@ -64,8 +68,14 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
   )
     redirect("/auth/v2/login");
   let timeZone = "UTC";
+  let notifications: Awaited<ReturnType<typeof projectNotifications>> | null = null;
   if (result.status === "ready") {
-    const project = await permittedProjectDetails(handle, result.package.projectId);
+    const [project, inbox] = await Promise.all([
+      permittedProjectDetails(handle, result.package.projectId),
+      projectNotifications(handle, result.package.projectId),
+    ]);
+    notifications = inbox;
+    if (inbox.status === "unauthenticated") redirect("/auth/v2/login");
     if (project.status === "ready") {
       locale = project.project.settings.uiLocale ?? locale;
       timeZone = project.project.settings.timezone ?? "UTC";
@@ -101,6 +111,17 @@ export default async function Page({ params }: { params: Promise<{ tenderId: str
           </Button>
         </div>
       </div>
+      {result.status === "ready" ? (
+        <ProjectNotificationsPanel
+          projectId={result.package.projectId}
+          locale={locale}
+          timeZone={timeZone}
+          status={notifications?.status === "ready" ? "ready" : notifications?.status === "inaccessible" ? "inaccessible" : "unavailable"}
+          initialItems={notifications?.status === "ready" ? notifications.items.filter((item) => item.code === "tender-addendum-issued") : []}
+          allowedCodes={TENDER_ADDENDUM_NOTICE_CODES}
+          copy={dashboardMessages[locale].workspace.design.transmittalReviewPage}
+        />
+      ) : null}
 
       {result.status === "ready" ? (
         <>

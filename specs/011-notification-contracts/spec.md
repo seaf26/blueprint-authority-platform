@@ -350,3 +350,18 @@ is shown; it contains no deadline value, reason, bid, price, or file data. The
 existing live inbox, read controls, and EN/AR labels are reused. No email is
 sent. See [`spec 317`](../../specs/317-tender-deadline-extension-notifications/spec.md);
 all new regression sources remain deferred to bulk verification.
+
+### T-03 / PL-16 Tender addendum issued notices — 2026-11-12
+
+Addendum publication now records an in-app project notice for each currently
+authorized registered Contractor representative captured by the addendum's
+immutable audience snapshot. The notice shares the addendum's outbox event and
+transaction, and its resolver rechecks the exact addendum/version, published
+Tender/project, recipient company snapshot, current registration
+representative, active account, and `tender.documents.read` grant. It links to
+the Tender issued-documents workspace, where the existing exact-version
+acknowledgement flow remains authoritative. The Contractor workspace reuses
+the persistent inbox, live stream, and EN/AR copy. No email or tender-private
+content is included. See
+[`spec 318`](../../specs/318-tender-addendum-issued-notifications/spec.md);
+all regression sources remain deferred to bulk verification.

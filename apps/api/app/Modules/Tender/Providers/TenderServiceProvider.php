@@ -32,6 +32,7 @@ use App\Modules\ProjectNotifications\Contracts\ProjectNotificationSourceResolver
 use App\Modules\Tender\Services\OutboxTenderClarificationEmailGateway;
 use App\Modules\Tender\Services\ReadIssuedTenderDocuments;
 use App\Modules\Tender\Services\TenderDeadlineExtensionNoticeResolver;
+use App\Modules\Tender\Services\TenderAddendumIssueNoticeResolver;
 use Illuminate\Support\ServiceProvider;
 
 final class TenderServiceProvider extends ServiceProvider
@@ -39,6 +40,7 @@ final class TenderServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag(TenderDeadlineExtensionNoticeResolver::class, ProjectNotificationSourceResolver::class);
+        $this->app->tag(TenderAddendumIssueNoticeResolver::class, ProjectNotificationSourceResolver::class);
         $this->app->bind(TenderPackageRepository::class, EloquentTenderPackageRepository::class);
         $this->app->bind(TenderOpeningRepository::class, EloquentTenderOpeningRepository::class);
         $this->app->bind(TenderAddendumRepository::class, EloquentTenderAddendumRepository::class);

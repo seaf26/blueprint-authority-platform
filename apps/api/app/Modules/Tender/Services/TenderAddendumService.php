@@ -9,6 +9,7 @@ use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
 use App\Modules\Projects\Repositories\Contracts\ProjectDocumentRepository;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Tender\Contracts\IssuedTenderDocumentsReader;
 use App\Modules\Tender\Repositories\Contracts\IssuedTenderDocumentsRepository;
 use App\Modules\Tender\Repositories\Contracts\TenderAddendumRepository;
@@ -24,6 +25,7 @@ final readonly class TenderAddendumService
         private TenderAddendumRepository $addenda,
         private ProjectDocumentRepository $projectDocuments,
         private IssuedTenderDocumentsReader $issuedDocuments,
+        private ProjectNotifications $projectNotifications,
     ) {}
 
     /** @param array{command_id:string,expected_concurrency_version:int,business_version:int,source_clarification_id:string,source_response_version:int,affected_file_version_ids:list<string>,supersedes_number?:int|null} $input
@@ -110,7 +112,7 @@ final readonly class TenderAddendumService
             $audienceCompanyIds = DB::table('tender_registrations')->where('tender_package_id', $tenderId)
                 ->where('state', 'registered')->orderBy('company_id')->pluck('company_id')->all();
 
-            return ['status' => 'published', 'record' => $this->addenda->issue([
+            $record = $this->addenda->issue([
                 'command_id' => $input['command_id'], 'fingerprint' => $fingerprint, 'tender_id' => $tenderId,
                 'project_id' => $package['project_id'], 'company_id' => $actor->company_id, 'actor_id' => $actor->id,
                 'role_reference' => $roles[0], 'number' => $number, 'package_business_version' => (int) $package['business_version'],
@@ -119,7 +121,30 @@ final readonly class TenderAddendumService
                 'supersedes_addendum_id' => $predecessor['id'] ?? null,
                 'supersedes_number' => $predecessor === null ? null : (int) $predecessor['number'],
                 'audience_company_ids' => $audienceCompanyIds,
-            ], array_values($fileVersions))];
+            ], array_values($fileVersions));
+            $eventId = DB::table('outbox_messages')->where('aggregate_type', 'tender.addendum')
+                ->where('aggregate_id', $record['record_id'])->value('event_id');
+            if (! is_string($eventId)) {
+                throw new \DomainException('Tender addendum publication event is missing.');
+            }
+            $recipients = DB::table('tender_addendum_recipients as recipient')
+                ->join('tender_registrations as registration', function ($join): void {
+                    $join->on('registration.tender_package_id', '=', 'recipient.tender_package_id')
+                        ->on('registration.project_id', '=', 'recipient.project_id')
+                        ->on('registration.company_id', '=', 'recipient.company_id');
+                })
+                ->where('recipient.addendum_id', $record['record_id'])
+                ->where('registration.state', 'registered')
+                ->whereNotNull('registration.representative_customer_account_id')
+                ->distinct()->pluck('registration.representative_customer_account_id');
+            foreach ($recipients as $recipientAccountId) {
+                $this->projectNotifications->recordIfCurrent(
+                    $eventId, $package['project_id'], (string) $recipientAccountId,
+                    TenderAddendumIssueNoticeResolver::SOURCE_TYPE, $record['record_id'], 1,
+                );
+            }
+
+            return ['status' => 'published', 'record' => $record];
         });
     }
 

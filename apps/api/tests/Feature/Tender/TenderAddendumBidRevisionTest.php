@@ -76,7 +76,7 @@ final class TenderAddendumBidRevisionTest extends TestCase
         ]);
         ScopedAccessGrant::query()->create([
             'id' => (string) Str::uuid(), 'customer_account_id' => self::ACCOUNT, 'company_id' => self::CONTRACTOR,
-            'role_id' => 'contractor-estimator', 'permission_ids' => ['tender.bid.submit'], 'context' => [],
+            'role_id' => 'contractor-estimator', 'permission_ids' => ['tender.bid.submit', 'tender.documents.read'], 'context' => [],
             'restrictions' => ['phases' => ['Tender'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['published']],
             'scope_kind' => 'tender', 'scope_company_id' => null, 'scope_project_id' => self::PROJECT,
             'scope_tender_id' => self::TENDER, 'scope_contract_id' => null, 'grant_version' => 1, 'record_version' => 1,
@@ -653,6 +653,24 @@ final class TenderAddendumBidRevisionTest extends TestCase
         $recipientPackageVersions = DB::table('tender_addendum_recipients')->where('addendum_id', $published['record']['record_id'])
             ->orderBy('company_id')->pluck('package_business_version')->map(static fn (mixed $version): int => (int) $version)->all();
         self::assertSame([1, 1], $recipientPackageVersions);
+        $notifications = DB::table('project_notifications')->where('source_record_id', $published['record']['record_id'])
+            ->where('source_type', 'tender.addendum.issued')->get();
+        self::assertCount(1, $notifications);
+        self::assertSame(self::ACCOUNT, $notifications->first()->recipient_customer_account_id);
+        $noticeResolver = app(\App\Modules\Tender\Services\TenderAddendumIssueNoticeResolver::class);
+        self::assertSame([
+            'code' => 'tender-addendum-issued',
+            'targetPath' => '/dashboard/tenders/'.self::TENDER.'/documents',
+        ], $noticeResolver->resolve(self::PROJECT, $published['record']['record_id'], 1, self::ACCOUNT));
+        self::assertNull($noticeResolver->resolve(self::PROJECT, $published['record']['record_id'], 1, self::OTHER_ACCOUNT));
+        DB::table('tender_registrations')->where('tender_package_id', self::TENDER)->where('company_id', self::CONTRACTOR)
+            ->update(['representative_customer_account_id' => self::REPLACEMENT_ACCOUNT]);
+        self::assertNull($noticeResolver->resolve(self::PROJECT, $published['record']['record_id'], 1, self::ACCOUNT));
+        DB::table('tender_registrations')->where('tender_package_id', self::TENDER)->where('company_id', self::CONTRACTOR)
+            ->update(['representative_customer_account_id' => self::ACCOUNT]);
+        ScopedAccessGrant::query()->where('customer_account_id', self::ACCOUNT)->firstOrFail()
+            ->update(['permission_ids' => ['tender.bid.submit']]);
+        self::assertNull($noticeResolver->resolve(self::PROJECT, $published['record']['record_id'], 1, self::ACCOUNT));
 
         $this->postJson('/api/v1/tenders/'.self::TENDER.'/bid-revisions', [
             'expected_concurrency_version' => 1, 'business_version' => 1,
