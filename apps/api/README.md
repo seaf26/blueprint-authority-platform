@@ -69,3 +69,20 @@ The application does not generate or rotate this key. Define key backup,
 rotation, and authorized opening procedures before enabling official Tender
 opening; the opening and decryption path remains disabled until those controls
 are reviewed.
+
+## Local dashboard preview data
+
+For a guarded synthetic preview of the Tender, Design, and Site modules, run:
+
+```bash
+php artisan db:seed --class=LocalDashboardPreviewSeeder
+```
+
+The seeder refuses to run unless `APP_ENV=local`, the connection is MySQL, and
+the database is `blueprint_authority_platform_local` on a loopback host. It calls
+the existing module seeders in dependency order; their individual validation
+and conflict checks remain active. Configure the local preview password,
+synthetic Owner email, and existing BFF OAuth client ID/secret in the local
+environment before running it. The preview sign-in buttons appear only when
+the Web app's local preview flag and local API/host checks pass. The fixture
+keeps Tender financial contents sealed and Site activation locked.
