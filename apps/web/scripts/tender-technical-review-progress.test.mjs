@@ -6,6 +6,7 @@ const workspace = new URL(
   "../src/app/(main)/dashboard/tenders/[tenderId]/evaluation/technical/technical-review-workspace.tsx",
   import.meta.url,
 );
+const loading = new URL("../src/app/(main)/dashboard/tenders/[tenderId]/evaluation/technical/loading.tsx", import.meta.url);
 const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
 const dashboardData = new URL("../src/server/auth/dashboard-data.mjs", import.meta.url);
 
@@ -139,4 +140,23 @@ test("technical criteria keep their optional Arabic label in the strict dashboar
   assert.match(source, /labelAr: item\.label_ar \?\? null/);
   assert.match(source, /typeof item\.label !== "string"/);
   assert.match(source, /item\.labelAr !== null && typeof item\.labelAr !== "string"/);
+});
+
+test("technical review has an account-locale loading state without bid or file details", async () => {
+  const source = await readFile(loading, "utf8");
+  assert.match(source, /cookies\(\)/);
+  assert.match(source, /resolveDashboardLocale\(\(await cookies\(\)\)\.get\("ba_locale"\)\?\.value\)/);
+  assert.match(source, /<div lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}[^>]*aria-busy="true"/);
+  assert.match(source, /copy\.reviewLoadingTitle/);
+  assert.match(source, /copy\.reviewLoadingDescription/);
+  assert.doesNotMatch(source, /bidId|companyId|fileId|envelope|amount|price|storageKey/);
+
+  const messages = await readFile(locale, "utf8");
+  const englishStart = messages.indexOf("  en: {");
+  const arabicStart = messages.indexOf("  ar: {");
+  assert.ok(englishStart >= 0 && arabicStart > englishStart, "expected both dashboard locales");
+  assert.match(messages.slice(englishStart, arabicStart), /reviewLoadingTitle: "Technical bid review"/);
+  assert.match(messages.slice(englishStart, arabicStart), /reviewLoadingDescription: "Loading the authorized technical review workspace…"/);
+  assert.match(messages.slice(arabicStart), /reviewLoadingTitle: "مراجعة العروض الفنية"/);
+  assert.match(messages.slice(arabicStart), /reviewLoadingDescription: "جارٍ تحميل مساحة المراجعة الفنية المصرح بها…"/);
 });

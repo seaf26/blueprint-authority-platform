@@ -2141,3 +2141,9 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Brief:** provide immediate bilingual loading UI for the authenticated issued-documents and addenda workspaces. Details and acceptance are in [spec 297](../../specs/297-tender-document-loading-states/spec.md).
 - **Implemented:** added EN/AR loading cards with RTL direction and `aria-busy`. The account locale is the temporary fallback because Next.js loading components receive no route parameters; each loaded page retains its scoped project-locale override. No private content or workflow behavior is changed.
 - **Verification:** added deferred source coverage. Tests, lint, typecheck, build, and authenticated Contractor EN/AR walkthrough remain in the bulk pass; T-03/T-04/W-05 remain open.
+
+## T-04/W-05 Technical review loading state — 2026-11-12
+
+- **Brief:** add an immediate bilingual loading state to the authorized technical-review route. Owned files: route loading component, technical locale copy, its existing deferred regression source, spec 180, and this plan. Base revision: `bcda4f4` on `dev`.
+- **Implemented:** added account-locale loading copy and correct `lang`/RTL direction with `aria-busy`; no bid, contractor, file, or financial detail is rendered. The loaded page still applies its scoped project locale. Added deferred source assertions for locale copy and private-data absence.
+- **Verification:** no tests, lint, typecheck, build, or browser walkthrough were run; include these changes in the coordinated Tender/Web bulk pass. T-04/W-05 remain open.

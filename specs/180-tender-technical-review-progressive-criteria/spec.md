@@ -20,6 +20,7 @@ Make the technical assessment screen easier to scan when a bid has several crite
 - The active criterion lists the specific issue in English and Arabic: a missing score, a score outside the configured range, and/or missing criterion-required evidence. The status reflects the same completion rules used by the navigator and omits resolved issues as the draft changes.
 - Configured score bounds and fractional criterion weights use the active locale's digits without rounding away their configured precision.
 - English and Arabic copy, direction, keyboard-operable criterion buttons, and the optional rationale disclosure remain supported.
+- While the authenticated review workspace is loading, show a localized account-locale status card with the correct document language and direction. It must not expose bid, contractor, file, or financial details. The loaded review page continues to apply project locale after resolving authorized Tender context.
 
 ## Non-goals and invariants
 
@@ -30,6 +31,7 @@ Make the technical assessment screen easier to scan when a bid has several crite
 ## Owned files
 
 - `apps/web/src/app/(main)/dashboard/tenders/[tenderId]/evaluation/technical/technical-review-workspace.tsx`
+- `apps/web/src/app/(main)/dashboard/tenders/[tenderId]/evaluation/technical/loading.tsx`
 - `apps/web/src/lib/i18n/dashboard-locale.ts`
 - `apps/web/scripts/tender-technical-review-progress.test.mjs`
 - `apps/web/package.json`
