@@ -11,6 +11,7 @@ use App\Modules\Projects\Models\Project;
 use App\Modules\Tender\Services\TenderFinancialEnvelopeCipher;
 use Carbon\Carbon;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -1077,6 +1078,59 @@ final class TenderIssuedDocumentsReadTest extends TestCase
             self::assertStringNotContainsString('authentication_tag', $sql);
             self::assertStringNotContainsString('nonce', $sql);
         }
+
+        $receiptFingerprint = $receipt->command_fingerprint;
+        $receiptMutationDenied = false;
+        try {
+            DB::table('tender_sealed_bids')->where('id', $receipt->id)->update([
+                'command_fingerprint' => hash('sha256', 'tampered-sealed-bid-receipt'),
+            ]);
+        } catch (QueryException) {
+            $receiptMutationDenied = true;
+        }
+        self::assertTrue($receiptMutationDenied, 'The database must reject mutation of the sealed receipt.');
+
+        $receiptDeleteDenied = false;
+        try {
+            DB::table('tender_sealed_bids')->where('id', $receipt->id)->delete();
+        } catch (QueryException $exception) {
+            $receiptDeleteDenied = true;
+            self::assertStringContainsString('immutable', strtolower($exception->getMessage()));
+        }
+        self::assertTrue($receiptDeleteDenied, 'The database must reject deletion of the sealed receipt.');
+
+        $technicalPin = DB::table('tender_sealed_bid_evidence')
+            ->where('sealed_bid_id', $receipt->id)
+            ->where('envelope', 'technical')
+            ->first();
+        self::assertNotNull($technicalPin);
+        $evidenceMutationDenied = false;
+        try {
+            DB::table('tender_sealed_bid_evidence')
+                ->where('id', $technicalPin->id)
+                ->update(['evidence_ref' => json_encode(['tampered' => true], JSON_THROW_ON_ERROR)]);
+        } catch (QueryException) {
+            $evidenceMutationDenied = true;
+        }
+        self::assertTrue($evidenceMutationDenied, 'The database must reject mutation of a sealed evidence pin.');
+
+        $evidenceDeleteDenied = false;
+        try {
+            DB::table('tender_sealed_bid_evidence')->where('id', $technicalPin->id)->delete();
+        } catch (QueryException $exception) {
+            $evidenceDeleteDenied = true;
+            self::assertStringContainsString('immutable', strtolower($exception->getMessage()));
+        }
+        self::assertTrue($evidenceDeleteDenied, 'The database must reject deletion of a sealed evidence pin.');
+        $this->assertDatabaseHas('tender_sealed_bids', [
+            'id' => $receipt->id,
+            'financial_envelope_id' => $financialEnvelopeId,
+            'command_fingerprint' => $receiptFingerprint,
+        ]);
+        $this->assertDatabaseHas('tender_sealed_bid_evidence', [
+            'id' => $technicalPin->id,
+            'file_version_id' => $technical,
+        ]);
     }
 
     public function test_contractor_can_append_a_bid_revision_with_a_new_encrypted_financial_envelope(): void
