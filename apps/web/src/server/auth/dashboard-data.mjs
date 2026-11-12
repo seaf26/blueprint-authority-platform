@@ -5639,7 +5639,7 @@ function parseProjectNotificationsResponse(body, projectId) {
       && commentTargetParts?.[1] === projectId
       && commentTargetParts[0] === item.targetPath;
     const programmeTargetParts = typeof item?.targetPath === "string"
-      ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/programme$/i)
+      ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/programme#programme-revision-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
       : null;
     const programmeTarget = ["contract-programme-approved", "contract-programme-returned"].includes(item?.code)
       && programmeTargetParts?.[1] === projectId

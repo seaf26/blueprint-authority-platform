@@ -10,7 +10,7 @@ Deliver an in-app project notification to the Contractor account that submitted 
 - Pin the notice to the exact programme revision, business version, and decision event.
 - Notify only the account that created that revision. Do not broadcast the decision to other accounts at the Contractor company.
 - Re-resolve the source when listing, opening, or marking a notice read. Require the recipient account to remain active, belong to the awarded Contractor company, match the revision author, and retain current scoped `contract.programme.read` authority.
-- Return a fixed, validated path to the exact Contract programme workspace. Do not accept arbitrary target paths from source data.
+- Return a fixed, validated path to the exact Contract programme revision anchor. Do not accept arbitrary target paths or anchor identifiers from source data.
 - Expose distinct English and Arabic labels for approved and returned revisions.
 - Keep the programme review transaction successful without creating a notice when the submitter account is no longer active or no longer authorized; its source must not appear in the recipient's notice list.
 - Do not send external email or alter programme, Contract, payment, penalty, or Site decisions.

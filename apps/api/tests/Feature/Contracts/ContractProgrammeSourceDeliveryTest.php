@@ -421,7 +421,7 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
         self::assertSame(1, (int) $notice->source_business_version);
         self::assertSame([
             'code' => 'contract-programme-approved',
-            'targetPath' => '/dashboard/projects/'.self::PROJECT.'/contracts/'.self::CONTRACT.'/programme',
+            'targetPath' => '/dashboard/projects/'.self::PROJECT.'/contracts/'.self::CONTRACT.'/programme#programme-revision-'.self::REVISION,
         ], app(ContractProgrammeDecisionNoticeResolver::class)->resolve(self::PROJECT, self::REVISION, 1, self::ACCOUNT));
         $otherAccount = '65000000-0000-0000-0000-000000000095';
         CustomerAccount::query()->create(['id' => $otherAccount, 'company_id' => self::CONTRACTOR, 'label' => 'Synthetic other contractor account', 'status' => 'active', 'record_version' => 1]);
@@ -590,7 +590,7 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
         ]);
         self::assertSame([
             'code' => 'contract-programme-returned',
-            'targetPath' => '/dashboard/projects/'.self::PROJECT.'/contracts/'.self::CONTRACT.'/programme',
+            'targetPath' => '/dashboard/projects/'.self::PROJECT.'/contracts/'.self::CONTRACT.'/programme#programme-revision-'.$returnedRevisionId,
         ], app(ContractProgrammeDecisionNoticeResolver::class)->resolve(self::PROJECT, $returnedRevisionId, 2, self::ACCOUNT));
 
         DB::table('scoped_access_grants')->where('id', '95000000-0000-0000-0000-000000000091')->update([

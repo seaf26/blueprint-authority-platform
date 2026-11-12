@@ -71,7 +71,7 @@ final readonly class ContractProgrammeDecisionNoticeResolver implements ProjectN
 
         return [
             'code' => $revision->status === 'Approved' ? 'contract-programme-approved' : 'contract-programme-returned',
-            'targetPath' => '/dashboard/projects/'.rawurlencode($projectId).'/contracts/'.rawurlencode($revision->contract_id).'/programme',
+            'targetPath' => '/dashboard/projects/'.rawurlencode($projectId).'/contracts/'.rawurlencode($revision->contract_id).'/programme#programme-revision-'.rawurlencode($sourceId),
         ];
     }
 }

@@ -267,7 +267,7 @@ export function ProgrammeWorkspace({ contractId, locale, timeZone, initial }: Pr
       </CardContent></Card>
 
       <Card><CardHeader><CardTitle>{copy.revisions}</CardTitle><CardDescription>{workspace.revisions.length ? `${new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US").format(workspace.revisions.length)} ${copy.revisionCount}` : copy.empty}</CardDescription></CardHeader><CardContent className="space-y-3">
-        {workspace.revisions.map((revision) => <article key={revision.revision_id} className="rounded-lg border p-4">
+        {workspace.revisions.map((revision) => <article id={`programme-revision-${revision.revision_id}`} key={revision.revision_id} className="scroll-mt-6 rounded-lg border p-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-medium">{copy.version} <bdi dir="ltr">{revision.business_version}</bdi></h3><Badge variant="outline">{statusLabel(revision.status, copy)}</Badge></div>
           <p className="mt-2 text-sm text-muted-foreground">{copy.plannedDate}: <bdi dir="ltr">{revision.planned_completion_date}</bdi> · {copy.sourceFile}: <bdi dir="ltr">{revision.source_file_version_id?.slice(0, 8) ?? "—"}</bdi></p>
           {revision.source_file_version_id ? <ProgrammeSourcePreview contractId={contractId} programmeId={revision.programme_id} version={revision.business_version} fileVersionId={revision.source_file_version_id} locale={locale} /> : null}

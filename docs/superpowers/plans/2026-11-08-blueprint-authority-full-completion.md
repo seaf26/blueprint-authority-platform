@@ -2274,3 +2274,9 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Brief:** add a shared safe retry boundary to active Projects, Site, and Tender route groups. Owned files: shared client error component, three route-group `error.tsx` files, EN/AR nav copy, source regression, [spec 299](../../specs/299-dashboard-module-error-recovery/spec.md), and this plan.
 - **Implemented:** the fallback shows localized generic copy and a retry action; it ignores the passed error object, avoiding server-message/digest disclosure. Arabic direction follows the account locale. Existing nested Contract boundaries are unchanged.
 - **Verification:** deferred to the coordinated Web bulk pass and bilingual error-state walkthrough. No tests or static checks were run; W-01–W-05 remain open.
+
+## PL-16/W-05 Contract programme decision notification anchors — 2026-11-12
+
+- **Brief:** make approved/returned programme notices navigate to the exact reviewed revision. Base revision: `39dcf94` on `dev`. Owned files: Contract notification resolver and regression source, Web notification path allowlists and source regression, Contract programme page/workspace, spec 309, and this plan. Authority remains the exact persisted review decision, current recipient grant, and source revision.
+- **Implemented:** notice paths now include a fixed `#programme-revision-{uuid}` fragment; both Web validators require the exact project/Contract/revision path form, and each revision card publishes the matching anchor. No API contract, authorization rule, decision behavior, or external delivery changed.
+- **Verification:** `git diff --check` passed. Regression sources were extended but not executed; tests, lint, typecheck, build, and authenticated EN/AR browser review remain in the coordinated bulk pass. PL-16/W-05 remain open.
