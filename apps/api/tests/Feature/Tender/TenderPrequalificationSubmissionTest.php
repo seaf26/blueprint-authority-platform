@@ -483,6 +483,7 @@ final class TenderPrequalificationSubmissionTest extends TestCase
             'updated_at' => now(),
         ]);
         $owner = User::query()->findOrFail(CustomerAccountLoginIdentity::query()->where('customer_account_id', '67000000-0000-0000-0000-000000000001')->value('user_id'));
+        Company::query()->whereKey(self::OWNER_COMPANY_ID)->update(['company_types' => ['Owner']]);
         Passport::actingAs($owner);
 
         $evaluationPayload = [

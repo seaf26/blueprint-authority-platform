@@ -24,13 +24,15 @@ final readonly class CreateTenderCommitteeClarificationRequest
     public function execute(User $user, string $tenderId, string $bidId, string $commandId, array $input): array
     {
         $actor = $this->authority->customerAccountFor($user);
-        if ($actor === null || array_intersect(['Client', 'Consultant'], $actor->company->company_types) === [] || ! $input['confirm_dispatch']) {
+        if ($actor === null || (! OwnerTenderCompanyType::accepts($actor->company->company_types)
+            && ! in_array('Consultant', $actor->company->company_types, true)) || ! $input['confirm_dispatch']) {
             return ['status' => 'invalid'];
         }
         $outcome = DB::transaction(function () use ($user, $actor, $tenderId, $bidId, $commandId, $input): array {
             $currentActor = $this->authority->customerAccountFor($user);
             if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id
-                || array_intersect(['Client', 'Consultant'], $currentActor->company->company_types) === []) {
+                || (! OwnerTenderCompanyType::accepts($currentActor->company->company_types)
+                    && ! in_array('Consultant', $currentActor->company->company_types, true))) {
                 return ['status' => 'denied'];
             }
             $actor = $currentActor;

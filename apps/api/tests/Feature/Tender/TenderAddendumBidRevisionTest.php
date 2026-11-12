@@ -115,6 +115,7 @@ final class TenderAddendumBidRevisionTest extends TestCase
 
     public function test_owner_can_append_a_future_deadline_version_without_changing_the_original_cutoff(): void
     {
+        Company::query()->whereKey(self::OWNER)->update(['company_types' => ['Owner']]);
         Passport::actingAs($this->owner);
         $originalDeadline = now()->addDay()->startOfSecond();
         $this->postJson('/api/v1/tenders/'.self::TENDER.'/commands:extend-deadline', [
@@ -128,6 +129,17 @@ final class TenderAddendumBidRevisionTest extends TestCase
 
         $this->assertDatabaseCount('tender_bid_deadline_versions', 1);
         $this->assertDatabaseHas('tender_prequalification_configurations', ['tender_package_id' => self::TENDER, 'bid_deadline' => $originalDeadline]);
+    }
+
+    public function test_current_owner_company_type_can_read_the_addendum_workspace(): void
+    {
+        Company::query()->whereKey(self::OWNER)->update(['company_types' => ['Owner']]);
+        Passport::actingAs($this->owner);
+
+        $this->getJson('/api/v1/tenders/'.self::TENDER.'/addenda/workspace')
+            ->assertOk()
+            ->assertJsonPath('data.tender_id', self::TENDER)
+            ->assertJsonPath('data.project_id', self::PROJECT);
     }
 
     public function test_deadline_extension_denies_if_owner_login_identity_disappears_inside_transaction(): void
@@ -499,6 +511,7 @@ final class TenderAddendumBidRevisionTest extends TestCase
 
     public function test_publishing_a_criteria_addendum_persists_its_registered_bidder_snapshot_and_blocks_unacknowledged_revisions(): void
     {
+        Company::query()->whereKey(self::OWNER)->update(['company_types' => ['Owner']]);
         $ids = $this->seedSubmittedBid();
         CustomerAccount::query()->create([
             'id' => self::OTHER_ACCOUNT, 'company_id' => self::OTHER_CONTRACTOR,

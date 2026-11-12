@@ -42,7 +42,7 @@ abstract class TenderBidderClarificationTestCase extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Company::query()->create(['id' => self::OWNER, 'label' => 'Synthetic Owner', 'company_types' => ['Client'], 'status' => 'active', 'record_version' => 1]);
+        Company::query()->create(['id' => self::OWNER, 'label' => 'Synthetic Owner', 'company_types' => ['Owner'], 'status' => 'active', 'record_version' => 1]);
         Company::query()->create(['id' => self::BIDDER, 'label' => 'Synthetic Bidder', 'company_types' => ['Contractor'], 'status' => 'active', 'record_version' => 1]);
         $this->procurement = User::factory()->create(['email' => 'procurement@example.test']);
         $this->bidder = User::factory()->create(['email' => 'bidder@example.test']);

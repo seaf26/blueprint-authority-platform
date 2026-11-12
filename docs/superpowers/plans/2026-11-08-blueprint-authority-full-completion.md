@@ -1,5 +1,9 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — Current Owner type across Tender workflows
+
+Reconciled the `Owner`/legacy `Client` company-type handling across Tender status, prequalification evaluation, addendum publication/read, bid-deadline extension, and committee clarification requests. The shared Owner predicate preserves exact company binding and all existing scoped role/permission checks. Added synthetic regression sources and [spec 313](../../specs/313-tender-owner-company-type-compatibility/spec.md). Existing opening/evaluation list projections already accepted both types. Tests remain deferred to the coordinated bulk MySQL/contract/Web pass; the Tender task statuses remain open.
+
 ## Coding checkpoint — 2026-11-12 — One-command local module preview seed
 
 Added an explicit local-only orchestrator that calls Tender, Design, then Site preview seeders in dependency order. It has its own strict `APP_ENV=local`, loopback MySQL, and exact local database guard; module guards and conflict checks remain active. Added regression source, [spec 308](../../specs/308-local-dashboard-preview-seeder/spec.md), and API setup instructions. Ran `php artisan db:seed --class=LocalDashboardPreviewSeeder` successfully against the local preview database after configuring process-only values from the existing local development environment; no values were written to source. This reseeded synthetic module fixtures and kept Site activation locked and Tender financial data sealed. No test suite, browser walkthrough, lint, static analysis, or build was run; those remain in the coordinated bulk pass.

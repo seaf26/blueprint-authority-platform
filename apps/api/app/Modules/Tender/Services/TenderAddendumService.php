@@ -33,14 +33,14 @@ final readonly class TenderAddendumService
     {
         $input['supersedes_number'] = $input['supersedes_number'] ?? null;
         $actor = $this->authority->customerAccountFor($user);
-        if ($actor === null || ! in_array('Client', $actor->company->company_types, true)) {
+        if ($actor === null || ! OwnerTenderCompanyType::accepts($actor->company->company_types)) {
             return ['status' => 'denied'];
         }
 
         return DB::transaction(function () use ($user, $actor, $tenderId, $input): array {
             $currentActor = $this->authority->customerAccountFor($user);
             if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id
-                || ! in_array('Client', $currentActor->company->company_types, true)) {
+                || ! OwnerTenderCompanyType::accepts($currentActor->company->company_types)) {
                 return ['status' => 'denied'];
             }
             $actor = $currentActor;

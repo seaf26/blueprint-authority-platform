@@ -26,7 +26,7 @@ final readonly class ReadTenderAddendumWorkspace
     public function execute(User $user, string $tenderId): array
     {
         $actor = $this->authority->customerAccountFor($user);
-        if ($actor === null || ! in_array('Client', $actor->company->company_types, true)) {
+        if ($actor === null || ! OwnerTenderCompanyType::accepts($actor->company->company_types)) {
             return ['status' => 'denied'];
         }
         $package = $this->addenda->package($tenderId);

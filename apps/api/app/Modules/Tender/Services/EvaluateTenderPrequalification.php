@@ -30,7 +30,7 @@ final readonly class EvaluateTenderPrequalification
     public function execute(User $user, string $tenderId, string $commandId, array $input): array
     {
         $actor = $this->authority->customerAccountFor($user);
-        if ($actor === null || ! in_array('Client', $actor->company->company_types, true)) {
+        if ($actor === null || ! OwnerTenderCompanyType::accepts($actor->company->company_types)) {
             return ['status' => 'denied'];
         }
 
@@ -165,7 +165,7 @@ final readonly class EvaluateTenderPrequalification
     {
         $actor = $this->authority->customerAccountFor($user);
         if ($actor === null || $actor->id !== $accountId || $actor->company_id !== $companyId
-            || ! in_array('Client', $actor->company->company_types, true)) {
+            || ! OwnerTenderCompanyType::accepts($actor->company->company_types)) {
             return [];
         }
 
