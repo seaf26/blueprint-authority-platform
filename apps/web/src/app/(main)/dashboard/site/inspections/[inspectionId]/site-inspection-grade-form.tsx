@@ -55,6 +55,7 @@ export function SiteInspectionGradeForm({
   const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.gradeForm.leaveUnsavedConfirm);
   const commandId = useRef("");
   const uploadCommandIds = useRef<string[]>([]);
+  const photoInput = useRef<HTMLInputElement>(null);
   const [grade, setGrade] = useState<"A" | "B" | "C" | "D">("C");
   const [reason, setReason] = useState("");
   const [verifiedQuantity, setVerifiedQuantity] = useState("");
@@ -245,6 +246,7 @@ export function SiteInspectionGradeForm({
         <Label htmlFor="site-inspection-photos">{copy.gradeForm.photos}</Label>
         <Input
           id="site-inspection-photos"
+          ref={photoInput}
           accept="image/jpeg,image/png,image/webp"
           disabled={pending}
           multiple
@@ -257,6 +259,22 @@ export function SiteInspectionGradeForm({
             setFiles(nextFiles);
           }}
         />
+        {files.length > 0 ? (
+          <Button
+            disabled={pending}
+            onClick={() => {
+              commandId.current = "";
+              uploadCommandIds.current = [];
+              updateDraft({ files: [] });
+              setFiles([]);
+              if (photoInput.current) photoInput.current.value = "";
+            }}
+            type="button"
+            variant="outline"
+          >
+            {copy.gradeForm.clearPhotos}
+          </Button>
+        ) : null}
       </div>
       <Button disabled={pending} type="submit">
         {pending ? copy.gradeForm.recording : interpolate(copy.gradeForm.record, { grade })}

@@ -13,6 +13,7 @@ Prevent accidental loss of an unrecorded Site inspection grade, accepted quantit
 ## Acceptance
 
 1. Changing the grade, quantity, reason, or selected photos marks the form unsaved; returning all values to the initial Grade C/no-input/no-photo state clears its marker.
+   The selected-photo input has an accessible, localized action that removes the selection, clears the native input, and restores the no-photo baseline when the other inputs are at their initial values.
 2. Same-origin navigation, browser history, and before-unload are guarded while a changed assessment is unrecorded.
 3. A confirmed `committed` response clears the marker. Denied, stale, failed, or uncertain outcomes preserve it for review and retry.
 4. The form displays a localized unsaved status and uses a localized leave confirmation in English and Arabic.

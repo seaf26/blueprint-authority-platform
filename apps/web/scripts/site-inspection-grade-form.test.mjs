@@ -30,6 +30,16 @@ test("Site inspection grade form uses localized grade, quantity, evidence, valid
   assert.match(form, /updateDraft\(\{ verifiedQuantity: event\.target\.value \}\)/);
   assert.match(form, /updateDraft\(\{ reason: event\.target\.value \}\)/);
   assert.match(form, /updateDraft\(\{ files: nextFiles \}\)/);
+  assert.match(form, /ref=\{photoInput\}/);
+  assert.match(form, /copy\.gradeForm\.clearPhotos/);
+  assert.match(form, /updateDraft\(\{ files: \[\] \}\)/);
+  assert.match(form, /setFiles\(\[\]\)/);
+  assert.match(form, /photoInput\.current\.value = ""/);
+  assert.match(form, /type="button"[\s\S]*?copy\.gradeForm\.clearPhotos/);
+  assert.match(
+    form,
+    /if \(nextGrade === "C" && nextReason === "" && nextQuantity === "" && nextFiles\.length === 0\) \{\s*clearDirty\("site-inspection-grade"\);/,
+  );
   assert.match(form, /role="status">\s*\{copy\.gradeForm\.unsavedStatus\}/);
   assert.match(form, /clearDirty\("site-inspection-grade"\)/);
   assert.match(form, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
@@ -40,6 +50,8 @@ test("Site inspection grade form uses localized grade, quantity, evidence, valid
   assert.match(locale, /gradeForm:\s*\{/);
   assert.match(locale, /gradeLabel: "Grade"/);
   assert.match(locale, /gradeLabel: "التقدير"/);
+  assert.match(locale, /clearPhotos: "Remove selected photos"/);
+  assert.match(locale, /clearPhotos: "إزالة الصور المحددة"/);
   assert.match(locale, /Your Grade A–D assessment, quantity, reason, or selected photos have not been recorded\./);
   assert.match(locale, /لم يتم تسجيل تقييم الدرجة أ–د أو الكمية أو السبب أو الصور المحددة\./);
   assert.match(locale, /recorded: "Grade \{grade\} recorded\. Refreshing the current inspection\."/);
