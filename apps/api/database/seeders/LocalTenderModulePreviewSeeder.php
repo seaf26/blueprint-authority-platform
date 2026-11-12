@@ -17,6 +17,8 @@ final class LocalTenderModulePreviewSeeder extends Seeder
 {
     private const OWNER_COMPANY = '6df56d0f-d322-4fd6-88cb-2cad446ad643';
 
+    private const PLATFORM_COMPANY = 'e3000000-0000-4000-8000-000000000720';
+
     private const CONTRACTOR_COMPANY = '8e6bc48a-909d-4a04-b682-34b4e27979e5';
 
     private const QUALIFIED_CONTRACTOR_COMPANY = 'e3000000-0000-4000-8000-000000000700';
@@ -24,6 +26,10 @@ final class LocalTenderModulePreviewSeeder extends Seeder
     private const CONSULTANT_EVALUATOR_COMPANY = 'e3000000-0000-4000-8000-000000000711';
 
     private const OWNER_ACCOUNT = 'd3ff46d0-ec08-4728-973a-b863b3424d25';
+
+    private const PLATFORM_ACCOUNT = 'e3000000-0000-4000-8000-000000000721';
+
+    private const PLATFORM_GRANTOR_ACCOUNT = 'e3000000-0000-4000-8000-000000000723';
 
     private const CONTRACTOR_ACCOUNT = 'c3000000-0000-4000-8000-000000000003';
 
@@ -80,10 +86,13 @@ final class LocalTenderModulePreviewSeeder extends Seeder
 
         DB::transaction(function () use ($password, $ownerEmail, $clientId, $clientSecret): void {
             $this->ensureCompany(self::OWNER_COMPANY, 'Local Tender Preview Company', ['Client', 'Owner']);
+            $this->ensureCompany(self::PLATFORM_COMPANY, 'Synthetic Local Preview Platform', ['Platform']);
             $this->ensureCompany(self::CONTRACTOR_COMPANY, 'Synthetic Tender Preview Contractor', ['Contractor']);
             $this->ensureCompany(self::QUALIFIED_CONTRACTOR_COMPANY, 'Synthetic Qualified Tender Preview Contractor', ['Contractor']);
             $this->ensureCompany(self::CONSULTANT_EVALUATOR_COMPANY, 'Synthetic Tender Consultant Preview Company', ['Consultant']);
             $this->ensureProjectAndAccounts($password, $ownerEmail);
+            $this->ensurePlatformGrantorAccount();
+            $this->ensureAccount(self::PLATFORM_ACCOUNT, self::PLATFORM_COMPANY, 'Synthetic Platform Tender Operations', 'preview.platform-tender-operations@example.test', $password);
             $this->ensureAccount(self::CONTRACTOR_ACCOUNT, self::CONTRACTOR_COMPANY, 'Synthetic Site Manager (Synthetic Local Preview)', 'preview.contractor@example.test', $password);
             $this->ensureAccount(self::QUALIFIED_CONTRACTOR_ACCOUNT, self::QUALIFIED_CONTRACTOR_COMPANY, 'Synthetic Qualified Tender Bidder', 'preview.qualified-contractor@example.test', $password);
             $this->ensureAccount(self::CONSULTANT_EVALUATOR_ACCOUNT, self::CONSULTANT_EVALUATOR_COMPANY, 'Synthetic Tender Consultant Evaluator', 'preview.tender-consultant@example.test', $password);
@@ -99,6 +108,7 @@ final class LocalTenderModulePreviewSeeder extends Seeder
             $this->ensureGrant('e3000000-0000-4000-8000-000000000107', self::QUALIFIED_CONTRACTOR_ACCOUNT, self::QUALIFIED_CONTRACTOR_COMPANY, 'contractor-contracts-manager', ['tender.register', 'tender.prequalification.submit', 'tender.bid.draft.write'], []);
             $this->ensureGrant('e3000000-0000-4000-8000-000000000108', self::QUALIFIED_CONTRACTOR_ACCOUNT, self::QUALIFIED_CONTRACTOR_COMPANY, 'contractor-estimator', ['tender.documents.read', 'tender.status.read', 'tender.addendum.acknowledge', 'tender.bid.submit'], []);
             $this->ensureGrant('e3000000-0000-4000-8000-000000000110', self::CONSULTANT_EVALUATOR_ACCOUNT, self::CONSULTANT_EVALUATOR_COMPANY, 'design-project-director', ['tender.evaluation.score'], []);
+            $this->ensurePlatformTenderOperationsGrant();
             $this->ensureTender();
             $this->ensureEvaluationConfiguration();
             $this->ensureOpeningConfiguration();
@@ -260,6 +270,59 @@ final class LocalTenderModulePreviewSeeder extends Seeder
             return;
         }
         DB::table('scoped_access_grants')->insert($row);
+    }
+
+    private function ensurePlatformTenderOperationsGrant(): void
+    {
+        $id = 'e3000000-0000-4000-8000-000000000722';
+        $scope = ['phases' => ['Tender'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['ALL_RECORD_STATES']];
+        $existing = DB::table('scoped_access_grants')->where('id', $id)->first();
+        if ($existing !== null) {
+            if ($existing->customer_account_id !== self::PLATFORM_ACCOUNT || $existing->company_id !== self::PLATFORM_COMPANY
+                || $existing->role_id !== 'platform-tender-operations' || $existing->scope_kind !== 'company'
+                || $existing->scope_company_id !== self::PLATFORM_COMPANY || $existing->scope_project_id !== null
+                || $existing->scope_tender_id !== null || $existing->scope_contract_id !== null
+                || $existing->status !== 'active' || $existing->issuance_kind !== 'platform-protected-admin'
+                || $existing->grantor_customer_account_id !== self::PLATFORM_GRANTOR_ACCOUNT
+                || ! $this->sameJson($existing->permission_ids, ['tender.setup.manage'])
+                || ! $this->sameJson($existing->context, []) || ! $this->sameJson($existing->restrictions, $scope)) {
+                throw new RuntimeException('The deterministic Platform Tender preview grant conflicts with another record.');
+            }
+
+            return;
+        }
+
+        $now = now();
+        DB::table('scoped_access_grants')->insert([
+            'id' => $id, 'customer_account_id' => self::PLATFORM_ACCOUNT, 'company_id' => self::PLATFORM_COMPANY,
+            'role_id' => 'platform-tender-operations', 'permission_ids' => json_encode(['tender.setup.manage'], JSON_THROW_ON_ERROR),
+            'context' => json_encode([], JSON_THROW_ON_ERROR), 'restrictions' => json_encode($scope, JSON_THROW_ON_ERROR),
+            'scope_kind' => 'company', 'scope_company_id' => self::PLATFORM_COMPANY, 'scope_project_id' => null,
+            'scope_tender_id' => null, 'scope_contract_id' => null, 'effective_from' => $now->copy()->subMinute(),
+            'effective_until' => $now->copy()->addYears(2), 'grantor_customer_account_id' => self::PLATFORM_GRANTOR_ACCOUNT,
+            'issuance_kind' => 'platform-protected-admin', 'grant_version' => 1, 'record_version' => 1,
+            'status' => 'active', 'revoked_at' => null, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+    }
+
+    private function ensurePlatformGrantorAccount(): void
+    {
+        $existing = DB::table('customer_accounts')->where('id', self::PLATFORM_GRANTOR_ACCOUNT)->first();
+        if ($existing !== null) {
+            if ($existing->company_id !== self::PLATFORM_COMPANY
+                || $existing->label !== 'Synthetic Local Preview Platform Grantor'
+                || $existing->status !== 'active' || (int) $existing->record_version !== 1) {
+                throw new RuntimeException('The deterministic Platform Tender preview grantor conflicts with another account.');
+            }
+
+            return;
+        }
+
+        DB::table('customer_accounts')->insert([
+            'id' => self::PLATFORM_GRANTOR_ACCOUNT, 'company_id' => self::PLATFORM_COMPANY,
+            'label' => 'Synthetic Local Preview Platform Grantor', 'status' => 'active', 'record_version' => 1,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
     }
 
     private function ensureTender(): void

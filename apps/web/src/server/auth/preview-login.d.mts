@@ -6,6 +6,7 @@ export type PreviewLoginRole =
   | "design-owner-ceo"
   | "design-owner-document-controller"
   | "owner-finance"
+  | "platform-tender-operations"
   | "contractor"
   | "qualified-contractor"
   | "tender-consultant-evaluator"

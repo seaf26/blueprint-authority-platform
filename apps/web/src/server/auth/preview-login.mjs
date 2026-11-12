@@ -6,6 +6,7 @@ const PREVIEW_LOGIN_EMAILS = Object.freeze({
   "design-owner-ceo": "preview.design-owner-ceo@example.test",
   "design-owner-document-controller": "preview.design-owner-document-controller@example.test",
   "owner-finance": "preview.owner-finance@example.test",
+  "platform-tender-operations": "preview.platform-tender-operations@example.test",
   contractor: "preview.contractor@example.test",
   "qualified-contractor": "preview.qualified-contractor@example.test",
   "tender-consultant-evaluator": "preview.tender-consultant@example.test",

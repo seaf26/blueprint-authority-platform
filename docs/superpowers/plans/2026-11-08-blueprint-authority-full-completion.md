@@ -1,5 +1,9 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — Local Platform Tender Operations preview
+
+Added a deterministic local-only Platform company/account and distinct grantor account with the exact `platform-tender-operations` grant (`tender.setup.manage`) to the guarded Tender preview seeder. Added an EN/AR login shortcut that signs in through the existing local auth flow and opens `/dashboard/tenders/setup`, plus deferred regression coverage for role enumeration, destination, locale labels, and seeded authority. Detailed scope and safety boundaries are in [spec 305](../../specs/305-local-platform-tender-operator-preview/spec.md). No tests or seeders were run; keep this local-preview workflow unverified until the bulk pass and authenticated role walkthrough. `main` remains unchanged; push this coherent checkpoint to `dev` after source review.
+
 ## Coding checkpoint — 2026-11-12 — Tender navigation reflects active permissions
 
 **Task brief:** W-01/W-05; hide Tender links that do not match the current account's active role/action grants, and allow Owner-type accounts through the two read projections already guarded by Owner roles and exact Tender grants. Base revision: `2f1e521` on `dev`. Owned files: dashboard layout, shared sidebar/search navigation, Tender opening/prequalification list services and regression sources, spec 184, and this plan. Authority: `/api/v1/me/access-grants` plus destination service role/permission/scope checks. No permissions or public contracts changed. Checks are deferred to the coordinated bulk pass; next dependency is independent review and the bilingual role walkthrough.
