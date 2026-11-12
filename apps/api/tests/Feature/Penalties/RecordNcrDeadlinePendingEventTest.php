@@ -50,6 +50,27 @@ final class RecordNcrDeadlinePendingEventTest extends TestCase
         $detector->execute($candidate, $this->rule(['cap_value' => '3000.00']));
     }
 
+    public function test_a_new_ncr_business_version_gets_its_own_pending_event_identity(): void
+    {
+        $detector = app(RecordNcrDeadlinePendingEvent::class);
+        $candidate = $this->candidate();
+
+        $first = $detector->execute($candidate, $this->rule());
+        $revised = $detector->execute([
+            ...$candidate,
+            'ncr_ref' => [...$candidate['ncr_ref'], 'businessVersion' => 2],
+        ], $this->rule());
+
+        self::assertSame('pending', $first['status']);
+        self::assertSame('pending', $revised['status']);
+        self::assertNotSame($first['event_id'], $revised['event_id']);
+        self::assertDatabaseCount('penalty_ncr_deadline_pending_events', 2);
+        $this->assertDatabaseHas('penalty_ncr_deadline_pending_events', [
+            'id' => $revised['event_id'],
+            'ncr_business_version' => 2,
+        ]);
+    }
+
     /** @return array<string,mixed> */
     private function candidate(): array
     {

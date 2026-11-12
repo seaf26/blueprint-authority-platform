@@ -1,5 +1,9 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — P-04 NCR Pending-event version key
+
+Aligned the Pending-event unique index with the full service identity by adding `ncr_business_version`; the previous index could reject a new NCR revision as a duplicate. Added a deferred regression for separate event IDs across NCR versions and a guarded down migration that refuses to collapse distinct revisions. No tests or migrations were run. The event remains non-financial and unavailable without exact signed rule/cap inputs; source-registration and runtime-invocation gates remain open.
+
 ## Coding checkpoint — 2026-11-12 — Tender preview keeps opening and award gated
 
 The opening-readiness workflow now uses only the committee chair's exact Tender-scoped `tender.opening.attend` authority for setup, listing, and check-in; an opening permission is not required. The guarded local preview no longer grants `tender.bid.open` to the chair, and a rerun narrowly removes that permission from the matching deterministic grant while incrementing grant and record versions; other permission drift still fails closed. The existing Owner evaluation-approver permission is unchanged. Added regression sources for attendance-only readiness, designated-chair role validation, and safe preview-seed reruns. No tests or database seeding were run. T-05/T-06 remain open pending bulk verification and owner review.
