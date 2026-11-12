@@ -33,7 +33,7 @@ final class DownloadIpcPaymentEvidenceController extends Controller
                 fclose($delivery->stream);
             }
 
-return $this->error('EVIDENCE_UNAVAILABLE', 503);
+            return $this->error('EVIDENCE_UNAVAILABLE', 503);
         }
         $filename = trim(preg_replace('/[\x00-\x1F\x7F";]/u', '_', basename(str_replace('\\', '/', $delivery->filename))) ?? 'payment-evidence');
         $filename = $filename === '' ? 'payment-evidence' : mb_substr($filename, 0, 180);

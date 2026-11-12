@@ -119,6 +119,8 @@ function acceptedSiteHandoff(fixture, scenario, contract) {
 function validTransfer(fixture, transfer, target, previous) {
   const contract = fixture.foreign.contracts.find((item) => item.id === fixture.foreign.ipc.contractId);
   return transfer?.verified === true && Number.isFinite(transfer.amount) && transfer.amount > 0 &&
+    Number.isSafeInteger(transfer.amountMinor) && transfer.amountMinor === Math.round(transfer.amount * 100) &&
+    transfer.currency === fixture.foreign.ipc.currency &&
     sameVersion(transfer.ipcRef, target) && sourceEvidence(fixture, transfer.evidenceRef) &&
     sameVersion(transfer.evidenceRef.owningBusinessVersion, target) &&
     contract && sameProjectContract(transfer.evidenceRef.scope, { projectId: contract.projectId, contractId: contract.id }) &&
@@ -198,12 +200,28 @@ function deriveOutcome(fixture, scenario) {
       return sources?.qsDecision?.status === "QsCertified" && sameVersion(sources.qsDecision.ref, scenario.input.target) &&
         sources.qsDecision.actorId !== scenario.input.actorId && Boolean(sources.serverTime) ? "committed" : "denied";
     case "ipc.owner-approve":
-      return sources?.qsDecision?.status === "QsCertified" && sources?.reDecision?.status === "ReCertified" &&
+      {
+        const payableFields = [scenario.input.approvedPayableMinor, scenario.input.approvedPayableCurrency, scenario.input.approvedPayableEvidenceFileVersionId];
+        const hasPayable = payableFields.some((value) => value !== undefined);
+        const payableEvidence = fixture.evidence.find((item) => item.fileVersionId === scenario.input.approvedPayableEvidenceFileVersionId);
+        const payableEvidenceKind = fixture.evidenceKinds.find((item) => item.fileVersionId === scenario.input.approvedPayableEvidenceFileVersionId)?.kind;
+        const payableIsValid = !hasPayable || (
+          Number.isSafeInteger(scenario.input.approvedPayableMinor) &&
+          scenario.input.approvedPayableMinor === Math.round(ipc.approvedPayable * 100) &&
+          scenario.input.approvedPayableCurrency === ipc.currency &&
+          payableEvidence !== undefined && sameVersion(payableEvidence.owningBusinessVersion, scenario.input.target) &&
+          payableEvidenceKind === "ipc-approved-payable" &&
+          sameProjectContract(payableEvidence.scope, { projectId: operativeContract?.projectId, contractId: operativeContract?.id })
+        );
+        return payableIsValid && sources?.qsDecision?.status === "QsCertified" && sources?.reDecision?.status === "ReCertified" &&
         sameVersion(sources.qsDecision.ref, scenario.input.target) && sameVersion(sources.reDecision.ref, scenario.input.target) &&
         new Set([sources.qsDecision.actorId, sources.reDecision.actorId, scenario.input.actorId]).size === 3 ? "committed" : "denied";
+      }
     case "ipc.payment-record":
       return sources?.ownerDecision?.status === "OwnerApproved" && Boolean(sources.transfer) && sameVersion(sources.ownerDecision.ref, scenario.input.target) &&
         sources.ownerDecision.approvedPayable === ipc.approvedPayable && scenario.input.transferId === sources.transfer?.id &&
+        scenario.input.transferReference === sources.transfer.reference && scenario.input.amountMinor === sources.transfer.amountMinor &&
+        scenario.input.currency === ipc.currency && scenario.input.transferredAt === sources.transfer.transferredAt &&
         scenario.input.evidenceRefs.length === 1 && sameEvidence(scenario.input.evidenceRefs[0], sources.transfer.evidenceRef) &&
         validTransfer(fixture, sources.transfer, scenario.input.target, sources.priorTransfers ?? []) &&
         paymentTotal(fixture, scenario) <= sources.ownerDecision.approvedPayable ? "committed" : "denied";

@@ -85,7 +85,8 @@
       "concurrencyVersion": 4,
       "contractId": "22000000-0000-0000-0000-000000000001",
       "approvedPayable": 100,
-      "dueClockOrigin": "2026-10-23T10:00:00+03:00"
+      "dueClockOrigin": "2026-10-23T10:00:00+03:00",
+      "currency": "EGP"
     },
     "grants": [
       {
@@ -3178,7 +3179,7 @@
         "evidenceRefs": [],
         "approvedPayableMinor": 10000,
         "approvedPayableCurrency": "EGP",
-        "approvedPayableEvidenceFileVersionId": "24000000-0000-0000-0000-000000000007"
+        "approvedPayableEvidenceFileVersionId": "24000000-0000-0000-0000-000000000001"
       },
       "facts": {
         "sources": {
@@ -3544,7 +3545,11 @@
               "businessVersion": 2
             }
           }
-        ]
+        ],
+        "transferReference": "transfer.40",
+        "amountMinor": 4000,
+        "currency": "EGP",
+        "transferredAt": "2026-10-23T11:01:00+03:00"
       },
       "facts": {
         "sources": {
@@ -3584,7 +3589,9 @@
                 "recordId": "23000000-0000-0000-0000-000000000001",
                 "businessVersion": 2
               }
-            }
+            },
+            "amountMinor": 4000,
+            "currency": "EGP"
           },
           "priorTransfers": [],
           "penalties": [
@@ -3684,7 +3691,11 @@
               "businessVersion": 2
             }
           }
-        ]
+        ],
+        "transferReference": "transfer.held.40",
+        "amountMinor": 4000,
+        "currency": "EGP",
+        "transferredAt": "2026-10-23T11:01:00+03:00"
       },
       "facts": {
         "sources": {
@@ -3724,7 +3735,9 @@
                 "recordId": "23000000-0000-0000-0000-000000000001",
                 "businessVersion": 2
               }
-            }
+            },
+            "amountMinor": 4000,
+            "currency": "EGP"
           },
           "priorTransfers": [],
           "penalties": [
@@ -3822,7 +3835,11 @@
               "businessVersion": 2
             }
           }
-        ]
+        ],
+        "transferReference": "transfer.60",
+        "amountMinor": 6000,
+        "currency": "EGP",
+        "transferredAt": "2026-10-23T11:02:00+03:00"
       },
       "facts": {
         "sources": {
@@ -3862,7 +3879,9 @@
                 "recordId": "23000000-0000-0000-0000-000000000001",
                 "businessVersion": 2
               }
-            }
+            },
+            "amountMinor": 6000,
+            "currency": "EGP"
           },
           "priorTransfers": [
             {
@@ -3891,7 +3910,9 @@
                   "recordId": "23000000-0000-0000-0000-000000000001",
                   "businessVersion": 2
                 }
-              }
+              },
+              "amountMinor": 4000,
+              "currency": "EGP"
             }
           ],
           "penalties": [
@@ -3987,7 +4008,11 @@
               "businessVersion": 2
             }
           }
-        ]
+        ],
+        "transferReference": "transfer.40",
+        "amountMinor": 100,
+        "currency": "EGP",
+        "transferredAt": "2026-10-23T11:01:00+03:00"
       },
       "facts": {
         "sources": {
@@ -4027,7 +4052,9 @@
                 "recordId": "23000000-0000-0000-0000-000000000001",
                 "businessVersion": 2
               }
-            }
+            },
+            "amountMinor": 100,
+            "currency": "EGP"
           },
           "priorTransfers": []
         }
@@ -4082,7 +4109,11 @@
               "businessVersion": 2
             }
           }
-        ]
+        ],
+        "transferReference": "transfer.40",
+        "amountMinor": 100,
+        "currency": "EGP",
+        "transferredAt": "2026-10-23T11:01:00+03:00"
       },
       "facts": {
         "sources": {
@@ -4122,7 +4153,9 @@
                 "recordId": "23000000-0000-0000-0000-000000000001",
                 "businessVersion": 2
               }
-            }
+            },
+            "amountMinor": 100,
+            "currency": "EGP"
           },
           "priorTransfers": [
             {
@@ -4151,7 +4184,9 @@
                   "recordId": "23000000-0000-0000-0000-000000000001",
                   "businessVersion": 2
                 }
-              }
+              },
+              "amountMinor": 4000,
+              "currency": "EGP"
             }
           ]
         }
@@ -4205,7 +4240,11 @@
               "businessVersion": 2
             }
           }
-        ]
+        ],
+        "transferReference": "transfer.40",
+        "amountMinor": 100,
+        "currency": "EGP",
+        "transferredAt": "2026-10-23T11:01:00+03:00"
       },
       "facts": {
         "sources": {
@@ -4245,7 +4284,9 @@
                 "recordId": "23000000-0000-0000-0000-000000000001",
                 "businessVersion": 2
               }
-            }
+            },
+            "amountMinor": 100,
+            "currency": "EGP"
           },
           "priorTransfers": []
         }
@@ -4299,7 +4340,11 @@
               "businessVersion": 2
             }
           }
-        ]
+        ],
+        "transferReference": "transfer.40",
+        "amountMinor": 10100,
+        "currency": "EGP",
+        "transferredAt": "2026-10-23T11:01:00+03:00"
       },
       "facts": {
         "sources": {
@@ -4339,7 +4384,9 @@
                 "recordId": "23000000-0000-0000-0000-000000000001",
                 "businessVersion": 2
               }
-            }
+            },
+            "amountMinor": 10100,
+            "currency": "EGP"
           },
           "priorTransfers": []
         }
@@ -5501,7 +5548,11 @@
               "businessVersion": 2
             }
           }
-        ]
+        ],
+        "transferReference": "transfer.40",
+        "amountMinor": 0,
+        "currency": "EGP",
+        "transferredAt": "2026-10-23T11:01:00+03:00"
       },
       "facts": {
         "sources": {
@@ -5541,7 +5592,9 @@
                 "recordId": "23000000-0000-0000-0000-000000000001",
                 "businessVersion": 2
               }
-            }
+            },
+            "amountMinor": 0,
+            "currency": "EGP"
           },
           "priorTransfers": [],
           "penalties": [
@@ -7061,5 +7114,11 @@
     "Bank verification method, duplicate-reference scope and adjustment authority",
     "Egyptian signature and penalty legal-effect validation",
     "Post-RE return clock, reservation-release/correction races and final as-of policy"
+  ],
+  "evidenceKinds": [
+    {
+      "fileVersionId": "24000000-0000-0000-0000-000000000001",
+      "kind": "ipc-approved-payable"
+    }
   ]
 }

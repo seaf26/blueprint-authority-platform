@@ -18,9 +18,9 @@ test("meeting minutes isolate exact identifiers and preserve authored text direc
   assert.match(source, /<Textarea\s+dir="ltr"\s+value=\{attendees\}/);
   assert.match(source, /<Textarea\s+dir="ltr"\s+value=\{issuedFiles\}/);
   assert.match(source, /<Textarea\s+dir="ltr"\s+value=\{requiredSignatures\}/);
-  assert.match(source, /<Textarea dir="auto" value=\{agenda\}/);
-  assert.match(source, /<Textarea dir="auto" value=\{decisions\}/);
-  assert.match(source, /<Textarea dir="auto" value=\{actions\}/);
+  assert.match(source, /<Textarea\s+dir="auto"\s+value=\{agenda\}/);
+  assert.match(source, /<Textarea\s+dir="auto"\s+value=\{decisions\}/);
+  assert.match(source, /<Textarea\s+dir="auto"\s+value=\{actions\}/);
 
   assert.match(source, /\/site-meeting-minutes/);
   for (const requestField of [

@@ -56,7 +56,7 @@ test("programme source preview requests the exact contract, programme, version, 
   assert.match(workspaceSource, /correctionCandidates\.map\(\(report\)/);
   assert.match(workspaceSource, /\{correctionId \? <div/);
   assert.match(workspaceSource, /correctionCandidates\.length > 0 && !correctionId/);
-  assert.match(workspaceSource, /if \(kind === "weekly"\) \{\s*clearDirty\("programme:weekly"\);\s*setWeekEnding\(""\);\s*setCorrectionId\(""\);\s*setCorrectionReason\(""\);\s*\}/);
+  assert.match(workspaceSource, /if \(kind === "weekly"\) \{\s*clearDirty\("programme:weekly"\);\s*setWeekEnding\(""\);\s*setCorrectionId\(""\);\s*setCorrectionReason\(""\);\s*setActualDrafts\(actualDraftsFor\(workspace\)\);\s*\}/);
   assert.match(workspaceSource, /const actuals = selected\.map\(\(actual\) => \(\{[\s\S]*percent_complete: Number\(actual\.percent_complete\)/);
   assert.doesNotMatch(workspaceSource, /actualJson|weekly-actuals/);
   assert.match(copySource, /includeActivity: "Include this activity in the report"/);

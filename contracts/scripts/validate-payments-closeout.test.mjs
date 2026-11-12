@@ -77,6 +77,22 @@ if (!existsSync(validatorUrl)) {
     }
   });
 
+  test("Owner payable and payment commands match their exact currency, amount, reference, evidence and server timestamp", () => {
+    for (const [scenarioId, change] of [
+      ["PC-OWNER-INSTRUCTION-COMMITTED", (data) => { data.scenarios.find((item) => item.id === "PC-OWNER-INSTRUCTION-COMMITTED").input.approvedPayableCurrency = "USD"; }],
+      ["PC-OWNER-INSTRUCTION-COMMITTED", (data) => { data.scenarios.find((item) => item.id === "PC-OWNER-INSTRUCTION-COMMITTED").input.approvedPayableMinor += 1; }],
+      ["PC-OWNER-INSTRUCTION-COMMITTED", (data) => { data.scenarios.find((item) => item.id === "PC-OWNER-INSTRUCTION-COMMITTED").input.approvedPayableEvidenceFileVersionId = "24000000-0000-0000-0000-000000000099"; }],
+      ["PC-PAYMENT-PARTIAL-COMMITTED", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-PARTIAL-COMMITTED").input.amountMinor += 1; }],
+      ["PC-PAYMENT-PARTIAL-COMMITTED", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-PARTIAL-COMMITTED").input.currency = "USD"; }],
+      ["PC-PAYMENT-PARTIAL-COMMITTED", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-PARTIAL-COMMITTED").input.transferReference = "transfer.other"; }],
+      ["PC-PAYMENT-PARTIAL-COMMITTED", (data) => { data.scenarios.find((item) => item.id === "PC-PAYMENT-PARTIAL-COMMITTED").input.transferredAt = "2026-10-23T11:02:00+03:00"; }],
+    ]) {
+      const data = fixture();
+      change(data);
+      assert.ok(validatePaymentsCloseoutContracts({ overrideFixture: data }).some((error) => error.includes(scenarioId) && error.includes("derived outcome")), scenarioId);
+    }
+  });
+
   test("the first RE certification keeps the clock origin across an identical retry", () => {
     const data = fixture();
     const retry = data.scenarios.find((item) => item.id === "PC-RE-IDENTICAL-RETRY-HISTORICAL");
@@ -455,7 +471,8 @@ if (!existsSync(validatorUrl)) {
       const allPaths = Object.keys(document.paths);
       assert.equal(allPaths.filter((path) => path.includes("/commands/")).length, cases.length);
       for (const [scenarioId, action, suffix, envelope, example] of cases) {
-        const input = fixture().scenarios.find((item) => item.id === scenarioId).input;
+        const scenario = fixture().scenarios.find((item) => item.id === scenarioId);
+        const input = scenario.input;
         const path = allPaths.find((item) => item.endsWith(`/commands/${suffix}`));
         assert.ok(path, `${action} route`);
         const operation = document.paths[path].post;
@@ -480,6 +497,12 @@ if (!existsSync(validatorUrl)) {
         if (input.reductionReason !== undefined) command.reductionReason = input.reductionReason;
         if (input.transferId) command.verifiedTransferId = input.transferId;
         if (input.paymentEventId) command.verifiedPaymentEventId = input.paymentEventId;
+        if (action === "ipc.payment-record") {
+          command.transferReference = input.transferReference;
+          command.amountMinor = input.amountMinor;
+          command.currency = input.currency;
+          command.transferredAt = input.transferredAt;
+        }
         if (action === "ipc.owner-approve") {
           command.approvedPayableMinor = input.approvedPayableMinor;
           command.approvedPayableCurrency = input.approvedPayableCurrency;
