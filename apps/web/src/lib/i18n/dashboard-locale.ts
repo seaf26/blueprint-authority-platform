@@ -2209,6 +2209,8 @@ export const dashboardMessages = {
       resubmissionSucceeded: "Correction resubmitted. Refreshing the current inspection.",
       resubmissionUnconfirmed: "The result is not confirmed. Keep this page open and retry with the same command.",
       gradeForm: {
+        unsavedStatus: "Your Grade A–D assessment, quantity, reason, or selected photos have not been recorded.",
+        leaveUnsavedConfirm: "Leave this page and discard the unrecorded Grade A–D assessment and selected photos?",
         gradeLabel: "Grade",
         options: {
           A: "Grade A — accepted",
@@ -6001,6 +6003,8 @@ export const dashboardMessages = {
       resubmissionSucceeded: "تمت إعادة تقديم التصحيح. جارٍ تحديث الفحص الحالي.",
       resubmissionUnconfirmed: "لم يتم تأكيد النتيجة. أبقِ هذه الصفحة مفتوحة وحاول مجددًا باستخدام الأمر نفسه.",
       gradeForm: {
+        unsavedStatus: "لم يتم تسجيل تقييم الدرجة أ–د أو الكمية أو السبب أو الصور المحددة.",
+        leaveUnsavedConfirm: "هل تريد مغادرة الصفحة والتخلص من تقييم الدرجة أ–د والصور المحددة غير المسجلة؟",
         gradeLabel: "التقدير",
         options: {
           A: "التقدير أ — مقبول",

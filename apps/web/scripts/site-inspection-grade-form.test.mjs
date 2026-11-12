@@ -25,6 +25,13 @@ test("Site inspection grade form uses localized grade, quantity, evidence, valid
   assert.match(form, /copy\.gradeForm\.invalidSubmission/);
   assert.match(form, /copy\.gradeForm\.uploadDenied/);
   assert.match(form, /copy\.gradeForm\.recorded/);
+  assert.match(form, /useUnsavedDashboardNavigation\(copy\.gradeForm\.leaveUnsavedConfirm\)/);
+  assert.match(form, /updateDraft\(\{ grade: nextGrade \}\)/);
+  assert.match(form, /updateDraft\(\{ verifiedQuantity: event\.target\.value \}\)/);
+  assert.match(form, /updateDraft\(\{ reason: event\.target\.value \}\)/);
+  assert.match(form, /updateDraft\(\{ files: nextFiles \}\)/);
+  assert.match(form, /role="status">\s*\{copy\.gradeForm\.unsavedStatus\}/);
+  assert.match(form, /clearDirty\("site-inspection-grade"\)/);
   assert.match(form, /dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(form, /lang=\{locale\}/);
   assert.match(page, /copy=\{copy\}/);
@@ -33,6 +40,12 @@ test("Site inspection grade form uses localized grade, quantity, evidence, valid
   assert.match(locale, /gradeForm:\s*\{/);
   assert.match(locale, /gradeLabel: "Grade"/);
   assert.match(locale, /gradeLabel: "التقدير"/);
+  assert.match(locale, /Your Grade A–D assessment, quantity, reason, or selected photos have not been recorded\./);
+  assert.match(locale, /لم يتم تسجيل تقييم الدرجة أ–د أو الكمية أو السبب أو الصور المحددة\./);
   assert.match(locale, /recorded: "Grade \{grade\} recorded\. Refreshing the current inspection\."/);
   assert.match(locale, /recorded: "تم تسجيل التقدير \{grade\}\. جارٍ تحديث الفحص الحالي\."/);
+
+  const commit = form.indexOf('status !== "committed"');
+  const clear = form.indexOf('clearDirty("site-inspection-grade")', commit);
+  assert.ok(commit >= 0 && clear > commit);
 });

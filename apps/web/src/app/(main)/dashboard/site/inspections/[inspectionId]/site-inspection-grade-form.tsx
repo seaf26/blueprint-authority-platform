@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { type DashboardLocale, type dashboardMessages, interpolate } from "@/lib/i18n/dashboard-locale";
+import { useUnsavedDashboardNavigation } from "@/lib/hooks/use-unsaved-dashboard-navigation";
 
 type Props = {
   contractId: string;
@@ -51,6 +52,7 @@ export function SiteInspectionGradeForm({
   quantityLimit,
 }: Props) {
   const router = useRouter();
+  const { hasUnsavedChanges, markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.gradeForm.leaveUnsavedConfirm);
   const commandId = useRef("");
   const uploadCommandIds = useRef<string[]>([]);
   const [grade, setGrade] = useState<"A" | "B" | "C" | "D">("C");
@@ -60,6 +62,23 @@ export function SiteInspectionGradeForm({
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const hasRemainingQuantity = quantityLimit !== null && /[1-9]/.test(quantityLimit.remainingQuantity);
+
+  function updateDraft(next: {
+    grade?: "A" | "B" | "C" | "D";
+    reason?: string;
+    verifiedQuantity?: string;
+    files?: File[];
+  }) {
+    const nextGrade = next.grade ?? grade;
+    const nextReason = next.reason ?? reason;
+    const nextQuantity = next.verifiedQuantity ?? verifiedQuantity;
+    const nextFiles = next.files ?? files;
+    if (nextGrade === "C" && nextReason === "" && nextQuantity === "" && nextFiles.length === 0) {
+      clearDirty("site-inspection-grade");
+    } else {
+      markDirty("site-inspection-grade");
+    }
+  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -137,6 +156,7 @@ export function SiteInspectionGradeForm({
       }
       commandId.current = "";
       uploadCommandIds.current = [];
+      clearDirty("site-inspection-grade");
       setMessage(interpolate(copy.gradeForm.recorded, { grade }));
       router.refresh();
     } catch {
@@ -148,6 +168,11 @@ export function SiteInspectionGradeForm({
 
   return (
     <form className="grid gap-3" dir={locale === "ar" ? "rtl" : "ltr"} lang={locale} onSubmit={submit}>
+      {hasUnsavedChanges ? (
+        <p className="text-muted-foreground text-sm" role="status">
+          {copy.gradeForm.unsavedStatus}
+        </p>
+      ) : null}
       <div className="grid gap-2">
         <Label htmlFor="site-grade">{copy.gradeForm.gradeLabel}</Label>
         <Select
@@ -155,7 +180,9 @@ export function SiteInspectionGradeForm({
           value={grade}
           onValueChange={(value) => {
             commandId.current = "";
-            setGrade(["A", "B", "C", "D"].includes(value) ? (value as "A" | "B" | "C" | "D") : "C");
+            const nextGrade = ["A", "B", "C", "D"].includes(value) ? (value as "A" | "B" | "C" | "D") : "C";
+            updateDraft({ grade: nextGrade });
+            setGrade(nextGrade);
           }}
         >
           <SelectTrigger id="site-grade" className="w-full">
@@ -179,6 +206,7 @@ export function SiteInspectionGradeForm({
             value={verifiedQuantity}
             onChange={(event) => {
               commandId.current = "";
+              updateDraft({ verifiedQuantity: event.target.value });
               setVerifiedQuantity(event.target.value);
             }}
           />
@@ -207,6 +235,7 @@ export function SiteInspectionGradeForm({
             value={reason}
             onChange={(event) => {
               commandId.current = "";
+              updateDraft({ reason: event.target.value });
               setReason(event.target.value);
             }}
           />
@@ -223,7 +252,9 @@ export function SiteInspectionGradeForm({
           onChange={(event) => {
             commandId.current = "";
             uploadCommandIds.current = [];
-            setFiles(Array.from(event.currentTarget.files ?? []));
+            const nextFiles = Array.from(event.currentTarget.files ?? []);
+            updateDraft({ files: nextFiles });
+            setFiles(nextFiles);
           }}
         />
       </div>
