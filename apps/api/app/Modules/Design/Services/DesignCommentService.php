@@ -323,7 +323,7 @@ final readonly class DesignCommentService
         return $this->fileVersions->findByFileVersionId($revision['file_version_id'], $lookup) !== null;
     }
 
-    /** @param array{command_id:string,expected_record_version:int,text:string,correcting_revision_id:?string} $input
+    /** @param array{command_id:string,expected_record_version:int,text:string,correcting_revision_id:string} $input
      * @return array{status:string,comment:array<string,mixed>|null}
      */
     public function respond(User $user, string $projectId, string $commentId, array $input): array
@@ -348,8 +348,7 @@ final readonly class DesignCommentService
         if ($text === '') {
             return ['status' => 'invalid', 'comment' => null];
         }
-        if ($input['correcting_revision_id'] !== null
-            && $this->correctionForComment($projectId, $comment, $input['correcting_revision_id'], $actor->id, $actor->company_id) === null) {
+        if ($this->correctionForComment($projectId, $comment, $input['correcting_revision_id'], $actor->id, $actor->company_id) === null) {
             return ['status' => 'correction-ineligible', 'comment' => null];
         }
 
@@ -378,8 +377,7 @@ final readonly class DesignCommentService
                         ) || ! $this->commentRevisionMatches($projectId, $current)) {
                             return ['status' => 'denied', 'comment' => null];
                         }
-                        if ($input['correcting_revision_id'] !== null
-                            && $this->correctionForComment(
+                        if ($this->correctionForComment(
                                 $projectId, $current, $input['correcting_revision_id'], $actor->id, $actor->company_id,
                             ) === null) {
                             return ['status' => 'correction-ineligible', 'comment' => null];
@@ -404,8 +402,7 @@ final readonly class DesignCommentService
                         if ((int) $current['record_version'] !== $input['expected_record_version']) {
                             return ['status' => 'stale', 'comment' => null];
                         }
-                        if ($input['correcting_revision_id'] !== null
-                            && $this->correctionForComment($projectId, $comment, $input['correcting_revision_id'], $actor->id, $actor->company_id) === null) {
+                        if ($this->correctionForComment($projectId, $comment, $input['correcting_revision_id'], $actor->id, $actor->company_id) === null) {
                             return ['status' => 'correction-ineligible', 'comment' => null];
                         }
 

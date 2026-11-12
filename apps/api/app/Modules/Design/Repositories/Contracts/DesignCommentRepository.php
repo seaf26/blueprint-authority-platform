@@ -38,7 +38,7 @@ interface DesignCommentRepository
     public function listCandidatesForProject(string $projectId, array $disciplines, string $accountId, ?string $afterId, int $limit): array;
 
     /** @return array<string,mixed> */
-    public function appendResponse(string $commentId, string $actorAccountId, string $text, ?string $correctingRevisionId): array;
+    public function appendResponse(string $commentId, string $actorAccountId, string $text, string $correctingRevisionId): array;
 
     public function transitionState(string $commentId, int $expectedRecordVersion, string $state): bool;
 

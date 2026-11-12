@@ -2802,6 +2802,21 @@ final class DesignTransmittalTest extends TestCase
         $commentOutboxCount = DB::table('outbox_messages')
             ->where('aggregate_type', 'design.comment')->where('aggregate_id', $commentId)->count();
         Passport::actingAs($engineer);
+        $missingCorrection = [
+            'commandId' => 'a5000000-0000-0000-0000-000000000067',
+            'commandType' => 'design.comment.respond',
+            'expectedConcurrencyVersion' => 1,
+            'text' => 'A response without a correction link must not be recorded.',
+        ];
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/respond', $missingCorrection)
+            ->assertUnprocessable();
+        $nullCorrection = $missingCorrection;
+        $nullCorrection['commandId'] = 'a5000000-0000-0000-0000-000000000068';
+        $nullCorrection['correctingRevisionId'] = null;
+        $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/respond', $nullCorrection)
+            ->assertUnprocessable();
+        $this->assertDatabaseCount('design_comment_responses', 0);
+        $this->assertDatabaseHas('design_comments', ['id' => $commentId, 'state' => 'open', 'record_version' => 1]);
         $this->postJson('/api/v1/projects/'.self::PROJECT_ID.'/design/comments/'.$commentId.'/commands/respond', [
             'commandId' => 'a5000000-0000-0000-0000-000000000066',
             'commandType' => 'design.comment.respond',

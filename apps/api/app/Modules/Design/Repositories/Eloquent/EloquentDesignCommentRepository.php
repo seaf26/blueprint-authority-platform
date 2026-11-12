@@ -195,7 +195,7 @@ final readonly class EloquentDesignCommentRepository implements DesignCommentRep
         return $query->map(static fn (stdClass $row): array => (array) $row)->all();
     }
 
-    public function appendResponse(string $commentId, string $actorAccountId, string $text, ?string $correctingRevisionId): array
+    public function appendResponse(string $commentId, string $actorAccountId, string $text, string $correctingRevisionId): array
     {
         $cycle = ((int) DB::table('design_comment_responses')->where('comment_id', $commentId)->max('cycle_number')) + 1;
         $now = now();

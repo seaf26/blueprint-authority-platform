@@ -18,7 +18,7 @@ final class RespondToDesignCommentController extends Controller
             'commandType' => ['required', 'in:design.comment.respond'],
             'expectedConcurrencyVersion' => ['required', 'integer', 'min:1'],
             'text' => ['required', 'string', 'min:1', 'max:10000'],
-            'correctingRevisionId' => ['nullable', 'uuid'],
+            'correctingRevisionId' => ['required', 'uuid'],
         ]);
         $user = $request->user();
         if (! $user instanceof User) {

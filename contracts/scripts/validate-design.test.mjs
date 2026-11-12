@@ -7,6 +7,19 @@ import { deriveApprovedRevisionHandoff, deriveDesignOutcome, deriveIssueNumber, 
 function fixture() { return JSON.parse(readFileSync(new URL("../fixtures/design.fixture.json", import.meta.url), "utf8")); }
 function caseById(f, id) { return f.transitions.find((item) => item.id === id); }
 
+test("new Design comment responses require exact correction while response identity and historic compatibility stay explicit", () => {
+  const openapi = readFileSync(new URL("../openapi/phases/design.yaml", import.meta.url), "utf8");
+  const operationStart = openapi.indexOf("  /api/v1/projects/{projectId}/design/comments/{commentId}/commands/respond:");
+  assert.notEqual(operationStart, -1);
+  const operationEnd = openapi.indexOf("\n  /api/v1/", operationStart + 1);
+  const operation = openapi.slice(operationStart, operationEnd === -1 ? undefined : operationEnd);
+  assert.match(operation, /required: \[commandId, commandType, expectedConcurrencyVersion, text, correctingRevisionId\]/);
+  assert.match(operation, /correctingRevisionId: \{ type: string, format: uuid \}/);
+  const responseSchema = openapi.slice(openapi.indexOf("    DesignCommentEnvelope:"));
+  assert.match(responseSchema, /required: \[cycleNumber, authorCustomerAccountId, text, correctingRevisionId, recordedAt\]/);
+  assert.match(responseSchema, /correctingRevisionId: \{ type: \[string, 'null'\], format: uuid, description: Null is retained only for historical responses recorded before correction linkage was required\. \}/);
+});
+
 test("accepted Design contract fixture validates", () => assert.deepEqual(validateDesign(), []));
 test("Design comment inbox contract accepts scoped synthetic rows and rejects storage metadata", () => {
   const inbox = JSON.parse(readFileSync(new URL("../fixtures/design-comment-inbox.fixture.json", import.meta.url), "utf8"));

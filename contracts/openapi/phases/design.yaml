@@ -1120,8 +1120,8 @@ paths:
   /api/v1/projects/{projectId}/design/comments/{commentId}/commands/respond:
     post:
       operationId: respondToDesignComment
-      summary: Append an assigned Consultant Engineer response and optional exact correcting revision.
-      description: Each response is retained as a separate cycle. A correcting revision must belong to this project, drawing and discipline and its private FileVersion is validated server-side.
+      summary: Append an assigned Consultant Engineer response linked to an exact correcting revision.
+      description: Each response is retained as a separate cycle and requires an exact correcting revision belonging to this project, drawing and discipline; its private FileVersion is validated server-side. The API supplies the response author and recorded time. Historic responses may lack a correction link.
       security:
       - BearerAuth: []
       parameters:
@@ -1133,13 +1133,13 @@ paths:
           application/json:
             schema:
               type: object
-              required: [commandId, commandType, expectedConcurrencyVersion, text]
+              required: [commandId, commandType, expectedConcurrencyVersion, text, correctingRevisionId]
               properties:
                 commandId: { type: string, format: uuid }
                 commandType: { const: design.comment.respond }
                 expectedConcurrencyVersion: { type: integer, minimum: 1 }
                 text: { type: string, minLength: 1, maxLength: 10000, pattern: '\\S' }
-                correctingRevisionId: { type: [string, 'null'], format: uuid }
+                correctingRevisionId: { type: string, format: uuid }
               additionalProperties: false
       responses:
         '200':
@@ -2249,7 +2249,7 @@ components:
                       cycleNumber: { type: integer, minimum: 1 }
                       authorCustomerAccountId: { type: string, format: uuid }
                       text: { type: string, minLength: 1 }
-                      correctingRevisionId: { type: [string, 'null'], format: uuid }
+                      correctingRevisionId: { type: [string, 'null'], format: uuid, description: Null is retained only for historical responses recorded before correction linkage was required. }
                       recordedAt: { type: string, format: date-time }
                     additionalProperties: false
                 history:
