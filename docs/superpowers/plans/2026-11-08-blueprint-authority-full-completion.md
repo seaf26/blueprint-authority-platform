@@ -1,5 +1,11 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Delivery target — shared `dev` testing branch
+
+Use the GitHub `dev` branch as the continuously updated integration and owner-testing branch. The active checkout should track `github/dev`; land each coherent, reviewed implementation change there and push it so Seaf can test accumulated changes without waiting for the project-wide bulk verification. When work is developed on another feature branch, merge that work into `dev` after its focused source review, then push `dev`. Keep `main` as the protected baseline: do not merge `dev` into `main`, or push changes to `main`, as part of this development/testing loop. Keep `tmp/` and unrelated pre-existing worktree changes out of commits. Do not claim a workflow is accepted merely because it has been pushed; retain task status and verification gates until the agreed bulk pass and owner review.
+
+The current local `dev` checkout tracks `github/dev`. At the time this delivery rule was recorded, both local and remote `dev` were at `7c410b49606d8dfddfc7cc46452e2ba4d1e8e876`; `github/main` remained at `5470a1ddabdfa7f816a6e1d375bc1f9bcc1df6c3`.
+
 ## Coding checkpoint — 2026-11-12 — Project notification live stream
 
 Added a bounded SSE route for the existing project notification projection,
