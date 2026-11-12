@@ -3925,6 +3925,40 @@ test("project notification projection accepts only fixed Design codes and safe s
       },
     }),
   }, projectId), { status: "unavailable" });
+  const contractId = "00000000-0000-0000-0000-000000000007";
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: {
+        projectId,
+        items: [{ id: notificationId, code: "contract-programme-approved", targetPath: `/dashboard/projects/${projectId}/contracts/${contractId}/programme`, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+      },
+    }),
+  }, projectId), {
+    status: "ready",
+    items: [{ id: notificationId, code: "contract-programme-approved", targetPath: `/dashboard/projects/${projectId}/contracts/${contractId}/programme`, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+  });
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: {
+        projectId,
+        items: [{ id: notificationId, code: "contract-programme-returned", targetPath: `/dashboard/projects/${projectId}/contracts/${contractId}/programme`, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+      },
+    }),
+  }, projectId), {
+    status: "ready",
+    items: [{ id: notificationId, code: "contract-programme-returned", targetPath: `/dashboard/projects/${projectId}/contracts/${contractId}/programme`, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+  });
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: {
+        projectId,
+        items: [{ id: notificationId, code: "contract-programme-returned", targetPath: `/dashboard/projects/${projectId}/contracts/${contractId}/programme?redirect=https://example.invalid`, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+      },
+    }),
+  }, projectId), { status: "unavailable" });
 });
 
 test("project notification read commands validate identifiers and response envelopes", async () => {

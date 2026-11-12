@@ -9,6 +9,7 @@ use App\Modules\IdentityAccess\DTOs\ScopedAccessRequest;
 use App\Modules\IdentityAccess\Policies\ScopedAccessPolicy;
 use App\Modules\IdentityAccess\Scopes\ScopedGrantScope;
 use App\Modules\IdentityAccess\Services\CurrentCustomerAuthority;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -16,7 +17,11 @@ use Illuminate\Support\Str;
 /** Contract-owned programme revisions and weekly actuals. No commercial totals are derived here. */
 final readonly class ContractProgrammeWorkflow
 {
-    public function __construct(private CurrentCustomerAuthority $authority, private ScopedAccessPolicy $access) {}
+    public function __construct(
+        private CurrentCustomerAuthority $authority,
+        private ScopedAccessPolicy $access,
+        private ProjectNotifications $projectNotifications,
+    ) {}
 
     /** @return array<string,mixed> */
     public function read(User $user, string $contractId): array
@@ -527,6 +532,16 @@ final readonly class ContractProgrammeWorkflow
                 DB::table('contracts')->where('id', $contractId)->update(['record_version' => (int) $contract->record_version + 1, 'updated_at' => $now]);
             }
             $this->record($contract, $actor->id, $commandId, $action === 'submit' ? 'programme.submitted' : 'programme.'.$newStatus, $fingerprint, $result, ['programmeId' => $programmeId, 'businessVersion' => (int) $revision->business_version, 'roleReference' => $roles[0], 'reason' => $reason, 'residentEngineerOverride' => $override]);
+            if ($action === 'review') {
+                $this->projectNotifications->recordIfCurrent(
+                    $event,
+                    $contract->project_id,
+                    $revision->created_by_customer_account_id,
+                    ContractProgrammeDecisionNoticeResolver::SOURCE_TYPE,
+                    $revision->id,
+                    (int) $revision->business_version,
+                );
+            }
 
             return ['status' => 'created', 'data' => $result];
         }, 3);

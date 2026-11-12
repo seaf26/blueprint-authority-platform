@@ -71,7 +71,7 @@ export default async function Page({ params }: PageProps) {
         locale={locale}
         timeZone={timeZone}
         status={notifications.status === "ready" ? "ready" : notifications.status === "inaccessible" ? "inaccessible" : "unavailable"}
-        initialItems={notifications.status === "ready" ? notifications.items : []}
+        initialItems={notifications.status === "ready" ? notifications.items.filter((item) => item.code !== "contract-programme-approved" && item.code !== "contract-programme-returned") : []}
         copy={copy}
       />
 

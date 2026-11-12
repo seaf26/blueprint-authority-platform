@@ -6,11 +6,12 @@ import type { Metadata } from "next";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { dashboardMessages, resolveDashboardLocale } from "@/lib/i18n/dashboard-locale";
-import { contractProgrammeWorkspace, permittedProjectDetails, projectContracts, SESSION_COOKIE } from "@/server/auth/bff";
+import { contractProgrammeWorkspace, permittedProjectDetails, projectContracts, projectNotifications, SESSION_COOKIE } from "@/server/auth/bff";
 import { projectDashboardLocale } from "@/server/auth/project-locale";
 
 import { WorkspaceHeader } from "../../../../../_components/workspace-header";
 import { ProgrammeWorkspace, type ProgrammeWorkspaceData } from "./programme-workspace";
+import { ProgrammeNotifications } from "./programme-notifications";
 import { programmeCopy } from "./programme-copy";
 
 type Props = { params: Promise<{ projectId: string; contractId: string }> };
@@ -29,14 +30,15 @@ export default async function Page({ params }: Props) {
   if (!UUID.test(projectId) || !UUID.test(contractId)) return <Unavailable locale={locale} />;
   const handle = jar.get(SESSION_COOKIE)?.value;
   if (!handle) redirect("/auth/v2/login");
-  const [project, contracts, result] = await Promise.all([
+  const [project, contracts, result, notifications] = await Promise.all([
     permittedProjectDetails(handle, projectId),
     projectContracts(handle, projectId),
     contractProgrammeWorkspace(handle, contractId),
+    projectNotifications(handle, projectId),
   ]);
   if (project.status === "ready") locale = project.project.settings.uiLocale ?? locale;
   const timeZone = project.status === "ready" ? project.project.settings.timezone ?? "UTC" : "UTC";
-  if (contracts.status === "unauthenticated" || result.status === "unauthenticated") redirect("/auth/v2/login");
+  if (contracts.status === "unauthenticated" || result.status === "unauthenticated" || notifications.status === "unauthenticated") redirect("/auth/v2/login");
   if (contracts.status !== "ready" || !contracts.contracts.some((contract) => contract.id === contractId)) return <Unavailable locale={locale} />;
   if (result.status !== "ready") return <Unavailable locale={locale} />;
   const contract = contracts.contracts.find((item) => item.id === contractId);
@@ -47,6 +49,14 @@ export default async function Page({ params }: Props) {
     <main lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <WorkspaceHeader locale={locale} title={programmeCopy[locale].title} description={programmeCopy[locale].description} action={<Button asChild variant="outline"><Link href={`/dashboard/projects/${encodeURIComponent(projectId)}`}>{programmeCopy[locale].project}</Link></Button>} />
       <Card><CardHeader><CardTitle>{programmeCopy[locale].contract} <bdi dir="ltr">{contract.id.slice(0, 8)}</bdi></CardTitle><CardDescription><bdi dir="auto">{contractState}</bdi></CardDescription></CardHeader></Card>
+      <ProgrammeNotifications
+        projectId={projectId}
+        locale={locale}
+        timeZone={timeZone}
+        available={notifications.status === "ready"}
+        items={notifications.status === "ready" ? notifications.items.filter((item) => (item.code === "contract-programme-approved" || item.code === "contract-programme-returned") && item.targetPath === `/dashboard/projects/${projectId}/contracts/${contractId}/programme`) : []}
+        copy={programmeCopy[locale].notifications}
+      />
       <ProgrammeWorkspace contractId={contractId} projectId={projectId} locale={locale} timeZone={timeZone} initial={result.workspace as unknown as ProgrammeWorkspaceData} />
     </main>
   );

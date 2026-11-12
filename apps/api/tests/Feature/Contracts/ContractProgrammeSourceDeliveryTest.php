@@ -4,6 +4,7 @@ namespace Tests\Feature\Contracts;
 
 use App\Models\User;
 use App\Modules\Contracts\Services\ContractProgrammeWorkflow;
+use App\Modules\Contracts\Services\ContractProgrammeDecisionNoticeResolver;
 use App\Modules\Contracts\Services\DownloadContractProgrammeSource;
 use App\Modules\Contracts\Services\UploadContractProgrammeSource;
 use App\Modules\ControlledEvidence\Services\PrivateEvidenceObjectStore;
@@ -410,6 +411,20 @@ final class ContractProgrammeSourceDeliveryTest extends TestCase
             'expected_programme_business_version' => 1, 'reason' => 'Accepted documented milestone sequencing variance.', 'resident_engineer_override' => true,
         ]);
         self::assertSame('created', $approved['status']);
+        $notice = DB::table('project_notifications')->where('source_event_id', $approved['data']['event_id'])->first();
+        self::assertNotNull($notice);
+        self::assertSame(self::PROJECT, $notice->project_id);
+        self::assertSame(self::ACCOUNT, $notice->recipient_customer_account_id);
+        self::assertSame('contracts.programme.decision', $notice->source_type);
+        self::assertSame(self::REVISION, $notice->source_record_id);
+        self::assertSame(1, (int) $notice->source_business_version);
+        self::assertSame([
+            'code' => 'contract-programme-approved',
+            'targetPath' => '/dashboard/projects/'.self::PROJECT.'/contracts/'.self::CONTRACT.'/programme',
+        ], app(ContractProgrammeDecisionNoticeResolver::class)->resolve(self::PROJECT, self::REVISION, 1, self::ACCOUNT));
+        $otherAccount = '65000000-0000-0000-0000-000000000095';
+        CustomerAccount::query()->create(['id' => $otherAccount, 'company_id' => self::CONTRACTOR, 'label' => 'Synthetic other contractor account', 'status' => 'active', 'record_version' => 1]);
+        self::assertNull(app(ContractProgrammeDecisionNoticeResolver::class)->resolve(self::PROJECT, self::REVISION, 1, $otherAccount));
         self::assertSame('BaselineLocked', DB::table('contracts')->where('id', self::CONTRACT)->value('programme_status'));
         self::assertSame(self::PROGRAMME, json_decode((string) DB::table('contracts')->where('id', self::CONTRACT)->value('approved_programme_ref'), true, 512, JSON_THROW_ON_ERROR)['recordId']);
         $lockedBaselineActivities = DB::table('contract_programme_revisions')->where('id', self::REVISION)->value('activities');
