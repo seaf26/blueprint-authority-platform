@@ -109,6 +109,22 @@ final class ContractTermsPreviewTest extends TestCase
         self::assertSame(0, DB::table('controlled_scoped_file_delivery_audits')->count());
     }
 
+    public function test_checksum_mismatch_returns_retryable_unavailable_without_delivery_audit(): void
+    {
+        DB::table('controlled_file_versions')->where('file_version_id', self::TERMS)
+            ->update(['checksum_sha256' => hash('sha256', 'wrong synthetic terms')]);
+        Passport::actingAs($this->user);
+
+        $this->get('/api/v1/contracts/'.self::CONTRACT.'/terms/content')
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'SOURCE_UNAVAILABLE')
+            ->assertJsonPath('error.retryable', true);
+
+        self::assertSame(0, DB::table('controlled_scoped_file_delivery_audits')
+            ->whereIn('event_type', ['started', 'completed'])
+            ->count());
+    }
+
     public function test_missing_or_wrong_project_contract_and_terms_linkage_fail_closed(): void
     {
         $wrongProjectVersion = '79000000-0000-0000-0000-000000000193';
