@@ -5,8 +5,10 @@ import test from "node:test";
 const singleRoute = new URL("../src/app/api/projects/[projectId]/notifications/[notificationId]/commands:read/route.ts", import.meta.url);
 const allRoute = new URL("../src/app/api/projects/[projectId]/notifications/commands:read-all/route.ts", import.meta.url);
 const panel = new URL("../src/app/(main)/dashboard/projects/[projectId]/design/review/project-notifications-panel.tsx", import.meta.url);
+const programmePanel = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/programme/programme-notifications.tsx", import.meta.url);
 const bff = new URL("../src/server/auth/bff.ts", import.meta.url);
 const locale = new URL("../src/lib/i18n/dashboard-locale.ts", import.meta.url);
+const programmeCopy = new URL("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/programme/programme-copy.ts", import.meta.url);
 
 test("project notification commands enforce same-origin CSRF and use exact project-scoped paths", async () => {
   const [single, all] = await Promise.all([readFile(singleRoute, "utf8"), readFile(allRoute, "utf8")]);
@@ -40,4 +42,15 @@ test("Design notification read actions wait for confirmed results and include En
   assert.match(localeSource, /commentReturnedNotice: "The comment was returned to you for further response\."/);
   assert.match(localeSource, /commentReturnedNotice: "أُعيد التعليق إليك لاستكمال الرد\."/);
   assert.match(localeSource, /notificationReadFailed:/);
+});
+
+test("Contract programme notification inbox can mark all read in English and Arabic", async () => {
+  const [panelSource, copySource] = await Promise.all([readFile(programmePanel, "utf8"), readFile(programmeCopy, "utf8")]);
+  assert.match(panelSource, /notifications\/commands:read-all/);
+  assert.match(panelSource, /X-CSRF-Token/);
+  assert.match(panelSource, /if \(!response\.ok[^]*setFailed\(true\)/);
+  assert.match(panelSource, /router\.refresh\(\)/);
+  assert.match(panelSource, /items\.some\(\(item\) => item\.readAt === null\)/);
+  assert.match(copySource, /markAllRead: "Mark all read"/);
+  assert.match(copySource, /markAllRead: "تعليم الكل كمقروء"/);
 });

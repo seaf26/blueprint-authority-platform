@@ -2280,3 +2280,8 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Brief:** make approved/returned programme notices navigate to the exact reviewed revision. Base revision: `39dcf94` on `dev`. Owned files: Contract notification resolver and regression source, Web notification path allowlists and source regression, Contract programme page/workspace, spec 309, and this plan. Authority remains the exact persisted review decision, current recipient grant, and source revision.
 - **Implemented:** notice paths now include a fixed `#programme-revision-{uuid}` fragment; both Web validators require the exact project/Contract/revision path form, and each revision card publishes the matching anchor. No API contract, authorization rule, decision behavior, or external delivery changed.
 - **Verification:** `git diff --check` passed. Regression sources were extended but not executed; tests, lint, typecheck, build, and authenticated EN/AR browser review remain in the coordinated bulk pass. PL-16/W-05 remain open.
+
+## PL-16/W-05 Contract notification read controls — 2026-11-12
+
+- **Implemented:** added mark-all-read to the Contractor programme decision inbox using the existing project-scoped API command and same-origin CSRF route. It appears only when unread notices exist, blocks overlapping actions, exposes a localized pending state, and refreshes only after confirmed success. Added English/Arabic labels and a regression source assertion.
+- **Verification:** `git diff --check` passed. Tests, lint, typecheck, build, and browser walkthrough remain deferred to the coordinated bulk pass; PL-16/W-05 remain open.
