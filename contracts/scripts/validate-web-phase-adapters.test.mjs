@@ -46,7 +46,7 @@ function adapter(requestName, body) {
 test("phase fixture identities and business states survive the web API adapters", async (t) => {
   await t.test("Design revision ID, state, and version are preserved", async () => {
     const design = fixture("design.fixture.json");
-    const record = design.facts.records.find((item) => item.state === "approved");
+    const record = design.facts.records.find((item) => item.state === "pending-ceo-approval");
     const revision = record.currentRevision;
     const body = {
       data: {
@@ -69,6 +69,18 @@ test("phase fixture identities and business states survive the web API adapters"
             can_raise_comment: false,
             record_version: record.versions.recordVersion,
             business_version: revision.businessVersion,
+            decision_history: {
+              technical_signoff: {
+                record_id: "12000000-0000-4000-8000-000000000901",
+                revision_id: revision.revisionId,
+                signed_by_customer_account_id: "30000000-0000-4000-8000-000000000901",
+                source_business_version: revision.businessVersion - 1,
+                result_business_version: revision.businessVersion,
+                result_record_version: record.versions.recordVersion,
+                recorded_at: "2026-10-23T08:00:00.000Z",
+              },
+              ceo_decision: null,
+            },
             created_at: "2026-10-23T08:00:00.000Z",
           },
         ],
