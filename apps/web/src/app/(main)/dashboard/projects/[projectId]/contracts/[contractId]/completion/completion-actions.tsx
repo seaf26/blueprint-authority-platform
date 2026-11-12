@@ -35,6 +35,7 @@ export function CompletionActions({ contractId, locale, workspace }: Props) {
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState("");
   const openDefects = workspace.defects.filter((defect) => defect.status === "open");
+  const correctableDefects = workspace.defects.filter((defect) => defect.can_record_correction);
 
   async function submit(action: Action, body: Record<string, unknown>, resourceId?: string) {
     const csrf = csrfToken();
@@ -119,7 +120,7 @@ export function CompletionActions({ contractId, locale, workspace }: Props) {
 
   const field = (label: string, name: string, type = "text", defaultValue?: string) => <div className="space-y-2"><Label htmlFor={name}>{label}</Label><Input id={name} name={name} type={type} defaultValue={defaultValue} disabled={working} /></div>;
   const evidenceField = (name = "evidence") => field(copy.evidenceIdsInput, name);
-  const defectSelect = (name: string) => <div className="space-y-2"><Label htmlFor={name}>{copy.defectsTitle}</Label><select id={name} name="defect" required className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={working}>{openDefects.map((defect) => <option key={defect.defect_id} value={defect.defect_id}>{defect.description.slice(0, 100)}</option>)}</select></div>;
+  const defectSelect = (name: string, defects: typeof openDefects = openDefects) => <div className="space-y-2"><Label htmlFor={name}>{copy.defectsTitle}</Label><select id={name} name="defect" required className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" disabled={working}>{defects.map((defect) => <option key={defect.defect_id} value={defect.defect_id}>{defect.description.slice(0, 100)}</option>)}</select></div>;
 
   return <Card><CardHeader><CardTitle>{copy.actionsTitle}</CardTitle></CardHeader><CardContent className="space-y-6">
     {hasUnsavedChanges ? <p className="text-muted-foreground text-sm" role="status">{copy.unsavedStatus}</p> : null}
@@ -147,11 +148,11 @@ export function CompletionActions({ contractId, locale, workspace }: Props) {
       {field(copy.responsiblePartyInput, "party")}{evidenceField()}
       <Button disabled={working} type="submit">{working ? copy.working : copy.reportAction}</Button>
     </form> : null}
-    {workspace.capabilities.can_record_correction && openDefects.length > 0 ? <form className="space-y-3 rounded-md border p-4" onChange={() => markDirty("correct:form")} onSubmit={correction}>
-      <h3 className="font-medium">{copy.saveCorrection}</h3>{defectSelect("correction-defect")}
+    {workspace.capabilities.can_record_correction ? correctableDefects.length > 0 ? <form className="space-y-3 rounded-md border p-4" onChange={() => markDirty("correct:form")} onSubmit={correction}>
+      <h3 className="font-medium">{copy.saveCorrection}</h3>{defectSelect("correction-defect", correctableDefects)}
       <div className="space-y-2"><Label htmlFor="correction">{copy.correctionInput}</Label><Textarea id="correction" name="correction" required disabled={working} /></div>
       {evidenceField("correction-evidence")}<Button disabled={working} type="submit">{working ? copy.working : copy.saveCorrection}</Button>
-    </form> : null}
+    </form> : <p className="text-muted-foreground text-sm" role="status">{copy.noEligibleCorrectionDefects}</p> : null}
     {workspace.capabilities.can_decide_closure ? openDefects.map((defect) => <form className="space-y-3 rounded-md border p-4" key={defect.defect_id} onChange={() => markDirty(`close:${defect.defect_id}`)} onSubmit={closure}>
       <h3 className="font-medium">{copy.decide}: <bdi dir="auto">{defect.description}</bdi></h3>
       <input type="hidden" name="defect_id" value={defect.defect_id} />

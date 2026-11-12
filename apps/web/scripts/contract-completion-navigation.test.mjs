@@ -54,6 +54,16 @@ test("completion actions use current versions, capability gates, CSRF, and idemp
   assert.match(page, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
 });
 
+test("correction options are limited to server-authorized defects with a bilingual empty state", async () => {
+  const [actions, copy] = await Promise.all([readFile(completionActions, "utf8"), readFile(completionCopy, "utf8")]);
+
+  assert.match(actions, /const correctableDefects = workspace\.defects\.filter\(\(defect\) => defect\.can_record_correction\)/);
+  assert.match(actions, /defectSelect\("correction-defect", correctableDefects\)/);
+  assert.match(actions, /correctableDefects\.length > 0[\s\S]*?copy\.noEligibleCorrectionDefects/);
+  assert.match(copy, /noEligibleCorrectionDefects: "No open current defects are assigned to your company for correction\."/);
+  assert.match(copy, /noEligibleCorrectionDefects: "لا توجد عيوب حالية مفتوحة مسندة إلى شركتك لتصحيحها\."/);
+});
+
 test("completion and defect drafts use the shared guard and clear only after confirmed receipts", async () => {
   const [actions, copy] = await Promise.all([readFile(completionActions, "utf8"), readFile(completionCopy, "utf8")]);
 

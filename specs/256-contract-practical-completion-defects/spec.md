@@ -76,6 +76,13 @@ keys and expected versions where applicable.
    current actor in current Contract scope; it stores the decision, reason,
    actor, role, and time. A rejected closure leaves the defect open; an
    accepted closure records it closed.
+   The workspace also returns `can_record_correction` on each defect, derived
+   server-side from the current actor's company, the exact responsible company,
+   open status, the latest effective certificate ID/version, and current
+   correction authority. It reveals no additional company data. The Web BFF
+   requires this boolean and the correction selector contains only true rows;
+   when role-level authority exists but no defect is eligible, EN/AR copy
+   explains that no current open defect is assigned to the actor's company.
 7. Writes, command receipts, scoped audit facts, and outbox events commit in one
    transaction. Certificate versions, approvals, corrections, closure
    decisions, command receipts, and audit rows have database-level UPDATE and
@@ -136,6 +143,7 @@ Workspace read response uses the common `{data, meta}` envelope:
       "reported_by_customer_account_id": "<uuid>",
       "reported_at": "2026-11-12T09:00:00Z",
       "status": "open",
+      "can_record_correction": false,
       "corrections": [{
         "correction_id": "<uuid>",
         "correction": "Filled and repainted",
@@ -171,7 +179,16 @@ and `defects`. Configuration and certificate are nullable when unset; the date a
 flag remain null/false until both same-version Owner CEO approval and DLP
 duration are present. `certificate_version` in `data.versions` is nullable
 until issuance. Each defect has exactly the keys shown, with ordered append-only
-`corrections` and `closure_decisions` arrays.
+`can_record_correction`, ordered append-only `corrections`, and
+`closure_decisions` arrays.
+
+## M-05/W-04 correction capability follow-up — 2026-11-13
+
+The per-defect correction capability is current-actor scoped and the UI filters
+its selector from that API boolean. API source coverage includes a responsible
+company match, another company, a closed defect, and a stale certificate
+version. Web source coverage asserts filtered options and the bilingual empty
+state. The source checks are deferred; M-05/W-04 remain open.
 
 Configure (or clear) values:
 

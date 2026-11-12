@@ -1029,7 +1029,7 @@ components:
       additionalProperties: false
     ContractCompletionDefect:
       type: object
-      required: [defect_id, contract_id, certificate_id, certificate_version, description, responsible_party_reference, evidence_file_version_ids, reported_by_customer_account_id, reported_at, status, corrections, closure_decisions]
+      required: [defect_id, contract_id, certificate_id, certificate_version, description, responsible_party_reference, evidence_file_version_ids, reported_by_customer_account_id, reported_at, status, can_record_correction, corrections, closure_decisions]
       properties:
         defect_id: { type: string, format: uuid }
         contract_id: { type: string, format: uuid }
@@ -1041,6 +1041,7 @@ components:
         reported_by_customer_account_id: { type: string, format: uuid }
         reported_at: { type: string, format: date-time }
         status: { enum: [open, closed] }
+        can_record_correction: { type: boolean, description: Current authenticated actor can append a correction to this exact open defect. Derived server-side from current actor company, responsible party, effective current certificate, and correction authority. }
         corrections: { type: array, items: { $ref: '#/components/schemas/ContractDefectCorrection' } }
         closure_decisions: { type: array, items: { $ref: '#/components/schemas/ContractDefectClosureDecision' } }
       additionalProperties: false

@@ -2184,6 +2184,12 @@ The API, persistence, and scoped config command for per-Project Design transmitt
 - **Boundary:** no completion authority, signature method, DLP duration, retention calculation, payment effect, or API behavior changed.
 - **Verification:** no tests or browser checks were run. Include multiple simultaneous draft forms, per-defect closure, response replay, error preservation, and EN/AR role walkthroughs in the final Contract/Web bulk pass. M-05/W-04 remain open.
 
+## M-05/W-04 Contract correction eligibility projection — 2026-11-13
+
+- **Brief:** align the completion workspace correction options with the exact responsible-company check already enforced by the command. Owned files: Contracts completion workflow and API regression source; completion OpenAPI schema; strict Web BFF parser/types, EN/AR completion actions/copy and regression source; specs 256/275 and this plan.
+- **Implemented:** each defect now carries a server-derived `can_record_correction` boolean requiring the current authenticated actor's company to match the responsible company, the defect to be open and linked to the latest effective certificate/version, and current correction authority. The selector offers only true rows and gives a localized empty state when role-level authority exists but no defect qualifies. No extra company data or client-supplied authority was added.
+- **Verification:** only PHP/JS/TS/YAML syntax and `git diff --check` are permitted. No tests, validators, lint, typecheck, build, database, browser, or Notion actions. M-05/W-04 remain open pending coordinated verification, independent review, and Owner acceptance.
+
 ## W-04 Contract Site team change draft protection — 2026-11-12
 
 - **Brief:** protect Contractor team-member additions/replacements and Consultant review reasons from accidental navigation. Owned files: Site team workspace, EN/AR copy, existing workspace regression, spec 276, and this plan.

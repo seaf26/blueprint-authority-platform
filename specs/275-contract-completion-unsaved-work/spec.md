@@ -19,3 +19,12 @@ The deferred source assertions are appended to `apps/web/scripts/contract-comple
 ## Status
 
 Implementation is present but unverified. M-05/W-04 remain open pending bulk verification, independent review, and owner acceptance.
+
+## M-05/W-04 correction selector authority follow-up — 2026-11-13
+
+The correction form now consumes the server-derived per-defect
+`can_record_correction` capability from the completion workspace. It offers
+only current open defects assigned to the authenticated actor's company and
+shows localized empty-state copy when none qualify. Command authorization
+remains server-enforced. Regression sources are deferred to the coordinated
+Contract/Web verification pass; M-05/W-04 remain open.

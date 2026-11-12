@@ -54,8 +54,13 @@ final readonly class ContractCompletionWorkflow
                 'decided_at' => Carbon::parse($decision['decided_at'])->toISOString(),
             ];
         }
+        $canRecordCorrection = $isEffective
+            && $this->roles($actor->id, $contract, 'contract.defect.correct', ['owner-ceo', 'owner-project-manager', 'contractor-site-manager', 'execution-resident-engineer']) !== [];
         $defects = [];
         foreach ($history['defects'] as $defect) {
+            $isCurrentCertificate = $latest !== null
+                && $defect['certificate_id'] === $latest->id
+                && (int) $defect['certificate_version'] === (int) $latest->certificate_version;
             $defects[] = [
                 'defect_id' => $defect['id'],
                 'contract_id' => $defect['contract_id'],
@@ -67,6 +72,8 @@ final readonly class ContractCompletionWorkflow
                 'reported_by_customer_account_id' => $defect['reported_by_customer_account_id'],
                 'reported_at' => Carbon::parse($defect['reported_at'])->toISOString(),
                 'status' => $defect['status'],
+                'can_record_correction' => $canRecordCorrection && $isCurrentCertificate && $defect['status'] === 'open'
+                    && $actor->company_id === $defect['responsible_party_reference'],
                 'corrections' => $correctionsByDefect[$defect['id']] ?? [],
                 'closure_decisions' => $decisionsByDefect[$defect['id']] ?? [],
             ];
@@ -95,7 +102,7 @@ final readonly class ContractCompletionWorkflow
                 'can_issue_certificate' => $this->roles($actor->id, $contract, 'contract.completion.issue', ['execution-resident-engineer'], true) !== [],
                 'can_countersign' => $this->roles($actor->id, $contract, 'contract.completion.countersign', ['owner-ceo']) !== [] && $latest !== null && $approval === null,
                 'can_report_defect' => $isEffective && $this->withinDlp($latest->effective_date, $endDate) && $this->roles($actor->id, $contract, 'contract.defect.report', ['owner-ceo', 'owner-project-manager', 'contractor-site-manager', 'execution-resident-engineer']) !== [],
-                'can_record_correction' => $isEffective && $this->roles($actor->id, $contract, 'contract.defect.correct', ['owner-ceo', 'owner-project-manager', 'contractor-site-manager', 'execution-resident-engineer']) !== [],
+                'can_record_correction' => $canRecordCorrection,
                 'can_decide_closure' => $configuration?->defect_closure_authority_role_id !== null && $this->roles($actor->id, $contract, 'contract.defect.close', [$configuration->defect_closure_authority_role_id]) !== [],
             ],
         ]];

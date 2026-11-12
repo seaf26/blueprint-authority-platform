@@ -12489,7 +12489,8 @@ function parseContractCompletionDefect(value, contractId) {
     typeof value.responsible_party_reference !== "string" || value.responsible_party_reference.length === 0 ||
     !isUniqueUuidList(value.evidence_file_version_ids, 30) ||
     !UUID_PATTERN.test(value.reported_by_customer_account_id ?? "") || !completionTimestamp(value.reported_at) ||
-    !["open", "closed"].includes(value.status) || !Array.isArray(value.corrections) || value.corrections.length > 200 ||
+    !["open", "closed"].includes(value.status) || typeof value.can_record_correction !== "boolean" ||
+    !Array.isArray(value.corrections) || value.corrections.length > 200 ||
     !Array.isArray(value.closure_decisions) || value.closure_decisions.length > 200) return null;
   const corrections = value.corrections.map((item) => {
     if (!item || typeof item !== "object" || !UUID_PATTERN.test(item.correction_id ?? "") ||
