@@ -38,6 +38,8 @@
 - [Project notification live stream](../314-project-notification-live-stream/spec.md)
   now maps the exact-project current `project.read` gate through stream opening
   and each poll, including client clearing of the Design and programme inboxes
-  after `access-revoked` and the authorized-event-then-revocation API regression.
+  after `access-revoked`. The API regression emits an inbox event while the grant
+  is active, revokes it between polls, then requires the next poll to terminate
+  with `access-revoked` and no further inbox data.
 - OpenAPI list and stream descriptions document this gate without changing
   response shapes. Keep PL-16 open until its coordinated verification and review.

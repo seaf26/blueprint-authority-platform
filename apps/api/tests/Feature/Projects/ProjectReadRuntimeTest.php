@@ -144,18 +144,18 @@ final class ProjectReadRuntimeTest extends TestCase
                 return $actualNotifications->list($user, self::PROJECT_ID);
             }
             if ($calls === 2) {
-                $result = ['status' => 'ready', 'items' => [[
+                return ['status' => 'ready', 'items' => [[
                     'id' => '65000000-0000-0000-0000-000000000019',
                     'code' => 'design-concept-approved',
                     'targetPath' => '/dashboard/projects/'.self::PROJECT_ID.'#design-concept-approvals',
                     'readAt' => null,
                     'occurredAt' => '2026-11-13T10:00:00Z',
                 ]]];
-                ScopedAccessGrant::query()->where('id', '80000000-0000-0000-0000-000000000001')
-                    ->update(['status' => 'revoked', 'revoked_at' => now()]);
-
-                return $result;
             }
+
+            // Poll two has already returned and emitted its inbox event before poll three begins.
+            ScopedAccessGrant::query()->where('id', '80000000-0000-0000-0000-000000000001')
+                ->update(['status' => 'revoked', 'revoked_at' => now()]);
 
             return $actualNotifications->list($user, self::PROJECT_ID);
         });
@@ -175,7 +175,7 @@ final class ProjectReadRuntimeTest extends TestCase
         self::assertNotFalse($revokedPosition);
         self::assertLessThan($revokedPosition, $inboxPosition);
         self::assertSame(1, substr_count($stream, "event: inbox\n"));
-        self::assertStringNotContainsString("event: inbox\n", substr($stream, $revokedPosition));
+        self::assertSame("event: access-revoked\ndata: {}\n\n", substr($stream, $revokedPosition));
     }
 
     private function createProject(): Project
