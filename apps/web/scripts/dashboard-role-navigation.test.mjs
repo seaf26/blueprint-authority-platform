@@ -35,7 +35,7 @@ test("sidebar and command search share company-type filtered navigation", async 
   assert.match(sharedSidebar, /text-start/);
   assert.match(sharedSidebar, /menu-action\]\/menu-item:pe-8/);
   assert.match(sharedSidebar, /absolute end-1/);
-  assert.match(navMain, /ChevronRight className="ms-auto[^\"]*rtl:-scale-x-100[^\"]*group-data-\[state=open\]\/collapsible:rotate-90/);
+  assert.match(navMain, /ChevronRight className="ms-auto[^"]*rtl:-scale-x-100[^"]*group-data-\[state=open\]\/collapsible:rotate-90/);
   assert.match(navMain, /aria-current=\{isActive \? "page" : undefined\}/);
   assert.match(navMain, /aria-current=\{isSubItemActive\(subItem\.url\) \? "page" : undefined\}/);
   assert.match(navMain, /return isPathWithinHref\(path, url\)/);
