@@ -1803,13 +1803,19 @@ final class ExecutionAppointmentLookupTest extends TestCase
         $payload['verifiedQuantity'] = '60.250000001';
         unset($payload['reason']);
 
-        $response = $this->postJson(
-            '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades',
-            $payload,
-            ['Idempotency-Key' => 'grade-a-accepted-quantity-01', 'If-Match' => '"2"'],
-        )->assertCreated()
+        $headers = ['Idempotency-Key' => 'grade-a-accepted-quantity-01', 'If-Match' => '"2"'];
+        $gradePath = '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades';
+        $response = $this->postJson($gradePath, $payload, $headers)->assertCreated()
             ->assertJsonPath('data.grade', 'A')
             ->assertJsonPath('data.accepted_quantity_ref.recordType', 'accepted-quantity');
+        $this->postJson($gradePath, $payload, $headers)
+            ->assertOk()
+            ->assertJsonPath('data.outcome', 'historical-result');
+        $this->postJson($gradePath, [...$payload, 'verifiedQuantity' => '60.250000002'], $headers)
+            ->assertConflict();
+        self::assertSame(1, DB::table('site_inspection_grade_ab_commands')->where('command_id', $headers['Idempotency-Key'])->count());
+        self::assertSame(1, DB::table('site_inspection_grade_ab_decisions')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->count());
+        self::assertSame(1, DB::table('site_accepted_quantities')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->count());
 
         self::assertSame('accepted', DB::table('site_inspection_requests')->where('id', '81000000-0000-0000-0000-000000000001')->value('state'));
         $decision = DB::table('site_inspection_grade_ab_decisions')->where('inspection_request_id', '81000000-0000-0000-0000-000000000001')->first();

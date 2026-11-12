@@ -572,6 +572,11 @@ This is local implementation evidence only. It does not mark `SITE-DRAWING-COMMA
 - With Herd Node.js 22, three targeted dashboard-data checks passed for Contractor inspection detail, IPC claim options, and QS queue/certification projections. Grade B’s accepted condition remains visible in the exact records and does not block IPC inclusion or QS/RE certification.
 - E-02 remains Review: E-01 is Unverified, PL-06 is In progress, and Owner acceptance is pending. Grade B condition-closure authority/evidence and notification policy remain separate unresolved decisions. This was a verification-only checkpoint; no Site workflow or task status changed.
 
+## E-02 Grade A accepted-quantity replay source — 2026-11-12
+
+- Extended `ExecutionAppointmentLookupTest::test_grade_a_accepts_quantity_within_the_signed_contract_work_item_total` to retry the same Grade A command under current authority, then retry with a changed quantity under the same idempotency key. The source asserts exact replay is historical, changed-payload replay conflicts, and exactly one grade command, immutable decision, and accepted-quantity row remain.
+- This source regression was not run. No acceptance calculation, IPC rule, payment rule, or persisted payment state changed.
+
 ## E-01 verified outage clock regression verification — 2026-11-05 (local evidence; Owner review pending)
 
 - Current checkout: `codex/site-grade-d-arabic`, shared dirty worktree; tests used synthetic fixtures and the existing MySQL integration environment. No task status changed.
