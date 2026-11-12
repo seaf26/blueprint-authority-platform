@@ -4188,8 +4188,8 @@ export type PaymentIpcStatusHistoryItem = {
   reCertificationRef: { recordId: string; businessVersion: number };
   issuedAt: string;
   status: "OwnerApproved";
-  paymentStatus: "Unpaid";
-  paymentAvailability: { status: "Unavailable"; missingSource: string };
+  paymentStatus: "Unpaid" | "PartiallyPaid" | "Paid" | "Unavailable";
+  paymentAvailability: { status: "Available" } | { status: "Unavailable"; missingSource: string };
 };
 export type IpcPaymentPosition = {
   ipcVersionRef: { recordId: string; businessVersion: number };

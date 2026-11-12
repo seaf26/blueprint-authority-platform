@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\SeedsCompanyOperationalSubscription;
 use Tests\TestCase;
 
@@ -803,6 +804,159 @@ final class CertifyIpcQuantityTest extends TestCase
             ->assertJsonPath('data.paymentStatus', 'Unpaid');
         self::assertSame(1, DB::table('payment_ipc_claim_owner_instructions')->count());
         self::assertSame(1, DB::table('payment_ipc_claim_owner_commands')->count());
+    }
+
+    public function test_owner_payment_status_history_projects_only_the_exact_payable_and_verified_installment_totals_as_statuses(): void
+    {
+        $context = $this->seedSubmittedClaim();
+        $this->certifyThroughResidentEngineer($context);
+        Passport::actingAs($context['ownerUser']);
+        $this->postJson(
+            $this->ownerCommandPath($context),
+            $this->ownerCommand($context, 'b9000000-0000-0000-0000-000000000201', 'owner.history.instruction'),
+        )->assertAccepted();
+        $instructionId = (string) DB::table('payment_ipc_claim_owner_instructions')->where('claim_id', $context['claimId'])->value('id');
+        $this->grantContractRead($context, $context['ownerUser']);
+        $path = '/api/v1/contracts/'.$context['contractId'].'/payment-ipc-status-history';
+        $this->getJson($path)
+            ->assertOk()
+            ->assertJsonPath('data.items.0.paymentStatus', 'Unpaid')
+            ->assertJsonPath('data.items.0.paymentAvailability.status', 'Unavailable');
+
+        DB::table('payment_ipc_claim_approved_payables')->insert([
+            'id' => 'c4000000-0000-0000-0000-000000000201',
+            'instruction_id' => $instructionId,
+            'claim_id' => $context['claimId'],
+            'claim_business_version' => 1,
+            'amount_minor' => 10000,
+            'currency' => 'USD',
+            'evidence_file_version_id' => 'c4000000-0000-0000-0000-000000000202',
+            'owner_customer_account_id' => $context['ownerAccountId'],
+            'approved_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->getJson($path)
+            ->assertOk()
+            ->assertJsonPath('data.items.0.paymentStatus', 'Unpaid')
+            ->assertJsonPath('data.items.0.paymentAvailability.status', 'Available')
+            ->assertJsonMissingPath('data.items.0.approvedPayableMinor');
+
+        DB::table('payment_ipc_claim_installments')->insert([
+            'id' => 'c5000000-0000-0000-0000-000000000201',
+            'claim_id' => $context['claimId'],
+            'instruction_id' => $instructionId,
+            'claim_business_version' => 1,
+            'verified_transfer_id' => 'c6000000-0000-0000-0000-000000000201',
+            'transfer_reference' => 'SYNTHETIC-TRANSFER-1',
+            'amount_minor' => 4000,
+            'currency' => 'USD',
+            'transferred_at' => now(),
+            'evidence_file_version_ids' => json_encode(['c4000000-0000-0000-0000-000000000203'], JSON_THROW_ON_ERROR),
+            'verifying_customer_account_id' => $context['financeAccountId'],
+            'verifying_role_id' => 'owner-finance',
+            'event_id' => 'c7000000-0000-0000-0000-000000000201',
+            'verified_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $partialResponse = $this->getJson($path)
+            ->assertOk()
+            ->assertJsonPath('data.items.0.paymentStatus', 'PartiallyPaid')
+            ->assertJsonPath('data.items.0.paymentAvailability.status', 'Available');
+        self::assertStringNotContainsString('4000', $partialResponse->getContent());
+        self::assertStringNotContainsString('10000', $partialResponse->getContent());
+
+        DB::table('payment_ipc_claim_installments')->insert([
+            'id' => 'c5000000-0000-0000-0000-000000000202',
+            'claim_id' => $context['claimId'],
+            'instruction_id' => $instructionId,
+            'claim_business_version' => 1,
+            'verified_transfer_id' => 'c6000000-0000-0000-0000-000000000202',
+            'transfer_reference' => 'SYNTHETIC-TRANSFER-2',
+            'amount_minor' => 6000,
+            'currency' => 'USD',
+            'transferred_at' => now(),
+            'evidence_file_version_ids' => json_encode(['c4000000-0000-0000-0000-000000000204'], JSON_THROW_ON_ERROR),
+            'verifying_customer_account_id' => $context['financeAccountId'],
+            'verifying_role_id' => 'owner-finance',
+            'event_id' => 'c7000000-0000-0000-0000-000000000202',
+            'verified_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $auditCount = DB::table('payment_ipc_audits')->count();
+        $outboxCount = DB::table('outbox_messages')->count();
+        $paidResponse = $this->getJson($path)
+            ->assertOk()
+            ->assertJsonPath('data.items.0.paymentStatus', 'Paid')
+            ->assertJsonPath('data.items.0.paymentAvailability.status', 'Available');
+        self::assertStringNotContainsString('10000', $paidResponse->getContent());
+        self::assertStringNotContainsString('SYNTHETIC-TRANSFER', $paidResponse->getContent());
+        self::assertSame($auditCount, DB::table('payment_ipc_audits')->count());
+        self::assertSame($outboxCount, DB::table('outbox_messages')->count());
+    }
+
+    #[DataProvider('invalidPaymentHistoryInstallmentBindings')]
+    public function test_owner_payment_status_history_fails_closed_for_wrong_currency_or_ipc_version(string $field, int|string $value): void
+    {
+        $context = $this->seedSubmittedClaim();
+        $this->certifyThroughResidentEngineer($context);
+        Passport::actingAs($context['ownerUser']);
+        $this->postJson(
+            $this->ownerCommandPath($context),
+            $this->ownerCommand($context, 'b9000000-0000-0000-0000-000000000202', 'owner.history.invalid-source'),
+        )->assertAccepted();
+        $instructionId = (string) DB::table('payment_ipc_claim_owner_instructions')->where('claim_id', $context['claimId'])->value('id');
+        DB::table('payment_ipc_claim_approved_payables')->insert([
+            'id' => 'c4000000-0000-0000-0000-000000000301',
+            'instruction_id' => $instructionId,
+            'claim_id' => $context['claimId'],
+            'claim_business_version' => 1,
+            'amount_minor' => 10000,
+            'currency' => 'USD',
+            'evidence_file_version_id' => 'c4000000-0000-0000-0000-000000000302',
+            'owner_customer_account_id' => $context['ownerAccountId'],
+            'approved_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('payment_ipc_claim_installments')->insert([
+            'id' => 'c5000000-0000-0000-0000-000000000301',
+            'claim_id' => $context['claimId'],
+            'instruction_id' => $instructionId,
+            'claim_business_version' => $field === 'claim_business_version' ? $value : 1,
+            'verified_transfer_id' => 'c6000000-0000-0000-0000-000000000301',
+            'transfer_reference' => 'SYNTHETIC-TRANSFER-INVALID',
+            'amount_minor' => 4000,
+            'currency' => $field === 'currency' ? $value : 'USD',
+            'transferred_at' => now(),
+            'evidence_file_version_ids' => json_encode(['c4000000-0000-0000-0000-000000000303'], JSON_THROW_ON_ERROR),
+            'verifying_customer_account_id' => $context['financeAccountId'],
+            'verifying_role_id' => 'owner-finance',
+            'event_id' => 'c7000000-0000-0000-0000-000000000301',
+            'verified_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->grantContractRead($context, $context['ownerUser']);
+
+        $response = $this->getJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-status-history')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.paymentStatus', 'Unavailable')
+            ->assertJsonPath('data.items.0.paymentAvailability.status', 'Unavailable');
+        foreach (['approvedPayableMinor', 'verifiedPaidMinor', 'balanceDueMinor', 'currency', 'transferReference', 'evidenceFileVersionIds'] as $fieldName) {
+            $response->assertJsonMissingPath('data.items.0.'.$fieldName);
+        }
+    }
+
+    /** @return array<string,array{string,int|string}> */
+    public static function invalidPaymentHistoryInstallmentBindings(): array
+    {
+        return [
+            'currency comparison is exact' => ['currency', 'usd'],
+            'IPC business version is exact' => ['claim_business_version', 2],
+        ];
     }
 
     public function test_owner_dispute_records_reason_routes_to_re_and_blocks_instruction_until_immutable_response(): void
@@ -1889,7 +2043,7 @@ final class CertifyIpcQuantityTest extends TestCase
 
     /**
      * @param  null|array{description:string,responsibleCompanyId:string,status:'open'}  $conditionSnapshot
-     * @return array{projectId:string,contractId:string,claimId:string,ownerCompanyId:string,consultantCompanyId:string,contractorCompanyId:string,contractorAccountId:string,qsAccountId:string,ownerAccountId:string,contractorUser:User,qsUser:User,reUser:User,ownerUser:User,financeUser:User,grantId:string,ownerGrantId:string,financeGrantId:string}
+     * @return array{projectId:string,contractId:string,claimId:string,ownerCompanyId:string,consultantCompanyId:string,contractorCompanyId:string,contractorAccountId:string,qsAccountId:string,ownerAccountId:string,financeAccountId:string,contractorUser:User,qsUser:User,reUser:User,ownerUser:User,financeUser:User,grantId:string,ownerGrantId:string,financeGrantId:string}
      */
     private function seedSubmittedClaim(?array $conditionSnapshot = null): array
     {
@@ -1951,7 +2105,7 @@ final class CertifyIpcQuantityTest extends TestCase
         DB::table('payment_ipc_claims')->insert(['id' => $claimId, 'project_id' => $projectId, 'contract_id' => $contractId, 'contract_business_version' => 1, 'contractor_company_id' => $contractorCompanyId, 'submitted_by_customer_account_id' => $contractorAccountId, 'state' => 'submitted', 'business_version' => 1, 'submitted_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         DB::table('payment_ipc_claim_lines')->insert(['id' => 'aa000000-0000-0000-0000-000000000001', 'claim_id' => $claimId, 'site_accepted_quantity_id' => 'ab000000-0000-0000-0000-000000000001', 'site_quantity_business_version' => 1, 'site_grade_decision_id' => 'ac000000-0000-0000-0000-000000000001', 'site_grade' => $conditionSnapshot === null ? 'A' : 'B', 'site_inspection_request_id' => 'ad000000-0000-0000-0000-000000000001', 'contract_work_item_id' => 'ae000000-0000-0000-0000-000000000001', 'contract_business_version' => 1, 'accepted_quantity' => '9.000000000', 'claimed_quantity' => '9.000000000', 'unit' => 'm3', 'condition_snapshot' => $conditionSnapshot === null ? null : json_encode($conditionSnapshot, JSON_THROW_ON_ERROR), 'evidence_refs' => json_encode([], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
 
-        return compact('projectId', 'contractId', 'claimId', 'ownerCompanyId', 'consultantCompanyId', 'contractorCompanyId', 'contractorAccountId', 'qsAccountId', 'ownerAccountId', 'contractorUser', 'qsUser', 'reUser', 'ownerUser', 'financeUser', 'grantId', 'ownerGrantId', 'financeGrantId');
+        return compact('projectId', 'contractId', 'claimId', 'ownerCompanyId', 'consultantCompanyId', 'contractorCompanyId', 'contractorAccountId', 'qsAccountId', 'ownerAccountId', 'financeAccountId', 'contractorUser', 'qsUser', 'reUser', 'ownerUser', 'financeUser', 'grantId', 'ownerGrantId', 'financeGrantId');
     }
 
     /** @param array{contractId:string,claimId:string} $context */

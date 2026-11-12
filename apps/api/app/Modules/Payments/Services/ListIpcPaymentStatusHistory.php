@@ -35,7 +35,7 @@ final readonly class ListIpcPaymentStatusHistory
             return ['status' => 'inaccessible', 'items' => []];
         }
 
-        $items = array_map(static fn (object $instruction): array => [
+        $items = array_map(fn (object $instruction): array => [
             'instructionRef' => [
                 'recordType' => 'ipc-owner-instruction',
                 'recordId' => $instruction->instruction_id,
@@ -58,11 +58,7 @@ final readonly class ListIpcPaymentStatusHistory
             ],
             'issuedAt' => $instruction->issued_at,
             'status' => 'OwnerApproved',
-            'paymentStatus' => 'Unpaid',
-            'paymentAvailability' => [
-                'status' => 'Unavailable',
-                'missingSource' => self::PAYMENT_UNAVAILABLE_MESSAGE,
-            ],
+            ...$this->settlementProjection($instruction),
         ], $this->history->ownerInstructionHistoryForContract($contract->id, $contract->projectId));
 
         return ['status' => 'ready', 'items' => $items];
@@ -81,5 +77,44 @@ final readonly class ListIpcPaymentStatusHistory
             phase: 'Contracts',
             recordState: $contract->state,
         ));
+    }
+
+    /** @return array{paymentStatus:string,paymentAvailability:array<string,string>} */
+    private function settlementProjection(object $instruction): array
+    {
+        $payable = $instruction->payable_amount_minor;
+        $currency = $instruction->payable_currency;
+        $paid = $instruction->verified_paid_minor;
+        $invalidInstallments = (int) ($instruction->invalid_installment_count ?? 0);
+        if ($payable === null && $paid === null) {
+            return [
+                'paymentStatus' => 'Unpaid',
+                'paymentAvailability' => ['status' => 'Unavailable', 'missingSource' => self::PAYMENT_UNAVAILABLE_MESSAGE],
+            ];
+        }
+
+        $payableMinor = filter_var($payable, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 99999999999999]]);
+        $paidMinor = filter_var($paid ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 99999999999999]]);
+        if ($payable === null || $currency === null || ! preg_match('/^[A-Z]{3}$/', (string) $currency)
+            || $invalidInstallments > 0 || $payableMinor === false || $paidMinor === false) {
+            return [
+                'paymentStatus' => 'Unavailable',
+                'paymentAvailability' => ['status' => 'Unavailable', 'missingSource' => 'The exact Owner-approved payable or its verified installment source is inconsistent.'],
+            ];
+        }
+
+        try {
+            $projection = IpcPaymentSettlementProjection::from($payableMinor, $paidMinor);
+        } catch (\DomainException) {
+            return [
+                'paymentStatus' => 'Unavailable',
+                'paymentAvailability' => ['status' => 'Unavailable', 'missingSource' => 'The exact Owner-approved payable or its verified installment source is inconsistent.'],
+            ];
+        }
+
+        return [
+            'paymentStatus' => $projection['paymentStatus'],
+            'paymentAvailability' => $projection['paymentAvailability'],
+        ];
     }
 }

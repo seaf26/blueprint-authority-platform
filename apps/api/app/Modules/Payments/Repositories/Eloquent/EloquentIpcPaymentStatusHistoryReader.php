@@ -9,10 +9,24 @@ final readonly class EloquentIpcPaymentStatusHistoryReader implements IpcPayment
 {
     public function ownerInstructionHistoryForContract(string $contractId, string $projectId): array
     {
+        $installments = DB::table('payment_ipc_claim_installments as installment')
+            ->join('payment_ipc_claim_approved_payables as payable', 'payable.instruction_id', '=', 'installment.instruction_id')
+            ->select('installment.instruction_id')
+            ->selectRaw('SUM(CASE WHEN installment.claim_id = payable.claim_id AND installment.claim_business_version = payable.claim_business_version AND BINARY installment.currency = BINARY payable.currency THEN installment.amount_minor ELSE 0 END) as verified_paid_minor')
+            ->selectRaw('SUM(CASE WHEN installment.claim_id = payable.claim_id AND installment.claim_business_version = payable.claim_business_version AND BINARY installment.currency = BINARY payable.currency THEN 0 ELSE 1 END) as invalid_installment_count')
+            ->groupBy('installment.instruction_id');
+
         return DB::table('payment_ipc_claim_owner_instructions as instruction')
             ->join('payment_ipc_claims as claim', 'claim.id', '=', 'instruction.claim_id')
             ->join('payment_ipc_claim_qs_decisions as qs', 'qs.id', '=', 'instruction.qs_decision_id')
             ->join('payment_ipc_claim_re_certifications as re', 're.id', '=', 'instruction.re_certification_id')
+            ->leftJoin('payment_ipc_claim_approved_payables as payable', function ($join): void {
+                $join->on('payable.instruction_id', '=', 'instruction.id')
+                    ->on('payable.claim_id', '=', 'claim.id')
+                    ->on('payable.claim_business_version', '=', 'claim.business_version')
+                    ->on('payable.owner_customer_account_id', '=', 'instruction.owner_customer_account_id');
+            })
+            ->leftJoinSub($installments, 'settlement', 'settlement.instruction_id', '=', 'instruction.id')
             ->where('instruction.contract_id', $contractId)
             ->where('claim.contract_id', $contractId)
             ->where('claim.project_id', $projectId)
@@ -36,6 +50,10 @@ final readonly class EloquentIpcPaymentStatusHistoryReader implements IpcPayment
                 're.id as re_certification_id',
                 're.business_version as re_certification_business_version',
                 'instruction.issued_at',
+                'payable.amount_minor as payable_amount_minor',
+                'payable.currency as payable_currency',
+                'settlement.verified_paid_minor',
+                'settlement.invalid_installment_count',
             ])->all();
     }
 }

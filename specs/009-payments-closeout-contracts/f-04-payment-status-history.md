@@ -1,15 +1,26 @@
-# F-04 payment-status history checkpoint
+# F-04 payment-status history
 
-## Confirmed safe slice
+## Scope
 
-The read-only F-04 checkpoint exposes existing immutable Owner instructions for one current-authorised Contract. Every returned item is pinned to its Owner instruction, IPC version, QS decision, and RE certification business versions. Historical instructions remain visible after later Contract-version changes, but every join remains restricted to the same Contract ID and Project ID.
+The read-only history returns immutable Owner instructions pinned to their exact IPC, QS, and RE source versions. For each instruction, it derives `Unpaid`, `PartiallyPaid`, or `Paid` only from the exact Owner-approved payable and manually verified installments linked to that same instruction, IPC business version, and currency. If a payable is missing, the projection remains `Unpaid` and `Unavailable`; inconsistent or impossible settlement sources return `Unavailable` without suggesting a balance.
 
-The result is limited to `OwnerApproved`, `Unpaid`, and `Unavailable`. It displays the existing missing-source explanation for contract payment terms, rate, deduction, due-date, bank-evidence, and transfer sources. English and Arabic dashboard states cover loading, inaccessible, unavailable, and empty histories.
+The history exposes status only. It omits payable and installment amounts, currency, transfer references, evidence IDs or bytes, due dates, bank details, provider data, and penalty fields. Contract and project scoping remain on every query. Historical instructions remain available with their exact historical IPC lineage even after a later Contract business version.
 
-## Explicit exclusions
+The bilingual dashboard labels each payment status in English and Arabic. The existing exact IPC position remains the place for separately authorized amount/evidence views; receipt confirmation remains a distinct Contractor action and does not change payment status.
 
-This checkpoint creates no money amount, formula, deduction, due date, transfer, provider call, bank verification, payment-state transition, audit event, outbox message, migration, or write. The existing Owner instruction producer and its immutable migration remain F-03-owned adjacent work, not part of this reader.
+## Exclusions
+
+This read creates no money amount, formula, deduction, due date, transfer, provider call, bank verification, payment event, status transition, audit event, outbox message, migration, or write. It trusts only immutable payable and Finance-verified installment facts already recorded by the F-03 workflow; it does not assert that a real-world bank transfer occurred.
+
+## Acceptance evidence
+
+- An exact payable with no installment projects `Unpaid` and `Available`.
+- One verified installment below the payable projects `PartiallyPaid`; installments exactly equal to the payable project `Paid`.
+- Missing payable remains `Unpaid` and `Unavailable`.
+- Wrong instruction, IPC business version, or currency does not contribute to settlement; inconsistent rows fail closed as `Unavailable`.
+- The response contains no amount, currency, transfer reference, evidence reference, or due date and the read creates no audit/outbox events.
+- OpenAPI, BFF parsing/types, and EN/AR status labels accept the same status values.
 
 ## Verification state
 
-Focused contract and web regression sources were added. By instruction, no test, lint, migration, database, or shared verification command has run while the local test database is partially migrated. F-04 remains open.
+API and web regression sources were added or updated for unpaid/unavailable, unpaid/available, partial, paid, inconsistent, no-value-disclosure, no-write, and bilingual presentation behavior. Tests and validators remain deferred to the coordinated Payments/API/contract/Web bulk pass; F-04 remains open until that verification and owner review.

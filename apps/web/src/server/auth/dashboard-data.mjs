@@ -8915,6 +8915,18 @@ export async function loadPaymentIpcStatusHistory(sessionHandle, dependencies, c
       const ipcVersionRef = parsePaymentRef(item?.ipcVersionRef, "ipc-version");
       const qsDecisionRef = parsePaymentRef(item?.qsDecisionRef, "ipc-qs-decision");
       const reCertificationRef = parsePaymentRef(item?.reCertificationRef, "ipc-re-certification");
+      const paymentStatus = item?.paymentStatus;
+      const paymentAvailability = item?.paymentAvailability;
+      const hasValidAvailability = isRecord(paymentAvailability) && (
+        (paymentAvailability.status === "Available" && hasExactKeys(paymentAvailability, ["status"])) ||
+        (paymentAvailability.status === "Unavailable" && hasExactKeys(paymentAvailability, ["status", "missingSource"]) &&
+          typeof paymentAvailability.missingSource === "string" && paymentAvailability.missingSource.trim() !== "" &&
+          paymentAvailability.missingSource.length <= 1000)
+      );
+      const validPaymentStatus = paymentStatus === "Unavailable"
+        ? paymentAvailability?.status === "Unavailable"
+        : ["Unpaid", "PartiallyPaid", "Paid"].includes(paymentStatus) &&
+          (paymentAvailability?.status === "Available" || (paymentStatus === "Unpaid" && paymentAvailability?.status === "Unavailable"));
       if (
         !isRecord(item) ||
         !instructionRef ||
@@ -8925,12 +8937,8 @@ export async function loadPaymentIpcStatusHistory(sessionHandle, dependencies, c
         typeof item.issuedAt !== "string" ||
         !Number.isFinite(Date.parse(item.issuedAt)) ||
         item.status !== "OwnerApproved" ||
-        item.paymentStatus !== "Unpaid" ||
-        !isRecord(item.paymentAvailability) ||
-        item.paymentAvailability.status !== "Unavailable" ||
-        typeof item.paymentAvailability.missingSource !== "string" ||
-        !item.paymentAvailability.missingSource.trim() ||
-        item.paymentAvailability.missingSource.length > 1000
+        !validPaymentStatus ||
+        !hasValidAvailability
       )
         return { status: "unavailable" };
       instructionIds.add(instructionRef.recordId);
@@ -8941,8 +8949,10 @@ export async function loadPaymentIpcStatusHistory(sessionHandle, dependencies, c
         reCertificationRef,
         issuedAt: item.issuedAt,
         status: "OwnerApproved",
-        paymentStatus: "Unpaid",
-        paymentAvailability: { status: "Unavailable", missingSource: item.paymentAvailability.missingSource },
+        paymentStatus,
+        paymentAvailability: paymentAvailability.status === "Available"
+          ? { status: "Available" }
+          : { status: "Unavailable", missingSource: paymentAvailability.missingSource },
       });
     }
     return { status: "ready", items };

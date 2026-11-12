@@ -79,6 +79,15 @@ export function PaymentIpcStatusHistory({ contractId, locale, timeZone }: { cont
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <p>{copy.ownerApproved}</p>
+            <p>
+              {copy.paymentStatusLabel}: {item.paymentStatus === "PartiallyPaid"
+                ? copy.statusPartiallyPaid
+                : item.paymentStatus === "Paid"
+                  ? copy.statusPaid
+                  : item.paymentStatus === "Unavailable"
+                    ? copy.paymentUnavailableStatus
+                    : copy.unpaid}
+            </p>
             <p>{copy.ipcVersion} <bdi dir="ltr">{item.ipcVersionRef.recordId}</bdi> · {copy.qsDecision} <bdi dir="ltr">{item.qsDecisionRef.recordId}</bdi> · {copy.reCertification} <bdi dir="ltr">{item.reCertificationRef.recordId}</bdi></p>
             <IpcPaymentPositionView contractId={contractId} ipcVersionId={item.ipcVersionRef.recordId} locale={locale} timeZone={timeZone} />
           </CardContent>

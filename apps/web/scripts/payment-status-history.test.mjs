@@ -29,6 +29,20 @@ const apiService = new URL("../../api/app/Modules/Payments/Services/ListIpcPayme
 const historyReader = new URL("../../api/app/Modules/Payments/Repositories/Contracts/IpcPaymentStatusHistoryReader.php", import.meta.url);
 const eloquentHistoryReader = new URL("../../api/app/Modules/Payments/Repositories/Eloquent/EloquentIpcPaymentStatusHistoryReader.php", import.meta.url);
 
+function paymentHistoryItem(number, paymentStatus, paymentAvailability) {
+  const id = (prefix) => `${prefix}-0000-4000-8000-${String(number).padStart(12, "0")}`;
+  return {
+    instructionRef: { recordType: "ipc-owner-instruction", recordId: id("11111111"), businessVersion: 1 },
+    ipcVersionRef: { recordType: "ipc-version", recordId: id("22222222"), businessVersion: 1 },
+    qsDecisionRef: { recordType: "ipc-qs-decision", recordId: id("33333333"), businessVersion: 1 },
+    reCertificationRef: { recordType: "ipc-re-certification", recordId: id("44444444"), businessVersion: 1 },
+    issuedAt: "2026-11-09T12:00:00Z",
+    status: "OwnerApproved",
+    paymentStatus,
+    paymentAvailability,
+  };
+}
+
 test("payment-status history keeps an Owner instruction unpaid and unavailable without commercial fields", async () => {
   const result = await loadPaymentIpcStatusHistory(
     "session",
@@ -101,6 +115,30 @@ test("payment-status history keeps an Owner instruction unpaid and unavailable w
   });
 });
 
+test("payment-status history accepts exact partial and paid status projections without exposing settlement values", async () => {
+  const items = [
+    paymentHistoryItem(1, "PartiallyPaid", { status: "Available" }),
+    paymentHistoryItem(2, "Paid", { status: "Available" }),
+    paymentHistoryItem(3, "Unavailable", { status: "Unavailable", missingSource: "The exact payable source is inconsistent." }),
+  ];
+  const result = await loadPaymentIpcStatusHistory("session", {
+    getSessionCredentials: async () => ({ access_token: "token", access_token_expires_at: new Date(Date.now() + 60_000).toISOString() }),
+    refreshTokens: async () => null,
+    rotateSession: async () => false,
+    requestPaymentIpcStatusHistory: async () => Response.json({ data: { items } }),
+  }, "55555555-5555-4555-8555-555555555555");
+
+  assert.equal(result.status, "ready");
+  assert.deepEqual(result.items.map((item) => item.paymentStatus), ["PartiallyPaid", "Paid", "Unavailable"]);
+  assert.deepEqual(result.items.map((item) => item.paymentAvailability.status), ["Available", "Available", "Unavailable"]);
+  for (const item of result.items) {
+    assert.equal("approvedPayableMinor" in item, false);
+    assert.equal("verifiedPaidMinor" in item, false);
+    assert.equal("balanceDueMinor" in item, false);
+    assert.equal("currency" in item, false);
+  }
+});
+
 test("payment-status history and exact IPC position are private, localized, and keep receipt confirmation separate", async () => {
   const [bffSource, routeSource, panelSource, positionPanelSource, paymentCommandSource, positionRouteSource, localeSource] = await Promise.all([
     readFile(bff, "utf8"),
@@ -119,6 +157,7 @@ test("payment-status history and exact IPC position are private, localized, and 
   assert.doesNotMatch(routeSource, /access_token|companyId|roleId|actorId|storageLocator/);
   assert.match(panelSource, /lang=\{locale\} dir=\{locale === "ar" \? "rtl" : "ltr"\}/);
   assert.match(panelSource, /IpcPaymentPositionView/);
+  assert.match(panelSource, /item\.paymentStatus === "PartiallyPaid"/);
   assert.match(positionPanelSource, /paymentAvailability\.status === "Unavailable"/);
   assert.match(positionPanelSource, /installment\.receiptReceivedAt/);
   assert.match(positionPanelSource, /installment\.eventId/);
@@ -145,6 +184,8 @@ test("payment-status history and exact IPC position are private, localized, and 
   assert.match(localeSource, /positionTitle: "مركز السداد المتحقق"/);
   assert.match(localeSource, /receiptConfirmed:/);
   assert.match(localeSource, /paymentHistory: \{/);
+  assert.match(localeSource, /paymentStatusLabel: "Payment status"/);
+  assert.match(localeSource, /paymentStatusLabel: "حالة السداد"/);
   assert.match(localeSource, /paymentUnavailable:/);
   assert.match(localeSource, /paymentUnavailableReason:/);
   assert.match(localeSource, /سجل حالة السداد/);

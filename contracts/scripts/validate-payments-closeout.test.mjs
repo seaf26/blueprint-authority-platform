@@ -398,19 +398,24 @@ if (!existsSync(validatorUrl)) {
     assert.match(ownerResult, /missingSource:/);
   });
 
-  test("unpaid Owner instruction history is scoped, versioned, and unavailable for payment execution", () => {
+  test("Owner instruction history is scoped, versioned, status-only, and unavailable for execution", () => {
     const spec = readFileSync(new URL("../openapi/phases/payments-closeout.yaml", import.meta.url), "utf8");
     const historyPath = spec.split("/api/v1/contracts/{contractId}/payment-ipc-status-history:")[1].split("  /api/v1/contracts/{contractId}/payment-ipc-claims:")[0];
     assert.match(historyPath, /IpcPaymentStatusHistoryEnvelope/);
-    assert.match(historyPath, /no amount, formula, due date, transfer, provider call, bank verification, or payment transition/i);
+    assert.match(historyPath, /status is derived only from an exact Owner-approved payable and manually verified installments/i);
+    assert.match(historyPath, /response exposes no amount, currency, transfer reference, evidence bytes, due date, or bank data/i);
+    assert.match(historyPath, /creates no payment event, formula, due date, transfer, provider call, bank verification, or payment transition/i);
     const historyItem = spec.split("    IpcPaymentStatusHistoryItem:")[1].split("    BusinessVersion:")[0];
     assert.match(historyItem, /instructionRef/);
     assert.match(historyItem, /ipcVersionRef/);
     assert.match(historyItem, /qsDecisionRef/);
     assert.match(historyItem, /reCertificationRef/);
     assert.match(historyItem, /status: \{ const: OwnerApproved \}/);
-    assert.match(historyItem, /paymentStatus: \{ const: Unpaid \}/);
+    assert.match(historyItem, /paymentStatus: \{ enum: \[Unpaid, PartiallyPaid, Paid, Unavailable\] \}/);
     assert.match(historyItem, /status: \{ const: Unavailable \}/);
+    assert.match(historyItem, /status: \{ const: Available \}/);
+    assert.match(historyItem, /paymentStatus: \{ enum: \[PartiallyPaid, Paid\] \}[\s\S]*status: \{ const: Available \}/);
+    assert.match(historyItem, /paymentStatus: \{ const: Unavailable \}[\s\S]*status: \{ const: Unavailable \}/);
     assert.match(historyItem, /businessVersion/);
     assert.doesNotMatch(historyItem, /approvedPayable|verifiedPaid|balanceDue|dueClockOrigin|transferId/i);
   });

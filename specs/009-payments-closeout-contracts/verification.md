@@ -41,7 +41,7 @@ Source authority: `01_Requirements/Blueprint_Authority_User_Stories.md` BA-F01â€
 | BA-F08 AC4 | Held penalty cannot enter Contractor deduction; unrelated verified payment proceeds; net calculation is absent. | P | F-03/P-07/G5 |
 | Contractor IPC claim history | Current-stage summary exists. Exact immutable QS per-line submitted/certified/measured quantity and reduction reason are now projected for the awarded Contractor's own claim; aggregate-only legacy decisions remain unsplit. Regression sources are written but unexecuted. | P | F-01/F-02; see `specs/233-contractor-ipc-line-decision-history/spec.md` |
 | BA-F09 AC1 | Supplied verified bank facts and exact immutable pin append a synthetic transfer event; real upload/verification is absent. | P | F-03/G5 |
-| BA-F09 AC2 | `PC-PAYMENT-PARTIAL-COMMITTED` and `PC-PAYMENT-FULL-COMMITTED` derive 40 paid/60 due then 100 paid/0 due. | M | F-03/G5 |
+| BA-F09 AC2 | `PC-PAYMENT-PARTIAL-COMMITTED` and `PC-PAYMENT-FULL-COMMITTED` derive 40 paid/60 due then 100 paid/0 due. F-04 history now projects only the corresponding Unpaid/PartiallyPaid/Paid status from the exact payable and installment ledger, without returning values; regression source added but unexecuted. | P | F-03/F-04/G5 |
 | BA-F09 AC3 | Unverified, duplicate, wrong IPC, excess, nonpositive and missing pin fail closed without a committed payment event. | M | F-03/G5 |
 | BA-F09 AC4 | `PC-RECEIPT-SEPARATE-COMMITTED` is separately dated and does not alter Paid status. | M | F-03/G5 |
 | BA-F09 AC5 | Immutable transfer correction and linked formal adjustment are absent. | U | F-03/G5 |

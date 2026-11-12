@@ -1,5 +1,18 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — F-04 status-only settlement history
+
+The Contract payment-history endpoint no longer hardcodes every Owner
+instruction as Unpaid/Unavailable. It derives Unpaid, PartiallyPaid, or Paid
+from the exact Owner-approved payable and manually verified installments
+bound to the same instruction, IPC business version, and currency. Missing or
+inconsistent sources remain unavailable. The API emits statuses only; amounts,
+currency, transfer/evidence references, and due dates remain absent. Updated
+the read-only repository/service, OpenAPI, BFF validation/types, EN/AR labels,
+and regression sources. No payment action, state write, external transfer, or
+bank verification was added. Verification is deferred to the coordinated
+Payments/API/contract/Web bulk pass; F-04 remains open.
+
 ## Coding checkpoint — 2026-11-12 — Owner IPC review duty separation
 
 Added regression coverage for the existing Owner IPC duty-separation rule at
