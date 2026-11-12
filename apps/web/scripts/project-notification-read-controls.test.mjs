@@ -68,8 +68,12 @@ test("project notification live stream is bounded, private, current-session, and
     readFile(tenderDocuments, "utf8"),
     readFile(notificationContract, "utf8"),
   ]);
+  const serviceSource = await readFile(new URL("../../api/app/Modules/ProjectNotifications/Services/ProjectNotifications.php", import.meta.url), "utf8");
+  assert.match(serviceSource, /customerAccountFor\(\$user\)[\s\S]*?canReadProject\(\$user, \$projectId\)/);
   assert.match(apiSource, /notifications->list\(\$user, \$projectId\)/);
+  assert.match(apiSource, /if \(!\$user instanceof User \|\| \$notifications->list\(\$user, \$projectId\)\['status'\] !== 'ready'\)/);
   assert.match(apiSource, /for \(\$tick = 0; \$tick < 25; \$tick\+\+\)/);
+  assert.match(apiSource, /\$result = \$notifications->list\(\$user, \$projectId\);[\s\S]*?\$result\['status'\] !== 'ready'[\s\S]*?access-revoked/);
   assert.match(apiSource, /access-revoked/);
   assert.match(apiSource, /private, no-store, no-transform/);
   assert.match(routeSource, /projectNotificationStream\(handle, projectId\)/);

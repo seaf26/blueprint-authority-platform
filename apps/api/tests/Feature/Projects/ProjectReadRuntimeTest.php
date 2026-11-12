@@ -7,8 +7,11 @@ use App\Modules\IdentityAccess\Models\Company;
 use App\Modules\IdentityAccess\Models\CustomerAccount;
 use App\Modules\IdentityAccess\Models\CustomerAccountLoginIdentity;
 use App\Modules\IdentityAccess\Models\ScopedAccessGrant;
+use App\Modules\ProjectNotifications\Http\Controllers\StreamProjectNotificationsController;
+use App\Modules\ProjectNotifications\Services\ProjectNotifications;
 use App\Modules\Projects\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Laravel\Passport\Passport;
@@ -80,6 +83,51 @@ final class ProjectReadRuntimeTest extends TestCase
             ->update(['status' => 'revoked', 'revoked_at' => now()]);
 
         $this->getJson('/api/v1/projects/'.self::PROJECT_ID)->assertNotFound();
+    }
+
+    public function test_project_notification_list_requires_current_project_read_authority(): void
+    {
+        $user = $this->mappedUser();
+        $this->createProject();
+        $notifications = app(ProjectNotifications::class);
+
+        self::assertSame('inaccessible', $notifications->list($user, self::PROJECT_ID)['status']);
+
+        $this->createProjectReadGrant();
+        self::assertSame('ready', $notifications->list($user, self::PROJECT_ID)['status']);
+
+        ScopedAccessGrant::query()->where('id', '80000000-0000-0000-0000-000000000001')
+            ->update(['status' => 'revoked', 'revoked_at' => now()]);
+
+        self::assertSame('inaccessible', $notifications->list($user, self::PROJECT_ID)['status']);
+    }
+
+    public function test_project_notification_stream_emits_access_revoked_after_project_read_is_revoked(): void
+    {
+        $user = $this->mappedUser();
+        $this->createProject();
+        $request = Request::create('/api/v1/projects/'.self::PROJECT_ID.'/notifications/stream');
+        $request->setUserResolver(static fn (): User => $user);
+
+        $controller = app(StreamProjectNotificationsController::class);
+        $notifications = app(ProjectNotifications::class);
+        $denied = $controller($request, self::PROJECT_ID, $notifications);
+        self::assertInstanceOf(\Illuminate\Http\JsonResponse::class, $denied);
+        self::assertSame(404, $denied->getStatusCode());
+
+        $this->createProjectReadGrant();
+        $response = $controller($request, self::PROJECT_ID, $notifications);
+        self::assertInstanceOf(\Symfony\Component\HttpFoundation\StreamedResponse::class, $response);
+
+        ScopedAccessGrant::query()->where('id', '80000000-0000-0000-0000-000000000001')
+            ->update(['status' => 'revoked', 'revoked_at' => now()]);
+
+        ob_start();
+        $response->sendContent();
+        $stream = (string) ob_get_clean();
+
+        self::assertStringContainsString("event: access-revoked\ndata: {}", $stream);
+        self::assertStringNotContainsString('event: inbox', $stream);
     }
 
     private function createProject(): Project

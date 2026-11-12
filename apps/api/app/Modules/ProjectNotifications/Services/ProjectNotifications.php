@@ -66,7 +66,11 @@ final readonly class ProjectNotifications
     public function list(User $user, string $projectId): array
     {
         $account = $this->authority->customerAccountFor($user);
-        if ($account === null) {
+        if ($account === null || ! $this->authority->canReadProject($user, $projectId)) {
+            return ['status' => 'inaccessible', 'items' => []];
+        }
+        $currentAccount = $this->authority->customerAccountFor($user);
+        if ($currentAccount === null || $currentAccount->id !== $account->id || $currentAccount->company_id !== $account->company_id) {
             return ['status' => 'inaccessible', 'items' => []];
         }
 
