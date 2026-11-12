@@ -20,3 +20,8 @@ Protect unfinished three-party site handover work from accidental dashboard navi
 ## Status
 
 Implementation source is present but unverified. M-05 and W-04 remain open pending bulk verification, independent review, and owner acceptance.
+
+## W-04 command-identity regression follow-up — 2026-11-12
+
+- The handover panel already resets the matching idempotency key when create dates/signers/narrative, revision facts, or the selected attachment changes. The deferred regression now asserts each reset is paired with its own dirty draft update, including attachment clear/reselection.
+- This closes a source-coverage gap only; no handover command behavior or server policy changed. The focused Web regression remains unrun for the coordinated verification batch. M-05 and W-04 remain open.

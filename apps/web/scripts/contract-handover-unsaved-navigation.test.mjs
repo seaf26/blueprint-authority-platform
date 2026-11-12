@@ -34,3 +34,40 @@ test("Contract handover drafts clear only after a confirmed matching server resu
   assert.match(upload, /attachmentCommandId\.current = ""/);
   assert.match(revise, /revisionCommandId\.current = ""/);
 });
+
+test("editing each handover draft rotates only its matching command identity", () => {
+  const panel = read("../src/app/(main)/dashboard/projects/[projectId]/contracts/[contractId]/handover/site-handover-panel.tsx");
+
+  const createFields = [
+    "inspectionDate",
+    "effectiveDate",
+    "designatedOwnerProjectManagerId",
+    "designatedContractorSiteManagerId",
+  ];
+  for (const field of createFields) {
+    assert.match(
+      panel,
+      new RegExp(`createCommandId\\.current = "";\\s*markDirty\\("handover:create"\\);\\s*setCreateFields\\(\\(fields\\) => \\(\\{ \\.\\.\\.fields, ${field}: value \\}\\)\\)`),
+      `editing ${field} must rotate the create command identity before updating the draft`,
+    );
+  }
+  assert.match(
+    panel,
+    /createCommandId\.current = "";\s*markDirty\("handover:create"\);\s*setCreateFields\(\(fields\) => \(\{ \.\.\.fields, \[field\]: value \}\)\)/,
+    "editing create narrative fields must rotate the create command identity",
+  );
+
+  for (const field of ["inspectionDate", "effectiveDate", "siteConditions", "constraints", "observations"]) {
+    assert.match(
+      panel,
+      new RegExp(`revisionCommandId\\.current = "";\\s*markDirty\\("handover:revision"\\);\\s*setRevisionFields\\(\\(fields\\) => \\(\\{ \\.\\.\\.fields, ${field}: event\\.currentTarget\\.value \\}\\)\\)`),
+      `editing ${field} must rotate the revision command identity before updating the draft`,
+    );
+  }
+
+  assert.match(
+    panel,
+    /setAttachmentFile\(file\);\s*attachmentCommandId\.current = "";\s*if \(file\) markDirty\("handover:attachment"\);\s*else clearDirty\("handover:attachment"\);/,
+    "selecting or clearing an attachment must rotate and update only its own draft state",
+  );
+});
