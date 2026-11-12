@@ -222,7 +222,7 @@ final readonly class RecordContractSiteHandover
             return ['status' => 'denied'];
         }
 
-        return DB::transaction(function () use ($user, $actor, $contractId, $handoverId): array {
+        return DB::transaction(function () use ($user, $actor, $contractId, $handoverId, $expectedVersion): array {
             $currentActor = $this->authority->customerAccountFor($user);
             if ($currentActor === null || $currentActor->id !== $actor->id || $currentActor->company_id !== $actor->company_id) {
                 return ['status' => 'denied'];
@@ -237,6 +237,14 @@ final readonly class RecordContractSiteHandover
             $roleId = $this->roleForActor($actor->id, $handover);
             if ($roleId === null || $this->authorizedRoles($actor->id, $actor->company_id, $contract, 'contract.handover.sign', [$roleId]) === []) {
                 return ['status' => 'denied'];
+            }
+            if ((int) $handover['business_version'] !== $expectedVersion) {
+                return ['status' => 'stale-handover'];
+            }
+            if (! $this->handovers->hasEligibleCurrentAttachment(
+                $handover['id'], $contractId, $contract['project_id'], $handoverId, (int) $handover['business_version'],
+            )) {
+                return ['status' => 'attachment-required'];
             }
 
             // No accepted signature method/legal-effect policy is available. Keep this

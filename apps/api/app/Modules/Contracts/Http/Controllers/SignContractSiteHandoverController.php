@@ -27,6 +27,10 @@ final class SignContractSiteHandoverController extends Controller
             return response()->json(['error' => ['code' => 'SIGNATURE_POLICY_UNAVAILABLE', 'message' => 'Handover signatures and Site activation are unavailable until their policy is approved.', 'retryable' => false]], 503);
         }
 
+        if ($result['status'] === 'attachment-required') {
+            return response()->json(['error' => ['code' => 'HANDOVER_ATTACHMENT_REQUIRED', 'message' => 'At least one current contract-scoped attachment is required for this handover version.', 'retryable' => false]], 422);
+        }
+
         if (in_array($result['status'], ['committed', 'replayed'], true)) {
             $data = $result['result'];
             $body = [

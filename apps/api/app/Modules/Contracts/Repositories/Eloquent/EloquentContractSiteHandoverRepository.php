@@ -76,6 +76,23 @@ final readonly class EloquentContractSiteHandoverRepository implements ContractS
             ->all();
     }
 
+    public function hasEligibleCurrentAttachment(string $revisionId, string $contractId, string $projectId, string $handoverId, int $businessVersion): bool
+    {
+        return DB::table('contract_site_handover_attachments as attachment')
+            ->join('controlled_file_versions as file_version', 'file_version.file_version_id', '=', 'attachment.file_version_id')
+            ->where('attachment.handover_revision_id', $revisionId)
+            ->where('attachment.contract_id', $contractId)
+            ->where('attachment.project_id', $projectId)
+            ->where('attachment.handover_id', $handoverId)
+            ->where('attachment.business_version', $businessVersion)
+            ->where('file_version.project_id', $projectId)
+            ->where('file_version.scope_contract_id', $contractId)
+            ->where('file_version.owning_record_type', 'site-handover')
+            ->where('file_version.owning_record_id', $handoverId)
+            ->where('file_version.owning_business_version', $businessVersion)
+            ->exists();
+    }
+
     public function signatures(string $handoverRevisionId): array
     {
         return DB::table('contract_site_handover_signatures')
@@ -273,6 +290,16 @@ final readonly class EloquentContractSiteHandoverRepository implements ContractS
 
     public function recordSignature(array $facts): array
     {
+        if (! $this->hasEligibleCurrentAttachment(
+            $facts['handover_revision_id'],
+            $facts['contract_id'],
+            $facts['project_id'],
+            $facts['handover']['handover_id'],
+            (int) $facts['handover']['business_version'],
+        )) {
+            throw new \LogicException('A current contract-scoped handover attachment is required before sign-off.');
+        }
+
         $at = now();
         $eventId = (string) Str::uuid();
         $this->insertSignature($facts, $at);

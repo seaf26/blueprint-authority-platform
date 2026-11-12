@@ -4,6 +4,13 @@ Status: implementation verified locally; owner review and BA-M11 completion rema
 
 Scope: local dirty workcopy on `feature/dashboard-login-action-gates`; this checkpoint covers the newly added creation form and eligible-signer picker while preserving all unrelated existing changes.
 
+## M-05 attachment-completeness source checkpoint — 2026-11-12
+
+- Sign-off readiness now returns `HANDOVER_ATTACHMENT_REQUIRED` unless an attachment is linked to the exact current handover revision and its immutable FileVersion matches that handover ID/version, project, and Contract scope. The Site-activation write path repeats this prerequisite.
+- Draft creation and the existing exact-version upload sequence remain available. EN/AR readiness copy comes from the server's `attachment_ready` projection. Signature method, LOA, completion-date, appointment, and other sign-off policy rules are unchanged.
+- Regression sources cover missing attachment denial and no-side-effect history, a valid exact-version attachment reaching the existing signature-policy gate, wrong-Contract/wrong-version evidence rejection, and append-only attachment history.
+- **Allowed checks only:** `git diff --check` and PHP syntax checks. Tests, lint, typecheck, build, database, and browser checks remain deferred to the coordinated bulk pass. M-05 remains open.
+
 Verification checkpoint — 2026-10-26:
 
 - MySQL 8.0.33 isolated test database: clean `migrate:fresh --env=testing --force` completed all migrations in timestamp order. The `users` table was created before `projects`, and `projects` before `contracts`/handover tables; no foreign-key or users-table collision reproduced.

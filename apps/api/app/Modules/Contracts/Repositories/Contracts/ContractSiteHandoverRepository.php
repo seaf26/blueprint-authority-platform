@@ -22,6 +22,8 @@ interface ContractSiteHandoverRepository
     /** @return list<string> */
     public function signatureRoles(string $handoverRevisionId): array;
 
+    public function hasEligibleCurrentAttachment(string $revisionId, string $contractId, string $projectId, string $handoverId, int $businessVersion): bool;
+
     /** @return list<array{role_id:string,actor_customer_account_id:string,recorded_at:string}> */
     public function signatures(string $handoverRevisionId): array;
 

@@ -1699,6 +1699,7 @@ test("loads the exact current contract handover and only approved signature fiel
               designated_owner_project_manager_id: "00000000-0000-4000-8000-000000000203",
               designated_contractor_site_manager_id: "00000000-0000-4000-8000-000000000204",
               designated_resident_engineer_id: "00000000-0000-4000-8000-000000000205",
+              attachment_ready: true,
               signatures: [
                 {
                   role_id: "owner-project-manager",
@@ -1834,6 +1835,28 @@ test("signs only the exact current handover version through the server session",
     missingRoles: ["contractor-site-manager", "execution-resident-engineer"],
     programmeStatus: "PendingApproval",
   });
+});
+
+test("maps the server handover evidence prerequisite to a distinct readiness result", async () => {
+  const result = await signContractSiteHandover(
+    "opaque-session",
+    {
+      getSessionCredentials: async () => session(),
+      refreshTokens: async () => null,
+      rotateSession: async () => false,
+      requestSignContractSiteHandover: async () => projectsResponse(422, {
+        error: { code: "HANDOVER_ATTACHMENT_REQUIRED", message: "evidence required", retryable: false },
+      }),
+    },
+    {
+      contractId: "00000000-0000-4000-8000-000000000211",
+      handoverId: "00000000-0000-4000-8000-000000000212",
+      commandId: "00000000-0000-4000-8000-000000000214",
+      expectedHandoverVersion: 1,
+    },
+  );
+
+  assert.deepEqual(result, { status: "attachment-required" });
 });
 
 test("revises the exact current handover through the server session and receives only the new version result", async () => {

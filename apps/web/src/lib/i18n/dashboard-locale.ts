@@ -1606,6 +1606,7 @@ export const dashboardMessages = {
           observations: "Observations",
           supportingEvidence: "Supporting evidence",
           noEvidence: "No evidence files are attached to this handover version.",
+          attachmentRequired: "Readiness is blocked until at least one current file version is attached to this exact contract and handover version.",
           attachmentPreview: {
             previewFile: "Preview file",
             closePreview: "Close preview",
@@ -1647,6 +1648,7 @@ export const dashboardMessages = {
           notDesignatedSigner: "Your account is not one of the three designated signers for this handover.",
           alreadySigned: "Your sign-off is already recorded.",
           signUnavailable: "The contract's signature method is not configured. Sign-off and Site activation remain unavailable.",
+          signAttachmentRequired: "Attach at least one current file version to this exact handover version before sign-off readiness can proceed.",
           signFailed: "The sign-off could not be recorded. Refresh and try again.",
           signSuccess: "Your sign-off was recorded for this exact handover version.",
           signUnconfirmed: "The sign-off result is not confirmed. Retry to safely check the same command.",
@@ -5486,6 +5488,7 @@ export const dashboardMessages = {
           observations: "الملاحظات",
           supportingEvidence: "المستندات المؤيدة",
           noEvidence: "لا توجد ملفات مؤيدة مرفقة بإصدار محضر التسليم هذا.",
+          attachmentRequired: "يتوقف الاستعداد حتى إرفاق إصدار ملف حالي بهذا العقد وإصدار محضر التسليم المحدد.",
           attachmentPreview: {
             previewFile: "معاينة الملف",
             closePreview: "إغلاق المعاينة",
@@ -5527,6 +5530,7 @@ export const dashboardMessages = {
           notDesignatedSigner: "حسابك ليس من بين الموقّعين الثلاثة المحددين لهذا المحضر.",
           alreadySigned: "تم تسجيل اعتمادك بالفعل.",
           signUnavailable: "لم تُضبط طريقة توقيع العقد. يظل الاعتماد وتفعيل الموقع غير متاحين.",
+          signAttachmentRequired: "أرفق إصدار ملف حاليًا بإصدار محضر التسليم المحدد قبل متابعة الاستعداد للاعتماد.",
           signFailed: "تعذر تسجيل الاعتماد. حدّث الصفحة ثم حاول مجددًا.",
           signSuccess: "تم تسجيل اعتمادك على إصدار محضر التسليم المحدد هذا.",
           signUnconfirmed: "لم تتأكد نتيجة التوقيع. أعد المحاولة للتحقق بأمان من الأمر نفسه.",

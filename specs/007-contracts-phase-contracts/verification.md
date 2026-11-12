@@ -55,7 +55,7 @@ The authoritative `requiredHandoverRef` is supplied per Active contract; a Draft
 | BA-M09.3 | exact approval event; M-04 | Durable baseline lock and dates are not produced. |
 | BA-M09.4 | exact programme version, RE actor, reason/current grant; M-04 | Override guard proven; no EOT inferred. |
 | BA-M10.1–4 | none; M-04 | Weekly actuals, comparison, corrections and scoped progress API remain implementation work; no baseline-free actual is claimed. |
-| BA-M11.1 | handover contract/date/conditions/constraints; M-05 | Inspection date/attachments are not modeled. |
+| BA-M11.1 | `ContractSiteHandoverTest::test_signoff_readiness_requires_an_exact_current_contract_scoped_attachment_and_keeps_history_immutable`; M-05 | Attachment completeness is guarded at sign-off readiness and the Site-activation write path. Acceptance remains unverified pending the coordinated bulk pass. |
 | BA-M11.2 | `CP-HANDOVER-UNLOCKS-WITH-PENDING-PROGRAMME`; M-05/G3 | Exact version has designated Owner PM, awarded Site Manager and appointed RE signatures. |
 | BA-M11.3 | missing-signature corruption; M-05/G3 | Activation denied; named missing-party response not modeled. |
 | BA-M11.4 | authoritative revised handover selection with old signed/new unsigned fixture corruption; M-05/G3 | The explicitly required revised ID/version must collect all three signatures. A prior signed revision cannot unlock it; no arbitrary highest-version selection occurs. |

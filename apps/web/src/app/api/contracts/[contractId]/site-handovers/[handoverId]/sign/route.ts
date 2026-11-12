@@ -49,6 +49,7 @@ export async function POST(request: Request, { params }: Context) {
       inaccessible: 404,
       conflict: 409,
       blocked: 422,
+      "attachment-required": 422,
       invalid: 422,
       unavailable: 502,
     }[result.status] ?? 502;

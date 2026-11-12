@@ -286,6 +286,8 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
     );
   } else if (handover?.signatures.some((signature) => signature.roleId === signerRole)) {
     signoffContent = <p className="text-muted-foreground border-t pt-4 text-sm">{copy.alreadySigned}</p>;
+  } else if (!handover?.attachmentReady) {
+    signoffContent = <p className="text-muted-foreground border-t pt-4 text-sm" role="status">{copy.signAttachmentRequired}</p>;
   } else {
     signoffContent = (
       <p className="text-muted-foreground border-t pt-4 text-sm" role="status">
@@ -341,6 +343,7 @@ export function SiteHandoverPanel({ result, signerRole, contractId, contractBusi
             </div>
             <div className="space-y-2 border-t pt-4">
               <h2 className="text-sm font-medium">{copy.supportingEvidence}</h2>
+              {!handover.attachmentReady ? <p className="text-muted-foreground text-sm" role="status">{copy.attachmentRequired}</p> : null}
               {handover.attachments.length ? (
                 <ul className="space-y-2">
                   {handover.attachments.map((attachment) => (

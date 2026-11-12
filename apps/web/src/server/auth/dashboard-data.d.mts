@@ -3096,6 +3096,7 @@ export type ContractSiteHandover = {
   designatedOwnerProjectManagerId: string;
   designatedContractorSiteManagerId: string;
   designatedResidentEngineerId: string;
+  attachmentReady: boolean;
   signatures: Array<{ roleId: string; actorCustomerAccountId: string; recordedAt: string }>;
   attachments: Array<{
     fileVersionId: string;
@@ -3200,7 +3201,7 @@ export type SignContractSiteHandoverResult =
       missingRoles: string[];
       programmeStatus: "PendingApproval" | "BaselineLocked";
     }
-  | { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "blocked" | "invalid" | "unavailable" };
+  | { status: "unauthenticated" | "denied" | "inaccessible" | "conflict" | "blocked" | "attachment-required" | "invalid" | "unavailable" };
 export function signContractSiteHandover(
   sessionHandle: string | null | undefined,
   dependencies: {

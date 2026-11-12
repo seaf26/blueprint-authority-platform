@@ -2,7 +2,7 @@
 
 ## Goal
 
-Connect the existing active-contract handover creation command to the dashboard so the appointed Resident Engineer can record the inspection date, handover date, conditions, constraints, and observations, choose the exact currently eligible Owner Project Manager and Contractor Site Manager, and attach exact-version evidence before any party signs.
+Connect the existing active-contract handover creation command to the dashboard so the appointed Resident Engineer can record the inspection date, handover date, conditions, constraints, and observations, choose the exact currently eligible Owner Project Manager and Contractor Site Manager, and attach exact-version evidence before sign-off readiness can proceed.
 
 ## Authority and boundary
 
@@ -13,6 +13,7 @@ Connect the existing active-contract handover creation command to the dashboard 
 - Any signer-discovery interface belongs to IdentityAccess, which owns grant/account reads. Contracts calls a scoped published interface; no module writes another module's tables.
 - Return only eligible account ID and display label for this exact contract to a currently authorized Resident Engineer. Fail closed when no eligible signer exists. Never accept caller company/role or weaken the existing command checks.
 - Keep exact version pins, session-backed BFF, same-origin/CSRF checks, stable idempotency, append-only evidence references, and private file behavior.
+- A handover may be created as a draft and receive evidence afterward. Sign-off readiness and any Site-activation write require at least one linked FileVersion whose attachment row and controlled file version both match the exact current handover revision, project, and Contract scope.
 
 ## Owned files
 

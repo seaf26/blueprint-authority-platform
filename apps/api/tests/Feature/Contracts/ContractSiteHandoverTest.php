@@ -405,6 +405,7 @@ final class ContractSiteHandoverTest extends TestCase
 
     public function test_handover_record_stays_locked_while_signature_policy_is_unavailable(): void
     {
+        Storage::fake('local');
         $this->setUpAuthorities();
         Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
 
@@ -461,6 +462,10 @@ final class ContractSiteHandoverTest extends TestCase
             ->assertStatus(409)
             ->assertJsonPath('error.code', 'HANDOVER_REVISION_REQUIRED');
 
+        $this->post('/api/v1/contracts/'.self::CONTRACT.'/site-handovers/'.$handoverId.'/attachments', [
+            'file' => UploadedFile::fake()->createWithContent('signoff-evidence.txt', 'synthetic evidence'),
+        ], ['Idempotency-Key' => 'handover-create-signoff-evidence'])->assertCreated();
+
         foreach ([self::OWNER_PM, self::CONTRACTOR_SM, self::RESIDENT_ENGINEER] as $index => $accountId) {
             Passport::actingAs($this->users[$accountId]);
             $response = $this->withHeader('Idempotency-Key', 'handover-sign-'.($index + 1))->postJson('/api/v1/contracts/'.self::CONTRACT.'/site-handovers/'.$handoverId.'/commands:sign', [
@@ -503,12 +508,17 @@ final class ContractSiteHandoverTest extends TestCase
 
     public function test_handover_signature_and_site_activation_remain_unavailable_without_approved_signature_policy(): void
     {
+        Storage::fake('local');
         $this->setUpAuthorities();
         Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
         $handoverId = $this->withHeader('Idempotency-Key', 'policy-gated-handover-create')
             ->postJson('/api/v1/contracts/'.self::CONTRACT.'/site-handovers', $this->handoverRequest())
             ->assertCreated()
             ->json('data.ref.record_id');
+
+        $this->post('/api/v1/contracts/'.self::CONTRACT.'/site-handovers/'.$handoverId.'/attachments', [
+            'file' => UploadedFile::fake()->createWithContent('policy-gated-evidence.txt', 'synthetic evidence'),
+        ], ['Idempotency-Key' => 'policy-gated-handover-evidence'])->assertCreated();
 
         $auditCount = DB::table('contract_site_handover_audits')->where('record_id', $handoverId)->count();
         $outboxCount = DB::table('outbox_messages')->where('aggregate_id', $handoverId)->count();
@@ -659,12 +669,16 @@ final class ContractSiteHandoverTest extends TestCase
 
     public function test_malformed_accepted_loa_reference_cannot_start_or_unlock_a_handover(): void
     {
+        Storage::fake('local');
         $this->setUpAuthorities();
         Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
         $handoverId = $this->withHeader('Idempotency-Key', 'valid-accepted-loa-handover')
             ->postJson('/api/v1/contracts/'.self::CONTRACT.'/site-handovers', $this->handoverRequest())
             ->assertCreated()
             ->json('data.ref.record_id');
+        $this->post('/api/v1/contracts/'.self::CONTRACT.'/site-handovers/'.$handoverId.'/attachments', [
+            'file' => UploadedFile::fake()->createWithContent('accepted-loa-evidence.txt', 'synthetic evidence'),
+        ], ['Idempotency-Key' => 'accepted-loa-handover-evidence'])->assertCreated();
         foreach ([self::OWNER_PM, self::CONTRACTOR_SM] as $index => $accountId) {
             Passport::actingAs($this->users[$accountId]);
             $this->withHeader('Idempotency-Key', 'accepted-loa-before-malformed-'.$index)
@@ -698,7 +712,7 @@ final class ContractSiteHandoverTest extends TestCase
         $this->assertDatabaseCount('contract_site_handover_signatures', 0);
         $this->assertDatabaseMissing('contract_site_handover_commands', ['command_id' => 'missing-accepted-loa-handover']);
         $this->assertDatabaseMissing('contract_site_handover_commands', ['command_id' => 'malformed-accepted-loa-final-signature']);
-        $this->assertDatabaseHas('contracts', ['id' => self::CONTRACT, 'site_activation' => 'Locked', 'record_version' => 2]);
+        $this->assertDatabaseHas('contracts', ['id' => self::CONTRACT, 'site_activation' => 'Locked', 'record_version' => 3]);
     }
 
     public function test_unrecognized_accepted_loa_record_type_cannot_start_a_handover(): void
@@ -764,9 +778,13 @@ final class ContractSiteHandoverTest extends TestCase
 
     public function test_a_signer_cannot_sign_for_another_party_or_repeat_a_signature(): void
     {
+        Storage::fake('local');
         $this->setUpAuthorities();
         Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
         $handover = $this->withHeader('Idempotency-Key', 'duplicate-create')->postJson('/api/v1/contracts/'.self::CONTRACT.'/site-handovers', $this->handoverRequest())->assertCreated()->json('data.ref.record_id');
+        $this->post('/api/v1/contracts/'.self::CONTRACT.'/site-handovers/'.$handover.'/attachments', [
+            'file' => UploadedFile::fake()->createWithContent('repeat-sign-evidence.txt', 'synthetic evidence'),
+        ], ['Idempotency-Key' => 'repeat-sign-evidence'])->assertCreated();
 
         $this->withHeader('Idempotency-Key', 're-sign-1')->postJson('/api/v1/contracts/'.self::CONTRACT.'/site-handovers/'.$handover.'/commands:sign', ['expected_handover_version' => 1])
             ->assertStatus(503)->assertJsonPath('error.code', 'SIGNATURE_POLICY_UNAVAILABLE');
@@ -926,6 +944,77 @@ final class ContractSiteHandoverTest extends TestCase
         self::assertSame($auditCountAfterRevocation, DB::table('contract_site_handover_audits')->where('record_id', $handoverId)->count());
     }
 
+    public function test_signoff_readiness_requires_an_exact_current_contract_scoped_attachment_and_keeps_history_immutable(): void
+    {
+        Storage::fake('local');
+        $this->setUpAuthorities();
+        Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
+        $handoverId = $this->withHeader('Idempotency-Key', 'm05-evidence-create')
+            ->postJson('/api/v1/contracts/'.self::CONTRACT.'/site-handovers', $this->handoverRequest())
+            ->assertCreated()->json('data.ref.record_id');
+        $revisionId = DB::table('contract_site_handover_revisions')->where('handover_id', $handoverId)->value('id');
+        $revisionSnapshot = DB::table('contract_site_handover_revisions')->where('id', $revisionId)->first();
+        $auditCount = DB::table('contract_site_handover_audits')->where('record_id', $handoverId)->count();
+        $outboxCount = DB::table('outbox_messages')->where('aggregate_id', $handoverId)->count();
+
+        Passport::actingAs($this->users[self::OWNER_PM]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site-handover')->assertOk()
+            ->assertJsonPath('data.handover.attachment_ready', false);
+        $this->withHeader('Idempotency-Key', 'm05-evidence-no-attachment-sign')
+            ->postJson('/api/v1/contracts/'.self::CONTRACT.'/site-handovers/'.$handoverId.'/commands:sign', ['expected_handover_version' => 1])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'HANDOVER_ATTACHMENT_REQUIRED');
+        self::assertSame(0, DB::table('contract_site_handover_signatures')->count());
+        self::assertDatabaseMissing('contract_site_handover_commands', ['command_id' => 'm05-evidence-no-attachment-sign']);
+        self::assertSame($auditCount, DB::table('contract_site_handover_audits')->where('record_id', $handoverId)->count());
+        self::assertSame($outboxCount, DB::table('outbox_messages')->where('aggregate_id', $handoverId)->count());
+
+        Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
+        $fileVersionId = $this->post('/api/v1/contracts/'.self::CONTRACT.'/site-handovers/'.$handoverId.'/attachments', [
+            'file' => UploadedFile::fake()->createWithContent('m05-current-evidence.txt', 'exact current handover evidence'),
+        ], ['Idempotency-Key' => 'm05-evidence-current-upload'])->assertCreated()->json('data.file_version_id');
+        Passport::actingAs($this->users[self::OWNER_PM]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site-handover')->assertOk()
+            ->assertJsonPath('data.handover.attachment_ready', true)
+            ->assertJsonPath('data.handover.attachments.0.file_version_id', $fileVersionId);
+        $this->withHeader('Idempotency-Key', 'm05-evidence-current-sign')
+            ->postJson('/api/v1/contracts/'.self::CONTRACT.'/site-handovers/'.$handoverId.'/commands:sign', ['expected_handover_version' => 1])
+            ->assertStatus(503)->assertJsonPath('error.code', 'SIGNATURE_POLICY_UNAVAILABLE');
+
+        self::assertSame($revisionSnapshot->observations, DB::table('contract_site_handover_revisions')->where('id', $revisionId)->value('observations'));
+        self::assertSame(1, DB::table('contract_site_handover_attachments')->where('handover_revision_id', $revisionId)->count());
+        $this->expectException(QueryException::class);
+        DB::table('contract_site_handover_attachments')->where('handover_revision_id', $revisionId)->update(['business_version' => 2]);
+    }
+
+    public function test_signoff_readiness_rejects_wrong_contract_or_handover_version_file_links(): void
+    {
+        Storage::fake('local');
+        $this->setUpAuthorities();
+        Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
+        $handoverId = $this->withHeader('Idempotency-Key', 'm05-scope-create')
+            ->postJson('/api/v1/contracts/'.self::CONTRACT.'/site-handovers', $this->handoverRequest())
+            ->assertCreated()->json('data.ref.record_id');
+        $revisionId = DB::table('contract_site_handover_revisions')->where('handover_id', $handoverId)->value('id');
+        $wrongContractFile = $this->createScopedTestFileVersion(self::PROJECT, self::RESIDENT_ENGINEER, self::CONSULTANT_COMPANY, self::CONSULTANT_COMPANY, $handoverId, 1, '76000000-0000-0000-0000-000000000012');
+        $wrongVersionFile = $this->createScopedTestFileVersion(self::PROJECT, self::RESIDENT_ENGINEER, self::CONSULTANT_COMPANY, self::CONSULTANT_COMPANY, $handoverId, 2, self::CONTRACT);
+        foreach ([$wrongContractFile, $wrongVersionFile] as $index => $fileVersionId) {
+            DB::table('contract_site_handover_attachments')->insert([
+                'id' => (string) str()->uuid(), 'handover_revision_id' => $revisionId, 'handover_id' => $handoverId,
+                'contract_id' => self::CONTRACT, 'project_id' => self::PROJECT, 'business_version' => 1,
+                'file_version_id' => $fileVersionId, 'uploaded_by_customer_account_id' => self::RESIDENT_ENGINEER,
+                'command_id' => 'm05-invalid-scope-link-'.$index, 'recorded_at' => now()->addSeconds($index),
+            ]);
+        }
+        Passport::actingAs($this->users[self::OWNER_PM]);
+        $this->getJson('/api/v1/contracts/'.self::CONTRACT.'/site-handover')->assertOk()
+            ->assertJsonPath('data.handover.attachment_ready', false);
+        $this->withHeader('Idempotency-Key', 'm05-invalid-scope-sign')
+            ->postJson('/api/v1/contracts/'.self::CONTRACT.'/site-handovers/'.$handoverId.'/commands:sign', ['expected_handover_version' => 1])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'HANDOVER_ATTACHMENT_REQUIRED');
+        self::assertSame(0, DB::table('contract_site_handover_signatures')->count());
+        self::assertDatabaseMissing('contract_site_handover_commands', ['command_id' => 'm05-invalid-scope-sign']);
+    }
+
     public function test_handover_attachment_discards_staged_file_if_login_identity_disappears_at_commit_recheck(): void
     {
         Storage::fake('local');
@@ -1051,7 +1140,7 @@ final class ContractSiteHandoverTest extends TestCase
         self::assertNotSame($currentFile, $foreignCompanyFile);
     }
 
-    private function createScopedTestFileVersion(string $projectId, string $uploaderId, string $uploaderCompanyId, string $scopeCompanyId, string $handoverId): string
+    private function createScopedTestFileVersion(string $projectId, string $uploaderId, string $uploaderCompanyId, string $scopeCompanyId, string $handoverId, int $businessVersion = 1, string $contractId = self::CONTRACT): string
     {
         $outcome = app(UploadScopedEvidenceFileVersion::class)->handle(new ScopedFileUpload(
             file: UploadedFile::fake()->createWithContent('foreign-scope.txt', 'synthetic foreign-scope evidence'),
@@ -1061,10 +1150,10 @@ final class ContractSiteHandoverTest extends TestCase
             projectId: $projectId,
             owningRecordType: 'site-handover',
             owningRecordId: $handoverId,
-            businessVersion: 1,
+            businessVersion: $businessVersion,
             stillAuthorized: static fn (bool $isReplay): bool => true,
             scopeCompanyId: $scopeCompanyId,
-            scopeContractId: self::CONTRACT,
+            scopeContractId: $contractId,
         ));
 
         self::assertSame('created', $outcome->status);
@@ -1075,6 +1164,7 @@ final class ContractSiteHandoverTest extends TestCase
 
     public function test_handover_revision_remains_versioned_without_legal_signatures_or_site_activation(): void
     {
+        Storage::fake('local');
         $this->setUpAuthorities();
         Passport::actingAs($this->users[self::RESIDENT_ENGINEER]);
         $created = $this->withHeader('Idempotency-Key', 'handover-revision-create')
@@ -1106,6 +1196,10 @@ final class ContractSiteHandoverTest extends TestCase
             'recordId' => $handoverId,
             'businessVersion' => 1,
         ], $createdAuditMetadata['recordRef']);
+
+        $this->post('/api/v1/contracts/'.self::CONTRACT.'/site-handovers/'.$handoverId.'/attachments', [
+            'file' => UploadedFile::fake()->createWithContent('revision-v1-evidence.txt', 'synthetic evidence'),
+        ], ['Idempotency-Key' => 'revision-v1-evidence'])->assertCreated();
 
         foreach ([self::OWNER_PM, self::CONTRACTOR_SM, self::RESIDENT_ENGINEER] as $index => $accountId) {
             Passport::actingAs($this->users[$accountId]);
@@ -1160,6 +1254,10 @@ final class ContractSiteHandoverTest extends TestCase
             'recordId' => $handoverId,
             'businessVersion' => 2,
         ], $revisionAuditMetadata['recordRef']);
+
+        $this->post('/api/v1/contracts/'.self::CONTRACT.'/site-handovers/'.$handoverId.'/attachments', [
+            'file' => UploadedFile::fake()->createWithContent('revision-v2-evidence.txt', 'synthetic evidence'),
+        ], ['Idempotency-Key' => 'revision-v2-evidence'])->assertCreated();
 
         $this->assertDatabaseHas('contract_site_handover_revisions', [
             'handover_id' => $handoverId,

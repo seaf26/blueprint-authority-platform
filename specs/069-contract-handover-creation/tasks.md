@@ -1,5 +1,12 @@
 # Tasks
 
+## M-05 attachment-completeness source checkpoint — 2026-11-12
+
+- [x] Require current exact Contract/project/handover-version evidence before sign-off readiness and guard the Site-activation write path.
+- [x] Preserve draft creation and post-create exact-version uploads; expose server-derived readiness with EN/AR copy.
+- [x] Add API regression sources for missing, valid, wrong-scope/version evidence and append-only history.
+- [ ] Run coordinated Contracts/Web bulk checks and independent review; keep M-05 open until acceptance evidence is complete.
+
 ## BA-M11 AC01 implementation checkpoint — 2026-10-26
 
 - Brief: Add an active-contract Resident-Engineer handover creation flow without changing signing, activation, payment, or legal-signature behavior.

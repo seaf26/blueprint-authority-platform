@@ -6636,6 +6636,7 @@ export async function loadContractSiteHandover(sessionHandle, dependencies, cont
       !UUID_PATTERN.test(handover.designated_owner_project_manager_id ?? "") ||
       !UUID_PATTERN.test(handover.designated_contractor_site_manager_id ?? "") ||
       !UUID_PATTERN.test(handover.designated_resident_engineer_id ?? "") ||
+      typeof handover.attachment_ready !== "boolean" ||
       !Array.isArray(handover.signatures) ||
       !Array.isArray(handover.attachments)
     )
@@ -6702,6 +6703,7 @@ export async function loadContractSiteHandover(sessionHandle, dependencies, cont
         designatedOwnerProjectManagerId: handover.designated_owner_project_manager_id,
         designatedContractorSiteManagerId: handover.designated_contractor_site_manager_id,
         designatedResidentEngineerId: handover.designated_resident_engineer_id,
+        attachmentReady: handover.attachment_ready,
         signatures,
         attachments,
       },
@@ -12216,7 +12218,13 @@ export async function signContractSiteHandover(sessionHandle, dependencies, inpu
   if (result.response.status === 403) return { status: "denied" };
   if (result.response.status === 404) return { status: "inaccessible" };
   if (result.response.status === 409) return { status: "conflict" };
-  if (result.response.status === 422) return { status: "blocked" };
+  if (result.response.status === 422) {
+    try {
+      const error = (await result.response.clone().json())?.error;
+      if (error?.code === "HANDOVER_ATTACHMENT_REQUIRED") return { status: "attachment-required" };
+    } catch {}
+    return { status: "blocked" };
+  }
   if (!result.response.ok) return { status: "unavailable" };
   try {
     const data = (await result.response.json())?.data;

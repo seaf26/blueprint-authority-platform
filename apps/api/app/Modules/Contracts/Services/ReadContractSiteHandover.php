@@ -52,6 +52,9 @@ final readonly class ReadContractSiteHandover
                 'designated_resident_engineer_id' => $handover['created_by_customer_account_id'],
                 'signatures' => $this->handovers->signatures($handover['id']),
                 'attachments' => $this->handovers->attachments($handover['id']),
+                'attachment_ready' => $this->handovers->hasEligibleCurrentAttachment(
+                    $handover['id'], $contractId, $handover['project_id'], $handover['handover_id'], (int) $handover['business_version'],
+                ),
             ],
         ];
     }
