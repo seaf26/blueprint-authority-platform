@@ -128,10 +128,14 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
   const [reason, setReason] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [reviewReasons, setReviewReasons] = useState<Record<string, string>>({});
-  const [pendingId, setPendingId] = useState("");
+  const [proposalPending, setProposalPending] = useState(false);
+  const [pendingReviewIds, setPendingReviewIds] = useState<Set<string>>(() => new Set());
   const [message, setMessage] = useState("");
   const [cvPreview, setCvPreview] = useState<CvPreview | null>(null);
-  const actionPending = useRef(false);
+  const proposalPendingRef = useRef(false);
+  const pendingReviewIdsRef = useRef(new Set<string>());
+  const reviewReasonsRef = useRef<Record<string, string>>({});
+  const fileSelectionAttempt = useRef(0);
   const previewUrl = useRef<string | null>(null);
   const previewRequest = useRef(0);
   const attempt = useRef<{
@@ -217,7 +221,7 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (actionPending.current) return;
+    if (proposalPendingRef.current) return;
     if (
       !file ||
       !name.trim() ||
@@ -229,6 +233,7 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
     const csrf = csrfToken();
     if (!csrf) return setMessage(copy.refreshSession);
     const fingerprint = JSON.stringify([
+      fileSelectionAttempt.current,
       name.trim(),
       role.trim(),
       reason.trim(),
@@ -245,8 +250,8 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
         uploadCommandId: crypto.randomUUID(),
         requestCommandId: crypto.randomUUID(),
       };
-    actionPending.current = true;
-    setPendingId("new");
+    proposalPendingRef.current = true;
+    setProposalPending(true);
     setMessage("");
     const memberId = attempt.current.memberId;
     const teamVersion = 1;
@@ -306,22 +311,23 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
     } catch {
       setMessage(copy.resultUnconfirmed);
     } finally {
-      actionPending.current = false;
-      setPendingId("");
+      proposalPendingRef.current = false;
+      setProposalPending(false);
     }
   }
 
   async function review(item: SiteTeamChange, decision: "approved" | "rejected") {
-    if (actionPending.current) return;
-    const reasonText = reviewReasons[item.id]?.trim() ?? "";
+    if (pendingReviewIdsRef.current.has(item.id)) return;
+    const submittedReason = reviewReasonsRef.current[item.id] ?? "";
+    const reasonText = submittedReason.trim();
     if (!reasonText) return setMessage(copy.reviewReasonRequired);
     const csrf = csrfToken();
     if (!csrf) return setMessage(copy.refreshSession);
     const fingerprint = JSON.stringify([item.id, item.team_version, item.cv_version, decision, reasonText]);
     const commandId = reviewAttempts.current.get(fingerprint) ?? crypto.randomUUID();
     reviewAttempts.current.set(fingerprint, commandId);
-    actionPending.current = true;
-    setPendingId(item.id);
+    pendingReviewIdsRef.current.add(item.id);
+    setPendingReviewIds(new Set(pendingReviewIdsRef.current));
     setMessage("");
     try {
       const response = await fetch(`/api/site-team-changes/${encodeURIComponent(item.id)}/review`, {
@@ -341,7 +347,9 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
         return;
       }
       reviewAttempts.current.delete(fingerprint);
-      clearDirty(`site-team:review:${item.id}`);
+      if (reviewReasonsRef.current[item.id] === submittedReason) {
+        clearDirty(`site-team:review:${item.id}`);
+      }
       setMessage(
         interpolate(copy.decisionRecorded, {
           decision: decision === "approved" ? copy.stateApproved : copy.stateRejected,
@@ -351,8 +359,8 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
     } catch {
       setMessage(copy.resultUnconfirmed);
     } finally {
-      actionPending.current = false;
-      setPendingId("");
+      pendingReviewIdsRef.current.delete(item.id);
+      setPendingReviewIds(new Set(pendingReviewIdsRef.current));
     }
   }
 
@@ -409,7 +417,7 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
                   id="team-change-type"
                   className="border-input bg-background ring-offset-background focus-visible:ring-ring h-10 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                   value={changeType}
-                  disabled={pendingId !== ""}
+                  disabled={proposalPending}
                   onChange={(event) => {
                     setChangeType(event.target.value as "addition" | "replacement");
                     setReplacesMemberId("");
@@ -426,7 +434,7 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
                     id="team-replacement-target"
                     className="border-input bg-background ring-offset-background focus-visible:ring-ring h-10 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                     value={replacesMemberId}
-                    disabled={pendingId !== ""}
+                    disabled={proposalPending}
                     onChange={(event) => setReplacesMemberId(event.target.value)}
                     required
                   >
@@ -446,21 +454,21 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
                   id="team-member-name"
                   autoComplete="name"
                   value={name}
-                  disabled={pendingId !== ""}
+                  disabled={proposalPending}
                   onChange={(event) => setName(event.target.value)}
                   required
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="team-member-role">{copy.role}</Label>
-                <Input id="team-member-role" value={role} disabled={pendingId !== ""} onChange={(event) => setRole(event.target.value)} required />
+                <Input id="team-member-role" value={role} disabled={proposalPending} onChange={(event) => setRole(event.target.value)} required />
               </div>
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="team-member-reason">{copy.reason}</Label>
                 <Textarea
                   id="team-member-reason"
                   value={reason}
-                  disabled={pendingId !== ""}
+                  disabled={proposalPending}
                   onChange={(event) => setReason(event.target.value)}
                   required
                 />
@@ -470,8 +478,9 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
                 <Input
                   id="team-member-cv"
                   type="file"
-                  disabled={pendingId !== ""}
+                  disabled={proposalPending}
                   onChange={(event) => {
+                    fileSelectionAttempt.current += 1;
                     attempt.current = null;
                     setFile(event.target.files?.[0] ?? null);
                   }}
@@ -479,8 +488,8 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
                 />
                 <p className="text-muted-foreground text-sm">{copy.privateFile}</p>
               </div>
-              <Button type="submit" disabled={pendingId !== ""} className="md:col-span-2 md:justify-self-start">
-                {pendingId === "new" ? copy.submitting : copy.submit}
+              <Button type="submit" disabled={proposalPending} className="md:col-span-2 md:justify-self-start">
+                {proposalPending ? copy.submitting : copy.submit}
               </Button>
             </form>
           </CardContent>
@@ -580,19 +589,19 @@ export function SiteTeamWorkspace({ contractId, locale }: Props & { locale: Dash
                           <Input
                             id={`review-reason-${item.id}`}
                             value={reviewReasons[item.id] ?? ""}
-                            disabled={pendingId !== ""}
                             onChange={(event) => {
+                              reviewReasonsRef.current = { ...reviewReasonsRef.current, [item.id]: event.target.value };
                               markDirty(`site-team:review:${item.id}`);
-                              setReviewReasons((current) => ({ ...current, [item.id]: event.target.value }));
+                              setReviewReasons(reviewReasonsRef.current);
                             }}
                           />
                         </div>
-                        <Button disabled={pendingId !== ""} onClick={() => void review(item, "approved")}>
+                        <Button disabled={pendingReviewIds.has(item.id)} onClick={() => void review(item, "approved")}>
                           {copy.approve}
                         </Button>
                         <Button
                           variant="destructive"
-                          disabled={pendingId !== ""}
+                          disabled={pendingReviewIds.has(item.id)}
                           onClick={() => void review(item, "rejected")}
                         >
                           {copy.reject}
