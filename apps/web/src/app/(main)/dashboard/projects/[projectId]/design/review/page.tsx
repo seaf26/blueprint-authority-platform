@@ -138,7 +138,13 @@ export default async function Page({ params }: PageProps) {
                       {reviewDuration ? (
                         <p className="text-muted-foreground mt-1 text-sm" dir="auto">
                           <bdi dir="auto">
-                            {interpolate(reviewDuration.overdue ? copy.reviewOverdueDuration : copy.reviewTimeRemaining, { duration: reviewDuration.value })}
+                            {reviewDuration.dueNow
+                              ? copy.reviewDueNow
+                              : reviewDuration.lessThanMinute
+                                ? reviewDuration.overdue
+                                  ? copy.reviewLessThanMinuteOverdue
+                                  : copy.reviewLessThanMinuteRemaining
+                                : interpolate(reviewDuration.overdue ? copy.reviewOverdueDuration : copy.reviewTimeRemaining, { duration: reviewDuration.value })}
                           </bdi>
                         </p>
                       ) : null}
@@ -207,21 +213,30 @@ function formatRelativeAge(value: string, locale: DashboardLocale): string {
   return new Intl.RelativeTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { numeric: "auto" }).format(amount, unit);
 }
 
-/** Formats the absolute distance to the persisted SLA deadline in the project's language. */
-function formatReviewDuration(value: string, locale: DashboardLocale): { value: string; overdue: boolean } | null {
+/**
+ * Formats whole elapsed seconds using floor division: choose the largest unit
+ * with at least one whole unit, then discard its remainder. This never rounds
+ * a remaining or overdue duration up; under 60 whole seconds gets its own copy.
+ */
+function formatReviewDuration(value: string, locale: DashboardLocale): { value: string; overdue: boolean; dueNow: boolean; lessThanMinute: boolean } | null {
   const dueTimestamp = Date.parse(value);
   if (!Number.isFinite(dueTimestamp)) return null;
 
   const differenceMilliseconds = dueTimestamp - Date.now();
-  const differenceSeconds = Math.abs(differenceMilliseconds) / 1000;
-  const unit = differenceSeconds < 3600 ? "minute" : differenceSeconds < 86_400 ? "hour" : "day";
+  if (differenceMilliseconds === 0) return { value: "", overdue: false, dueNow: true, lessThanMinute: false };
+
+  const wholeSeconds = Math.floor(Math.abs(differenceMilliseconds) / 1000);
+  const overdue = differenceMilliseconds < 0;
+  if (wholeSeconds < 60) return { value: "", overdue, dueNow: false, lessThanMinute: true };
+
+  const unit = wholeSeconds >= 86_400 ? "day" : wholeSeconds >= 3600 ? "hour" : "minute";
   const divisor = unit === "minute" ? 60 : unit === "hour" ? 3600 : 86_400;
-  const amount = Math.max(1, Math.ceil(differenceSeconds / divisor));
+  const amount = Math.floor(wholeSeconds / divisor);
   const duration = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB", {
     style: "unit",
     unit,
     unitDisplay: "long",
     maximumFractionDigits: 0,
   }).format(amount);
-  return { value: duration, overdue: differenceMilliseconds < 0 };
+  return { value: duration, overdue, dueNow: false, lessThanMinute: false };
 }

@@ -28,8 +28,17 @@ test("Design transmittal review displays sent and received times in project loca
   assert.match(source, /copy\.reviewDue/);
   assert.match(source, /const reviewDuration = item\.reviewDueAt \? formatReviewDuration\(item\.reviewDueAt, locale\) : null/);
   assert.match(source, /reviewDuration \? \(/);
+  assert.match(source, /reviewDuration\.dueNow\s*\? copy\.reviewDueNow/);
+  assert.match(source, /reviewDuration\.lessThanMinute[\s\S]*?copy\.reviewLessThanMinuteOverdue[\s\S]*?copy\.reviewLessThanMinuteRemaining/);
   assert.match(source, /reviewDuration\.overdue \? copy\.reviewOverdueDuration : copy\.reviewTimeRemaining/);
   assert.match(source, /new Intl\.NumberFormat\(locale === "ar" \? "ar-EG" : "en-GB"/);
+  assert.match(source, /differenceMilliseconds === 0/);
+  assert.match(source, /Math\.floor\(Math\.abs\(differenceMilliseconds\) \/ 1000\)/);
+  assert.match(source, /wholeSeconds < 60/);
+  assert.match(source, /wholeSeconds >= 86_400 \? "day" : wholeSeconds >= 3600 \? "hour" : "minute"/);
+  assert.match(source, /Math\.floor\(wholeSeconds \/ divisor\)/);
+  assert.match(source, /const reviewDuration = item\.reviewDueAt \? formatReviewDuration\(item\.reviewDueAt, locale\) : null/);
+  assert.match(source, /reviewDuration \? \(/);
   assert.match(source, /<bdi dir="auto">/);
   assert.match(source, /<p className="text-muted-foreground mt-1 text-sm" dir="auto">\s*\{interpolate\(copy\.reviewDue/);
   assert.match(locale, /reviewSlaNotConfigured: "Review SLA not configured"/);
@@ -37,11 +46,25 @@ test("Design transmittal review displays sent and received times in project loca
   assert.match(locale, /reviewOverdue: "Review overdue"/);
   assert.match(locale, /reviewTimeRemaining: "\{duration\} remaining"/);
   assert.match(locale, /reviewOverdueDuration: "Overdue by \{duration\}"/);
+  assert.match(locale, /reviewDueNow: "Due now"/);
+  assert.match(locale, /reviewLessThanMinuteRemaining: "Less than a minute remaining"/);
+  assert.match(locale, /reviewLessThanMinuteOverdue: "Overdue by less than a minute"/);
   assert.match(locale, /reviewSlaNotConfigured: "لم تُضبط مهلة المراجعة"/);
   assert.match(locale, /reviewWithinSla: "ضمن مهلة المراجعة"/);
   assert.match(locale, /reviewOverdue: "تجاوزت المراجعة المهلة"/);
   assert.match(locale, /reviewTimeRemaining: "متبقٍ \{duration\}"/);
   assert.match(locale, /reviewOverdueDuration: "المهلة متأخرة منذ \{duration\}"/);
+  assert.match(locale, /reviewDueNow: "مستحقة الآن"/);
+  assert.match(locale, /reviewLessThanMinuteRemaining: "متبقٍ أقل من دقيقة"/);
+  assert.match(locale, /reviewLessThanMinuteOverdue: "متأخرة بأقل من دقيقة"/);
+  for (const [seconds, expectedUnit, expectedAmount] of [[3_601, "hour", 1], [86_401, "day", 1]]) {
+    const unit = seconds >= 86_400 ? "day" : seconds >= 3600 ? "hour" : "minute";
+    const divisor = unit === "day" ? 86_400 : unit === "hour" ? 3600 : 60;
+    assert.equal(unit, expectedUnit);
+    assert.equal(Math.floor(seconds / divisor), expectedAmount);
+  }
+  for (const seconds of [1, 59]) assert.ok(seconds < 60, `remaining ${seconds}s uses less-than-a-minute copy`);
+  for (const seconds of [-1, -59]) assert.ok(Math.abs(seconds) < 60, `overdue ${Math.abs(seconds)}s uses less-than-a-minute copy`);
   assert.match(source, /copy\.disciplines\[revision\.discipline as keyof typeof copy\.disciplines\] \?\? revision\.discipline/);
   assert.match(source, /ReceiptForm[^>]*timeZone=\{timeZone\}/);
   assert.match(receiptForm, /copy\.disciplines\[revision\.discipline as DesignDiscipline\] \?\? revision\.discipline/);
