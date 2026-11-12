@@ -224,6 +224,9 @@ test("adjudication and exact release forms stay grant-gated, authenticated, and 
   assert.match(actionSource, /allowed\.decide && escalation && !final/);
   assert.match(actionSource, /allowed\.release && final/);
   assert.match(actionSource, /const final = actions\.find\(\(item\) => item\.action === "decision" && item\.isFinal\)/);
+  assert.match(actionSource, /useState<"" \| "upheld" \| "overturned">\(""\)/);
+  assert.match(actionSource, /required\s+value=\{outcome\}[\s\S]*?<option disabled value="">\{copy\.selectOutcome\}<\/option>/);
+  assert.match(actionSource, /evidenceRequired && \(selectedEvidence\.length === 0 \|\| !outcome\)/);
   assert.match(
     actionSource,
     /dependentInspectionRef = \{[\s\S]*?recordType: "inspection-request"[\s\S]*?recordId: child\.recordId[\s\S]*?businessVersion: child\.businessVersion/,
@@ -243,6 +246,8 @@ test("adjudication and exact release forms stay grant-gated, authenticated, and 
     assert.ok(localeSource.includes(text));
   for (const text of ["قرار المهندس المقيم", "تصعيد المقاول", "القرار النهائي للمالك", "إذن استئناف الفحص التابع"])
     assert.ok(localeSource.includes(text));
+  assert.ok(localeSource.includes('selectOutcome: "Choose an outcome"'));
+  assert.ok(localeSource.includes('selectOutcome: "اختر نتيجة"'));
   assert.match(pageSource, /siteGradeDisputeActionHistory/);
   assert.match(actionSource, /setLocked\(true\)/);
   assert.match(actionSource, /disabled=\{pending\}[\s\S]*?locked \? copy\.retryAction/);

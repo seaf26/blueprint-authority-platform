@@ -116,14 +116,14 @@ function DisputeActionForm({
   const guardKey = `site-dispute:${action}:${child?.recordId ?? ""}`;
   const { markDirty, clearDirty } = useUnsavedDashboardNavigation(copy.leaveUnsavedConfirm);
   const [reason, setReason] = useState("");
-  const [outcome, setOutcome] = useState<"upheld" | "overturned">("upheld");
+  const [outcome, setOutcome] = useState<"" | "upheld" | "overturned">("");
   const [selectedEvidence, setSelectedEvidence] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const [locked, setLocked] = useState(false);
   const [message, setMessage] = useState("");
   const evidenceRequired = action === "review" || action === "decide";
   const hasUnsavedEdits = Boolean(reason.trim()) || selectedEvidence.length > 0 ||
-    ((action === "review" || action === "decide") && outcome !== "upheld");
+    (evidenceRequired && outcome !== "");
   useEffect(() => {
     if (hasUnsavedEdits) markDirty(guardKey);
     else clearDirty(guardKey);
@@ -143,7 +143,7 @@ function DisputeActionForm({
     event.preventDefault();
     const csrf = csrfToken();
     if (!csrf) return setMessage(copy.missingCsrf);
-    if (!reason.trim() || (evidenceRequired && selectedEvidence.length === 0)) return setMessage(copy.invalidAction);
+    if (!reason.trim() || (evidenceRequired && (selectedEvidence.length === 0 || !outcome))) return setMessage(copy.invalidAction);
     commandId.current ||= crypto.randomUUID();
     setPending(true);
     setMessage("");
@@ -233,9 +233,11 @@ function DisputeActionForm({
             className="h-10 rounded-md border bg-background px-3"
             disabled={pending || locked}
             id={`dispute-outcome-${action}`}
+            required
             value={outcome}
             onChange={(event) => { markDirty(guardKey); setOutcome(event.target.value as "upheld" | "overturned"); }}
           >
+            <option disabled value="">{copy.selectOutcome}</option>
             <option value="upheld">{copy.upheld}</option>
             <option value="overturned">{copy.overturned}</option>
           </select>
