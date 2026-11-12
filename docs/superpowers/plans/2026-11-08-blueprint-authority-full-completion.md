@@ -1,5 +1,9 @@
 # Blueprint Authority Full Project Completion Plan
 
+## Coding checkpoint — 2026-11-12 — Qualified Tender preview landing
+
+The local `qualified-contractor` preview sign-in now opens the deterministic Tender status page directly, so a tester sees the synthetic technical-bid receipt without first navigating the registration list. The ordinary Contractor shortcut still opens Browse Tenders, and the seeded awaiting-review registration remains available for qualification review. Updated the preview-login regression source. No tests or browser walkthrough were run; T-04/W-05 remain open for the coordinated verification pass.
+
 ## Active development workflow — 2026-11-12
 
 This section supersedes earlier feature-branch and end-of-batch push instructions in this plan. `dev` is the shared local and GitHub development/testing branch. Implement on local `dev`, commit each coherent reviewed coding checkpoint, and push it to `github/dev` so the owner can test the accumulated work there. Do not wait for the final bulk verification to publish ordinary development checkpoints. GitHub Actions may run on push; report their actual result and distinguish a workflow that never started from one that executed and failed.

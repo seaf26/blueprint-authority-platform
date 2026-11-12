@@ -21,7 +21,7 @@ const PREVIEW_DESTINATIONS: Record<PreviewLoginRole, string> = {
   "design-owner-document-controller": "/dashboard/projects",
   "owner-finance": "/dashboard/projects",
   contractor: "/dashboard/tenders/browse",
-  "qualified-contractor": "/dashboard/tenders",
+  "qualified-contractor": "/dashboard/tenders/d98ee275-8ab8-454a-bdc2-91be8b7453f6/status",
   "tender-consultant-evaluator": "/dashboard/tenders/technical-review",
   committee: "/dashboard/tenders/openings",
   "site-consultant": "/dashboard/site",

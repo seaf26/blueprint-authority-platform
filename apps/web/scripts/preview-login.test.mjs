@@ -264,7 +264,7 @@ test("every configured preview role has English and Arabic button copy and one s
   assert.match(buttonSource, /"tender-consultant-evaluator": "\/dashboard\/tenders\/technical-review"/);
   assert.match(buttonSource, /committee: "\/dashboard\/tenders\/openings"/);
   assert.match(buttonSource, /contractor: "\/dashboard\/tenders\/browse"/);
-  assert.match(buttonSource, /"qualified-contractor": "\/dashboard\/tenders"/);
+  assert.match(buttonSource, /"qualified-contractor": "\/dashboard\/tenders\/d98ee275-8ab8-454a-bdc2-91be8b7453f6\/status"/);
   assert.match(buttonSource, /window\.location\.assign\(PREVIEW_DESTINATIONS\[role\]\)/);
   assert.match(loginTypeSource, /import type \{ PreviewLoginRole \} from "\.\.\/\.\.\/server\/auth\/preview-login\.mjs"/);
   const declaredRoleUnion = roleTypeSource.match(/export type PreviewLoginRole =([\s\S]*?);/)?.[1] ?? "";
