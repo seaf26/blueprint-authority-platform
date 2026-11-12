@@ -882,6 +882,12 @@ final class CertifyIpcQuantityTest extends TestCase
         Passport::actingAs($context['reUser']);
         $responseReceipt = $this->postJson($responsePath, $responseBody, ['Idempotency-Key' => 're.dispute.review.001'])
             ->assertCreated()->assertJsonPath('data.status', 're-reviewed')->assertJsonMissingPath('data.amount');
+        $responseId = (string) $responseReceipt->json('data.responseId');
+        $notice = DB::table('project_notifications')->where('source_type', 'payments.ipc.owner-dispute-response')->where('source_record_id', $responseId)->first();
+        self::assertNotNull($notice);
+        self::assertSame($context['ownerAccountId'], $notice->recipient_customer_account_id);
+        self::assertSame($responseReceipt->json('data.eventId'), $notice->source_event_id);
+        self::assertSame(1, DB::table('project_notifications')->where('source_event_id', $responseReceipt->json('data.eventId'))->count());
         $this->postJson($responsePath, $responseBody, ['Idempotency-Key' => 're.dispute.review.001'])
             ->assertOk()->assertJsonPath('data.outcome', 'historical-result')
             ->assertJsonPath('data.responseId', $responseReceipt->json('data.responseId'))
@@ -893,6 +899,13 @@ final class CertifyIpcQuantityTest extends TestCase
         $this->getJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-owner-disputes')
             ->assertOk()->assertJsonPath('data.0.ownerReason', $body['reason'])
             ->assertJsonPath('data.0.reResponse.reason', $responseBody['responseReason']);
+        $this->getJson('/api/v1/projects/'.$context['projectId'].'/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.code', 'payment-ipc-owner-dispute-reviewed')
+            ->assertJsonPath('data.items.0.targetPath', '/dashboard/projects/'.$context['projectId'].'/contracts/'.$context['contractId'].'/payments#ipc-owner-dispute-'.$disputeId)
+            ->assertJsonMissingPath('data.items.0.responseReason');
+        Passport::actingAs($context['financeUser']);
+        self::assertSame([], $this->getJson('/api/v1/projects/'.$context['projectId'].'/notifications')->assertOk()->json('data.items'));
         Passport::actingAs($context['contractorUser']);
         $this->getJson('/api/v1/contracts/'.$context['contractId'].'/payment-ipc-owner-disputes')->assertForbidden();
         Passport::actingAs($context['ownerUser']);
@@ -1819,7 +1832,7 @@ final class CertifyIpcQuantityTest extends TestCase
 
     /**
      * @param  null|array{description:string,responsibleCompanyId:string,status:'open'}  $conditionSnapshot
-     * @return array{projectId:string,contractId:string,claimId:string,ownerCompanyId:string,consultantCompanyId:string,contractorCompanyId:string,contractorAccountId:string,qsAccountId:string,contractorUser:User,qsUser:User,reUser:User,ownerUser:User,financeUser:User,grantId:string,ownerGrantId:string,financeGrantId:string}
+     * @return array{projectId:string,contractId:string,claimId:string,ownerCompanyId:string,consultantCompanyId:string,contractorCompanyId:string,contractorAccountId:string,qsAccountId:string,ownerAccountId:string,contractorUser:User,qsUser:User,reUser:User,ownerUser:User,financeUser:User,grantId:string,ownerGrantId:string,financeGrantId:string}
      */
     private function seedSubmittedClaim(?array $conditionSnapshot = null): array
     {
@@ -1881,7 +1894,7 @@ final class CertifyIpcQuantityTest extends TestCase
         DB::table('payment_ipc_claims')->insert(['id' => $claimId, 'project_id' => $projectId, 'contract_id' => $contractId, 'contract_business_version' => 1, 'contractor_company_id' => $contractorCompanyId, 'submitted_by_customer_account_id' => $contractorAccountId, 'state' => 'submitted', 'business_version' => 1, 'submitted_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         DB::table('payment_ipc_claim_lines')->insert(['id' => 'aa000000-0000-0000-0000-000000000001', 'claim_id' => $claimId, 'site_accepted_quantity_id' => 'ab000000-0000-0000-0000-000000000001', 'site_quantity_business_version' => 1, 'site_grade_decision_id' => 'ac000000-0000-0000-0000-000000000001', 'site_grade' => $conditionSnapshot === null ? 'A' : 'B', 'site_inspection_request_id' => 'ad000000-0000-0000-0000-000000000001', 'contract_work_item_id' => 'ae000000-0000-0000-0000-000000000001', 'contract_business_version' => 1, 'accepted_quantity' => '9.000000000', 'claimed_quantity' => '9.000000000', 'unit' => 'm3', 'condition_snapshot' => $conditionSnapshot === null ? null : json_encode($conditionSnapshot, JSON_THROW_ON_ERROR), 'evidence_refs' => json_encode([], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
 
-        return compact('projectId', 'contractId', 'claimId', 'ownerCompanyId', 'consultantCompanyId', 'contractorCompanyId', 'contractorAccountId', 'qsAccountId', 'contractorUser', 'qsUser', 'reUser', 'ownerUser', 'financeUser', 'grantId', 'ownerGrantId', 'financeGrantId');
+        return compact('projectId', 'contractId', 'claimId', 'ownerCompanyId', 'consultantCompanyId', 'contractorCompanyId', 'contractorAccountId', 'qsAccountId', 'ownerAccountId', 'contractorUser', 'qsUser', 'reUser', 'ownerUser', 'financeUser', 'grantId', 'ownerGrantId', 'financeGrantId');
     }
 
     /** @param array{contractId:string,claimId:string} $context */

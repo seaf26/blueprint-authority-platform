@@ -5645,9 +5645,9 @@ function parseProjectNotificationsResponse(body, projectId) {
       && programmeTargetParts?.[1] === projectId
       && programmeTargetParts[0] === item.targetPath;
     const paymentTargetParts = typeof item?.targetPath === "string"
-      ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/payments#ipc-claim-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
+      ? item.targetPath.match(/^\/dashboard\/projects\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/payments#ipc-(?:claim|owner-dispute)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)
       : null;
-    const paymentTarget = ["payment-ipc-quantity-reviewed", "payment-ipc-re-certified", "payment-ipc-returned-to-qs"].includes(item?.code)
+    const paymentTarget = ["payment-ipc-quantity-reviewed", "payment-ipc-re-certified", "payment-ipc-returned-to-qs", "payment-ipc-owner-dispute-reviewed"].includes(item?.code)
       && paymentTargetParts?.[1] === projectId
       && paymentTargetParts[0] === item.targetPath;
     if (

@@ -3974,6 +3974,23 @@ test("project notification projection accepts only fixed Design codes and safe s
       items: [{ id: notificationId, code, targetPath: paymentTarget, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
     });
   }
+  const ownerDisputeId = "00000000-0000-0000-0000-000000000010";
+  const ownerDisputeTarget = `/dashboard/projects/${projectId}/contracts/${contractId}/payments#ipc-owner-dispute-${ownerDisputeId}`;
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: { projectId, items: [{ id: notificationId, code: "payment-ipc-owner-dispute-reviewed", targetPath: ownerDisputeTarget, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }] },
+    }),
+  }, projectId), {
+    status: "ready",
+    items: [{ id: notificationId, code: "payment-ipc-owner-dispute-reviewed", targetPath: ownerDisputeTarget, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }],
+  });
+  assert.deepEqual(await loadProjectNotifications("opaque-session", {
+    ...base,
+    requestNotifications: async () => projectsResponse(200, {
+      data: { projectId, items: [{ id: notificationId, code: "payment-ipc-owner-dispute-reviewed", targetPath: paymentTarget, readAt: null, occurredAt: "2026-11-12T10:00:00Z" }] },
+    }),
+  }, projectId), { status: "unavailable" });
   assert.deepEqual(await loadProjectNotifications("opaque-session", {
     ...base,
     requestNotifications: async () => projectsResponse(200, {

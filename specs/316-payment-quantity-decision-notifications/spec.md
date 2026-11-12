@@ -5,8 +5,10 @@
 Notify the correct participant when a payment decision moves to the next
 reviewer: the Contractor when the Quantity Surveyor records a decision or the
 Resident Engineer records its certification, and the exact Quantity Surveyor
-when the Resident Engineer returns the claim for further review. Notices use
-the existing durable project notification store and live stream.
+when the Resident Engineer returns the claim for further review. The Owner
+account that raised a payment quantity dispute is also notified when the
+Resident Engineer records the immutable response. Notices use the existing
+durable project notification store and live stream.
 
 ## Behavior and limits
 
@@ -14,6 +16,9 @@ the existing durable project notification store and live stream.
   workflow event ID, exact decision ID, and decision business version.
 - The RE certification and return transactions each record a notification
   using their committed workflow event ID and exact immutable source ID/version.
+- The RE dispute response transaction notifies only the Owner account that
+  raised that exact dispute, while the same dispute, response, claim, Contract,
+  and current Owner authority remain valid.
 - The source resolver re-reads the exact decision, IPC claim, Contract, current
   submitter account, awarded Contractor company, and current `contract.read`
   permission. A changed source or revoked/inactive recipient suppresses the
@@ -35,7 +40,8 @@ the existing durable project notification store and live stream.
 
 - [ ] Isolated-MySQL test: one exact notice is created for the claim submitter
   alongside the QS decision and its outbox event; retry creates no duplicate.
-- [ ] Isolated-MySQL tests: RE certification and RE return notices use their
+- [ ] Isolated-MySQL tests: RE certification, RE return, and Owner dispute
+  response notices use their
   exact event, source, recipient, and claim target; wrong or revoked recipients
   are omitted, and notification copy exposes no comments or quantity data.
 - [ ] Current recipient with exact Contract read access sees the fixed code and
