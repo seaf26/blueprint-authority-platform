@@ -326,6 +326,101 @@ final class SiteGradeAcceptedQuantityIpcJourneyTest extends TestCase
         self::assertSame(2, DB::table('payment_ipc_claim_commands')->count());
         self::assertSame(2, DB::table('payment_ipc_audits')->where('action', 'payments.ipc.submit')->count());
         self::assertSame(2, DB::table('outbox_messages')->where('aggregate_type', 'payments.ipc-claim')->count());
+
+        $qsUser = User::factory()->create();
+        $qsAccountId = '68000000-0000-0000-0000-000000000004';
+        CustomerAccount::query()->create([
+            'id' => $qsAccountId,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic E-02 Quantity Surveyor',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $qsAccountId, 'user_id' => $qsUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => '90000000-0000-0000-0000-000000000101',
+            'customer_account_id' => $qsAccountId,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'role_id' => 'execution-quantity-surveyor',
+            'permission_ids' => ['payments.ipc.qs-certify'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['submitted']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::CONSULTANT_ACCOUNT_ID,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+        $reUser = User::factory()->create();
+        $reAccountId = '68000000-0000-0000-0000-000000000005';
+        CustomerAccount::query()->create([
+            'id' => $reAccountId,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'label' => 'Synthetic E-02 Resident Engineer',
+            'status' => 'active',
+            'record_version' => 1,
+        ]);
+        CustomerAccountLoginIdentity::query()->create(['customer_account_id' => $reAccountId, 'user_id' => $reUser->id]);
+        ScopedAccessGrant::query()->create([
+            'id' => '90000000-0000-0000-0000-000000000102',
+            'customer_account_id' => $reAccountId,
+            'company_id' => self::CONSULTANT_COMPANY_ID,
+            'role_id' => 'execution-resident-engineer',
+            'permission_ids' => ['payments.ipc.re-certify'],
+            'context' => [],
+            'restrictions' => ['phases' => ['Execution'], 'disciplines' => ['ALL_DISCIPLINES'], 'recordStates' => ['qs-certified']],
+            'scope_kind' => 'contract',
+            'scope_company_id' => null,
+            'scope_project_id' => self::PROJECT_ID,
+            'scope_tender_id' => null,
+            'scope_contract_id' => self::CONTRACT_ID,
+            'effective_from' => now()->subMinute(),
+            'effective_until' => now()->addHour(),
+            'grantor_customer_account_id' => self::OWNER_ACCOUNT_ID,
+            'grant_version' => 1,
+            'record_version' => 1,
+            'status' => 'active',
+            'revoked_at' => null,
+        ]);
+
+        $claimConditions = [[
+            'description' => 'Minor edge repair remains open',
+            'responsibleCompanyId' => self::CONTRACTOR_COMPANY_ID,
+            'status' => 'open',
+        ]];
+        Passport::actingAs($qsUser);
+        $qsQueuePath = '/api/v1/contracts/'.self::CONTRACT_ID.'/payment-ipc-claims/qs-queue';
+        $qsCommandPath = '/api/v1/contracts/'.self::CONTRACT_ID.'/payment-ipc-claims/'.$claimId.'/commands:qs-certify';
+        $qsQueue = $this->getJson($qsQueuePath)->assertOk()->json('data');
+        $queuedQsClaim = collect($qsQueue)->firstWhere('claimId', $claimId);
+        self::assertNotNull($queuedQsClaim);
+        self::assertSame($claimConditions, $queuedQsClaim['lines'][1]['conditions']);
+        $this->postJson($qsCommandPath, [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+            'qsQuantity' => '7.500000000',
+        ], ['Idempotency-Key' => 'e02-journey-qs-certify-001'])->assertCreated()
+            ->assertJsonPath('data.state', 'qs-certified');
+
+        Passport::actingAs($reUser);
+        $reQueuePath = '/api/v1/contracts/'.self::CONTRACT_ID.'/payment-ipc-claims/re-queue';
+        $reCommandPath = '/api/v1/contracts/'.self::CONTRACT_ID.'/payment-ipc-claims/'.$claimId.'/commands:re-certify';
+        $reQueue = $this->getJson($reQueuePath)->assertOk()->json('data');
+        $queuedReClaim = collect($reQueue)->firstWhere('claimId', $claimId);
+        self::assertNotNull($queuedReClaim);
+        self::assertSame($claimConditions, $queuedReClaim['lines'][1]['conditions']);
+        $this->postJson($reCommandPath, [
+            'expectedBusinessVersion' => 1,
+            'expectedConcurrencyVersion' => 1,
+        ], ['Idempotency-Key' => 'e02-journey-re-certify-001'])->assertCreated()
+            ->assertJsonPath('data.state', 're-certified');
     }
 
     private function seedSourcesAndActors(): void

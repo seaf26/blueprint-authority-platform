@@ -2137,14 +2137,18 @@ final class ExecutionAppointmentLookupTest extends TestCase
 
         $headers = ['Idempotency-Key' => 'grade-b-accepted-quantity-01', 'If-Match' => '"2"'];
         $gradePath = '/api/v1/site/inspection-requests/81000000-0000-0000-0000-000000000001/grades';
-        $this->postJson($gradePath, $payload, $headers)->assertCreated()
+        $gradeResponse = $this->postJson($gradePath, $payload, $headers)->assertCreated()
             ->assertJsonPath('data.grade', 'B')
             ->assertJsonPath('data.outcome_state', 'accepted-with-conditions')
             ->assertJsonPath('data.warnings.0', 'condition remains visible')
             ->assertJsonPath('data.accepted_quantity_ref.recordType', 'accepted-quantity');
-        $this->postJson($gradePath, $payload, $headers)
+        $gradeReplay = $this->postJson($gradePath, $payload, $headers)
             ->assertOk()
             ->assertJsonPath('data.outcome', 'historical-result');
+        self::assertSame($gradeResponse->json('data.operative_decision_ref.recordId'), $gradeReplay->json('data.operative_decision_ref.recordId'));
+        self::assertSame($gradeResponse->json('data.operative_decision_ref.businessVersion'), $gradeReplay->json('data.operative_decision_ref.businessVersion'));
+        self::assertSame($gradeResponse->json('data.accepted_quantity_ref.recordId'), $gradeReplay->json('data.accepted_quantity_ref.recordId'));
+        self::assertSame($gradeResponse->json('data.accepted_quantity_ref.businessVersion'), $gradeReplay->json('data.accepted_quantity_ref.businessVersion'));
         $this->postJson($gradePath, [...$payload, 'reason' => 'Changed condition is a different command.'], $headers)
             ->assertConflict();
         self::assertSame(1, DB::table('site_inspection_grade_ab_commands')->where('command_id', $headers['Idempotency-Key'])->count());
